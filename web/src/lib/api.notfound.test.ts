@@ -25,6 +25,27 @@ describe.each([
   });
 });
 
+describe("fetchTrendingStory paging", () => {
+  const url = async (call: () => Promise<unknown>) => {
+    const f = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    await call();
+    return new URL((f.mock.calls[0] as unknown as [string])[0]);
+  };
+
+  it("sends no query by default, so the cached URL is the one it always was", async () => {
+    const u = await url(() => fetchTrendingStory("s"));
+    expect(u.pathname).toBe("/api/v1/trending/s");
+    expect(u.search).toBe("");
+  });
+
+  it("sends limit, before and facet as query params", async () => {
+    const u = await url(() => fetchTrendingStory("s", { limit: 50, before: "c/ur sor", facet: "investigation" }));
+    expect(u.pathname).toBe("/api/v1/trending/s");
+    expect(Object.fromEntries(u.searchParams)).toEqual({ limit: "50", before: "c/ur sor", facet: "investigation" });
+  });
+});
+
 describe("fetchEvent", () => {
   it("throws NotFound on an API 404, which unlessMissing reads as null", async () => {
     answer(404);

@@ -18,9 +18,11 @@ import { istTime, reportedAt, shortDate } from "@/lib/dateline";
 // provisional grouping: date · title · sources on DASHED rules, because the
 // grouping is under review and no order between the rows is claimed.
 //
-// Both list the developments in the order they were first reported (the API
-// sorts on first_published_at), grouped by day: the gutter prints the day on
-// the first development of each day, and every development's time under it.
+// Both list the developments in the order given (the record page gives them
+// oldest first, the story page newest first), grouped by day: the gutter prints
+// the day on the first development of each run of a day, and every
+// development's time under it. chips={false} hands the facet chips to the
+// caller (the story page counts and fetches them through the API).
 
 type Gutter = { at: string | null; day: string; time: string };
 
@@ -52,35 +54,33 @@ function sources(n: number | undefined): string | null {
 
 // What kind of development each record is in its story — the judge's fixed list
 // (correlation/verify.FACETS), in this order on every story.
-const FACETS: [string, string][] = [
+export const FACETS: [string, string][] = [
   ["event", "The event"], ["investigation", "Investigation"], ["response", "Response"], ["diplomacy", "Diplomacy"],
   ["people", "People"], ["reactions", "Reactions"], ["politics", "Politics"], ["impact", "Impact"],
   ["explainer", "Explainers"],
 ];
 
 /** Chips that narrow the list to one kind of development, counted; absent below two kinds. */
-function FacetChips({ developments, chosen, choose }: {
-  developments: StoryDevelopment[]; chosen: string | null; choose: (facet: string | null) => void;
+export function FacetChips({ counts, total, chosen, choose }: {
+  counts: Map<string, number>; total: number; chosen: string | null; choose: (facet: string | null) => void;
 }) {
-  const counts = new Map<string, number>();
-  for (const d of developments) if (d.facet) counts.set(d.facet, (counts.get(d.facet) ?? 0) + 1);
-  const present = FACETS.filter(([key]) => counts.has(key));
+  const present = FACETS.filter(([key]) => (counts.get(key) ?? 0) > 0);
   if (present.length < 2) return null;
   return (
     <div role="group" aria-label="Kinds of development" className="mb-4 flex flex-wrap gap-1.5">
       <button type="button" className="p-chip" aria-pressed={chosen === null} onClick={() => choose(null)}>
-        All <span className="p-count">{developments.length}</span>
+        All <span className="p-count">{total.toLocaleString("en-IN")}</span>
       </button>
       {present.map(([key, label]) => (
         <button key={key} type="button" className="p-chip" aria-pressed={chosen === key} onClick={() => choose(key)}>
-          {label} <span className="p-count">{counts.get(key)}</span>
+          {label} <span className="p-count">{counts.get(key)?.toLocaleString("en-IN")}</span>
         </button>
       ))}
     </div>
   );
 }
 
-export function StoryTimeline({ story, mode = "timeline" }: { story?: StoryTimelineData; mode?: "timeline" | "related" }) {
+export function StoryTimeline({ story, mode = "timeline", chips: withChips = true }: { story?: StoryTimelineData; mode?: "timeline" | "related"; chips?: boolean }) {
   const [facet, setFacet] = useState<string | null>(null);
   const all = story?.developments ?? [];
   const cast = story?.cast ?? [];
@@ -89,7 +89,9 @@ export function StoryTimeline({ story, mode = "timeline" }: { story?: StoryTimel
 
   const developments = facet ? all.filter((d) => d.facet === facet) : all;
   const when = gutters(developments);
-  const chips = <FacetChips developments={all} chosen={facet} choose={setFacet} />;
+  const counts = new Map<string, number>();
+  for (const d of all) if (d.facet) counts.set(d.facet, (counts.get(d.facet) ?? 0) + 1);
+  const chips = withChips && <FacetChips counts={counts} total={all.length} chosen={facet} choose={setFacet} />;
 
   if (mode === "related") {
     return (

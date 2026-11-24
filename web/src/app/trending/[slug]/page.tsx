@@ -15,10 +15,11 @@ export const revalidate = 60;
 const load = (slug: string): Promise<TrendingStoryDetail | null> => fetchTrendingStory(slug);
 
 function blurb(s: TrendingStoryDetail): string {
-  const lead = s.developments.find((d) => !d.is_current) ?? s.developments[0];
+  // developments is one page, newest first: count the whole story from counts.
+  const lead = s.latest ?? s.developments[0];
   const base = lead?.title ?? s.label;
   const members = s.boundary_status === "verified" ? "developments" : "records";
-  return `${s.source_count} outlets · ${s.developments.length} ${members} — ${base}`.slice(0, 200);
+  return `${s.counts.outlets} outlets · ${s.counts.developments} ${members} — ${base}`.slice(0, 200);
 }
 
 // The OG image comes from opengraph-image.tsx in this route (branded card) — we
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     alternates: { canonical: `/trending/${s.canonical_slug}` },
     // A provisional grouping drifts: its URL can name one event and its page show another.
     // A one-record or one-outlet story is a thin page, verified or not.
-    ...robotsUnless(s.boundary_status === "verified" && s.developments.length >= 2 && s.source_count >= 2),
+    ...robotsUnless(s.boundary_status === "verified" && s.counts.developments >= 2 && s.counts.outlets >= 2),
     openGraph: { type: "article", title: s.label, description, url: `/trending/${s.canonical_slug}` },
     twitter: { card: "summary_large_image", title: s.label, description },
   };

@@ -4,93 +4,103 @@ import { Attention } from "@/components/Attention";
 import { BranchTree } from "@/components/BranchTree";
 import { CoverageBar, CoverageLegend, OutletIcon } from "@/components/Coverage";
 import { PhotoDeck } from "@/components/PhotoDeck";
-import { PhotoImg } from "@/components/PhotoImg";
 import { Rail } from "@/components/Rail";
 import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { RouteMap } from "@/components/RouteMap";
 import { SectionHead } from "@/components/SectionHead";
-import { ShareButton } from "@/components/ShareButton";
-import { StatusPill } from "@/components/StatusPill";
-import { StoryTimeline } from "@/components/StoryTimeline";
 import { BackBar } from "@/components/ui";
 import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
 import { coverageText, publishers } from "@/lib/coverage";
-import { reportedAt, shortDate } from "@/lib/dateline";
+import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
-import { REPORT_IMAGES } from "@/lib/images";
 import { framesFromStory } from "@/lib/photos";
-import { sectorGroup } from "@/lib/sectors";
-import { spanDays, spineLength } from "@/lib/spine";
+import { spineLength } from "@/lib/spine";
+import { Developments } from "./Developments";
+import { plural } from "./figures";
+import { WhereItStands } from "./WhereItStands";
 
 /**
- * The whole story (Design System v2 · Reading board, flow 02): status, the
- * counted meta, the story's name. A verified story draws its route map ("How
- * it unfolded", across on a desktop and down on a phone) and every
- * development ("All developments"); a provisional grouping lists its related
- * reporting on dashed rules and says no order is implied. Then the latest
- * record. Beside it on a desktop, beneath it on a phone: sources per day
- * (uncounted days hatched), the coverage split with its legend, and Share.
- * Who reported it and who is in it follow — real lists the board does not draw.
+ * The whole story (Design System v2 · Reading board, flow 02): where it stands
+ * (WhereItStands: subject, name, the whole story's counts, its latest
+ * development, Share), then its developments a page at a time, newest first
+ * (Developments); a provisional grouping lists its related reporting on dashed
+ * rules and says no order is implied. Beside it at lg: sources per day (only
+ * when the page holds every development), the coverage split and who reported
+ * it — on a phone those two live in the Who reported it panel the header's
+ * figures open. Who is in it follows.
  *
- * A server component: the parts that move (the map, the tree, the chart's
- * table toggle, Share) are client components of their own.
+ * A server component: the parts that move (the figures' panel, the paged list,
+ * the map, the tree, the chart's table toggle, Share) are client components.
  */
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** The most recently reported development; the last listed wins a tie. */
-function latestOf(devs: StoryDevelopment[]): StoryDevelopment | null {
-  let best: StoryDevelopment | null = null, bestT = -Infinity;
-  for (const d of devs) {
-    const at = reportedAt(d);
-    const t = at ? Date.parse(at) : NaN;
-    if (!Number.isNaN(t) && t >= bestT) { best = d; bestT = t; }
-  }
-  return best ?? devs.at(-1) ?? null;
-}
 
 function RailHead({ id, children }: { id: string; children: React.ReactNode }) {
   return <h2 id={id} className="p-eyebrow mb-1 pb-2" style={{ borderBottom: "var(--rule-section) solid var(--ink)" }}>{children}</h2>;
 }
 
+/** Beside the story at lg; below lg only sources per day and who is in it (the header's panel holds the rest). */
+function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: StoryDevelopment[] }) {
+  // Distinct mastheads (The Hindu's English and Tamil editions count once), so
+  // the bar, its count and the legend print the same number.
+  const outlets = publishers((s.outlets ?? []).map((o) => o.outlet));
+  // ponytail: Sources per day cannot be drawn from one page of developments; it
+  // shows only when the page holds them all (T-052 decides whether a per-day aggregate earns its place).
+  const dated = s.developments.length >= s.counts.developments && s.developments.some((d) => reportedAt(d));
+  return (
+  <Rail className="grid min-w-0 content-start gap-6" label="About this story">
+    {dated && (
+      <section aria-labelledby="attention-title">
+        <RailHead id="attention-title">Sources per day</RailHead>
+        <Attention developments={developments} />
+      </section>
+    )}
+    <section aria-labelledby="coverage-title" className="hidden gap-2 lg:grid">
+      <RailHead id="coverage-title">Coverage</RailHead>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <CoverageBar outlets={outlets} fallbackCount={s.source_count} size="lg" width={300} draw className="max-w-full" />
+        <span className="p-count" style={{ fontSize: 12.5, color: "var(--ink-2)" }}>{coverageText(outlets, s.source_count)}</span>
+      </span>
+      {outlets.length > 0 && <CoverageLegend outlets={outlets} />}
+    </section>
+    {(s.outlets ?? []).length > 0 && (
+      <section aria-labelledby="outlets-title" className="hidden lg:block">
+        <RailHead id="outlets-title">Who reported it · <span className="font-mono">{s.counts.outlets}</span></RailHead>
+        <ol>
+          {s.outlets.slice(0, 12).map(({ outlet, reports }) => (
+            <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
+              <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
+              <span className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
+              <span className="p-count">{plural(reports, "report", "reports")}</span>
+            </li>
+          ))}
+        </ol>
+        {s.outlets.length > 12 && <p className="p-count mt-2">+{s.outlets.length - 12} more</p>}
+      </section>
+    )}
+    {s.cast.length > 0 && (
+      <section aria-labelledby="cast-title">
+        <RailHead id="cast-title">Who is in it · <span className="font-mono">{s.cast.length}</span></RailHead>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {(s.cast_refs?.length ? s.cast_refs : s.cast.map((name) => ({ name, slug: null }))).slice(0, 12).map((c) =>
+            c.slug ? <Link key={c.name} href={`/entity/${c.slug}`} rel={entityRel(c)} className="p-chip">{c.name}</Link> : <span key={c.name} className="p-chip">{c.name}</span>,
+          )}
+        </div>
+      </section>
+    )}
+  </Rail>
+  );
+}
+
 export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const verified = s.boundary_status === "verified";
   const tree = verified && s.branches && s.branches.nodes.length > 0 ? s.branches : null;
-  const days = spanDays(s.developments);
-  const group = sectorGroup(s.sector);
-  // Distinct mastheads (The Hindu's state feeds count once), so the bar, its
-  // count, the legend and the meta line all print the same number.
-  const outlets = publishers((s.outlets ?? []).map((o) => o.outlet));
-  const outletN = outlets.length || s.source_count;
   // No development is "here" on the story's own page: that mark belongs to a record.
   const developments = s.developments.map((d) => (d.is_current ? { ...d, is_current: false } : d));
-  const nDev = s.developments.length;
-  // A provisional grouping is related coverage: its members are counted as
-  // records, never as developments of one story (founder, 27 Sep).
-  const members = verified ? plural(nDev, "development", "developments") : plural(nDev, "record", "records");
-  const meta = [days ? plural(days, "day", "days") : null, members, plural(outletN, "outlet", "outlets")].filter((x): x is string => Boolean(x));
   // A main line of one or two stations has nothing to fold: open the list on everything.
   const openAll = !tree || spineLength(tree) < 3;
-  const latest = latestOf(s.developments);
-  const dated = s.developments.some((d) => reportedAt(d));
   const photos = s.photos ?? [];
-  const url = `/trending/${s.canonical_slug}`;
-
-  const head = (
-    <header className="grid gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPill status={verified ? "verified" : "provisional"} label={verified ? "Verified" : "Provisional grouping"} />
-        <span className="p-meta">
-          {group && <><span className="p-meta__subject">{group.name}</span><span className="p-meta__sep" /></>}
-          {meta.map((m, i) => (
-            <span key={m} className="contents">{i > 0 && <span className="p-meta__sep" />}<span className="p-meta__prov">{m}</span></span>
-          ))}
-        </span>
-      </div>
-      <h1 className="text-balance [font:var(--t-display-m)] lg:[font:var(--t-display-l)]" style={{ letterSpacing: "var(--track-display)" }}>{s.label}</h1>
-      <p className="max-w-[60ch]" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-        {verified ? "Each development was checked against this story before it joined." : "These reports may belong together. Prism has not confirmed an order of events."}
-      </p>
-    </header>
+  const list = (mode: "timeline" | "related") => (
+    <Developments slug={s.canonical_slug} developments={s.developments} nextBefore={s.next_before} facets={s.facets ?? []}
+      total={s.counts.developments} cast={mode === "timeline" ? s.timeline_cast : []} mode={mode} />
   );
 
   const route = verified ? (
@@ -105,75 +115,24 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
           <div className="mt-2"><RouteMap tree={tree} developments={developments} /></div>
         </section>
       )}
-      <section aria-labelledby="list-title">
-        <SectionHead id="list-title" title="All developments" sub={tree ? "main line and branches" : plural(nDev, "development", "developments")} />
-        <div className="mt-2">
-          {tree ? (
-            <BranchTree tree={tree} developments={developments} defaultAll={openAll} readout={false} />
-          ) : (
-            <StoryTimeline story={{ developments, cast: s.timeline_cast }} />
-          )}
-        </div>
-      </section>
+      {tree ? (
+        <section aria-labelledby="list-title">
+          <SectionHead id="list-title" title="All developments" sub="main line and branches" />
+          <div className="mt-2"><BranchTree tree={tree} developments={developments} defaultAll={openAll} readout={false} /></div>
+        </section>
+      ) : (
+        <section aria-labelledby="developments">
+          <SectionHead id="developments" title="All developments" sub={plural(s.counts.developments, "development", "developments")} />
+          <div className="mt-2">{list("timeline")}</div>
+        </section>
+      )}
     </>
   ) : (
-    <section aria-labelledby="related-reporting-title">
-      <h2 id="related-reporting-title" className="sr-only">Related reporting</h2>
+    <section aria-labelledby="developments">
+      <h2 id="developments" className="sr-only">Related reporting</h2>
       <p className="mb-2" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>Related reporting, grouped automatically and under review. No chronology implied.</p>
-      <StoryTimeline story={{ developments, cast: [] }} mode="related" />
+      {list("related")}
     </section>
-  );
-
-  const latestRow = latest && (
-    <section aria-labelledby="latest-title">
-      <SectionHead id="latest-title" title="The latest record" />
-      <div className="mt-2"><LatestRecord d={latest} s={s} /></div>
-    </section>
-  );
-
-  const rail = (
-    <Rail className="grid min-w-0 content-start gap-6" label="About this story">
-      {dated && (
-        <section aria-labelledby="attention-title">
-          <RailHead id="attention-title">Sources per day</RailHead>
-          <Attention developments={developments} />
-        </section>
-      )}
-      <section aria-labelledby="coverage-title" className="grid gap-2">
-        <RailHead id="coverage-title">Coverage</RailHead>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <CoverageBar outlets={outlets} fallbackCount={s.source_count} size="lg" width={300} draw className="max-w-full" />
-          <span className="p-count" style={{ fontSize: 12.5, color: "var(--ink-2)" }}>{coverageText(outlets, s.source_count)}</span>
-        </span>
-        {outlets.length > 0 && <CoverageLegend outlets={outlets} />}
-      </section>
-      <ShareButton url={url} title={s.label} fill />
-      {(s.outlets ?? []).length > 0 && (
-        <section aria-labelledby="outlets-title">
-          <RailHead id="outlets-title">Who reported it · <span className="font-mono">{s.outlets.length}</span></RailHead>
-          <ol>
-            {s.outlets.slice(0, 12).map(({ outlet, reports }) => (
-              <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
-                <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-                <span className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
-                <span className="p-count">{plural(reports, "report", "reports")}</span>
-              </li>
-            ))}
-          </ol>
-          {s.outlets.length > 12 && <p className="p-count mt-2">+{s.outlets.length - 12} more</p>}
-        </section>
-      )}
-      {s.cast.length > 0 && (
-        <section aria-labelledby="cast-title">
-          <RailHead id="cast-title">Who is in it · <span className="font-mono">{s.cast.length}</span></RailHead>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {(s.cast_refs?.length ? s.cast_refs : s.cast.map((name) => ({ name, slug: null }))).slice(0, 12).map((c) =>
-              c.slug ? <Link key={c.name} href={`/entity/${c.slug}`} rel={entityRel(c)} className="p-chip">{c.name}</Link> : <span key={c.name} className="p-chip">{c.name}</span>,
-            )}
-          </div>
-        </section>
-      )}
-    </Rail>
   );
 
   return (
@@ -182,9 +141,8 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
       <div className="contents lg:hidden"><BackBar label="Stories" href="/trending" /></div>
       <div className="mx-auto grid max-w-[1020px] gap-8 px-[var(--gutter)] pb-[calc(var(--tabbar)+32px)] pt-4 lg:grid-cols-[minmax(0,640px)_340px] lg:justify-center lg:gap-10 lg:pb-16 lg:pt-8">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
-          {head}
+          <WhereItStands s={s} />
           {route}
-          {latestRow}
           {photos.length > 0 && (
             <section aria-labelledby="photos-title">
               <SectionHead id="photos-title" title="From the reports" sub={plural(photos.length, "photograph", "photographs")} />
@@ -198,43 +156,8 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
             </section>
           )}
         </div>
-        {rail}
+        <StoryRail s={s} developments={developments} />
       </div>
     </>
-  );
-}
-
-/**
- * The latest development as a record row: its subject and date, its title,
- * its sources, and its photograph when the story's photos can credit it.
- */
-function LatestRecord({ d, s }: { d: StoryDevelopment; s: TrendingStoryDetail }) {
-  const subject = sectorGroup(d.sector)?.name;
-  const credit = d.image_url ? (s.photos ?? []).find((p) => p.url === d.image_url)?.outlet ?? null : null;
-  const photo = REPORT_IMAGES && d.image_url ? d.image_url : null;
-  const at = reportedAt(d);
-  const prov = [at ? shortDate(at) : null, d.source_count != null ? plural(d.source_count, "source", "sources") : null].filter((x): x is string => Boolean(x));
-  return (
-    <Link href={`/story/${d.id}`} className="p-row group" style={{ padding: "14px 16px" }}>
-      <div className="flex items-start gap-3">
-        <div className="grid min-w-0 flex-1 gap-1.5">
-          <span className="p-meta">
-            {subject && <><span className="p-meta__subject">{subject}</span>{prov.length > 0 && <span className="p-meta__sep" />}</>}
-            {prov.map((p, i) => <span key={p} className="contents">{i > 0 && <span className="p-meta__sep" />}<span className="p-meta__prov">{p}</span></span>)}
-          </span>
-          <h3 className="p-row__title">{d.title}</h3>
-        </div>
-        {photo && (
-          <figure className="p-thumb" style={{ width: 108, height: 80 }}>
-            <PhotoImg src={photo} alt={credit ? `Photo: ${credit.name}` : "Photo from a report on this story"} />
-            {credit && (
-              <figcaption className="p-thumb__credit" title={`Photo: ${credit.name}`}>
-                <OutletIcon domain={credit.domain} code={credit.code} name={credit.name} size={16} />
-              </figcaption>
-            )}
-          </figure>
-        )}
-      </div>
-    </Link>
   );
 }

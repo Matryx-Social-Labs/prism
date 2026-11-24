@@ -263,7 +263,7 @@ export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: 
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
   const xposts = X_POSTS ? (event.x_posts ?? []) : [];
-  const developments = boundaryVerified ? (routeStory?.developments.length ?? 0) : 0;
+  const developments = boundaryVerified ? (routeStory?.counts.developments ?? 0) : 0;
   const navItems: NavItem[] = [
     { id: "lens-brief", label: "Brief" },
     ...(reports.length > 1 ? [{ id: "changed", label: "What changed", count: reports.length }] : []),

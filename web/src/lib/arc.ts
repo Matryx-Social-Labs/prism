@@ -3,18 +3,17 @@ import type { TrendingStory } from "@/lib/api";
 /**
  * How a row on the chart of arcs reads a story's clock.
  *
- * SPAN is whole days between first sighting and last movement (0 for a story
- * that began today). A story is STALE when it has not moved in three days:
- * the row keeps its place but prints on a half-weight rule, the way the chart
- * marks a train that has not been updated. Both come from the story's own
- * timestamps; a story without them reports neither, rather than 0.
+ * SPAN is the API's day count: calendar days the story covers, inclusive (1
+ * for a story that began today), the same query the story page prints, so the
+ * row and the page never disagree; null when the API did not count it. A story
+ * is STALE when it has not moved in three days: the row keeps its place but
+ * prints on a half-weight rule, the way the chart marks a train that has not
+ * been updated; a story without a last movement is never stale.
  */
 export const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
-export function spanDays(s: Pick<TrendingStory, "first_seen_at" | "last_updated_at">): number | null {
-  if (!s.first_seen_at || !s.last_updated_at) return null;
-  const ms = Date.parse(s.last_updated_at) - Date.parse(s.first_seen_at);
-  return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 86_400_000)) : null;
+export function spanDays(s: Pick<TrendingStory, "days">): number | null {
+  return s.days ?? null; // an API from before `days` sends none: uncounted, not 0
 }
 
 export function isStale(s: Pick<TrendingStory, "last_updated_at">, now = Date.now()): boolean {

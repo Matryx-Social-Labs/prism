@@ -15,7 +15,6 @@ import { findQuote } from "@/lib/quotes";
 import { stateBySlug } from "@/lib/regions";
 import { sectorGroup } from "@/lib/sectors";
 import { indexSources } from "@/lib/sources";
-import { spanDays } from "@/lib/spine";
 
 // Every share card, built once for any shape: the link preview (each route's
 // opengraph-image) and Instagram's post and Story (/card/<format>/<path>, for
@@ -67,8 +66,10 @@ export async function trendingCard(slug: string, format: CardFormat): Promise<Bu
   if (!s) return null;
   const verified = s.boundary_status === "verified";
   const t = tally((s.outlets ?? []).map((o) => o.outlet));
-  const devs = s.developments.length;
-  const days = spanDays(s.developments);
+  const devs = s.counts.developments;
+  const days = s.counts.days;
+  // The route glyph draws every development's date, so it needs them all: a
+  // partial page (the API sends 30, newest first) draws no route rather than a short one.
   const dated = s.developments.map((d) => d.occurred_at).filter((x): x is string => !!x);
   const route = verified && dated.length === devs ? dated.sort() : null;
   const meta = [sectorGroup(s.sector)?.name ?? "", days ? `${days} ${days === 1 ? "day" : "days"}` : ""];

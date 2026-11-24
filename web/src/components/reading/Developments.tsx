@@ -1,0 +1,92 @@
+"use client";
+
+import { useRef, useState } from "react";
+
+import { FacetChips, StoryTimeline } from "@/components/StoryTimeline";
+import { fetchTrendingStory, type StoryDevelopment, type StoryFacetCount } from "@/lib/api";
+import { fmt } from "./figures";
+
+/**
+ * A story's developments, one API page at a time (newest first): the facet
+ * chips count the whole story and refetch, "Older developments" appends the
+ * next page by its cursor. A response that arrives after the reader chose
+ * again is dropped. The rows print through StoryTimeline with its own chips off.
+ */
+type View = { facet: string | null; rows: StoryDevelopment[]; cursor: string | null };
+type Failed = { facet: string | null; before: string | null } | null;
+
+/** The rows shown, then the new page's rows not already among them. */
+function append(rows: StoryDevelopment[], more: StoryDevelopment[]): StoryDevelopment[] {
+  const seen = new Set(rows.map((d) => d.id));
+  return [...rows, ...more.filter((d) => !seen.has(d.id))];
+}
+
+export function Developments({ slug, developments, nextBefore, facets, total, cast, mode }: {
+  slug: string;
+  developments: StoryDevelopment[];
+  nextBefore: string | null;
+  facets: StoryFacetCount[];
+  /** counts.developments: the whole story. */
+  total: number;
+  cast: string[];
+  mode: "timeline" | "related";
+}) {
+  const first: View = { facet: null, rows: developments, cursor: nextBefore };
+  const [view, setView] = useState<View>(first);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState<Failed>(null);
+  const [loaded, setLoaded] = useState(false);
+  const latest = useRef(0); // the request whose answer still counts
+
+  const counts = new Map(facets.map((f) => [f.facet, f.n]));
+  const of = view.facet ? counts.get(view.facet) ?? 0 : total;
+
+  async function load(facet: string | null, before: string | null) {
+    const id = ++latest.current;
+    setLoading(true);
+    setFailed(null);
+    try {
+      const page = await fetchTrendingStory(slug, { ...(before ? { before } : {}), ...(facet ? { facet } : {}) });
+      if (id !== latest.current) return;
+      if (!page) throw new Error("story not found");
+      setView({ facet, rows: before ? append(view.rows, page.developments) : page.developments, cursor: page.next_before });
+      setLoaded(Boolean(before));
+    } catch {
+      if (id === latest.current) setFailed({ facet, before });
+    } finally {
+      if (id === latest.current) setLoading(false);
+    }
+  }
+
+  function choose(facet: string | null) {
+    if (facet) return void load(facet, null);
+    latest.current += 1; // drop whatever is in flight
+    setView(first);
+    setLoading(false);
+    setFailed(null);
+    setLoaded(false);
+  }
+
+  // No development is "here" on the story's own page: that mark belongs to a record.
+  const rows = view.rows.map((d) => (d.is_current ? { ...d, is_current: false } : d));
+  return (
+    <>
+      <FacetChips counts={counts} total={total} chosen={view.facet} choose={choose} />
+      <div aria-busy={loading}>
+        <StoryTimeline story={{ developments: rows, cast }} mode={mode} chips={false} />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {(view.cursor || failed) && (
+          <button type="button" className="p-btn p-btn--secondary" disabled={loading} aria-busy={loading}
+            onClick={() => (failed ? load(failed.facet, failed.before) : load(view.facet, view.cursor))}>
+            {loading ? "Loading…" : failed ? "Try again" : "Older developments"}
+          </button>
+        )}
+        <p role="status" aria-live="polite" className="p-count">
+          {loaded && <><span className="sr-only">Showing </span>{fmt(view.rows.length)} of {fmt(of)}</>}
+        </p>
+        {failed && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{failed.before ? "Older developments could not load." : "These developments could not load."}</p>}
+      </div>
+    </>
+  );
+}

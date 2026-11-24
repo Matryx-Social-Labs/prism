@@ -5,7 +5,7 @@ import type { TrendingStory } from "@/lib/api";
 
 const story = (slug: string, boundary_status?: "provisional" | "verified"): TrendingStory => ({
   slug, label: `Story ${slug}`, photos: [], cast: [], source_count: 3, velocity: 0, developments: 2, sector: "politics",
-  hero_title: null, hero_image: null, hero_event_id: `ev-${slug}`, first_seen_at: null, last_updated_at: null, route: null, boundary_status,
+  hero_title: null, hero_image: null, hero_event_id: `ev-${slug}`, first_seen_at: null, last_updated_at: null, days: null, route: null, boundary_status,
 });
 
 // Audit A5: every arc a hub linked was a provisional grouping, whose page asks

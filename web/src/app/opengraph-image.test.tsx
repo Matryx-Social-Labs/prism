@@ -79,8 +79,28 @@ describe("the developing story's share card", () => {
       slug: "ring-road", label: "The ring road", sector: "politics", boundary_status: "provisional",
       outlets: [outlet("thehindu"), outlet("deccanherald")],
       developments: [{ id: "d1", occurred_at: "2026-09-26T00:00:00Z" }, { id: "d2", occurred_at: "2026-09-27T00:00:00Z" }],
+      counts: { days: 2, developments: 2, outlets: 2, languages: 1 },
     });
     expect(await cardText(trendingRoute.default({ params: Promise.resolve({ slug: "ring-road" }) }))).toContain("2 records · 2 of 40 monitored outlets");
+  });
+
+  // The API sends one page of developments (30, newest first). The card counts
+  // the whole story, and draws the route only when it holds every development:
+  // thirty dates are never shown as the whole story.
+  it("counts the whole story and draws no route from a partial page", async () => {
+    const verified = {
+      slug: "ring-road", label: "The ring road", sector: "politics", boundary_status: "verified", outlets: [],
+      developments: [{ id: "d2", occurred_at: "2026-09-27T00:00:00Z" }, { id: "d1", occurred_at: "2026-09-26T00:00:00Z" }],
+      counts: { days: 9, developments: 40, outlets: 2, languages: 1 },
+    };
+    const card = () => cardText(trendingRoute.default({ params: Promise.resolve({ slug: "ring-road" }) }));
+    fetchTrendingStory.mockResolvedValue(verified);
+    const partial = await card();
+    expect(partial).toContain("40 developments");
+    expect(partial).toContain("9 DAYS");
+    expect(partial).not.toContain("26 SEPT");
+    fetchTrendingStory.mockResolvedValue({ ...verified, counts: { ...verified.counts, developments: 2 } });
+    expect(await card()).toContain("26 SEPT");
   });
 });
 

@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
-import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
+import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
 
 const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count });
 
@@ -18,30 +18,152 @@ describe("Sources per day — uncounted days are never zero", () => {
   });
 });
 
+const edge = (over: Partial<StoryEdge> = {}): StoryEdge => ({
+  ...dev("z", "2026-09-22", "The latest development", 3), first_published_at: "2026-09-22T08:30:00Z",
+  headline_by: "prism", lead_outlet: "The Hindu", reports: 3, outlets: 2, languages: 1, ...over,
+});
+
 function story(over: Partial<TrendingStoryDetail> = {}): TrendingStoryDetail {
   return {
     slug: "s", canonical_slug: "s", label: "Jamui harassment case", photos: [], outlets: [], cast: [], sector: "politics",
     source_count: 4, velocity: 1, status: "active", timeline_cast: [], branches: null, related: [], boundary_status: "provisional",
-    developments: [dev("a", "2026-09-19", "First report", 3, true), dev("b", "2026-09-22", "Latest report", 1)],
+    developments: [dev("b", "2026-09-22", "Newest on the page", 1), dev("a", "2026-09-19", "Older on the page", 3, true)],
+    next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 }, facets: [], latest: null, first: null,
     ...over,
   };
 }
 
+// The page holds 2 rows of a 5,690-development story: every figure comes from counts.
+const paged = (over: Partial<TrendingStoryDetail> = {}) => story({
+  boundary_status: "verified", next_before: "c1",
+  counts: { days: 120, developments: 5690, outlets: 41, languages: 6 },
+  latest: edge(), first: edge({ id: "f1", title: "Where it began" }),
+  ...over,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-09-23T12:00:00Z")); // a day after the latest development
+});
+afterEach(() => vi.useRealTimers());
+
 describe("The story arc — a provisional grouping", () => {
-  it("says it is provisional, implies no order, marks no development as here, and ends on the latest record", () => {
+  it("says it is provisional, implies no order, and marks no development as here", () => {
     render(<StoryArc s={story()} />);
     expect(screen.getAllByText("Provisional grouping").length).toBeGreaterThan(0);
+    expect(screen.getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
     expect(screen.getByText(/No chronology implied/)).toBeInTheDocument();
     expect(screen.queryByText(/You are here/i)).toBeNull();
-    const latest = screen.getByRole("region", { name: "The latest record" });
-    expect(latest.querySelector("a")).toHaveAttribute("href", "/story/b");
     expect(screen.queryByText("How it unfolded")).toBeNull();
   });
 
-  // Founder decision (27 Sep): related coverage counts records, never "developments".
-  it("counts its members as records, not developments", () => {
-    const { container } = render(<StoryArc s={story()} />);
-    expect(screen.getByText("2 records")).toBeInTheDocument();
+  // Founder decision (27 Sep): related coverage counts reports, never "developments".
+  it("counts its members as reports, not developments", () => {
+    const { container } = render(<StoryArc s={paged({ boundary_status: "provisional" })} />);
+    expect(screen.getByRole("link", { name: "5,690 reports" })).toHaveAttribute("href", "#developments");
     expect(container.textContent).not.toMatch(/\d+ developments?\b/);
+  });
+});
+
+describe("Where it stands — the whole story's counts", () => {
+  it("prints counts, not the rows on the page, each figure a way in", () => {
+    render(<StoryArc s={paged()} />);
+    expect(screen.getByRole("list", { name: "Where it stands" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "5,690 developments" })).toHaveAttribute("href", "#developments");
+    expect(screen.getByRole("link", { name: "120 days running" })).toHaveAttribute("href", "/story/f1");
+    expect(screen.getByRole("button", { name: "41 outlets" })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByRole("button", { name: "6 languages" })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(document.getElementById("developments")).toHaveTextContent("All developments");
+  });
+
+  it("uses the singular for one, and says one source so far", () => {
+    render(<StoryArc s={paged({ counts: { days: 1, developments: 1, outlets: 1, languages: 1 } })} />);
+    expect(screen.getByRole("link", { name: "1 day running" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1 development" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 outlet" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 language" })).toBeInTheDocument();
+    expect(screen.getByText("One source so far")).toBeInTheDocument();
+  });
+
+  it("prints a dash, never 0, for a figure not counted, and does not link it", () => {
+    render(<StoryArc s={paged({ counts: { days: null, developments: 5690, outlets: 41, languages: 0 } })} />);
+    expect(screen.queryByRole("link", { name: /days running/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /languages/ })).toBeNull();
+    expect(screen.getByText("days running")).toBeInTheDocument();
+    expect(screen.getAllByText("Not counted yet")).toHaveLength(2);
+    expect(screen.getAllByText("—")).toHaveLength(2);
+  });
+
+  it("says nothing about verification on a verified story", () => {
+    render(<StoryArc s={paged()} />);
+    expect(screen.queryByText(/^Verified/)).toBeNull();
+    expect(screen.queryByText(/Each development was checked/)).toBeNull();
+    expect(screen.queryByText("Provisional grouping")).toBeNull();
+  });
+
+  it("shares the story by its counts, from one button on the page", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      render(<StoryArc s={paged()} />);
+      const buttons = screen.getAllByRole("button", { name: "Share this story" });
+      expect(buttons).toHaveLength(1);
+      fireEvent.click(buttons[0]);
+      await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ text: "Jamui harassment case — 5,690 developments, 41 outlets, 6 languages." })));
+    } finally {
+      delete (navigator as { share?: unknown }).share;
+    }
+  });
+});
+
+describe("Latest — where the story is now, above its developments", () => {
+  it("links the latest headline to its record before the developments list", () => {
+    render(<StoryArc s={paged()} />);
+    const latest = screen.getByRole("link", { name: "The latest development" });
+    expect(latest).toHaveAttribute("href", "/story/z");
+    const list = screen.getByRole("heading", { name: /All developments/ });
+    expect(latest.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Latest" })).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing new/)).toBeNull();
+    expect(screen.getByText("2 outlets · 1 language")).toBeInTheDocument();
+  });
+
+  it("says whose headline it is", () => {
+    const { unmount } = render(<StoryArc s={paged()} />);
+    expect(screen.getByText("Prism's headline, from 3 reports")).toBeInTheDocument();
+    unmount();
+    render(<StoryArc s={paged({ latest: edge({ headline_by: null, lead_outlet: "Dainik Bhaskar", headline_lang: "hi" }) })} />);
+    expect(screen.getByText("Dainik Bhaskar's headline in Hindi")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "The latest development" })).toHaveAttribute("lang", "hi");
+  });
+
+  it("says one source so far for a latest development from one outlet", () => {
+    render(<StoryArc s={paged({ latest: edge({ outlets: 1, languages: 1 }) })} />);
+    expect(screen.getByText("One source so far")).toBeInTheDocument();
+    expect(screen.queryByText(/1 outlet ·/)).toBeNull();
+  });
+
+  it("says a story has gone quiet when its latest development is a week old or more", () => {
+    vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
+    render(<StoryArc s={paged()} />);
+    expect(screen.getByText("Nothing new in 10 days.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Last development" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
+  });
+});
+
+describe("The rail", () => {
+  it("draws sources per day only when the page holds every development", () => {
+    const { unmount } = render(<StoryArc s={paged()} />);
+    expect(screen.queryByRole("heading", { name: "Sources per day" })).toBeNull();
+    unmount();
+    render(<StoryArc s={paged({ next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 } })} />);
+    expect(screen.getByRole("heading", { name: "Sources per day" })).toBeInTheDocument();
+  });
+
+  it("counts who reported it from the story's counts", () => {
+    const outlet = (slug: string) => ({ outlet: { slug, publisher: slug, name: slug, code: "X", origin: "national", language: "en" }, reports: 1 });
+    render(<StoryArc s={paged({ outlets: [outlet("a"), outlet("b")] })} />);
+    expect(screen.getByRole("heading", { name: "Who reported it · 41" })).toBeInTheDocument();
   });
 });

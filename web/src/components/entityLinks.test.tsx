@@ -47,6 +47,7 @@ describe("links to actor pages", () => {
       slug: "s", canonical_slug: "s", label: "A story", sector: "politics", source_count: 3, velocity: 1,
       developments: [], outlets: [], photos: [], boundary_status: "provisional", branches: null, related: [],
       last_updated_at: null, shared_cast: [], causal: false,
+      next_before: null, facets: [], counts: { days: null, developments: 0, outlets: 3, languages: 1 }, latest: null, first: null,
       cast: ["Mumbai Police", "Asha Rao", "Nobody"],
       cast_refs: [
         { name: "Mumbai Police", slug: "mumbai-police", indexable: true },

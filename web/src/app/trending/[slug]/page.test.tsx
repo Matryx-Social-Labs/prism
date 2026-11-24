@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrendingStoryDetail } from "@/lib/api";
 
 const fetchTrendingStory = vi.hoisted(() => vi.fn());
@@ -14,6 +14,7 @@ import { generateMetadata } from "@/app/trending/[slug]/page";
 const story = {
   slug: "s", canonical_slug: "s", label: "Sebi urges government to scrap long-term capital gains tax",
   boundary_status: "verified", source_count: 13, developments: [{ title: "Sebi urges government to scrap long-term capital gains tax" }, { title: "Sitharaman signals a review" }],
+  counts: { days: 2, developments: 2, outlets: 13, languages: 1 }, latest: null, first: null,
 } as unknown as TrendingStoryDetail;
 
 beforeEach(() => fetchTrendingStory.mockReset().mockResolvedValue(story));
@@ -23,4 +24,29 @@ it("titles a story apart from the record it is labelled after", async () => {
   expect(meta.title).toBe(`${story.label}: the story so far`);
   expect(meta.title).not.toBe(story.developments[0].title);
   expect(meta.openGraph?.title).toBe(story.label);
+});
+
+// The API pages a story's developments (newest first, 30 at a time): one live
+// story has 5,690. The description and the index rule count the whole story,
+// never the page it happened to send.
+describe("a story whose page holds fewer developments than it has", () => {
+  const paged = {
+    ...story, source_count: 41,
+    developments: [{ title: "Newest on the page" }, { title: "Second on the page" }],
+    counts: { days: 120, developments: 5690, outlets: 41, languages: 6 },
+    latest: { title: "The latest development" },
+  } as unknown as TrendingStoryDetail;
+
+  it("describes it by its counts and its latest development", async () => {
+    fetchTrendingStory.mockResolvedValue(paged);
+    const meta = await generateMetadata({ params: Promise.resolve({ slug: "s" }) });
+    expect(meta.description).toBe("41 outlets · 5690 developments — The latest development");
+  });
+
+  it("indexes by the story's counts, not the page's rows", async () => {
+    fetchTrendingStory.mockResolvedValue({ ...paged, developments: [{ title: "Only row" }] });
+    expect((await generateMetadata({ params: Promise.resolve({ slug: "s" }) })).robots).toBeUndefined();
+    fetchTrendingStory.mockResolvedValue({ ...paged, counts: { ...paged.counts, developments: 1 } });
+    expect((await generateMetadata({ params: Promise.resolve({ slug: "s" }) })).robots).toBeDefined();
+  });
 });

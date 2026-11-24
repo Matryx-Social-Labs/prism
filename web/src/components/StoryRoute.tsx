@@ -17,7 +17,8 @@ import { followRel } from "@/lib/seo";
  * The event payload carries no arc; /trending/{slug} owns it, built from the
  * story's frozen member set, so the ticket and the route page can never
  * disagree about which developments exist. No slug, no section: a story with
- * one development has no route to show.
+ * one development has no route to show. It shows the story's latest page of
+ * developments (newest first, as the API pages them), counted from counts.
  */
 export function StoryRoute({ slug, currentId, onLoad }: { slug: string; currentId: string; onLoad?: (s: TrendingStoryDetail | null) => void }) {
   const [story, setStory] = useState<TrendingStoryDetail | null | undefined>(undefined);
@@ -44,7 +45,7 @@ export function StoryRoute({ slug, currentId, onLoad }: { slug: string; currentI
       </div>
     );
   }
-  if (!story || story.developments.length < 2) return null;
+  if (!story || story.counts.developments < 2) return null;
 
   if (story.boundary_status !== "verified") {
     return (

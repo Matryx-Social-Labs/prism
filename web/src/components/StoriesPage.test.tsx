@@ -20,7 +20,7 @@ function story(over: Partial<TrendingStory> = {}): TrendingStory {
     slug: "kerala-power", label: "CPI(M) · Pinarayi Vijayan", cast: ["CPI(M)", "Pinarayi Vijayan"],
     source_count: 4, velocity: 3, developments: 5, sector: "politics",
     hero_title: "Kerala power crisis deepens", hero_image: null, route: null, photos: [],
-    hero_event_id: "ev-1", first_seen_at: iso(6 * DAY), last_updated_at: iso(2 * 3_600_000),
+    hero_event_id: "ev-1", first_seen_at: iso(6 * DAY), last_updated_at: iso(2 * 3_600_000), days: 7,
     ...over,
   };
 }
@@ -113,7 +113,7 @@ describe("Trending — the chart of arcs", () => {
     expect(r).toHaveAttribute("rel", "nofollow");
     expect(r.textContent).toMatch(/5 records · 4 outlets/);
     expect(r.textContent).not.toMatch(/development/);
-    expect(r.textContent).toMatch(/5 days/); // 6 days less two hours, floored
+    expect(r.textContent).toMatch(/7 days/); // the API's count, inclusive (lib/arc), as the story page prints it
     expect(r.textContent).toMatch(/updated 2h ago/);
     expect(r.textContent).not.toMatch(/Provisional|Verified/);
   });
