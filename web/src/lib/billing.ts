@@ -73,8 +73,11 @@ export function gstBreakup(paise: number) {
 /** "including ₹22.73 GST (18%)", printed beside a price offered for sale. */
 export const gstIncluded = (paise: number) => `including ${gstBreakup(paise).gst} GST (${Math.round(GST_RATE * 100)}%)`;
 
-export async function fetchPlans(): Promise<PlansOut> {
-  const r = await fetch(`${API_URL}/api/v1/billing/plans`, { cache: "no-store" });
+/** Uncached by default: what checkout sells is the price of the moment. The
+ *  landing passes a clock — it only prints "from ₹149", and an uncached fetch
+ *  would make Next render `/` on every hit instead of prerendering it. */
+export async function fetchPlans(revalidate?: number): Promise<PlansOut> {
+  const r = await fetch(`${API_URL}/api/v1/billing/plans`, revalidate ? { next: { revalidate } } : { cache: "no-store" });
   if (!r.ok) throw new Error(`plans ${r.status}`);
   return r.json();
 }

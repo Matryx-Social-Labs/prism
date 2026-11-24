@@ -15,6 +15,13 @@ first time it is needed each day, and deleted with the set within two days, so
 a hash cannot be tied to a person or to another day, and none reaches Postgres
 — the table holds only the count. The same salt keys the per-visitor cap that
 stops one script inflating the numbers.
+
+Readers, not traffic (T-005): page views, arrivals and visitor-days count a
+browser only once it has sent BOTH the arrival and a view of one page load that
+day from one address (`reader`, below). Everything else a browser sends as a
+view is counted apart, as event `automated` with why: a declared crawler, a
+desktop Chrome more than a year old (`stale_browser`), a view with no arrival
+from the same address and browser, or a browser past the day's fresh tabs.
 """
 
 from __future__ import annotations
@@ -23,7 +30,7 @@ import hashlib
 import re
 import secrets
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
@@ -48,6 +55,13 @@ EVENTS_PER_VISITOR_PER_DAY = 400
 # it or key on a /24 if the dashboard ever shows addresses pinned at it.
 EVENTS_PER_IP_PER_DAY = 5000
 NEW_VISITORS_PER_IP_PER_DAY = 50
+# Arrivals (fresh tabs) one visitor may open in a day before its views are
+# counted as a flood. A reader opens a handful; the October fleet averaged ~70
+# arrivals per visitor per day, every page a fresh tab.
+# ponytail: behind carrier NAT with Chrome's reduced user agent many readers can
+# share one visitor hash — raise it if the dashboard shows "flood" on days
+# without a fleet.
+ARRIVALS_PER_VISITOR_PER_DAY = 20
 
 # Kinds of page (web/src/lib/analytics.pageKind is the other half of this list).
 PAGES = frozenset({
@@ -121,6 +135,23 @@ BOT = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|preview|curl|wget|
                  r"node-fetch|go-http|java/|okhttp|phantomjs|puppeteer|playwright", re.IGNORECASE)
 
 
+# Chrome stable release dates by major (Chromium schedule,
+# chromiumdash.appspot.com/fetch_milestone_schedule, read 2026-11-25; 159 onward
+# are SCHEDULED dates, not releases yet).
+# ponytail: the table is exact until a year past its last entry (2028-02); after
+# that the threshold freezes and flags fewer browsers, never more. Refresh it
+# from the schedule.
+CHROME_STABLE: tuple[tuple[int, date], ...] = (
+    (142, date(2025, 10, 28)), (143, date(2025, 12, 2)), (144, date(2026, 1, 13)), (145, date(2026, 2, 10)),
+    (146, date(2026, 3, 10)), (147, date(2026, 4, 7)), (148, date(2026, 5, 5)), (149, date(2026, 6, 2)),
+    (150, date(2026, 6, 30)), (151, date(2026, 7, 28)), (152, date(2026, 8, 25)), (153, date(2026, 9, 8)),
+    (154, date(2026, 9, 22)), (155, date(2026, 10, 6)), (156, date(2026, 10, 20)), (157, date(2026, 11, 3)),
+    (158, date(2026, 11, 17)), (159, date(2026, 12, 8)), (160, date(2027, 1, 5)), (161, date(2027, 1, 19)),
+    (162, date(2027, 2, 2)),
+)
+CHROME = re.compile(r"Chrome/(\d+)\.")
+
+
 def today() -> date:
     return datetime.now(IST).date()
 
@@ -129,10 +160,29 @@ def is_bot(user_agent: str) -> bool:
     return not user_agent or bool(BOT.search(user_agent))
 
 
+def stale_browser(user_agent: str, day: date) -> bool:
+    """A desktop Chrome older than the stable release of a year before `day`.
+    Desktop Chrome updates itself, so a build years old is a script wearing an
+    old browser string (the October fleet: Chrome 103–133 on Windows). Android
+    is exempt on purpose: Chrome 138 is the last build for Android 8 and 9, so
+    an old Android reader is a reader, and Samsung Internet, UC and Mi browsers
+    (all Android) ship an older Chromium. iOS Chrome says `CriOS/`, so it never
+    matches."""
+    m = CHROME.search(user_agent)
+    if m is None or "Android" in user_agent:
+        return False
+    year_ago = day - timedelta(days=365)
+    floor = max((major for major, released in CHROME_STABLE if released <= year_ago), default=CHROME_STABLE[0][0])
+    return int(m.group(1)) < floor
+
+
 def source(ref_host: str, shared: str) -> str:
     """Where an arrival came from. A link carrying `?s=<surface>` came from a
     Share button, whatever app it travelled through — chat apps often strip the
-    referrer, so the marker is the reliable half."""
+    referrer, so the marker is the reliable half. `s=tab` is not a share: a tab
+    left open from an earlier day sends its arrival again on a new IST day."""
+    if shared == "tab":
+        return "tab"
     if shared in SHARE_SURFACES:
         return f"share:{shared}"
     host = ref_host.lower().strip(".")
@@ -172,6 +222,45 @@ async def day_salt(r, day: str) -> str:
     key = f"prism:usage:salt:{day}"
     await r.set(key, secrets.token_hex(16), nx=True, ex=TWO_DAYS_S)
     return await r.get(key)
+
+
+# One browser's day (salt + address + browser), as a Redis hash. Atomic because
+# the arrival and the view of one page load arrive concurrently. ARGV: kind
+# (arrival | view), dim, the fresh-tab cap, the TTL. Fields: `arrivals`, `flood`,
+# `paired`, and `p|<kind>|<dim>` = beacons held until the other kind comes.
+# Returns {verdict} or, once both kinds are held, {'paired', field, n, ...}.
+_PAIR = """
+local k, kind = KEYS[1], ARGV[1]
+if kind == 'arrival' then
+  local n = redis.call('HINCRBY', k, 'arrivals', 1)
+  redis.call('EXPIRE', k, ARGV[4])
+  if n > tonumber(ARGV[3]) then redis.call('HSET', k, 'flood', 1) end
+end
+if redis.call('HEXISTS', k, 'flood') == 1 then return {'flood'} end
+if redis.call('HEXISTS', k, 'paired') == 1 then return {'reader'} end
+redis.call('HINCRBY', k, 'p|' .. kind .. '|' .. ARGV[2], 1)
+redis.call('EXPIRE', k, ARGV[4])
+local all, out, kinds = redis.call('HGETALL', k), {'paired'}, {}
+for i = 1, #all, 2 do
+  local held = string.match(all[i], '^p|(%a+)|')
+  if held then kinds[held] = true; table.insert(out, all[i]); table.insert(out, all[i + 1]) end
+end
+if not (kinds['arrival'] and kinds['view']) then return {'held'} end
+for i = 2, #out, 2 do redis.call('HDEL', k, out[i]) end
+redis.call('HSET', k, 'paired', 1)
+return out
+"""
+
+
+async def reader(r, day: str, visitor_hash: str, kind: str, dim: str) -> tuple[str, list[tuple[str, str, int]]]:
+    """Is this arrival or view a reader's? `reader` (already paired today),
+    `held` (waiting for the other kind), `flood` (past the fresh-tab cap), or
+    `paired` with every held (kind, dim, n), this one included, to count now.
+    Dims come from closed lists, so the hash stays small."""
+    reply = await r.eval(_PAIR, 1, f"prism:usage:pair:{day}:{visitor_hash}", kind, dim,
+                         ARRIVALS_PER_VISITOR_PER_DAY, TWO_DAYS_S)
+    held = [(*field.split("|", 2)[1:], int(n)) for field, n in zip(reply[1::2], reply[2::2], strict=True)]
+    return reply[0], held
 
 
 async def bump(db: AsyncSession, event: str, dim: str = "", day: date | None = None, n: int = 1) -> None:
@@ -232,6 +321,19 @@ def demo() -> None:
     assert dimension("survey", "check:partly") == "check:partly" and dimension("survey", "check:maybe") is None
     assert is_bot("Mozilla/5.0 (compatible; Googlebot/2.1)") and is_bot("") and not is_bot("Mozilla/5.0 (iPhone)")
     assert visitor("s1", "1.2.3.4", "ua") != visitor("s2", "1.2.3.4", "ua"), "a new salt must give a new hash"
+    assert source("www.google.co.in", "tab") == "tab" and "tab" not in SHARE_SURFACES
+    day = date(2026, 11, 25)
+
+    def chrome(major: int, os: str = "Windows NT 10.0; Win64; x64") -> str:
+        return f"Mozilla/5.0 ({os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"
+
+    assert stale_browser(chrome(133), day), "a year before 2026-11-25 the stable major was 142"
+    assert not stale_browser(chrome(142), day) and not stale_browser(chrome(158), day)
+    assert not stale_browser(chrome(120, "Linux; Android 9; SM-J600G"), day), "an old Android is a reader"
+    assert not stale_browser("Mozilla/5.0 (iPhone) CriOS/120.0.0.0 Mobile Safari/604.1", day)
+    assert not stale_browser("Mozilla/5.0 (Windows NT 10.0; rv:120.0) Gecko/20100101 Firefox/120.0", day)
+    assert stale_browser(chrome(161), date(2030, 1, 1)) and not stale_browser(chrome(162), date(2030, 1, 1)), \
+        "past the table the floor freezes at its last major"
 
 
 if __name__ == "__main__":

@@ -106,7 +106,7 @@ async function loadEvidence(): Promise<Evidence | null> {
 
 /** "₹149": the cheapest monthly plan the pricing source offers, or nothing. */
 async function plusFrom(): Promise<string | null> {
-  const plans = await fetchPlans().catch(() => null);
+  const plans = await fetchPlans(60).catch(() => null); // the feed's clock, so `/` keeps one
   const monthly = (plans?.plans ?? []).filter((p) => p.period === "month").sort((a, b) => a.amount_paise - b.amount_paise)[0];
   return monthly ? rupees(monthly.amount_paise) : null;
 }

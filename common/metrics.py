@@ -97,8 +97,24 @@ def _since_label(since: date | None) -> str:
     return f"counting since {since:%-d %b}" if since else "nothing counted yet"
 
 
-async def visits(db: AsyncSession, w: dict[str, date], since: date | None) -> dict[str, Any]:
+# Why a view is not a reader's (api/routes/beacon.py), in words.
+AUTOMATED_WHY = {
+    "declared": "declared crawler",
+    "stale": "desktop Chrome over a year old",
+    "unpaired": "no arrival from the same address",
+    "flood": f"more than {usage.ARRIVALS_PER_VISITOR_PER_DAY} fresh tabs from one address",
+}
+
+
+async def visits(db: AsyncSession, w: dict[str, date], since: date | None,
+                 automated_since: date | None = None) -> dict[str, Any]:
+    """`automated_since` is the first day automated views were counted apart
+    (dashboard reads it); before it they were inside page views, so its days
+    before are None."""
     src = f"usage_daily · {_since_label(since)}"
+    auto = await _usage(db, w, "automated", automated_since)
+    readers = (f" Readers only from {automated_since:%-d %b}; before that, automated traffic was inside."
+               if automated_since else " Automated traffic is not yet counted apart, so it is inside.")
     vis = await _usage(db, w, "visitors", since)
     views = await _usage(db, w, "view", since)
     arr = await _usage(db, w, "arrival", since)
@@ -115,17 +131,29 @@ async def visits(db: AsyncSession, w: dict[str, date], since: date | None) -> di
             _row("visitor_days", "Visitor-days", vis["current"], vis["previous"], src, series=vis["series"],
                  prev_series=vis["prev_series"],
                  note="Distinct visitors each day, added up: one person on three days counts three. "
-                      "Unique visitors over a month cannot be counted without tracking people, which we do not."),
-            _row("views", "Page views", views["current"], views["previous"], src, series=views["series"],
-                 prev_series=views["prev_series"]),
+                      "Unique visitors over a month cannot be counted without tracking people, which we do not."
+                      + readers),
+            _row("views", "Page views (readers)", views["current"], views["previous"], src, series=views["series"],
+                 prev_series=views["prev_series"], note=readers.strip()),
+            _row("automated_views", "Page views (automated)", auto["current"], auto["previous"],
+                 f"usage_daily · {_since_label(automated_since)}", series=auto["series"],
+                 prev_series=auto["prev_series"],
+                 note="Views a browser sent that are not counted as a reader's: a declared crawler, a desktop "
+                      "Chrome build more than a year old, a view with no arrival that day from the same address "
+                      f"and browser, or more than {usage.ARRIVALS_PER_VISITOR_PER_DAY} fresh tabs from one. "
+                      + (f"Counted apart since {automated_since:%-d %b}; before that they were inside page views."
+                         if automated_since else "Not counted apart yet; they are inside page views.")),
             _row("arrivals", "Arrivals", arr["current"], arr["previous"], src, series=arr["series"],
-                 note="The first page of each visit."),
+                 note="The first page of each visit." + readers),
             _row("shares", "Shares", shares["current"], shares["previous"], src, series=shares["series"]),
         ],
         "breakdowns": [
             {"key": "sources", "title": "Where visits came from", "rows": arr["split"], "source": src,
              "series": arr["split_series"]},
             {"key": "pages", "title": "Views by kind of page", "rows": views["split"], "source": src},
+            {"key": "automated", "title": "Automated page views, by why",
+             "rows": [{**r, "label": AUTOMATED_WHY.get(r["label"], r["label"])} for r in auto["split"]],
+             "source": f"usage_daily · {_since_label(automated_since)}"},
             {"key": "shared", "title": "What was shared", "rows": shares["split"], "source": src},
             {"key": "campaigns", "title": "Visits by the platform their link was made for (?ref= or utm_source)",
              "rows": campaigns["split"], "source": src, "series": campaigns["split_series"]},
@@ -507,12 +535,13 @@ async def dashboard(db: AsyncSession, days: int, today: date | None = None) -> d
     w = window(days, today)
     since = (await db.execute(text("SELECT min(day) FROM usage_daily"))).scalar()
     since_active = (await db.execute(text("SELECT min(day) FROM user_days"))).scalar()
+    since_automated = (await db.execute(text("SELECT min(day) FROM usage_daily WHERE event = 'automated'"))).scalar()
     return {
         "range": {"days": days, **{k: v.isoformat() for k, v in w.items()}, "tz": "Asia/Kolkata"},
         "counting_since": {"usage": since.isoformat() if since else None,
                            "active": since_active.isoformat() if since_active else None},
         "sections": [
-            await visits(db, w, since),
+            await visits(db, w, since, since_automated),
             await links(db, w, since),
             await signups(db, w),
             await engagement(db, w, since_active, since),

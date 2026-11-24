@@ -1153,7 +1153,7 @@ when the answer is not in the grounding set."* (`agent/README.md`). `answer_stre
   compare/numbers, ≤12 rows) — never streamed token-by-token.
 - **Cost guardrail, independent of the LLM provider's own accounting**: `common/quota.py` tracks
   an *estimated* daily Ask spend (`ASK_COST_USD = {"free": 0.0005, "plus": 0.003}` per answer)
-  against `ASK_DAILY_CEILING_USD = 25.0`, closing anonymous Ask at 80% of the ceiling and free Ask
+  against `ASK_DAILY_CEILING_USD = 5.0`, closing anonymous Ask at 80% of the ceiling and free Ask
   at 100% (Plus continues). Explicitly documented as an **under-counting** meter — a failed or
   aborted generation spends money but leaves nothing to count, so "bounding actual spend needs the
   provider's own accounting, not ours."

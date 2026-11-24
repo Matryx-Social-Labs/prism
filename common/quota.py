@@ -200,7 +200,7 @@ ASK_PER_MINUTE = 6
 # Estimated cost of one answer, by the model the plan gets (common/billing);
 # summed per day in Redis against the global ceiling below.
 ASK_COST_USD = {"free": 0.0005, "plus": 0.003}
-ASK_DAILY_CEILING_USD = 25.0  # at 80% anonymous Ask closes; at 100% free too; Plus continues
+ASK_DAILY_CEILING_USD = 5.0  # at 80% anonymous Ask closes; at 100% free too; Plus continues
 
 
 async def ask_questions_used(

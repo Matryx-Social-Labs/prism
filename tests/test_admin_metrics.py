@@ -127,6 +127,29 @@ async def test_a_day_before_counting_began_is_not_a_zero(seeded):
     assert views["previous"] is None
 
 
+async def test_automated_views_are_their_own_row_and_counted_from_their_own_first_day(seeded):
+    """T-005: page views describe readers; what a browser sent that is not a
+    reader's is a row of its own, split by why in words, and a day before it
+    was counted apart is None, not zero."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with session_scope() as s:
+        for dim, n in [("declared", 2), ("unpaired", 1)]:
+            await s.execute(text("INSERT INTO usage_daily (day, event, dim, count) VALUES (:d, 'automated', :m, :n)"),
+                            {"d": date(2031, 1, 30), "m": dim, "n": n})
+        visits = await metrics.visits(s, metrics.window(28, TODAY), since=date(2031, 1, 1),
+                                      automated_since=date(2031, 1, 30))
+        uncounted = await metrics.visits(s, metrics.window(28, TODAY), since=date(2031, 1, 1))
+    auto = _row(visits, "automated_views")
+    assert (auto["label"], auto["current"], auto["previous"]) == ("Page views (automated)", 3, None)
+    assert auto["series"][:-2] == [None] * 26 and auto["series"][-2:] == [3, 0]
+    assert "30 Jan" in auto["note"] and "30 Jan" in _row(visits, "views")["note"]
+    assert _row(visits, "views")["label"] == "Page views (readers)"
+    why = next(b for b in visits["breakdowns"] if b["key"] == "automated")
+    assert {r["label"]: r["current"] for r in why["rows"]} == {"declared crawler": 2, "no arrival from the same address": 1}
+    assert _row(uncounted, "automated_views")["current"] is None and _row(uncounted, "views")["note"]
+
+
 async def test_sign_ups_and_retention_are_counted_per_week(seeded):
     if not await _db_reachable():
         pytest.skip("no database")

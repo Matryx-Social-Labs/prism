@@ -34,6 +34,48 @@ describe("the usage beacon", () => {
     expect(JSON.stringify(send.mock.calls)).not.toContain("private");
   });
 
+  // The API counts a view as a reader's only when the same browser arrived that
+  // IST day, so a tab left open overnight must arrive again on the new day.
+  describe("an arrival per tab per IST day", () => {
+    const arrivals = () => send.mock.calls.filter(([e]) => e === "arrival");
+
+    it("sends one arrival on the first page and none on a later page the same day", () => {
+      const { rerender } = render(<UsageBeacon />);
+      expect(arrivals()).toHaveLength(1);
+      pathname.current = "/feed";
+      rerender(<UsageBeacon />);
+      expect(arrivals()).toHaveLength(1);
+    });
+
+    it("sends one tab arrival on the first page of a later day, with no referrer, campaign or link", () => {
+      Object.defineProperty(document, "referrer", { value: "https://www.google.co.in/", configurable: true });
+      window.history.replaceState(null, "", "/story/7f9d86ff?ref=hn&utm_source=x&utm_content=k3f9qa");
+      const { rerender } = render(<UsageBeacon />);
+      sessionStorage.setItem("prism.arrived.day", "2026-01-01"); // the tab last arrived on an earlier day
+      window.history.replaceState(null, "", "/feed?ref=hn&utm_source=x&utm_content=k3f9qa");
+      send.mockReset();
+      pathname.current = "/feed";
+      rerender(<UsageBeacon />);
+      pathname.current = "/trending";
+      rerender(<UsageBeacon />);
+      expect(arrivals()).toEqual([["arrival", "", { s: "tab" }]]);
+      expect(send.mock.calls.filter(([e]) => e === "campaign" || e === "link")).toEqual([]);
+    });
+
+    it("still sends exactly one arrival when storage is blocked", () => {
+      const blocked = () => {
+        throw new DOMException("blocked", "SecurityError");
+      };
+      vi.stubGlobal("sessionStorage", { getItem: blocked, setItem: blocked, clear: blocked });
+      const { rerender } = render(<UsageBeacon />);
+      for (const path of ["/feed", "/story/b"]) {
+        pathname.current = path;
+        rerender(<UsageBeacon />);
+      }
+      expect(arrivals()).toHaveLength(1);
+    });
+  });
+
   // Audit 2026-09-29 §2.5: does a visit go past one story? The 2nd and 5th, per tab.
   it("counts the second and fifth story read in a tab, and no other", () => {
     const depth = () => send.mock.calls.filter(([e]) => e === "depth");

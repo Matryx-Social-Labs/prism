@@ -20,7 +20,15 @@ import { SITE_URL } from "@/lib/site";
 // A page exists for every actor a chip names — a link that 404s is worse than a
 // thin page — but only one in four or more records asks to be indexed. The
 // floor is the API's (`INDEXABLE_MIN_RECORDS`) and arrives as `indexable`.
-export const revalidate = 300;
+//
+// Rendered per request, by decision: no route `revalidate`, no
+// generateStaticParams (it reads `?page=`, so it is dynamic anyway; the API read
+// keeps its own 300 s clock in lib/api.fetchEntity). Caching entity pages was
+// measured twice and costs more than it saves — 2026-09-27 (CHANGELOG 0.0.100.0)
+// and 2026-11-24: 19,409 renders in six hours hit 18,286 different pages, 47
+// fetched again within five minutes, and every cached page is a paid write.
+// scripts/check-cache-windows.mjs fails the build if it becomes cached; redo the
+// measurement before changing that.
 
 // null only for a page that does not exist; an outage throws (a 5xx, not a 404).
 const load = (slug: string, page: number): Promise<EntityPayload | null> => fetchEntity(slug, page);
