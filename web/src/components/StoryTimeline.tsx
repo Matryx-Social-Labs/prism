@@ -54,7 +54,7 @@ function sources(n: number | undefined): string | null {
 
 // What kind of development each record is in its story — the judge's fixed list
 // (correlation/verify.FACETS), in this order on every story.
-export const FACETS: [string, string][] = [
+const FACETS: [string, string][] = [
   ["event", "The event"], ["investigation", "Investigation"], ["response", "Response"], ["diplomacy", "Diplomacy"],
   ["people", "People"], ["reactions", "Reactions"], ["politics", "Politics"], ["impact", "Impact"],
   ["explainer", "Explainers"],

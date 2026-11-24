@@ -476,24 +476,8 @@ def _development(e, seed: uuid.UUID, why: dict) -> dict:
     }
 
 
-async def _assemble_timeline(session, seed: uuid.UUID, ids: list[str], *, limit: int | None = None,
-                             before: tuple | None = None, facet: str | None = None) -> dict:
-    """Every development, oldest first. With `limit`: one page newest first (strictly
-    older than `before` = (published, id), only `facet` rows), whether `more` follow,
-    and the story's `latest` and `first` records with their `headline_by`."""
-    ends: list = []
-    if limit is None:
-        # In the order the records were first reported. occurred_at (the extractor's
-        # day, else the last rebuild) put a backlog's records in processing order.
-        rows = (await session.execute(text(_TIMELINE_ROWS), {"ids": ids})).mappings().all()
-        events = sorted(rows, key=lambda e: (e["published"], str(e["id"])))
-    else:
-        rows = await _timeline_page(session, ids, limit + 1, before, facet)
-        events = rows[:limit]
-        ends = await _timeline_page(session, ids, 1) + await _timeline_page(session, ids, 1, oldest=True)
-    # Causal "why" notes: confident leads_to links between two story members, kept
-    # for the rows served.
-    explained = ids if limit is None else [str(e["id"]) for e in events + ends]
+async def _why(session, ids: list[str], explained: list[str]) -> dict[str, str]:
+    """Causal "why" notes: confident leads_to links from a story member to one of `explained`."""
     links = (
         await session.execute(
             text(
@@ -507,12 +491,40 @@ async def _assemble_timeline(session, seed: uuid.UUID, ids: list[str], *, limit:
             {"ids": ids, "to": explained},
         )
     ).mappings().all()
-    why = {str(row["to_event_id"]): row["rationale"] for row in links if row["rationale"]}
-    out = {"developments": [_development(e, seed, why) for e in events], "cast": await _story_cast(session, ids)}
+    return {str(row["to_event_id"]): row["rationale"] for row in links if row["rationale"]}
+
+
+async def _developments_page(session, seed: uuid.UUID, ids: list[str], limit: int,
+                             before: tuple | None = None, facet: str | None = None) -> tuple[list[dict], bool]:
+    """One page newest first, strictly older than `before` = (published, id), only `facet`
+    rows; and whether more follow."""
+    rows = await _timeline_page(session, ids, limit + 1, before, facet)
+    page = rows[:limit]
+    why = await _why(session, ids, [str(e["id"]) for e in page])
+    return [_development(e, seed, why) for e in page], len(rows) > limit
+
+
+async def _story_ends(session, seed: uuid.UUID, ids: list[str]) -> list[dict | None]:
+    """[latest, first]: one row each, with its `headline_by`; [None, None] with no records."""
+    ends = await _timeline_page(session, ids, 1) + await _timeline_page(session, ids, 1, oldest=True)
+    why = await _why(session, ids, [str(e["id"]) for e in ends])
+    return [{**_development(e, seed, why), "headline_by": e["headline_by"]} for e in ends] or [None, None]
+
+
+async def _assemble_timeline(session, seed: uuid.UUID, ids: list[str], *, limit: int | None = None) -> dict:
+    """Every development, oldest first. With `limit`: the first page newest first, whether
+    `more` follow, and the story's `latest` and `first` records."""
+    cast = await _story_cast(session, ids)
     if limit is not None:
-        latest, first = [{**_development(e, seed, why), "headline_by": e["headline_by"]} for e in ends] or [None, None]
-        out |= {"more": len(rows) > limit, "latest": latest, "first": first}
-    return out
+        devs, more = await _developments_page(session, seed, ids, limit)
+        latest, first = await _story_ends(session, seed, ids)
+        return {"developments": devs, "cast": cast, "more": more, "latest": latest, "first": first}
+    # In the order the records were first reported. occurred_at (the extractor's
+    # day, else the last rebuild) put a backlog's records in processing order.
+    rows = (await session.execute(text(_TIMELINE_ROWS), {"ids": ids})).mappings().all()
+    events = sorted(rows, key=lambda e: (e["published"], str(e["id"])))
+    why = await _why(session, ids, ids)
+    return {"developments": [_development(e, seed, why) for e in events], "cast": cast}
 
 
 async def _story_cast(session, ids: list[str]) -> list[str]:
@@ -606,17 +618,26 @@ async def story_timeline(event_id: uuid.UUID) -> dict:
     return result
 
 
-async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limit: int | None = None,
-                                      before: tuple | None = None, facet: str | None = None) -> dict:
+def _with_seed(seed: uuid.UUID, member_ids: list | None) -> list[str]:
+    ids = [str(m) for m in (member_ids or [])]
+    return ids if str(seed) in ids else [*ids, str(seed)]
+
+
+async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limit: int | None = None) -> dict:
     """Assemble a timeline for a GIVEN frozen member set rather than recomputing the
     boundary — keeps a /trending/<slug> share link pinned to the identity it EARNED
     even as the global partition shifts (codex #4). Used by the trending share route,
-    which pages it (`limit`, `before`, `facet`: see _assemble_timeline)."""
-    ids = [str(m) for m in (member_ids or [])]
-    if str(seed) not in ids:
-        ids.append(str(seed))
+    which asks for its first page (`limit`: see _assemble_timeline)."""
     async with session_scope() as session:
-        return await _assemble_timeline(session, seed, ids, limit=limit, before=before, facet=facet)
+        return await _assemble_timeline(session, seed, _with_seed(seed, member_ids), limit=limit)
+
+
+async def story_developments_page(seed: uuid.UUID, member_ids: list, *, limit: int, before: tuple | None = None,
+                                  facet: str | None = None) -> tuple[list[dict], bool]:
+    """One page of a frozen member set's developments and whether more follow: the rows
+    and their "why" notes only, for the story page's "Older" (no cast, no ends)."""
+    async with session_scope() as session:
+        return await _developments_page(session, seed, _with_seed(seed, member_ids), limit, before, facet)
 
 
 async def branch_tree_for_members(member_ids: list) -> dict | None:

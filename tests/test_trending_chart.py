@@ -36,6 +36,8 @@ class _Rows:
     def __init__(self, rows): self._rows = rows
     def mappings(self): return self
     def all(self): return self._rows
+    # story_counts iterates its rows (the hero is a member): no records, no reports.
+    def __iter__(self): return iter(())
 
 
 class _FakeSession:

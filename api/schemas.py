@@ -656,6 +656,14 @@ class StoryDevelopmentOut(BaseModel):
     facet: str | None = None
 
 
+class StoryDevelopmentsPage(BaseModel):
+    """GET /api/v1/trending/{slug}/developments: one page, newest first, and the cursor
+    for the next (None on the last). No header: the story page already has it."""
+
+    developments: list[StoryDevelopmentOut]
+    next_before: str | None = None
+
+
 class BranchNodeOut(BaseModel):
     id: str
     parent_id: str | None

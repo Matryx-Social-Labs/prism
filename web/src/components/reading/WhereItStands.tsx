@@ -6,7 +6,7 @@ import type { StoryEdge, TrendingStoryDetail } from "@/lib/api";
 import { istTime, reportedAt, shortDate } from "@/lib/dateline";
 import { langName } from "@/lib/languages";
 import { sectorGroup } from "@/lib/sectors";
-import { FIGURE_BOX, Figure, counted, plural } from "./figures";
+import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
 import { WhoReported } from "./WhoReported";
 
 /**
@@ -18,8 +18,6 @@ import { WhoReported } from "./WhoReported";
  */
 const DAY_MS = 86_400_000;
 const QUIET_AFTER_DAYS = 7;
-
-const lines = (...parts: (string | false)[]) => parts.filter(Boolean).join(" · ");
 
 /** "Name — 5,690 developments, 41 outlets, 6 languages.": what Share sends. */
 function shareText(s: TrendingStoryDetail, verified: boolean): string {
@@ -37,7 +35,7 @@ function Latest({ d, quiet }: { d: StoryEdge; quiet: boolean }) {
   const when = at && (quiet || !d.first_published_at ? shortDate(at) : `${shortDate(at)} · ${istTime(at)}`);
   const lang = d.headline_lang && d.headline_lang !== "en" ? d.headline_lang : null;
   const by = d.headline_by === "prism" ? `Prism's headline, from ${plural(d.reports, "report", "reports")}` : d.lead_outlet && `${d.lead_outlet}'s headline`;
-  const reach = d.outlets === 1 ? "One source so far" : lines(counted(d.outlets) && plural(d.outlets, "outlet", "outlets"), counted(d.languages) && plural(d.languages, "language", "languages"));
+  const spread = d.outlets === 1 ? null : reach(d.outlets, d.languages);
   return (
     <section aria-labelledby="latest-title" className="grid gap-1">
       <div className="flex items-baseline gap-2">
@@ -46,7 +44,8 @@ function Latest({ d, quiet }: { d: StoryEdge; quiet: boolean }) {
       </div>
       <Link href={`/story/${d.id}`} lang={d.headline_lang ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
       {by && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{lang ? `${by} in ${langName(lang)}` : by}</p>}
-      {reach && <p className="p-count">{reach}</p>}
+      {d.outlets === 1 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>One source so far</p>}
+      {spread && <p className="p-count">{spread}</p>}
     </section>
   );
 }

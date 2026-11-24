@@ -672,21 +672,38 @@ export interface RelatedStory {
   causal: boolean;
 }
 
-export async function fetchTrendingStory(
-  slug: string,
-  opts: { limit?: number; before?: string; facet?: string } = {},
-): Promise<TrendingStoryDetail | null> {
-  const p = new URLSearchParams();
-  if (opts.limit) p.set("limit", String(opts.limit));
-  if (opts.before) p.set("before", opts.before);
-  if (opts.facet) p.set("facet", opts.facet);
-  const q = p.toString();
-  const res = await fetch(`${API_URL}/api/v1/trending/${encodeURIComponent(slug)}${q ? `?${q}` : ""}`, {
+export async function fetchTrendingStory(slug: string, opts: { limit?: number } = {}): Promise<TrendingStoryDetail | null> {
+  const q = opts.limit ? `?limit=${opts.limit}` : "";
+  const res = await fetch(`${API_URL}/api/v1/trending/${encodeURIComponent(slug)}${q}`, {
     next: { revalidate: 120 },
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`trending story failed: ${res.status}`);
   return (await res.json()) as TrendingStoryDetail;
+}
+
+/** One page of a story's developments, newest first, without the story around it. */
+export interface StoryDevelopmentsPage {
+  developments: StoryDevelopment[];
+  /** Cursor for the next (older) page; null at the end. */
+  next_before: string | null;
+}
+
+/** An older page or one kind of development (the story page's "Older" and its chips).
+ *  Any failure throws, a 404 included: the reader is told the page did not load. */
+export async function fetchStoryDevelopments(
+  slug: string,
+  opts: { limit?: number; before?: string; facet?: string } = {},
+): Promise<StoryDevelopmentsPage> {
+  const p = new URLSearchParams();
+  if (opts.limit) p.set("limit", String(opts.limit));
+  if (opts.before) p.set("before", opts.before);
+  if (opts.facet) p.set("facet", opts.facet);
+  const q = p.toString();
+  const path = `/api/v1/trending/${encodeURIComponent(slug)}/developments${q ? `?${q}` : ""}`;
+  const res = await fetch(`${API_URL}${path}`, { next: { revalidate: 120 } });
+  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  return (await res.json()) as StoryDevelopmentsPage;
 }
 
 export interface SubjectNode {

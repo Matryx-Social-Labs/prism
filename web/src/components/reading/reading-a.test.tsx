@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
@@ -91,6 +91,7 @@ describe("Where it stands — the whole story's counts", () => {
     expect(screen.queryByRole("button", { name: /languages/ })).toBeNull();
     expect(screen.getByText("days running")).toBeInTheDocument();
     expect(screen.getAllByText("Not counted yet")).toHaveLength(2);
+    expect(screen.getAllByText("Not counted yet")[0].closest(".p-count")).toBeNull(); // words, not the mono count voice
     expect(screen.getAllByText("—")).toHaveLength(2);
   });
 
@@ -139,7 +140,7 @@ describe("Latest — where the story is now, above its developments", () => {
 
   it("says one source so far for a latest development from one outlet", () => {
     render(<StoryArc s={paged({ latest: edge({ outlets: 1, languages: 1 }) })} />);
-    expect(screen.getByText("One source so far")).toBeInTheDocument();
+    expect(screen.getByText("One source so far").closest(".p-count")).toBeNull(); // words, not the mono count voice
     expect(screen.queryByText(/1 outlet ·/)).toBeNull();
   });
 
@@ -149,6 +150,20 @@ describe("Latest — where the story is now, above its developments", () => {
     expect(screen.getByText("Nothing new in 10 days.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Last development" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
+  });
+});
+
+describe("The developments list", () => {
+  it("starts over when a revalidated page brings a new latest row", () => {
+    const { rerender } = render(<StoryArc s={paged()} />);
+    rerender(<StoryArc s={paged({ developments: [dev("n", "2026-09-23", "Brand new row", 1), dev("b", "2026-09-22", "Newest on the page", 1)] })} />);
+    expect(screen.getByRole("link", { name: "Brand new row" })).toHaveAttribute("href", "/story/n");
+  });
+
+  it("gives the header's developments link a target on a story drawn as a tree", () => {
+    const branches = { root_id: "a", nodes: [{ id: "a", parent_id: null, off_spine: false, depth: 0 }, { id: "b", parent_id: "a", off_spine: false, depth: 1 }], shape: { developments: 2, branches: 0, satellites: 0, max_depth: 1 } };
+    render(<StoryArc s={paged({ branches })} />);
+    expect(document.getElementById("developments")).toHaveTextContent("All developments");
   });
 });
 
@@ -165,5 +180,11 @@ describe("The rail", () => {
     const outlet = (slug: string) => ({ outlet: { slug, publisher: slug, name: slug, code: "X", origin: "national", language: "en" }, reports: 1 });
     render(<StoryArc s={paged({ outlets: [outlet("a"), outlet("b")] })} />);
     expect(screen.getByRole("heading", { name: "Who reported it · 41" })).toBeInTheDocument();
+  });
+
+  it("counts coverage from the story's counts when a masthead has two language editions", () => {
+    const edition = (slug: string, name: string, language: string) => ({ outlet: { slug, publisher: "the-hindu", name, code: "TH", origin: "national", language }, reports: 2 });
+    render(<StoryArc s={paged({ outlets: [edition("th", "The Hindu", "en"), edition("tht", "Hindu Tamil Thisai", "ta")], counts: { days: 120, developments: 5690, outlets: 1, languages: 2 } })} />);
+    expect(within(screen.getByRole("region", { name: "Coverage" })).getByText("1 outlet · 2 languages")).toBeInTheDocument();
   });
 });

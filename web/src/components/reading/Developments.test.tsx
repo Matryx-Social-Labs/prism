@@ -1,40 +1,40 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
+import type { StoryDevelopment, StoryDevelopmentsPage } from "@/lib/api";
 
-const fetchTrendingStory = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), fetchTrendingStory }));
+const fetchStoryDevelopments = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), fetchStoryDevelopments }));
 
 import { Developments } from "@/components/reading/Developments";
 
 const dev = (id: string, title: string): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: "2026-09-22", image_url: null, is_current: false, why: null });
-const page = (developments: StoryDevelopment[], next_before: string | null) => ({ developments, next_before }) as TrendingStoryDetail;
+const page = (developments: StoryDevelopment[], next_before: string | null): StoryDevelopmentsPage => ({ developments, next_before });
 const titles = () => within(screen.getByRole("list")).getAllByRole("link").map((a) => a.textContent);
 const facets = [{ facet: "event", n: 3 }, { facet: "response", n: 2 }];
 
-function setup(nextBefore: string | null = "c1") {
-  render(<Developments slug="s" developments={[dev("a", "A"), dev("b", "B")]} nextBefore={nextBefore} facets={facets} total={5} cast={[]} mode="timeline" />);
+function setup(nextBefore: string | null = "c1", mode: "timeline" | "related" = "timeline") {
+  render(<Developments slug="s" developments={[dev("a", "A"), dev("b", "B")]} nextBefore={nextBefore} facets={facets} total={5} cast={[]} mode={mode} />);
 }
 
-beforeEach(() => fetchTrendingStory.mockReset());
+beforeEach(() => fetchStoryDevelopments.mockReset());
 
 describe("Older developments", () => {
   it("fetches the next page by its cursor and appends it after the rows shown, without duplicates", async () => {
-    fetchTrendingStory.mockResolvedValue(page([dev("b", "B"), dev("c", "C")], null));
+    fetchStoryDevelopments.mockResolvedValue(page([dev("b", "B"), dev("c", "C")], null));
     setup();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
-    expect(fetchTrendingStory).toHaveBeenCalledWith("s", { before: "c1" });
+    expect(fetchStoryDevelopments).toHaveBeenCalledWith("s", { before: "c1" });
     expect(titles()).toEqual(["A", "B", "C"]);
     expect(screen.queryByRole("button", { name: "Older developments" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Showing 3 of 5");
   });
 
   it("takes the new cursor for the page after", async () => {
-    fetchTrendingStory.mockResolvedValueOnce(page([dev("c", "C")], "c2")).mockResolvedValueOnce(page([dev("d", "D")], null));
+    fetchStoryDevelopments.mockResolvedValueOnce(page([dev("c", "C")], "c2")).mockResolvedValueOnce(page([dev("d", "D")], null));
     setup();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
-    expect(fetchTrendingStory).toHaveBeenLastCalledWith("s", { before: "c2" });
+    expect(fetchStoryDevelopments).toHaveBeenLastCalledWith("s", { before: "c2" });
     expect(titles()).toEqual(["A", "B", "C", "D"]);
   });
 
@@ -44,15 +44,25 @@ describe("Older developments", () => {
   });
 
   it("says so when the page fails, keeps the rows, and tries again", async () => {
-    fetchTrendingStory.mockRejectedValueOnce(new Error("503"));
+    fetchStoryDevelopments.mockRejectedValueOnce(new Error("503"));
     setup();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
-    expect(screen.getByText("Older developments could not load.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Older developments could not load.");
+    expect(screen.getByText("Older developments could not load.").closest(".p-count")).toBeNull(); // a sentence, not the mono count voice
     expect(titles()).toEqual(["A", "B"]);
-    fetchTrendingStory.mockResolvedValueOnce(page([dev("c", "C")], null));
+    fetchStoryDevelopments.mockResolvedValueOnce(page([dev("c", "C")], null));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
-    expect(fetchTrendingStory).toHaveBeenLastCalledWith("s", { before: "c1" });
+    expect(fetchStoryDevelopments).toHaveBeenLastCalledWith("s", { before: "c1" });
     expect(titles()).toEqual(["A", "B", "C"]);
+  });
+});
+
+describe("A provisional grouping", () => {
+  it("asks for older reports, and says so when they fail", async () => {
+    fetchStoryDevelopments.mockRejectedValueOnce(new Error("503"));
+    setup("c1", "related");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older reports" })));
+    expect(screen.getByRole("status")).toHaveTextContent("Older reports could not load.");
   });
 });
 
@@ -65,19 +75,32 @@ describe("Facet chips", () => {
   });
 
   it("refetch the chosen kind and replace the rows", async () => {
-    fetchTrendingStory.mockResolvedValue(page([dev("r", "R")], "r1"));
+    fetchStoryDevelopments.mockResolvedValue(page([dev("r", "R")], "r1"));
     setup();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Response 2" })));
-    expect(fetchTrendingStory).toHaveBeenCalledWith("s", { facet: "response" });
+    expect(fetchStoryDevelopments).toHaveBeenCalledWith("s", { facet: "response" });
     expect(titles()).toEqual(["R"]);
     expect(screen.getByRole("button", { name: "Response 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
-    expect(fetchTrendingStory).toHaveBeenLastCalledWith("s", { before: "r1", facet: "response" });
+    expect(fetchStoryDevelopments).toHaveBeenLastCalledWith("s", { before: "r1", facet: "response" });
+  });
+
+  it("say when a kind fails to load, and All restores the first page with no count", async () => {
+    fetchStoryDevelopments.mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce(page([dev("r", "R")], null));
+    setup();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Response 2" })));
+    expect(screen.getByRole("status")).toHaveTextContent("These developments could not load.");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "All 5" })));
+    expect(titles()).toEqual(["A", "B"]);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("ignore a page that arrives after the reader chose again", async () => {
-    let resolve: (v: TrendingStoryDetail) => void = () => {};
-    fetchTrendingStory.mockReturnValue(new Promise((r) => { resolve = r; }));
+    let resolve: (v: StoryDevelopmentsPage) => void = () => {};
+    fetchStoryDevelopments.mockReturnValue(new Promise((r) => { resolve = r; }));
     setup();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Response 2" })));
     expect(screen.getByRole("list").closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");

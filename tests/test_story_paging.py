@@ -85,7 +85,8 @@ class World:
         self.stories.append(sid)
         return sid
 
-    async def attach(self, s, sid: uuid.UUID, members: list[uuid.UUID], source_count: int = 47) -> str:
+    async def attach(self, s, sid: uuid.UUID, members: list[uuid.UUID], source_count: int = 47,
+                     hero: uuid.UUID | None = None) -> str:
         """Fill the story row in: listed, pinned so it leads the list, the last member its hero."""
         ids = "[" + ",".join(f'"{m}"' for m in members) + "]"
         slug = f"paging-{self.tag}-{len(self.stories)}"
@@ -94,7 +95,7 @@ class World:
                  "hero_event_id = :h, sector = 'politics', regions = '{}', source_count = :sc, velocity = 1, "
                  "status = 'active', pinned_until = now() + interval '1 hour', "
                  "first_seen_at = '2019-01-01', last_updated_at = '2019-01-01' WHERE id = :i"),
-            {"i": str(sid), "s": slug, "m": ids, "h": str(members[-1]), "sc": source_count},
+            {"i": str(sid), "s": slug, "m": ids, "h": str(hero or members[-1]), "sc": source_count},
         )
         return slug
 
@@ -138,6 +139,22 @@ async def _paging_story(world: World) -> tuple[str, list[uuid.UUID]]:
     return slug, members
 
 
+async def _walk(slug: str, limit: int | None = None, **params) -> list[str]:
+    """Every row a reader can reach: the story's first page, then the lean route's."""
+    page = (await _get(f"/api/v1/trending/{slug}", **({"limit": limit} if limit else {}))).json()
+    seen = [d["id"] for d in page["developments"]]
+    for _ in range(100):
+        if page["next_before"] is None:
+            return seen
+        page = (await _get(f"/api/v1/trending/{slug}/developments", before=page["next_before"],
+                           **({"limit": limit} if limit else {}), **params)).json()
+        assert set(page) == {"developments", "next_before"}, "the lean route carries rows and a cursor, nothing else"
+        if limit:
+            assert len(page["developments"]) <= limit
+        seen += [d["id"] for d in page["developments"]]
+    raise AssertionError("the cursor never ended")
+
+
 def _newest_first(world: World, members: list[uuid.UUID]) -> list[str]:
     order = sorted(((i // 2, str(m)) for i, m in enumerate(members)), reverse=True)
     return [m for _, m in order]
@@ -146,35 +163,60 @@ def _newest_first(world: World, members: list[uuid.UUID]) -> list[str]:
 async def test_a_story_pages_newest_first_and_the_cursor_walks_every_row_once(world):
     slug, members = await _paging_story(world)
     first = (await _get(f"/api/v1/trending/{slug}")).json()
-    assert len(first["developments"]) == 30
-    assert first["next_before"]
-    seen = [d["id"] for d in first["developments"]]
-    rest = (await _get(f"/api/v1/trending/{slug}", before=first["next_before"])).json()
-    seen += [d["id"] for d in rest["developments"]]
-    assert rest["next_before"] is None
-    assert seen == _newest_first(world, members), "newest first, ties by id, nothing repeated or skipped"
+    assert len(first["developments"]) == 30 and first["next_before"]
+    lean = (await _get(f"/api/v1/trending/{slug}/developments")).json()
+    assert lean == {"developments": first["developments"], "next_before": first["next_before"]}
+    assert await _walk(slug) == _newest_first(world, members), "newest first, ties by id, nothing repeated or skipped"
 
 
 async def test_a_small_limit_walks_ties_without_repeating_or_skipping(world):
     slug, members = await _paging_story(world)
-    seen, cursor = [], None
-    for _ in range(40):
-        params = {"limit": 3} | ({"before": cursor} if cursor else {})
-        page = (await _get(f"/api/v1/trending/{slug}", **params)).json()
-        assert len(page["developments"]) <= 3
-        seen += [d["id"] for d in page["developments"]]
-        cursor = page["next_before"]
-        if cursor is None:
-            break
-    assert seen == _newest_first(world, members)
+    assert await _walk(slug, limit=3) == _newest_first(world, members)
 
 
 @pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"before": "yesterday"},
                                     {"before": "2019-03-01T06:00:00+00:00~not-a-uuid"},
+                                    {"before": "2019-03-01T06:00:00~" + str(uuid.uuid4())},
+                                    {"before": "0001-01-01T00:00:00+05:00~" + str(uuid.uuid4())},
                                     {"before": f"{uuid.uuid4()}"}, {"facet": "gossip"}])
 async def test_a_bad_parameter_is_a_422(world, params):
     slug, _ = await _paging_story(world)
-    assert (await _get(f"/api/v1/trending/{slug}", **params)).status_code == 422
+    assert (await _get(f"/api/v1/trending/{slug}/developments", **params)).status_code == 422
+    if "limit" in params:
+        assert (await _get(f"/api/v1/trending/{slug}", **params)).status_code == 422
+
+
+async def test_the_lean_route_404s_an_unknown_story_and_follows_a_merge(world):
+    slug, members = await _paging_story(world)
+    assert (await _get(f"/api/v1/trending/no-such-{world.tag}/developments")).status_code == 404
+    async with session_scope() as s:
+        old = uuid.uuid4()
+        world.stories.append(old)
+        await s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, source_count, velocity, '
+                             "status, merged_into) VALUES (:i, :s, 'Old', '[]'::jsonb, '[]'::jsonb, 0, 0, 'dormant', "
+                             "(SELECT id FROM stories WHERE slug = :to))"),
+                        {"i": str(old), "s": f"old-{world.tag}", "to": slug})
+    merged = (await _get(f"/api/v1/trending/old-{world.tag}/developments", limit=5)).json()
+    assert [d["id"] for d in merged["developments"]] == _newest_first(world, members)[:5]
+
+
+async def test_branches_are_served_only_with_the_whole_story_on_the_page(world, monkeypatch):
+    """The tree joins its nodes to the developments by id: on a partial page it would
+    silently drop stations, so it is withheld until the page holds every row."""
+    import api.routes.trending as T
+    import correlation.threads as threads
+
+    slug, members = await _paging_story(world)
+
+    async def tree(_members):
+        return {"root_id": str(members[0]), "nodes": [{"id": str(members[0]), "parent_id": None, "off_spine": False,
+                                                       "depth": 0}],
+                "shape": {"developments": 35, "branches": 0, "satellites": 0, "max_depth": 0}}
+
+    monkeypatch.setattr(T, "STORY_BOUNDARY_STATUS", "verified")
+    monkeypatch.setattr(threads, "branch_tree_for_members", tree)
+    assert (await _get(f"/api/v1/trending/{slug}", limit=34)).json()["branches"] is None
+    assert (await _get(f"/api/v1/trending/{slug}", limit=35)).json()["branches"]["root_id"] == str(members[0])
 
 
 async def test_limit_is_honoured(world):
@@ -186,17 +228,17 @@ async def test_limit_is_honoured(world):
 async def test_facet_filters_the_rows_but_not_the_counts(world):
     slug, members = await _paging_story(world)
     whole = (await _get(f"/api/v1/trending/{slug}")).json()
-    reactions = (await _get(f"/api/v1/trending/{slug}", facet="reactions", limit=5)).json()
+    reactions = (await _get(f"/api/v1/trending/{slug}/developments", facet="reactions", limit=5)).json()
     assert {d["facet"] for d in reactions["developments"]} == {"reactions"}
     assert len(reactions["developments"]) == 5 and reactions["next_before"]
-    tail = (await _get(f"/api/v1/trending/{slug}", facet="reactions", limit=50,
+    tail = (await _get(f"/api/v1/trending/{slug}/developments", facet="reactions", limit=50,
                        before=reactions["next_before"])).json()
+    assert {d["facet"] for d in tail["developments"]} == {"reactions"} and tail["next_before"] is None
     assert len(reactions["developments"]) + len(tail["developments"]) == 12  # i % 3 == 0 for i < 35
     assert {f["facet"]: f["n"] for f in whole["facets"]} == {"reactions": 12, "event": 23}
-    for other in (reactions, tail, (await _get(f"/api/v1/trending/{slug}", limit=2)).json()):
-        assert other["facets"] == whole["facets"]
-        assert other["counts"] == whole["counts"]
-        assert other["latest"] == whole["latest"] and other["first"] == whole["first"]
+    small = (await _get(f"/api/v1/trending/{slug}", limit=2)).json()
+    assert small["facets"] == whole["facets"] and small["counts"] == whole["counts"]
+    assert small["latest"] == whole["latest"] and small["first"] == whole["first"]
     assert whole["counts"]["developments"] == 35
 
 
@@ -275,7 +317,7 @@ async def test_a_masthead_is_one_entry_per_language_its_feeds_summed(world):
 
 async def test_latest_and_first_carry_their_own_record_and_counts(world):
     slug, w = await _counted_story(world)
-    d = (await _get(f"/api/v1/trending/{slug}", limit=1, facet="response")).json()
+    d = (await _get(f"/api/v1/trending/{slug}", limit=1)).json()
     latest, first = d["latest"], d["first"]
     assert latest["id"] == str(w["latest"]) and first["id"] == str(w["first"])
     assert latest["headline_by"] == "prism" and first["headline_by"] is None
@@ -284,3 +326,21 @@ async def test_latest_and_first_carry_their_own_record_and_counts(world):
     assert (first["reports"], first["outlets"], first["languages"]) == (3, 1, 2)
     assert (latest["reports"], latest["outlets"], latest["languages"]) == (2, 1, 1)
     assert latest["facet"] == "event" and latest["first_published_at"].startswith("2019-03-03T18:00")
+
+
+async def test_one_member_set_for_the_list_the_counts_and_the_pages(world):
+    """The hero is part of its story even when member_event_ids misses it, and a member
+    whose record is gone is not: the list, the header and the pages all agree."""
+    async with session_scope() as s:
+        sid = await world.story_row(s)
+        kept = await world.record(s, T0, story=sid, facet="event")
+        hero = await world.record(s, T0 + timedelta(hours=5), story=sid, facet="reactions")
+        # Two members whose records never existed: three listed, two real once the hero joins.
+        slug = await world.attach(s, sid, [kept, uuid.uuid4(), uuid.uuid4()], hero=hero)
+    detail = (await _get(f"/api/v1/trending/{slug}", limit=1)).json()
+    listed = {x["slug"]: x for x in (await _get("/api/v1/trending", limit=50)).json()["stories"]}
+    walked = await _walk(slug, limit=1)
+    assert walked == [str(hero), str(kept)]
+    assert listed[slug]["developments"] == detail["counts"]["developments"] == len(walked) == 2
+    assert {f["facet"]: f["n"] for f in detail["facets"]} == {"event": 1, "reactions": 1}
+    assert detail["latest"]["id"] == str(hero)

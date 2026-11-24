@@ -9,7 +9,7 @@ only serves them. Scope filters (state, sector) mirror the feed's axes.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.routes.entity import indexable_sql
 from api.routes.serialization import outlet_refs
-from api.schemas import TrendingResponse, TrendingStoryDetail
+from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDetail
 from common import outlets
 from common.db import get_db
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
@@ -57,7 +57,6 @@ async def trending(
                        st.sector, st.regions, st.hero_event_id, st.member_event_ids,
                        st.first_seen_at, st.last_updated_at, st.anchor_event_id,
                        coalesce(st.pinned_until > now(), false) AS pinned,
-                       jsonb_array_length(st.member_event_ids) AS developments,
                        e.title AS hero_title, e.image_url AS hero_image
                 FROM stories st
                 LEFT JOIN events e ON e.id = st.hero_event_id
@@ -83,7 +82,7 @@ async def trending(
         else [None] * len(rows)
     )
     photos = await story_photos(db, [r["member_event_ids"] or [] for r in rows])
-    counts = await story_counts(db, [r["member_event_ids"] or [] for r in rows])
+    counts = await story_counts(db, [story_members(r) for r in rows])
     return {
         "stories": [
             {
@@ -96,7 +95,7 @@ async def trending(
                 "cast": (r["cast"] or [])[:3],
                 "source_count": served_source_count(c, r["source_count"]),
                 "velocity": r["velocity"],  # distinct new outlets in the last 6h
-                "developments": r["developments"],
+                "developments": c["developments"],
                 "days": c["days"],
                 "sector": r["sector"],
                 "hero_title": r["hero_title"],
@@ -117,67 +116,84 @@ STORY_PHOTOS = 4
 
 async def story_counts(db: AsyncSession, member_ids_per_story: list[list]) -> list[dict]:
     """The counts a story prints, the same on the list and on its page: per member list,
-    `days` (first report to latest, inclusive; None with no developments), `developments`
-    (members that exist), `reports`, `outlets` (one entry per masthead AND language, that
-    publisher's feeds in that language summed, named by the busiest; most reports first),
-    `mastheads` (distinct publishers) and `languages` (none = "en", as
-    web/src/lib/coverage.ts languagesOf). So a publisher with English and Hindi feeds is
-    two entries and one masthead, and the page's language groups match `languages`.
+    `days` (24-hour periods from first report to latest, plus one, as the web counts
+    them; None with no developments), `developments` (members that exist), `reports`,
+    `outlets` (one entry per masthead AND language, that publisher's feeds in that
+    language summed, named by the busiest; most reports first), `mastheads` (distinct
+    publishers) and `languages` (none = "en", as web/src/lib/coverage.ts languagesOf).
+    So a publisher with English and Hindi feeds is two entries and one masthead, and the
+    page's language groups match `languages`.
 
-    Two queries for the whole batch, then grouped by story, as story_photos does."""
-    all_ids = sorted({str(e) for ids in member_ids_per_story for e in ids})
-    published: dict[str, datetime] = {}
-    filed: dict[str, list[tuple[str, int]]] = {}
-    if all_ids:
-        for eid, t in await db.execute(
-            text("SELECT id::text, COALESCE(first_published_at, first_seen_at) FROM events "
-                 "WHERE id = ANY(CAST(:ids AS uuid[]))"),
-            {"ids": all_ids},
-        ):
-            published[eid] = t
-        for eid, slug, n in await db.execute(
+    Two queries for the whole batch, aggregated per story in Postgres: the batch goes in
+    as parallel arrays (story index, member id), uuid against uuid."""
+    pairs = sorted({(i, str(e)) for i, ids in enumerate(member_ids_per_story) for e in ids})
+    span: dict[int, tuple] = {}
+    filed: dict[int, dict[str, int]] = {}
+    if pairs:
+        batch = {"idx": [i for i, _ in pairs], "ids": [e for _, e in pairs]}
+        for idx, n, first, last in await db.execute(
             text(
+                f"""
+                SELECT mem.idx, count(*), min({_PUBLISHED}), max({_PUBLISHED})
+                FROM {_MEMBERS} JOIN events e ON e.id = mem.event_id
+                GROUP BY mem.idx
                 """
-                SELECT m.event_id::text, s.slug, count(*)
-                FROM event_memberships m
+            ),
+            batch,
+        ):
+            span[idx] = (n, first, last)
+        for idx, slug, n in await db.execute(
+            text(
+                f"""
+                SELECT mem.idx, s.slug, count(*)
+                FROM {_MEMBERS}
+                JOIN event_memberships m ON m.event_id = mem.event_id
                 JOIN articles a ON a.id = m.article_id
                 JOIN raw_items ri ON ri.id = a.raw_item_id
                 JOIN sources s ON s.id = ri.source_id
-                WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
-                GROUP BY m.event_id, s.slug
+                GROUP BY mem.idx, s.slug
                 """
             ),
-            {"ids": all_ids},
+            batch,
         ):
-            filed.setdefault(eid, []).append((slug, int(n)))
+            filed.setdefault(idx, {})[slug] = int(n)
     reg = await outlets.registry(db) if filed else {}
-    return [_counts_for({str(e) for e in ids}, published, filed, reg) for ids in member_ids_per_story]
+    return [_counts_for(span.get(i), filed.get(i, {}), reg) for i in range(len(member_ids_per_story))]
 
 
-def _counts_for(ids: set[str], published: dict, filed: dict, reg: dict) -> dict:
-    times = [published[e] for e in ids if e in published]
-    per_feed: dict[str, int] = {}
-    for e in ids:
-        for slug, n in filed.get(e, []):
-            per_feed[slug] = per_feed.get(slug, 0) + n
+# The record's clock (correlation/threads._TIMELINE_ROWS) and a batch of member lists.
+_PUBLISHED = "COALESCE(e.first_published_at, e.first_seen_at)"
+_MEMBERS = "unnest(CAST(:idx AS int[]), CAST(:ids AS uuid[])) AS mem(idx, event_id)"
+
+
+def _counts_for(span: tuple | None, per_feed: dict[str, int], reg: dict) -> dict:
+    n, first, last = span or (0, None, None)
     # Sources not in the registry are skipped, as outlet_refs skips them.
     groups: dict[tuple[str, str], list[tuple[str, int]]] = {}
-    for slug, n in per_feed.items():
+    for slug, reports in per_feed.items():
         if slug in reg:
-            groups.setdefault((reg[slug].publisher, reg[slug].language or "en"), []).append((slug, n))
+            groups.setdefault((reg[slug].publisher, reg[slug].language or "en"), []).append((slug, reports))
     entries = []
     for feeds in groups.values():
         busiest = min(feeds, key=lambda f: (-f[1], f[0]))[0]
-        entries.append({"outlet": outlet_refs([busiest], reg)[0], "reports": sum(n for _, n in feeds)})
+        entries.append({"outlet": outlet_refs([busiest], reg)[0], "reports": sum(r for _, r in feeds)})
     entries.sort(key=lambda o: (-o["reports"], o["outlet"].name))
     return {
-        "days": (max(times) - min(times)) // timedelta(days=1) + 1 if times else None,
-        "developments": len(times),
+        "days": (last - first) // timedelta(days=1) + 1 if n else None,
+        "developments": n,
         "reports": sum(per_feed.values()),
         "outlets": entries,
         "mastheads": len({publisher for publisher, _ in groups}),
         "languages": len({language for _, language in groups}),
     }
+
+
+def story_members(story) -> list[str]:
+    """A story row's member ids as the timeline, the counts and the facets all read them:
+    `member_event_ids`, plus the hero when the list misses it."""
+    ids = [str(m) for m in (story["member_event_ids"] or [])]
+    hero = story["hero_event_id"]
+    return ids if hero is None or str(hero) in ids else [*ids, str(hero)]
 
 
 def served_source_count(counts: dict, stored: int) -> int:
@@ -400,8 +416,9 @@ def _parse_cursor(before: str | None) -> tuple[datetime, uuid.UUID] | None:
         published = datetime.fromisoformat(t)
         if published.tzinfo is None:
             raise ValueError("no timezone")
-        return published, uuid.UUID(eid)
-    except ValueError as exc:
+        # In UTC, so a time at the calendar's edge fails here, not in asyncpg (a 500).
+        return published.astimezone(UTC), uuid.UUID(eid)
+    except (ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail="malformed cursor") from exc
 
 
@@ -470,31 +487,24 @@ async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
             d["image_url"] = None
 
 
-@router.get("/api/v1/trending/{slug}", response_model=TrendingStoryDetail)
-async def trending_story(
-    slug: str,
-    limit: int = Query(30, ge=1, le=100),
-    before: str | None = None,  # `next_before` of the previous page
-    facet: str | None = None,  # one of correlation/verify.FACETS
-    db: AsyncSession = Depends(get_db),
-):
-    """A shareable story. Follows a merge (`merged_into`) to the canonical story so an
-    old share link keeps resolving, and returns `canonical_slug` for the client to swap
-    the URL. The developments come a page at a time, newest first; the counts, facets
-    and the latest and first records are the whole story's."""
-    cursor = _parse_cursor(before)
+def _check_facet(facet: str | None) -> None:
     if facet is not None and facet not in FACETS:
         raise HTTPException(status_code=422, detail=f"facet must be one of {sorted(FACETS)}")
-    story = (
-        await db.execute(
-            text(
-                'SELECT id, slug, label, "cast" AS cast, member_event_ids, hero_event_id, anchor_event_id, '
-                "sector, source_count, velocity, status, merged_into "
-                "FROM stories WHERE slug = :slug"
-            ),
-            {"slug": slug},
-        )
-    ).mappings().first()
+
+
+def _next_before(devs: list[dict], more: bool) -> str | None:
+    """The cursor after the last row served, when more rows follow it (see _parse_cursor)."""
+    return f"{devs[-1]['first_published_at']}~{devs[-1]['id']}" if more and devs else None
+
+
+_STORY_SQL = ('SELECT id, slug, label, "cast" AS cast, member_event_ids, hero_event_id, anchor_event_id, '
+              "sector, source_count, velocity, status, merged_into FROM stories ")
+
+
+async def _resolve_story(db: AsyncSession, slug: str):
+    """The story a slug names, following merges (`merged_into`) to the canonical one so an
+    old share link keeps resolving. 404 for no such story."""
+    story = (await db.execute(text(_STORY_SQL + "WHERE slug = :slug"), {"slug": slug})).mappings().first()
     if story is None:
         raise HTTPException(status_code=404, detail="no such story")
     # Follow the merge chain to its end.
@@ -510,51 +520,72 @@ async def trending_story(
     seen: set[str] = set()
     for _ in range(_MAX_MERGE_HOPS):
         if story["merged_into"] is None:
-            break
+            return story
         nxt = str(story["merged_into"])
         if nxt in seen:
             raise HTTPException(status_code=500, detail="merge cycle")
         seen.add(nxt)
-        story = (
-            await db.execute(
-                text(
-                    'SELECT id, slug, label, "cast" AS cast, member_event_ids, hero_event_id, anchor_event_id, '
-                    "sector, source_count, velocity, status, merged_into "
-                    "FROM stories WHERE id = :id"
-                ),
-                {"id": nxt},
-            )
-        ).mappings().first()
+        story = (await db.execute(text(_STORY_SQL + "WHERE id = :id"), {"id": nxt})).mappings().first()
         if story is None:
             raise HTTPException(status_code=404, detail="no such story")
-    else:
-        if story["merged_into"] is not None:
-            raise HTTPException(status_code=500, detail="merge chain too deep")
+    if story["merged_into"] is not None:
+        raise HTTPException(status_code=500, detail="merge chain too deep")
+    return story
 
+
+@router.get("/api/v1/trending/{slug}/developments", response_model=StoryDevelopmentsPage)
+async def trending_story_developments(
+    slug: str,
+    limit: int = Query(30, ge=1, le=100),
+    before: str | None = None,  # `next_before` of the previous page
+    facet: str | None = None,  # one of correlation/verify.FACETS
+    db: AsyncSession = Depends(get_db),
+):
+    """One page of a story's developments, newest first, and nothing else: the story
+    page's "Older" and its facet filter, without re-running the header."""
+    from correlation.threads import story_developments_page
+
+    cursor = _parse_cursor(before)
+    _check_facet(facet)
+    story = await _resolve_story(db, slug)
+    devs, more = [], False
+    if story["hero_event_id"]:
+        devs, more = await story_developments_page(
+            uuid.UUID(str(story["hero_event_id"])), story_members(story), limit=limit, before=cursor, facet=facet,
+        )
+    await _blank_placeholders(db, devs)
+    return {"developments": devs, "next_before": _next_before(devs, more)}
+
+
+@router.get("/api/v1/trending/{slug}", response_model=TrendingStoryDetail)
+async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: AsyncSession = Depends(get_db)):
+    """A shareable story: its header and the first page of its developments, newest first
+    (the next pages: /developments). Follows a merge and returns `canonical_slug` for the
+    client to swap the URL. The counts, facets and the latest and first records are the
+    whole story's."""
+    story = await _resolve_story(db, slug)
+    members = story_members(story)
     from correlation.threads import branch_tree_for_members, story_timeline_from_members
 
-    timeline: dict = {"developments": [], "cast": []}
+    timeline: dict = {"developments": [], "cast": [], "more": False}
     branches = None
     if story["hero_event_id"]:
         # Pin the share view to the member set this slug EARNED, not the live global
         # partition — a shared link keeps its identity as coverage/boundaries shift.
-        timeline = await story_timeline_from_members(
-            uuid.UUID(str(story["hero_event_id"])), story["member_event_ids"],
-            limit=limit, before=cursor, facet=facet,
-        )
+        timeline = await story_timeline_from_members(uuid.UUID(str(story["hero_event_id"])), members, limit=limit)
         # The L3 branch tree for the SAME frozen member set. None when the story
         # predates the current partition run — the client falls back to the flat
         # timeline it already renders, so this is additive with no regression.
-        if STORY_BOUNDARY_STATUS == "verified":
+        # Only with the whole story on the page: the tree joins its nodes to the
+        # developments by id, and a partial page would silently drop stations.
+        if STORY_BOUNDARY_STATUS == "verified" and not timeline["more"]:
             branches = await branch_tree_for_members(story["member_event_ids"])
     related = await _related_stories(db, story["id"], story["member_event_ids"] or [], story["cast"] or [])
-    members = story["member_event_ids"] or []
-    photos = (await story_photos(db, [members], limit=8))[0]
+    photos = (await story_photos(db, [story["member_event_ids"] or []], limit=8))[0]
     counts = (await story_counts(db, [members]))[0]
     devs = timeline["developments"]
     latest, first = await _story_ends(db, [timeline.get("latest"), timeline.get("first")])
     await _blank_placeholders(db, devs + [d for d in (latest, first) if d])
-    more = timeline.get("more", False)
     return {
         "photos": photos,
         "outlets": counts["outlets"],
@@ -575,7 +606,7 @@ async def trending_story(
         "velocity": story["velocity"],
         "status": story["status"],
         "developments": devs,
-        "next_before": f"{devs[-1]['first_published_at']}~{devs[-1]['id']}" if more else None,
+        "next_before": _next_before(devs, timeline.get("more", False)),
         "counts": {**{k: counts[k] for k in ("days", "developments", "languages")}, "outlets": counts["mastheads"]},
         "facets": await _facet_counts(db, members),
         "latest": latest,

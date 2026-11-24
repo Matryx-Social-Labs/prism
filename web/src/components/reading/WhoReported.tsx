@@ -8,7 +8,7 @@ import { Sheet } from "@/components/story/Sheet";
 import type { StoryCounts, StoryOutlet } from "@/lib/api";
 import { ORIGINS, ORIGIN_LABEL, coverageCounts } from "@/lib/coverage";
 import { LANG_NATIVE, langName } from "@/lib/languages";
-import { FIGURE_BOX, Figure, counted, plural } from "./figures";
+import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
 
 /**
  * The outlets and languages figures of "Where it stands", and the panel both
@@ -44,7 +44,7 @@ function splitLine(outlets: StoryOutlet[]): string {
 }
 
 function Panel({ outlets, counts }: { outlets: StoryOutlet[]; counts: Figures }) {
-  const summary = [counted(counts.outlets) && plural(counts.outlets, "outlet", "outlets"), counted(counts.languages) && plural(counts.languages, "language", "languages")].filter(Boolean).join(" · ");
+  const summary = reach(counts.outlets, counts.languages);
   return (
     <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+20px)]">
       {summary && <p className="p-count">{summary}</p>}

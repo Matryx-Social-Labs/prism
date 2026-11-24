@@ -10,13 +10,13 @@ import { RouteMap } from "@/components/RouteMap";
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
 import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
-import { coverageText, publishers } from "@/lib/coverage";
+import { publishers } from "@/lib/coverage";
 import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { spineLength } from "@/lib/spine";
 import { Developments } from "./Developments";
-import { plural } from "./figures";
+import { plural, reach } from "./figures";
 import { WhereItStands } from "./WhereItStands";
 
 /**
@@ -57,7 +57,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
       <RailHead id="coverage-title">Coverage</RailHead>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <CoverageBar outlets={outlets} fallbackCount={s.source_count} size="lg" width={300} draw className="max-w-full" />
-        <span className="p-count" style={{ fontSize: 12.5, color: "var(--ink-2)" }}>{coverageText(outlets, s.source_count)}</span>
+        <span className="p-count" style={{ fontSize: 12.5, color: "var(--ink-2)" }}>{reach(s.counts.outlets, s.counts.languages)}</span>
       </span>
       {outlets.length > 0 && <CoverageLegend outlets={outlets} />}
     </section>
@@ -99,7 +99,8 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const openAll = !tree || spineLength(tree) < 3;
   const photos = s.photos ?? [];
   const list = (mode: "timeline" | "related") => (
-    <Developments slug={s.canonical_slug} developments={s.developments} nextBefore={s.next_before} facets={s.facets ?? []}
+    // Keyed on the newest row: a revalidated page with a new latest starts the list over.
+    <Developments key={s.developments[0]?.id ?? "none"} slug={s.canonical_slug} developments={s.developments} nextBefore={s.next_before} facets={s.facets ?? []}
       total={s.counts.developments} cast={mode === "timeline" ? s.timeline_cast : []} mode={mode} />
   );
 
@@ -116,8 +117,8 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
         </section>
       )}
       {tree ? (
-        <section aria-labelledby="list-title">
-          <SectionHead id="list-title" title="All developments" sub="main line and branches" />
+        <section aria-labelledby="developments">
+          <SectionHead id="developments" title="All developments" sub="main line and branches" />
           <div className="mt-2"><BranchTree tree={tree} developments={developments} defaultAll={openAll} readout={false} /></div>
         </section>
       ) : (
