@@ -618,26 +618,31 @@ async def story_timeline(event_id: uuid.UUID) -> dict:
     return result
 
 
-def _with_seed(seed: uuid.UUID, member_ids: list | None) -> list[str]:
-    ids = [str(m) for m in (member_ids or [])]
-    return ids if str(seed) in ids else [*ids, str(seed)]
-
-
-async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limit: int | None = None) -> dict:
+async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limit: int | None = None,
+                                      session=None) -> dict:
     """Assemble a timeline for a GIVEN frozen member set rather than recomputing the
     boundary — keeps a /trending/<slug> share link pinned to the identity it EARNED
-    even as the global partition shifts (codex #4). Used by the trending share route,
-    which asks for its first page (`limit`: see _assemble_timeline)."""
-    async with session_scope() as session:
-        return await _assemble_timeline(session, seed, _with_seed(seed, member_ids), limit=limit)
+    even as the global partition shifts (codex #4). The caller decides the member set
+    (the trending routes: api/routes/trending.story_members, the hero included). The
+    share route asks for its first page (`limit`: see _assemble_timeline) on its own
+    request `session`, which is only read; without one, a scope of its own."""
+    ids = [str(m) for m in member_ids or []]
+    if session is not None:
+        return await _assemble_timeline(session, seed, ids, limit=limit)
+    async with session_scope() as own:
+        return await _assemble_timeline(own, seed, ids, limit=limit)
 
 
 async def story_developments_page(seed: uuid.UUID, member_ids: list, *, limit: int, before: tuple | None = None,
-                                  facet: str | None = None) -> tuple[list[dict], bool]:
+                                  facet: str | None = None, session=None) -> tuple[list[dict], bool]:
     """One page of a frozen member set's developments and whether more follow: the rows
-    and their "why" notes only, for the story page's "Older" (no cast, no ends)."""
-    async with session_scope() as session:
-        return await _developments_page(session, seed, _with_seed(seed, member_ids), limit, before, facet)
+    and their "why" notes only, for the story page's "Older" (no cast, no ends). Reads
+    on `session` when given, else a scope of its own."""
+    ids = [str(m) for m in member_ids]
+    if session is not None:
+        return await _developments_page(session, seed, ids, limit, before, facet)
+    async with session_scope() as own:
+        return await _developments_page(own, seed, ids, limit, before, facet)
 
 
 async def branch_tree_for_members(member_ids: list) -> dict | None:

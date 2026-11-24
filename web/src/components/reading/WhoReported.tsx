@@ -14,8 +14,10 @@ import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
  * The outlets and languages figures of "Where it stands", and the panel both
  * open: who reported the story, split by kind of outlet and grouped by
  * language. A bottom sheet on the phone, a drawer at lg. The sheet is portalled
- * to <body>, since these figures are list items. Escape, the scrim and Close
- * shut it; focus starts on Close, stays inside, and returns to the figure.
+ * to <body>, since these figures are list items; while it is open the rest of
+ * <body> is inert, so touch exploration cannot reach the page behind. Escape,
+ * the scrim and Close shut it; focus starts on Close, stays inside, and
+ * returns to the figure.
  */
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -46,20 +48,21 @@ function splitLine(outlets: StoryOutlet[]): string {
 function Panel({ outlets, counts }: { outlets: StoryOutlet[]; counts: Figures }) {
   const summary = reach(counts.outlets, counts.languages);
   return (
-    <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+    <div tabIndex={0} role="region" aria-labelledby="who-reported-title" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+20px)]">
       {summary && <p className="p-count">{summary}</p>}
       <p className="mt-1" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{splitLine(outlets)}</p>
       {byLanguage(outlets).map((g) => (
         <section key={g.lang} className="mt-5">
           <h3 className="flex items-baseline justify-between gap-2 border-b pb-1.5" style={{ font: "var(--t-label)", borderColor: "var(--line)" }}>
-            <span lang={g.lang}>{ownName(g.lang)}</span>
+            {/* lang only where the name shown is the language's own (the registry has it). */}
+            <span lang={LANG_NATIVE[g.lang] ? g.lang : undefined}>{ownName(g.lang)}</span>
             <span className="p-count">{plural(g.outlets.length, "outlet", "outlets")}</span>
           </h3>
           <ul>
             {g.outlets.map(({ outlet, reports }) => (
               <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
                 <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-                <span className="min-w-0 flex-1" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
+                <span dir="auto" className="min-w-0 flex-1" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
                 <span className="p-count">{plural(reports, "report", "reports")}</span>
               </li>
             ))}
@@ -86,6 +89,7 @@ export function WhoReported({ outlets, counts }: { outlets: StoryOutlet[]; count
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -95,9 +99,13 @@ export function WhoReported({ outlets, counts }: { outlets: StoryOutlet[]; count
       if (e.key === "Tab") trapTab(e, closeRef.current?.closest<HTMLElement>('[role="dialog"]'));
     };
     document.addEventListener("keydown", onKey);
+    // Everything but the sheet is inert while it is open; only what this set inert is released.
+    const behind = [...document.body.children].filter((el) => el !== host.current && !el.hasAttribute("inert"));
+    behind.forEach((el) => el.setAttribute("inert", ""));
     const from = opener.current;
     return () => {
       document.removeEventListener("keydown", onKey);
+      behind.forEach((el) => el.removeAttribute("inert"));
       from?.focus({ preventScroll: true });
     };
   }, [open]);
@@ -118,10 +126,12 @@ export function WhoReported({ outlets, counts }: { outlets: StoryOutlet[]; count
       {figure(counts.outlets, "outlet", "outlets")}
       {figure(counts.languages, "language", "languages")}
       {open && createPortal(
-        <Sheet variant="drawer" labelledBy="who-reported-title" onClose={() => setOpen(false)} closeRef={closeRef}
-          title={<h2 id="who-reported-title" style={{ font: "var(--t-title)" }}>Who reported it</h2>}>
-          <Panel outlets={outlets} counts={counts} />
-        </Sheet>,
+        <div ref={host}>
+          <Sheet variant="drawer" labelledBy="who-reported-title" onClose={() => setOpen(false)} closeRef={closeRef}
+            title={<h2 id="who-reported-title" style={{ font: "var(--t-title)" }}>Who reported it</h2>}>
+            <Panel outlets={outlets} counts={counts} />
+          </Sheet>
+        </div>,
         document.body,
       )}
     </>

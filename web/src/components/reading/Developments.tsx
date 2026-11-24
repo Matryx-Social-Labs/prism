@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { FacetChips, StoryTimeline } from "@/components/StoryTimeline";
 import { fetchStoryDevelopments, type StoryDevelopment, type StoryFacetCount } from "@/lib/api";
@@ -17,7 +17,12 @@ import { fmt } from "./figures";
 type View = { facet: string | null; rows: StoryDevelopment[]; cursor: string | null };
 type Failed = { facet: string | null; before: string | null } | null;
 
-/** The rows shown, then the new page's rows not already among them. */
+/** No development is "here" on the story's own page: that mark belongs to a record. */
+export const notHere = (d: StoryDevelopment): StoryDevelopment => (d.is_current ? { ...d, is_current: false } : d);
+
+/** The rows shown, then the new page's rows not already among them: a record's
+ *  published time can move between two page requests, and a repeated React key
+ *  would break the list. */
 function append(rows: StoryDevelopment[], more: StoryDevelopment[]): StoryDevelopment[] {
   const seen = new Set(rows.map((d) => d.id));
   return [...rows, ...more.filter((d) => !seen.has(d.id))];
@@ -39,6 +44,17 @@ export function Developments({ slug, developments, nextBefore, facets, total, ca
   const [failed, setFailed] = useState<Failed>(null);
   const [loaded, setLoaded] = useState(false);
   const latest = useRef(0); // the request whose answer still counts
+  const list = useRef<HTMLDivElement>(null);
+  const focusOn = useRef<string | null>(null); // the first new row after an append
+
+  // After an append the reader goes on from the first new row, and focus is not
+  // dropped to <body> when the button unmounts on the last page.
+  useEffect(() => {
+    const id = focusOn.current;
+    if (!id) return;
+    focusOn.current = null;
+    [...(list.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])].find((a) => a.getAttribute("href") === `/story/${id}`)?.focus();
+  }, [view]);
 
   const counts = new Map(facets.map((f) => [f.facet, f.n]));
   const of = view.facet ? counts.get(view.facet) ?? 0 : total;
@@ -50,7 +66,14 @@ export function Developments({ slug, developments, nextBefore, facets, total, ca
     try {
       const page = await fetchStoryDevelopments(slug, { ...(before ? { before } : {}), ...(facet ? { facet } : {}) });
       if (id !== latest.current) return;
-      setView((v) => ({ facet, rows: before ? append(v.rows, page.developments) : page.developments, cursor: page.next_before }));
+      const more = page.developments.map(notHere);
+      setView((v) => {
+        if (!before) return { facet, rows: more, cursor: page.next_before };
+        const rows = append(v.rows, more);
+        // The first new row; with none new, the last row, so focus has somewhere to stay.
+        focusOn.current = (rows[v.rows.length] ?? rows[rows.length - 1])?.id ?? null;
+        return { facet, rows, cursor: page.next_before };
+      });
       setLoaded(true);
     } catch {
       if (id === latest.current) setFailed({ facet, before });
@@ -65,27 +88,26 @@ export function Developments({ slug, developments, nextBefore, facets, total, ca
     setView(first);
     setLoading(false);
     setFailed(null);
-    setLoaded(false);
+    setLoaded(true);
   }
 
   const noun = mode === "related" ? "reports" : "developments";
-  // No development is "here" on the story's own page: that mark belongs to a record.
-  const rows = view.rows.map((d) => (d.is_current ? { ...d, is_current: false } : d));
   return (
     <>
       <FacetChips counts={counts} total={total} chosen={view.facet} choose={choose} />
-      <div aria-busy={loading}>
-        <StoryTimeline story={{ developments: rows, cast }} mode={mode} chips={false} />
+      <div ref={list} aria-busy={loading}>
+        <StoryTimeline story={{ developments: view.rows, cast }} mode={mode} chips={false} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         {(view.cursor || failed) && (
-          <button type="button" className="p-btn p-btn--secondary" disabled={loading} aria-busy={loading}
+          <button type="button" className="p-btn p-btn--secondary" disabled={loading}
             onClick={() => (failed ? load(failed.facet, failed.before) : load(view.facet, view.cursor))}>
             {loading ? "Loading…" : failed ? "Try again" : `Older ${noun}`}
           </button>
         )}
         <p role="status" aria-live="polite" className="flex flex-wrap items-baseline gap-x-3">
-          {loaded && <span className="p-count"><span className="sr-only">Showing </span>{fmt(view.rows.length)} of {fmt(of)}</span>}
+          {loading && <span style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Loading…</span>}
+          {!loading && loaded && <span className="p-count"><span className="sr-only">Showing </span>{fmt(view.rows.length)} of {fmt(of)}</span>}
           {failed && <span style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{failed.before ? `Older ${noun} could not load.` : `These ${noun} could not load.`}</span>}
         </p>
       </div>

@@ -25,7 +25,7 @@ _PUBLIC: list[tuple[re.Pattern[str], int]] = [
         (r"^/api/v1/feed$", 30),
         (r"^/api/v1/search$", 60),
         (r"^/api/v1/trending$", 60),
-        (r"^/api/v1/trending/[^/]+$", 60),
+        (r"^/api/v1/trending/[^/]+(/developments)?$", 60),  # a story, and its older pages
         (r"^/api/v1/entity/[^/]+$", 300),
         (r"^/api/v1/events/[^/]+/versions$", 300),
         (r"^/api/v1/corrections$", 300),

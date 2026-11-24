@@ -43,6 +43,15 @@ describe("a story whose page holds fewer developments than it has", () => {
     expect(meta.description).toBe("41 outlets · 5690 developments — The latest development");
   });
 
+  // counts.outlets can be 0 (no masthead resolved); source_count is the API's
+  // masthead count with the stored count behind it, so metadata reads that.
+  it("never prints or gates on an uncounted 0 outlets", async () => {
+    fetchTrendingStory.mockResolvedValue({ ...paged, source_count: 47, counts: { ...paged.counts, outlets: 0 } });
+    const meta = await generateMetadata({ params: Promise.resolve({ slug: "s" }) });
+    expect(meta.description).toBe("47 outlets · 5690 developments — The latest development");
+    expect(meta.robots).toBeUndefined();
+  });
+
   it("indexes by the story's counts, not the page's rows", async () => {
     fetchTrendingStory.mockResolvedValue({ ...paged, developments: [{ title: "Only row" }] });
     expect((await generateMetadata({ params: Promise.resolve({ slug: "s" }) })).robots).toBeUndefined();

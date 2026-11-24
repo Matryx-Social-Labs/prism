@@ -168,10 +168,11 @@ _MEMBERS = "unnest(CAST(:idx AS int[]), CAST(:ids AS uuid[])) AS mem(idx, event_
 
 def _counts_for(span: tuple | None, per_feed: dict[str, int], reg: dict) -> dict:
     n, first, last = span or (0, None, None)
-    # Sources not in the registry are skipped, as outlet_refs skips them.
+    # Sources not in the registry are skipped, as outlet_refs skips them, and so are the
+    # raw-record feeds (NVD, CISA KEV): records, not outlets (common/outlets.record_indexable).
     groups: dict[tuple[str, str], list[tuple[str, int]]] = {}
     for slug, reports in per_feed.items():
-        if slug in reg:
+        if slug in reg and slug not in outlets.RAW_RECORD_FEEDS:
             groups.setdefault((reg[slug].publisher, reg[slug].language or "en"), []).append((slug, reports))
     entries = []
     for feeds in groups.values():
@@ -432,15 +433,15 @@ async def _facet_counts(db: AsyncSession, member_ids: list) -> list[dict]:
     return [{"facet": f, "n": int(n)} for f, n in rows]
 
 
-async def _lead_outlets(db: AsyncSession, event_ids: list[str]) -> dict[str, str]:
-    """Whose headline each record's title is: the outlet of its earliest report that carries
-    exactly that title (correlation/consumer.canonical_title keeps the creating report's
-    own when Prism wrote none). No report with that title, no name: the page then says
-    nothing rather than credit the wrong outlet."""
+async def _lead_outlets(db: AsyncSession, event_ids: list[str]) -> dict[str, tuple[str, str | None]]:
+    """Whose headline each record's title is, and in what language: the outlet of its
+    earliest report that carries exactly that title (correlation/consumer.canonical_title
+    keeps the creating report's own when Prism wrote none). No report with that title, no
+    name: the page then says nothing rather than credit the wrong outlet."""
     rows = await db.execute(
         text(
             """
-            SELECT DISTINCT ON (m.event_id) m.event_id::text, s.name
+            SELECT DISTINCT ON (m.event_id) m.event_id::text, s.name, COALESCE(ri.language, s.language)
             FROM event_memberships m
             JOIN events e ON e.id = m.event_id
             JOIN articles a ON a.id = m.article_id
@@ -452,20 +453,21 @@ async def _lead_outlets(db: AsyncSession, event_ids: list[str]) -> dict[str, str
         ),
         {"ids": event_ids},
     )
-    return dict(rows.all())
+    return {eid: (name, language) for eid, name, language in rows}
 
 
-async def _story_ends(db: AsyncSession, ends: list[dict | None]) -> list[dict | None]:
-    """The latest and first records with their own counts, from the story's function."""
-    present = [d for d in ends if d]
-    counts = iter(await story_counts(db, [[d["id"]] for d in present]))
-    leads = await _lead_outlets(db, [d["id"] for d in present]) if present else {}
+async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: list[dict]) -> tuple[dict, list[dict]]:
+    """The story's counts and its latest and first records ([] or both) with their own,
+    in one story_counts call."""
+    whole, *per_end = await story_counts(db, [members, *([d["id"]] for d in ends)])
+    leads = await _lead_outlets(db, [d["id"] for d in ends]) if ends else {}
     out = []
-    for d in ends:
-        c = next(counts) if d else None
-        out.append(d and {**d, "lead_outlet": leads.get(d["id"]), "reports": c["reports"],
-                          "outlets": c["mastheads"], "languages": c["languages"]})
-    return out
+    for d, c in zip(ends, per_end, strict=True):
+        outlet, language = leads.get(d["id"], (None, None))
+        # Prism writes its headline in English (canonical_title); an outlet's own is in its report's language.
+        out.append({**d, "lead_outlet": outlet, "headline_lang": "en" if d["headline_by"] == "prism" else language,
+                    "reports": c["reports"], "outlets": c["mastheads"], "languages": c["languages"]})
+    return whole, out
 
 
 async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
@@ -552,6 +554,7 @@ async def trending_story_developments(
     if story["hero_event_id"]:
         devs, more = await story_developments_page(
             uuid.UUID(str(story["hero_event_id"])), story_members(story), limit=limit, before=cursor, facet=facet,
+            session=db,
         )
     await _blank_placeholders(db, devs)
     return {"developments": devs, "next_before": _next_before(devs, more)}
@@ -572,7 +575,8 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
     if story["hero_event_id"]:
         # Pin the share view to the member set this slug EARNED, not the live global
         # partition — a shared link keeps its identity as coverage/boundaries shift.
-        timeline = await story_timeline_from_members(uuid.UUID(str(story["hero_event_id"])), members, limit=limit)
+        timeline = await story_timeline_from_members(uuid.UUID(str(story["hero_event_id"])), members, limit=limit,
+                                                     session=db)
         # The L3 branch tree for the SAME frozen member set. None when the story
         # predates the current partition run — the client falls back to the flat
         # timeline it already renders, so this is additive with no regression.
@@ -582,10 +586,11 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
             branches = await branch_tree_for_members(story["member_event_ids"])
     related = await _related_stories(db, story["id"], story["member_event_ids"] or [], story["cast"] or [])
     photos = (await story_photos(db, [story["member_event_ids"] or []], limit=8))[0]
-    counts = (await story_counts(db, [members]))[0]
     devs = timeline["developments"]
-    latest, first = await _story_ends(db, [timeline.get("latest"), timeline.get("first")])
-    await _blank_placeholders(db, devs + [d for d in (latest, first) if d])
+    ends = [d for d in (timeline.get("latest"), timeline.get("first")) if d]
+    counts, ends = await _story_counts_and_ends(db, members, ends)
+    await _blank_placeholders(db, devs + ends)
+    latest, first = ends or [None, None]
     return {
         "photos": photos,
         "outlets": counts["outlets"],

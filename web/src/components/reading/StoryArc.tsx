@@ -15,7 +15,7 @@ import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { spineLength } from "@/lib/spine";
-import { Developments } from "./Developments";
+import { Developments, notHere } from "./Developments";
 import { plural, reach } from "./figures";
 import { WhereItStands } from "./WhereItStands";
 
@@ -68,7 +68,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
           {s.outlets.slice(0, 12).map(({ outlet, reports }) => (
             <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
               <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-              <span className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
+              <span dir="auto" className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
               <span className="p-count">{plural(reports, "report", "reports")}</span>
             </li>
           ))}
@@ -92,15 +92,17 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
 
 export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const verified = s.boundary_status === "verified";
-  const tree = verified && s.branches && s.branches.nodes.length > 0 ? s.branches : null;
+  // The tree, like the rail's chart, only when the page holds the whole story.
+  const whole = s.developments.length >= s.counts.developments;
+  const tree = verified && whole && s.branches && s.branches.nodes.length > 0 ? s.branches : null;
   // No development is "here" on the story's own page: that mark belongs to a record.
-  const developments = s.developments.map((d) => (d.is_current ? { ...d, is_current: false } : d));
+  const developments = s.developments.map(notHere);
   // A main line of one or two stations has nothing to fold: open the list on everything.
   const openAll = !tree || spineLength(tree) < 3;
   const photos = s.photos ?? [];
   const list = (mode: "timeline" | "related") => (
     // Keyed on the newest row: a revalidated page with a new latest starts the list over.
-    <Developments key={s.developments[0]?.id ?? "none"} slug={s.canonical_slug} developments={s.developments} nextBefore={s.next_before} facets={s.facets ?? []}
+    <Developments key={s.developments[0]?.id ?? "none"} slug={s.canonical_slug} developments={developments} nextBefore={s.next_before} facets={s.facets ?? []}
       total={s.counts.developments} cast={mode === "timeline" ? s.timeline_cast : []} mode={mode} />
   );
 

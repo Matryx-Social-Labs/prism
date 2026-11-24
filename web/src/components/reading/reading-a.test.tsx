@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
+import { fetchTrendingStory } from "@/lib/api";
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
 
 const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count });
@@ -68,7 +69,7 @@ describe("The story arc — a provisional grouping", () => {
 describe("Where it stands — the whole story's counts", () => {
   it("prints counts, not the rows on the page, each figure a way in", () => {
     render(<StoryArc s={paged()} />);
-    expect(screen.getByRole("list", { name: "Where it stands" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Where it stands" })).toHaveAttribute("role", "list"); // list-style: none drops it in VoiceOver
     expect(screen.getByRole("link", { name: "5,690 developments" })).toHaveAttribute("href", "#developments");
     expect(screen.getByRole("link", { name: "120 days running" })).toHaveAttribute("href", "/story/f1");
     expect(screen.getByRole("button", { name: "41 outlets" })).toHaveAttribute("aria-haspopup", "dialog");
@@ -77,12 +78,12 @@ describe("Where it stands — the whole story's counts", () => {
   });
 
   it("uses the singular for one, and says one source so far", () => {
-    render(<StoryArc s={paged({ counts: { days: 1, developments: 1, outlets: 1, languages: 1 } })} />);
+    render(<StoryArc s={paged({ counts: { days: 1, developments: 1, outlets: 1, languages: 1 }, latest: edge({ outlets: 1, languages: 1 }) })} />);
     expect(screen.getByRole("link", { name: "1 day running" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "1 development" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1 outlet" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1 language" })).toBeInTheDocument();
-    expect(screen.getByText("One source so far")).toBeInTheDocument();
+    expect(screen.getAllByText("One source so far")).toHaveLength(1); // the header says it; Latest does not repeat it
   });
 
   it("prints a dash, never 0, for a figure not counted, and does not link it", () => {
@@ -138,6 +139,18 @@ describe("Latest — where the story is now, above its developments", () => {
     expect(screen.getByRole("link", { name: "The latest development" })).toHaveAttribute("lang", "hi");
   });
 
+  it("never says a headline came from 0 reports", () => {
+    render(<StoryArc s={paged({ latest: edge({ reports: 0 }) })} />);
+    expect(screen.getByText("Prism's headline")).toBeInTheDocument();
+    expect(screen.queryByText(/from 0/)).toBeNull();
+  });
+
+  it("marks the headline's language from its script when the API does not say it", () => {
+    render(<StoryArc s={paged({ latest: edge({ title: "बिहार में मतदान", headline_lang: null }) })} />);
+    expect(screen.getByRole("link", { name: "बिहार में मतदान" })).toHaveAttribute("lang", "hi");
+    expect(screen.queryByText(/ in Hindi/)).toBeNull();
+  });
+
   it("says one source so far for a latest development from one outlet", () => {
     render(<StoryArc s={paged({ latest: edge({ outlets: 1, languages: 1 }) })} />);
     expect(screen.getByText("One source so far").closest(".p-count")).toBeNull(); // words, not the mono count voice
@@ -160,10 +173,42 @@ describe("The developments list", () => {
     expect(screen.getByRole("link", { name: "Brand new row" })).toHaveAttribute("href", "/story/n");
   });
 
+  const branches = { root_id: "a", nodes: [{ id: "a", parent_id: null, off_spine: false, depth: 0 }, { id: "b", parent_id: "a", off_spine: false, depth: 1 }], shape: { developments: 2, branches: 0, satellites: 0, max_depth: 1 } };
+  const whole = { next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 } };
+
   it("gives the header's developments link a target on a story drawn as a tree", () => {
-    const branches = { root_id: "a", nodes: [{ id: "a", parent_id: null, off_spine: false, depth: 0 }, { id: "b", parent_id: "a", off_spine: false, depth: 1 }], shape: { developments: 2, branches: 0, satellites: 0, max_depth: 1 } };
-    render(<StoryArc s={paged({ branches })} />);
+    render(<StoryArc s={paged({ branches, ...whole })} />);
+    expect(screen.getByText("How it unfolded")).toBeInTheDocument();
     expect(document.getElementById("developments")).toHaveTextContent("All developments");
+  });
+
+  it("draws the tree only when the page holds the whole story", () => {
+    render(<StoryArc s={paged({ branches })} />);
+    expect(screen.queryByText("How it unfolded")).toBeNull();
+    expect(screen.getByRole("button", { name: "Older developments" })).toBeInTheDocument();
+  });
+});
+
+// A release can put this page live minutes before the API that sends counts
+// (and previews read the production API): the old payload must still render.
+describe("An API from before counts", () => {
+  it("renders the header from figures derived from the old fields", async () => {
+    const old = {
+      slug: "s", canonical_slug: "s", label: "Old story", photos: [], cast: [], sector: "politics", source_count: 4, velocity: 1, status: "active",
+      timeline_cast: [], branches: null, related: [], boundary_status: "verified",
+      developments: [dev("a", "2026-09-19", "Older on the page", 3), dev("b", "2026-09-22", "Newest on the page", 1)],
+      outlets: [
+        { outlet: { slug: "th", publisher: "the-hindu", name: "The Hindu", code: "TH", origin: "national", language: "en" }, reports: 2 },
+        { outlet: { slug: "db", publisher: "db", name: "Dainik Bhaskar", code: "DB", origin: "regional", language: "hi" }, reports: 1 },
+      ],
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(old), { status: 200 })));
+    const s = await fetchTrendingStory("s");
+    render(<StoryArc s={s!} />);
+    expect(screen.getByRole("link", { name: "2 developments" })).toHaveAttribute("href", "#developments");
+    expect(screen.getByText("4")).toBeInTheDocument(); // 19 to 22 Sept, inclusive
+    expect(screen.getByRole("button", { name: "2 outlets" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2 languages" })).toBeInTheDocument();
   });
 });
 

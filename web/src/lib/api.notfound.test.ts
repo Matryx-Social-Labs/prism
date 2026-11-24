@@ -39,19 +39,14 @@ describe("fetchTrendingStory paging", () => {
     expect(u.search).toBe("");
   });
 
-  it("sends limit as a query param", async () => {
-    const u = await url(() => fetchTrendingStory("s", { limit: 50 }));
-    expect(u.pathname).toBe("/api/v1/trending/s");
-    expect(Object.fromEntries(u.searchParams)).toEqual({ limit: "50" });
-  });
 });
 
 // An older page or one kind of development: the lean route, not the whole story again.
 describe("fetchStoryDevelopments", () => {
-  it("asks the developments route with limit, before and facet", async () => {
-    const u = await url(() => fetchStoryDevelopments("s", { limit: 50, before: "c/ur sor", facet: "investigation" }));
+  it("asks the developments route with before and facet", async () => {
+    const u = await url(() => fetchStoryDevelopments("s", { before: "c/ur sor", facet: "investigation" }));
     expect(u.pathname).toBe("/api/v1/trending/s/developments");
-    expect(Object.fromEntries(u.searchParams)).toEqual({ limit: "50", before: "c/ur sor", facet: "investigation" });
+    expect(Object.fromEntries(u.searchParams)).toEqual({ before: "c/ur sor", facet: "investigation" });
   });
 
   it("sends no query by default", async () => {

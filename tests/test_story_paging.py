@@ -67,7 +67,7 @@ class World:
         await s.execute(
             text("INSERT INTO raw_items (id, source_id, external_id, url, title, published_at, language, raw, relevance) "
                  "SELECT :r, id, :x, :u, CASE WHEN :h THEN (SELECT title FROM events WHERE id = CAST(:e AS uuid)) ELSE 't' END, "
-                 ":p, 'en', '{}', 'relevant' FROM sources WHERE slug = :s"),
+                 ":p, language, '{}', 'relevant' FROM sources WHERE slug = :s"),
             {"r": str(raw), "x": f"pg-{raw}", "u": f"https://example.org/pg/{raw}", "p": published, "s": slug,
              "h": own_headline, "e": str(event)},
         )
@@ -255,8 +255,8 @@ async def _counted_story(world: World) -> tuple[str, dict]:
         latest = await world.record(s, T0 + timedelta(days=2, hours=12), story=sid, facet="event", headline_by="prism")
         await world.report(s, first, p_en, T0 + timedelta(hours=1))
         # Two reports carry the record's own headline: the earlier one is whose headline it is.
-        await world.report(s, first, p_en, T0 + timedelta(hours=2), own_headline=True)
-        await world.report(s, first, p_hi, T0 + timedelta(hours=3), own_headline=True)
+        await world.report(s, first, p_hi, T0 + timedelta(hours=2), own_headline=True)
+        await world.report(s, first, p_en, T0 + timedelta(hours=3), own_headline=True)
         await world.report(s, mid, q, T0 + timedelta(days=1))
         await world.report(s, latest, p_hi, T0 + timedelta(days=2, hours=13))
         await world.report(s, latest, p_hi, T0 + timedelta(days=2, hours=14))
@@ -321,8 +321,9 @@ async def test_latest_and_first_carry_their_own_record_and_counts(world):
     latest, first = d["latest"], d["first"]
     assert latest["id"] == str(w["latest"]) and first["id"] == str(w["first"])
     assert latest["headline_by"] == "prism" and first["headline_by"] is None
-    assert first["lead_outlet"] == f"Feed {w['p_en']}", "the earliest report carrying the record's own title"
+    assert first["lead_outlet"] == f"Feed {w['p_hi']}", "the earliest report carrying the record's own title"
     assert latest["lead_outlet"] is None, "no report carries Prism's headline, so no outlet is credited"
+    assert (first["headline_lang"], latest["headline_lang"]) == ("hi", "en"), "the report's language; Prism writes in English"
     assert (first["reports"], first["outlets"], first["languages"]) == (3, 1, 2)
     assert (latest["reports"], latest["outlets"], latest["languages"]) == (2, 1, 1)
     assert latest["facet"] == "event" and latest["first_published_at"].startswith("2019-03-03T18:00")
@@ -344,3 +345,42 @@ async def test_one_member_set_for_the_list_the_counts_and_the_pages(world):
     assert listed[slug]["developments"] == detail["counts"]["developments"] == len(walked) == 2
     assert {f["facet"]: f["n"] for f in detail["facets"]} == {"event": 1, "reactions": 1}
     assert detail["latest"]["id"] == str(hero)
+
+
+async def test_raw_record_feeds_are_not_outlets(world):
+    """NVD and CISA KEV carry records, not reporting (common/outlets.RAW_RECORD_FEEDS):
+    one newsroom plus NVD is one outlet, as record_indexable counts it."""
+    async with session_scope() as s:
+        if not (await s.execute(text("SELECT 1 FROM sources WHERE slug = 'nvd'"))).first():
+            nvd = uuid.uuid4()
+            world.sources.append(nvd)  # ours to delete; a pre-existing row is left alone
+            await s.execute(text("INSERT INTO sources (id, slug, name, source_type, publisher, country, language) "
+                                 "VALUES (:i, 'nvd', 'NVD', 'api', 'nvd', 'US', 'en')"), {"i": str(nvd)})
+            outlets.reset_cache()
+        paper = await world.source(s, "paper", "hi")
+        sid = await world.story_row(s)
+        ev = await world.record(s, T0, story=sid, facet="event")
+        await world.report(s, ev, paper, T0)
+        await world.report(s, ev, "nvd", T0)
+        slug = await world.attach(s, sid, [ev])
+    d = (await _get(f"/api/v1/trending/{slug}")).json()
+    assert [o["outlet"]["slug"] for o in d["outlets"]] == [paper]
+    assert (d["counts"]["outlets"], d["counts"]["languages"], d["source_count"]) == (1, 1, 1)
+    assert (d["latest"]["outlets"], d["latest"]["languages"]) == (1, 1)
+
+
+async def test_the_routes_read_on_the_requests_own_session(world, monkeypatch):
+    """The timeline runs on the request's session (its 30 s statement timeout, one pooled
+    connection), never a second one of its own."""
+    import correlation.threads as threads
+
+    slug, _ = await _paging_story(world)
+
+    def second_session():
+        raise AssertionError("the timeline opened a session of its own")
+
+    monkeypatch.setattr(threads, "session_scope", second_session)
+    first = await _get(f"/api/v1/trending/{slug}", limit=5)
+    assert first.status_code == 200 and len(first.json()["developments"]) == 5
+    older = await _get(f"/api/v1/trending/{slug}/developments", limit=5, before=first.json()["next_before"])
+    assert older.status_code == 200 and len(older.json()["developments"]) == 5

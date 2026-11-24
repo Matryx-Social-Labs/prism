@@ -55,6 +55,19 @@ describe("StoryRoute", () => {
     expect(await screen.findByRole("link", { name: /Open this story/ })).toBeInTheDocument();
   });
 
+  // Its own chips count the rows they are given: on one page of a paged story
+  // they would print "All 30" and page-only counts.
+  it("offers the kinds of development only when the page holds the whole story", async () => {
+    fetchTrendingStory.mockResolvedValue(story({ counts: { days: 3, developments: 40, outlets: 9, languages: 1 } }));
+    const { unmount } = render(<StoryRoute slug="flydubai-1" currentId="b" />);
+    expect(await screen.findByText("UAE opens probe")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^All / })).toBeNull();
+    unmount();
+    fetchTrendingStory.mockResolvedValue(story());
+    render(<StoryRoute slug="flydubai-1" currentId="b" />);
+    expect(await screen.findByRole("button", { name: "All 2" })).toBeInTheDocument();
+  });
+
   it("shows nothing for a story of one development", async () => {
     const onLoad = vi.fn();
     fetchTrendingStory.mockResolvedValue(story({ counts: { days: 1, developments: 1, outlets: 9, languages: 1 } }));

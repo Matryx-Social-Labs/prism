@@ -727,6 +727,7 @@ class StoryEndOut(StoryDevelopmentOut):
 
     headline_by: str | None = None  # 'prism' when written from the reports, else the first report's own
     lead_outlet: str | None = None  # the outlet whose own headline the title is; None when no report carries it
+    headline_lang: str | None = None  # the title's language: 'en' for Prism's, the report's for an outlet's own
     reports: int
     outlets: int
     languages: int

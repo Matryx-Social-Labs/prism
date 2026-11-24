@@ -27,6 +27,16 @@ describe("Older developments", () => {
     expect(titles()).toEqual(["A", "B", "C"]);
     expect(screen.queryByRole("button", { name: "Older developments" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Showing 3 of 5");
+    expect(screen.getByRole("link", { name: "C" })).toHaveFocus(); // the reader goes on from the first new row
+  });
+
+  it("announces loading in the status line", async () => {
+    fetchStoryDevelopments.mockReturnValue(new Promise(() => {}));
+    setup();
+    const button = screen.getByRole("button", { name: "Older developments" });
+    await act(async () => fireEvent.click(button));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    expect(button).not.toHaveAttribute("aria-busy");
   });
 
   it("takes the new cursor for the page after", async () => {
@@ -95,7 +105,7 @@ describe("Facet chips", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "All 5" })));
     expect(titles()).toEqual(["A", "B"]);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 2 of 5");
   });
 
   it("ignore a page that arrives after the reader chose again", async () => {

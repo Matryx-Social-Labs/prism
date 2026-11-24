@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Corner } from "@/components/icons";
 import type { StoryDevelopment, StoryTimelineData } from "@/lib/api";
 import { istTime, reportedAt, shortDate } from "@/lib/dateline";
+import { detectScript } from "@/lib/languages";
 
 // "The story so far" — ONE canonical, chronological timeline of a story's
 // developments, identical on every development (they share the same connected
@@ -24,18 +25,20 @@ import { istTime, reportedAt, shortDate } from "@/lib/dateline";
 // development's time under it. chips={false} hands the facet chips to the
 // caller (the story page counts and fetches them through the API).
 
-type Gutter = { at: string | null; day: string; time: string };
+/** day prints on the first row of a day; spoken is the same day, read aloud on the rows after it. */
+type Gutter = { at: string | null; day: string; spoken: string; time: string };
 
 /** The gutter of each row: the IST day where it changes, and the first report's time. */
 function gutters(developments: StoryDevelopment[]): Gutter[] {
   let prev = "";
   return developments.map((n) => {
     const at = reportedAt(n);
-    const day = at ? shortDate(at).toUpperCase() : "";
+    const spokenDay = at ? shortDate(at) : ""; // "30 Sept": capitals can be spelled out letter by letter
+    const day = spokenDay.toUpperCase();
     const first = day !== prev;
     prev = day;
     // occurred_at alone is a bare date (an older payload): no time to print.
-    return { at, day: first ? day : "", time: n.first_published_at ? istTime(n.first_published_at) : "" };
+    return { at, day: first ? day : "", spoken: first ? "" : spokenDay, time: n.first_published_at ? istTime(n.first_published_at) : "" };
   });
 }
 
@@ -43,6 +46,7 @@ function When({ g, className = "" }: { g: Gutter; className?: string }) {
   return (
     <time dateTime={g.at ?? undefined} className={`grid font-mono text-[11px] leading-[1.4] ${className}`} style={{ color: "var(--ink-3)" }}>
       {g.day && <span>{g.day}</span>}
+      {g.spoken && <span className="sr-only">{g.spoken} </span>}
       {g.time && <span>{g.time}</span>}
     </time>
   );
@@ -69,11 +73,11 @@ export function FacetChips({ counts, total, chosen, choose }: {
   return (
     <div role="group" aria-label="Kinds of development" className="mb-4 flex flex-wrap gap-1.5">
       <button type="button" className="p-chip" aria-pressed={chosen === null} onClick={() => choose(null)}>
-        All <span className="p-count">{total.toLocaleString("en-IN")}</span>
+        All <span className="p-chip__count">{total.toLocaleString("en-IN")}</span>
       </button>
       {present.map(([key, label]) => (
         <button key={key} type="button" className="p-chip" aria-pressed={chosen === key} onClick={() => choose(key)}>
-          {label} <span className="p-count">{counts.get(key)?.toLocaleString("en-IN")}</span>
+          {label} <span className="p-chip__count">{counts.get(key)?.toLocaleString("en-IN")}</span>
         </button>
       ))}
     </div>
@@ -110,7 +114,7 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
                 {n.title} <span className="p-eyebrow ml-1 whitespace-nowrap">You are here</span>
               </span>
             ) : (
-              <Link href={`/story/${n.id}`} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
+              <Link href={`/story/${n.id}`} lang={detectScript(n.title) ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
                 {n.title}
               </Link>
             )}
@@ -153,7 +157,7 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
                   <span className="p-eyebrow">You are here</span>
                 </>
               ) : (
-                <Link href={`/story/${n.id}`} className="underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
+                <Link href={`/story/${n.id}`} lang={detectScript(n.title) ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
                   {n.title}
                 </Link>
               )}

@@ -46,11 +46,14 @@ export function StoryRoute({ slug, currentId, onLoad }: { slug: string; currentI
     );
   }
   if (!story || story.counts.developments < 2) return null;
+  // Its own chips count the rows given: on one page of a paged story they would
+  // print "All 30" and page-only counts, so they show only on the whole story.
+  const whole = story.developments.length >= story.counts.developments;
 
   if (story.boundary_status !== "verified") {
     return (
       <div>
-        <StoryTimeline story={{ developments: story.developments, cast: [] }} mode="related" />
+        <StoryTimeline story={{ developments: story.developments, cast: [] }} mode="related" chips={whole} />
         <a href={`/trending/${story.canonical_slug ?? slug}`} rel={followRel(false)} className="p-link mt-2.5 inline-flex min-h-[44px] items-center text-[14.5px]">
           Open this coverage group →
         </a>
@@ -64,7 +67,7 @@ export function StoryRoute({ slug, currentId, onLoad }: { slug: string; currentI
     const developments = story.developments.map((d) => ({ ...d, is_current: d.id === currentId }));
     return (
       <div>
-        <StoryTimeline story={{ developments, cast: story.timeline_cast }} />
+        <StoryTimeline story={{ developments, cast: story.timeline_cast }} chips={whole} />
         <a href={`/trending/${story.canonical_slug ?? slug}`} rel={followRel(true)} className="p-link mt-2.5 inline-flex min-h-[44px] items-center text-[14.5px]">
           Open this story →
         </a>

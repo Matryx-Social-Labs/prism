@@ -9,6 +9,9 @@ export const API_URL =
     ""
   ) ?? "http://localhost:8000";
 
+import { languagesOf, publishers } from "@/lib/coverage";
+import { spanDays } from "@/lib/spine";
+
 export interface OutletRef {
   slug: string;
   publisher: string;
@@ -672,14 +675,27 @@ export interface RelatedStory {
   causal: boolean;
 }
 
-export async function fetchTrendingStory(slug: string, opts: { limit?: number } = {}): Promise<TrendingStoryDetail | null> {
-  const q = opts.limit ? `?limit=${opts.limit}` : "";
-  const res = await fetch(`${API_URL}/api/v1/trending/${encodeURIComponent(slug)}${q}`, {
+/**
+ * A story from an API that predates counts (T-007): a release can put the web
+ * live minutes before the API, and previews read the production API, so a
+ * payload without `counts` gets them from its old fields rather than every
+ * reader of `s.counts` throwing. Delete once the API with counts is in production.
+ */
+function withCounts(s: TrendingStoryDetail): TrendingStoryDetail {
+  if ((s as Partial<TrendingStoryDetail>).counts) return s;
+  const refs = (s.outlets ?? []).map((o) => o.outlet);
+  const devs = s.developments ?? [];
+  const counts = { days: spanDays(devs), developments: devs.length, outlets: publishers(refs).length || s.source_count, languages: languagesOf(refs).length };
+  return { ...s, counts, facets: [], next_before: null, latest: null, first: null };
+}
+
+export async function fetchTrendingStory(slug: string): Promise<TrendingStoryDetail | null> {
+  const res = await fetch(`${API_URL}/api/v1/trending/${encodeURIComponent(slug)}`, {
     next: { revalidate: 120 },
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`trending story failed: ${res.status}`);
-  return (await res.json()) as TrendingStoryDetail;
+  return withCounts((await res.json()) as TrendingStoryDetail);
 }
 
 /** One page of a story's developments, newest first, without the story around it. */
@@ -693,10 +709,9 @@ export interface StoryDevelopmentsPage {
  *  Any failure throws, a 404 included: the reader is told the page did not load. */
 export async function fetchStoryDevelopments(
   slug: string,
-  opts: { limit?: number; before?: string; facet?: string } = {},
+  opts: { before?: string; facet?: string } = {},
 ): Promise<StoryDevelopmentsPage> {
   const p = new URLSearchParams();
-  if (opts.limit) p.set("limit", String(opts.limit));
   if (opts.before) p.set("before", opts.before);
   if (opts.facet) p.set("facet", opts.facet);
   const q = p.toString();

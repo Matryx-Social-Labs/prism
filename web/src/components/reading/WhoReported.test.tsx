@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { WhoReported } from "@/components/reading/WhoReported";
 import type { StoryOutlet } from "@/lib/api";
 
@@ -57,6 +57,20 @@ describe("Who reported it", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(button).toHaveFocus();
+  });
+
+  it("makes the page behind inert while open, and lets it go on close and on unmount", () => {
+    const { button, dialog } = open();
+    const page = button.closest("body > *")!;
+    expect(page).toHaveAttribute("inert");
+    expect(dialog.closest("body > *")).not.toHaveAttribute("inert");
+    expect(within(dialog).getByRole("region", { name: "Who reported it" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(page).not.toHaveAttribute("inert");
+    fireEvent.click(button);
+    expect(page).toHaveAttribute("inert");
+    cleanup();
+    expect(document.querySelectorAll("[inert]")).toHaveLength(0);
   });
 
   it("keeps Tab inside the dialog", () => {
