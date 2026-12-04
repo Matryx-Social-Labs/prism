@@ -1,5 +1,8 @@
 # Prism — Business model, v1 (2026-09-20)
 
+> **Status (checked 2026-12-04).** This is the business reasoning. It is not the price list: where a
+> price or a plan here differs from `common/billing.py`, the code is what a reader is charged.
+
 A concrete proposal to evaluate, not a decision. Every number below is either
 measured on this repo and its production data today, or cited. Where I had to
 assume, it says so.

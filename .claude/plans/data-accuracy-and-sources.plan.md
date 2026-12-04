@@ -1,5 +1,11 @@
 # Plan: data accuracy first, then scale the sources
 
+> **Status (checked 2026-12-04).** Phases 0 and 1 shipped (v0.0.117–0.0.118); phases 2–5 are open and
+> are now sequenced by the programme plan (`~/prism-program/PLAN.md`), which wins where the two differ.
+> This plan was measured on 2026-09-29, three days before persistent stories replaced the Leiden
+> partition: where it speaks of Leiden communities or the partition job, read
+> [docs/STORIES.md](../../docs/STORIES.md) for what runs now.
+
 **Asked (2026-09-29):** cover the data side completely before credits are added and ingestion resumes —
 canonicalization accuracy, whether stories can start, whether X posts and podcast clips are ready and attach
 properly, how and when to scale news / podcast / X sources, labelled data needs, cost per day, what we do

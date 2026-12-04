@@ -3,7 +3,7 @@
 Task-focused recipes for extending and operating Prism. Each assumes you have the
 app running locally ([TUTORIAL.md](./TUTORIAL.md)) and know the layout
 ([ARCHITECTURE.md](./ARCHITECTURE.md)). For the "why" behind these systems, see
-[STORY-GRAPH.md](./archive/STORY-GRAPH.md).
+[PIPELINE.md](./PIPELINE.md) and [STORIES.md](./STORIES.md).
 
 - [Add an RSS source](#how-to-add-an-rss-source)
 - [Add a lens](#how-to-add-a-lens)
@@ -226,4 +226,4 @@ test pass without testing anything.
 ## Related
 - [DEPLOYMENT.md](./DEPLOYMENT.md) — Railway + Vercel deploy, gated backend approval.
 - [LOCAL_DEV.md](./LOCAL_DEV.md) — infra + observability setup.
-- [STORY-GRAPH.md](./archive/STORY-GRAPH.md) — the systems these recipes extend.
+- [PIPELINE.md](./PIPELINE.md), [STORIES.md](./STORIES.md) — the systems these recipes extend.
