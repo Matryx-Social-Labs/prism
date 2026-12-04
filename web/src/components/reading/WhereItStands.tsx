@@ -1,0 +1,104 @@
+import Link from "next/link";
+
+import { ShareButton } from "@/components/ShareButton";
+import { StatusPill } from "@/components/StatusPill";
+import type { StoryEdge, TrendingStoryDetail } from "@/lib/api";
+import { istTime, reportedAt, shortDate } from "@/lib/dateline";
+import { detectScript, langName } from "@/lib/languages";
+import { sectorGroup } from "@/lib/sectors";
+import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
+import { WhoReported } from "./WhoReported";
+
+/**
+ * The head of a story's page: its subject (and, while provisional, its
+ * status), its name, where it stands in four whole-story counts, and its
+ * latest development — the latest must sit inside the first screen of a phone.
+ * Every count is the story's (s.counts), never the page of developments it
+ * came with. A server component; only the outlets/languages figures hold state.
+ */
+const DAY_MS = 86_400_000;
+const QUIET_AFTER_DAYS = 7;
+
+/** "Name — 5,690 developments, 41 outlets, 6 languages.": what Share sends. */
+function shareText(s: TrendingStoryDetail, verified: boolean): string {
+  const c = s.counts;
+  const parts = [
+    counted(c.developments) && (verified ? plural(c.developments, "development", "developments") : plural(c.developments, "report", "reports")),
+    counted(c.outlets) && plural(c.outlets, "outlet", "outlets"),
+    counted(c.languages) && plural(c.languages, "language", "languages"),
+  ].filter(Boolean);
+  return parts.length ? `${s.label} — ${parts.join(", ")}.` : s.label;
+}
+
+/** The latest development. "One source so far" here only when the story has more outlets; a one-outlet story's header says it once. */
+function Latest({ d, quiet, storyOutlets }: { d: StoryEdge; quiet: boolean; storyOutlets: number }) {
+  const at = reportedAt(d);
+  const when = at && (quiet || !d.first_published_at ? shortDate(at) : `${shortDate(at)} · ${istTime(at)}`);
+  const lang = d.headline_lang && d.headline_lang !== "en" ? d.headline_lang : null;
+  const prism = counted(d.reports) ? `Prism's headline, from ${plural(d.reports, "report", "reports")}` : "Prism's headline";
+  const by = d.headline_by === "prism" ? prism : d.lead_outlet && `${d.lead_outlet}'s headline`;
+  const single = d.outlets === 1;
+  const spread = single ? null : reach(d.outlets, d.languages);
+  return (
+    <section aria-labelledby="latest-title" className="grid gap-1">
+      <div className="flex items-baseline gap-2">
+        <h2 id="latest-title" className="p-eyebrow">{quiet ? "Last development" : "Latest"}</h2>
+        {when && <time dateTime={at ?? undefined} className="p-count">{when}</time>}
+      </div>
+      <Link href={`/story/${d.id}`} lang={(d.headline_lang !== "en" && d.headline_lang) || detectScript(d.title) || d.headline_lang || undefined} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
+      {by && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{lang ? `${by} in ${langName(lang)}` : by}</p>}
+      {single && storyOutlets > 1 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>One source so far</p>}
+      {spread && <p className="p-count">{spread}</p>}
+    </section>
+  );
+}
+
+function Figures({ s, verified }: { s: TrendingStoryDetail; verified: boolean }) {
+  const c = s.counts;
+  const [one, many] = verified ? ["development", "developments"] : ["report", "reports"];
+  return (
+    // role="list": VoiceOver drops list semantics under list-style: none.
+    <ul role="list" aria-labelledby="stands-title" className="flex justify-between gap-x-3">
+      <li>
+        {counted(c.days) && s.first
+          ? <Link href={`/story/${s.first.id}`} className={FIGURE_BOX}><Figure n={c.days} one="day running" many="days running" /></Link>
+          : <span className={FIGURE_BOX}><Figure n={c.days} one="day running" many="days running" /></span>}
+      </li>
+      <li>
+        {counted(c.developments)
+          ? <a href="#developments" className={FIGURE_BOX}><Figure n={c.developments} one={one} many={many} /></a>
+          : <span className={FIGURE_BOX}><Figure n={null} one={one} many={many} /></span>}
+      </li>
+      <WhoReported outlets={s.outlets ?? []} counts={c} />
+    </ul>
+  );
+}
+
+export function WhereItStands({ s }: { s: TrendingStoryDetail }) {
+  const verified = s.boundary_status === "verified";
+  const group = sectorGroup(s.sector);
+  const at = s.latest ? reportedAt(s.latest) : null;
+  // A server render, at most once a minute (revalidate = 60): "now" is the render's.
+  const idle = at ? Math.floor((Date.now() - Date.parse(at)) / DAY_MS) : NaN;
+  const quiet = idle >= QUIET_AFTER_DAYS;
+  return (
+    <header className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {group && <span className="p-meta"><span className="p-meta__subject">{group.name}</span></span>}
+          {!verified && <StatusPill status="provisional" label="Provisional grouping" />}
+        </div>
+        <ShareButton url={`/trending/${s.canonical_slug}`} title={shareText(s, verified)} />
+      </div>
+      <h1 lang={detectScript(s.label) ?? undefined} className="text-balance [font:var(--t-display-m)] lg:[font:var(--t-display-l)]" style={{ letterSpacing: "var(--track-display)" }}>{s.label}</h1>
+      {!verified && <p className="max-w-[60ch]" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>These reports may belong together. Prism has not confirmed an order of events.</p>}
+      <div className="grid gap-1.5">
+        <h2 id="stands-title" className="sr-only">Where it stands</h2>
+        <Figures s={s} verified={verified} />
+        {s.counts.outlets === 1 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>One source so far</p>}
+        {quiet && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Nothing new in {idle} days.</p>}
+      </div>
+      {s.latest && <Latest d={s.latest} quiet={quiet} storyOutlets={s.counts.outlets} />}
+    </header>
+  );
+}

@@ -3,6 +3,44 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.138.0] - 2026-12-04
+
+### Changed — a long story opens on its latest development, one page at a time
+- A story's page (`/trending/{slug}`) used to print every development it had, oldest first. The largest
+  story in production (5,690 developments, measured 2026-11-24) was 7.57 MB of HTML and 587,525 px tall on
+  a phone, with its latest record at the very bottom. The page now opens with where the story stands
+  (days running, developments, outlets, languages, each opening what it counts), then its latest
+  development and whose headline that is, then the 30 newest developments. **Older developments** loads
+  the next 30. On a seeded local copy of that story the page is 119 KB of HTML and about 3,200 px tall.
+- The kinds of development (The event, Investigation, Response…) are counted over the whole story and
+  each one is fetched from the API when chosen, instead of filtering rows already on the page.
+- On a phone, **Who reported it** opens from the outlets and languages figures: the outlets, grouped by
+  language, with the split by kind of outlet in words. It used to sit at the foot of the page.
+- A story that has had nothing new for seven days says so (`Nothing new in 10 days.`, `Last development`);
+  a story from one outlet says `One source so far`. A verified story no longer carries a "Verified" pill
+  or a sentence about checking: only a provisional grouping is marked.
+- The record page's story section and the share card read the same whole-story counts; a share card
+  draws its route only when it has every development's date.
+
+### Fixed — the Stories list and a story's page print the same days and outlets
+- The list counted days on the pipeline's clock and the page on the reports' clock (53 against 63 days
+  on one story), and the page printed 31 outlets beside "Who reported it · 47". One function,
+  `story_counts`, now feeds the list, the page's header, its outlet list and each record's counts: days
+  from the first report to the latest, outlets as distinct mastheads. A test asserts list and page agree.
+  A story whose only reports come from two feeds of one publisher is now one outlet, so it asks not to
+  be indexed.
+- A headline is credited to the outlet whose report carries exactly that headline, or to nobody.
+
+### For developers
+- `GET /api/v1/trending/{slug}?limit=` returns the header (`counts`, `facets`, `latest`, `first`,
+  `outlets` with one entry per masthead and language) and the first page, newest first, with
+  `next_before`. `GET /api/v1/trending/{slug}/developments?limit=&before=&facet=` returns further pages
+  and nothing else; a malformed cursor or an unknown facet is a 422. Both are cached for 60 s.
+- The web tolerates the earlier response shape (`fetchTrendingStory` derives `counts` when the API sends
+  none), so the web and the API may deploy in either order. Remove that once this is in production.
+- `web/src/components/reading/boundary.test.ts`: a server component may render what a `"use client"`
+  module exports but not call it. Neither the build nor a jsdom render catches that; a production build
+  of this change did.
 ## [0.0.137.7] - 2026-12-04
 
 ### Changed — the admin's visit numbers count readers; automated traffic is counted apart

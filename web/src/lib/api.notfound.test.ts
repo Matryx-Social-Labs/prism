@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchEntity, fetchEvent, fetchSubject, fetchTrendingStory, NotFound, unlessMissing } from "@/lib/api";
+import { fetchEntity, fetchEvent, fetchStoryDevelopments, fetchSubject, fetchTrendingStory, NotFound, unlessMissing } from "@/lib/api";
 
 // Search Console, 2026-11-02: twelve live records were reported "Not found (404)",
 // all last crawled during the October database outages. The page fetchers read
@@ -22,6 +22,47 @@ describe.each([
   it("throws when the API fails, so the page is a 5xx and not a 404", async () => {
     answer(500);
     await expect(call()).rejects.toThrow();
+  });
+});
+
+const url = async (call: () => Promise<unknown>) => {
+  const f = vi.fn(async () => new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", f);
+  await call();
+  return new URL((f.mock.calls[0] as unknown as [string])[0]);
+};
+
+describe("fetchTrendingStory paging", () => {
+  it("sends no query by default, so the cached URL is the one it always was", async () => {
+    const u = await url(() => fetchTrendingStory("s"));
+    expect(u.pathname).toBe("/api/v1/trending/s");
+    expect(u.search).toBe("");
+  });
+
+});
+
+// An older page or one kind of development: the lean route, not the whole story again.
+describe("fetchStoryDevelopments", () => {
+  it("asks the developments route with before and facet", async () => {
+    const u = await url(() => fetchStoryDevelopments("s", { before: "c/ur sor", facet: "investigation" }));
+    expect(u.pathname).toBe("/api/v1/trending/s/developments");
+    expect(Object.fromEntries(u.searchParams)).toEqual({ before: "c/ur sor", facet: "investigation" });
+  });
+
+  it("sends no query by default", async () => {
+    expect((await url(() => fetchStoryDevelopments("s"))).search).toBe("");
+  });
+
+  it.each([404, 500])("throws on a %i, so the reader is told the page did not load", async (status) => {
+    // A JSON body, so only the status check can make it throw.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ developments: [], next_before: null }), { status })));
+    await expect(fetchStoryDevelopments("s")).rejects.toThrow();
+  });
+
+  it("answers the page", async () => {
+    const page = { developments: [{ id: "a" }], next_before: "c2" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(page), { status: 200 })));
+    await expect(fetchStoryDevelopments("s")).resolves.toEqual(page);
   });
 });
 

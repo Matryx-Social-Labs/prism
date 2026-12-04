@@ -70,6 +70,15 @@ async def test_public_reads_tell_the_browser_how_long_to_keep_them():
     assert r.headers["cache-control"] == "public, max-age=3600, stale-while-revalidate=7200"
 
 
+def test_a_storys_older_pages_are_kept_as_long_as_the_story():
+    """The story page's "Older" and its facet chips read /developments: as public as the
+    story itself, and as long."""
+    story = cache_control_for("/api/v1/trending/x")
+    assert story == "public, max-age=60, stale-while-revalidate=120"
+    assert cache_control_for("/api/v1/trending/x/developments") == story
+    assert cache_control_for("/api/v1/trending/x/anything-else") is None
+
+
 async def _serve(status: int, headers: list[tuple[bytes, bytes]], method: str = "GET"):
     async def inner(scope, receive, send):
         await send({"type": "http.response.start", "status": status, "headers": headers})

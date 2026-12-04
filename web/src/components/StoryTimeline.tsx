@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Corner } from "@/components/icons";
 import type { StoryDevelopment, StoryTimelineData } from "@/lib/api";
 import { istTime, reportedAt, shortDate } from "@/lib/dateline";
+import { detectScript } from "@/lib/languages";
 
 // "The story so far" — ONE canonical, chronological timeline of a story's
 // developments, identical on every development (they share the same connected
@@ -18,22 +19,26 @@ import { istTime, reportedAt, shortDate } from "@/lib/dateline";
 // provisional grouping: date · title · sources on DASHED rules, because the
 // grouping is under review and no order between the rows is claimed.
 //
-// Both list the developments in the order they were first reported (the API
-// sorts on first_published_at), grouped by day: the gutter prints the day on
-// the first development of each day, and every development's time under it.
+// Both list the developments in the order given (the API serves a story's
+// newest first, a page at a time), grouped by day: the gutter prints
+// the day on the first development of each run of a day, and every
+// development's time under it. chips={false} hands the facet chips to the
+// caller (the story page counts and fetches them through the API).
 
-type Gutter = { at: string | null; day: string; time: string };
+/** day prints on the first row of a day; spoken is the same day, read aloud on the rows after it. */
+type Gutter = { at: string | null; day: string; spoken: string; time: string };
 
 /** The gutter of each row: the IST day where it changes, and the first report's time. */
 function gutters(developments: StoryDevelopment[]): Gutter[] {
   let prev = "";
   return developments.map((n) => {
     const at = reportedAt(n);
-    const day = at ? shortDate(at).toUpperCase() : "";
+    const spokenDay = at ? shortDate(at) : ""; // "30 Sept": capitals can be spelled out letter by letter
+    const day = spokenDay.toUpperCase();
     const first = day !== prev;
     prev = day;
     // occurred_at alone is a bare date (an older payload): no time to print.
-    return { at, day: first ? day : "", time: n.first_published_at ? istTime(n.first_published_at) : "" };
+    return { at, day: first ? day : "", spoken: first ? "" : spokenDay, time: n.first_published_at ? istTime(n.first_published_at) : "" };
   });
 }
 
@@ -41,6 +46,7 @@ function When({ g, className = "" }: { g: Gutter; className?: string }) {
   return (
     <time dateTime={g.at ?? undefined} className={`grid font-mono text-[11px] leading-[1.4] ${className}`} style={{ color: "var(--ink-3)" }}>
       {g.day && <span>{g.day}</span>}
+      {g.spoken && <span className="sr-only">{g.spoken} </span>}
       {g.time && <span>{g.time}</span>}
     </time>
   );
@@ -59,28 +65,26 @@ const FACETS: [string, string][] = [
 ];
 
 /** Chips that narrow the list to one kind of development, counted; absent below two kinds. */
-function FacetChips({ developments, chosen, choose }: {
-  developments: StoryDevelopment[]; chosen: string | null; choose: (facet: string | null) => void;
+export function FacetChips({ counts, total, chosen, choose }: {
+  counts: Map<string, number>; total: number; chosen: string | null; choose: (facet: string | null) => void;
 }) {
-  const counts = new Map<string, number>();
-  for (const d of developments) if (d.facet) counts.set(d.facet, (counts.get(d.facet) ?? 0) + 1);
-  const present = FACETS.filter(([key]) => counts.has(key));
+  const present = FACETS.filter(([key]) => (counts.get(key) ?? 0) > 0);
   if (present.length < 2) return null;
   return (
     <div role="group" aria-label="Kinds of development" className="mb-4 flex flex-wrap gap-1.5">
       <button type="button" className="p-chip" aria-pressed={chosen === null} onClick={() => choose(null)}>
-        All <span className="p-count">{developments.length}</span>
+        All <span className="p-chip__count">{total.toLocaleString("en-IN")}</span>
       </button>
       {present.map(([key, label]) => (
         <button key={key} type="button" className="p-chip" aria-pressed={chosen === key} onClick={() => choose(key)}>
-          {label} <span className="p-count">{counts.get(key)}</span>
+          {label} <span className="p-chip__count">{counts.get(key)?.toLocaleString("en-IN")}</span>
         </button>
       ))}
     </div>
   );
 }
 
-export function StoryTimeline({ story, mode = "timeline" }: { story?: StoryTimelineData; mode?: "timeline" | "related" }) {
+export function StoryTimeline({ story, mode = "timeline", chips: withChips = true }: { story?: StoryTimelineData; mode?: "timeline" | "related"; chips?: boolean }) {
   const [facet, setFacet] = useState<string | null>(null);
   const all = story?.developments ?? [];
   const cast = story?.cast ?? [];
@@ -89,7 +93,9 @@ export function StoryTimeline({ story, mode = "timeline" }: { story?: StoryTimel
 
   const developments = facet ? all.filter((d) => d.facet === facet) : all;
   const when = gutters(developments);
-  const chips = <FacetChips developments={all} chosen={facet} choose={setFacet} />;
+  const counts = new Map<string, number>();
+  for (const d of all) if (d.facet) counts.set(d.facet, (counts.get(d.facet) ?? 0) + 1);
+  const chips = withChips && <FacetChips counts={counts} total={all.length} chosen={facet} choose={setFacet} />;
 
   if (mode === "related") {
     return (
@@ -108,7 +114,7 @@ export function StoryTimeline({ story, mode = "timeline" }: { story?: StoryTimel
                 {n.title} <span className="p-eyebrow ml-1 whitespace-nowrap">You are here</span>
               </span>
             ) : (
-              <Link href={`/story/${n.id}`} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
+              <Link href={`/story/${n.id}`} lang={detectScript(n.title) ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
                 {n.title}
               </Link>
             )}
@@ -151,7 +157,7 @@ export function StoryTimeline({ story, mode = "timeline" }: { story?: StoryTimel
                   <span className="p-eyebrow">You are here</span>
                 </>
               ) : (
-                <Link href={`/story/${n.id}`} className="underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
+                <Link href={`/story/${n.id}`} lang={detectScript(n.title) ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
                   {n.title}
                 </Link>
               )}

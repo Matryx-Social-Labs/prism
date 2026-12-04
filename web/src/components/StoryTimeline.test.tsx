@@ -28,7 +28,9 @@ describe.each(["related", "timeline"] as const)("StoryTimeline (%s)", (mode) => 
   it("prints the day where it changes and each record's first-report time", () => {
     render(<StoryTimeline story={{ developments: devs, cast: [] }} mode={mode} />);
     expect(gutter("Passengers subdue the attacker")).toHaveTextContent(/^30 SEPT14:51$/);
-    expect(gutter("Captain saves the flight")).toHaveTextContent(/^19:03$/);
+    // The day prints once; the rows after it carry it for a screen reader only.
+    expect(gutter("Captain saves the flight")).toHaveTextContent(/^30 Sept 19:03$/);
+    expect(within(gutter("Captain saves the flight")).getByText("30 Sept")).toHaveClass("sr-only");
     expect(gutter("Modi praises the pilot")).toHaveTextContent(/^1 OCT02:12$/);
     expect(gutter("Modi praises the pilot")).toHaveAttribute("dateTime", "2026-09-30T20:42:00Z");
   });

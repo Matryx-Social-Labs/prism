@@ -5,7 +5,7 @@
  * records' pages; it now prints the story's developments by day, this one marked.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
 
 const fetchTrendingStory = vi.fn();
@@ -22,6 +22,7 @@ const story = (over: Partial<TrendingStoryDetail> = {}): TrendingStoryDetail => 
   slug: "flydubai-1", canonical_slug: "flydubai-1", label: "Flydubai flight", cast: [], sector: "civic", source_count: 9,
   velocity: 2, status: "active", boundary_status: "verified", branches: null, related: [], timeline_cast: [],
   developments: [dev("a", "Flight lands in Saudi Arabia", "2026-09-30T09:00:00Z"), dev("b", "UAE opens probe", "2026-09-30T12:00:00Z")],
+  counts: { days: 1, developments: 2, outlets: 9, languages: 1 },
   ...over,
 } as TrendingStoryDetail);
 
@@ -41,5 +42,37 @@ describe("StoryRoute", () => {
     fetchTrendingStory.mockResolvedValue(story({ boundary_status: "provisional" }));
     render(<StoryRoute slug="flydubai-1" currentId="b" />);
     expect(await screen.findByRole("link", { name: /Open this coverage group/ })).toBeInTheDocument();
+  });
+
+  // The API pages a story's developments, so the page can hold one row of a
+  // story with forty. Whether there is a route is the story's count, not the page's.
+  it("shows the route for a story of many developments whose page holds one", async () => {
+    fetchTrendingStory.mockResolvedValue(story({
+      developments: [dev("b", "UAE opens probe", "2026-09-30T12:00:00Z")],
+      counts: { days: 3, developments: 40, outlets: 9, languages: 1 },
+    }));
+    render(<StoryRoute slug="flydubai-1" currentId="b" />);
+    expect(await screen.findByRole("link", { name: /Open this story/ })).toBeInTheDocument();
+  });
+
+  // Its own chips count the rows they are given: on one page of a paged story
+  // they would print "All 30" and page-only counts.
+  it("offers the kinds of development only when the page holds the whole story", async () => {
+    fetchTrendingStory.mockResolvedValue(story({ counts: { days: 3, developments: 40, outlets: 9, languages: 1 } }));
+    const { unmount } = render(<StoryRoute slug="flydubai-1" currentId="b" />);
+    expect(await screen.findByText("UAE opens probe")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^All / })).toBeNull();
+    unmount();
+    fetchTrendingStory.mockResolvedValue(story());
+    render(<StoryRoute slug="flydubai-1" currentId="b" />);
+    expect(await screen.findByRole("button", { name: "All 2" })).toBeInTheDocument();
+  });
+
+  it("shows nothing for a story of one development", async () => {
+    const onLoad = vi.fn();
+    fetchTrendingStory.mockResolvedValue(story({ counts: { days: 1, developments: 1, outlets: 9, languages: 1 } }));
+    const { container } = render(<StoryRoute slug="flydubai-1" currentId="b" onLoad={onLoad} />);
+    await waitFor(() => expect(onLoad).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
   });
 });

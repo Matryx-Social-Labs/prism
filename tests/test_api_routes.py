@@ -63,6 +63,8 @@ EXPECTED = {
     ("GET", "/api/v1/digest/markets"),
     ("GET", "/api/v1/trending"),
     ("GET", "/api/v1/trending/{slug}"),
+    # One page of a story's developments, without its header (the story page's "Older").
+    ("GET", "/api/v1/trending/{slug}/developments"),
     ("GET", "/api/v1/events/{event_id}"),
     ("GET", "/api/v1/events/{event_id}/brief"),
     ("GET", "/api/v1/events/{event_id}/questions"),

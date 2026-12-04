@@ -612,9 +612,12 @@ class TrendingStoryOut(BaseModel):
     # publisher first, placeholders out): the row's stack (DESIGN.md § Images).
     photos: list[StoryPhoto] = []
     cast: list[str] = []
+    # Mastheads that reported it (api/routes/trending.story_counts), else the stored count.
     source_count: int
     velocity: int  # distinct new outlets in the last 6h
     developments: int
+    # First report to latest, inclusive: the same figure as the story page's counts.days.
+    days: int | None = None
     sector: str | None
     hero_title: str | None
     hero_image: str | None
@@ -651,6 +654,14 @@ class StoryDevelopmentOut(BaseModel):
     # What kind of development it is in its story: event, investigation, response,
     # diplomacy, people, reactions, politics, impact or explainer (correlation/verify.FACETS).
     facet: str | None = None
+
+
+class StoryDevelopmentsPage(BaseModel):
+    """GET /api/v1/trending/{slug}/developments: one page, newest first, and the cursor
+    for the next (None on the last). No header: the story page already has it."""
+
+    developments: list[StoryDevelopmentOut]
+    next_before: str | None = None
 
 
 class BranchNodeOut(BaseModel):
@@ -697,6 +708,31 @@ class StoryOutlet(BaseModel):
     reports: int
 
 
+class StoryCountsOut(BaseModel):
+    """The whole story's counts, whatever page is served (api/routes/trending.story_counts)."""
+
+    days: int | None  # first report to latest, inclusive; None with no developments
+    developments: int
+    outlets: int  # distinct mastheads (publishers) among `outlets`
+    languages: int
+
+
+class FacetCountOut(BaseModel):
+    facet: str
+    n: int
+
+
+class StoryEndOut(StoryDevelopmentOut):
+    """The story's newest or oldest record, with its own counts."""
+
+    headline_by: str | None = None  # 'prism' when written from the reports, else the first report's own
+    lead_outlet: str | None = None  # the outlet whose own headline the title is; None when no report carries it
+    headline_lang: str | None = None  # the title's language: 'en' for Prism's, the report's for an outlet's own
+    reports: int
+    outlets: int
+    languages: int
+
+
 class CastRef(BaseModel):
     name: str
     slug: str | None = None  # the actor's page, where an entity row matches the name
@@ -710,14 +746,21 @@ class TrendingStoryDetail(BaseModel):
     cast: list[str] = []
     cast_refs: list[CastRef] = []
     # The story's photographs (up to eight, credited, placeholders out) and
-    # who reported it, most reports first — the header's deck and the rail.
+    # who reported it, one entry per masthead and language, most reports first —
+    # the header's deck and the rail.
     photos: list[StoryPhoto] = []
     outlets: list[StoryOutlet] = []
     sector: str | None
     source_count: int
     velocity: int
     status: str
+    # One page, newest first; `next_before` is the cursor for the next, None on the last.
     developments: list[StoryDevelopmentOut] = []
+    next_before: str | None = None
+    counts: StoryCountsOut
+    facets: list[FacetCountOut] = []  # the whole story's, most first
+    latest: StoryEndOut | None = None
+    first: StoryEndOut | None = None
     timeline_cast: list[str] = []
     # None for a storyline that predates the current partition run — the client
     # falls back to the flat timeline, so null is a real value, not an error.

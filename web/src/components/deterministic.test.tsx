@@ -57,6 +57,8 @@ const STORY = {
     { id: "d1", title: "First", sector: "politics", occurred_at: minutesBefore(600), image_url: null, is_current: false, why: null },
     { id: "d2", title: "Latest", sector: "politics", occurred_at: minutesBefore(15), image_url: null, is_current: true, why: null },
   ],
+  next_before: null, facets: [], counts: { days: 1, developments: 2, outlets: 3, languages: 1 }, first: null,
+  latest: { id: "d2", title: "Latest", sector: "politics", occurred_at: minutesBefore(15), first_published_at: minutesBefore(15), image_url: null, is_current: false, why: null, headline_by: "prism", lead_outlet: null, reports: 2, outlets: 2, languages: 1 },
 } as unknown as TrendingStoryDetail;
 
 // The arc prints no times yet (audit S4, caching plan phase 5); it is here so it

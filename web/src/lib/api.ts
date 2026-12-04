@@ -9,6 +9,9 @@ export const API_URL =
     ""
   ) ?? "http://localhost:8000";
 
+import { languagesOf, publishers } from "@/lib/coverage";
+import { spanDays } from "@/lib/spine";
+
 export interface OutletRef {
   slug: string;
   publisher: string;
@@ -552,8 +555,10 @@ export interface TrendingStory {
   hero_title: string | null;
   hero_image: string | null;
   hero_event_id: string | null; // the ticket a row opens
-  first_seen_at: string | null; // SPAN = last_updated_at - first_seen_at
+  first_seen_at: string | null;
   last_updated_at: string | null; // LAST MOVED
+  /** SPAN: calendar days the story covers, inclusive (a one-day story is 1); null when not counted. Same query as the detail's counts.days. */
+  days: number | null;
   route: RouteData | null; // the route glyph's data; null when the story predates the partition
   boundary_status?: "provisional" | "verified";
   pinned?: boolean; // a founder's pin (/admin/stories): it leads the list while the pin holds
@@ -606,9 +611,32 @@ export interface StoryOutlet {
   reports: number;
 }
 
+/** The whole story's counts, whatever page of developments came with them. days is inclusive (a one-day story is 1), null when not counted. */
+export interface StoryCounts {
+  days: number | null;
+  developments: number;
+  outlets: number;
+  languages: number;
+}
+
+export interface StoryFacetCount {
+  facet: string;
+  n: number;
+}
+
+/** The story's first or latest development, with who carried it. */
+export type StoryEdge = StoryDevelopment & {
+  headline_by: string | null;
+  headline_lang?: string | null;
+  lead_outlet: string | null;
+  reports: number;
+  outlets: number;
+  languages: number;
+};
+
 export interface TrendingStoryDetail {
   slug: string;
-  /** The story's photographs (up to eight, credited) and who reported it, most reports first. */
+  /** The story's photographs (up to eight, credited) and who reported it, most reports first: one entry per masthead and language (a publisher's English and Hindi editions are two), so count outlets from `counts.outlets`, never from this list's length. */
   photos: StoryPhoto[];
   outlets: StoryOutlet[];
   canonical_slug: string;
@@ -619,7 +647,14 @@ export interface TrendingStoryDetail {
   source_count: number;
   velocity: number;
   status: string;
+  /** ONE PAGE, newest first (at most `limit`); count with `counts`, never with its length. */
   developments: StoryDevelopment[];
+  /** Cursor for the next (older) page; null at the end. */
+  next_before: string | null;
+  counts: StoryCounts;
+  facets: StoryFacetCount[];
+  latest: StoryEdge | null;
+  first: StoryEdge | null;
   timeline_cast: string[];
   /** Null for a storyline that predates the current partition run. */
   branches: BranchTreeData | null;
@@ -640,13 +675,50 @@ export interface RelatedStory {
   causal: boolean;
 }
 
+/**
+ * A story from an API that predates counts (T-007): a release can put the web
+ * live minutes before the API, and previews read the production API, so a
+ * payload without `counts` gets them from its old fields rather than every
+ * reader of `s.counts` throwing. Delete once the API with counts is in production.
+ */
+function withCounts(s: TrendingStoryDetail): TrendingStoryDetail {
+  if ((s as Partial<TrendingStoryDetail>).counts) return s;
+  const refs = (s.outlets ?? []).map((o) => o.outlet);
+  const devs = s.developments ?? [];
+  const counts = { days: spanDays(devs), developments: devs.length, outlets: publishers(refs).length || s.source_count, languages: languagesOf(refs).length };
+  return { ...s, counts, facets: [], next_before: null, latest: null, first: null };
+}
+
 export async function fetchTrendingStory(slug: string): Promise<TrendingStoryDetail | null> {
   const res = await fetch(`${API_URL}/api/v1/trending/${encodeURIComponent(slug)}`, {
     next: { revalidate: 120 },
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`trending story failed: ${res.status}`);
-  return (await res.json()) as TrendingStoryDetail;
+  return withCounts((await res.json()) as TrendingStoryDetail);
+}
+
+/** One page of a story's developments, newest first, without the story around it. */
+export interface StoryDevelopmentsPage {
+  developments: StoryDevelopment[];
+  /** Cursor for the next (older) page; null at the end. */
+  next_before: string | null;
+}
+
+/** An older page or one kind of development (the story page's "Older" and its chips).
+ *  Any failure throws, a 404 included: the reader is told the page did not load. */
+export async function fetchStoryDevelopments(
+  slug: string,
+  opts: { before?: string; facet?: string } = {},
+): Promise<StoryDevelopmentsPage> {
+  const p = new URLSearchParams();
+  if (opts.before) p.set("before", opts.before);
+  if (opts.facet) p.set("facet", opts.facet);
+  const q = p.toString();
+  const path = `/api/v1/trending/${encodeURIComponent(slug)}/developments${q ? `?${q}` : ""}`;
+  const res = await fetch(`${API_URL}${path}`, { next: { revalidate: 120 } });
+  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  return (await res.json()) as StoryDevelopmentsPage;
 }
 
 export interface SubjectNode {

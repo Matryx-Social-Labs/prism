@@ -57,7 +57,10 @@ describe("structured data", () => {
     expect(out).toContain("\\u003c/script>");
   });
 
-  it("a story arc lists its developments as parts, oldest first, dated from them", () => {
+  // The API sends one page of developments, newest first (one live story has
+  // 5,690). The story's dates come from its first and latest developments and
+  // its count from the whole story; the parts are the page it has.
+  it("a story arc is dated from its first and latest developments and counted whole; its parts are the page", () => {
     const s = {
       canonical_slug: "sir-notices",
       label: "SIR notices",
@@ -65,14 +68,34 @@ describe("structured data", () => {
       source_count: 9,
       cast: ["Election Commission"],
       developments: [
-        { id: "d2", title: "Second", occurred_at: "2026-09-19T00:00:00Z", sector: null, image_url: null, is_current: true, why: null },
-        { id: "d1", title: "First", occurred_at: "2026-09-17T00:00:00Z", sector: null, image_url: null, is_current: false, why: null },
+        { id: "d9", title: "Ninth", occurred_at: "2026-09-19T00:00:00Z", sector: null, image_url: null, is_current: true, why: null },
+        { id: "d8", title: "Eighth", occurred_at: "2026-09-18T00:00:00Z", sector: null, image_url: null, is_current: false, why: null },
       ],
+      counts: { days: 30, developments: 5690, outlets: 9, languages: 3 },
+      first: { id: "d1", title: "First", occurred_at: "2026-08-21T00:00:00Z" },
+      latest: { id: "d9", title: "Ninth", occurred_at: "2026-09-19T00:00:00Z" },
+      boundary_status: "verified",
     } as unknown as TrendingStoryDetail;
     const ld = storyLd(s) as Record<string, unknown>;
-    expect(ld.datePublished).toBe("2026-09-17T00:00:00Z");
+    expect(ld.datePublished).toBe("2026-08-21T00:00:00Z");
     expect(ld.dateModified).toBe("2026-09-19T00:00:00Z");
-    expect((ld.hasPart as { url: string }[]).map((p) => p.url)).toEqual([expect.stringMatching(/\/story\/d1$/), expect.stringMatching(/\/story\/d2$/)]);
+    expect(ld.description).toBe("9 outlets · 5690 developments — Ninth");
+    expect((ld.hasPart as { url: string }[]).map((p) => p.url)).toEqual([expect.stringMatching(/\/story\/d9$/), expect.stringMatching(/\/story\/d8$/)]);
+  });
+
+  // The story's edges are dated by when they were first reported: a record
+  // extracted late can carry an older occurred_at, which would invert the two.
+  it("a story arc is dated on the publication clock and counts outlets from source_count", () => {
+    const s = {
+      canonical_slug: "s", label: "S", sector: null, source_count: 47, cast: [], developments: [], boundary_status: "verified",
+      counts: { days: 30, developments: 5690, outlets: 0, languages: 3 },
+      first: { id: "d1", title: "First", occurred_at: "2026-09-20", first_published_at: "2026-08-21T04:00:00Z" },
+      latest: { id: "d9", title: "Ninth", occurred_at: "2026-08-01", first_published_at: "2026-09-19T06:00:00Z" },
+    } as unknown as TrendingStoryDetail;
+    const ld = storyLd(s) as Record<string, unknown>;
+    expect(ld.datePublished).toBe("2026-08-21T04:00:00Z");
+    expect(ld.dateModified).toBe("2026-09-19T06:00:00Z");
+    expect(ld.description).toBe("47 outlets · 5690 developments — Ninth");
   });
 
   it("the list of the day is an ItemList with positions; the site graph names the publisher and how to search", () => {

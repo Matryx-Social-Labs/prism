@@ -67,6 +67,7 @@ describe("the foot link to the story's grouping", () => {
   const story = (boundary_status: "provisional" | "verified") => ({
     slug: "s", canonical_slug: "s", label: "L", cast: [], sector: null, source_count: 3, velocity: 0, status: "active",
     boundary_status, developments: [], timeline_cast: [], branches: null, related: [],
+    counts: { days: null, developments: 0, outlets: 3, languages: 1 },
   });
 
   it("is nofollow while the boundary is provisional", async () => {

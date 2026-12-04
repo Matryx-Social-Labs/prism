@@ -7,6 +7,7 @@ import { coverageText, outletsOf } from "@/lib/coverage";
 import { isReported } from "@/lib/quotes";
 import { entityHref } from "@/lib/entities";
 import { CONTACT_EMAIL, GRIEVANCE_OFFICER, LEGAL_ENTITY } from "@/lib/legal";
+import { reportedAt } from "@/lib/dateline";
 import { SITE_URL } from "@/lib/site";
 
 export const ORG_ID = `${SITE_URL}/#organization`;
@@ -246,12 +247,18 @@ export function breadcrumbLd(trail: { name: string; url: string }[]) {
   };
 }
 
-/** A developing story: the arc as an article whose parts are its developments. */
+/**
+ * A developing story: the arc as an article whose parts are its developments.
+ * The API sends one page of them, newest first, so the dates come from the
+ * story's first and latest, on the publication clock (an occurred_at can be
+ * older than the report, and would invert the two), the outlets from
+ * source_count (never an uncounted 0) and the rest from counts; the parts are the page.
+ */
 export function storyLd(s: TrendingStoryDetail) {
   const url = `${SITE_URL}/trending/${s.canonical_slug}`;
-  const devs = [...s.developments].sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""));
-  const first = devs.find((d) => d.occurred_at)?.occurred_at;
-  const last = [...devs].reverse().find((d) => d.occurred_at)?.occurred_at;
+  const devs = s.developments;
+  const first = s.first ? reportedAt(s.first) : null;
+  const last = s.latest ? reportedAt(s.latest) : null;
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -259,7 +266,7 @@ export function storyLd(s: TrendingStoryDetail) {
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     url,
     headline: clip(s.label, 110),
-    description: clip(`${s.source_count} outlets · ${s.developments.length} ${s.boundary_status === "verified" ? "developments" : "records"} — ${devs[0]?.title ?? s.label}`),
+    description: clip(`${s.source_count} outlets · ${s.counts.developments} ${s.boundary_status === "verified" ? "developments" : "records"} — ${(s.latest ?? devs[0])?.title ?? s.label}`),
     datePublished: first ?? last ?? undefined,
     dateModified: last ?? first ?? undefined,
     inLanguage: "en-IN",

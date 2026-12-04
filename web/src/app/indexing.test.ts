@@ -27,6 +27,8 @@ const dev = (id: string) => ({ id, title: `Development ${id}`, first_published_a
 const story = (slug: string, boundary_status: string) => ({
   slug, canonical_slug: slug, label: `Story ${slug}`, boundary_status, last_updated_at: new Date().toISOString(),
   developments: slug === "thin" ? [dev("a")] : [dev("a"), dev("b")], source_count: slug === "thin" ? 1 : 2,
+  counts: slug === "thin" ? { days: 1, developments: 1, outlets: 1, languages: 1 } : { days: 1, developments: 2, outlets: 2, languages: 1 },
+  latest: null, first: null,
 });
 
 function stubApi() {

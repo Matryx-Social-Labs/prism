@@ -15,10 +15,15 @@ export const revalidate = 60;
 const load = (slug: string): Promise<TrendingStoryDetail | null> => fetchTrendingStory(slug);
 
 function blurb(s: TrendingStoryDetail): string {
-  const lead = s.developments.find((d) => !d.is_current) ?? s.developments[0];
+  // developments is one page, newest first: count the whole story from counts.
+  // Outlets from source_count: the API's masthead count, with the stored count
+  // behind it, where counts.outlets is 0 when no masthead resolved.
+  const lead = s.latest ?? s.developments[0];
   const base = lead?.title ?? s.label;
-  const members = s.boundary_status === "verified" ? "developments" : "records";
-  return `${s.source_count} outlets · ${s.developments.length} ${members} — ${base}`.slice(0, 200);
+  // The page's own words: developments of a verified story, reports of a provisional grouping.
+  const n = s.counts.developments;
+  const member = s.boundary_status === "verified" ? "development" : "report";
+  return `${s.source_count} ${s.source_count === 1 ? "outlet" : "outlets"} · ${n} ${n === 1 ? member : `${member}s`} — ${base}`.slice(0, 200);
 }
 
 // The OG image comes from opengraph-image.tsx in this route (branded card) — we
@@ -37,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     alternates: { canonical: `/trending/${s.canonical_slug}` },
     // A provisional grouping drifts: its URL can name one event and its page show another.
     // A one-record or one-outlet story is a thin page, verified or not.
-    ...robotsUnless(s.boundary_status === "verified" && s.developments.length >= 2 && s.source_count >= 2),
+    ...robotsUnless(s.boundary_status === "verified" && s.counts.developments >= 2 && s.source_count >= 2),
     openGraph: { type: "article", title: s.label, description, url: `/trending/${s.canonical_slug}` },
     twitter: { card: "summary_large_image", title: s.label, description },
   };
