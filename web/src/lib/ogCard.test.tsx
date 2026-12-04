@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { CollectionCard, FORMATS, SiteCard, StoryCard, quoteCheckLine, tally } from "@/lib/ogCard";
+import { CollectionCard, FORMATS, SiteCard, StoryCard, fit, quoteCheckLine, tally } from "@/lib/ogCard";
 
 describe("the quote card's check line", () => {
   // Moved from quotes.test.ts with the v3 card: the card is shared alone, so the
@@ -14,6 +14,15 @@ describe("the quote card's check line", () => {
   it("says reported words are the article's report of what was said, never word for word", () => {
     expect(quoteCheckLine(false, true)).toBe("Checked against the article · its report of what was said, not a quote");
     expect(quoteCheckLine(false, true)).not.toMatch(/word for word/i);
+  });
+});
+
+describe("cutting a line to fit", () => {
+  // A cut by UTF-16 unit split क्षि (four code points) or an emoji's surrogate pair.
+  it("cuts between graphemes, never inside a conjunct, vowel sign or surrogate pair", () => {
+    expect(fit("क्षितिज क्षितिज", 3)).toBe("क्षिति…");
+    expect(fit("ab👍🏽cd", 4)).toBe("ab👍🏽…");
+    expect(fit("short", 9)).toBe("short");
   });
 });
 
@@ -43,7 +52,7 @@ describe("the card's frame", () => {
   const head = (c: HTMLElement) => c.firstElementChild!.firstElementChild!.textContent;
 
   it("prints the path beside the lockup, and nothing on the site card", () => {
-    const story = render(<StoryCard path="/story/e1" meta={[]} headline="A story" tally={tally([])} count="0 outlets" />);
+    const story = render(<StoryCard path="/story/e1" headline="A story" tally={tally([])} count="0 outlets" />);
     expect(head(story.container)).toBe("readPrism.news/story/e1");
     const site = render(<SiteCard headline="Follow the story" line="One record" />);
     expect(head(site.container)).toBe("readPrism.news");
@@ -53,11 +62,11 @@ describe("the card's frame", () => {
   const tallHead = (c: HTMLElement) => c.firstElementChild!.firstElementChild!.firstElementChild!.textContent;
   it("prints a short path on a tall card, and leaves a record's long id off rather than cut it", () => {
     const long = "/story/94ecb8f5-79b2-4e08-bf22-43e2ecd332e4";
-    const tall = render(<StoryCard path={long} meta={[]} headline="A story" tally={tally([])} count="0 outlets" format="story" />);
+    const tall = render(<StoryCard path={long} headline="A story" tally={tally([])} count="0 outlets" format="story" />);
     expect(tallHead(tall.container)).toBe("readPrism.news");
     const state = render(<CollectionCard path="/state/karnataka" meta={["State"]} title="Karnataka" figures={[{ n: 3, label: "outlets" }]} format="portrait" />);
     expect(tallHead(state.container)).toBe("readPrism.news/state/karnataka");
-    const og = render(<StoryCard path={long} meta={[]} headline="A story" tally={tally([])} count="0 outlets" />);
+    const og = render(<StoryCard path={long} headline="A story" tally={tally([])} count="0 outlets" />);
     expect(head(og.container)).toBe(`readPrism.news${long}`);
   });
 

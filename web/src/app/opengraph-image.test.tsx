@@ -2,15 +2,26 @@ import type { ReactElement } from "react";
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The share cards as the routes build them (audit 06 §2.4 I1–I4). ImageResponse
-// is swapped for a holder of the element it was given, so the card's words can
-// be read in the DOM; Satori itself is not under test.
-vi.mock("next/og", () => ({
+// The share cards as the routes build them (audit 06 §2.4 I1–I4). Both
+// renderers' ImageResponse are swapped for a holder of the element it was
+// given, so the card's words can be read in the DOM; the renderers themselves
+// are not under test (cards.render.test.tsx renders one for real).
+const takumi = vi.hoisted(() => ({ fail: false }));
+vi.mock("takumi-js/response", () => ({
   ImageResponse: class {
+    renderer = "takumi";
+    ready = takumi.fail ? Promise.reject(new Error("render failed")) : Promise.resolve();
     constructor(public element: ReactElement, public init: unknown) {}
   },
 }));
-vi.mock("@/lib/ogFonts", async () => ({ ...(await vi.importActual<typeof import("@/lib/ogFonts")>("@/lib/ogFonts")), ogFonts: async () => [] }));
+vi.mock("next/og", () => ({
+  ImageResponse: class {
+    renderer = "next/og";
+    constructor(public element: ReactElement, public init: unknown) {}
+  },
+}));
+const ogFonts = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ogFonts", async () => ({ ...(await vi.importActual<typeof import("@/lib/ogFonts")>("@/lib/ogFonts")), ogFonts }));
 const fetchEvent = vi.hoisted(() => vi.fn());
 const fetchSources = vi.hoisted(() => vi.fn());
 const fetchTrendingStory = vi.hoisted(() => vi.fn());
@@ -22,8 +33,11 @@ import * as quoteRoute from "@/app/story/[id]/quote/[n]/opengraph-image";
 import * as trendingRoute from "@/app/trending/[slug]/opengraph-image";
 import { SITE_HEADLINE, SITE_LINE, SiteCard } from "@/lib/ogCard";
 
-type Held = { element: ReactElement };
+type Held = { element: ReactElement; renderer: string; init: { fonts?: { name: string }[] } };
 const cardText = async (res: unknown) => render((await res as Held).element).container.textContent ?? "";
+/** The element in a rendered card whose own words are exactly `text`. */
+const block = (res: Held, text: string) =>
+  [...render(res.element).container.querySelectorAll<HTMLElement>("div, span")].find((el) => el.textContent === text)!;
 
 const report = (id: string, publisher: string, language: string, origin = "national") => ({
   article_id: id, source_name: publisher, source_slug: publisher, publisher, origin, language,
@@ -40,35 +54,99 @@ const record = (over: Record<string, unknown> = {}) => ({
 const storyCard = () => storyRoute.default({ params: Promise.resolve({ id: "e1" }) });
 
 beforeEach(() => {
+  takumi.fail = false;
+  ogFonts.mockReset().mockResolvedValue([]);
   fetchEvent.mockReset();
   fetchSources.mockReset().mockResolvedValue({ outlets: 40, checked_at: null, feeds: [] });
   fetchTrendingStory.mockReset().mockResolvedValue(null);
 });
 
-describe("the record's share card counts out of the monitored set", () => {
-  it("prints k of n monitored outlets with the record's own denominator, as its header does", async () => {
-    fetchEvent.mockResolvedValue(record());
+// D-18: a share image carries the labelled headline plus counts and no other generated text.
+describe("the record's share card", () => {
+  const arc = { slug: "ring-road", label: "The ring road dispute", boundary_status: "verified" };
+
+  it("prints the story's name, the headline, its byline and who reported it", async () => {
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road", headline_by: "prism" }));
+    fetchTrendingStory.mockResolvedValue(arc);
     const text = await cardText(storyCard());
-    expect(text).toContain("3 of 42 monitored outlets · 2 languages");
+    expect(text).toContain("Story: The ring road dispute");
+    expect(text).toContain("The council widens the ring road");
+    expect(text).toContain("Headline by Prism · from 3 reports");
+    expect(text).toContain("Reported by 3 outlets in 2 languages");
+  });
+
+  it("prints no status pill, no update time and no monitored denominator", async () => {
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road" }));
+    fetchTrendingStory.mockResolvedValue(arc);
+    const text = await cardText(storyCard());
+    expect(text).not.toMatch(/Verified record|Provisional grouping|One source so far/);
+    expect(text).not.toMatch(/updated/i);
+    expect(text).not.toContain("monitored outlets");
     expect(fetchSources).not.toHaveBeenCalled();
   });
 
-  it("reads the public list's size for an older payload without one", async () => {
-    fetchEvent.mockResolvedValue(record({ monitored_outlets: undefined }));
-    expect(await cardText(storyCard())).toContain("3 of 40 monitored outlets · 2 languages");
-  });
-
-  it("says one of n for a single source", async () => {
+  it("says one outlet in one language for a single source, and names its outlet's headline", async () => {
     fetchEvent.mockResolvedValue(record({ sources: [report("a1", "thehindu", "en")] }));
-    expect(await cardText(storyCard())).toContain("1 of 42 monitored outlets · the record grows as others report");
+    const text = await cardText(storyCard());
+    expect(text).toContain("Reported by 1 outlet in 1 language");
+    expect(text).toContain("Headline as filed by thehindu · 1 report");
+    expect(text).not.toContain("the record grows");
   });
 
-  // I4: "· ML" wrapped onto a line of its own on a four-language record.
-  it("names a lone language on the mono line and leaves several to the count line", async () => {
+  it("prints no story line for a record outside a story, or when its story cannot be read", async () => {
     fetchEvent.mockResolvedValue(record());
-    expect(await cardText(storyCard())).not.toMatch(/· (EN|KN)\b/);
-    fetchEvent.mockResolvedValue(record({ sources: [report("a1", "prajavani", "kn"), report("a2", "vk", "kn")] }));
-    expect(await cardText(storyCard())).toMatch(/UPDATED 27 SEPT 15:30 IST · KN/);
+    expect(await cardText(storyCard())).not.toContain("Story:");
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road" }));
+    fetchTrendingStory.mockRejectedValue(new Error("api down"));
+    expect(await cardText(storyCard())).not.toContain("Story:");
+  });
+
+  // Urdu reads right to left; an English headline on an Urdu outlet's record does not.
+  it("sets an Urdu headline right to left, and an English one left to right", async () => {
+    const urdu = "وزیر اعظم نے امدادی پیکیج منظور کر لیا";
+    fetchEvent.mockResolvedValue(record({ title: urdu, sources: [report("a1", "jang", "ur")] }));
+    expect(block(await storyCard() as unknown as Held, urdu).style.direction).toBe("rtl");
+    fetchEvent.mockResolvedValue(record({ sources: [report("a1", "jang", "ur")] }));
+    expect(block(await storyCard() as unknown as Held, "The council widens the ring road").style.direction).not.toBe("rtl");
+  });
+});
+
+describe("the card's renderer", () => {
+  // Satori (next/og) throws on Noto Nastaliq Urdu, so its fallback must never be handed an Arabic-script face.
+  it("serves the card through next/og, without the Urdu faces, when Takumi fails", async () => {
+    const font = (name: string) => ({ name, data: new ArrayBuffer(8), weight: 400, style: "normal" });
+    ogFonts.mockResolvedValue([font("Newsreader"), font("Noto Nastaliq Urdu"), font("Noto Naskh Arabic")]);
+    fetchEvent.mockResolvedValue(record());
+    takumi.fail = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await storyCard() as unknown as Held;
+    expect(res.renderer).toBe("next/og");
+    expect(res.init.fonts?.map((f) => f.name)).toEqual(["Newsreader"]);
+    expect(await cardText(res)).toContain("The council widens the ring road");
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("renders with Takumi when it succeeds", async () => {
+    fetchEvent.mockResolvedValue(record());
+    expect((await storyCard() as unknown as Held).renderer).toBe("takumi");
+  });
+});
+
+describe("the quote card", () => {
+  const quoted = (lang: string) => record({
+    claims: [{ speaker: "योगी आदित्यनाथ", role: null, claims: [{
+      id: "q1", quote_text: "हम हर गांव तक सड़क पहुंचाएंगे", article_id: "a1", source_name: "Dainik Jagran",
+      published_at: "2026-09-27T10:00:00Z", lang, translated: false, speech: "direct",
+    }] }],
+  });
+  const quoteCard = () => quoteRoute.default({ params: Promise.resolve({ id: "e1", n: "q1" }) });
+
+  it("names the language the article printed in, in its own script", async () => {
+    fetchEvent.mockResolvedValue(quoted("hi"));
+    expect(await cardText(quoteCard())).toContain("हिंदी");
+    fetchEvent.mockResolvedValue(quoted("en"));
+    expect(await cardText(quoteCard())).toContain("ENGLISH");
   });
 });
 
@@ -124,7 +202,7 @@ describe("og:image:alt", () => {
     for (const route of [siteRoute, storyRoute, quoteRoute, trendingRoute]) expect(route.alt.length).toBeGreaterThan(40);
     // The brand card's alt is exactly its words.
     expect(siteRoute.alt).toBe(`readPrism.news: ${SITE_HEADLINE} ${SITE_LINE}`);
-    expect(storyRoute.alt).toMatch(/outlets Prism monitors/);
+    expect(storyRoute.alt).toMatch(/how many outlets reported it, in how many languages/);
     expect(quoteRoute.alt).toMatch(/checked against the article/);
   });
 });

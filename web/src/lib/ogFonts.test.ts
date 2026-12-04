@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { bodyStack, displayStack, indicFamilyFor } from "@/lib/ogFonts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { bodyStack, displayStack, indicFamilyFor, ogFonts } from "@/lib/ogFonts";
 
 describe("script detection for social cards", () => {
   it.each([
@@ -12,20 +12,21 @@ describe("script detection for social cards", () => {
     ["കേരള സർക്കാർ", "Noto Serif Malayalam"],
     ["ਪੰਜਾਬ ਸਰਕਾਰ", "Noto Serif Gurmukhi"],
     ["ଓଡ଼ିଶା ସରକାର", "Noto Serif Oriya"],
+    ["پنجاب حکومت", "Noto Nastaliq Urdu"],
   ])("picks a family for %s", (text, family) => {
     expect(indicFamilyFor(text)).toBe(family);
   });
 
   it("asks for no extra family when the headline is Latin", () => {
     expect(indicFamilyFor("Delhi Police · Sonam Wangchuk")).toBeNull();
-    expect(displayStack("Delhi Police")).toBe("Newsreader, Georgia, serif");
+    expect(displayStack("Delhi Police")).toBe("Newsreader, serif");
   });
 
   // The Indic face has to win for its own glyphs, so it goes first — Newsreader
   // has no Devanagari and would otherwise claim the run. The record voice is the
   // script's Noto Serif; the reading voice is its Anek (tokens/typography.css).
   it("puts the Indic family ahead of the record voice in the stack", () => {
-    expect(displayStack("उत्तर प्रदेश")).toBe("Noto Serif Devanagari, Newsreader, Georgia, serif");
+    expect(displayStack("उत्तर प्रदेश")).toBe("Noto Serif Devanagari, Newsreader, serif");
     expect(bodyStack("ಕರ್ನಾಟಕ ಸರ್ಕಾರ")).toBe("Anek Kannada, Anek Latin, sans-serif");
     expect(bodyStack("Noel Tata")).toBe("Anek Latin, sans-serif");
   });
@@ -37,5 +38,37 @@ describe("script detection for social cards", () => {
 
   it("ignores digits and punctuation, which every family covers", () => {
     expect(indicFamilyFor("81,000 · 2026 — (updated)")).toBeNull();
+  });
+});
+
+// The families a card asks Google for, read off the CSS2 URLs (fetch is stubbed).
+async function familiesFor(...text: string[]): Promise<string[]> {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const family = new URL(url).searchParams.get("family");
+    if (family) asked.push(family.split(":")[0]);
+    return { ok: true, text: async () => "src: url(https://fonts.example/f.woff2)", arrayBuffer: async () => new ArrayBuffer(8) };
+  }));
+  await ogFonts(...text);
+  return [...new Set(asked)];
+}
+
+describe("the fonts a card loads", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads both Urdu voices for an Urdu headline: Nastaliq for the record, Naskh for reading", async () => {
+    const families = await familiesFor("وزیر اعظم نے پیکیج منظور کر لیا");
+    expect(families).toContain("Noto Nastaliq Urdu");
+    expect(families).toContain("Noto Naskh Arabic");
+  });
+
+  // A Kannada quote under a Hindi-titled record: the first script found is not the only one drawn.
+  it("loads the pair for every script the card's words use", async () => {
+    const families = await familiesFor("उत्तर प्रदेश पुलिस", "ಕರ್ನಾಟಕ ಸರ್ಕಾರ");
+    expect(families).toEqual(expect.arrayContaining(["Noto Serif Devanagari", "Anek Devanagari", "Noto Serif Kannada", "Anek Kannada"]));
+  });
+
+  it("puts every script's family ahead of Newsreader when one block mixes two", () => {
+    expect(displayStack("उत्तर ಕರ್ನಾಟಕ")).toBe("Noto Serif Devanagari, Noto Serif Kannada, Newsreader, serif");
   });
 });

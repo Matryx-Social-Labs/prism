@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { Check } from "@/components/icons";
 import { ORIGINS, type Origin } from "@/lib/coverage";
 import { shortDate, istTime } from "@/lib/dateline";
+import { detectScript } from "@/lib/languages";
 import { MARK_BAND, MARK_BOX, MARK_TRIANGLE, SPECTRUM_STOPS } from "@/lib/mark";
-import { OG_COLORS, OG_DISPLAY, OG_MONO, OG_SANS, bodyStack, displayStack, indicBodyFamilyFor } from "@/lib/ogFonts";
+import { OG_COLORS, OG_DISPLAY, OG_MONO, OG_SANS, bodyStack, displayStack } from "@/lib/ogFonts";
 
 // Share cards v3 (Claude Design, outside/ShareCards.html): 1200 × 630, the
 // record's voices, a 3px rule under the masthead, the coverage bar in its slot
@@ -13,7 +14,7 @@ import { OG_COLORS, OG_DISPLAY, OG_MONO, OG_SANS, bodyStack, displayStack, indic
 // founders' Marketing page): laid out on a narrower canvas and scaled up, so
 // every size, rule and face in the design holds at every shape.
 
-/** The mark as PrismMark draws it, for Satori: a solid triangle on the spectrum bar. */
+/** The mark as PrismMark draws it, for the card renderer: a solid triangle on the spectrum bar. */
 export function PrismMarkSvg({ size, ink }: { size: number; ink: string }) {
   return (
     <svg width={size} height={size} viewBox={`0 0 ${MARK_BOX} ${MARK_BOX}`} fill="none">
@@ -55,8 +56,56 @@ const innerWidth = (format: CardFormat) => FORMATS[format].width / FORMATS[forma
 /** The legend's slot names, as the card prints them (short: the bar sits beside them). */
 const SLOT: Record<Origin, string> = { national: "national", intl: "international", regional: "Indian-language", wire: "wire" };
 
-const fit = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-const monoStack = (text: string) => [OG_MONO.split(",")[0], indicBodyFamilyFor(text), "monospace"].filter(Boolean).join(", ");
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** Characters as a reader counts them: a conjunct with its vowel sign, an emoji with its skin tone. */
+const glyphs = (s: string) => [...graphemes.segment(s)].map((g) => g.segment);
+
+/** Cut to n characters, between graphemes: a cut by UTF-16 unit split क्षि or an emoji's surrogate pair. */
+export function fit(s: string, n: number): string {
+  const g = glyphs(s);
+  return g.length > n ? `${g.slice(0, n - 1).join("").trimEnd()}…` : s;
+}
+
+const monoStack = (text: string) => `${OG_MONO.split(",")[0]}, ${bodyStack(text)}`;
+
+type Script = "latin" | "indic" | "urdu";
+/** The script most of a block's letters are in: an English headline on an Urdu outlet's record stays Latin. */
+const scriptOf = (text: string): Script => {
+  const s = detectScript(text);
+  return s === "ur" ? "urdu" : s ? "indic" : "latin";
+};
+/** Line heights the record page sets each script's headings at (globals.css): Nastaliq's tails and dots need the most. */
+const SCRIPT_LEADING = { indic: 1.35, urdu: 1.8 } as const;
+/** How large each script is set against the Latin step: Nastaliq a step down, since its taller lines hold fewer. */
+const SCRIPT_SIZE: Record<Script, number> = { latin: 1, indic: 0.9, urdu: 0.75 };
+
+const leading = (text: string, latin: number) => {
+  const s = scriptOf(text);
+  return s === "latin" ? latin : SCRIPT_LEADING[s];
+};
+/** Urdu is set from the right; the card's frame (lockup, path, bar, legend) stays left to right. */
+const side = (text: string): { direction?: "rtl" } => (scriptOf(text) === "urdu" ? { direction: "rtl" } : {});
+
+/** A block of record text in its own script's face, size, line height and side. Only Latin is tracked in. */
+function recordStyle(text: string, latinSize: number, latinLeading: number, tracking = 0) {
+  const latin = scriptOf(text) === "latin";
+  const fontSize = latinSize * SCRIPT_SIZE[scriptOf(text)];
+  return { fontFamily: displayStack(text), fontSize, lineHeight: leading(text, latinLeading), letterSpacing: latin ? tracking * fontSize : 0, ...side(text) };
+}
+
+/** How many of a block's lines fit in `room` layout px: the line clamp that keeps it off what sits below. */
+const linesIn = (room: number, st: { fontSize: number; lineHeight: number }) => Math.max(1, Math.floor(room / (st.fontSize * st.lineHeight)));
+
+// What the parts of a card take up, in layout px (measured on Takumi renders):
+// the masthead and its rule; the coverage block with its legend on two rows;
+// the mono meta line; the story line; the byline; a route; the quote's speaker,
+// provenance and check lines.
+const ROOM = { masthead: 61, coverage: 112, meta: 62, story: 46, byline: 38, route: 94, quoteFoot: 170, gap: 22 } as const;
+/** The layout px between the masthead's rule and the foot of the card. */
+const textRoom = (format: CardFormat) => {
+  const f = FORMATS[format];
+  return f.height / f.scale - f.pad[0] - f.pad[2] - ROOM.masthead;
+};
 
 export type Tally = { counts: Record<Origin, number>; outlets: number; languages: string[] };
 
@@ -155,7 +204,7 @@ function MetaLine({ pill, parts, top = 36 }: { pill?: PillSpec | null; parts: st
 }
 
 /** The coverage bar at poster scale, its legend of counts, and the count line on the right. */
-function CoverageBlock({ counts, count, single, width }: { counts: Record<Origin, number>; count: string; single?: boolean; width: number }) {
+function CoverageBlock({ counts, count, prose, single, width }: { counts: Record<Origin, number>; count: string; prose?: boolean; single?: boolean; width: number }) {
   const parts = ORIGINS.map((k) => [k, counts[k]] as const).filter(([, n]) => n > 0);
   const bar = (
     <div style={{ display: "flex", gap: 6, height: 22, width: single ? 220 : width }}>
@@ -175,7 +224,8 @@ function CoverageBlock({ counts, count, single, width }: { counts: Record<Origin
             <span>{SLOT[k]}</span>
           </div>
         ))}
-        <span style={{ marginLeft: "auto", fontFamily: OG_MONO, fontSize: 24, fontWeight: 600, color: c.ink }}>{count}</span>
+        {/* A sentence is prose, so the reading voice; a bare count line is provenance, so mono. */}
+        <span style={{ marginLeft: "auto", fontFamily: prose ? OG_SANS : OG_MONO, fontSize: 24, fontWeight: 600, color: c.ink }}>{count}</span>
       </div>
     </div>
   );
@@ -218,31 +268,45 @@ function RouteLine({ dates, width }: { dates: string[]; width: number }) {
 }
 
 /**
- * A record or a trending group: the status pill and the mono meta line, the
- * headline in the record voice, a verified arc's route, the counted bar.
+ * A record or a trending group: a trending group's status pill and mono meta
+ * line, a record's story line, the headline in the record voice and a record's
+ * byline under it, a verified arc's route, the counted bar. The headline is
+ * printed whole unless it cannot fit; then its last line ends in an ellipsis.
  */
-export function StoryCard({ path, pill, meta, headline, tally: t, count, single, route, format = "og" }: {
+export function StoryCard({ path, pill, meta = [], story, headline, byline, tally: t, count, prose, single, route, format = "og" }: {
   format?: CardFormat;
   path: string;
   pill?: PillSpec | null;
-  meta: string[];
+  meta?: string[];
+  /** The name of the story the record belongs to. */
+  story?: string | null;
   headline: string;
+  /** Whose words the headline is (lib/headline), as the record page prints it under its h1. */
+  byline?: string;
   tally: Tally;
   count: string;
+  /** The count is a sentence (the record's "Reported by …"), not a mono count line. */
+  prose?: boolean;
   single?: boolean;
   route?: string[] | null;
 }) {
   const hasRoute = !!route && route.length > 1;
-  const title = fit(headline, hasRoute ? 90 : 120);
-  const size = FORMATS[format].display * (hasRoute ? (title.length > 60 ? 52 : 62) : title.length > 95 ? 54 : title.length > 75 ? 60 : 66);
+  const hasMeta = !!pill || meta.some(Boolean);
+  const n = glyphs(headline).length;
+  const latin = FORMATS[format].display * (hasRoute ? (n > 60 ? 52 : 62) : n > 95 ? 54 : n > 75 ? 60 : 66);
+  const style = recordStyle(headline, latin, 1.06, -0.022);
+  const room = textRoom(format) - ROOM.coverage - ROOM.gap - (hasMeta ? ROOM.meta : 0) - (story ? ROOM.story : 0) - (byline ? ROOM.byline : 0) - (hasRoute ? ROOM.route : 0);
+  const line = { display: "block", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", fontSize: 22, color: c.inkMuted } as const;
   return (
     <Frame path={path} format={format}>
-      <MetaLine pill={pill} parts={meta} />
-      <div style={{ display: "flex", marginTop: hasRoute ? 20 : 22, fontFamily: displayStack(title), fontSize: size, fontWeight: 600, lineHeight: 1.06, letterSpacing: -0.022 * size }}>
-        {title}
+      {hasMeta && <MetaLine pill={pill} parts={meta} />}
+      {story && <div style={{ ...line, marginTop: 30, fontFamily: bodyStack(story), ...side(story) }}>{`Story: ${story}`}</div>}
+      <div style={{ display: "block", marginTop: hasMeta || story ? ROOM.gap : 34, fontWeight: 600, ...style, lineClamp: linesIn(room, style) }}>
+        {headline}
       </div>
+      {byline && <div style={{ ...line, marginTop: 12, fontFamily: bodyStack(byline), fontSize: 20 }}>{byline}</div>}
       {hasRoute && <RouteLine dates={route!} width={innerWidth(format)} />}
-      <CoverageBlock counts={t.counts} count={count} single={single} width={innerWidth(format)} />
+      <CoverageBlock counts={t.counts} count={count} prose={prose} single={single} width={innerWidth(format)} />
     </Frame>
   );
 }
@@ -264,13 +328,18 @@ export function QuoteCard({ path, quote, speaker, role, meta, translated, report
   storyTitle?: string | null;
 }) {
   const q = fit(quote, 240);
-  const size = FORMATS[format].display * (q.length > 180 ? 40 : q.length > 120 ? 46 : indicBodyFamilyFor(q) ? 50 : 54);
+  const n = glyphs(q).length;
+  const style = recordStyle(q, FORMATS[format].display * (n > 180 ? 40 : n > 120 ? 46 : 54), 1.26);
+  // Indic and Urdu faces have no italic, and a slanted one is synthetic.
+  const italic = !reported && scriptOf(q) === "latin";
   const provenance = meta.filter(Boolean).join(" · ").toUpperCase();
   return (
     <Frame path={path} format={format}>
       <div style={{ display: "flex", flexDirection: "column", marginTop: "auto", borderLeft: `6px ${reported ? "dashed" : "solid"} ${c.ink}`, paddingLeft: 34 }}>
-        <div style={{ display: "flex", fontFamily: displayStack(q), fontStyle: reported ? "normal" : "italic", fontSize: size, lineHeight: 1.26 }}>{reported ? q : `“${q}”`}</div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginTop: 24, fontFamily: bodyStack(speaker + (role ?? "")) }}>
+        <div style={{ display: "block", ...style, fontStyle: italic ? "italic" : "normal", lineClamp: linesIn(textRoom(format) - ROOM.quoteFoot, style) }}>
+          {reported ? q : `“${q}”`}
+        </div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginTop: 24, fontFamily: bodyStack(speaker + (role ?? "")), ...side(speaker + (role ?? "")) }}>
           <span style={{ fontSize: 27, fontWeight: 600, lineHeight: 1.3 }}>{fit(speaker, 48)}</span>
           {role && <span style={{ fontSize: 22, color: c.inkMuted }}>{fit(role, 56)}</span>}
         </div>
@@ -286,7 +355,7 @@ export function QuoteCard({ path, quote, speaker, role, meta, translated, report
           <span>{quoteCheckLine(translated, reported)}</span>
         </div>
         {storyTitle && !translated && (
-          <span style={{ marginLeft: "auto", fontFamily: bodyStack(storyTitle), fontSize: 20, color: c.inkMuted, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+          <span style={{ marginLeft: "auto", fontFamily: bodyStack(storyTitle), fontSize: 20, color: c.inkMuted, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", ...side(storyTitle) }}>
             {storyTitle}
           </span>
         )}
@@ -303,8 +372,8 @@ export const SITE_ALT = `readPrism.news: ${SITE_HEADLINE} ${SITE_LINE}`;
 
 /** Every word a card draws that its route does not pass in, for the font subset (ogFonts). */
 export const CARD_TEXT = [
-  "readPrism.news", ...Object.values(SLOT), "Verified record", "Verified", "Provisional grouping", "Grouping under review",
-  "One source so far", "translation", quoteCheckLine(true), quoteCheckLine(false), "…",
+  "readPrism.news", ...Object.values(SLOT), "Verified", "Grouping under review",
+  "translation", "reported", quoteCheckLine(true), quoteCheckLine(false), quoteCheckLine(false, true), "…",
 ].join(" ");
 
 /**
@@ -339,14 +408,15 @@ export function CollectionCard({ path, meta, title, line, figures, format = "og"
   format?: CardFormat;
 }) {
   const name = fit(title, 80);
-  const size = FORMATS[format].display * (name.length > 48 ? 64 : name.length > 28 ? 76 : 88);
+  const n = glyphs(name).length;
+  const style = recordStyle(name, FORMATS[format].display * (n > 48 ? 64 : n > 28 ? 76 : 88), 1.04, -0.022);
   // A tall card stacks its figures, larger; the link card lays them in a row.
   const tall = format !== "og";
   return (
     <Frame path={path} format={format}>
       <MetaLine parts={meta} />
-      <div style={{ display: "flex", marginTop: 22, fontFamily: displayStack(name), fontSize: size, fontWeight: 600, lineHeight: 1.04, letterSpacing: -0.022 * size }}>{name}</div>
-      {line && <div style={{ display: "flex", marginTop: 18, fontFamily: bodyStack(line), fontSize: 26, lineHeight: 1.35, color: c.inkMuted }}>{fit(line, 140)}</div>}
+      <div style={{ display: "flex", marginTop: 22, fontWeight: 600, ...style }}>{name}</div>
+      {line && <div style={{ display: "flex", marginTop: 18, fontFamily: bodyStack(line), fontSize: 26, lineHeight: leading(line, 1.35), color: c.inkMuted, ...side(line) }}>{fit(line, 140)}</div>}
       {figures.length > 0 && (
         <div style={{ display: "flex", flexDirection: tall ? "column" : "row", flexWrap: "wrap", columnGap: 48, rowGap: tall ? 28 : 20, marginTop: "auto", paddingTop: 22, borderTop: `1px solid ${c.line}` }}>
           {figures.map((f) => (

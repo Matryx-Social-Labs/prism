@@ -1,16 +1,18 @@
 import type { ReactElement } from "react";
-import { ImageResponse } from "next/og";
+import { ImageResponse as SatoriResponse } from "next/og";
+import { ImageResponse } from "takumi-js/response";
 
-import { type EventDetail, fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
+import { fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
 import { dayRevalidate, istToday, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
 import { SCHEMA_KIND } from "@/lib/entities";
-import { langName, languageList } from "@/lib/languages";
+import { headlineByline } from "@/lib/headline";
+import { langNative, languageList } from "@/lib/languages";
 import {
-  CARD_TEXT, type CardFormat, CollectionCard, type Figure, FORMATS, type PillSpec, QuoteCard, SITE_HEADLINE, SITE_LINE, SiteCard,
-  StoryCard, stamp, tally,
+  CARD_TEXT, type CardFormat, CollectionCard, type Figure, FORMATS, QuoteCard, SITE_HEADLINE, SITE_LINE, SiteCard,
+  StoryCard, type Tally, stamp, tally,
 } from "@/lib/ogCard";
-import { ogFonts } from "@/lib/ogFonts";
+import { URDU_FAMILIES, ogFonts } from "@/lib/ogFonts";
 import { findQuote } from "@/lib/quotes";
 import { stateBySlug } from "@/lib/regions";
 import { sectorGroup } from "@/lib/sectors";
@@ -24,35 +26,26 @@ import { indexSources } from "@/lib/sources";
 
 type Built = { el: ReactElement; text: string[] } | null;
 
-/** The pill the story page prints: one source so far, or the arc's boundary once its owner says (StoryView). */
-async function statusOf(e: EventDetail, single: boolean): Promise<PillSpec | null> {
-  if (single) return { label: "One source so far", dashed: true };
-  const arc = e.story_slug ? await fetchTrendingStory(e.story_slug).catch(() => null) : null;
-  if (!arc) return null;
-  return arc.boundary_status === "verified" ? { label: "Verified record", check: true } : { label: "Provisional grouping", dashed: true };
-}
+const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+/** The record card's count sentence: distinct mastheads, and the languages their reports are in. */
+const reportedBy = (t: Tally) => `Reported by ${counted(t.outlets, "outlet")} in ${counted(t.languages.length, "language")}`;
 
-/** A record (share cards v3): its status, the mono meta line, the headline at poster scale, the counted bar. */
+/**
+ * A record (founder decision D-18: the labelled headline plus counts, no other
+ * generated text): the story it belongs to, its headline at poster scale and
+ * whose words it is, the counted bar, who reported it.
+ */
 export async function storyCard(id: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
   const t = tally(e.sources.map((s) => ({ publisher: s.publisher ?? s.source_name, origin: s.origin, language: s.language })));
-  const single = e.sources.length === 1;
-  const pill = await statusOf(e, single);
-  // The news's own clock (lib/dateline newsTime): the newest report, not the projection rebuild.
-  const newest = e.sources.map((s) => s.published_at).filter((x): x is string => !!x).sort().at(-1) ?? e.last_updated_at;
-  // One language is named here; several are counted on the count line, so the
-  // mono line never wraps and orphans a code ("· ML") on a multi-language record.
-  const meta = [sectorGroup(e.sector)?.name ?? "", single ? stamp(newest) : `Updated ${stamp(newest)}`, ...(t.languages.length === 1 ? [t.languages[0].toUpperCase()] : [])];
-  // Out of the monitored set, as the record's header prints it: the record's
-  // own denominator, or the public list's for an older payload.
-  const monitored = e.monitored_outlets ?? (await fetchSources())?.outlets ?? null;
-  const counted = single
-    ? `${monitoredText(1, monitored)} · the record grows as others report`
-    : `${monitoredText(t.outlets, monitored)}${t.languages.length > 1 ? ` · ${t.languages.length} languages` : ""}`;
+  // The page links its story whenever the record has one; the card can name it only once it loads.
+  const story = e.story_slug ? ((await fetchTrendingStory(e.story_slug).catch(() => null))?.label ?? null) : null;
+  const byline = headlineByline(e);
+  const count = reportedBy(t);
   const path = `/story/${id}`;
   return {
-    el: <StoryCard path={path} pill={pill} meta={meta} headline={e.title} tally={t} count={counted} single={single} format={format} />,
-    text: [e.title, ...meta, counted, path],
+    el: <StoryCard path={path} story={story} headline={e.title} byline={byline} tally={t} count={count} prose single={e.sources.length === 1} format={format} />,
+    text: [story ? `Story: ${story}` : "", e.title, byline, count, path],
   };
 }
 
@@ -95,16 +88,18 @@ export async function trendingCard(slug: string, format: CardFormat): Promise<Bu
 
 /**
  * The quote card (docs/archive/PLAN-LAUNCH.md §6): the sentence as the article printed it, who
- * said it, and OUTLET · [n] · DATE · LANGUAGE — the language it was PRINTED in,
- * because the verbatim check is against the article, not the speaker. The
- * language is printed by its English name: Satori does not shape Indic scripts.
+ * said it, and OUTLET · [n] · DATE · LANGUAGE — the language it was PRINTED in, in its own
+ * script, because the verbatim check is against the article, not the speaker.
  */
+/** A language in its own script; English by name (LANG_NATIVE's "EN" is a chip's label). */
+const printedIn = (code: string) => (code === "en" ? "English" : langNative(code));
+
 export async function quoteCard(id: string, n: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
   const q = findQuote(e.claims, n, e.quote_aliases);
   if (!q) return null;
   const cite = indexSources(e.sources).get(q.claim.article_id);
-  const meta = [q.claim.source_name, cite ? `[${cite}]` : "", q.claim.published_at ? stamp(q.claim.published_at) : "", q.claim.lang ? langName(q.claim.lang) : ""];
+  const meta = [q.claim.source_name, cite ? `[${cite}]` : "", q.claim.published_at ? stamp(q.claim.published_at) : "", q.claim.lang ? printedIn(q.claim.lang) : ""];
   const path = `/story/${id}/quote/${q.id}`;
   return {
     el: (
@@ -213,20 +208,38 @@ export function cardForPath(segments: string[], format: CardFormat): Promise<Bui
   return none;
 }
 
+type Font = Awaited<ReturnType<typeof ogFonts>>[number];
+
+/**
+ * Renders with Takumi, which shapes Indic conjuncts and Nastaliq and sets Urdu
+ * right to left. If it fails, the card is still served, by next/og as before
+ * Takumi, without the Urdu faces: next/og's Satori throws on Nastaliq.
+ */
+async function render(el: ReactElement, format: CardFormat, fonts: Font[], headers?: Record<string, string>): Promise<Response> {
+  const { width, height } = FORMATS[format];
+  try {
+    // Our own log below, not Takumi's default one as well.
+    const res = new ImageResponse(el, { width, height, fonts, headers, onError: () => {} });
+    await res.ready;
+    return res;
+  } catch (error) {
+    console.error("share card: Takumi failed to render, serving it with next/og", error);
+    const kept = fonts.filter((f) => !URDU_FAMILIES.includes(f.name));
+    return new SatoriResponse(el, { width, height, fonts: kept.length ? kept : undefined, headers });
+  }
+}
+
 /**
  * The image for a built card. A card whose page could not be read is the brand
  * card, uncached: a generic card served as a 200 would be kept by the scraper
  * for days. `headers` for the Instagram shapes, which a founder downloads
  * and may download again once the counts move.
  */
-export async function cardImage(build: Promise<Built>, format: CardFormat, headers?: Record<string, string>): Promise<ImageResponse> {
-  const { width, height } = FORMATS[format];
+export async function cardImage(build: Promise<Built>, format: CardFormat, headers?: Record<string, string>): Promise<Response> {
   const card = await build.catch(() => null);
   if (!card) {
     const fonts = await ogFonts(SITE_HEADLINE, SITE_LINE, CARD_TEXT);
-    return new ImageResponse(<SiteCard headline={SITE_HEADLINE} line={SITE_LINE} format={format} />,
-      { width, height, fonts: fonts.length ? fonts : undefined, headers: { "cache-control": "no-store" } });
+    return render(<SiteCard headline={SITE_HEADLINE} line={SITE_LINE} format={format} />, format, fonts, { "cache-control": "no-store" });
   }
-  const fonts = await ogFonts(...card.text, CARD_TEXT);
-  return new ImageResponse(card.el, { width, height, fonts: fonts.length ? fonts : undefined, ...(headers ? { headers } : {}) });
+  return render(card.el, format, await ogFonts(...card.text, CARD_TEXT), headers);
 }

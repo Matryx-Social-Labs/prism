@@ -29,6 +29,8 @@ export const CSP = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Takumi's renderer (share cards, lib/cards) is a native addon: Node loads it, the bundler cannot.
+  serverExternalPackages: ["@takumi-rs/core"],
   // Metadata is never streamed: every user agent gets title, canonical and
   // robots in <head>, where Google accepts a canonical at all. A route-level
   // loading.tsx streamed them into <body> for Googlebot and every answer
