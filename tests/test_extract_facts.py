@@ -84,15 +84,24 @@ def test_identifier_found_in_the_title_alone_is_kept():
 
 
 @pytest.mark.parametrize(
-    "value", ["9876543210", "+91 98765 43210", "1234 5678 9012", "ABCDE1234F", "302", "2026", "(022) 2345-6789"]
+    ("value", "reason"),
+    [
+        ("9876543210", "identifier_sensitive"),
+        ("+91 98765 43210", "identifier_sensitive"),
+        ("1234 5678 9012", "identifier_sensitive"),
+        ("ABCDE1234F", "identifier_sensitive"),
+        ("(022) 2345-6789", "identifier_sensitive"),
+        ("302", "identifier_not_a_code"),  # a section of law
+        ("2026", "identifier_not_a_code"),  # a year
+    ],
 )
-def test_sensitive_shapes_are_refused_even_when_verbatim(value):
+def test_sensitive_shapes_and_short_numbers_are_refused_even_when_verbatim(value, reason):
     shared = _shared(identifiers=[{"value": value}])
 
     out, rejects = verify_facts(shared, "", f"The record reads {value} in full.")
 
     assert out.identifiers == []
-    assert rejects == {"identifier_sensitive": 1}
+    assert rejects == {reason: 1}
 
 
 @pytest.mark.parametrize("value", ["12951", "FZ1073", "CVE-2026-1234", "KA-01-AB-1234"])
@@ -479,3 +488,11 @@ def test_an_identifier_sent_as_a_bare_number_is_still_the_code():
     out, _ = verify_facts(shared, "Train 12951 late", "The 12951 Rajdhani ran late.")
 
     assert [i.value for i in out.identifiers] == ["12951"]
+
+
+@pytest.mark.parametrize("form", [["report"], {"type": "report"}, 3])
+def test_a_form_that_is_not_a_string_does_not_fail_the_paid_extraction(form):
+    shared = _shared(form=form, event_type=["crime"])
+
+    assert shared.form is None
+    assert shared.event_type == "other"

@@ -98,14 +98,19 @@ ORM `common/models.py:69-95`. The untouched per-item ingestion envelope. Columns
 payload), `image_url`, `relevance` (pending\|relevant\|rejected), `classified_at` (a dedicated stage
 clock, deliberately **not backfilled** for old rows because `updated_at` may have been touched later
 by enrichment — `db/versions/d2e3f4a5b6c7_raw_item_classified_at.py`), `rejection_reason`,
-`classification` JSONB. Unique `(source_id, external_id)`. Written by `ingestion/base.py`; read by
+`classification` JSONB, `extract_claimed_at` nullable (the five-minute lease an enrichment delivery
+takes before it pays for an extraction, so a twin delivery cannot buy a second one —
+`db/versions/7edc6d834515_extract_claim_article_meta.py`, `enrichment/consumer.py::_claim`). Unique
+`(source_id, external_id)`. Written by `ingestion/base.py`; read by
 `classification/consumer.py`, `correlation/consumer.py`, `enrichment/consumer.py`.
 
 ### `articles`
 ORM `common/models.py:98-111`. The cleaned, extracted text for one raw item. Columns: `id` PK,
 `raw_item_id` FK→raw_items **unique** (one article per raw item — enforced after deduping 6
 production twins caused by a stall/reclaim race, `db/versions/b8c4f1d20e57_one_article_per_raw_item.py`),
-`clean_text`, `retrieval_tier` (direct\|proxy\|archive\|body), `word_count`,
+`clean_text`, `retrieval_tier` (direct\|proxy\|archive\|body), `word_count`, `meta` JSONB nullable (what
+the fetched page says about itself: `canonical_url`, `published`, `modified`, `author`, `links` — only the
+keys found, only on the direct tier, never served; `enrichment/fulltext.py::page_meta`, same migration),
 **`gist_embedding vector(768)`** nullable, `fetched_at`.
 
 **`gist_embedding` — the 2026-09-25 addition.** Added by
@@ -132,8 +137,10 @@ because HNSW's parallel build overflows Railway's managed Postgres `/dev/shm`. W
 
 ### `enrichments` + `field_provenance`
 ORM `common/models.py:128-150`. `enrichments`: one row per article's LLM extraction — `id` PK,
-`article_id` FK→articles, `event_type` nullable, `summary`, `occurred_at` date, `sentiment` float,
-`shared_fields` JSONB (claims/entities/regions/impacts), `lens_fields` JSONB (keyed by lens),
+`article_id` FK→articles, `event_type` nullable (a general happening type since T-012; older rows hold
+cyber incident kinds), `summary`, `occurred_at` date, `sentiment` float (no longer written since T-012),
+`shared_fields` JSONB (claims/entities/regions, and — when `PRISM_EXTRACT_FACTS=on` — the verified
+`identifiers`, `figures`, `place` and `form`; `enrichment/facts.py`), `lens_fields` JSONB (keyed by lens),
 `raw_model_output` JSONB (reproducibility), `model` (provider+model id, for audit).
 `field_provenance`: which source attributed each extracted field — `id` PK, `enrichment_id`
 FK→enrichments, `field_path` (e.g. `impacts[0].effect`), `source_id` FK→sources, `confidence`

@@ -292,8 +292,8 @@ class SharedExtraction(BaseModel):
     regions: list[str] = Field(default_factory=list, description="ISO country codes involved")
     claims: list[Claim] = Field(default_factory=list)
     impacts: list[ExtractedImpact] = Field(default_factory=list)
-    # The facts come LAST: the model emits properties in schema order, so a
-    # truncated answer cuts these rather than claims.
+    # The facts come LAST: the model emits properties in schema order, so the
+    # served fields are written before them.
     identifiers: list[Identifier] = Field(
         default_factory=list,
         description=(
@@ -327,6 +327,12 @@ class SharedExtraction(BaseModel):
     @classmethod
     def _none_to_list(cls, v):
         return v or []
+
+    @field_validator("form", "event_type", mode="before")
+    @classmethod
+    def _a_word_or_nothing(cls, v, info):
+        # A list or an object where a word belongs must not fail the paid extraction.
+        return v if isinstance(v, str) else ("other" if info.field_name == "event_type" else None)
 
     @field_validator("entities", mode="before")
     @classmethod

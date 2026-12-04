@@ -83,7 +83,9 @@ def _identifier_reject(value: str, folded: tuple[str, ...]) -> str | None:
         return "identifier_no_digit"
     bare = _CODE_PUNCT.sub("", value).removeprefix("+")
     low, high = BARE_CODE_DIGITS
-    bare_number = bare.isascii() and bare.isdigit() and not low <= len(bare) <= high
+    if bare.isascii() and bare.isdigit() and len(bare) < low:
+        return "identifier_not_a_code"  # a section of law, a year
+    bare_number = bare.isascii() and bare.isdigit() and len(bare) > high
     if bare_number or _PAN.search(value) or _PAN.search(bare) or _LONG_DIGITS.search(value.replace(" ", "")):
         return "identifier_sensitive"
     # ASCII-only edges: FZ1073ನಲ್ಲಿ (attached Indic suffix) keeps FZ1073, while 73
