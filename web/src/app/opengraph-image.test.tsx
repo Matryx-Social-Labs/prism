@@ -127,6 +127,14 @@ describe("the record's share card", () => {
     expect((line.firstElementChild as HTMLElement).style.fontFamily).toMatch(/^"?Anek Latin"?, sans-serif$/);
   });
 
+  // Isolated run by run, "کووڈ 19 امدادی پیکیج" printed its chunks left to right.
+  it("isolates an Urdu story's whole name once, digits and all", async () => {
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road" }));
+    fetchTrendingStory.mockResolvedValue({ ...arc, label: "کووڈ 19 امدادی پیکیج" });
+    const line = block(await storyCard() as unknown as Held, "Story: \u2067کووڈ 19 امدادی پیکیج\u2069");
+    expect(line.textContent!.match(/\u2067/g)).toHaveLength(1);
+  });
+
   // An Urdu headline is set on the right, and the lines above and below it follow it there.
   it("sets the story line and the byline on the right under an Urdu headline only", async () => {
     const urdu = "وزیر اعظم نے امدادی پیکیج منظور کر لیا";
@@ -176,25 +184,37 @@ describe("the card's renderer", () => {
     expect(await cache(cardImage(buildStory("e1", "portrait"), "portrait", { "cache-control": "public, max-age=600" }))).toBe("public, max-age=600");
   });
 
-  it("keeps the year's cache when Takumi fails and next/og serves the card", async () => {
+  // The fallback draws Indic unshaped and Urdu not at all: a CDN must never keep it.
+  it("never lets a CDN keep the next/og fallback, whatever the caller asked", async () => {
     fetchEvent.mockResolvedValue(record());
     takumi.fail = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await storyCard() as unknown as Held & { init: { headers?: Record<string, string> } };
-    expect(res.renderer).toBe("next/og");
-    expect(res.init.headers?.["cache-control"]).toBe("public, immutable, no-transform, max-age=31536000");
+    const cache = async (res: Promise<unknown>) => ((await res) as Held & { init: { headers?: Record<string, string> } }).init.headers?.["cache-control"];
+    expect(await cache(storyCard())).toBe("no-store");
+    expect(await cache(cardImage(buildStory("e1", "portrait"), "portrait", { "cache-control": "public, max-age=600" }))).toBe("no-store");
     error.mockRestore();
   });
 });
 
 describe("the quote card", () => {
-  const quoted = (lang: string) => record({
+  const quoted = (lang: string, quote_text = "हम हर गांव तक सड़क पहुंचाएंगे") => record({
     claims: [{ speaker: "योगी आदित्यनाथ", role: null, claims: [{
-      id: "q1", quote_text: "हम हर गांव तक सड़क पहुंचाएंगे", article_id: "a1", source_name: "Dainik Jagran",
+      id: "q1", quote_text, article_id: "a1", source_name: "Dainik Jagran",
       published_at: "2026-09-27T10:00:00Z", lang, translated: false, speech: "direct",
     }] }],
   });
   const quoteCard = () => quoteRoute.default({ params: Promise.resolve({ id: "e1", n: "q1" }) });
+
+  // A Tamil quote is cut to what its width holds, at a word, so the closing mark
+  // prints; the line clamp cut it mid-word and dropped the mark.
+  it("cuts a long quote at a word, before its closing quotation mark", async () => {
+    const words = ["சென்னையில்", "பெய்த", "கனமழையால்", "பல", "பகுதிகளில்", "வெள்ளம்", "சூழ்ந்தது", "பள்ளிகளுக்கு", "விடுமுறை"];
+    const ta = Array.from({ length: 30 }, (_, i) => words[i % words.length]).join(" ");
+    fetchEvent.mockResolvedValue(quoted("ta", ta));
+    const cut = /“(.*)…”/.exec(await cardText(quoteCard()))?.[1];
+    expect(cut).toBeTruthy();
+    expect(ta.startsWith(cut!) && ta[cut!.length] === " ").toBe(true);
+  });
 
   it("names the language the article printed in, in its own script", async () => {
     fetchEvent.mockResolvedValue(quoted("hi"));

@@ -60,10 +60,19 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 /** Characters as a reader counts them: a conjunct with its vowel sign, an emoji with its skin tone. */
 const glyphs = (s: string) => [...graphemes.segment(s)].map((g) => g.segment);
 
-/** Cut to n characters, between graphemes: a cut by UTF-16 unit split क्षि or an emoji's surrogate pair. */
+/** How far back a cut looks for the end of a word before it cuts inside one. */
+const WORD_BACKUP = 15;
+
+/**
+ * Cut to n characters, between graphemes (a cut by UTF-16 unit split क्षि or an
+ * emoji's surrogate pair), at the end of a word when one ends near the cut.
+ */
 export function fit(s: string, n: number): string {
   const g = glyphs(s);
-  return g.length > n ? `${g.slice(0, n - 1).join("").trimEnd()}…` : s;
+  if (g.length <= n) return s;
+  const cut = g.slice(0, n - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 && space >= cut.length - WORD_BACKUP ? cut.slice(0, space) : cut).join("").trimEnd()}…`;
 }
 
 const monoStack = (text: string) => `${OG_MONO.split(",")[0]}, ${bodyStack(text)}`;
@@ -106,7 +115,11 @@ function recordStyle(text: string, latinSize: number, latinLeading: number, trac
   const fontSize = latinSize * (m?.size ?? 1);
   // Nastaliq reaches past its line boxes: tails below the last line, keheh's stroke past the right edge.
   const reach = isUrdu(text) ? NASTALIQ_REACH * fontSize : 0;
-  return { fontFamily: displayStack(text), fontSize, lineHeight: m?.lead ?? latinLeading, letterSpacing: m ? 0 : tracking * fontSize, ...side(text), paddingBottom: reach, paddingRight: reach };
+  // An unbroken token (a URL, a long compound) breaks, as the page's h1 does, rather than running off the card.
+  return {
+    fontFamily: displayStack(text), fontSize, lineHeight: m?.lead ?? latinLeading, letterSpacing: m ? 0 : tracking * fontSize, overflowWrap: "anywhere" as const,
+    ...side(text), paddingBottom: reach, paddingRight: reach,
+  };
 }
 type BlockStyle = ReturnType<typeof recordStyle>;
 
@@ -132,6 +145,8 @@ const COVERAGE = { bar: 22, dashed: 12, gap: 14, rowGap: 10, lead: 1.25, clear: 
 const LEGEND = { record: { label: 26, number: 27, count: 32 }, trending: { label: 21, number: 22, count: 24 } };
 /** Rows the legend and count may wrap to: four slots and the count take two on the link card, three on the narrower tall ones. */
 const LEGEND_ROWS: Record<CardFormat, number> = { og: 2, portrait: 3, story: 3 };
+/** The longest quote the card prints, in Latin letters' width. */
+const QUOTE_MAX = 240;
 /** The quote card's speaker, provenance and check lines, under the quote. */
 const QUOTE_FOOT = 170;
 
@@ -371,7 +386,8 @@ export function StoryCard({ path, pill, meta = [], story, headline, byline, tall
       {hasMeta && <MetaLine pill={pill} parts={meta} />}
       {story && (
         <div style={{ ...recordLine(RECORD.story, right), fontFamily: bodyStack(story) }}>
-          <span style={{ fontFamily: OG_SANS }}>Story: </span>{isolateUrdu(story)}
+          {/* An Urdu name is isolated whole: run by run, "کووڈ 19 امدادی پیکیج" printed its chunks left to right. */}
+          <span style={{ fontFamily: OG_SANS }}>Story: </span>{isUrdu(story) ? `\u2067${story}\u2069` : isolateUrdu(story)}
         </div>
       )}
       <div style={{ display: "block", marginTop: hasMeta || story ? RECORD.headlineGap : RECORD.headlineTop, fontWeight: 600, ...style, lineClamp: linesIn(room, style) }}>
@@ -400,7 +416,8 @@ export function QuoteCard({ path, quote, speaker, role, meta, translated, report
   reported?: boolean;
   storyTitle?: string | null;
 }) {
-  const q = fit(quote, 240);
+  // Cut to what the quote's script holds, at a word, so the closing mark prints; the clamp is only the backstop.
+  const q = fit(quote, Math.round(QUOTE_MAX / (metricsOf(quote)?.w ?? 1)));
   const n = span(q);
   const style = recordStyle(q, FORMATS[format].display * (n > 180 ? 40 : n > 120 ? 46 : 54), 1.26);
   // Indic and Urdu faces have no italic, and a slanted one is synthetic.

@@ -232,7 +232,8 @@ async function render(el: ReactElement, format: CardFormat, fonts: OgFont[], giv
   } catch (error) {
     console.error("share card: Takumi failed to render, serving it with next/og", error);
     const kept = fonts.filter((f) => !URDU_FAMILIES.includes(f.name));
-    return new SatoriResponse(el, { width, height, fonts: kept.length ? kept : undefined, headers });
+    // Never cached, whatever the caller asked: a CDN would keep the unshaped card for a year.
+    return new SatoriResponse(el, { width, height, fonts: kept.length ? kept : undefined, headers: { ...headers, "cache-control": "no-store" } });
   }
 }
 

@@ -25,6 +25,11 @@ describe("cutting a line to fit", () => {
     expect(fit("ab👍🏽cd", 4)).toBe("ab👍🏽…");
     expect(fit("short", 9)).toBe("short");
   });
+
+  it("backs up to the last word when one ends near the cut", () => {
+    expect(fit("the ring road widening plan", 18)).toBe("the ring road…");
+    expect(fit("ringroadwideningplanforthecity", 10)).toBe("ringroadw…");
+  });
 });
 
 describe("the card's coverage tally", () => {
@@ -105,5 +110,7 @@ describe("the record card's headline", () => {
     expect(style.fontSize).toBeCloseTo(38 * 0.9);
     expect(style.lineHeight).toBe(1.35);
     expect(style.lineClamp).toBe(3);
+    // An unbroken token (a URL, a long compound) breaks rather than running off the card.
+    expect(style.overflowWrap).toBe("anywhere");
   });
 });
