@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { FacetChips, StoryTimeline } from "@/components/StoryTimeline";
 import { fetchStoryDevelopments, type StoryDevelopment, type StoryFacetCount } from "@/lib/api";
-import { fmt } from "./figures";
+import { fmt, notHere } from "./figures";
 
 /**
  * A story's developments, one page of the lean developments route at a time
@@ -17,8 +17,6 @@ import { fmt } from "./figures";
 type View = { facet: string | null; rows: StoryDevelopment[]; cursor: string | null };
 type Failed = { facet: string | null; before: string | null } | null;
 
-/** No development is "here" on the story's own page: that mark belongs to a record. */
-export const notHere = (d: StoryDevelopment): StoryDevelopment => (d.is_current ? { ...d, is_current: false } : d);
 
 /** The rows shown, then the new page's rows not already among them: a record's
  *  published time can move between two page requests, and a repeated React key

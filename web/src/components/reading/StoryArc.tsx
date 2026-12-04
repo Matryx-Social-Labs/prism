@@ -15,8 +15,8 @@ import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { spineLength } from "@/lib/spine";
-import { Developments, notHere } from "./Developments";
-import { plural, reach } from "./figures";
+import { Developments } from "./Developments";
+import { notHere, plural, reach } from "./figures";
 import { WhereItStands } from "./WhereItStands";
 
 /**

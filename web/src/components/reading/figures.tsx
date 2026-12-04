@@ -1,3 +1,4 @@
+import type { StoryDevelopment } from "@/lib/api";
 /** Counts as the repo prints them: grouped the Indian way, Latin digits, never abbreviated. */
 export const fmt = (n: number): string => n.toLocaleString("en-IN");
 
@@ -28,3 +29,7 @@ export function Figure({ n, one, many }: { n: number | null; one: string; many: 
     </>
   );
 }
+
+/** No development is "here" on the story's own page: that mark belongs to a record.
+ *  Lives here, not in a "use client" module, because the server component calls it. */
+export const notHere = (d: StoryDevelopment): StoryDevelopment => (d.is_current ? { ...d, is_current: false } : d);
