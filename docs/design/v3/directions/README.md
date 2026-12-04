@@ -54,7 +54,8 @@ A fresh critic read the three pages cold before anything was drawn. These settle
 one of them; each page carries its own fixes.
 
 1. **B and C must not be cousins.** B's headline is its serif at weight 400, one step larger than C's; C's
-   stays at 600. That difference survives in Hindi and Kannada, where the two share a headline face. B's
+   stays at 600 in Latin and is 500 in the Indian scripts (ruling 11). The difference from B survives in
+   Hindi and Kannada, where the two share a headline face. B's
    ground is a field a reader can see between and beside the sheets, not a hairline's worth of gap. C keeps
    Anek for text and monospace for figures; its trimmed font set is a fallback, not what is drawn.
 2. **What counts as a line** (limits 7 and 8). Counted: a rule or a border that divides or marks. Not
@@ -79,6 +80,25 @@ one of them; each page carries its own fixes.
 9. **Downloads are stated the same way:** what the font host serves, for a Hindi, a Kannada and an Urdu
    reader. What a phone's own faces might save is unmeasured and is said once, under risks.
 10. **A page describes; it does not argue.** No comparison with the other two, no "passes on paper".
+11. **A and C must not be cousins either.** The look-alike gate (2026-12-04: a cold reader given the three
+    Today pages at 390, in English and in Hindi, and nothing else) found B different in kind from both, and
+    A "C without its rule, its serif and its blue" — most of all in Hindi, where both headlines are heavy
+    Devanagari of one size. C is today's identity, so A moves first. A's separator is space, so A is drawn
+    at a scale where space and size do the separating: an edition item's headline is 28 and the first
+    item's 34 at compact, one step up from expanded (34 and 44); 64 between edition items at compact and
+    96 from medium, 96 between sections; an item's position is a figure at its headline's size in weight
+    400, on a line of its own — the landmark an item starts at, where C has a hairline. A's scale drops 20
+    and adds 44 and is still eight sizes. **Indian scripts keep the Latin sizes at these roles.** Four
+    further cold readers of the redrawn pages all found the three different in kind in English, and A and
+    C still cousins in Hindi: in Devanagari a sans and a serif of the same weight read alike, so size and
+    space are what is left to tell them apart, and A does not give them up in the scripts most readers
+    use. Three more readers of that drawing said the same of Hindi, and that the likeness is in C's
+    headline: Noto Serif Devanagari at 600 reads as a heavy sans at a phone's size. So **C's headline in
+    the Indian scripts is weight 500**, where the serif's thick and thin strokes show; Latin stays 600. That
+    did not settle it: of three readers of the last drawing, two still called A and C cousins in Hindi
+    and one called B and C cousins there. All eleven readings agree on English, and on B against A.
+    Phase 3 tests the lever the readers named that does not depend on script — a paper for C that reads
+    as paper, not as white — and the board says plainly what a Hindi reader sees.
 
 ## 2. What each direction's page contains
 
@@ -155,8 +175,11 @@ as such wherever it appears.
   nothing.
 - `DATA.recordReading` is a real record with a real professional reading (Markets), read as an anonymous
   reader's one free reading. The record page draws the reading from it.
-- **No story was quiet or provisional that day, and no quote was a translation.** Those three states appear
-  on the component sheet only, on real items, labelled as README says above.
+- **No story was provisional that day, and no quote was a translation.** Those two states appear on the
+  component sheet only, on real items, labelled as README says above. **None of the ten running stories
+  was quiet; one story the search found was** — its latest development was 68 days before the pull, and
+  spec 06 calls a story quiet after seven. The component sheet draws "gone quiet" on that story in all
+  three directions, with the days counted from the data, so it carries no such label.
 - **Search returns no people or organisations:** the public API has no such search. A direction draws that
   group on the component sheet from the names a story lists, and leaves it off `search.html`.
 - **No record was in Urdu alone.** The Urdu row is a real Urdu headline from a record reported in several

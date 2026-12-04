@@ -3,6 +3,32 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.139.1] - 2026-12-04
+
+### Added — the three design directions drawn: Today and a component sheet each (static pages; no reader-facing change)
+- `docs/design/v3/directions/a|b|c/`: `tokens.css`, `ui.js`, `today.html` and `components.html` for
+  **A · Space**, **B · Surface** and **C · Line**. Self-contained pages that open from a file: no build, no
+  framework, nothing from `web/`. Each renders the same real records of 2026-12-04 through the shared
+  library, so the three show identical content and differ only in look. `today.html` takes `theme`, `lang`
+  (`en`, `hi`, `kn`, `ur`), `photo=1`, `stress=1` (worst-case content, labelled as test content) and
+  `state=loading|empty|error`; the sheet draws every component README §4 lists in Latin, Devanagari,
+  Kannada and Urdu.
+- A link or a photograph address from the data is drawn only when it is `http(s)`; every string from the
+  data is escaped; a page that cannot load a face says so at its foot.
+
+### Changed — what eleven cold readings of the three Today pages decided
+- **README ruling 11.** Readers given only the three Today screenshots at 390 px found the three different
+  in kind in English every time, and B apart from both. A and C read as cousins in Hindi, so **A was
+  redrawn at a scale where space and size separate**: headlines 28 and 34 at a phone's width (34 and 44
+  on a desktop), 64 to 96 px between edition items, the item's position as a large light figure, and
+  Indian scripts at the Latin sizes. **C's headline in the Indian scripts is weight 500**, not 600.
+  The likeness in Hindi is not cured — bold Devanagari sans and serif read alike — and is carried to the
+  next phase, which tests a paper for C that reads as paper.
+- **Urdu headlines are weight 400 in A and C:** at 600 and 700 Noto Nastaliq Urdu broke a word's joins.
+- One real story the search found is quiet by spec 06's rule (68 days without a development), so the
+  component sheets draw "gone quiet" on it, with the days counted from the data.
+- A ` · ` between two facts is drawn only when both are on one line.
+
 ## [0.0.139.0] - 2026-12-04
 
 ### Fixed — twelve things a first-time reader met in the first minute (found on production 2026-11-24)

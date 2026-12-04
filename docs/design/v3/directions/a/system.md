@@ -1,12 +1,12 @@
 # Direction A · Space — the system on one page
 
-Task T-081 · decision D-24 · 2026-12-04 · fills in [`../README.md`](../README.md) §1 column A, in §2's order, under its ten rulings. Contrast figures are computed (WCAG relative luminance, run 2026-12-04). Font file sizes are from `../font-facts.md`. Pixel positions are arithmetic from the tokens below, not yet measured on a drawn page.
+Task T-081 · decision D-24 · 2026-12-04 · fills in [`../README.md`](../README.md) §1 column A, in §2's order, under its eleven rulings. Contrast figures are computed (WCAG relative luminance, run 2026-12-04). Font file sizes are from `../font-facts.md`. Positions on Today are measured on the drawn page; the others are arithmetic from the tokens below.
 
 ## 1. In five lines
 
 1. It starts from the reader's task: a ₹8–10k Android phone, three minutes, any of thirteen languages.
-2. Space separates. There is no rule, border or divider on a reading surface, and no card.
-3. One sans per script, in two weights, 400 and 700. Hierarchy is size, weight and space, and the first headline is the largest thing on each screen.
+2. Space separates, at a scale a reader cannot miss: 64 px between edition items on a phone, 96 from medium up and between sections. There is no rule, border or divider on a reading surface, and no card.
+3. One sans per script, in two weights, 400 and 700. Hierarchy is size, weight and space: an edition item's headline is 28 px, the first 34, and the first headline is the largest thing on each screen. An item starts at its position, a figure at its headline's size.
 4. No hue. Seven greys, light and dark. The action colour is ink: text you can tap is underlined, a headline that opens ends in an arrow, a control is a rounded outline, and the main action is filled.
 5. A state is words behind one square mark. A count is a sentence with heavier figures. Nothing scrolls sideways, and one bar at most is pinned.
 
@@ -20,7 +20,7 @@ Seven tokens a theme, all neutral: chroma zero and no undertone, since an undert
 | `--over` | `#F4F4F4` | `#1C1C1C` | The ground of what sits over the page: a pinned bar, the rail, the sidebar, a panel, the toast |
 | `--tone` | `#E9E9E9` | `#2E2E2E` | A fill that is gone in a moment: under a finger, or where content is still loading |
 | `--ink` | `#111111` | `#E8E8E8` | What is read or acted on: text, underlines, icons, the fill of the main action, the two marks, the current bar, the focus ring |
-| `--ink-2` | `#595959` | `#A8A8A8` | Text that supports a headline: the facts line, credits, `Read`, the names of destinations that are not current |
+| `--ink-2` | `#595959` | `#A8A8A8` | Text that supports a headline: an edition item's position, the facts line, credits, `Read`, the names of destinations that are not current |
 | `--edge` | `#7D7D7D` | `#7A7A7A` | The outline of a control |
 | `--scrim` | `rgb(0 0 0 / 0.5)` | `rgb(0 0 0 / 0.7)` | Covers the page behind a panel that blocks it |
 
@@ -53,36 +53,41 @@ All SIL OFL 1.1 (Google, Noto). Files are woff2 as the font host serves them, on
 
 ## 4. The type scale and its per-script adjustments
 
-Eight sizes, whole pixels: **12 · 14 · 16 · 18 · 20 · 24 · 28 · 34**. Two weights. No capitals as a style, no letter-spacing and no italics in any script, Latin included. Each cell is size / weight / line height.
+Eight sizes, whole pixels: **12 · 14 · 16 · 18 · 24 · 28 · 34 · 44**. Two weights. No capitals as a style, no letter-spacing and no italics in any script, Latin included. Each cell is size / weight / line height.
 
 | Role | Latin | Indian scripts | Urdu |
 |---|---|---|---|
-| Headline: a record's headline, a story's name | 28 / 700 / 1.25 · from expanded 34 / 700 / 1.2 | 28 / 700 / 1.6 · from expanded 34 | 34 / 700 / 1.8 |
-| Item headline: an edition item, `Latest`, an `app` page's own heading. The edition's first item is one step up | 20 / 700 / 1.3 · first item 24 / 700 / 1.25 | 20 / 700 / 1.6 · first item 24 | 24 / 700 / 1.8 · first item 28 |
-| Row headline: a row, a timeline entry, `Began`; also a button's label | 16 / 700 / 1.4 | 16 / 700 / 1.6 | 18 / 700 / 1.8 |
-| Body: a summary, a quote's words, reported speech, the lists in a panel | 16 / 400 / 1.5 · from expanded 18 | 16 / 400 / 1.6 · from expanded 18 | 18 / 400 / 1.8 · from expanded 20 |
+| Headline: a record's headline, a story's name | 34 / 700 / 1.15 · from expanded 44 | 34 / 700 / 1.45 · from expanded 44 | 34 / 400 / 1.8 · from expanded 44 |
+| Item headline: an edition item. The edition's first item is one step up | 28 / 700 / 1.2 · first item 34 / 700 / 1.15 · from expanded 34 and 44 | 28 / 700 / 1.45 · first item 34 · from expanded 34 and 44 | 28 / 400 / 1.8 · first item 34 · from expanded 34 and 44 |
+| An edition item's position | its headline's size / 400 / 1.2, `--ink-2` | the same | the same |
+| `Latest`'s headline | 24 / 700 / 1.2 | 24 / 700 / 1.45 | 28 / 400 / 1.8 |
+| A heading: an `app` page's own heading, the end block's, a panel's title | 18 / 700 / 1.4 | 18 / 700 / 1.6 | 24 / 400 / 1.8 |
+| Row headline: a row, a timeline entry, `Began`; also a button's label | 16 / 700 / 1.4 | 16 / 700 / 1.6 | 18 / 400 / 1.8 |
+| Body: a summary, a quote's words, reported speech, the lists in a panel | 16 / 400 / 1.5 · from expanded 18 | 16 / 400 / 1.6 · from expanded 18 | 18 / 400 / 1.8 |
 | The facts line: the count sentence, whose headline it is, times, credits, `[n]`, the words of a state, `Read` | 14 / 400 / 1.45 | 14 / 400 / 1.6 | 16 / 400 / 1.8 |
-| A label: a section's heading, `Latest`, a group's name. A chip is the same at 400, and 700 when selected | 14 / 700 / 1.45 | 14 / 700 / 1.6 | 16 / 700 / 1.8 |
+| A label: a section's heading, `Latest`, a group's name. A chip is the same at 400, and 700 when selected | 14 / 700 / 1.45 | 14 / 700 / 1.6 | 16 / 400 / 1.8, in `--ink` |
 | A figure in the story header | 24 / 700 / 1.2 | the same: digits are Latin | the same |
-| A figure in a sentence; an edition item's position | 14 / 700 | 14 / 700 | 14 / 700, inside 16 px text |
-| A destination's name in the bottom bar | 12 / 400, current 700 / 1.3 | 14 / 1.6 | 16 / 1.8 |
+| A figure in a sentence | 14 / 700 | 14 / 700 | 14 / 700, inside 16 px text |
+| A destination's name in the bottom bar | 12 / 400, current 700 / 1.3 | 14 / 1.6 | 16 / 400 / 1.8 |
 
-- **Indian scripts** keep the Latin sizes, with a floor of 14 and a line height of 1.6 at every role, headlines included. **Urdu** is one step up at every role, with a floor of 16 and a line height of 1.8, because Nastaliq is small on its body. Both line heights are where testing starts (constraint 9); a headline's comes down only after a clipped-glyph check passes.
-- **A headline is 700 whether or not it has been read.** Its weight ranks it on the screen; it is not the sign that it can be tapped (the arrow is) or that it is unread (nothing is; read has its own mark). **An edition item's position** is its figure, 14 / 700 `--ink`, on a line of its own at the start edge, 4 px above the headline. It is always shown.
+- **Indian scripts** keep the Latin sizes at every role, the headline roles included (a record's headline, a story's name, an edition item), with a floor of 14 (README ruling 11). Their headlines are set at 1.45, at which the Hindi and Kannada shots show no mark clipped and none touching the next line, conjuncts with a reph, ू and ृ, and Kannada's subscript consonants included; every other role is at 1.6. **Urdu** is 400 at every role, because Noto Nastaliq Urdu at 700 breaks its joins (گاندھی is drawn apart); hierarchy there is size alone, a label is told from the facts line by `--ink` against `--ink-2`, and a selected chip or the current destination by its tick or bar; the Latin figures inside it stay 700. A headline's last line has 8 px more under it, for Nastaliq's descenders. Urdu takes the Latin sizes at the headline roles and is one step up at every other role, except its body from expanded, which stays 18 since 20 has left the scale; a floor of 16 and a line height of 1.8, because Nastaliq is small on its body. Line heights are where testing starts (constraint 9).
+- **Where the old 20 went:** an edition item's headline moved to 28, `Latest`'s headline to 24, an `app` page's own heading, the end block's and a panel's title to 18, and Urdu's body from expanded stays at 18.
+- **A headline is 700 whether or not it has been read.** Its weight ranks it on the screen; it is not the sign that it can be tapped (the arrow is) or that it is unread (nothing is; read has its own mark). **An edition item's position** is its figure at its headline's size, 400, `--ink-2`, on a line of its own at the start edge, 4 px above the headline: the landmark the item starts at. It is always shown.
+- `Part of … · {d} developments` beside `Follow` is balanced (`text-wrap: balance`), so its lines are of a length and no word stands alone on one.
 - A quote is body text in quotation marks, in ink, indented 24 px at the start. No rule beside it, not italic. Reported speech is body text with its label and no marks.
-- A first screen uses five sizes at most (Today: 24, 20, 16, 14, 12) and eight type styles. 12 px has two uses, both Latin: the five names in the compact bar and the digits of the count on `Following`. Figures in the story header and times in a timeline are tabular, so columns line up.
+- Today's first screen at 390 uses six sizes (34, 28, 18, 16, 14, 12) and eleven type styles, the wordmark left out: the position at 400 beside each headline size adds two. 12 px has two uses, both Latin: the five names in the compact bar and the digits of the count on `Following`. Figures in the story header and times in a timeline are tabular, so columns line up.
 
 ## 5. Space, shape and the kinds of line
 
-**Space**, seven steps: 4 · 8 · 12 · 16 · 24 · 32 · 48.
+**Space**, seven steps: 4 · 8 · 12 · 16 · 24 · 64 · 96.
 
 | Gap | Where |
 |---|---|
 | 4 | Between the lines of one thing: position, headline, whose headline it is, the count |
 | 12 | Between the parts of one thing: before a quote, before `Part of`, before a photograph |
-| 24 | Between rows. Also the indent of a quote |
-| 32 | Between edition items; above a day's label in a timeline |
-| 48 | Between sections, followed by the section's label, which is a real heading |
+| 24 | Between rows, in `Everything reported today` and every list; under the edition's head, which belongs to the list it heads. Also the indent of a quote |
+| 64 | Between edition items at compact; above a day's label in a timeline |
+| 96 | Between edition items from medium up; between sections, followed by the section's label, which is a real heading |
 
 Each thing starts at something that is already content: an item at its position, a row at its 700 headline, a timeline entry at its time in a 56 px gutter, a section at its label. The page margin is 16 at compact and 24 at medium. Prose is never wider than 680 px.
 
@@ -92,7 +97,7 @@ Each thing starts at something that is already content: an item at its position,
 
 | Line | Counted | Its one meaning | Where |
 |---|---|---|---|
-| Solid 3 px, `--ink` | yes | This is the current one | The current destination; the selected reading |
+| Solid 3 px, `--ink` | yes | This is the current one | The current destination (under its name in the bottom bar, down its start edge elsewhere); the selected reading |
 | A link's underline, 1 px `--ink`, text decoration | no | This text can be tapped | Links, the labels of the story header's figures, a reading that is not selected |
 | A control's closed outline, 1 px `--edge` | no | This is a control | A button that is not the main action, a chip, a field |
 | The focus ring, 2 px `--ink`, 2 px clear of the control | no | The keyboard is here | Every control, in both themes |
@@ -120,7 +125,7 @@ Each thing starts at something that is already content: an item at its position,
 | A headline that ends in an arrow | Opens that report or story. The whole row or item is the target | Edition items, rows, `Latest`, `Began`, timeline entries, a record's reports, results |
 | Underlined text | Goes where the words say, or does it in place | A name in a summary, the story after `Part of`, `See the original`, `Following →`, the way back, the label under each of the story header's figures, a reading not selected, the footer |
 | Rounded and filled with ink | The screen's main action. One in a screenful at most | `Follow` in a story's header, `Tell me when tomorrow's edition is ready`, `Ask about this story` |
-| Rounded with an outline | Acts here, or takes typing | `Follow` on an item, `Share`, `Menu`, `Filter`, `Try again`, `Close`, a chip, the search field |
+| Rounded with an outline | Acts here, or takes typing | `Follow` on an item, `Share`, `Menu`, `Try again`, `Close`, a chip, the search field. `Filter` is a 44 px chip at the end of the chip row that wraps the row in place; it opens no panel |
 | A destination: an icon with its name, in the navigation | Goes to that destination | The bottom bar, the rail, the sidebar, `Menu` when open |
 
 - Five forms, each with one result; none changes when an item has been read. **Nothing else can be tapped:** text with no underline and no arrow, outside a control and outside the navigation. That covers body text, a quote, the facts line, a state line, `Read`, a position, a section's label, a figure whose label is not underlined, and a photograph.
@@ -138,11 +143,11 @@ Each thing starts at something that is already content: an item at its position,
 | Medium, 600–1023 | A **rail** of its own at the start edge, `--over`, 88 px wide: five targets of 72 × 64, an icon over the name at 14 px. The wordmark heads the content column | The same rail and wordmark. The way back is an underlined link under the wordmark |
 | Expanded and up | A **left sidebar**, `--over`, 240 px: the wordmark, then five rows of 44 px, an icon beside the name at 16 px. `Search` is a destination, not a field | The same sidebar. The way back is an underlined link at the head of the column |
 
-- **The current destination differs in two ways besides tone:** the 3 px `--ink` bar, which is its sign (across the top of its target in the bottom bar, down its start edge in the rail and sidebar), and with the bar, weight: its name in 700 and its icon's stroke 2.5 px. The other four are 400, 1.5 px, `--ink-2`.
+- **The current destination differs in two ways besides tone:** the 3 px `--ink` bar, which is its sign (under its name, inside the bottom bar; down its start edge in the rail, the sidebar, the wrapped list and `Menu`), and with the bar, weight: its name in 700 and its icon's stroke 2.5 px. The other four are 400, 1.5 px, `--ink-2`.
 - `Following` carries its count as bare digits, 12 / 700 `--ink`, at the top end corner of its icon: no fill, no shape. `Menu` opens a panel that blocks the page: the five as rows in order, with the same names and count, and `Close`.
 - **At 320 px** the five targets are 56 × 56 with 8 between (312 of 320). A name that needs two lines in an Indian script or Urdu grows the bar, to 96 px at most. **At 200% text**, when a name is wider than its target, and whenever the screen is under 480 px high, nothing is pinned: the five sit under the wordmark as a wrapped list of 44 px rows, in the page's flow. Nothing is cut and nothing scrolls sideways.
 - Pinned at 360 × 640: 64 px on an `app` page, 56 px on a `record` page; one bar, opaque. Scroll padding keeps a focused control clear of it.
-- **The column.** At medium it is centred in the width beside the rail, 680 px at most. From expanded up it is 680 px and starts 64 px after the sidebar; the width beyond it stays empty on Today, a record and Search. From 1280 up a story adds a second column of 320 px, 48 px on, holding `Who reported it` open beside the header as spec 06 allows (1,352 of 1,440).
+- **The column.** At medium it is centred in the width beside the rail, 680 px at most. From expanded up it is 680 px and starts 64 px after the sidebar; the width beyond it stays empty on Today, a record and Search. From 1280 up a story adds a second column of 320 px, 64 px on, holding `Who reported it` open beside the header as spec 06 allows (1,368 of 1,440).
 - The footer, with Help and the grievance contact, is the same list on every page at every width. The wordmark is the address as text from `shared/lib.js`, Noto Sans 700, 16 px at compact and 18 above. No drawn mark.
 
 ## 9. A professional reading, present and absent
@@ -154,7 +159,7 @@ Each thing starts at something that is already content: an item at its position,
 
 | Motion | Where | Duration and easing |
 |---|---|---|
-| **Slide in** | A blocking panel (`Menu`, `Who reported it`, `Filter`): from the bottom at compact, from the end edge above | 200 ms in, 150 ms out, ease-out `cubic-bezier(0.2, 0, 0, 1)` |
+| **Slide in** | A blocking panel (`Menu`, `Who reported it`): from the bottom at compact, from the end edge above | 200 ms in, 150 ms out, ease-out `cubic-bezier(0.2, 0, 0, 1)` |
 | **Fade in / Fade out** | The toast (`Link copied`) and the scrim | 150 ms, the same ease-out |
 
 Everything else is instant: a reading's swap, `See the original`, the pressed fill, a chip, a read mark. Only transform and opacity change. No motion draws a line. No crossfade, no shimmer, no spinner, no figure counting up. **With reduced motion both durations are 0: the panel and the toast are simply there, and nothing moves.**
@@ -176,14 +181,14 @@ An accent hue, or any hue · a serif · a monospace · italics, capitals or lett
 |---|---|
 | The count sentence on a row, once | The facts line under the headline: the sentence in `--ink-2`, its two figures 14 / 700 `--ink`, then the time. Nothing else on the row counts |
 | One source from many, moving from quiet, in greyscale | A is greyscale already. The square mark and `One source so far` on a line of their own; `Latest` against the marked `Last development` and `Nothing new in {d} days.` |
-| Today's first screen, and where the first headline starts | The wordmark row, `Today · {date}`, `{n} stories · updated {HH:MM}`, the first item whole, the top of the second, the bottom bar. The first headline starts about 170 px down: 20% of 844, 27% of 640. On Search the first result starts about 224 px down: 27% and 35% |
+| Today's first screen, and where the first headline starts | The wordmark row, `Today · {date}`, `{n} stories · updated {HH:MM}`, the first item whole at 34, the bottom bar; at 844 also the second's position and its headline at 28. The first position is 141 px down and the first headline 186 px (measured): 22% of 844, 29% of 640. On Search the first result starts about 224 px down: 27% and 35% |
 | The lead item with and without a photograph | The same item. With one, the photograph follows the count sentence at full measure, 3:2, square, its credit beneath as a facts line. The headline does not move |
-| A story's name, four figures, `Latest` and `Began` on a first screen | Subject, the name at 28, the figures as a 2 × 2 grid at 24 over underlined labels, `Latest` with a 20 headline, `Began` with a 16 one, then `Follow` and `Share`: about 740 px for a two-line name, a three-line `Latest` and a two-line `Began`, inside 844 |
+| A story's name, four figures, `Latest` and `Began` on a first screen | Subject, the name at 34, the figures as a 2 × 2 grid at 24 over underlined labels, `Latest` with a 24 headline, `Began` with a 16 one, then `Follow` and `Share`: about 750 px for a two-line name, a three-line `Latest` and a two-line `Began`, inside 844 |
 | A record's first screen on a phone, and what is pinned | The wordmark row, the top bar, the headline from about 128 px (15% of 844, 20% of 640), whose headline it is, the count, `Summary`. Pinned: on Today and Search the bottom bar, 64; on a record and a story the top bar, 56. The actions sit at the record's end, in the flow |
 | A professional reading, present and absent | Text tabs under its name: bar and weight on the selected, an underline on the others, an instant swap. Absent: nothing (§9) |
 | What can be tapped, and what a tap does | Five forms, each with one result (§7): a headline that ends in an arrow, underlined text, the ink fill, a rounded outline, a destination in the navigation |
-| What separates sections, and the kinds of line | 48 px and the section's label. One counted line: solid 3 px, the current one. An underline and a control's outline are not counted, and each has one meaning (§5) |
-| A fact line that does not fit; chips that continue sideways | The line wraps at ` · `; the dot belongs to the fact after it and is clipped at the start of a line; nothing is cut. Chips never continue: the row shows what fits on one line and `Filter` at its end, 44 px, opens the rest. The row wraps only at 200% text or 320 px |
+| What separates sections, and the kinds of line | 96 px and the section's label; 64 px between edition items on a phone, 96 from medium. One counted line: solid 3 px, the current one. An underline and a control's outline are not counted, and each has one meaning (§5) |
+| A fact line that does not fit; chips that continue sideways | A ` · ` is drawn only between two facts that share a line, so a wrapped line neither ends nor starts with one, and a fact breaks within itself only when it is wider than the line; nothing is cut. Chips never continue: the row shows one line, and `Filter`, a 44 px chip at its end, wraps the row in place. At 320 px the row wraps of itself |
 | Loading, empty, error, not counted yet | Loading: still, square `--tone` blocks the size of the lines they stand for, announced. Empty: the given sentence as body text where the content would start. Error: the mark, the sentence, `Try again`. `—` with `Not counted yet` |
 | One whole screen in Urdu, mirrored | `dir="rtl"`: the position, the state mark, the time gutter and the sidebar on the right; the order of the five runs right to left; arrows turned; Nastaliq one step up at 1.8; figures, Latin names and `[n]` isolated. An Urdu row among Latin rows carries its own `lang` and `dir` |
 | Dark as its own design | Black ground, lighter raised surfaces, ink short of white, one fill a screen (§11) |
@@ -199,10 +204,10 @@ An accent hue, or any hue · a serif · a monospace · italics, capitals or lett
   --font: "Noto Sans", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Gurmukhi", "Noto Sans Kannada",
           "Noto Sans Malayalam", "Noto Sans Oriya", "Noto Sans Tamil", "Noto Sans Telugu",
           "Noto Nastaliq Urdu", sans-serif;
-  --text-1: 12px; --text-2: 14px; --text-3: 16px; --text-4: 18px; --text-5: 20px; --text-6: 24px; --text-7: 28px; --text-8: 34px;
-  --weight-text: 400; --weight-strong: 700; --leading-figure: 1.2; --leading-indic: 1.6; --leading-urdu: 1.8;
-  --leading-headline: 1.25; --leading-item: 1.3; --leading-row: 1.4; --leading-body: 1.5; --leading-facts: 1.45;
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --text-1: 12px; --text-2: 14px; --text-3: 16px; --text-4: 18px; --text-5: 24px; --text-6: 28px; --text-7: 34px; --text-8: 44px;
+  --weight-text: 400; --weight-strong: 700; --leading-figure: 1.2; --leading-indic: 1.6; --leading-indic-head: 1.45; --leading-urdu: 1.8;
+  --leading-headline: 1.15; --leading-item: 1.2; --leading-row: 1.4; --leading-body: 1.5; --leading-facts: 1.45;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 64px; --space-7: 96px;
   --column: 680px; --column-start: 64px; --column-2: 320px; --gutter-time: 56px; --state-mark: 8px;
   --radius-control: 8px; --radius-panel: 16px; --radius-pill: 999px; /* controls and panels only; all else is square */
   --line-current: 3px; /* the one counted line */ --underline: 1px; --outline: 1px; --ring: 2px; --ring-offset: 2px;
@@ -222,7 +227,7 @@ An accent hue, or any hue · a serif · a monospace · italics, capitals or lett
 Each says what would show it in testing. Where a test could force a hue, the risk names the smallest one.
 
 1. **Nothing is blue, and the signs are small.** A headline's sign is a 16 px arrow; a selected chip differs by a tick and weight; the current destination by a bar and weight. *Shows in:* the cold read, if fewer than three of four say a row opens its report, name the selected chip, or see that the story's four figures are links. *Smallest fix:* the arrow moves to a 24 px column at the row's end. Not a colour.
-2. **Two weights and no serif may not let the headline win in every script.** At 1.6 and 1.8 a four-line 700 headline in Hindi or Urdu is a tall dark block, and 14 or 16 px labels in 700 may close up in Kannada and Nastaliq. *Shows in:* the cold read of Today in Hindi and Urdu ("what is the main thing here?"), the component sheet's label row, and 200% text. *Smallest fix:* labels in those scripts go one size up at 400.
+2. **Two weights and no serif may not let the headline win in every script.** At 1.45 and 1.8 a four-line 700 headline in Hindi or Urdu is a tall dark block, and 14 or 16 px labels in 700 may close up in Kannada and Nastaliq. *Shows in:* the cold read of Today in Hindi and Urdu ("what is the main thing here?"), the component sheet's label row, and 200% text. *Smallest fix:* labels in those scripts go one size up at 400.
 3. **The underline runs through below-base forms.** Devanagari and Kannada conjuncts and Nastaliq's descending strokes cross a line set at the Latin offset. *Shows in:* the component sheet's link row in Hindi, Kannada and Urdu at 14 and 16 px. *Smallest fix:* an underline offset per script, and for Urdu the line beneath the whole line box.
 4. **An error looks like any other state, and loading is faint.** `Today's edition could not load.` is ink behind the mark. Loading blocks are 1.21:1 in light and 1.55:1 in dark against the ground, under 3:1; the toast's band is 1.10:1 and 1.23:1. *Shows in:* a task test timing how long a reader takes to notice an error, an offline message or `Link copied`, and loading seen in daylight on the reference phone. *Smallest exception, only if that test fails:* one red, for the text of a `role="alert"` message alone, its contrast computed first, the mark and the words kept. Loading blocks would move to `--edge` (4.12:1 · 4.89:1).
 5. **What a phone's own faces might save is unmeasured.** AOSP lists Noto Sans Devanagari and Noto Sans Kannada with static 400 and 700, which is why A keeps to those two weights: a page drawn from the phone's faces would match the downloaded one. If the build named those faces first (`src: local(…)`), a Hindi or Kannada reader could fetch Noto Sans Latin alone, 35.9 KB. AOSP lists them as fallbacks without names, so a browser may not match them, and no Android build checked has a Nastaliq face: Urdu stays 275.1 KB. *Shows in:* the network panel on the reference phone (T-059), per language.

@@ -1,6 +1,6 @@
 # Direction B · Surface — the system on one page
 
-Task T-081 · direction B of three ([`../README.md`](../README.md) §1 and its ten rulings) · 2026-12-04. Contrast figures were computed
+Task T-081 · direction B of three ([`../README.md`](../README.md) §1 and its eleven rulings) · 2026-12-04. Contrast figures were computed
 with a WCAG relative-luminance script (checked: `#767676` on white = 4.54), printed `light · dark`. Positions in px are arithmetic.
 
 ## 1. In five lines
@@ -124,7 +124,7 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 | Medium · both | A rail on the starting side, 88 px wide: the five, an icon over its name, cells 64 high or more. The wordmark heads the column. On a `record` page the named way back is an underlined link with the back arrow, on the ground above the page | the rail; no bar across |
 | Expanded and up · both | Top bar: the wordmark · `Today` · `Stories` · the search field · `Following` · `You`, each an icon beside its name. A `record` page adds the same way back above the page, and the destination the reader came through stays marked | 64 px (7.1% of 900) |
 
-- Bars and the rail are opaque `--ground`; one is pinned at a time; under 480 px high nothing is pinned; scroll padding keeps
+- Bars and the rail are opaque `--ground`; the bottom bar casts a 16 px scrim of the ground's own colour upward, so a sheet passing beneath it fades into the field instead of ending at a cut; one is pinned at a time; under 480 px high nothing is pinned; scroll padding keeps
   focus clear. At 320 px wide or 200% text a name of two words wraps and its bar grows. A name that is one word wider than
   its cell (the draft Kannada for `Following`) is never broken or shrunk: the five leave the bar and sit at the top of the
   page under the wordmark, a wrapped list, an icon beside each name, each 44 high and 8 apart, and nothing is pinned.
@@ -178,7 +178,7 @@ logos · badges · red, green or amber · an accent-tinted fill · a count in a 
 | A professional reading, present and absent | Present: one named block in a cool tone with one capsule that opens it in place. Absent: nothing (§9) |
 | What says "tap", and what a tap will do | A sheet opens a page · an underline is a link · a capsule acts in place, filled when it is the page's main action (§7) |
 | What separates sections; the kinds of line | The field between sheets, 16 px; 32 px and a heading inside a page. No counted line. An underline is a link, an outline a control, the ring focus (§5) |
-| A facts line that does not fit; a row that continues sideways | The line wraps; each separator belongs to the fact after it and is clipped at a line start, so none is stranded. The chip row stays one line and its filter control reaches the rest; at 320 px or 200% text it wraps (§8) |
+| A facts line that does not fit; a row that continues sideways | Each fact is one unit that carries its ` · ` before it, breaking only when it is wider than the line, and the line is clipped by one separator's width at its starting edge in either direction, so a ` · ` is drawn only between two facts on one line. The chip row stays one line and its filter control reaches the rest; at 320 px or 200% text it wraps (§8) |
 | Loading, empty, error, not counted yet | Loading: sheets of an item's size holding still bars in the ground's tone, with a hidden `Loading`. Empty: the spec's sentence as text on the ground. Error: the sentence and the filled capsule `Try again`. Not counted: `—` in the figure's place, `Not counted yet` under its label, no underline |
 | One whole screen in Urdu, mirrored | `dir="rtl"`: the rail, the back arrow, every chevron and each sheet's last row swap sides; Nastaliq at 16 px or more, line height 1.8; Latin names, digits and `[n]` isolated |
 | Dark as its own design | A dim slate field, lighter sheets by the same 1.49 step, no shadow, a mauve accent under a dark label (§11) |
