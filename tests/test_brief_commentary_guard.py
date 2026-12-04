@@ -45,6 +45,15 @@ SURVIVORS = [
     "Australian cricketer Chris Lynn has been suspended for one month after testing positive for cocaine.",
     "The open questions are significant — the articles do not detail accuracy rates, validation across skin tones "
     "and ethnicities, or how such predictions would be used in care.",
+    # Review probes: a result, a stance, a person's tone behind a reporting verb.
+    "Infosys reported positive quarterly results.",
+    "The Hindu reported that the minister struck a conciliatory tone.",
+    "Reports said the Governor struck a conciliatory tone.",
+    "Reports say India will remain neutral in the dispute.",
+    "Media reports said the match will be played at a neutral site in Dubai.",
+    "At a press conference, the minister struck a defiant tone.",
+    "Press freedom groups were positive about the ruling.",
+    "Police reported two critically injured.",
 ]
 RATINGS = [
     TONE_ONLY,
@@ -52,6 +61,9 @@ RATINGS = [
     "Outlets differ mainly in tone — some stress the vandalism and ultimatum, others the detentions.",
     "The move, reported uniformly and neutrally by Deccan Herald, The Hindu and Prajavani, puts the rollout on hold.",
     "The overwhelmingly neutral-to-supportive coverage suggests the story is a straightforward political update.",
+    "All five Indian reports strike the same critical tone, framing the episode as parental negligence.",
+    "Coverage across Telangana Today, The Hindu, and Sakshi is uniform in tone, with no pushback reported so far.",
+    "All three reports neutrally relay his statement.",
 ]
 
 NEWS = ("An avalanche struck the base camp of Himlung Himal in Nepal, leaving ten people missing. "
@@ -82,6 +94,12 @@ async def _stored(eid) -> dict:
     return proj.get("lens_briefs") or {}
 
 
+async def _stored_points(eid) -> dict:
+    async with session_scope() as s:
+        proj = (await s.execute(text("SELECT projection FROM events WHERE id = :i"), {"i": str(eid)})).scalar_one()
+    return proj.get("lens_points") or {}
+
+
 async def _drop(eid):
     async with session_scope() as s:
         await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(eid)})
@@ -101,6 +119,17 @@ def test_an_untouched_brief_keeps_its_paragraphs():
     assert briefs.strip_tone_ratings(two) == two
 
 
+def test_a_cut_keeps_abbreviations_and_paragraph_breaks_whole():
+    assert briefs.strip_tone_ratings("The U.S. coverage is neutral. Dr. Rao said 3 died.") == "Dr. Rao said 3 died."
+    assert briefs.strip_tone_ratings("Police said 3 died. Coverage is uniformly neutral.\n\nThe probe continues.") \
+        == "Police said 3 died.\n\nThe probe continues."
+
+
+def test_points_lose_tone_ratings_and_go_with_their_brief():
+    read = briefs.without_tone({"text": MAHINDRA, "points": ["Coverage is uniformly positive", "Q3 margins"]})
+    assert read == {"text": MAHINDRA_KEPT, "points": ["Q3 margins"]}
+
+
 @ASYNC
 async def test_persist_drops_a_commentary_brief_and_keeps_the_news():
     if not await _db_reachable():
@@ -109,8 +138,9 @@ async def test_persist_drops_a_commentary_brief_and_keeps_the_news():
     try:
         await briefs.persist_briefs(eid, {"markets": {"text": META, "points": ["x"]},
                                           "reader": {"text": NEWS, "points": []},
-                                          "cyber": TONE_ONLY})
+                                          "cyber": {"text": TONE_ONLY, "points": ["Watch the deal value"]}})
         assert await _stored(eid) == {"reader": NEWS}
+        assert "cyber" not in await _stored_points(eid)  # no points without their brief
         await briefs.persist_briefs(eid, {"reader": MAHINDRA})
         assert await _stored(eid) == {"reader": MAHINDRA_KEPT}
     finally:
@@ -139,24 +169,27 @@ async def test_a_generated_commentary_brief_is_never_returned(monkeypatch):
 
 
 @ASYNC
-async def test_the_repair_dry_run_writes_nothing_and_apply_cuts_and_journals(tmp_path, capsys):
+async def test_the_repair_dry_run_writes_nothing_and_apply_cuts_and_journals(tmp_path):
     if not await _db_reachable():
         pytest.skip("no database")
     from tools.repair_tone_briefs import run
 
     eid = await _event()
-    journal = tmp_path / "j.jsonl"
+    journal, review = tmp_path / "j.jsonl", tmp_path / "cuts.tsv"
+    old = {"lens_briefs": {"reader": MAHINDRA, "cyber": TONE_ONLY},
+           "lens_points": {"reader": ["Coverage is uniformly positive", "Q3 margins"], "cyber": ["Watch the deal"]}}
     try:
         async with session_scope() as s:
-            await s.execute(text("UPDATE events SET projection = jsonb_build_object('lens_briefs', "
-                                 "jsonb_build_object('reader', CAST(:r AS text), 'cyber', CAST(:c AS text))) "
-                                 "WHERE id = :i"), {"i": str(eid), "r": MAHINDRA, "c": TONE_ONLY})
-        await run(write=False, journal=journal)
-        assert await _stored(eid) == {"reader": MAHINDRA, "cyber": TONE_ONLY}
+            await s.execute(text("UPDATE events SET projection = CAST(:p AS jsonb) WHERE id = :i"),
+                            {"i": str(eid), "p": json.dumps(old)})
+        await run(write=False, journal=journal, review=review)
+        assert await _stored(eid) == old["lens_briefs"]
         assert not journal.exists()
-        await run(write=True, journal=journal)
+        assert f"{eid}\tcyber\t{TONE_ONLY}" in review.read_text()
+        await run(write=True, journal=journal, review=review)
         assert await _stored(eid) == {"reader": MAHINDRA_KEPT}
+        assert await _stored_points(eid) == {"reader": ["Q3 margins"]}
         logged = [json.loads(line) for line in journal.read_text().splitlines()]
-        assert {"id": str(eid), "lens_briefs": {"reader": MAHINDRA, "cyber": TONE_ONLY}} in logged
+        assert {"id": str(eid), **old} in logged
     finally:
         await _drop(eid)
