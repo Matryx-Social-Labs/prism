@@ -257,6 +257,32 @@ The default story is a verified one of middling size. `stress=1` puts the larges
 `state=empty` is a real query that found nothing. `stress=1` puts the worst-case rows in place of the
 reports found.
 
+### Fixed on these three screens, so the content is the same in each direction
+
+- **Nothing is held back behind a control except older developments.** A record draws every report as a
+  row and every quote, in the data's order. A report's headline links to the report itself.
+- **A record's photograph is drawn whenever the record has one**, after the headline and whose headline it
+  is; `photo=1` belongs to Today alone. If it does not load, the layout is the one without it.
+- **A professional reading** is its name, its text and its points, as the data has them. Its machine
+  fields (`facts`) have no reader's words yet and are not drawn. With `reading=1` the whole page is
+  `DATA.recordReading`; with `lang=kn`, `DATA.recordKn`; `reading=1` wins when both are given.
+- **A story's timeline** is drawn from the timeline the data holds: the three newest entries first; then
+  what remains of the three most recent days in it, each day under its date (`P.day`), newest first; then
+  `Older developments`, a button that does nothing here. An entry is its time, its headline (`P.headline`),
+  whose headline it is, and `One source so far` when one outlet reported it. An entry links to a record.
+- **A story's header** follows spec 06 to the letter, the quiet and not-counted cases included. Under
+  `stress=1` the story's languages are not counted: that figure is `—` with `Not counted yet`.
+- **Search**: the field holds the query that was run. The chips are `All` · `Stories` · `Reports`, and
+  choosing one shows that group alone. A group's heading carries its count as a figure. A story found is its
+  name, its `{d} developments` and the time of its latest — or `Nothing new in {d} days.` when it has gone
+  quiet by spec 06's rule (seven days or more before the pull; two of the five found). The people group is
+  left off (no data). `state=empty` is the field holding the query that found nothing and the one sentence:
+  no chips, no groups. `state=loading` and `state=error` keep the field and draw the direction's own
+  loading and error forms.
+- **Ways back**: a record's is `Back to Today`, a story's `Back to Stories`. Where a page that would be
+  linked to is not one of the four, the link goes nowhere (`#`).
+- **`state` is for Today and Search only.** A record and a story have no loading or error drawing here.
+
 ### The component sheet — `components.html`
 
 One page, both themes by parameter, every item in Latin, Devanagari, Kannada and Urdu where it holds text:
