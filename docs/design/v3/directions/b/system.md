@@ -124,7 +124,7 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 | Medium · both | A rail on the starting side, 88 px wide: the five, an icon over its name, cells 64 high or more. The wordmark heads the column. On a `record` page the named way back is an underlined link with the back arrow, on the ground above the page | the rail; no bar across |
 | Expanded and up · both | Top bar: the wordmark · `Today` · `Stories` · the search field · `Following` · `You`, each an icon beside its name. A `record` page adds the same way back above the page, and the destination the reader came through stays marked | 64 px (7.1% of 900) |
 
-- Bars and the rail are opaque `--ground`; one is pinned at a time; under 480 px high nothing is pinned; scroll padding keeps
+- Bars and the rail are opaque `--ground`; the bottom bar casts a 16 px scrim of the ground's own colour upward, so a sheet passing beneath it fades into the field instead of ending at a cut; one is pinned at a time; under 480 px high nothing is pinned; scroll padding keeps
   focus clear. At 320 px wide or 200% text a name of two words wraps and its bar grows. A name that is one word wider than
   its cell (the draft Kannada for `Following`) is never broken or shrunk: the five leave the bar and sit at the top of the
   page under the wordmark, a wrapped list, an icon beside each name, each 44 high and 8 apart, and nothing is pinned.

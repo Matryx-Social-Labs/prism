@@ -15,7 +15,17 @@
   }
   var uid = 0;
   function id(p) { uid += 1; return p + uid; }
-  UI.esc = esc; UI.la = la; UI.figs = figs; UI.icon = icon;
+  // A link or a photograph's src from the data is http(s), or it is '#'
+  function url(u) { return /^https?:/i.test(u || '') ? esc(u) : '#'; }
+  // Parts of one line joined by ` · `: the dot stays with the part before it, and the last part keeps to the
+  // one before it (and to its last word) unless the two cannot fit on a line
+  function dots(parts) { // each part isolated, so a Latin name inside Urdu keeps the parts in reading order
+    parts = parts.map(function (p) { return '<bdi>' + p + '</bdi>'; });
+    var n = parts.length, tail = n > 1 ? parts[n - 2] + '&nbsp;·&nbsp;<span class="nw">' + parts[n - 1] + '</span>' : parts[0];
+    return parts.slice(0, -2).map(function (p) { return p + '&nbsp;· '; }).join('') +
+      (n > 1 ? '<span class="keep">' + tail + '</span>' : tail);
+  }
+  function dotted(html) { return dots(html.split(' · ')); } // a sentence from P.t that carries its own ` · `
 
   // ---- Small pieces ----
   UI.wordmark = function () { return '<p class="wordmark"' + la('en') + '>' + esc(P.brand.address) + '</p>'; };
@@ -30,8 +40,7 @@
   UI.test = function (it, h) { return it.test || (h && h.test) ? UI.state(t('testContent')) : ''; };
   UI.whose = function (h) { return '<p class="facts">' + esc(h.line) + '</p>'; };
   UI.countFacts = function (it, at) {
-    return '<p class="facts">' + figs(P.countLine(it).sentence) +
-      (at ? ' <span class="nw">·&nbsp;' + esc(P.time(at)) + '</span>' : '') + '</p>';
+    return '<p class="facts">' + dots([figs(P.countLine(it).sentence)].concat(at ? [esc(P.time(at))] : [])) + '</p>';
   };
   // A headline that opens: the arrow rides on the last word's line
   UI.headLink = function (h, tag, cls, href) {
@@ -40,16 +49,16 @@
       esc(h.text.slice(0, cut)) + '<span class="nw">' + esc(h.text.slice(cut)) + icon('back', 'i--text arrow') + '</span></a></' + tag + '>';
   };
   UI.photo = function (ph) {
-    return '<figure class="photo"><img src="' + esc(ph.url) + '" alt="" width="1200" height="800" onerror="this.parentNode.remove()">' +
+    return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" width="1200" height="800" onerror="this.parentNode.remove()">' +
       '<figcaption class="facts">' + esc(t('photoCredit', { outlet: ph.creditOutlet })) + '</figcaption></figure>';
   };
 
   // speaker · role · language (when not the interface's) · outlet · time; the language name in its own language
   UI.quoteLine = function (q) {
     var other = q.lang !== P.params.lang ? P.langName(q.lang) : null;
-    return '<p class="facts">' + P.quoteLine(q).map(function (p) {
+    return '<p class="facts">' + dots(P.quoteLine(q).map(function (p) {
       return p === other ? '<span' + la(q.lang) + '>' + esc(p) + '</span>' : esc(p);
-    }).join(' · ') + '</p>';
+    })) + '</p>';
   };
   UI.quote = function (q, label) { // direct speech; label: an optional label above it (Translated)
     return '<figure class="quote">' + (label ? '<p class="label">' + esc(label) + '</p>' : '') +
@@ -60,15 +69,15 @@
       esc(q.text) + '</p>' + UI.quoteLine(q) + '</div>';
   };
   UI.partOf = function (s) {
-    return '<div class="part"><p class="facts">' + esc(t('partOf')) + ' <a href="#"' + la('en') + '>' + esc(s.label) + '</a> ' +
-      '<span class="nw">·&nbsp;' + figs(t('developments', { d: s.developments })) + '</span></p>' + UI.button(t('follow')) + '</div>';
+    return '<div class="part"><p class="facts">' + dots([esc(t('partOf')) + ' <a href="#"' + la('en') + '>' + esc(s.label) + '</a>',
+      figs(t('developments', { d: s.developments }))]) + '</p>' + UI.button(t('follow')) + '</div>';
   };
 
   // ---- Edition item and row ----
   UI.item = function (it, pos, o) { // o: {photo, read}
     o = o || {};
     var h = P.headline(it);
-    return '<li class="item"><p class="pos"><b class="fig">' + P.count(pos) + '</b>' + (o.read ? UI.readMark() : '') + '</p>' +
+    return '<li class="item' + (pos === 1 ? ' item--lead' : '') + '"><p class="pos"><span>' + P.count(pos) + '</span>' + (o.read ? UI.readMark() : '') + '</p>' +
       UI.headLink(h, 'h3', pos === 1 ? 'item-h item-h--lead' : 'item-h') + UI.test(it, h) + UI.whose(h) +
       UI.countFacts(it, it.latestPublishedAt) + (o.photo && it.photo ? UI.photo(it.photo) : '') +
       (it.quote ? UI.quote(it.quote) : '') + (it.story ? UI.partOf(it.story) : '') + '</li>';
@@ -91,12 +100,10 @@
     return '<button type="button" class="chip" data-subject="' + esc(code) + '" aria-pressed="' + (code === sel) + '">' +
       icon('check', 'i--text') + esc(code === 'all' ? t('all') : P.subject(code)) + '</button>';
   }
-  UI.chips = function (codes, sel, o) { // o: {more: id of the panel Filter opens, wrap}
-    o = o || {};
-    return '<div class="chips' + (o.wrap ? ' chips--wrap' : '') + '" role="group" aria-label="' + esc(t('filter')) + '">' +
-      ['all'].concat(codes).map(function (c) { return chip(c, sel || 'all'); }).join('') +
-      (o.more ? '<button type="button" class="chip chip-more" data-open="' + o.more + '" hidden>' + icon('filter', 'i--text') + esc(t('filter')) + '</button>' : '') +
-      '</div>';
+  UI.chips = function (codes, sel) { // Filter, 44 px, appears when the row holds more than its line, and wraps it
+    return '<div class="chips"><div class="chip-list" role="group" aria-label="' + esc(t('filter')) + '">' +
+      ['all'].concat(codes).map(function (c) { return chip(c, sel || 'all'); }).join('') + '</div>' +
+      '<button type="button" class="chip chip-more" aria-expanded="false" hidden>' + icon('filter', 'i--text') + esc(t('filter')) + '</button></div>';
   };
 
   // ---- Navigation (spec 05, system.md §8) ----
@@ -121,7 +128,7 @@
     o = o || {};
     var hid = id('ph');
     return '<dialog class="panel' + (o.static ? ' panel--static' : '') + '"' + (pid ? ' id="' + pid + '"' : '') + ' aria-labelledby="' + hid + '"' +
-      (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="item-h" id="' + hid + '">' + esc(title) + '</h2>' +
+      (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="page-h" id="' + hid + '">' + esc(title) + '</h2>' +
       UI.button(t('close'), { icon: 'close', attrs: ' data-close' }) + '</div><div class="panel-body">' + body + '</div></dialog>';
   };
   UI.menuPanel = function (o, st) { return UI.panel(st ? null : 'menu', t('menu'), UI.dests(o), { static: st }); };
@@ -146,7 +153,8 @@
 
   // ---- Loading, empty, error ----
   UI.loading = function (n) {
-    var one = '<span><i class="ph" style="width:8%"></i><i class="ph" style="width:92%;height:1.4em"></i><i class="ph" style="width:64%"></i><i class="ph" style="width:80%"></i></span>';
+    var one = '<span><i class="ph" style="width:2em;height:2em"></i><i class="ph" style="width:92%;height:2em"></i><i class="ph" style="width:70%;height:2em"></i>' +
+      '<i class="ph" style="width:48%"></i><i class="ph" style="width:80%"></i></span>';
     return '<div class="loading" role="status" aria-busy="true"><span class="vh">' + esc(t('loading')) + '</span>' + new Array(n + 1).join(one) + '</div>';
   };
   UI.empty = function (key, vars) { return '<p class="body msg">' + esc(t(key, vars)) + '</p>'; };
@@ -165,12 +173,12 @@
     var n = D.edition.length;
     return '<div class="edhead"><h1 class="page-h">' + esc(t('editionHead', { date: P.day(D.pulledAt) })) + '</h1>' +
       (state === 'loading' ? '<i class="ph" style="width:40%" aria-hidden="true"></i>' : state ? '' :
-        '<p class="facts">' + figs(t('editionLine', { n: n, time: P.time(D.pulledAt) })) + '</p>') + '</div>';
+        '<p class="facts">' + dotted(figs(t('editionLine', { n: n, time: P.time(D.pulledAt) }))) + '</p>') + '</div>';
   }
   function endBlock(D) {
     var n = D.edition.length;
-    return '<section class="end" aria-labelledby="end-h"><h2 class="item-h" id="end-h">' + esc(t('upToDate')) + '</h2>' +
-      '<p class="facts">' + figs(t('endCount', { n: n, time: P.time(D.pulledAt) })) + '</p>' +
+    return '<section class="end" aria-labelledby="end-h"><h2 class="page-h" id="end-h">' + esc(t('upToDate')) + '</h2>' +
+      '<p class="facts">' + dotted(figs(t('endCount', { n: n, time: P.time(D.pulledAt) }))) + '</p>' +
       '<p class="body">' + esc(t('followPrompt')) + '</p><div class="btn-row">' + UI.button(t('tellMe'), { main: true }) +
       UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + '</div></section>';
   }
@@ -180,8 +188,7 @@
   }
   function chart(D) {
     return '<section class="sec" aria-labelledby="all-h"><h2 class="label" id="all-h">' + esc(t('everythingToday')) + '</h2>' +
-      UI.chips(UI.subjects(D.chart), 'all', { more: 'filter' }) + '<ul class="rows">' + D.chart.map(function (r) { return UI.row(r); }).join('') +
-      '</ul>' + UI.panel('filter', t('filter'), UI.chips(UI.subjects(D.chart), 'all')) + '</section>';
+      UI.chips(UI.subjects(D.chart), 'all') + '<ul class="rows">' + D.chart.map(function (r) { return UI.row(r); }).join('') + '</ul></section>';
   }
   UI.today = function (root) {
     var D = P.data(), s = P.params.state;
@@ -192,12 +199,9 @@
   };
 
   // ---- Behaviour: panels, chips, share, the five's fit ----
-  function select(root, code) {
-    root.querySelectorAll('.chip[data-subject]').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.subject === code); });
-    root.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
-    root.querySelectorAll('.chip-more').forEach(function (m) { // Filter carries the choice when the chosen chip is behind it
-      m.setAttribute('aria-pressed', !!m.parentNode.querySelector('.chip[hidden][aria-pressed="true"]'));
-    });
+  function select(scope, code) { // scope: the chip's own specimen on the sheet, the section on Today
+    scope.querySelectorAll('.chip[data-subject]').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.subject === code); });
+    scope.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
   }
   function toast(root, text) {
     var el = root.querySelector('.toast');
@@ -207,18 +211,15 @@
     el.timer = setTimeout(function () { el.classList.remove('is-on'); }, 3000);
   }
   function onClick(root, e) {
-    var el = e.target.closest('[data-open],[data-close],[data-subject].chip,[data-share]');
+    var el = e.target.closest('[data-open],[data-close],[data-subject].chip,.chip-more,[data-share]');
     if (!el) return;
     if (el.hasAttribute('data-open')) { var p = document.getElementById(el.dataset.open); if (p) p.showModal(); }
+    else if (el.classList.contains('chip-more')) el.setAttribute('aria-expanded', el.parentNode.toggleAttribute('data-wrap'));
     else if (el.hasAttribute('data-close')) el.closest('dialog').close();
     else if (el.hasAttribute('data-share')) {
       // ponytail: says `Link copied` only when the copy worked; no system share sheet on a static page
       if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { toast(root, t('linkCopied')); }, function () {});
-    } else {
-      select(root, el.dataset.subject);
-      var d = el.closest('dialog');
-      if (d) d.close();
-    }
+    } else select(el.closest('.cell, section'), el.dataset.subject);
   }
   // A name wider than its target leaves the bar: the five become a wrapped list in the flow (README ruling 5)
   UI.fitNav = function (shell) {
@@ -226,15 +227,11 @@
     var over = [].some.call(shell.querySelectorAll(':scope > .nav .dest-name'), function (n) { return n.scrollWidth > n.clientWidth + 1; });
     shell.classList.toggle('is-list', over || (!shell.closest('.frame') && innerHeight < 480));
   };
-  // Chips stay on one line; what does not fit goes behind Filter
-  UI.fitChips = function (row) {
-    var chips = row.querySelectorAll('.chip[data-subject]'), more = row.querySelector('.chip-more');
-    chips.forEach(function (c) { c.hidden = false; });
-    if (!more) return;
+  UI.fitChips = function (row) { // Filter shows while chips sit on the hidden second line
+    if (row.hasAttribute('data-wrap')) return;
+    var more = row.lastChild, list = row.firstChild;
     more.hidden = true;
-    if (getComputedStyle(row).flexWrap === 'wrap' || row.scrollWidth <= row.clientWidth) return;
-    more.hidden = false;
-    for (var i = chips.length - 1; i > 0 && row.scrollWidth > row.clientWidth; i--) chips[i].hidden = true;
+    more.hidden = list.scrollHeight <= list.clientHeight + 1;
   };
   UI.fit = function (root) {
     root.querySelectorAll('.frame').forEach(function (f) { // the sheet's frames shrink to the width they have
@@ -243,6 +240,7 @@
     });
     root.querySelectorAll('.shell').forEach(UI.fitNav);
     root.querySelectorAll('.chips').forEach(UI.fitChips);
+    scaleCaptions(root);
   };
   UI.wire = function (root) {
     root.addEventListener('click', function (e) { onClick(root, e); });
@@ -309,67 +307,77 @@
     });
   }
   var SAMPLE = [['en', 'latin'], ['hi', 'deva'], ['kn', 'knda'], ['ur', 'arab']];
-  function typeScale() {
-    var roles = [['Headline · 28/700 (34 from expanded; Urdu 34)', 'head'], ['First item · 24/700 (Urdu 28)', 'item-h item-h--lead'],
-      ['Item headline · 20/700 (Urdu 24)', 'item-h'], ['Row headline, button · 16/700 (Urdu 18)', 'row-h'], ['Body · 16/400 (18 from expanded; Urdu 18)', 'body'],
-      ['Facts line · 14/400 (Urdu 16)', 'facts'], ['Label · 14/700 (Urdu 16)', 'label']];
-    return '<div class="scale">' + roles.map(function (r) {
+  // [role, class, the class of what it sits in]. The figures under each sample are read from the drawn page.
+  var ROLES = [['Headline: a record\'s, a story\'s name', 'head'], ['An edition\'s first item', 'item-h item-h--lead'],
+    ['An edition item', 'item-h'], ['Position, first item', 'pos', 'item--lead'], ['Position, other items', 'pos'],
+    ['A page\'s own heading', 'page-h'], ['Row headline, button', 'row-h'], ['Body', 'body'], ['Facts line', 'facts'], ['Label', 'label']];
+  function typeScale(D) {
+    return '<div class="scale">' + ROLES.map(function (r) {
       return '<div>' + note(r[0], true) + SAMPLE.map(function (s) {
-        return '<p class="' + r[1] + '" lang="' + s[0] + '" dir="' + P.dirOf(s[0]) + '">' + esc(P.samples[s[1]]) + '</p>';
+        var text = r[1] === 'pos' ? P.count(1) : P.samples[s[1]];
+        return '<div class="' + (r[2] || '') + '" lang="' + s[0] + '" dir="' + P.dirOf(s[0]) + '"><p class="' + r[1] + '" data-scale>' + esc(text) +
+          '</p><p class="note" lang="en" dir="ltr"></p></div>';
       }).join('') + '</div>';
-    }).join('') + '<div>' + note('Figure in the story header · 24/700, tabular', true) +
-      '<p class="figure"><b class="big">' + esc(P.count(DATA.storyBig.developments)) + '</b></p></div></div>';
+    }).join('') + '<div>' + note('Figure in the story header, tabular', true) +
+      '<div><p class="figure"><b class="big" data-scale>' + esc(P.count(D.storyBig.developments)) + '</b></p><p class="note"' + la('en') + '></p></div></div></div>';
+  }
+  function scaleCaptions(root) { // size / weight / line height, as drawn at this width
+    root.querySelectorAll('[data-scale]').forEach(function (el) {
+      var cs = getComputedStyle(el), fs = parseFloat(cs.fontSize);
+      el.closest('div').querySelector('.note').textContent = fs + ' / ' + cs.fontWeight + ' / ' + (parseFloat(cs.lineHeight) / fs).toFixed(2);
+    });
   }
   function lines() {
-    return '<div class="strip">' +
-      '<div class="cell">' + note('Solid 3 px, ink · counted · this is the current one', true) + '<p class="tabs"><span class="tab">' + esc(t('navToday')) + '</span></p></div>' +
-      '<div class="cell">' + note('Underline 1 px · not counted · this text can be tapped', true) + '<p><a href="#">' + esc(t('seeOriginal')) + '</a></p></div>' +
-      '<div class="cell">' + note('A control\'s outline 1 px, edge · not counted · this is a control', true) + '<p>' + UI.button(t('share'), { icon: 'share' }) + '</p></div>' +
-      '<div class="cell">' + note('Focus ring 2 px, ink, 2 px clear · not counted · the keyboard is here', true) + '<p>' + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p></div></div>';
+    return labelled('Solid 3 px, ink · counted · this is the current one', '<p class="tabs"><span class="tab">' + esc(t('navToday')) + '</span></p>') +
+      labelled('Underline 1 px · not counted · this text can be tapped', '<p><a href="#">' + esc(t('seeOriginal')) + '</a></p>') +
+      labelled('A control\'s outline 1 px, edge · not counted · this is a control', '<p>' + UI.button(t('share'), { icon: 'share' }) + '</p>') +
+      labelled('Focus ring 2 px, ink, 2 px clear · not counted · the keyboard is here', '<p>' + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>');
   }
   function buttons() {
+    var why = id('why');
     return labelled('Primary', '<p>' + UI.button(t('follow'), { main: true }) + '</p>') +
       labelled('Secondary', '<p>' + UI.button(t('share'), { icon: 'share' }) + '</p>') +
       labelled('Pressed', '<p class="btn-row">' + UI.button(t('follow'), { main: true, cls: 'is-pressed' }) + UI.button(t('share'), { icon: 'share', cls: 'is-pressed' }) + '</p>') +
       labelled('Focus', '<p class="btn-row">' + UI.button(t('follow'), { main: true, cls: 'is-focus' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>') +
       labelled('Busy', '<p>' + UI.button(t('followBusy'), { busy: true }) + '</p>') +
-      // contract gap: the reason in words beside an unavailable control has no string in lib.js
-      labelled('Unavailable', '<p>' + UI.button(t('follow'), { disabled: true }) + '<!-- the reason in words: no P key --></p>');
+      labelled('Unavailable, with its reason', '<p class="btn-row">' + UI.button(t('shareEdition'), { icon: 'share', disabled: true, attrs: ' aria-describedby="' + why + '"' }) +
+        '<span class="facts" id="' + why + '">' + esc(t('notReady')) + '</span></p>');
   }
-  function chipRow() { var s = UI.subjects(DATA.chart); return UI.chips(s, s[0], { more: 'sheet-filter' }); }
-  function urduRow() {
-    var r = DATA.stress.urduRecord, h = r.outletHeadlines.filter(function (x) { return x.lang === 'ur'; })[0];
+  function chipRow() { var s = UI.subjects(P.data().chart); return UI.chips(s, s[0]); }
+  function urduRow(D) {
+    var r = D.stress.urduRecord, h = r.outletHeadlines.filter(function (x) { return x.lang === 'ur'; })[0];
     return Object.assign({}, r, { lead: h.outlet, outletHeadlines: [h] });
   }
   function find(pool, state) { return pool.filter(function (it) { return P.headline(it).state === state; })[0]; }
+  function list(rows) { return '<ul class="rows">' + rows.join('') + '</ul>'; }
   function rows() {
-    var one = DATA.stress.oneOutletRecord, pool = DATA.edition.concat(DATA.chart).filter(function (r) { return r.id !== one.id; });
+    var D = P.data(), one = D.stress.oneOutletRecord, pool = D.edition.concat(D.chart).filter(function (r) { return r.id !== one.id; });
     var printed = find(pool, 'asPrinted');
-    return labelled('Default', '<ul class="rows">' + UI.row(DATA.chart[5]) + '</ul>') +
-      labelled('Read', '<ul class="rows">' + UI.row(DATA.chart[6], { read: true }) + '</ul>') +
-      labelled('One source', '<ul class="rows">' + UI.row(one) + '</ul>') +
-      labelled('Another language, as printed', printed ? '<ul class="rows">' + UI.row(printed) + '</ul>' : '<!-- no item in this state for this interface language -->') +
-      labelled('An Urdu row among Latin rows', '<ul class="rows">' + UI.row(DATA.chart[7]) + UI.row(urduRow()) + UI.row(DATA.chart[8]) + '</ul>');
+    return labelled('Default', list([UI.row(D.chart[5])])) + labelled('Read', list([UI.row(D.chart[6], { read: true })])) +
+      labelled('One source', list([UI.row(one)])) +
+      labelled('Another language, as printed', printed ? list([UI.row(printed)]) : '<!-- no item in this state for this interface language -->') +
+      labelled('An Urdu row among Latin rows', list([UI.row(D.chart[7]), UI.row(urduRow(D)), UI.row(D.chart[8])]));
   }
-  function split(s) {
-    return Object.keys(s).map(function (k) { return t('kind_' + k) + ' ' + P.count(s[k]); }).join(' · ');
-  }
-  function notCounted(labelKey) {
+  function notCounted(labelKey) { // the figure's place holds the dash, the label is kept and is not a link
     return '<p class="figure"><b class="big nc">' + esc(P.dash) + '</b><span class="facts">' + esc(t(labelKey, { n: 2 })) + '</span></p>' +
       '<p class="facts">' + esc(t('notCounted')) + '</p>';
   }
+  function split(s) {
+    return s ? '<p class="facts">' + dots(Object.keys(s).map(function (k) { return figs(t('kind_' + k) + ' ' + P.count(s[k])); })) + '</p>'
+      : '<p class="facts">' + esc(t('notCounted')) + '</p>';
+  }
   function howWidely() {
-    var R = DATA.record;
+    var D = P.data(), R = D.record, one = D.stress.oneOutletRecord;
     return labelled('The count sentence', UI.countFacts(R, R.latestPublishedAt)) +
-      labelled('Out of how many, and the split', '<p class="label">' + esc(t('whoReported')) + '</p><p class="facts">' + figs(t('outletsOfN', { k: R.outlets, N: DATA.monitoredOutlets })) +
-        '</p><p class="facts">' + figs(split(R.split)) + '</p>') +
-      labelled('One outlet', UI.countFacts(DATA.stress.oneOutletRecord, DATA.stress.oneOutletRecord.latestPublishedAt) + UI.state(t('oneSource'))) +
+      labelled('Out of how many, and the split', '<p class="label">' + esc(t('whoReported')) + '</p><p class="facts">' + figs(t('outletsOfN', { k: R.outlets, N: D.monitoredOutlets })) +
+        '</p>' + split(R.split)) +
+      labelled('One outlet', UI.countFacts(one, one.latestPublishedAt) + UI.state(t('oneSource'))) +
       labelled('A figure not counted yet', notCounted('figLanguages'));
   }
   function whoseStates() {
-    var pool = DATA.edition.concat(DATA.chart), R = DATA.record, printed = find(pool, 'asPrinted'), out = '';
-    out += labelled('The product\'s own (T-018 not live)', '<p class="row-h"' + la('en') + '>' + esc(R.prismTitle) + '</p><p class="facts">' +
-      esc(t('headPrism', { k: R.reports.length })) + '</p>' + stateShown());
+    var D = P.data(), pool = D.edition.concat(D.chart), R = D.record, printed = find(pool, 'asPrinted'), out = '';
+    out += labelled('The product\'s own (T-018 not live)', R.prismTitle ? '<p class="row-h"' + la('en') + '>' + esc(R.prismTitle) + '</p><p class="facts">' +
+      esc(t('headPrism', { k: R.reports.length })) + '</p>' + stateShown() : '<!-- the record has no headline of its own -->');
     [['An outlet\'s own', 'outlet'], ['An outlet\'s, in the reader\'s language', 'outletOther']].forEach(function (s) {
       var it = find(pool, s[1]), h = it && P.headline(it);
       out += labelled(s[0], h ? '<p class="row-h"' + la(h.lang) + '>' + esc(h.text) + '</p>' + UI.whose(h) : '<!-- no item in this state for this interface language -->');
@@ -377,40 +385,46 @@
     if (printed) {
       var h = P.headline(printed), lang = new Intl.DisplayNames([P.params.lang], { type: 'language' }).of(h.lang);
       // No translated headline exists: the line is drawn without one
-      out += labelled('Translated', '<p class="facts">' + esc(t('headTranslated', { language: lang, outlet: h.outlet })) + ' · <button type="button" class="linkish">' +
-        esc(t('seeOriginal')) + '</button></p>' + stateShown());
+      out += labelled('Translated', '<p class="facts">' + dots(esc(t('headTranslated', { language: lang, outlet: h.outlet })).split(' · ')
+        .concat('<button type="button" class="linkish">' + esc(t('seeOriginal')) + '</button>')) + '</p>' + stateShown());
       out += labelled('Another language, as printed', '<p class="row-h"' + la(h.lang) + '>' + esc(h.text) + '</p>' + UI.whose(h));
     }
     return out;
   }
   function quotes() {
-    var Q = DATA.record.quotes, direct = Q.filter(function (q) { return q.speech === 'direct' && q.lang === 'en'; })[0];
+    var Q = P.data().record.quotes, direct = Q.filter(function (q) { return q.speech === 'direct' && q.lang === 'en'; })[0];
     var rep = Q.filter(function (q) { return q.speech === 'reported'; })[0], five = Q.filter(function (q) { return q.lang === 'te'; })[0];
     return labelled('Direct', UI.quote(direct)) + labelled('Reported', UI.reported(rep)) +
       labelled('Translated', UI.quote(direct, t('translated')) + stateShown()) + labelled('A line of five parts', UI.quote(five));
   }
+  // Gone quiet, on the story in the search whose latest development is oldest: a real story, really quiet (spec 06: 7 days)
+  function quietStory(D) {
+    var q = D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
+    return { story: q, d: Math.round((Date.parse(D.pulledAt) - Date.parse(q.latest_published_at)) / 864e5) };
+  }
   function statuses() {
-    var S = DATA.story;
+    var Q = quietStory(P.data()), name = '<p class="row-h"' + la('en') + '>' + esc(Q.story.label) + '</p>';
     return labelled('One source', UI.state(t('oneSource'))) +
       labelled('Provisional', UI.state(t('provisional')) + '<p class="body">' + esc(t('provisionalSentence')) + '</p>' + stateShown()) +
-      labelled('Last development', '<p class="state">' + esc(t('lastDevelopment')) + ' · ' + esc(P.day(S.latest.at)) + '</p>' + stateShown()) +
-      // No story was quiet that day: d is spec 06's own threshold, 7 days
-      labelled('Gone quiet (d = 7, spec 06\'s threshold)', UI.state(t('quiet', { d: 7 })) + stateShown());
+      labelled('Last development', name + '<p class="state">' + dots([esc(t('lastDevelopment')), esc(P.day(Q.story.latest_published_at))]) + '</p>') +
+      labelled('Gone quiet', name + UI.state(t('quiet', { d: Q.d })) +
+        note('d = ' + Q.d + ': the days from this story\'s latest development to the pull'));
   }
-  function figures() {
-    var S = DATA.story, f = [[S.daysRunning, 'figDays'], [S.developments, 'figDevelopments'], [S.outlets, 'figOutlets'], [S.languages.length, 'figLanguages']];
+  function figures() { // a figure the data does not have is drawn not counted
+    var S = P.data().story, f = [[S.daysRunning, 'figDays'], [S.developments, 'figDevelopments'], [S.outlets, 'figOutlets'], [S.languages && S.languages.length, 'figLanguages']];
     return '<p class="label">' + esc(t('whereItStands')) + '</p><div class="figs">' + f.map(function (x) {
-      return '<a class="figure" href="#"><b class="big">' + esc(P.count(x[0])) + '</b><span class="u">' + esc(t(x[1], { n: x[0] })) + '</span></a>';
+      return Number.isInteger(x[0]) ? '<a class="figure" href="#"><b class="big">' + esc(P.count(x[0])) + '</b><span class="u">' + esc(t(x[1], { n: x[0] })) + '</span></a>'
+        : '<div>' + notCounted(x[1]) + '</div>';
     }).join('') + '</div>';
   }
   function reading() {
-    var r = DATA.recordReading.readings[0];
-    return '<div class="strip"><div class="cell">' + note('Present, one reading: its name as a label, the reading beneath', true) +
-      '<p class="label"' + la('en') + '>' + esc(r.name) + '</p><p class="body"' + la('en') + '>' + esc(r.text) + '</p></div>' +
-      '<div class="cell">' + note('Absent: nothing is drawn, no heading, no gap', true) + '</div></div>';
+    var r = P.data().recordReading.readings[0];
+    return labelled('Present, one reading: its name as a label, the reading beneath', '<p class="label"' + la('en') + '>' + esc(r.name) + '</p><p class="body"' + la('en') + '>' + esc(r.text) + '</p>') +
+      labelled('Absent: nothing is drawn, no heading, no gap', '');
   }
   function whoPanel() {
-    var body = DATA.story.outletsByLanguage.map(function (g) {
+    var groups = P.data().story.outletsByLanguage;
+    var body = !groups ? '<p class="figure"><b class="big nc">' + esc(P.dash) + '</b></p><p class="facts">' + esc(t('notCounted')) + '</p>' : groups.map(function (g) {
       return '<div class="group"><h3 class="label"' + la(g.lang) + '>' + esc(P.langName(g.lang)) + '</h3><ul>' + g.outlets.map(function (o) {
         return '<li><span class="body"' + la('en') + '>' + esc(o.name) + '</span><span class="facts">' + figs(P.count(o.reports) + ' ' + t('figReports', { n: o.reports })) + '</span></li>';
       }).join('') + '</ul></div>';
@@ -418,7 +432,7 @@
     return UI.panel(null, t('whoReported'), body, { static: true });
   }
   function inputs() {
-    var q = DATA.search.query, f = function (val, cls) {
+    var q = P.data().search.query, f = function (val, cls) {
       var fid = id('q');
       return '<label class="label" for="' + fid + '">' + esc(t('navSearch')) + '</label><div class="field' + (cls || '') + '">' + icon('search') +
         '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '"' + la('en') + '>' +
@@ -431,8 +445,8 @@
     return '<div class="frame" data-per="' + per + '" style="--w:' + w + 'px;--h:440px"><div class="app">' + inner + '</div></div>';
   }
   function navShell(o) {
-    var R = DATA.record, body = o.kind === 'record' ? UI.headLink(P.headline(R), 'h1', 'head')
-      : '<h1 class="page-h">' + esc(t('editionHead', { date: P.day(DATA.pulledAt) })) + '</h1>';
+    var D = P.data(), body = o.kind === 'record' ? UI.headLink(P.headline(D.record), 'h1', 'head')
+      : '<h1 class="page-h">' + esc(t('editionHead', { date: P.day(D.pulledAt) })) + '</h1>';
     return '<div class="shell shell--' + o.kind + '"><header class="mast">' + UI.wordmark() + '</header>' + (o.kind === 'record' ? UI.topbar(o) : '') +
       UI.nav(o) + '<main class="col">' + (o.back ? UI.back(o.back, 'back-col') : '') + body + '</main>' +
       (o.menu ? '<div class="menu-scrim"></div>' + UI.menuPanel(o, true) : '') + '</div>';
@@ -448,7 +462,7 @@
     return labelled('Loading', UI.loading(2)) + labelled('Empty', UI.empty('noEdition')) + labelled('Error', UI.error('editionError'));
   }
   function rings() {
-    var it = DATA.chart[5], h = P.headline(it);
+    var h = P.headline(P.data().chart[5]);
     return labelled('Link', '<p><a href="#" class="is-focus">' + esc(t('seeOriginal')) + '</a></p>') +
       labelled('A headline that opens', '<p class="row-h"' + la(h.lang) + '><a href="#" class="open is-focus">' + esc(h.text) + '</a></p>') +
       labelled('Main action and outlined control', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true, cls: 'is-focus' }) + UI.button(t('menu'), { icon: 'menu', cls: 'is-focus' }) + '</p>') +
@@ -457,20 +471,20 @@
   }
 
   UI.components = function (root) {
-    var body = [
+    var D = P.data(), body = [
       spec('The wordmark', 'system.md §8: the address, Noto Sans 700, 16 at compact and 18 above', UI.wordmark() + '<p class="wordmark" style="font-size:var(--text-4)"' + la('en') + '>' + esc(P.brand.address) + '</p>'),
       spec('The palette, with its contrast figures', 'system.md §2', palette()),
-      spec('The type scale', 'system.md §4; samples from P.samples', typeScale()),
-      spec('The kinds of line', 'system.md §5 and README ruling 2', lines()),
+      spec('The type scale', 'system.md §4; samples from P.samples; the figures under each are read from the page as drawn at this width', typeScale(D)),
+      spec('The kinds of line', 'system.md §5 and README ruling 2', inLangs(lines)),
       spec('Button', 'Matter · iOS, Booking.com · iOS, Fabric · iOS; secondary 14.2, G4', inLangs(buttons)),
-      spec('Chip row: one line, one selected', '10.4, 10.1, A2, F5, 4.2', inLangs(chipRow) + UI.panel('sheet-filter', t('filter'), UI.chips(UI.subjects(DATA.chart), UI.subjects(DATA.chart)[0]))),
+      spec('Chip row: one line, one selected', '10.4, 10.1, A2, F5, 4.2', inLangs(chipRow)),
       spec('Row', 'A1, 1.1, 1.2, 4.1, 8.1, A4', inLangs(rows)),
       spec('How widely reported', 'words 8.1, 8.2, A4, 8.3, 8.4; split C5, 8.3', inLangs(howWidely)),
       spec('The whose-headline line, five states', 'spec 01, headline states (D-18); no reference row', inLangs(whoseStates)),
       spec('Quote', 'Tolan · iOS, Particle News · iOS, Medium · iOS', inLangs(quotes)),
       spec('Status in words', 'story-header.md, story-timeline.md, C1, C2, C3', inLangs(statuses)),
       spec('The story header\'s four figures', 'story-header.md, C1, C2, C3, 3.1, A6', inLangs(figures)),
-      spec('A professional reading', 'system.md §9; no reference row', reading()),
+      spec('A professional reading', 'system.md §9; no reference row', inLangs(reading)),
       spec('Panel: Who reported it, open, grouped by language, with Close', '10.2, 8.4, G5, Brainly · iOS', inLangs(whoPanel)),
       spec('Toast', 'D1, D2, D4, 14.4', inLangs(function () { return '<p class="toast toast--static">' + icon('check', 'i--text') + esc(t('linkCopied')) + '</p>'; })),
       spec('Input: the search field', 'Tabby · iOS, Whatnot · iOS, Roku · iOS; 4.1, F1, F2', inLangs(inputs)),

@@ -164,8 +164,11 @@ as such wherever it appears.
   nothing.
 - `DATA.recordReading` is a real record with a real professional reading (Markets), read as an anonymous
   reader's one free reading. The record page draws the reading from it.
-- **No story was quiet or provisional that day, and no quote was a translation.** Those three states appear
-  on the component sheet only, on real items, labelled as README says above.
+- **No story was provisional that day, and no quote was a translation.** Those two states appear on the
+  component sheet only, on real items, labelled as README says above. **None of the ten running stories
+  was quiet; one story the search found was** — its latest development was 68 days before the pull, and
+  spec 06 calls a story quiet after seven. The component sheet draws "gone quiet" on that story in all
+  three directions, with the days counted from the data, so it carries no such label.
 - **Search returns no people or organisations:** the public API has no such search. A direction draws that
   group on the component sheet from the names a story lists, and leaves it off `search.html`.
 - **No record was in Urdu alone.** The Urdu row is a real Urdu headline from a record reported in several

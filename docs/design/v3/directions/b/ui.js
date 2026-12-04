@@ -18,12 +18,16 @@
   }
   function top(code) { return String(code).split('.')[0]; }
   function timeTag(iso, L) { return '<time datetime="' + esc(iso) + '">' + esc(P.time(iso, null, L || LANG)) + '</time>'; }
-  // One line of facts; each separator belongs to the fact after it (tokens.css clips the one at a line start).
+  // A link or a picture from the data is http(s), or it is not one.
+  function safeUrl(u) { return /^https?:/i.test(String(u)) ? esc(u) : '#'; }
+  // One line of facts. Each part is isolated (its own direction inside an Urdu line); each separator is glued to the part
+  // before it; the last two parts are one inline block glued on both sides of their separator, so the last part (a time)
+  // moves with the one before it, and when the two cannot fit, it keeps that part's last word.
   function facts(parts, cls) {
-    return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span>' + parts.map(function (p) { return '<span>' + p + '</span>'; }).join('') + '</span></p>';
+    var iso = parts.map(function (p) { return '<bdi>' + p + '</bdi>'; });
+    return '<p class="facts' + (cls ? ' ' + cls : '') + '">' + iso.slice(0, -2).map(function (p) { return p + '&nbsp;· '; }).join('') +
+      '<span class="facts-tail">' + iso.slice(-2).join('&nbsp;·&nbsp;') + '</span></p>';
   }
-  UI.esc = esc;
-  UI.icon = icon;
 
   // ---------- small pieces ----------
   UI.wordmark = function () { return '<p class="wordmark"' + at('en') + '>' + esc(P.brand.address) + '</p>'; };
@@ -33,15 +37,11 @@
     return '<button type="button" class="btn lift' + (o.main ? ' btn--main' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.attrs ? ' ' + o.attrs : '') + '>' +
       (o.icon ? icon(o.icon) : '') + '<span>' + esc(label) + '</span></button>';
   };
-  function followInner(state, L) {
-    if (state === 'on') return icon('check') + '<span>' + esc(t('followingState', {}, L)) + '</span>';
-    return '<span>' + esc(t(state === 'busy' ? 'followBusy' : state === 'unbusy' ? 'unfollowBusy' : 'follow', {}, L)) + '</span>';
-  }
-  // state: undefined (Follow) · 'on' (Following) · 'busy' / 'unbusy' (the words change; never `disabled`)
+  // state: undefined (Follow) · 'on' (Following) · 'busy' (the words change; never `disabled`)
   UI.follow = function (L, state) {
-    var busy = state === 'busy' || state === 'unbusy';
-    return '<button type="button" class="btn lift" data-follow="' + (state === 'on' || state === 'unbusy' ? 'on' : '') + '"' +
-      (busy ? ' aria-busy="true" aria-disabled="true"' : '') + '>' + followInner(state, L) + '</button>';
+    var inner = state === 'on' ? icon('check') + '<span>' + esc(t('followingState', {}, L)) + '</span>'
+      : '<span>' + esc(t(state === 'busy' ? 'followBusy' : 'follow', {}, L)) + '</span>';
+    return '<button type="button" class="btn lift"' + (state === 'busy' ? ' aria-busy="true" aria-disabled="true"' : '') + '>' + inner + '</button>';
   };
   UI.readMark = function (L) { return '<span class="read label">' + icon('check') + esc(t('read', {}, L)) + '</span>'; };
   UI.testLabel = function (L) { return '<p class="label state-word">' + esc(t('testContent', {}, L)) + '</p>'; };
@@ -49,14 +49,14 @@
   // The whose-headline line; the outlet's name carries its own language.
   UI.whose = function (h) {
     var name = '<bdi' + (h.outletLang ? at(h.outletLang) : '') + '>' + esc(h.outlet) + '</bdi>';
-    return '<p class="facts-line soft">' + esc(h.line).replace(esc(h.outlet), name) + '</p>';
+    return '<p class="facts-line soft">' + esc(h.line).replace(esc(h.outlet), function () { return name; }) + '</p>';
   };
   UI.countFacts = function (item, L) {
     return facts([esc(P.countLine(item, L || LANG).sentence), timeTag(item.latestPublishedAt, L)]);
   };
   function sheetLink(h, href) { return '<a class="sheet-link" href="' + (href || 'record.html') + '">' + esc(h.text) + '</a>'; }
   UI.photo = function (ph, L) {
-    return '<figure class="photo"><img src="' + esc(ph.url) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' +
+    return '<figure class="photo"><img src="' + safeUrl(ph.url) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' +
       '<figcaption>' + esc(t('photoCredit', { outlet: ph.creditOutlet }, L)) + '</figcaption></figure>';
   };
 
@@ -118,7 +118,7 @@
     var c = d[0] === 'following' && count ? P.navCount(count).visible : '';
     return '<a class="dest" href="' + d[2] + '"' + (d[0] === cur ? ' aria-current="page"' : '') +
       (c ? ' aria-label="' + esc(t('followingMoved', { k: count }, L)) + '"' : '') + '><span class="dest-icon">' + icon(d[0]) +
-      (c ? '<span class="count" aria-hidden="true">' + esc(c) + '</span>' : '') + '</span><span class="dest-name">' + esc(t(d[1], {}, L)) + '</span></a>';
+      (c ? '<span class="count" dir="ltr" aria-hidden="true">' + esc(c) + '</span>' : '') + '</span><span class="dest-name">' + esc(t(d[1], {}, L)) + '</span></a>';
   }
   function navOf(cls, cur, L, count) {
     return '<nav class="' + cls + '" aria-label="' + esc(t('navLabel', {}, L)) + '">' + DESTS.map(function (d) { return dest(d, cur, L, count); }).join('') + '</nav>';
@@ -150,14 +150,16 @@
       esc(title) + '</h2>' + UI.button(t('close', {}, L)) + '</div><div class="panel-body">' + body + '</div></div>';
   };
   UI.whoPanel = function (story, L) {
-    var body = story.outletsByLanguage.map(function (g) {
+    // not counted: `—` with `Not counted yet`, as a figure not counted is drawn
+    var body = !story.outletsByLanguage ? '<p class="facts-line"><span class="fig-n">' + P.dash + '</span><br>' + esc(t('notCounted', {}, L)) + '</p>' :
+      story.outletsByLanguage.map(function (g) {
       return '<section><h3 class="label"' + at(g.lang) + '>' + esc(P.langName(g.lang)) + '</h3><ul>' + g.outlets.map(function (o) {
         return '<li><span>' + esc(o.name) + '</span><span class="facts-line soft">' + esc(P.count(o.reports) + ' ' + t('figReports', { n: o.reports }, L)) + '</span></li>';
       }).join('') + '</ul></section>';
     }).join('');
     return UI.panel(t('whoReported', {}, L), body, L, 'who-' + L);
   };
-  UI.toast = function (text) { return '<p class="toast" role="status">' + esc(text) + '</p>'; };
+  UI.toast = function (text) { return '<p class="toast">' + esc(text) + '</p>'; }; // announced by the page's one live region
   // The search field: the label `Search` is visible; the clear control exists once there is text.
   UI.field = function (o) {
     o = o || {};
@@ -195,9 +197,10 @@
   };
 
   // ---------- states, footer, foot ----------
+  // spec 01 States: five items' worth of loading state, no text, announced as loading.
   UI.loading = function (L) {
-    var sk = '<li class="sheet item" aria-hidden="true"><span class="skel skel--pos"></span><span class="skel skel--hl"></span><span class="skel skel--hl skel--short"></span><span class="skel"></span></li>';
-    return '<div class="state" aria-busy="true"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p><ol class="items">' + sk + sk + sk + '</ol></div>';
+    var sk = '<li class="sheet item"><span class="skel skel--pos"></span><span class="skel skel--hl"></span><span class="skel skel--hl skel--short"></span><span class="skel"></span></li>';
+    return '<div class="state" aria-busy="true"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p><ol class="items" aria-hidden="true">' + sk.repeat(5) + '</ol></div>';
   };
   UI.empty = function (L) { return '<p class="state-msg">' + esc(t('noEdition', {}, L)) + '</p>'; };
   UI.error = function (L) {
@@ -220,48 +223,46 @@
   function shell(cur, main, count, cls) {
     return '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.navTop(cur, LANG, count) +
       '<div class="page' + (cls ? ' ' + cls : '') + '">' + UI.mast() + '<main id="main" class="main">' + main + '</main>' + UI.footer() + UI.footline() +
-      '<p id="warn" class="warn" role="status" hidden></p></div>' + UI.navRail(cur, LANG, count) + UI.navBottom(cur, LANG, count);
+      '<p id="warn" class="warn" role="status" hidden></p></div>' + UI.navRail(cur, LANG, count) + UI.navBottom(cur, LANG, count) +
+      '<div class="toast-host" role="status"></div>';
   }
   UI.end = function (n, time, L) {
     return '<section class="end" aria-labelledby="end-h"><h2 id="end-h" class="h-product">' + esc(t('upToDate', {}, L)) + '</h2>' +
       '<p class="facts-line">' + esc(t('endCount', { n: n, time: time }, L)) + '</p><p class="body">' + esc(t('followPrompt', {}, L)) + '</p>' +
       '<div class="actions">' + UI.button(t('tellMe', {}, L), { main: true }) + UI.button(t('shareEdition', {}, L), { icon: 'share', attrs: 'data-share' }) + '</div></section>';
   };
+  // Everything reported today: its one filter, then the rows. Ready, empty and error all draw it.
+  UI.chart = function (rows, L) {
+    return '<section class="section" aria-labelledby="all-h"><h2 id="all-h" class="h-product">' + esc(t('everythingToday', {}, L)) + '</h2>' +
+      UI.chips(UI.subjectChips(rows, L), L) + '<ul class="rows">' + rows.map(function (r) { return UI.row(r, { L: L }); }).join('') + '</ul></section>';
+  };
+  // spec 01 States: loading is the head and five items' worth of loading; empty is the head, `No edition today.`, then the
+  // chart directly below; error is its sentence and `Try again`, and the chart still shows.
   UI.today = function (el) {
     var ed = D.edition, upd = P.time(D.pulledAt), state = P.params.state;
-    var head = '<div class="head"><h1 class="h-product">' + esc(t('editionHead', { date: P.day(D.pulledAt) })) + '</h1>' +
-      (state ? '' : '<p class="facts-line">' + esc(t('editionLine', { n: ed.length, time: upd })) + '</p>') + '</div>';
-    var body = state ? UI[state]() :
+    var line = state === 'loading' ? '<span class="skel skel--line" aria-hidden="true"></span>'
+      : state ? '' : '<p class="facts-line">' + esc(t('editionLine', { n: ed.length, time: upd })) + '</p>';
+    var head = '<div class="head"><h1 class="h-product">' + esc(t('editionHead', { date: P.day(D.pulledAt) })) + '</h1>' + line + '</div>';
+    var body = state === 'loading' ? UI.loading() : state ? UI[state]() + UI.chart(D.chart) :
       '<ol class="items" aria-label="' + esc(t('listName', { n: ed.length })) + '">' +
-      ed.map(function (it, i) { return UI.item(it, i, { photo: P.params.photo && i === 0 }); }).join('') + '</ol>' + UI.end(ed.length, upd) +
-      '<section class="section" aria-labelledby="all-h"><h2 id="all-h" class="h-product">' + esc(t('everythingToday')) + '</h2>' +
-      UI.chips(UI.subjectChips(D.chart)) + '<ul class="rows">' + D.chart.map(function (r) { return UI.row(r); }).join('') + '</ul></section>';
+      ed.map(function (it, i) { return UI.item(it, i, { photo: P.params.photo && i === 0 }); }).join('') + '</ol>' + UI.end(ed.length, upd) + UI.chart(D.chart);
     el.innerHTML = shell('today', head + body, D.followingMoved);
     wire(el);
   };
-  UI.shell = shell;
 
   // ---------- behaviour: one listener ----------
-  function follow(b) {
-    if (b.getAttribute('aria-busy') === 'true') return;
-    var on = b.dataset.follow === 'on';
-    b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true');
-    b.innerHTML = followInner(on ? 'unbusy' : 'busy');
-    setTimeout(function () {
-      b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled');
-      b.dataset.follow = on ? '' : 'on';
-      b.innerHTML = followInner(on ? undefined : 'on');
-    }, 600); // ponytail: no API behind these pages; the answer is simulated
-  }
-  function toast(text) {
-    var host = document.createElement('div');
-    host.className = 'toast-host';
-    host.innerHTML = UI.toast(text);
-    document.body.appendChild(host);
-    setTimeout(function () { host.remove(); }, 4000);
+  // `Link copied` shows only once the copy worked, in the page's one live region. A refused copy says nothing:
+  // the library has no sentence for it (contract gap).
+  function share() {
+    var host = document.querySelector('.toast-host');
+    if (!host || !navigator.clipboard) return;
+    navigator.clipboard.writeText(location.href).then(function () {
+      host.innerHTML = UI.toast(t('linkCopied'));
+      setTimeout(function () { host.innerHTML = ''; }, 4000);
+    }, function () {});
   }
   function pickChip(b) {
-    var group = b.parentNode, v = b.dataset.chip, scope = b.closest('section') || document;
+    var group = b.parentNode, v = b.dataset.chip, scope = b.closest('.lang-cell, section') || document;
     group.querySelectorAll('.chip').forEach(function (c) {
       c.setAttribute('aria-pressed', String(c === b));
       c.innerHTML = chipInner(c.querySelector('span').textContent, c === b);
@@ -272,8 +273,7 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
-      if (b.hasAttribute('data-follow')) follow(b);
-      else if (b.hasAttribute('data-share')) toast(t('linkCopied'));
+      if (b.hasAttribute('data-share')) share();
       else if (b.hasAttribute('data-chip')) pickChip(b);
       else if (b.hasAttribute('data-filter')) { var l = b.previousElementSibling; l.scrollBy({ left: (getComputedStyle(l).direction === 'rtl' ? -1 : 1) * l.clientWidth * 0.8 }); }
       else if (b.hasAttribute('data-reading')) { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); document.getElementById(b.getAttribute('aria-controls')).hidden = !open; b.closest('.reading').toggleAttribute('data-open', open); }
@@ -284,21 +284,28 @@
       if (c) c.hidden = !e.target.value;
     });
   }
-  UI.wire = wire;
 
   // ---------- faces and the finish ----------
-  var SCRIPT_OF = { hi: 'deva', mr: 'deva', kn: 'knda', ur: 'arab' };
-  var SERIF = { latin: 'Literata', deva: 'Noto Serif Devanagari', knda: 'Noto Serif Kannada', arab: 'Noto Nastaliq Urdu' };
-  var SANS = { latin: 'Noto Sans', deva: 'Noto Sans', knda: 'Noto Sans Kannada', arab: 'Noto Nastaliq Urdu' };
+  // Every language whose script the stylesheet loads a face for, by its Unicode script name.
+  var SCRIPT_OF = { hi: 'Devanagari', mr: 'Devanagari', kn: 'Kannada', bn: 'Bengali', as: 'Bengali', gu: 'Gujarati', pa: 'Gurmukhi',
+    ml: 'Malayalam', or: 'Oriya', ta: 'Tamil', te: 'Telugu', ur: 'Arabic' };
+  var SAMPLE = { Latin: P.samples.latin, Devanagari: P.samples.deva, Kannada: P.samples.knda, Arabic: P.samples.arab };
+  function serifOf(s) { return s === 'Latin' ? 'Literata' : s === 'Arabic' ? 'Noto Nastaliq Urdu' : 'Noto Serif ' + s; }
+  function sansOf(s) { return s === 'Latin' || s === 'Devanagari' ? 'Noto Sans' : s === 'Arabic' ? 'Noto Nastaliq Urdu' : 'Noto Sans ' + s; }
+  // A script the library has no sample for is checked with its own letters from the page.
+  function sampleOf(s, text) { return SAMPLE[s] || (text.match(new RegExp('\\p{Script=' + s + '}+', 'gu')) || []).slice(0, 3).join(' '); }
   // The faces this page draws, from the languages it holds; the Nastaliq stylesheet is fetched only when there is Urdu text.
   UI.fonts = function (allText) {
-    var inText = { latin: 1 }, inHead = { latin: 1 };
-    inText[SCRIPT_OF[LANG] || 'latin'] = 1;
-    document.querySelectorAll('[lang]').forEach(function (n) { var s = SCRIPT_OF[n.getAttribute('lang')]; if (s) { inHead[s] = 1; if (allText) inText[s] = 1; } });
+    var inText = { Latin: SAMPLE.Latin }, inHead = { Latin: SAMPLE.Latin }, ui = SCRIPT_OF[LANG] || 'Latin';
+    inText[ui] = SAMPLE[ui];
+    document.querySelectorAll('[lang]').forEach(function (n) {
+      var s = SCRIPT_OF[n.getAttribute('lang')], sample = s && (inHead[s] || sampleOf(s, n.textContent));
+      if (sample) { inHead[s] = sample; if (allText) inText[s] = sample; }
+    });
     var faces = [];
-    Object.keys(inHead).forEach(function (s) { faces.push({ family: SERIF[s], weight: 400, sample: P.samples[s] }); });
-    Object.keys(inText).forEach(function (s) { [400, 600].forEach(function (w) { faces.push({ family: SANS[s], weight: w, sample: P.samples[s] }); }); });
-    if (!inHead.arab) return Promise.resolve(faces);
+    Object.keys(inHead).forEach(function (s) { faces.push({ family: serifOf(s), weight: 400, sample: inHead[s] }); });
+    Object.keys(inText).forEach(function (s) { [400, 600].forEach(function (w) { faces.push({ family: sansOf(s), weight: w, sample: inText[s] }); }); });
+    if (!inHead.Arabic) return Promise.resolve(faces);
     return new Promise(function (done) {
       var l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = FONT_HOST;
@@ -313,7 +320,7 @@
     var app = document.getElementById('app'), bottom = app.querySelector(':scope > .nav-bottom'), rail = app.querySelector(':scope > .nav-rail');
     var shown = [bottom, rail].filter(function (n) { return n && getComputedStyle(n).display !== 'none'; })[0];
     if (shown && isCut(shown)) { toList(bottom, app.querySelector('.page > .mast')); document.documentElement.classList.add('nav-wrapped'); }
-    app.querySelectorAll('.frame .nav-bottom').forEach(function (n) { var m = n.parentNode.querySelector('.mast'); if (m && isCut(n)) toList(n, m); });
+    app.querySelectorAll('.frame .nav-bottom, .frame .nav-rail').forEach(function (n) { var m = n.parentNode.querySelector('.mast'); if (m && isCut(n)) toList(n, m); });
     var w = document.getElementById('warn');
     if (missing.length && w) { w.textContent = UI.fontWarning(missing); w.hidden = false; }
   };
@@ -379,8 +386,9 @@
     return cap('default') + list([D.chart[5]]) + cap('read') + list([D.chart[6]], { read: true }) + cap('one source') + list([D.chart[0]]) +
       cap('another language, as printed') + list([D.chart[4]]) + cap('an Urdu row among Latin rows') + list([D.chart[7], urduRow, D.chart[9]]);
   }
+  function tl(x, L) { return x.test ? UI.testLabel(L) : ''; } // stress=1 content is labelled wherever it shows
   function widelyCell(L) {
-    return UI.countFacts(D.record, L) + cap('the count sentence and its time') + UI.who(D.record, L) + cap('who reported it: the split in words and counts') +
+    return tl(D.record, L) + UI.countFacts(D.record, L) + cap('the count sentence and its time') + UI.who(D.record, L) + cap('who reported it: the split in words and counts') +
       UI.countFacts(D.stress.oneOutletRecord, L) + UI.stateWord(t('oneSource', {}, L)) + cap('one outlet') +
       '<ul class="figs">' + fig('figLanguages', null, L) + '</ul>' + cap('a figure not counted yet');
   }
@@ -389,7 +397,7 @@
     D.edition.concat(D.chart).forEach(function (it) { var h = P.headline(it, L); found[h.state] = found[h.state] || h; });
     var lead = D.edition[0], langName = new Intl.DisplayNames([L], { type: 'language' }).of(lead.outletHeadlines[0].lang);
     var line = function (h, note) { return h ? UI.whose(h) + cap(note) : '<!-- no real item in this state for this interface language -->'; };
-    return '<p class="facts-line soft">' + esc(t('headPrism', { k: lead.outlets }, L)) + '</p>' + cap("the product's own (waits for T-018)") +
+    return '<p class="facts-line soft">' + esc(t('headPrism', { k: D.record.reports.length }, L)) + '</p>' + cap("the product's own (waits for T-018)") +
       line(found.outlet, "the lead outlet's own") + line(found.outletOther, "another outlet's, in the interface language") +
       '<p class="facts-line soft">' + esc(t('headTranslated', { language: langName, outlet: lead.lead }, L)) + '</p>' +
       UI.button(t('seeOriginal', {}, L)) + '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' + cap('translated') +
@@ -398,22 +406,23 @@
   function quoteCell(L) {
     var qs = D.record.quotes, pick = function (f) { return qs.filter(f)[0]; };
     var tr = pick(function (q) { return q.lang === 'hi'; });
-    return UI.quote(qs[0], L) + cap('direct') + UI.quote(pick(function (q) { return q.speech === 'reported'; }), L) + cap('reported: sans, labelled, never a quote') +
+    return UI.quote(qs[0], L, tl(qs[0], L)) + cap('direct') + UI.quote(pick(function (q) { return q.speech === 'reported'; }), L) + cap('reported: sans, labelled, never a quote') +
       UI.quote(tr, L, '<p class="label">' + esc(t('translated', {}, L)) + '</p>') + UI.button(t('seeOriginal', {}, L)) +
       '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' + cap('translated (no translation exists yet)') +
       UI.quote(pick(function (q) { return q.lang === 'te'; }), L) + cap('a line of five parts');
   }
-  function storySheet(s, words, L) {
+  function storySheet(s, words, L, shown) {
     return '<ul class="rows"><li class="sheet row"><h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
-      words + '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p></li></ul>';
+      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + '</li></ul>';
   }
   function statusCell(L) {
     var quiet = D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
     var d = Math.round((Date.parse(D.pulledAt) - Date.parse(quiet.latest_published_at)) / 864e5);
     return UI.stateWord(t('oneSource', {}, L)) + cap('one source') +
-      storySheet(D.stories[1], UI.stateWord(t('provisional', {}, L)) + '<p class="body">' + esc(t('provisionalSentence', {}, L)) + '</p>', L) + cap('provisional grouping') +
+      storySheet(D.stories[1], UI.stateWord(t('provisional', {}, L)) + '<p class="body">' + esc(t('provisionalSentence', {}, L)) + '</p>', L, true) + cap('provisional grouping') +
       '<p class="label">' + esc(t('lastDevelopment', {}, L)) + '</p><p class="facts-line">' + timeTag(D.story.latest.at, L) + '</p>' + cap('last development') +
-      storySheet(quiet, UI.stateWord(t('quiet', { d: d }, L)), L) + cap('gone quiet: days since its latest development at the pull');
+      storySheet(quiet, UI.stateWord(t('quiet', { d: d }, L)), L) +
+      cap('gone quiet: the search story whose latest development is oldest; d = ' + d + ', the days since its latest development at the pull');
   }
   function fieldCell(L) {
     var f = function (n, o) { return UI.field(Object.assign({ L: L, id: 'f-' + L + '-' + n }, o)); };
@@ -424,12 +433,14 @@
   function navSpec() {
     var count = D.stress.navCount.count;
     return cap('compact · app page: the five') + four(function (L) { return frame('frame--compact', UI.mast() + '<div class="frame-body"></div>' + UI.navBottom('today', L)); }, 'frames') +
-      cap('compact · the count on Following (test content: the count comes from DATA.stress)') + UI.testLabel() + frame('frame--compact', UI.mast() + UI.navBottom('today', LANG, count)) +
+      cap('compact · the count on Following (test content: the count comes from DATA.stress)') +
+      four(function (L) { return UI.testLabel(L) + frame('frame--compact', UI.mast() + UI.navBottom('today', L, count)); }, 'frames') +
       cap('compact · record page: the way back, named, and Menu') + four(function (L) { return frame('frame--compact', UI.mast() + UI.navRecord('backToday', L)); }, 'frames') +
       cap('compact · Menu open') + four(function (L) { return frame('frame--compact', '<div class="scrim">' + UI.menu('today', L) + '</div>'); }, 'frames') +
       cap('medium · the rail; on a record page the way back above the page') +
-      frame('frame--medium', '<div class="frame-medium">' + UI.navRail('today') + '<div>' + UI.mast() + '<div class="frame-body">' + UI.back('backToday') + '</div></div></div>') +
-      cap('expanded and up · top bar, the search field is the Search destination') + frame('frame--expanded', UI.navTop('today') + '<div class="frame-body">' + UI.back('backToday') + '</div>');
+      four(function (L) { return frame('frame--medium', '<div class="frame-medium">' + UI.navRail('today', L) + '<div>' + UI.mast() + '<div class="frame-body">' + UI.back('backToday', L) + '</div></div></div>'); }, 'frames frames--medium') +
+      cap('expanded and up · top bar, the search field is the Search destination') +
+      four(function (L) { return frame('frame--expanded', UI.navTop('today', L) + '<div class="frame-body">' + UI.back('backToday', L) + '</div>'); }, 'frames frames--expanded');
   }
   function focusCell(L) {
     var it = D.chart[5], h = P.headline(it, L);
@@ -454,10 +465,10 @@
       spec('c9', 'The whose-headline line, five states', 'spec 01, headline states; no reference row', four(whoseCell)),
       spec('c10', 'Quote', 'directions.md · Pull quote: Tolan, Particle News, Medium (iOS)', four(quoteCell)),
       spec('c11', 'Status in words', 'directions.md · Long-running story page: story-timeline.md, C1, C2, C3', four(statusCell)),
-      spec('c12', "The story header's four figures", 'directions.md · Long-running story page: story-header.md', four(function (L) { return UI.figures(D.story, L); })),
+      spec('c12', "The story header's four figures", 'directions.md · Long-running story page: story-header.md', four(function (L) { return tl(D.story, L) + UI.figures(D.story, L); })),
       spec('c13', 'A professional reading', 'system.md §9; no reference row', '<div class="opened">' + UI.reading(D.recordReading.readings[0], 'rd-1') + '</div>' +
         cap('present: one tinted block, its name on a capsule that opens it in place') + '<div class="opened"></div>' + cap('absent: nothing; no heading, no gap, no block')),
-      spec('c14', 'Panel: Who reported it, open', 'directions.md · Bottom sheet: 10.2, 8.4, G5, Brainly (follow.md)', four(function (L) { return frame('frame--panel', '<div class="scrim">' + UI.whoPanel(D.story, L) + '</div>'); })),
+      spec('c14', 'Panel: Who reported it, open', 'directions.md · Bottom sheet: 10.2, 8.4, G5, Brainly (follow.md)', four(function (L) { return tl(D.story, L) + frame('frame--panel', '<div class="scrim">' + UI.whoPanel(D.story, L) + '</div>'); })),
       spec('c15', 'Toast', 'directions.md · Toast: D1, D2, D4, 14.4', four(function (L) { return UI.toast(t('linkCopied', {}, L)); })),
       spec('c16', 'Input: the search field', 'directions.md · Text input: Tabby, Whatnot, Roku (iOS); 4.1, F1, F2', four(fieldCell)),
       spec('c17', 'Navigation', 'directions.md · Primary navigation: L1, L2, 14.4; desktop L3, L4, L5/L6', navSpec()),

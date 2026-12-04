@@ -2,7 +2,7 @@
 // Each function returns the markup for one thing. UI.today and UI.components draw the two pages of phase 2a.
 (function (root) {
   'use strict';
-  var T = function (key, vars) { return P.t(key, vars); };
+  var T = P.t;
   var UI_LANGS = ['en', 'hi', 'kn', 'ur'];
   var drawn = {};   // language → a piece of text drawn in it, for P.ready's faces
   var uiLangs = {}; // interface languages drawn (the sheet draws all four)
@@ -10,8 +10,12 @@
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
   }
-  // Escaped text with its Latin figures (counts, clock times, 9+) set in monospace.
-  function fig(s) { return esc(s).replace(/\d(?:[\d,:]*\d)?\+?/g, '<span class="fig">$&</span>'); }
+  // A link or a photograph's src from the data is http(s), or it is not followed.
+  function url(u) { return /^https?:/i.test(u) ? esc(u) : '#'; }
+  // Escaped, with a " · " kept on the line before it and a closing time kept with the word before it.
+  function glue(s) { return esc(String(s).replace(/ · /g, ' · ').replace(/ (\d[\d:]*)$/, ' $1')); }
+  // The same, with its Latin figures (counts, clock times, 9+) set in monospace.
+  function fig(s) { return glue(s).replace(/\d(?:[\d,:]*\d)?\+?/g, '<span class="fig">$&</span>'); }
   function icon(name, size) {
     var px = size || 20;
     return '<svg class="icon" width="' + px + '" height="' + px + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
@@ -19,7 +23,7 @@
   // lang and dir for text that is not in the interface language; records the face it needs.
   function at(lang, text, dir) {
     if (!drawn[lang]) drawn[lang] = text;
-    return lang === P.params.lang ? '' : ' lang="' + lang + '" dir="' + (dir || P.dirOf(lang)) + '"';
+    return lang === P.params.lang ? '' : ' lang="' + esc(lang) + '" dir="' + (dir || P.dirOf(lang)) + '"';
   }
   // ponytail: the sheet draws each item in all four interface languages by swapping P.params.lang around one
   // synchronous call (P.t, P.time and P.headline default to it). Phase 2b can pass lang explicitly if this bites.
@@ -94,6 +98,14 @@
     }).join('') + '</div><button type="button" class="btn btn--icon" aria-label="' + esc(T('filter')) + '" onclick="this.parentNode.toggleAttribute(\'data-open\')">' +
       icon('filter') + '</button></div>';
   }
+  // A chip selects itself in its own row; the list right after that row (if there is one) shows its subject's rows.
+  function onChip(e) {
+    var chip = e.target.closest('.chip'), set = chip && chip.parentNode;
+    if (!chip) return;
+    set.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+    var list = set.parentNode.nextElementSibling, all = chip === set.firstElementChild;
+    if (list && list.matches('.rows')) list.querySelectorAll(':scope > li').forEach(function (li) { li.hidden = !all && li.dataset.subject !== chip.textContent; });
+  }
   // `All`, then the subjects the rows have, the one with most rows first.
   function subjects(rows) {
     var n = {};
@@ -110,16 +122,20 @@
   }
 
   // ---- Lines of text ----
-  function facts(parts, tag) {
+  // Parts joined by " · ", each separator kept on the line before it; the last two parts stay together unless they
+  // cannot fit one line, and then the last part still keeps a word of the one before it.
+  function facts(parts, tag, cls) {
     tag = tag || 'p';
-    return '<' + tag + ' class="facts"><span class="list">' + parts.map(function (p) { return '<span>' + p + '</span>'; }).join('') + '</span></' + tag + '>';
+    var cut = Math.max(0, parts.length - 2);
+    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '">' + parts.slice(0, cut).map(function (p) { return p + '&nbsp;· '; }).join('') +
+      '<span class="keep">' + parts.slice(cut).join('&nbsp;·&nbsp;') + '</span></' + tag + '>';
   }
   function countFacts(item) { return facts([fig(P.countLine(item).sentence), fig(P.time(item.latestPublishedAt))]); }
   function readMark() { return '<span class="read">' + icon('check') + esc(T('read')) + '</span>'; }
   function testLabel(on) { return on ? '<p class="state">' + esc(T('testContent')) + '</p>' : ''; }
   function stateLine(words) { return '<p class="state">' + esc(words) + '</p>'; }
   function whose(h, tag, cls) {
-    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '><a href="record.html">' + esc(h.text) + '</a></' + tag + '><p class="facts">' + esc(h.line) + '</p>';
+    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '><a href="record.html">' + esc(h.text) + '</a></' + tag + '><p class="facts">' + glue(h.line) + '</p>';
   }
 
   // ---- A quote: direct in serif inside quotation marks; reported in the text voice, labelled, without them ----
@@ -132,11 +148,11 @@
     return '<figure class="quote">' + (label || '') + words + facts(line, 'figcaption') + '</figure>';
   }
   function partOf(s) {
-    return '<p class="partof facts">' + esc(T('partOf')) + ' <a href="story.html"' + at('en', s.label) + '>' + esc(s.label) + '</a> · ' +
-      fig(T('developments', { d: s.developments })) + '</p><p class="act">' + follow() + '</p>';
+    return facts([esc(T('partOf')) + ' <a href="story.html"' + at('en', s.label) + '>' + esc(s.label) + '</a>', fig(T('developments', { d: s.developments }))], 'p', 'partof') +
+      '<p class="act">' + follow() + '</p>';
   }
   function photo(ph) {
-    return '<figure class="photo"><img src="' + esc(ph.url) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' +
+    return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' +
       '<figcaption class="facts">' + esc(T('photoCredit', { outlet: ph.creditOutlet })) + '</figcaption></figure>';
   }
 
@@ -154,14 +170,16 @@
     o = o || {};
     var h = P.headline(item);
     var state = (item.outlets === 1 ? '<span>' + esc(T('oneSource')) + '</span>' : '') + (o.read ? readMark() : '');
-    return '<li class="row"><h3 class="h-row"' + at(h.lang, h.text, h.dir) + '><a href="record.html"' + (o.focus ? ' class="is-focus"' : '') + '>' + esc(h.text) + '</a></h3>' +
+    return '<li class="row" data-subject="' + esc(P.subject(item.subject)) + '"><h3 class="h-row"' + at(h.lang, h.text, h.dir) + '><a href="record.html"' + (o.focus ? ' class="is-focus"' : '') + '>' + esc(h.text) + '</a></h3>' +
       countFacts(item) + (state ? '<p class="state">' + state + '</p>' : '') + testLabel(item.test || h.test) + '</li>';
   }
 
   // ---- Today ----
-  function editionHead(D, withLine) {
-    return '<div class="head"><h1 class="label-l">' + esc(T('editionHead', { date: P.day(D.pulledAt) })) + '</h1>' +
-      (withLine ? '<p class="facts">' + fig(T('editionLine', { n: D.edition.length, time: P.time(D.pulledAt) })) + '</p>' : '') + '</div><hr class="rule">';
+  // line: 'hold' draws the provenance line's loading block; falsy leaves the line out.
+  function editionHead(D, line) {
+    var under = line === 'hold' ? '<div class="hold hold--f" aria-hidden="true"></div>'
+      : line ? '<p class="facts">' + fig(T('editionLine', { n: D.edition.length, time: P.time(D.pulledAt) })) + '</p>' : '';
+    return '<div class="head"><h1 class="label-l">' + esc(T('editionHead', { date: P.day(D.pulledAt) })) + '</h1>' + under + '</div><hr class="rule">';
   }
   function endBlock(D) {
     return '<section class="sect end"><h2 class="label-l">' + esc(T('upToDate')) + '</h2><p class="facts">' +
@@ -172,24 +190,28 @@
     return '<section class="sect"><h2 class="label-l">' + esc(T('everythingToday')) + '</h2>' + chips(subjects(D.chart)) +
       '<ol class="rows">' + D.chart.map(function (r) { return row(r); }).join('') + '</ol></section>';
   }
+  var LOADING_ITEMS = 5; // spec 01: five items' worth of loading state
   function loading() {
-    var item = '<li aria-hidden="true"><div class="hold hold--pos"></div><div class="hold hold--h"></div><div class="hold hold--h hold--short"></div><div class="hold hold--f"></div></li>';
-    return '<p class="vh" role="status">' + esc(T('loading')) + '</p><ol class="items">' + item + item + item + '</ol>';
+    var item = '<li><div class="hold hold--pos"></div><div class="hold hold--h"></div><div class="hold hold--h hold--short"></div><div class="hold hold--f"></div></li>';
+    return '<p class="vh" role="status">' + esc(T('loading')) + '</p><ol class="items" aria-hidden="true">' + new Array(LOADING_ITEMS + 1).join(item) + '</ol>';
   }
+  // action: the one way on, when the state has one.
   function message(words, action, alert) {
-    return '<div class="message"' + (alert ? ' role="alert"' : '') + '><p class="body">' + esc(words) + '</p><p class="act">' + button(action) + '</p></div>';
+    return '<div class="message"' + (alert ? ' role="alert"' : '') + '><p class="body">' + esc(words) + '</p>' + (action ? '<p class="act">' + button(action) + '</p>' : '') + '</div>';
   }
+  // Spec 01's states: loading is the head and five held items; empty and error keep the chart below.
   function stateBody(D, st) {
-    if (st === 'loading') return loading();
-    if (st === 'empty') return message(T('noEdition'), T('allStories'));
-    if (st === 'error') return message(T('editionError'), T('tryAgain'), true);
-    return '<ol class="items">' + D.edition.map(function (it, i) { return editionItem(it, i + 1, { photo: P.params.photo && i === 0 }); }).join('') + '</ol>' +
+    if (st === 'loading') return editionHead(D, 'hold') + loading();
+    if (st === 'empty') return editionHead(D) + message(T('noEdition')) + everything(D);
+    if (st === 'error') return editionHead(D) + message(T('editionError'), T('tryAgain'), true) + everything(D);
+    return editionHead(D, true) + '<ol class="items">' + D.edition.map(function (it, i) { return editionItem(it, i + 1, { photo: P.params.photo && i === 0 }); }).join('') + '</ol>' +
       endBlock(D) + everything(D);
   }
   function today(el) {
-    var D = P.data(), st = P.params.state;
+    var D = P.data();
     uiLangs[P.params.lang] = true;
-    el.innerHTML = shell({ kind: 'app', current: 'today', moved: D.followingMoved, main: editionHead(D, !st) + stateBody(D, st) });
+    el.innerHTML = shell({ kind: 'app', current: 'today', moved: D.followingMoved, main: stateBody(D, P.params.state) });
+    el.addEventListener('click', onChip);
     fit(el);
     root.addEventListener('resize', function () { fit(el); });
   }
@@ -243,13 +265,12 @@
         (ok ? '<br>on paper <span class="fig">' + contrast(hex, v('paper')) + '</span> · raised <span class="fig">' + contrast(hex, v('raised')) + '</span>' : '') + '</span></div>';
     }).join('') + '</div>';
   }
-  var SCRIPT_OF_UI = { en: 'latin', hi: 'deva', kn: 'knda', ur: 'arab' };
-  function typeScale() {
-    var s = esc(P.samples[SCRIPT_OF_UI[P.params.lang]]);
+  function typeScale(D) {
+    var s = esc(P.samples[SAMPLE[SCRIPT[P.params.lang]]]), x = D.record.reports[0];
     var roles = [['Headline, expanded', 'h-page xl'], ['Headline', 'h-page'], ['Item headline', 'h-item'], ['Row headline', 'h-row'],
       ['Quote', 'quote'], ['Body', 'body'], ['Facts line', 'facts'], ['Heading label', 'label-l'], ['State', 'state']];
     return roles.map(function (r) { return '<div class="ts">' + cap(r[0]) + '<p class="' + r[1] + '" style="margin:0">' + s + '</p></div>'; }).join('') +
-      '<div class="ts">' + cap('Figure') + '<p class="facts"><span class="fig">0123456789 · 13:07 · [12]</span></p></div>';
+      '<div class="ts">' + cap('Figure') + facts([fig(P.count(D.monitoredOutlets)), fig(P.time(x.publishedAt)), '<span class="fig">[' + esc(x.n) + ']</span>']) + '</div>';
   }
   function sizeCaptions(el) {
     el.querySelectorAll('.ts').forEach(function (t) {
@@ -265,10 +286,16 @@
   function buttons() {
     var share = { icon: 'share' };
     return vars([['primary', follow({ primary: true })], ['pressed', follow({ primary: true, cls: 'is-pressed' })], ['focus', follow({ primary: true, cls: 'is-focus' })],
-      ['busy', button(T('followBusy'), { primary: true, busy: true, reserve: T('follow') })], ['unavailable', follow({ primary: true, disabled: true })]]) +
+      ['busy', button(T('followBusy'), { primary: true, busy: true, reserve: T('follow') })]]) +
       vars([['secondary', button(T('share'), share)], ['pressed', button(T('share'), Object.assign({ cls: 'is-pressed' }, share))],
-        ['focus', button(T('share'), Object.assign({ cls: 'is-focus' }, share))], ['busy', button(T('followBusy'), { busy: true, reserve: T('follow') })],
-        ['unavailable', button(T('share'), Object.assign({ disabled: true }, share))]]);
+        ['focus', button(T('share'), Object.assign({ cls: 'is-focus' }, share))], ['busy', button(T('followBusy'), { busy: true, reserve: T('follow') })]]) +
+      cap('unavailable, with its reason') + unavailable();
+  }
+  // The reason is named once a column, so its id carries the column's language.
+  function unavailable() {
+    var id = 'why-' + P.params.lang;
+    return '<div class="why">' + button(T('shareEdition'), { icon: 'share', disabled: true, attrs: ' aria-describedby="' + id + '"' }) +
+      '<p class="state" id="' + id + '">' + esc(T('notReady')) + '</p></div>';
   }
   function firstIn(list, state) { return list.filter(function (r) { return P.headline(r).state === state; })[0]; }
   function rows(D) {
@@ -285,15 +312,15 @@
     return Object.assign({}, D.stress.urduRecord, { lead: h.outlet, outletHeadlines: [h], test: true });
   }
   function whoReported(D, rowsToo) {
-    var r = D.record, split = Object.keys(r.split).map(function (k) { return '<p class="facts">' + esc(T('kind_' + k)) + ' <span class="fig">' + P.count(r.split[k]) + '</span></p>'; });
-    return '<p class="body">' + fig(T('outletsOfN', { k: r.outlets, N: D.monitoredOutlets })) + '</p>' + split.join('') + (rowsToo ? groups(r) : '');
+    var r = D.record, split = r.split ? Object.keys(r.split).map(function (k) { return '<p class="facts">' + esc(T('kind_' + k)) + ' <span class="fig">' + P.count(r.split[k]) + '</span></p>'; }).join('') : notCounted();
+    return '<p class="body">' + fig(T('outletsOfN', { k: r.outlets, N: D.monitoredOutlets })) + '</p>' + split + (rowsToo ? groups(r) : '');
   }
   function groups(r) {
     var by = {};
     r.reports.forEach(function (x) { (by[x.lang] = by[x.lang] || []).push(x); });
     return Object.keys(by).map(function (l) {
       return '<h3 class="label-l"' + at(l, P.langName(l)) + ' style="margin-top:24px">' + esc(P.langName(l)) + '</h3><ul class="groups">' + by[l].map(function (x) {
-        return '<li><span>' + esc(x.outlet) + '</span><span class="facts"><span class="fig">' + esc(P.time(x.publishedAt)) + '</span> <a href="' + esc(x.url) + '"><span class="fig">[' + x.n + ']</span></a></span></li>';
+        return '<li><span>' + esc(x.outlet) + '</span><span class="facts"><span class="fig">' + esc(P.time(x.publishedAt)) + '</span> <a href="' + url(x.url) + '"><span class="fig">[' + esc(x.n) + ']</span></a></span></li>';
       }).join('') + '</ul>';
     }).join('');
   }
@@ -301,8 +328,10 @@
     return cap('the count sentence') + countFacts(D.edition[0]) +
       cap('Who reported it, the split in words and counts') + '<h3 class="label-l">' + esc(T('whoReported')) + '</h3>' + whoReported(D) +
       cap('one outlet') + countFacts(D.chart[0]) + stateLine(T('oneSource')) +
-      cap('a figure not counted yet') + '<div class="figure"><span class="fig">' + P.dash + '</span><span>' + esc(T('notCounted')) + '</span></div>';
+      cap('a figure not counted yet') + notCounted();
   }
+  // A figure that is not counted: the dash and the library's words, never a link.
+  function notCounted() { return '<div class="figure"><span class="fig">' + P.dash + '</span><span>' + esc(T('notCounted')) + '</span></div>'; }
   function headStates(D) {
     var all = D.edition.concat(D.chart), r = D.record;
     var shown = function (h) { return h ? whose(h, 'h3', 'h-row') : cap('no real item in this state in this language'); };
@@ -322,26 +351,22 @@
     return cap('direct') + quote(D.edition[0].quote) + cap('reported') + quote(by(function (q) { return q.speech === 'reported'; })) +
       cap('translated') + quote(trans, stateLine(T('translated')) + stateLine(T('stateShown'))) + cap('a line of five parts') + quote(five);
   }
-  // A real story's longest pause between two developments: the quiet state as it once was, labelled as a drawing.
-  function quietGap(story) {
-    var t = story.timeline, best = null;
-    for (var i = 0; i + 1 < t.length; i++) {
-      var d = Math.floor((Date.parse(t[i].at) - Date.parse(t[i + 1].at)) / 864e5);
-      if (!best || d > best.d) best = { d: d, entry: t[i + 1] };
-    }
-    return best;
+  // The story in the search whose latest development is oldest: really quiet at the pull (spec 06: 7 days or more).
+  function quietest(D) {
+    return D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
   }
   function status(D) {
-    var s = D.story, g = quietGap(s), h = P.headline({ id: g.entry.id, lead: g.entry.outlet, outletHeadlines: g.entry.outletHeadlines });
+    var s = D.story, q = quietest(D), d = Math.round((Date.parse(D.pulledAt) - Date.parse(q.latest_published_at)) / 864e5);
     return cap('one source') + stateLine(T('oneSource')) +
       cap('provisional grouping') + '<h3 class="h-row"' + at('en', s.label) + '>' + esc(s.label) + '</h3>' + stateLine(T('provisional')) +
       '<p class="body">' + esc(T('provisionalSentence')) + '</p>' + stateLine(T('stateShown')) +
-      cap('gone quiet') + '<h3 class="label-l">' + esc(T('lastDevelopment')) + '</h3>' + whose(h, 'h3', 'h-row') + facts([fig(P.time(g.entry.at))]) +
-      stateLine(T('quiet', { d: g.d })) + stateLine(T('stateShown'));
+      cap('gone quiet · ' + d + ' is the days from its latest development to the pull') + '<h3 class="h-row"' + at('en', q.label) + '><a href="story.html">' + esc(q.label) + '</a></h3>' +
+      '<h4 class="label-l">' + esc(T('lastDevelopment')) + '</h4>' + facts([fig(P.time(q.latest_published_at))]) + stateLine(T('quiet', { d: d }));
   }
   function figures(D) {
-    var s = D.story, f = [['figDays', s.daysRunning], ['figDevelopments', s.developments], ['figOutlets', s.outlets], ['figLanguages', s.languages.length]];
+    var s = D.story, f = [['figDays', s.daysRunning], ['figDevelopments', s.developments], ['figOutlets', s.outlets], ['figLanguages', s.languages && s.languages.length]];
     return '<h3 class="label-l">' + esc(T('whereItStands')) + '</h3><div class="figures" style="margin-top:12px">' + f.map(function (x) {
+      if (x[1] == null) return notCounted();
       return '<a class="figure" href="#"><span class="fig">' + P.count(x[1]) + '</span><span>' + esc(T(x[0], { n: x[1] })) + '</span></a>';
     }).join('') + '</div>';
   }
@@ -372,11 +397,12 @@
     return cap('medium · a rail at the start edge') + spec(768, 300, app('rail')) + cap('expanded and up · a top bar') + spec(1200, 170, app('top'));
   }
   function states(D) {
-    return cap('loading') + editionHead(D) + loading() + cap('empty') + editionHead(D) + message(T('noEdition'), T('allStories')) +
-      cap('error') + editionHead(D) + message(T('editionError'), T('tryAgain'));
+    return cap('loading') + editionHead(D, 'hold') + loading() + cap('empty') + editionHead(D) + message(T('noEdition')) +
+      cap('then Everything reported today, directly below') + cap('error') + editionHead(D) + message(T('editionError'), T('tryAgain')) +
+      cap('then Everything reported today, which still shows');
   }
   function focusRings(D) {
-    var s = D.edition[0].story;
+    var s = D.story;
     return vars([['filled', follow({ primary: true, cls: 'is-focus' })], ['outlined', follow({ cls: 'is-focus' })],
       ['link', '<a class="is-focus" href="story.html"' + at('en', s.label) + '>' + esc(s.label) + '</a>'],
       ['filter control', '<button type="button" class="btn btn--icon is-focus" aria-label="' + esc(T('filter')) + '">' + icon('filter') + '</button>'],
@@ -412,14 +438,10 @@
     uiLangs[P.params.lang] = true;
     el.innerHTML = '<div class="sheet"><header>' + wordmark() + '<h1 class="h-page" lang="en" dir="ltr">Direction C · Line · the component sheet</h1></header><hr class="rule">' +
       SHEET.map(function (it) { return sheetItem(it, D); }).join('') + '<div class="foot">' + footer() + '</div></div>';
+    el.addEventListener('click', onChip);
     sizeCaptions(el);
     fit(el);
   }
 
-  root.UI = {
-    esc: esc, fig: fig, icon: icon, wordmark: wordmark, nav: nav, masthead: masthead, shell: shell, fit: fit, footer: footer,
-    button: button, follow: follow, chips: chips, subjects: subjects, field: field, facts: facts, countFacts: countFacts, whose: whose,
-    quote: quote, partOf: partOf, photo: photo, editionItem: editionItem, row: row, editionHead: editionHead, panel: panel,
-    loading: loading, message: message, faces: faces, after: after, today: today, components: components
-  };
+  root.UI = { today: today, components: components, faces: faces, after: after };
 })(window);
