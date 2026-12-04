@@ -72,9 +72,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const sitemap = await fetchStorySitemap(revalidate);
     arcs = (sitemap?.stories ?? []).map((s) => ({
       url: `${SITE_URL}/trending/${s.slug}`,
+      // No changefreq or priority: most of these are stories that stopped moving, and
+      // "hourly" would be false for them. Google and Bing read lastmod and ignore both.
       lastModified: s.lastmod ?? undefined,
-      changeFrequency: "hourly" as const,
-      priority: 0.8,
     }));
   } catch {
     // as above
