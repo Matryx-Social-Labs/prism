@@ -246,7 +246,8 @@ async def day_salt(r, day: str) -> str:
 # until the other kind comes, and `c|<kind>|<dim>` = what was counted as a
 # reader's today, kept so a flood can take it back.
 # Returns {verdict}; once both kinds are held, {'paired', p-field, n, ...}; the
-# first time the cap trips, {'flood', c-field, n, ..., 'c|visitors|', 1 if paired}.
+# first time the cap trips, {'flood', c-field, n, ...} (`c|visitors|` among them when
+# counted_visitor noted one).
 _PAIR = """
 local k, kind = KEYS[1], ARGV[1]
 if kind == 'arrival' and ARGV[2] == 'direct' then
@@ -260,7 +261,6 @@ if kind == 'arrival' and ARGV[2] == 'direct' then
         table.insert(out, all[i]); table.insert(out, all[i + 1]); redis.call('HDEL', k, all[i])
       end
     end
-    if redis.call('HEXISTS', k, 'paired') == 1 then table.insert(out, 'c|visitors|'); table.insert(out, 1) end
     return out
   end
 end
@@ -287,6 +287,17 @@ return out
 """
 
 
+def _pair_key(day: str, visitor_hash: str) -> str:
+    return f"prism:usage:pair:{day}:{visitor_hash}"
+
+
+async def counted_visitor(r, day: str, visitor_hash: str) -> None:
+    """Note that this browser was counted as a visitor today, so a flood takes
+    back only a visitor that was counted (the per-address ceiling may have
+    refused it)."""
+    await r.hset(_pair_key(day, visitor_hash), "c|visitors|", 1)
+
+
 async def reader(r, day: str, visitor_hash: str, kind: str, dim: str) -> tuple[str, list[tuple[str, str, int]]]:
     """Is this arrival or view a reader's? `reader` (already paired today),
     `held` (waiting for the other kind), `flood` (past the fresh-tab cap; the
@@ -294,7 +305,7 @@ async def reader(r, day: str, visitor_hash: str, kind: str, dim: str) -> tuple[s
     visitor as ("visitors", "", 1), to take back), or `paired` with every held
     (kind, dim, n), this one included, to count now. Dims come from closed
     lists, so the hash stays small."""
-    reply = await r.eval(_PAIR, 1, f"prism:usage:pair:{day}:{visitor_hash}", kind, dim,
+    reply = await r.eval(_PAIR, 1, _pair_key(day, visitor_hash), kind, dim,
                          ARRIVALS_PER_VISITOR_PER_DAY, TWO_DAYS_S)
     held = [(*field.split("|", 2)[1:], int(n)) for field, n in zip(reply[1::2], reply[2::2], strict=True)]
     return reply[0], held

@@ -97,11 +97,9 @@ def _rows(event: str, dim: str, verdict: str, held: list[tuple[str, str, int]],
         rows = [(event, dim, 1)]
     elif verdict == "flood" and held:
         # The cap just tripped: what this browser was counted for today as a
-        # reader's is taken back, its views moved to flood. Known edge: the
-        # visitor is taken back whenever it paired, even if its address was past
-        # NEW_VISITORS_PER_IP_PER_DAY and it was never counted, so visitor-days
-        # can read one low (the dashboard clamps at zero).
-        views = sum(n for kind, _, n in held if kind == "view") + (1 if event == "view" else 0)
+        # reader's (its visitor too, if one was counted) is taken back, its
+        # views moved to flood. The trip is always an arrival.
+        views = sum(n for kind, _, n in held if kind == "view")
         rows = [*((kind, d, -n) for kind, d, n in held), ("automated", "flood", views)]
     elif event == "view":
         rows = [("automated", "unpaired" if verdict == "held" else verdict, 1)]
@@ -143,6 +141,8 @@ async def beacon(
         # The pairing hash is per browser per day, so `paired` comes once per visitor.
         new_visitor = verdict == "paired" and not await _over(
             r, f"prism:usage:vip:{day.isoformat()}:{addr}", usage.NEW_VISITORS_PER_IP_PER_DAY)
+        if new_visitor:
+            await usage.counted_visitor(r, day.isoformat(), v)
     except Exception as exc:  # noqa: BLE001 — fail closed: see the module docstring
         logger.warning("beacon_redis_unavailable", error_type=type(exc).__name__)
         return Response(status_code=204)

@@ -434,6 +434,24 @@ async def test_past_the_fresh_tab_ceiling_the_days_reader_counts_move_to_flood(m
     assert _moved(before, await _totals("label", "direct")) == {"view": 1, "arrival": 1, "visitors": 1, "flood": 4}
 
 
+async def test_a_flood_takes_back_only_a_visitor_that_was_counted(monkeypatch):
+    """One address wearing many browsers is past the new-visitor ceiling after
+    the first few; a flood from one that was never counted must not subtract it."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(usage, "ARRIVALS_PER_VISITOR_PER_DAY", 1)
+    monkeypatch.setattr(usage, "NEW_VISITORS_PER_IP_PER_DAY", 1)
+    address = _address()
+    before = await _totals("label", "direct")
+    async with _client() as c:
+        await _arrive(c, _reader(address), page="label")  # the address's one counted visitor
+        uncounted = _reader(address)
+        await _arrive(c, uncounted, page="label")  # pairs, but past the ceiling: no visitor
+        assert _moved(before, await _totals("label", "direct")) == {"view": 2, "arrival": 2, "visitors": 1}
+        await c.post("/api/v1/beacon", json={"e": "arrival"}, headers=uncounted)  # trips its cap
+    assert _moved(before, await _totals("label", "direct")) == {"view": 1, "arrival": 1, "visitors": 1, "flood": 1}
+
+
 async def test_a_flood_takes_back_what_was_counted_as_a_readers():
     held = [("arrival", "direct", 20), ("view", "story", 19), ("view", "feed", 1), ("visitors", "", 1)]
     assert beacon_route._rows("arrival", "direct", "flood", held, new_visitor=False) == [
