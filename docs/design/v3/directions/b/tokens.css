@@ -85,9 +85,11 @@ img { display: block; max-width: 100%; }
 /* ---------- the sheet: "this opens", and nothing else ---------- */
 .sheet { --pad: var(--space-4); position: relative; background: var(--sheet); border-radius: var(--radius-sheet); padding: var(--pad); box-shadow: var(--shadow-sheet); }
 /* "this opens": the chevron at the far end of a sheet's first line, pointing the way the page reads */
-.icon-opens { position: absolute; top: var(--pad); inset-inline-end: var(--pad); color: var(--ink-soft); transform: rotate(-90deg); }
-.icon-opens.is-rtl { transform: rotate(90deg); }
-.sheet > :first-child { padding-inline-end: calc(var(--icon-inline) + var(--space-2)); }
+/* Physical sides on purpose: it sits where the page's lines end, also on a sheet whose own text runs the other way (README §4). */
+.icon-opens { position: absolute; top: var(--pad); right: var(--pad); color: var(--ink-soft); transform: rotate(-90deg); }
+.icon-opens.is-rtl { right: auto; left: var(--pad); transform: rotate(90deg); }
+.sheet > :first-child { padding-right: calc(var(--icon-inline) + var(--space-2)); }
+.sheet:has(> .icon-opens.is-rtl) > :first-child { padding-right: 0; padding-left: calc(var(--icon-inline) + var(--space-2)); }
 .items, .rows { display: flex; flex-direction: column; gap: var(--field); }
 .chart .rows { gap: var(--space-2); }
 .chart .row { --pad: var(--space-3); }

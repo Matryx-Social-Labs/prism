@@ -305,7 +305,8 @@ three doing different things where the contract was silent. Each is now part of 
 - **A row is one block, and its lines share one edge**: the edge its headline or its quote starts at. An
   Urdu headline on an English page starts at the right and its line of facts sits under it at the right;
   an English quote on an Urdu page starts at the left and so does its line. Each string keeps its own
-  `dir` for the order of its words. An arrow that says "this opens" points the way the page reads.
+  `dir` for the order of its words. An arrow that says "this opens" points the way the page reads, and
+  sits where the page's lines end — also on a row whose own text runs the other way.
 - **In a quote's line, the outlet and its time stay together**, with the language when there is one, as
   the line's last part; the speaker and the role wrap above them.
 - **`Test content, not news` stands before the headline it labels.**

@@ -68,7 +68,10 @@
     });
   }
   UI.headLink = function (h, tag, cls, href) {
-    return '<' + tag + ' class="' + cls + '"' + la(h.lang) + '><a class="open" href="' + (href || '#') + '">' + arrowed(h.text) + '</a></' + tag + '>';
+    // A headline that runs the other way: the arrow leaves the text and sits where the page's lines end (README §4)
+    var cross = P.dirOf(h.lang) !== P.dirOf(P.params.lang);
+    return '<' + tag + ' class="' + cls + '"' + la(h.lang) + '><a class="open' + (cross ? ' open--cross' : '') + '" href="' + (href || '#') + '">' +
+      (cross ? '<span>' + esc(h.text) + '</span>' + icon('back', 'i--text arrow') : arrowed(h.text)) + '</a></' + tag + '>';
   };
   UI.photo = function (ph) {
     return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" width="1200" height="800" onerror="this.parentNode.remove()">' +

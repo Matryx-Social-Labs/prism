@@ -76,6 +76,9 @@ a { color: var(--ink); text-decoration: underline var(--underline); text-underli
 .arrow { transform: scaleX(-1); margin-inline-start: var(--space-1); vertical-align: -0.15em; }
 /* it points the way the page reads, whatever the text it follows */
 :root[dir="rtl"] .arrow, .cell[dir="rtl"] .arrow { transform: none; }
+.open--cross { display: flex; flex-direction: row-reverse; align-items: flex-end; gap: var(--space-1); }
+.open--cross > span { flex: 1; }
+.open--cross .arrow { flex: none; margin: 0 0 0.5em; }
 .item-h .arrow, .head .arrow { width: var(--icon); height: var(--icon); vertical-align: middle; } /* centred on the letters' height */
 
 /* ---- Type roles ---- */

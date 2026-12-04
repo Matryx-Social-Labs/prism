@@ -176,9 +176,14 @@ a:active { color: var(--action-press); }
 .pos { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
 .pos .fig { color: var(--ink-2); }
 .rows > li { position: relative; padding-block: var(--space-4); }
-.rows > li:has(> .opens) { padding-inline-end: var(--space-6); }
-.opens { position: absolute; inset-inline-end: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); }
-.opens:dir(rtl) { transform: translateY(-50%); }
+/* Physical sides on purpose: the arrow sits where the page's lines end, also on a row whose own text runs the other way (README §4). */
+.rows > li:has(> .opens) { padding-right: var(--space-6); }
+:root[dir="rtl"] .rows > li:has(> .opens) { padding-right: 0; padding-left: var(--space-6); }
+.opens { position: absolute; right: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); }
+:root[dir="rtl"] .opens { right: auto; left: 0; transform: translateY(-50%); }
+.item { position: relative; }
+.item > .opens { top: var(--space-5); transform: scaleX(-1); } /* an edition item: the arrow ends its position line */
+:root[dir="rtl"] .item > .opens { transform: none; }
 /* A block whose headline or quote runs the other way from the page: its lines start at the page's end, and each
    part's separator moves to its end, where the line clips the one that lands at a line's end. */
 [data-edge="end"] > .facts, [data-edge="end"] > .act { text-align: end; }

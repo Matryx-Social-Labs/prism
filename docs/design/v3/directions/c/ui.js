@@ -195,7 +195,7 @@
     var h = P.headline(item);
     return '<li class="item"' + edge(h.dir || P.dirOf(h.lang)) + '><p class="pos facts"><span class="fig">' + pos + '</span>' + (o.read ? readMark() : '') + '</p>' +
       testLabel(item.test || h.test) + whose(h, 'h2', 'h-item') + countFacts(item) +
-      (o.photo && item.photo ? photo(item.photo) : '') + (item.quote ? quote(item.quote) : '') + (item.story ? partOf(item.story) : '') + '</li>';
+      (o.photo && item.photo ? photo(item.photo) : '') + (item.quote ? quote(item.quote) : '') + (item.story ? partOf(item.story) : '') + opens() + '</li>';
   }
   // o: read, focus. A row is its headline (the whole row is its target), one facts line, and its state in words.
   function row(item, o) {
