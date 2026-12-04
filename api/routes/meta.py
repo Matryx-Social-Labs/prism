@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.routes.trending import indexable_stories
 from api.schemas import (
     FeedOut,
     LensesResponse,
@@ -191,6 +192,33 @@ async def sitemap_records(
         )
     ).all()
     return {"records": [{"id": str(r[0]), "lastmod": r[1].isoformat() if r[1] else None} for r in rows]}
+
+
+@router.get("/api/v1/sitemap/stories")
+async def sitemap_stories(db: AsyncSession = Depends(get_db)):
+    """Every story whose page asks to be indexed (common/stories.story_indexable:
+    judge-built, two developments, two outlets), newest change first, up to the
+    protocol's ceiling. Dormant stories too: the page's robots do not read the status,
+    and the list's 50 rows were all the sitemap used to see. Merged and shadow stories
+    are never served. `lastmod` is the story's last change."""
+    rows = (
+        await db.execute(
+            text(
+                f"""
+                SELECT slug, last_updated_at, member_event_ids, hero_event_id, anchor_event_id, source_count
+                FROM stories
+                WHERE anchor_event_id IS NOT NULL AND merged_into IS NULL AND status <> 'shadow'
+                  -- two records at least (story_members); a NULL hero or list leaves this unknown, which
+                  -- WHERE drops: no hero and fewer than two members is one record at most
+                  AND (jsonb_array_length(member_event_ids) >= 2 OR NOT (member_event_ids ? hero_event_id::text))
+                ORDER BY last_updated_at DESC LIMIT {SITEMAP_MAX_URLS}
+                """
+            )
+        )
+    ).mappings().all()
+    stories = await indexable_stories(db, rows)
+    return {"stories": [{"slug": r["slug"], "lastmod": r["last_updated_at"].isoformat() if r["last_updated_at"] else None}
+                        for r in stories]}
 
 
 NEWS_SITEMAP_CAP = 1000  # Google News reads at most 1,000 URLs per sitemap

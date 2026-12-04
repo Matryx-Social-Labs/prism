@@ -4,12 +4,14 @@ refusal is a zero, not an exception into the worker."""
 
 import json
 import uuid
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import text
 
-from common import indexnow
+from common import indexnow, outlets
 from common.config import get_settings
 from common.db import session_scope
 
@@ -76,7 +78,7 @@ async def test_changed_urls_are_the_served_records_that_moved_and_never_cve_only
                 {"i": str(cve)},
             )
         async with session_scope() as s:
-            urls = await indexnow.changed_urls(s, since_minutes=70)
+            urls = await indexnow.changed_urls(s, _seventy_minutes_ago())
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [str(fresh), str(stale), str(cve)]})
@@ -86,25 +88,32 @@ async def test_changed_urls_are_the_served_records_that_moved_and_never_cve_only
     assert "https://www.readprism.news/feed" in urls and "https://www.readprism.news/trending" in urls
 
 
-async def test_changed_urls_announce_a_story_exactly_when_its_page_asks_to_be_indexed(monkeypatch):
-    # The story page's rule (common/stories.story_indexable): judge-built, two
-    # developments, two outlets — counted as the page counts them, mastheads first.
+def _seventy_minutes_ago() -> datetime:
+    return datetime.now(UTC) - timedelta(minutes=70)
+
+
+async def _skip_without_db() -> None:
     try:
         async with session_scope() as s:
             await s.execute(text("SELECT 1"))
     except Exception:
         pytest.skip("no local database")
-    from common import outlets
 
-    monkeypatch.setattr(get_settings(), "prism_web_url", "https://www.readprism.news")
+
+@asynccontextmanager
+async def seeded_stories(plan: dict[str, dict]):
+    """Stories over real reports, removed afterwards; yields {key: slug}. Per story:
+    `records`, one string per record with a character per outlet reporting it (x and y
+    are two publishers; "xx" is one masthead twice); `judged` (an anchor, default
+    True), `ago` (minutes since it moved, default 0), `status` (default active),
+    `pinned`, `merged`. Every story stores source_count 2, so only the page's own count
+    of mastheads can keep a one-masthead story out; velocity 1000 leads the list.
+    event_memberships is UNIQUE(article_id): one report per membership."""
     tag = uuid.uuid4().hex[:6]
     src = {p: (str(uuid.uuid4()), f"zz_{tag}_{p}") for p in ("x", "y")}
-    # story → (judge-built, the outlets reporting each of its records, minutes ago). Every story
-    # stores source_count 2, so only the page's own count of mastheads can keep c out.
-    plan = {"a": (True, ("x", "y"), 0), "b": (False, ("x", "y"), 0), "c": (True, ("x", "x"), 0),
-            "d": (True, ("x", "y"), 180), "e": (True, ("xy",), 0)}
-    events = {k: [str(uuid.uuid4()) for _ in records] for k, (_, records, _) in plan.items()}
-    reports = [(e, p, str(uuid.uuid4())) for k, (_, records, _) in plan.items() for e, feeds in zip(events[k], records, strict=True) for p in feeds]
+    events = {k: [str(uuid.uuid4()) for _ in spec["records"]] for k, spec in plan.items()}
+    reports = [(e, p, str(uuid.uuid4())) for k, spec in plan.items()
+               for e, feeds in zip(events[k], spec["records"], strict=True) for p in feeds]
     slugs = {k: f"zz-{tag}-{k}" for k in plan}
     all_events = [e for ids in events.values() for e in ids]
     raws = [r for _, _, r in reports]
@@ -121,16 +130,19 @@ async def test_changed_urls_announce_a_story_exactly_when_its_page_asks_to_be_in
                 await s.execute(text("INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count) VALUES (:r, :r, 'x', 'full', 1)"), {"r": raw})
                 await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) VALUES (:m, :e, :r, 'new', true)"),
                                 {"m": str(uuid.uuid4()), "e": e, "r": raw})
-            for k, (judged, _, ago) in plan.items():
+            for k, spec in plan.items():
                 await s.execute(
-                    text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, source_count, anchor_event_id, last_updated_at) "
-                         "VALUES (:i, :s, 'l', '[]'::jsonb, CAST(:m AS jsonb), 2, :a, now() - make_interval(mins => :ago))"),
+                    text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, source_count, velocity, anchor_event_id, "
+                         "status, pinned_until, merged_into, last_updated_at) "
+                         "VALUES (:i, :s, 'l', '[]'::jsonb, CAST(:m AS jsonb), 2, 1000, :a, :st, "
+                         "CASE WHEN CAST(:pin AS boolean) THEN now() + interval '1 day' END, :into, now() - make_interval(mins => :ago))"),
                     {"i": str(uuid.uuid4()), "s": slugs[k], "m": json.dumps(events[k]),
-                     "a": events[k][0] if judged else None, "ago": ago},
+                     "a": events[k][0] if spec.get("judged", True) else None, "st": spec.get("status", "active"),
+                     "pin": spec.get("pinned", False), "into": str(uuid.uuid4()) if spec.get("merged") else None,
+                     "ago": spec.get("ago", 0)},
                 )
         outlets.reset_cache()
-        async with session_scope() as s:
-            urls = await indexnow.changed_urls(s, since_minutes=70)
+        yield slugs
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM stories WHERE slug = ANY(:s)"), {"s": list(slugs.values())})
@@ -140,9 +152,160 @@ async def test_changed_urls_announce_a_story_exactly_when_its_page_asks_to_be_in
             await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"), {"e": all_events})
             await s.execute(text("DELETE FROM sources WHERE slug = ANY(:s)"), {"s": [slug for _, slug in src.values()]})
         outlets.reset_cache()
-    story = {k: f"https://www.readprism.news/trending/{slug}" for k, slug in slugs.items()}
+
+
+async def _announced(plan: dict[str, dict], monkeypatch) -> tuple[dict[str, str], list[str]]:
+    """Seed the plan, run changed_urls over the last 70 minutes; ({key: story url}, urls)."""
+    await _skip_without_db()
+    monkeypatch.setattr(get_settings(), "prism_web_url", "https://www.readprism.news")
+    async with seeded_stories(plan) as slugs:
+        async with session_scope() as s:
+            urls = await indexnow.changed_urls(s, _seventy_minutes_ago())
+    return {k: f"https://www.readprism.news/trending/{slug}" for k, slug in slugs.items()}, urls
+
+
+async def test_changed_urls_announce_a_story_exactly_when_its_page_asks_to_be_indexed(monkeypatch):
+    # The story page's rule (common/stories.story_indexable): judge-built, two
+    # developments, two outlets — counted as the page counts them, mastheads first.
+    story, urls = await _announced(
+        {"a": {"records": ("x", "y")}, "b": {"records": ("x", "y"), "judged": False}, "c": {"records": ("x", "x")},
+         "d": {"records": ("x", "y"), "ago": 180}, "e": {"records": ("xy",)}},
+        monkeypatch,
+    )
     assert story["a"] in urls, "a judge-built story with two developments from two outlets is announced"
     assert story["b"] not in urls, "a Leiden-era story is provisional and asks not to be indexed"
     assert story["c"] not in urls, "one masthead is one outlet, whatever the feed count"
     assert story["d"] not in urls, "a story that did not move in the window is not announced"
     assert story["e"] not in urls, "one development is a record, not a story, however many outlets report it"
+
+
+async def test_changed_urls_announce_a_pinned_story_the_list_shows_and_never_a_shadow_one(monkeypatch):
+    # The list's own condition (common/stories.listed_sql): a founder's pin lists a
+    # dormant story; a shadow story is never served, pinned or not.
+    story, urls = await _announced(
+        {"pinned": {"records": ("x", "y"), "status": "dormant", "pinned": True},
+         "shadow": {"records": ("x", "y"), "status": "shadow", "pinned": True}},
+        monkeypatch,
+    )
+    assert story["pinned"] in urls
+    assert story["shadow"] not in urls
+
+
+async def test_changed_urls_announce_an_absorbed_story_once_it_had_two_records(monkeypatch):
+    # Its page answers a permanent redirect to the story that absorbed it, so the
+    # index moves the URL over; a one-record story never asked to be indexed.
+    story, urls = await _announced(
+        {"two": {"records": ("x", "y"), "status": "dormant", "merged": True},
+         "one": {"records": ("xy",), "status": "dormant", "merged": True}},
+        monkeypatch,
+    )
+    assert story["two"] in urls
+    assert story["one"] not in urls
+
+
+class FakeRedis:
+    """The two calls ping_changed makes; `broken` raises on both, as a down Redis does."""
+
+    def __init__(self, stored: str | None = None, broken: bool = False):
+        self.store = {} if stored is None else {indexnow.SINCE_KEY: stored}
+        self.broken = broken
+
+    async def get(self, key: str) -> str | None:
+        if self.broken:
+            raise ConnectionError("redis down")
+        return self.store.get(key)
+
+    async def set(self, key: str, value: str) -> None:
+        if self.broken:
+            raise ConnectionError("redis down")
+        self.store[key] = value
+
+
+def _answer(monkeypatch, status: int) -> list[list[str]]:
+    """Every POST submit makes is answered `status`; returns the url lists sent."""
+    monkeypatch.setattr(get_settings(), "prism_web_url", "https://www.readprism.news")
+    sent: list[list[str]] = []
+    real = httpx.AsyncClient
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(req.content)["urlList"])
+        return httpx.Response(status)
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **_: real(transport=httpx.MockTransport(handler)))
+    return sent
+
+
+async def _db_now() -> datetime:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT now()"))).scalar_one()
+
+
+async def test_ping_changed_sends_what_moved_since_the_last_accepted_run_less_the_overlap(monkeypatch):
+    await _skip_without_db()
+    stored = await _db_now() - timedelta(minutes=30)
+    redis = FakeRedis(stored.isoformat())
+    monkeypatch.setattr(indexnow, "get_redis", lambda: redis)
+    sent = _answer(monkeypatch, 200)
+    # Before the stored run less the overlap, and inside the overlap.
+    older, newer = uuid.uuid4(), uuid.uuid4()
+    two_outlets = '{"source_slugs": ["zz_a", "zz_b"]}'
+    try:
+        async with session_scope() as s:
+            for i, ago in ((older, 40), (newer, 31)):
+                await s.execute(text("INSERT INTO events (id,title,summary,last_updated_at,projection) "
+                                     "VALUES (:i,'r','s',now() - make_interval(mins => :ago), CAST(:p AS jsonb))"),
+                                {"i": str(i), "ago": ago, "p": two_outlets})
+        async with session_scope() as s:
+            await indexnow.ping_changed(s)
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [str(older), str(newer)]})
+    assert f"https://www.readprism.news/story/{newer}" in sent[0]
+    assert f"https://www.readprism.news/story/{older}" not in sent[0]
+    assert datetime.fromisoformat(redis.store[indexnow.SINCE_KEY]) > stored, "an accepted POST advances the key"
+
+
+async def test_a_refused_post_leaves_the_key_so_the_next_run_covers_it(monkeypatch):
+    await _skip_without_db()
+    stored = (await _db_now() - timedelta(minutes=30)).isoformat()
+    redis = FakeRedis(stored)
+    monkeypatch.setattr(indexnow, "get_redis", lambda: redis)
+    sent = _answer(monkeypatch, 403)
+    monkeypatch.setattr(indexnow, "changed_urls", _returning(["https://www.readprism.news/story/1"]))
+    async with session_scope() as s:
+        assert await indexnow.ping_changed(s) == 0
+    assert sent, "the POST was made"
+    assert redis.store[indexnow.SINCE_KEY] == stored
+
+
+async def test_nothing_to_send_advances_the_key(monkeypatch):
+    await _skip_without_db()
+    stored = await _db_now() - timedelta(minutes=30)
+    redis = FakeRedis(stored.isoformat())
+    monkeypatch.setattr(indexnow, "get_redis", lambda: redis)
+    monkeypatch.setattr(indexnow, "changed_urls", _returning([]))
+    async with session_scope() as s:
+        await indexnow.ping_changed(s)
+    assert datetime.fromisoformat(redis.store[indexnow.SINCE_KEY]) > stored
+
+
+def _returning(urls: list[str], seen: list | None = None):
+    async def changed_urls(_db, since: datetime) -> list[str]:
+        if seen is not None:
+            seen.append(since)
+        return urls
+
+    return changed_urls
+
+
+@pytest.mark.parametrize("redis", [FakeRedis(broken=True), FakeRedis(), FakeRedis("not a time")],
+                         ids=["redis down", "no key", "unreadable"])
+async def test_ping_changed_falls_back_to_seventy_minutes_without_raising(monkeypatch, redis):
+    await _skip_without_db()
+    monkeypatch.setattr(indexnow, "get_redis", lambda: redis)
+    seen: list[datetime] = []
+    monkeypatch.setattr(indexnow, "changed_urls", _returning([], seen))
+    async with session_scope() as s:
+        await indexnow.ping_changed(s)
+    behind = await _db_now() - seen[0]
+    assert timedelta(minutes=70) <= behind < timedelta(minutes=71)

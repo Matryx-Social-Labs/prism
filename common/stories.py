@@ -19,7 +19,15 @@ def boundary_status(anchor_event_id) -> str:
 
 
 def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
-    """The rule the story page's robots (web/src/app/trending/[slug]/page.tsx) and the
-    sitemap (web/src/app/sitemap.ts) apply. The worker announces to IndexNow exactly
-    this set (common/indexnow.changed_urls)."""
+    """Does a story's page ask to be indexed? Served as `indexable` on the list and the
+    page (api/routes/trending), which the page's robots read; applied over rows by
+    api/routes/trending.indexable_stories for the stories sitemap and IndexNow."""
     return boundary == "verified" and developments >= 2 and outlets >= 2
+
+
+def listed_sql(alias: str) -> str:
+    """SQL: is the stories row `alias` on the list (/api/v1/trending)? Active, or pinned
+    by a founder (api/routes/admin_stories.py) while the pin holds; never a shadow
+    story, never a merged one. `alias` is a table alias pasted into the SQL — never a value."""
+    a = alias
+    return f"({a}.status = 'active' OR ({a}.pinned_until > now() AND {a}.status <> 'shadow')) AND {a}.merged_into IS NULL"
