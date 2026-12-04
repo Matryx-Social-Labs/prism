@@ -233,21 +233,36 @@
     uiLangs[P.params.lang] = true;
     el.innerHTML = shell(o);
     el.addEventListener('click', onChip);
-    el.addEventListener('click', onMenu);
+    el.addEventListener('click', onPanel);
+    el.addEventListener('click', onClear);
     fit(el);
     root.addEventListener('resize', function () { fit(el); });
   }
-  // Menu (a record page at compact) opens the panel with the wordmark and the five; Close or the scrim closes it.
-  function onMenu(e) {
-    var s = e.target.closest('.shell');
-    if (!s) return;
-    if (e.target.closest('.menu-btn')) {
-      s.insertAdjacentHTML('beforeend', panel(T('menu'), wordmark() + '<nav class="menu-rows" aria-label="' + esc(T('navLabel')) + '">' + s.querySelector('.nav').innerHTML + '</nav>'));
-      s.querySelector('.panel .btn').focus();
-    } else if (e.target.closest('.scrim, .panel__title .btn')) {
-      s.querySelectorAll('.scrim, .panel').forEach(function (x) { x.remove(); });
-      s.querySelector('.menu-btn').focus();
-    }
+  // Menu (a record page at compact) opens the panel with the wordmark and the five; a story's outlets and languages
+  // figures open Who reported it, languages at its first language group.
+  function onPanel(e) {
+    var s = e.target.closest('.shell'), b = e.target.closest('.menu-btn, [data-panel]');
+    if (!s || !b) return;
+    if (b.matches('.menu-btn')) return openPanel(s, b, T('menu'), wordmark() + '<nav class="menu-rows" aria-label="' + esc(T('navLabel')) + '">' + s.querySelector('.nav').innerHTML + '</nav>');
+    openPanel(s, b, T('whoReported'), storyWho(P.data().story));
+    var first = b.dataset.panel === 'languages' && s.querySelector('dialog .lang-h');
+    if (first) first.focus();
+  }
+  // A panel is a native dialog: showModal blocks the page and keeps focus in it, Escape closes it; so do Close and a tap
+  // on the scrim (the dialog's backdrop). Closed, it is removed and focus returns to what opened it.
+  function openPanel(s, opener, title, body) {
+    s.insertAdjacentHTML('beforeend', panel(title, body, 'dialog'));
+    var d = s.lastElementChild;
+    d.addEventListener('close', function () { d.remove(); opener.focus(); });
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('.panel__title .btn')) d.close(); });
+    d.showModal();
+  }
+  // The search field's clear control empties the field and gives it focus.
+  function onClear(e) {
+    var b = e.target.closest('.field .btn'), input = b && b.parentNode.querySelector('input');
+    if (!input) return;
+    input.value = '';
+    input.focus();
   }
   function section(heading, body, attrs) { return '<section class="sect"' + (attrs || '') + '><h2 class="label-l">' + heading + '</h2>' + body + '</section>'; }
   function actions(first, second) { return '<div class="acts">' + first + second + '</div>'; }
@@ -295,24 +310,27 @@
     var more = key === 'began' ? '' : factsOf(T('outletsLanguages', { k: e.outlets, l: e.languages.length }), fig) + (e.outlets === 1 ? stateLine(T('oneSource')) : '');
     return section(esc(T(key)), facts([fig(when)]) + whose(P.headline(e), 'h3', 'h-item') + more);
   }
-  function entry(e) {
-    return '<li>' + facts([fig(P.time(e.at))]) + whose(P.headline(e), 'h3', 'h-row') + (e.outlets === 1 ? stateLine(T('oneSource')) : '') + '</li>';
+  function entry(e, underDay) { // under its date, the clock time alone
+    return '<li>' + facts([fig(P.time(e.at, underDay ? e.at : null))]) + whose(P.headline(e), 'h3', 'h-row') + (e.outlets === 1 ? stateLine(T('oneSource')) : '') + '</li>';
   }
-  function entries(list) { return '<ol class="rows">' + list.map(entry).join('') + '</ol>'; }
+  function entries(list, underDay) { return '<ol class="rows">' + list.map(function (e) { return entry(e, underDay); }).join('') + '</ol>'; }
   // README §4: the three newest; then what remains of the three most recent days, each under its date; then the button.
   var NEWEST = 3, RECENT_DAYS = 3;
   function timeline(s) {
     var tl = s.timeline.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }), days = [];
     tl.forEach(function (e) { var d = P.day(e.at); if (days.indexOf(d) < 0) days.push(d); });
+    var drawn = Math.min(NEWEST, tl.length);
     var byDay = days.slice(0, RECENT_DAYS).map(function (d) {
       var list = tl.slice(NEWEST).filter(function (e) { return P.day(e.at) === d; });
-      return list.length ? '<h3 class="state day">' + esc(d) + '</h3>' + entries(list) : '';
+      drawn += list.length;
+      return list.length ? '<h3 class="state day">' + esc(d) + '</h3>' + entries(list, true) : '';
     }).join('');
-    return section(esc(T('howUnfolded')), entries(tl.slice(0, NEWEST)) + byDay + '<p class="act">' + button(T('olderDevelopments')) + '</p>', ' id="timeline"');
+    var older = s.developments > drawn ? '<p class="act">' + button(T('olderDevelopments')) + '</p>' : '';
+    return section(esc(T('howUnfolded')), entries(tl.slice(0, NEWEST)) + byDay + older, ' id="timeline"');
   }
   function story(el) {
-    var D = P.data(), s = D.story, d = daysSince(D, s.latest.at), quiet = d >= QUIET_DAYS;
-    var main = storyHead(s) + '<section class="sect">' + figures(D, ['record.html', '#timeline'], 'h2') + (quiet ? stateLine(T('quiet', { d: d })) : '') + '</section>' +
+    var D = P.data(), s = D.story, d = daysSince(D, s.latest.at), quiet = isQuiet(d);
+    var main = storyHead(s) + '<section class="sect">' + figures(D, ['record.html', '#timeline'], 'h2', true) + (quiet ? stateLine(T('quiet', { d: d })) : '') + '</section>' +
       development(s.latest, quiet ? 'lastDevelopment' : 'latest', quiet ? P.day(s.latest.at) : P.time(s.latest.at)) +
       (s.first.id !== s.latest.id ? development(s.first, 'began', P.day(s.first.at)) : '') +
       '<div class="sect">' + actions(follow({ primary: true }), button(T('share'), { icon: 'share' })) + '</div>' + timeline(s);
@@ -322,13 +340,15 @@
   // ---- Search results ----
   // A story found: its name, its developments and the time of its latest, or quiet by spec 06's rule.
   function storyRow(D, s) {
-    var d = daysSince(D, s.latest_published_at), quiet = d >= QUIET_DAYS;
+    var d = daysSince(D, s.latest_published_at), quiet = isQuiet(d);
     return '<li><h3 class="h-row"' + at('en', s.label) + '><a href="story.html">' + esc(s.label) + '</a></h3>' +
       facts([fig(T('developments', { d: s.developments }))].concat(quiet ? [] : [fig(P.time(s.latest_published_at))])) + (quiet ? stateLine(T('quiet', { d: d })) : '') + '</li>';
   }
-  // A group's heading carries its count as a figure; data-subject is its chip's word.
+  // A group's heading, with its count as a figure at the line's far end, outside the heading's words; data-subject is
+  // its chip's word.
   function group(key, chip, items) {
-    return section(esc(T(key)) + ' <span class="fig">' + P.count(items.length) + '</span>', '<ol class="rows">' + items.join('') + '</ol>', ' data-subject="' + esc(chip) + '"');
+    return '<section class="sect" data-subject="' + esc(chip) + '"><div class="group-h"><h2 class="label-l">' + esc(T(key)) + '</h2><span class="fig">' +
+      P.count(items.length) + '</span></div><ol class="rows">' + items.join('') + '</ol></section>';
   }
   function searchBody(D, st) {
     var S = D.search, q = st === 'empty' ? D.searchEmpty.query : S.query, kinds = [T('all'), T('navStories'), T('reports')];
@@ -444,8 +464,25 @@
   // r: the record (default D.record). One outlet has no split, only One source so far.
   function whoReported(D, rowsToo, r) {
     r = r || D.record;
-    var split = r.outlets === 1 ? stateLine(T('oneSource')) : r.split ? Object.keys(r.split).map(function (k) { return '<p class="facts">' + esc(T('kind_' + k)) + ' <span class="fig">' + P.count(r.split[k]) + '</span></p>'; }).join('') : notCounted();
-    return '<p class="body">' + fig(T('outletsOfN', { k: r.outlets, N: D.monitoredOutlets })) + '</p>' + split + (rowsToo ? groups(r) : '');
+    return '<p class="body">' + fig(T('outletsOfN', { k: r.outlets, N: D.monitoredOutlets })) + '</p>' + splitOf(r) + (rowsToo ? groups(r) : '');
+  }
+  function splitOf(r) {
+    return r.outlets === 1 ? stateLine(T('oneSource')) : r.split ? Object.keys(r.split).map(function (k) { return '<p class="facts">' + esc(T('kind_' + k)) + ' <span class="fig">' + P.count(r.split[k]) + '</span></p>'; }).join('') : notCounted();
+  }
+  // A story's Who reported it (spec 06): its outlets and languages, the split, then every outlet grouped by language
+  // (groups by outlets, outlets by reports, most first, ties by name). What is not counted reads as not counted.
+  function storyWho(s) {
+    var l = s.languages && s.languages.length;
+    var head = l ? factsOf(T('outletsLanguages', { k: s.outlets, l: l }), fig) : facts([fig(P.count(s.outlets) + ' ' + T('figOutlets', { n: s.outlets }))]);
+    var most = function (a, b, n) { return n(b) - n(a) || a.name.localeCompare(b.name); };
+    var by = (s.outletsByLanguage || []).slice().sort(function (a, b) { return b.outlets.length - a.outlets.length || a.lang.localeCompare(b.lang); });
+    return head + splitOf(s) + (s.outletsByLanguage ? by.map(function (g) {
+      var list = g.outlets.slice().sort(function (a, b) { return most(a, b, function (x) { return x.reports; }); });
+      return '<div class="group-h lang-h" tabindex="-1"><h3 class="label-l"' + at(g.lang, P.langName(g.lang)) + '>' + esc(P.langName(g.lang)) + '</h3><span class="fig">' + P.count(list.length) + '</span></div>' +
+        '<ul class="groups">' + list.map(function (o) {
+          return '<li><span>' + esc(o.name) + '</span><span class="facts">' + fig(P.count(o.reports) + ' ' + T('figReports', { n: o.reports })) + '</span></li>';
+        }).join('') + '</ul>';
+    }).join('') : s.split ? notCounted() : '');
   }
   function groups(r) {
     var by = {};
@@ -463,7 +500,11 @@
       cap('a figure not counted yet') + notCounted();
   }
   // A figure that is not counted: the dash and the library's words, never a link.
-  function notCounted() { return '<div class="figure"><span class="fig">' + P.dash + '</span><span>' + esc(T('notCounted')) + '</span></div>'; }
+  function notCounted(label) {
+    return '<div class="figure"><span class="fig">' + P.dash + '</span>' + (label ? '<span>' + esc(label) + '</span>' : '') + '<span>' + esc(T('notCounted')) + '</span></div>';
+  }
+  // A plural slot only, never printed: 2 takes the `other` form in all four interface languages.
+  var OTHER = 2;
   function headStates(D) {
     var all = D.edition.concat(D.chart), r = D.record;
     var shown = function (h) { return h ? whose(h, 'h3', 'h-row') : cap('no real item in this state in this language'); };
@@ -489,7 +530,8 @@
   }
   // Whole days from a development to the pull; spec 06 calls a story quiet at QUIET_DAYS or more.
   var QUIET_DAYS = 7;
-  function daysSince(D, iso) { return Math.round((Date.parse(D.pulledAt) - Date.parse(iso)) / 864e5); }
+  function daysSince(D, iso) { return Math.floor((Date.parse(D.pulledAt) - Date.parse(iso)) / 864e5); }
+  function isQuiet(d) { return d >= QUIET_DAYS; }
   function status(D) {
     var s = D.story, q = quietest(D), d = daysSince(D, q.latest_published_at);
     return cap('one source') + stateLine(T('oneSource')) +
@@ -498,13 +540,16 @@
       cap('gone quiet · ' + d + ' is the days from its latest development to the pull') + '<h3 class="h-row"' + at('en', q.label) + '><a href="story.html">' + esc(q.label) + '</a></h3>' +
       '<h4 class="label-l">' + esc(T('lastDevelopment')) + '</h4>' + facts([fig(P.time(q.latest_published_at))]) + stateLine(T('quiet', { d: d }));
   }
-  // hrefs: where each of the four goes (default '#'); on a provisional story the second counts reports.
-  function figures(D, hrefs, tag) {
+  // hrefs: where each of the four goes (default '#'); on a provisional story the second counts reports. panel: outlets
+  // and languages open Who reported it (spec 06: a button that opens a dialog).
+  function figures(D, hrefs, tag, panel) {
     var s = D.story, h = hrefs || [], f = [['figDays', s.daysRunning], [s.status === 'provisional' ? 'figReports' : 'figDevelopments', s.developments],
       ['figOutlets', s.outlets], ['figLanguages', s.languages && s.languages.length]];
     return '<' + (tag || 'h3') + ' class="label-l">' + esc(T('whereItStands')) + '</' + (tag || 'h3') + '><div class="figures" style="margin-top:12px">' + f.map(function (x, i) {
-      if (x[1] == null) return notCounted();
-      return '<a class="figure" href="' + (h[i] || '#') + '"><span class="fig">' + P.count(x[1]) + '</span><span>' + esc(T(x[0], { n: x[1] })) + '</span></a>';
+      if (x[1] == null) return notCounted(T(x[0], { n: OTHER }));
+      var inner = '<span class="fig">' + P.count(x[1]) + '</span><span>' + esc(T(x[0], { n: x[1] })) + '</span>';
+      return panel && i > 1 ? '<button type="button" class="figure" aria-haspopup="dialog" data-panel="' + (i === 3 ? 'languages' : 'outlets') + '">' + inner + '</button>'
+        : '<a class="figure" href="' + (h[i] || '#') + '">' + inner + '</a>';
     }).join('') + '</div>';
   }
   var MARK = { markets: ['reading-1', '<circle cx="6" cy="6" r="6"/>'], cyber: ['reading-2', '<rect width="12" height="12"/>'],
@@ -512,17 +557,19 @@
   // A reading: its mark and name, its text; o.points adds its points, o.tag its heading level, o.cls the section's class.
   function readingBlock(r, o) {
     o = o || {};
-    var m = MARK[r.lens], tag = o.tag || 'h3';
+    var m = MARK[r.lens], tag = o.tag || 'h3'; // a lens outside the four has no mark yet: the reading is drawn without one
     var points = o.points && r.points ? '<ul class="points">' + r.points.map(function (p) { return '<li' + at('en', p) + '>' + esc(p) + '</li>'; }).join('') + '</ul>' : '';
-    return '<section class="reading' + (o.cls ? ' ' + o.cls : '') + '"><' + tag + ' class="label-l"><svg class="mark" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill:var(--' + m[0] + ')">' +
-      m[1] + '</svg><span' + at('en', r.name) + '>' + esc(r.name) + '</span></' + tag + '><p class="body"' + at('en', r.text) + '>' + esc(r.text) + '</p>' + points + '</section>';
+    return '<section class="reading' + (o.cls ? ' ' + o.cls : '') + '"><' + tag + ' class="label-l">' + (m ? '<svg class="mark" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill:var(--' + m[0] + ')">' +
+      m[1] + '</svg>' : '') + '<span' + at('en', r.name) + '>' + esc(r.name) + '</span></' + tag + '><p class="body"' + at('en', r.text) + '>' + esc(r.text) + '</p>' + points + '</section>';
   }
   function reading(D) {
     return cap('present') + readingBlock(D.recordReading.readings[0]) + cap('absent: nothing is drawn, no heading, no empty state');
   }
-  function panel(title, body) {
-    return '<div class="scrim"></div><div class="panel" role="dialog" aria-label="' + esc(title) + '"><div class="panel__title"><h2 class="label-l">' + esc(title) + '</h2>' +
-      button(T('close'), { icon: 'close', small: true }) + '</div><div class="panel__body">' + body + '</div></div>';
+  // tag 'dialog': the live panel (showModal draws the scrim as its backdrop); default: the sheet's specimen, drawn open.
+  function panel(title, body, tag) {
+    var live = tag === 'dialog';
+    return (live ? '' : '<div class="scrim"></div>') + '<' + (live ? 'dialog' : 'div role="dialog"') + ' class="panel" aria-label="' + esc(title) + '"><div class="panel__title"><h2 class="label-l">' + esc(title) + '</h2>' +
+      button(T('close'), { icon: 'close', small: true }) + '</div><div class="panel__body">' + body + '</div></' + (live ? 'dialog' : 'div') + '>';
   }
   function panelSpec(D) {
     return spec(320, 640, shell({ kind: 'app', current: 'today', bare: true, base: 'bar', main: editionHead(D, true) + panel(T('whoReported'), whoReported(D, true)) }));

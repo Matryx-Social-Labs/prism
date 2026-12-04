@@ -165,11 +165,11 @@
   UI.error = function (key) { return '<div class="msg" role="alert">' + UI.state(t(key)) + UI.button(t('tryAgain')) + '</div>'; };
 
   // ---- The page frame ----
-  UI.page = function (o) { // o: {kind, current, back, main, side}; side: a second column from 1280 up
+  UI.page = function (o) { // o: {kind, current, back, main}
     return '<div class="shell shell--' + o.kind + '"><a class="skip" href="#main">' + esc(t('skip')) + '</a>' +
       '<header class="mast">' + UI.wordmark() + '</header>' + (o.kind === 'record' ? UI.topbar(o) + UI.menuPanel(o) : '') +
       UI.nav(o) + '<main id="main" class="col" tabindex="-1">' + (o.back ? UI.back(o.back, 'back-col') : '') + o.main + '</main>' +
-      (o.side || '') + UI.footer() + '</div><p class="toast' + (o.kind === 'app' ? ' toast--app' : '') + '" role="status" aria-live="polite"></p>';
+      UI.footer() + '</div><p class="toast' + (o.kind === 'app' ? ' toast--app' : '') + '" role="status" aria-live="polite"></p>';
   };
 
   // ---- Today (spec 01, README §4) ----
@@ -213,11 +213,7 @@
     groups.forEach(function (g) { g.hidden = code !== 'all' && g.dataset.group !== code; });
     if (!groups.length) scope.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
   }
-  function open(root, pid, inSide) { // shown open beside the header, a panel's figures move focus to it; otherwise it opens
-    var side = root.querySelector('.side');
-    if (pid === 'who' && !inSide && side && side.offsetParent) side.querySelector('h2').focus();
-    else { var p = document.getElementById(pid); if (p) p.showModal(); }
-  }
+  function open(pid) { var p = document.getElementById(pid); if (p) p.showModal(); }
   function toast(root, text) {
     var el = root.querySelector('.toast');
     el.innerHTML = icon('check', 'i--text') + esc(text);
@@ -228,7 +224,7 @@
   function onClick(root, e) {
     var el = e.target.closest('[data-open],[data-close],[data-subject].chip,.chip-more,[data-share],[data-clear]');
     if (!el) return;
-    if (el.hasAttribute('data-open')) open(root, el.dataset.open, el.closest('.side'));
+    if (el.hasAttribute('data-open')) open(el.dataset.open);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
     else if (el.classList.contains('chip-more')) el.setAttribute('aria-expanded', el.parentNode.toggleAttribute('data-wrap'));
     else if (el.hasAttribute('data-close')) el.closest('dialog').close();
@@ -414,8 +410,9 @@
       labelled('Translated', UI.quote(direct, t('translated')) + stateShown()) + labelled('A line of five parts', UI.quote(five));
   }
   // Gone quiet, on the story in the search whose latest development is oldest: a real story, really quiet (spec 06: 7 days)
-  function daysSince(iso) { return Math.round((Date.parse(P.data().pulledAt) - Date.parse(iso)) / 864e5); }
+  function daysSince(iso) { return Math.floor((Date.parse(P.data().pulledAt) - Date.parse(iso)) / 864e5); }
   var QUIET_DAYS = 7; // spec 06
+  function quietDays(iso) { var d = daysSince(iso); return d >= QUIET_DAYS ? d : 0; } // 0: not quiet
   function quietStory(D) {
     var q = D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
     return { story: q, d: daysSince(q.latest_published_at) };
@@ -578,7 +575,7 @@
       (L.outlets === 1 ? UI.state(t('oneSource')) : '') + '</div>';
   }
   function storyHead(S) {
-    var prov = S.status === 'provisional', d = daysSince(S.latest.at), quiet = d >= QUIET_DAYS;
+    var prov = S.status === 'provisional', d = quietDays(S.latest.at), quiet = d > 0;
     return '<header class="story-head"><div class="rec-head"><p class="label">' + esc(P.subject(S.sector)) + '</p>' + (prov ? UI.state(t('provisional')) : '') +
       '<h1 class="head"' + la('en') + '>' + esc(S.label) + '</h1>' + (prov ? '<p class="body">' + esc(t('provisionalSentence')) + '</p>' : '') + UI.test(S) +
       (S.outlets === 1 ? UI.state(t('oneSource')) : '') + '</div><div class="rec-head">' + figures(S, FIG_LINKS) + (quiet ? UI.state(t('quiet', { d: d })) : '') +
@@ -593,39 +590,34 @@
   }
   // The three newest; then what remains of the three most recent days, each under its date; then Older developments
   function unfolded(S) {
-    var tl = S.timeline, dayOf = function (e) { return P.day(e.at); };
+    var tl = S.timeline.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }), dayOf = function (e) { return P.day(e.at); };
     var days = tl.map(dayOf).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 3);
     var list = function (es, at) { return '<ol class="rows">' + es.map(function (e) { return entry(e, at(e)); }).join('') + '</ol>'; };
-    return sec('unf-h', esc(t('howUnfolded')), list(tl.slice(0, 3), function (e) { return P.time(e.at); }) + days.map(function (d) {
+    var at = function (e) { return P.time(e.at); }, clock = function (e) { return P.time(e.at, e.at); }, drawn = 3; // under its date, the clock time alone
+    var byDay = days.map(function (d) {
       var es = tl.slice(3).filter(function (e) { return dayOf(e) === d; });
-      return es.length ? '<h3 class="label day">' + esc(d) + '</h3>' + list(es, function (e) { return P.time(e.at, e.at); }) : '';
-    }).join('') + '<p>' + UI.button(t('olderDevelopments')) + '</p>');
-  }
-  var SIDE_OUTLETS = 12; // spec 06: open beside the header, the twelve with the most reports
-  function side(S) {
-    var all = S.outletsByLanguage && [].concat.apply([], S.outletsByLanguage.map(function (g) { return g.outlets; }))
-      .sort(function (a, b) { return b.reports - a.reports || a.name.localeCompare(b.name); });
-    return '<aside class="side" aria-labelledby="side-h"><h2 class="page-h" id="side-h" tabindex="-1">' + esc(t('whoReported')) + '</h2>' +
-      (all ? '<div><p class="facts">' + dotted(figs(t('outletsLanguages', { k: S.outlets, l: S.languages.length }))) + '</p>' + split(S.split) + '</div>' +
-        '<ul class="group">' + all.slice(0, SIDE_OUTLETS).map(outletLi).join('') + '</ul><p><button type="button" class="linkish" data-open="who" aria-haspopup="dialog">' +
-        esc(t('allK', { k: S.outlets })) + '</button></p>' : notCountedBig()) + '</aside>';
+      drawn += es.length;
+      return es.length ? '<h3 class="label day">' + esc(d) + '</h3>' + list(es, clock) : '';
+    }).join('');
+    return sec('unf-h', esc(t('howUnfolded')), list(tl.slice(0, 3), at) + byDay +
+      (S.developments > Math.min(drawn, tl.length) ? '<p>' + UI.button(t('olderDevelopments')) + '</p>' : ''));
   }
   UI.story = function (root) {
     var S = P.data().story;
-    root.innerHTML = UI.page({ kind: 'record', current: 'stories', back: 'backStories', side: side(S),
+    root.innerHTML = UI.page({ kind: 'record', current: 'stories', back: 'backStories',
       main: storyHead(S) + unfolded(S) + UI.panel('who', t('whoReported'), whoBody(S, true)) });
     UI.wire(root);
   };
 
   // =================== Search results (README §4) ===================
   function foundStory(s) { // its name, its developments and the time of its latest, or quiet by spec 06's rule
-    var d = daysSince(s.latest_published_at), quiet = d >= QUIET_DAYS;
+    var d = quietDays(s.latest_published_at), quiet = d > 0;
     return '<li class="row">' + UI.headLink({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') + '<p class="facts">' +
       dots([figs(t('developments', { d: s.developments }))].concat(quiet ? [] : [esc(P.time(s.latest_published_at))])) + '</p>' +
       (quiet ? UI.state(t('quiet', { d: d })) : '') + '</li>';
   }
-  function group(code, key, rows) { // a group's heading carries its count as a figure
-    return sec('g-' + code, esc(t(key)) + ' <b class="fig" dir="ltr">' + esc(P.count(rows.length)) + '</b>', '<ul class="rows">' + rows.join('') + '</ul>',
+  function group(code, key, rows) { // a group's heading carries its count as a figure, at the line's far end; heard after a pause
+    return sec('g-' + code, '<span>' + esc(t(key)) + '</span><span class="vh"> · </span><b class="fig" dir="ltr">' + esc(P.count(rows.length)) + '</b>', '<ul class="rows">' + rows.join('') + '</ul>',
       ' data-group="' + code + '"');
   }
   UI.search = function (root) {

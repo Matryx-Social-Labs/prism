@@ -14,7 +14,7 @@
   --weight-text: 400; --weight-strong: 700; --leading-figure: 1.2; --leading-indic: 1.6; --leading-indic-head: 1.45; --leading-urdu: 1.8;
   --leading-headline: 1.15; --leading-item: 1.2; --leading-row: 1.4; --leading-body: 1.5; --leading-facts: 1.45;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 64px; --space-7: 96px;
-  --column: 680px; --column-start: 64px; --column-2: 320px; --gutter-time: 56px; --state-mark: 8px;
+  --column: 680px; --column-start: 64px; --gutter-time: 56px; --state-mark: 8px;
   --radius-control: 8px; --radius-panel: 16px; --radius-pill: 999px; /* controls and panels only; all else is square */
   --line-current: 3px; /* the one counted line */ --underline: 1px; --outline: 1px; --ring: 2px; --ring-offset: 2px;
   --icon: 24px; --icon-text: 16px; --icon-stroke: 1.5px; --icon-stroke-current: 2.5px;
@@ -277,15 +277,7 @@ button.figure { padding: 0; border: 0; background: none; text-align: start; curs
 .results { display: grid; margin-block-start: var(--space-5); }
 .results > .chips + .sec { margin-block-start: var(--space-5); } /* the first group sits under its filter, not a section away */
 main > .msg, main > .loading { margin-block-start: var(--space-5); }
-.side { display: none; }
-@container app (min-width: 1280px) {
-  .shell:has(> .side) { grid-template-columns: var(--sidebar) calc(var(--column-start) + var(--column)) minmax(0, 1fr); }
-  .side { display: grid; align-content: start; gap: var(--space-4); grid-column: 3; grid-row: 1 / 4; position: sticky; top: 0;
-    max-height: 100dvh; overflow-y: auto; max-width: var(--column-2); margin-inline-start: var(--column-start); padding-block: var(--space-5); }
-  .side li { align-items: baseline; }
-  .side .page-h:focus { outline: none; }
-  .side .page-h:focus-visible { outline: var(--ring) solid var(--ink); }
-}
+[data-group] > .label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space-4); } /* a group's count at the line's far end */
 
 /* ---- Panel (blocking) and toast: the two motions (§10) ---- */
 .panel { margin: 0; padding: 0; border: 0; background: var(--over); color: var(--ink); width: 100%; max-width: none;

@@ -268,7 +268,7 @@ reports found.
   `DATA.recordReading`; with `lang=kn`, `DATA.recordKn`; `reading=1` wins when both are given.
 - **A story's timeline** is drawn from the timeline the data holds: the three newest entries first; then
   what remains of the three most recent days in it, each day under its date (`P.day`), newest first; then
-  `Older developments`, a button that does nothing here. An entry is its time, its headline (`P.headline`),
+  `Older developments`, a button that does nothing here. An entry is its time (under a date, the clock time alone), its headline (`P.headline`),
   whose headline it is, and `One source so far` when one outlet reported it. An entry links to a record.
 - **A story's header** follows spec 06 to the letter, the quiet and not-counted cases included. Under
   `stress=1` the story's languages are not counted: that figure is `—` with `Not counted yet`.

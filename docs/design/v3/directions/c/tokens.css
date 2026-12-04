@@ -274,3 +274,19 @@ main { overflow-wrap: break-word; }
   .btn__in { min-width: 0; max-width: 100%; }
   .btn__in > span { min-width: 0; overflow-wrap: break-word; }
 }
+/* A live panel is a native dialog (showModal): the UA's frame is taken off, the scrim is its backdrop, and the
+   compact panel keeps to the bottom edge. */
+dialog.panel { margin: 0; padding: 0; border: 0; top: auto; width: auto; max-width: none; color: var(--ink); overflow: hidden; }
+dialog.panel:not([open]) { display: none; }
+dialog.panel::backdrop { background: var(--scrim); }
+/* A figure that opens a panel looks as a figure that goes somewhere does: cobalt, underlined */
+button.figure { padding: 0; border: 0; background: none; color: var(--action); text-align: start; cursor: pointer; }
+button.figure > span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+/* A heading with its count at the line's far end (search's groups, a panel's language groups) */
+.group-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); }
+.group-h .fig { font-size: var(--fs-small); }
+.group-h + * { margin-top: var(--space-3); }
+.lang-h { margin-top: var(--space-5); }
+.lang-h + .groups { margin-top: var(--space-2); }
+/* Nastaliq's descenders run deep: on Urdu text an underline sits clear of them */
+a:lang(ur), button.figure > span:lang(ur) { text-underline-offset: .6em; }

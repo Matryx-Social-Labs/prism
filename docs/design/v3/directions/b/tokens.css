@@ -32,10 +32,12 @@
 @media (prefers-reduced-motion: reduce) { :root { --open: 0ms; --close: 0ms; } }
 
 /* Latin inside a page in another script takes Latin's values back (decided: §14 sets them only on :root). */
-:lang(en) { --leading-head: 1.25; --leading-text: 1.5; --underline-offset: 3px;
+:lang(en) { --leading-head: 1.25; --leading-text: 1.5; --underline-offset: 3px; --weight-strong: 600;
   --size-label: var(--size-1); --size-facts: var(--size-2); --size-body: var(--size-3); }
 :lang(hi), :lang(mr), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(as), :lang(gu), :lang(pa), :lang(ml), :lang(or) {
-  --size-facts: var(--size-2); --size-body: var(--size-3); } /* and Indian-script text inside Urdu takes its own sizes back */
+  --size-facts: var(--size-2); --size-body: var(--size-3); --weight-strong: 600; } /* and Indian-script text inside Urdu takes its own sizes back */
+/* Urdu is never heavier than 400: a heavier Nastaliq breaks a word's joins, and only 400 is fetched */
+:lang(ur) { --weight-strong: 400; }
 
 /* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -75,8 +77,7 @@ img { display: block; max-width: 100%; }
 /* the separator sits in the part's starting padding, so a part that wraps continues at the line's start, never in the clip */
 .fact { position: relative; display: inline-block; max-width: 100%; padding-inline-start: var(--sep); }
 .sep { position: absolute; inset-inline-start: 0; width: var(--sep); text-align: center; }
-/* a quote or a story's name in the other direction sits at its line's starting edge, as the quote's line and `Part of` do */
-.quote:dir(rtl) > :dir(ltr), .quote:dir(ltr) > :dir(rtl),
+/* a story's name in the other direction sits at its line's starting edge, as `Part of` does; a quote aligns by its own language */
 .belongs-story:dir(rtl) > .story-link:dir(ltr), .belongs-story:dir(ltr) > .story-link:dir(rtl) { text-align: end; justify-content: flex-end; }
 
 /* ---------- the sheet: "this opens", and nothing else ---------- */
@@ -303,17 +304,21 @@ html.nav-wrapped .nav-list { display: flex; }
 .page-actions { margin-top: var(--space-6); }
 /* a report: outlet and time, the headline as printed (the link to the report), its [n] */
 .opened-page section > .reports { margin-top: var(--space-4); }
+.report { position: relative; }
 .report + .report { margin-top: var(--space-4); }
 .report-hl { font: var(--weight-head) var(--size-3)/var(--leading-text) var(--font-head); }
 .report-hl:lang(ur) { font-size: var(--size-4); }
 .report-n { font: var(--weight-text) var(--size-facts) var(--font-text); }
-.report-link, .hl-link { text-decoration: underline var(--outline) var(--accent); text-underline-offset: var(--underline-offset); }
+/* a headline is never underlined: it is the link, and its target covers the row; the outlet's name carries the underline */
+.report .outlet, .dev .soft > bdi { text-decoration: underline var(--outline) var(--accent); text-underline-offset: var(--underline-offset); }
+.report-link::after, .hl-link::after { content: ""; position: absolute; inset: 0; }
 .opened-page section > .quotes { margin-top: 0; }
 .quotes > .quote { margin-top: var(--space-5); }
 .points { margin-top: var(--space-3); }
 .points li + li { margin-top: var(--space-2); }
 /* the story header */
 button.fig { width: 100%; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.dev { position: relative; }
 .dev > * + * { margin-top: var(--space-2); }
 .day { margin-block: var(--space-6) var(--space-3); }
 .older { margin-top: var(--space-5); }
@@ -323,8 +328,8 @@ button.fig { width: 100%; padding: 0; border: 0; background: none; text-align: s
 @media (min-width: 64em) { .search-head { display: none; } .search-page .main { padding-top: var(--space-2); } }
 .results { margin-top: var(--space-5); }
 .group { margin-top: var(--space-6); }
-.group > .h-product { margin-bottom: var(--space-3); }
-.group-n { font-variant-numeric: tabular-nums; font-weight: var(--weight-text); color: var(--ink-soft); margin-inline-start: var(--space-2); }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.group-n { font-size: var(--size-facts); font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .search-page .state > .items { margin-top: var(--space-5); }
 
 /* the panel as a native dialog: from the bottom edge at compact, centred from medium */

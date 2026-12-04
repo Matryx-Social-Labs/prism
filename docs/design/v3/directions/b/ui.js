@@ -6,7 +6,7 @@
   var LANG = P.params.lang, LANGS = ['en', 'hi', 'kn', 'ur'];
   var D = P.data();
   var came = false; // a record page marks the destination the reader came through (aria-current="true", spec 05)
-  var FONT_HOST = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400..700&display=swap';
+  var FONT_HOST = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400&display=swap';
 
   function t(key, vars, L) { return P.t(key, vars || {}, L || LANG); }
   function esc(s) {
@@ -142,7 +142,7 @@
   // A record page at compact: the named way back and Menu, in a 48 px bar that stays.
   UI.navRecord = function (backKey, L, href, dlg) {
     return '<nav class="bar-record" aria-label="' + esc(t('navLabel', {}, L)) + '">' + UI.back(backKey, L, href) +
-      UI.button(t('menu', {}, L), { icon: 'menu', attrs: 'aria-haspopup="dialog" aria-expanded="false"' + (dlg ? ' data-open="' + dlg + '"' : '') }) + '</nav>';
+      UI.button(t('menu', {}, L), { icon: 'menu', attrs: 'aria-haspopup="dialog"' + (dlg ? ' data-open="' + dlg + '"' : '') }) + '</nav>';
   };
   UI.menu = function (cur, L, count, dlg) {
     return UI.panel(t('menu', {}, L), '<ul class="menu-list">' + DESTS.map(function (d) { return '<li>' + dest(d, cur, L, count) + '</li>'; }).join('') + '</ul>', L, 'menu-' + L, dlg);
@@ -271,7 +271,7 @@
 
   // ---------- a record: the sheet, opened (README §4, A record) ----------
   function reportRow(r) {
-    return '<li class="report">' + facts([esc(r.outlet), timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
+    return '<li class="report">' + facts(['<span class="outlet">' + esc(r.outlet) + '</span>', timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
       safeUrl(r.url) + '">' + esc(r.title) + '</a> <bdi class="report-n soft" dir="ltr">[' + esc(P.count(r.n)) + ']</bdi></p></li>';
   }
   function summary(rec) {
@@ -304,25 +304,32 @@
   // ---------- a running story: spec 06's header opened, its developments beneath ----------
   // Latest (or Last development, gone quiet) and Began: a label and its time, the headline as a link, whose it is.
   function devBlock(e, key) {
-    var h = P.headline(e), when = key === 'latest' ? P.time(e.at) : P.day(e.at), l = e.languages.length;
+    var h = P.headline(e), when = key === 'latest' ? P.time(e.at) : P.day(e.at);
     return '<section class="dev"><p class="pos"><span class="label">' + esc(t(key)) + '</span><time class="facts-line soft" datetime="' + esc(e.at) + '">' + esc(when) + '</time></p>' +
       '<p class="hl hl--3"' + at(h.lang) + '><a class="hl-link" href="record.html">' + esc(h.text) + '</a></p>' + UI.whose(h) +
-      (key === 'began' ? '' : '<p class="facts-line">' + esc(t('outletsLanguages', { k: e.outlets, l: l })) + '</p>' + (e.outlets === 1 ? UI.stateWord(t('oneSource')) : '')) + '</section>';
+      (key === 'began' ? '' : '<p class="facts-line">' + esc(t('outletsLanguages', { k: e.outlets, l: e.languages.length })) + '</p>' + (e.outlets === 1 ? UI.stateWord(t('oneSource')) : '')) + '</section>';
   }
-  function entry(e, tag) { return UI.row(e, { tag: tag, whose: true, noCount: true, before: '<p class="pos label">' + timeTag(e.at) + '</p>' }); }
+  // underDay: the entry sits under its date, so its time is the clock time alone
+  function entry(e, tag, underDay) {
+    var when = '<time datetime="' + esc(e.at) + '">' + esc(P.time(e.at, underDay ? e.at : null, LANG)) + '</time>';
+    return UI.row(e, { tag: tag, whose: true, noCount: true, before: '<p class="pos label">' + when + '</p>' });
+  }
   // The three newest; then what remains of the three most recent days, each under its date; then Older developments.
   function timeline(s) {
-    var days = s.timeline.map(function (e) { return P.day(e.at); }).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 3);
+    var tl = s.timeline.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }), drawn = Math.min(3, tl.length);
+    var days = tl.map(function (e) { return P.day(e.at); }).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 3);
     var rest = days.map(function (d) {
-      var es = s.timeline.slice(3).filter(function (e) { return P.day(e.at) === d; });
-      return es.length ? '<h3 class="h-product day">' + esc(d) + '</h3><ol class="rows">' + es.map(function (e) { return entry(e, 'h4'); }).join('') + '</ol>' : '';
+      var es = tl.slice(3).filter(function (e) { return P.day(e.at) === d; });
+      drawn += es.length;
+      return es.length ? '<h3 class="h-product day">' + esc(d) + '</h3><ol class="rows">' + es.map(function (e) { return entry(e, 'h4', true); }).join('') + '</ol>' : '';
     }).join('');
     return '<section id="unfolded" class="section" aria-labelledby="unf-h"><h2 id="unf-h" class="h-product">' + esc(t('howUnfolded')) + '</h2><ol class="rows">' +
-      s.timeline.slice(0, 3).map(function (e) { return entry(e, 'h3'); }).join('') + '</ol>' + rest + '<div class="older">' + UI.button(t('olderDevelopments')) + '</div></section>';
+      tl.slice(0, 3).map(function (e) { return entry(e, 'h3'); }).join('') + '</ol>' + rest +
+      (s.developments > drawn ? '<div class="older">' + UI.button(t('olderDevelopments')) + '</div>' : '') + '</section>';
   }
   UI.story = function (el) {
     var s = D.story, quiet = daysSince(s.latest.at), prov = s.status === 'provisional';
-    quiet = quiet >= 7 ? quiet : 0; came = true;
+    quiet = quiet >= QUIET_DAYS ? quiet : 0; came = true;
     var head = '<article class="opened-page">' + tl(s) + '<p class="label soft">' + esc(P.subject(s.sector)) + '</p>' + (prov ? UI.stateWord(t('provisional')) : '') +
       '<h1 class="hl hl--1"' + at('en') + '>' + esc(s.label) + '</h1>' + (prov ? '<p class="body">' + esc(t('provisionalSentence')) + '</p>' : '') +
       (s.outlets === 1 ? UI.stateWord(t('oneSource')) : '') +
@@ -336,11 +343,12 @@
   // ---------- search results: an app page; the field holds the query that was run ----------
   function storyFound(s) {
     var d = daysSince(s.latest_published_at), dev = esc(t('developments', { d: s.developments }));
-    return storyRow(s, d >= 7 ? facts([dev]) + UI.stateWord(t('quiet', { d: d })) : facts([dev, timeTag(s.latest_published_at)]), LANG);
+    return storyRow(s, d >= QUIET_DAYS ? facts([dev]) + UI.stateWord(t('quiet', { d: d })) : facts([dev, timeTag(s.latest_published_at)]), LANG);
   }
   function group(key, title, items) {
-    return '<section class="group" data-group="' + key + '" aria-labelledby="g-' + key + '"><h2 id="g-' + key + '" class="h-product">' + esc(t(title)) +
-      ' <span class="group-n">' + esc(P.count(items.length)) + '</span></h2><ul class="rows">' + items.join('') + '</ul></section>';
+    // the count is the head row's far end, outside the heading, so the two are not read as one phrase
+    return '<section class="group" data-group="' + key + '" aria-labelledby="g-' + key + '"><div class="group-head"><h2 id="g-' + key + '" class="h-product">' + esc(t(title)) +
+      '</h2><p class="group-n" dir="ltr">' + esc(P.count(items.length)) + '</p></div><ul class="rows">' + items.join('') + '</ul></section>';
   }
   function results(S) {
     var chips = [{ label: t('all'), value: '', on: true }, { label: t('navStories'), value: 'stories' }, { label: t('reports'), value: 'reports' }];
@@ -421,7 +429,7 @@
     });
     var faces = [];
     Object.keys(inHead).forEach(function (s) { faces.push({ family: serifOf(s), weight: 400, sample: inHead[s] }); });
-    Object.keys(inText).forEach(function (s) { [400, 600].forEach(function (w) { faces.push({ family: sansOf(s), weight: w, sample: inText[s] }); }); });
+    Object.keys(inText).forEach(function (s) { (s === 'Arabic' ? [400] : [400, 600]).forEach(function (w) { faces.push({ family: sansOf(s), weight: w, sample: inText[s] }); }); });
     if (!inHead.Arabic) return Promise.resolve(faces);
     return new Promise(function (done) {
       var l = document.createElement('link');
@@ -534,8 +542,9 @@
       words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + '</li>';
   }
   function storySheet(s, words, L, shown, before) { return '<ul class="rows">' + storyRow(s, words, L, shown, before) + '</ul>'; }
-  // Whole days from a time to the pull: spec 06 calls a story quiet at seven.
-  function daysSince(iso) { return Math.round((Date.parse(D.pulledAt) - Date.parse(iso)) / 864e5); }
+  // Whole days from a time to the pull (6.5 is 6): spec 06 calls a story quiet at seven.
+  var QUIET_DAYS = 7;
+  function daysSince(iso) { return Math.floor((Date.parse(D.pulledAt) - Date.parse(iso)) / 864e5); }
   function statusCell(L) {
     var quiet = D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
     var d = daysSince(quiet.latest_published_at);
