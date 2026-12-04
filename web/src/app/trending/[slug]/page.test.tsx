@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrendingStoryDetail } from "@/lib/api";
 
 const fetchTrendingStory = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+const nav = vi.hoisted(() => ({ notFound: vi.fn(), redirect: vi.fn(), permanentRedirect: vi.fn() }));
+vi.mock("next/navigation", () => nav);
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), fetchTrendingStory }));
 
-import { generateMetadata } from "@/app/trending/[slug]/page";
+import TrendingStoryPage, { generateMetadata } from "@/app/trending/[slug]/page";
 
 // A story is labelled with its lead record's headline. Titled with the label
 // alone, the story and that record were two pages with one title: 25 of 25
@@ -14,7 +15,7 @@ import { generateMetadata } from "@/app/trending/[slug]/page";
 const story = {
   slug: "s", canonical_slug: "s", label: "Sebi urges government to scrap long-term capital gains tax",
   boundary_status: "verified", source_count: 13, developments: [{ title: "Sebi urges government to scrap long-term capital gains tax" }, { title: "Sitharaman signals a review" }],
-  counts: { days: 2, developments: 2, outlets: 13, languages: 1 }, latest: null, first: null,
+  counts: { days: 2, developments: 2, outlets: 13, languages: 1 }, latest: null, first: null, indexable: true,
 } as unknown as TrendingStoryDetail;
 
 beforeEach(() => fetchTrendingStory.mockReset().mockResolvedValue(story));
@@ -55,13 +56,30 @@ describe("a story whose page holds fewer developments than it has", () => {
     fetchTrendingStory.mockResolvedValue({ ...paged, source_count: 47, counts: { ...paged.counts, outlets: 0 } });
     const meta = await generateMetadata({ params: Promise.resolve({ slug: "s" }) });
     expect(meta.description).toBe("47 outlets · 5690 developments — The latest development");
-    expect(meta.robots).toBeUndefined();
+  });
+});
+
+// Whether a story's page asks to be indexed is the API's rule (common/stories.story_indexable);
+// the page follows `indexable` whatever the counts beside it say.
+describe("robots", () => {
+  const meta = async () => (await generateMetadata({ params: Promise.resolve({ slug: "s" }) })).robots;
+
+  it("indexes a story the API calls indexable, even one the old rule would not", async () => {
+    fetchTrendingStory.mockResolvedValue({ ...story, indexable: true, boundary_status: "provisional", source_count: 1, counts: { ...story.counts, developments: 1 } });
+    expect(await meta()).toBeUndefined();
   });
 
-  it("indexes by the story's counts, not the page's rows", async () => {
-    fetchTrendingStory.mockResolvedValue({ ...paged, developments: [{ title: "Only row" }] });
-    expect((await generateMetadata({ params: Promise.resolve({ slug: "s" }) })).robots).toBeUndefined();
-    fetchTrendingStory.mockResolvedValue({ ...paged, counts: { ...paged.counts, developments: 1 } });
-    expect((await generateMetadata({ params: Promise.resolve({ slug: "s" }) })).robots).toBeDefined();
+  it("asks not to be indexed when the API says so, even with counts that pass", async () => {
+    fetchTrendingStory.mockResolvedValue({ ...story, indexable: false });
+    expect(await meta()).toMatchObject({ index: false });
   });
+});
+
+it("moves a merged story's address permanently to its canonical one", async () => {
+  fetchTrendingStory.mockResolvedValue({ ...story, canonical_slug: "s" });
+  nav.redirect.mockClear();
+  nav.permanentRedirect.mockClear();
+  await TrendingStoryPage({ params: Promise.resolve({ slug: "old-slug" }) });
+  expect(nav.permanentRedirect).toHaveBeenCalledWith("/trending/s");
+  expect(nav.redirect).not.toHaveBeenCalled();
 });

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { fetchArchive, fetchFeed, fetchStateHubs, fetchSubjects, fetchTrending } from "@/lib/api";
+import { fetchArchive, fetchFeed, fetchStateHubs, fetchStorySitemap, fetchSubjects } from "@/lib/api";
 import { SECTOR_GROUPS, sectorPageFor } from "@/lib/sectors";
 import { SITE_URL } from "@/lib/site";
 import { newsTime } from "@/lib/dateline";
@@ -8,8 +8,8 @@ export const revalidate = 3600;
 // Every fetch below is asked for the same hour: a shorter one would set the
 // sitemap's clock instead (scripts/check-cache-windows.mjs).
 
-// Every public address: the static pages, the six subjects, the developing
-// stories and the day's records. Search engines discover the records here;
+// Every public address: the static pages, the six subjects, every story that
+// asks to be indexed and the day's records. Search engines discover the records here;
 // the news sitemap (news-sitemap.xml) carries the last two days for Google
 // News. Static pages always render even if the API is down.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -68,11 +68,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // API down → still serve the static pages rather than a 500.
   }
   try {
-    const trending = await fetchTrending({ state: null, sector: null, limit: 100 }, revalidate);
-    // As the story page's robots: verified, two or more developments from two or more outlets.
-    arcs = trending.filter((s) => s.boundary_status === "verified" && s.developments >= 2 && s.source_count >= 2).map((s) => ({
+    // The API has applied the story page's index rule already.
+    const sitemap = await fetchStorySitemap(revalidate);
+    arcs = (sitemap?.stories ?? []).map((s) => ({
       url: `${SITE_URL}/trending/${s.slug}`,
-      lastModified: s.last_updated_at ?? undefined,
+      lastModified: s.lastmod ?? undefined,
       changeFrequency: "hourly" as const,
       priority: 0.8,
     }));

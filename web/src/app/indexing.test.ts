@@ -36,6 +36,7 @@ function stubApi() {
     if (url.includes("/api/v1/subjects")) return json({ nodes: [node("business"), node("business.markets"), node("civic"), node("education")] });
     // The API applies the indexable rule and the 48-hour bound (tests/test_site_architecture.py).
     if (url.includes("/api/v1/sitemap/news")) return json({ records: [{ id: "multi", title: "Record multi", published_at: new Date().toISOString() }] });
+    if (url.includes("/api/v1/sitemap/stories")) return json({ stories: [{ slug: "verified", lastmod: null }] });
     if (url.includes("/api/v1/subject/")) {
       const path = decodeURIComponent(url.split("/api/v1/subject/")[1]).split("/").join(".");
       const ancestors = path.split(".").slice(0, -1).map((_, i, all) => node(all.slice(0, i + 1).join(".")));
