@@ -33,6 +33,14 @@ const SAME_ON_EVERY_ENGINE: [string, string[]][] = [
   ["महंगाई दर 2.5 प्रतिशत रही। खाद्य कीमतें गिरीं।", ["महंगाई दर 2.5 प्रतिशत रही।", "खाद्य कीमतें गिरीं।"]],
   ["ಸರ್ಕಾರ ಹೊಸ ನೀತಿಯನ್ನು ಘೋಷಿಸಿತು. ವಿರೋಧ ಪಕ್ಷ ವಿರೋಧಿಸಿತು.", ["ಸರ್ಕಾರ ಹೊಸ ನೀತಿಯನ್ನು ಘೋಷಿಸಿತು.", "ವಿರೋಧ ಪಕ್ಷ ವಿರೋಧಿಸಿತು."]],
   ["حکومت نے نئی پالیسی کا اعلان کیا۔ اپوزیشن نے مخالفت کی۔", ["حکومت نے نئی پالیسی کا اعلان کیا۔", "اپوزیشن نے مخالفت کی۔"]],
+  // A full stop carries on to a lower-case word across figures: the commonest abbreviations in Indian news.
+  ["Police imposed Sec. 144 in the district. Schools shut.", ["Police imposed Sec. 144 in the district.", "Schools shut."]],
+  ["Art. 370 was abrogated in 2019. The court upheld it.", ["Art. 370 was abrogated in 2019.", "The court upheld it."]],
+  ["The U.S. 10-year Treasury yield rose. Stocks fell.", ["The U.S. 10-year Treasury yield rose.", "Stocks fell."]],
+  ["Wait... what happened? Nothing.", ["Wait... what happened?", "Nothing."]],
+  ["He said (why?). Nobody knew.", ["He said (why?).", "Nobody knew."]],
+  ["महंगाई बढ़ी।खाद्य कीमतें गिरीं।", ["महंगाई बढ़ी।", "खाद्य कीमतें गिरीं।"]],
+  ["Key points:\nGrowth slowed\nInflation rose", ["Key points:", "Growth slowed", "Inflation rose"]],
   ["One sentence with no stop", ["One sentence with no stop"]],
   ["", []],
 ];
@@ -49,5 +57,12 @@ describe.each([
       expect(() => new Intl.Segmenter("en")).toThrow(TypeError);
     }
     expect(sentences(text)).toEqual(expected);
+  });
+
+  it("takes no longer on a long run of stops", () => {
+    if (removed) vi.stubGlobal("Intl", Object.create(Intl, { Segmenter: { value: undefined } }));
+    const started = performance.now();
+    sentences(`${".".repeat(50_000)}x`);
+    expect(performance.now() - started).toBeLessThan(1_000); // the first regex written for this took 15 s
   });
 });

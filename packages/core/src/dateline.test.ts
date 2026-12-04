@@ -60,6 +60,7 @@ describe("shortDate", () => {
     expect(shortDate("")).toBe("");
     expect(shortDate("not a time")).toBe("");
     expect(relativeTime("")).toBe("");
+    expect(istTime("")).toBe(""); // not "Invalid Date" beside the empty day
   });
 });
 

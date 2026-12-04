@@ -26,7 +26,9 @@ export function reportedAt(d: { first_published_at?: string | null; occurred_at:
 
 /** 14:22 IST — the reader's newsroom clock, not their device's. */
 export function istTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-IN", {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return ""; // toLocaleTimeString would print "Invalid Date"
+  return at.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
