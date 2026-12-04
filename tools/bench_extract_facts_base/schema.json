@@ -1,0 +1,712 @@
+{
+ "$defs": {
+  "AffectedProduct": {
+   "properties": {
+    "vendor": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Vendor"
+    },
+    "product": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product"
+    },
+    "versions": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Versions"
+    }
+   },
+   "title": "AffectedProduct",
+   "type": "object"
+  },
+  "Claim": {
+   "description": "One thing somebody SAID, attributed and quotable.\n\nThe previous shape was `{text, contested}` — a free-text assertion with no\nspeaker, no quote and no span. That cannot carry a perspectives layer: \"what\nhas this person said across this story\" is unanswerable when the speaker is\nnot a field, and a claim with no verbatim quote is a summary a reader cannot\ncheck.\n\nMISATTRIBUTION IS THE WORST FAILURE THIS PRODUCT CAN HAVE. A wrong story\nboundary shows someone an unrelated card; a wrong attribution puts words in a\nnamed person's mouth. So the quote is verbatim or the claim is not stored —\nenforced in enrichment/claims.py against the article text, because the model\ncannot be trusted to mark its own homework.",
+   "properties": {
+    "speaker": {
+     "description": "Who said it, as named in the article",
+     "title": "Speaker",
+     "type": "string"
+    },
+    "speaker_role": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "The speaker's title, office or standing in this article's own words, in English, spelled out and placed: the office in full with the state, body or party the article names for it ('former Karnataka Chief Minister', not 'Former CM'; 'BJP MLA for Shivamogga', not 'MLA'; 'Vice President of the United States'; 'MEA spokesperson'; 'senior police officer'). Never add a place or body the article does not name; null if the article does not say who they are",
+     "title": "Speaker Role"
+    },
+    "speaker_role_native": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Only when the article is not in English: the words the article uses for that title, copied exactly in the article's own script and covering every part of speaker_role (place and body included); null for an English article",
+     "title": "Speaker Role Native"
+    },
+    "quote_text": {
+     "description": "Their words VERBATIM from the article, not paraphrased",
+     "title": "Quote Text",
+     "type": "string"
+    },
+    "claim_text": {
+     "default": "",
+     "description": "One neutral sentence: what they claimed",
+     "title": "Claim Text",
+     "type": "string"
+    },
+    "target": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Who or what the claim is about",
+     "title": "Target"
+    },
+    "stance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "critical|neutral|supportive|defensive",
+     "title": "Stance"
+    },
+    "said_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "ISO date if the article states one",
+     "title": "Said At"
+    },
+    "quote_start": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Quote Start"
+    },
+    "quote_end": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Quote End"
+    }
+   },
+   "required": [
+    "speaker",
+    "quote_text"
+   ],
+   "title": "Claim",
+   "type": "object"
+  },
+  "ControlMapping": {
+   "properties": {
+    "framework": {
+     "default": "",
+     "description": "NIST_800-53|CIS|ISO_27001",
+     "title": "Framework",
+     "type": "string"
+    },
+    "control": {
+     "default": "",
+     "title": "Control",
+     "type": "string"
+    },
+    "relevance": {
+     "default": "",
+     "title": "Relevance",
+     "type": "string"
+    }
+   },
+   "title": "ControlMapping",
+   "type": "object"
+  },
+  "Cvss": {
+   "properties": {
+    "score": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Score"
+    },
+    "vector": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Vector"
+    },
+    "severity": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Severity"
+    }
+   },
+   "title": "Cvss",
+   "type": "object"
+  },
+  "CyberLens": {
+   "properties": {
+    "cve_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Cve Ids",
+     "type": "array"
+    },
+    "cvss": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Cvss"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "affected": {
+     "items": {
+      "$ref": "#/$defs/AffectedProduct"
+     },
+     "title": "Affected",
+     "type": "array"
+    },
+    "exploitation": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Exploitation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "weakness": {
+     "description": "CWE ids",
+     "items": {
+      "type": "string"
+     },
+     "title": "Weakness",
+     "type": "array"
+    },
+    "remediation": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Remediation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "control_mapping": {
+     "items": {
+      "$ref": "#/$defs/ControlMapping"
+     },
+     "title": "Control Mapping",
+     "type": "array"
+    }
+   },
+   "title": "CyberLens",
+   "type": "object"
+  },
+  "Exploitation": {
+   "properties": {
+    "known_exploited": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Known Exploited"
+    },
+    "kev_listed": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Kev Listed"
+    },
+    "poc_public": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Poc Public"
+    }
+   },
+   "title": "Exploitation",
+   "type": "object"
+  },
+  "ExtractedEntity": {
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "type": {
+     "default": "organization",
+     "description": "person|company|organization|government|place|product|ticker",
+     "title": "Type",
+     "type": "string"
+    },
+    "role": {
+     "default": "affected",
+     "description": "subject|affected|actor|source_cited",
+     "title": "Role",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "ExtractedEntity",
+   "type": "object"
+  },
+  "ExtractedImpact": {
+   "properties": {
+    "entity": {
+     "title": "Entity",
+     "type": "string"
+    },
+    "effect": {
+     "default": "affected",
+     "description": "e.g. service_outage, data_exposed, patch_required, stock_drop",
+     "title": "Effect",
+     "type": "string"
+    },
+    "direction": {
+     "default": "mixed",
+     "description": "positive|negative|mixed",
+     "title": "Direction",
+     "type": "string"
+    },
+    "horizon": {
+     "default": "days",
+     "description": "immediate|days|weeks|longer",
+     "title": "Horizon",
+     "type": "string"
+    },
+    "confidence": {
+     "default": 0.5,
+     "maximum": 1.0,
+     "minimum": 0.0,
+     "title": "Confidence",
+     "type": "number"
+    }
+   },
+   "required": [
+    "entity"
+   ],
+   "title": "ExtractedImpact",
+   "type": "object"
+  },
+  "FinanceLens": {
+   "properties": {
+    "tickers": {
+     "description": "Exchange ticker symbols exactly as listed, e.g. NVDA or HINDUNILVR. Not nicknames, not indices, not field names, not explanations. Return [] when the exact symbol is unknown — [] is a correct answer.",
+     "items": {
+      "type": "string"
+     },
+     "title": "Tickers",
+     "type": "array"
+    },
+    "sector": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "e.g. semiconductors, banking",
+     "title": "Sector"
+    },
+    "catalyst": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "snake_case driver, e.g. earnings_beat, guidance_raise, rate_decision, merger, lawsuit",
+     "title": "Catalyst"
+    },
+    "price_impact": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/PriceImpact"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "title": "FinanceLens",
+   "type": "object"
+  },
+  "PriceImpact": {
+   "properties": {
+    "direction": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "up|down|mixed",
+     "title": "Direction"
+    },
+    "magnitude": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "minor|moderate|major",
+     "title": "Magnitude"
+    },
+    "confidence": {
+     "anyOf": [
+      {
+       "maximum": 1.0,
+       "minimum": 0.0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Confidence"
+    }
+   },
+   "title": "PriceImpact",
+   "type": "object"
+  },
+  "Remediation": {
+   "properties": {
+    "fix_available": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Fix Available"
+    },
+    "action": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Action"
+    },
+    "workaround": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Workaround"
+    }
+   },
+   "title": "Remediation",
+   "type": "object"
+  },
+  "SharedExtraction": {
+   "properties": {
+    "event_type": {
+     "default": "other",
+     "description": "One of: data_breach, ransomware_attack, vulnerability_disclosure, exploitation_activity, security_advisory, supply_chain_attack, ddos_attack, espionage_campaign, security_policy, other",
+     "title": "Event Type",
+     "type": "string"
+    },
+    "headline_summary": {
+     "description": "One neutral sentence",
+     "title": "Headline Summary",
+     "type": "string"
+    },
+    "headline": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "A news headline for the event in English: at most twelve words, present tense, neutral, no quotation marks, only what the article states",
+     "title": "Headline"
+    },
+    "reader_brief": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "In English, three to five plain sentences for a general reader, each ONE fact that stands on its own (the page prints them as separate points): no 'however', 'meanwhile' or 'this' carrying over from the sentence before, no pronoun for something named in an earlier sentence; the first says what happened, the last why it matters; only what the article states, no opinion",
+     "title": "Reader Brief"
+    },
+    "watch_points": {
+     "description": "Up to three short things to watch next, each one line, only what the article points to",
+     "items": {
+      "type": "string"
+     },
+     "title": "Watch Points",
+     "type": "array"
+    },
+    "occurred_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "ISO date the event occurred, null if not stated",
+     "title": "Occurred At"
+    },
+    "entities": {
+     "items": {
+      "$ref": "#/$defs/ExtractedEntity"
+     },
+     "title": "Entities",
+     "type": "array"
+    },
+    "regions": {
+     "description": "ISO country codes involved",
+     "items": {
+      "type": "string"
+     },
+     "title": "Regions",
+     "type": "array"
+    },
+    "stance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Stance"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "claims": {
+     "items": {
+      "$ref": "#/$defs/Claim"
+     },
+     "title": "Claims",
+     "type": "array"
+    },
+    "sentiment": {
+     "anyOf": [
+      {
+       "maximum": 1.0,
+       "minimum": -1.0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sentiment"
+    }
+   },
+   "required": [
+    "headline_summary"
+   ],
+   "title": "SharedExtraction",
+   "type": "object"
+  },
+  "Stance": {
+   "properties": {
+    "label": {
+     "description": "critical|neutral|supportive|defensive|alarmist|other",
+     "title": "Label",
+     "type": "string"
+    },
+    "toward": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Who/what the stance is toward",
+     "title": "Toward"
+    }
+   },
+   "required": [
+    "label"
+   ],
+   "title": "Stance",
+   "type": "object"
+  }
+ },
+ "description": "One extraction call returns shared fields plus any active lens fields.",
+ "properties": {
+  "shared": {
+   "$ref": "#/$defs/SharedExtraction"
+  },
+  "cyber": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/CyberLens"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "finance": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/FinanceLens"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  }
+ },
+ "required": [
+  "shared"
+ ],
+ "title": "ArticleExtraction",
+ "type": "object"
+}

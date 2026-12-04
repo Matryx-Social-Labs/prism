@@ -1,0 +1,375 @@
+"""tools/bench_extract_facts.py against a stubbed model: no network, no Redis, nothing spent.
+
+The arms must show the model what they claim to, every attempt's usage must be kept, the
+budget must stop the run before it overspends, resume must never pay twice, and the items
+the report counts must be exactly the ones verify_facts keeps.
+"""
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from common.config import get_settings
+from enrichment.facts import verify_facts
+from enrichment.schemas import FACT_FIELDS, SharedExtraction
+from tools import bench_extract_facts as bench
+
+MODEL = "google/gemini-3.1-flash-lite"
+PIN = ["google-ai-studio/flex"]
+VALID = '{"shared": {"headline_summary": "Something happened."}}'
+# The Result table in T-012: instructions + json.dumps(schema), characters.
+PREFIX_CHARS = {"base": 16_093, "off": 15_245, "on": 19_552}
+
+
+def _resp(content: str = VALID, *, cached: int = 0, cost: float | None = 0.001, provider: str = "Google AI Studio",
+          model: str = MODEL, finish: str = "stop") -> SimpleNamespace:
+    usage = SimpleNamespace(prompt_tokens=100, completion_tokens=50,
+                            prompt_tokens_details=SimpleNamespace(cached_tokens=cached), model_extra={"cost": cost})
+    choice = SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish, model_extra={})
+    return SimpleNamespace(choices=[choice], usage=usage, model=model, model_extra={"provider": provider})
+
+
+class FakeLLM:
+    """`reply(n, kwargs)` answers call n (0-based) — a response, or raises."""
+
+    def __init__(self, reply):
+        self.reply, self.seen = reply, []
+        self.chat = SimpleNamespace(completions=self)
+
+    async def create(self, **kwargs):
+        self.seen.append(kwargs)
+        await asyncio.sleep(0)  # let the other article tasks interleave, as a real call does
+        return self.reply(len(self.seen) - 1, kwargs)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    def install(reply) -> FakeLLM:
+        llm = FakeLLM(reply)
+        monkeypatch.setattr("common.llm.get_llm", lambda: llm)
+        return llm
+
+    return install
+
+
+def _article(i: int, stratum: str = "feeds", language: str = "en", group: str | None = None) -> dict:
+    return {"id": f"a{i}", "url": f"https://x.test/{i}", "source": "thehindu", "language": language,
+            "title": f"Title {i}", "published_at": None, "tier": "body", "words": 3, "text": f"text-a{i} body",
+            "text_sha256": "", "stratum": stratum, "group": group}
+
+
+def _runner(tmp_path, budget: float = 1.0) -> bench.Runner:
+    return bench.Runner(tmp_path / "calls.jsonl", MODEL, PIN, budget)
+
+
+def _rows(tmp_path) -> list[dict]:
+    return bench._read(tmp_path / "calls.jsonl")
+
+
+def _text(kwargs) -> str:
+    return kwargs["messages"][-1]["content"]
+
+
+# --- arms ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["base", "off", "on"])
+async def test_each_arm_shows_the_model_its_own_schema_and_prefix(arm, tmp_path, fake):
+    llm = fake(lambda n, kw: _resp())
+
+    with bench.captured_usage():
+        await _runner(tmp_path).call(arm, _article(0))
+
+    kw = llm.seen[0]
+    system = kw["messages"][0]["content"]
+    text = system[0]["text"] if isinstance(system, list) else system
+    schema = kw["response_format"]["json_schema"]["schema"]
+    instructions = text.split("\n\nRespond with a single JSON object")[0]
+    assert text.endswith(json.dumps(schema))
+    assert len(instructions) + len(json.dumps(schema)) == PREFIX_CHARS[arm]
+    shared = set(schema["$defs"]["SharedExtraction"]["properties"])
+    assert ("stance" in shared) is (arm == "base")
+    assert shared & FACT_FIELDS == (FACT_FIELDS if arm == "on" else set())
+    assert ("ExtractedImpact" in schema["$defs"]) is (arm == "base"), "production at 2d8e2e1 still sent the orphan"
+    assert kw["response_format"]["json_schema"]["name"] == "ArticleExtraction"
+    assert kw["max_tokens"] == 6000 and kw["name"] == bench.TRACE
+
+
+# --- usage -----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_retry_keeps_both_attempts_and_the_ledger_is_untouched(tmp_path, fake, monkeypatch):
+    fake(lambda n, kw: _resp("not json", cost=0.002, finish="length") if n == 0 else _resp(cached=900, cost=0.001))
+    real = bench.spend.record_response
+
+    with bench.captured_usage():
+        row = await _runner(tmp_path).call("on", _article(0))
+
+    assert bench.spend.record_response is real, "the real recorder must be restored"
+    assert row["ok"] and row["output"]["shared"]["headline_summary"] == "Something happened."
+    assert [a["cost"] for a in row["attempts"]] == [0.002, 0.001]
+    assert [a["finish_reason"] for a in row["attempts"]] == ["length", "stop"]
+    assert row["attempts"][1] == {"prompt_tokens": 100, "cached_tokens": 900, "output_tokens": 50, "cost": 0.001,
+                                  "provider": "Google AI Studio", "served_model": MODEL, "finish_reason": "stop"}
+
+
+# --- budget, warm-up, resume ------------------------------------------------------
+
+
+def _warm_then_raise(n, kw):
+    if n == 0:
+        return _resp(cached=500)
+    raise RuntimeError("provider down")
+
+
+@pytest.mark.asyncio
+async def test_a_raised_call_counts_at_the_ceiling_and_the_budget_stops_the_run(tmp_path, fake):
+    fake(_warm_then_raise)
+    runner = _runner(tmp_path, budget=0.025)
+
+    await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=1)
+
+    rows = _rows(tmp_path)
+    assert [r["warmup"] for r in rows] == [True, False, False, False]
+    assert all(r["error"].startswith("RuntimeError: provider down") for r in rows[1:])
+    assert runner.spent == pytest.approx(0.001 + 3 * bench.CEILING_USD)
+    assert runner.skipped == {"on": 2}
+
+
+@pytest.mark.asyncio
+async def test_calls_in_flight_count_against_the_budget(tmp_path, fake):
+    fake(_warm_then_raise)
+    runner = _runner(tmp_path, budget=0.015)
+
+    await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=3)
+
+    assert sum(not r["warmup"] for r in _rows(tmp_path)) == 2
+
+
+@pytest.mark.asyncio
+async def test_warm_up_repeats_until_cached_at_most_three_times(tmp_path, fake):
+    llm = fake(lambda n, kw: _resp(cached=0))
+
+    await bench.execute(_runner(tmp_path), [_article(0)], ["base"], concurrency=1)
+
+    assert [r["warmup"] for r in _rows(tmp_path)] == [True, True, True, False]
+    assert len(llm.seen) == 4
+
+
+@pytest.mark.asyncio
+async def test_a_failing_first_on_call_aborts_the_run(tmp_path, fake):
+    fake(lambda n, kw: _resp("not json"))
+
+    with pytest.raises(SystemExit, match="first `on` call failed"):
+        await bench.execute(_runner(tmp_path), [_article(0)], ["on", "base"], concurrency=1)
+
+
+@pytest.mark.asyncio
+async def test_resume_skips_ok_and_failed_rows_but_not_warm_ups(tmp_path, fake):
+    bench._append(tmp_path / "calls.jsonl", [
+        {"article": "a0", "arm": "on", "ok": True, "warmup": False},
+        {"article": "a1", "arm": "on", "ok": False, "warmup": False},
+        {"article": "a2", "arm": "on", "ok": True, "warmup": True},
+    ])
+    llm = fake(lambda n, kw: _resp(cached=500))
+
+    await bench.execute(_runner(tmp_path), [_article(i) for i in range(3)], ["on"], concurrency=2)
+
+    assert [_text(kw).split("\n")[-1] for kw in llm.seen] == ["text-a2 body", "text-a2 body"]  # warm-up, then the call
+
+
+def test_refuses_without_a_key(monkeypatch, tmp_path, fake):
+    llm = fake(lambda n, kw: _resp())
+    monkeypatch.setattr(bench, "get_settings", lambda: SimpleNamespace(llm_provider="openrouter", openrouter_api_key=""))
+
+    assert asyncio.run(bench.run(SimpleNamespace(dir=tmp_path))) == 2
+    assert llm.seen == []
+
+
+def test_arm_order_rotates_by_article_and_urls_run_on_only():
+    articles = [_article(0), _article(1), _article(2, stratum="urls"), _article(3)]
+
+    work = bench.plan(articles, ["base", "on"], done={("a3", "base")})
+
+    assert [(a["id"], arms) for a, arms in work] == [
+        ("a0", ["base", "on"]), ("a1", ["on", "base"]), ("a2", ["on"]), ("a3", ["on"]),
+    ]
+    assert bench.plan([_article(0, stratum="urls")], ["base", "off"], set()) == []
+
+
+# --- sample ------------------------------------------------------------------------
+
+
+def test_pick_round_robins_newest_first_and_never_twice():
+    def e(slug, i):
+        return {"url": f"https://{slug}.test/{i}"}
+
+    entries = {"hindu": [e("hindu", i) for i in range(5)], "toi": [e("toi", i) for i in range(5)],
+               "prajavani": [e("pv", i) for i in range(5)], "dup": [e("hindu", 0), e("dup", 1)]}
+    language_of = {"hindu": "en", "toi": "en", "dup": "en", "prajavani": "kn"}
+
+    picked = bench.pick(entries, language_of, 4, bench.Counter({"kn": 3}), {bench.article_id("https://toi.test/0")})
+
+    assert [(slug, x["url"]) for slug, lang, x in picked if lang == "en"] == [
+        ("hindu", "https://hindu.test/0"), ("toi", "https://toi.test/1"), ("dup", "https://dup.test/1"),
+        ("hindu", "https://hindu.test/1"),
+    ]
+    assert [x["url"] for _, lang, x in picked if lang == "kn"] == ["https://pv.test/0"]
+
+
+@pytest.mark.asyncio
+async def test_article_row_is_the_slice_the_model_sees_with_the_title_fallback(monkeypatch):
+    async def fulltext(url, body, title):
+        return ("", "none", None, None) if "empty" in url else ("x " * 7000, "direct", None, {"published": "2026-12-01"})
+
+    monkeypatch.setattr(bench, "retrieve_fulltext", fulltext)
+
+    full = await bench.article_row("https://a.test/1", "a.test", "en", None, None, None, "urls", "g1")
+    empty = await bench.article_row("https://a.test/empty", "thehindu", "en", "Only a title", None, None, "feeds")
+
+    assert len(full["text"]) == bench.MAX_EXTRACT_CHARS and full["words"] == 7000
+    assert full["published_at"] == "2026-12-01" and full["group"] == "g1" and full["tier"] == "direct"
+    assert (empty["text"], empty["tier"]) == ("Only a title", "title")
+    assert empty["id"] == bench.article_id("https://a.test/empty")
+
+
+# --- report ------------------------------------------------------------------------
+
+
+def _call(article: str, arm: str, cost: float, *, cached: int = 0, model: str = MODEL,
+          provider: str = "Google AI Studio", ok: bool = True, warmup: bool = False, language: str = "en") -> dict:
+    attempt = {"prompt_tokens": 100, "cached_tokens": cached, "output_tokens": 50, "cost": cost,
+               "provider": provider, "served_model": model, "finish_reason": "stop"}
+    return {"article": article, "language": language, "stratum": "feeds", "arm": arm, "model": MODEL,
+            "providers": PIN, "warmup": warmup, "ok": ok, "error": None if ok else "ValueError: x", "secs": 1.0,
+            "attempts": [attempt], "output": {"shared": {"headline_summary": "x", "entities": [{"name": "Kochi"}]}}}
+
+
+def test_percentiles_are_nearest_rank():
+    values = list(range(1, 101))
+    assert [bench.pctl(values, q) for q in (0.5, 0.95, 0.99)] == [50, 95, 99]
+    assert bench.pctl([7], 0.99) == 7 and bench.pctl([], 0.5) is None
+
+
+def test_cache_counts_full_partial_zero_against_the_modal_hit():
+    rows = [_call(f"a{i}", "on", 0.001, cached=c) for i, c in enumerate([0, 800, 800, 400, 800])]
+
+    modal = bench.modal_cached(rows)
+
+    assert modal == 800
+    assert bench.cache_counts(rows, modal) == {"full": 3, "partial": 1, "zero": 1}
+
+
+def test_paired_ratio_leaves_out_articles_served_elsewhere():
+    calls = [
+        _call("a", "on", 0.003), _call("a", "base", 0.001),
+        _call("b", "on", 0.001), _call("b", "base", 0.001),
+        _call("c", "on", 0.050, model="z-ai/glm-5.3-flash"), _call("c", "base", 0.001),  # the fallback model
+        _call("d", "on", 0.050), _call("d", "base", 0.001, provider="Google Vertex"),  # off the pin
+        _call("e", "on", 0.050, ok=False), _call("e", "base", 0.001),  # failed in one arm
+    ]
+
+    p = bench.paired(calls, "on")
+
+    assert (p["ratio"], p["n"], p["left_out"]) == (2.0, 2, 2)
+    assert 1.0 <= p["lo"] <= p["ratio"] <= p["hi"] <= 3.0
+
+
+def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys):
+    bench._append(tmp_path / "articles.jsonl", [_article(0), _article(1)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "on", 9.0, warmup=True),
+        _call("a0", "on", 0.002, cached=800), _call("a0", "base", 0.001, cached=600),
+        _call("a1", "on", 0.002, cached=400), _call("a1", "base", 0.001),
+    ])
+
+    assert bench.report(tmp_path) == 0
+
+    out = capsys.readouterr().out
+    assert "4 calls (1 warm-up calls left out)" in out
+    assert "all  on   modal 800  full 1 of 2  partial 1 of 2  zero 0 of 2" in out
+    assert "all  on/base 2.000" in out
+    get_settings.cache_clear()
+
+
+# --- items ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def facts_on(monkeypatch):
+    monkeypatch.setenv("PRISM_EXTRACT_FACTS", "on")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+TITLE = "Flight FZ1073 diverted to Kochi"
+TEXT = ("Flight FZ1073 landed in Kochi, Ernakulam district, after 174 passengers were held. "
+        "Aadhaar 1234 5678 9012 was leaked. Train 12951 and 12952 were late. "
+        + " ".join(f"T{n}0001 ran." for n in range(12)) + " Rs 2,500 crore was spent. "
+        + " ".join(f"{n}11 people were hurt." for n in range(1, 11)))
+
+
+def _items_and_verified(shared: dict) -> tuple[list[dict], SharedExtraction]:
+    s = SharedExtraction.model_validate({"headline_summary": "x", **shared})
+    verified, _ = verify_facts(s, TITLE, TEXT)
+    its = bench.items({"output": {"shared": s.model_dump(mode="json")}}, {"title": TITLE, "text": TEXT})
+    return its, verified
+
+
+CASES = {
+    "duplicate_sensitive_not_verbatim": {
+        "identifiers": [{"kind": "flight", "value": "FZ1073"}, {"kind": "flight", "value": "fz1073"},
+                        {"value": "1234 5678 9012"}, {"value": "CVE-2026-1234"}, {"value": "73"},
+                        {"kind": "train", "value": "12951"}],
+        "place": {"name": "Kochi", "district": "Ernakulam", "state": "Kerala"},
+    },
+    "over_cap": {
+        "identifiers": [{"value": f"T{n}0001"} for n in range(12)],
+        "figures": [{"quantity": float(f"{n}11"), "counts": "injured", "span": f"{n}11 people were hurt"}
+                    for n in range(1, 11)],
+    },
+    "figures": {
+        "figures": [{"quantity": 174, "counts": "passengers", "span": "174 passengers were held"},
+                    {"quantity": 17, "counts": "passengers", "span": "174 passengers were held"},  # mismatch
+                    {"quantity": 9, "counts": "dead", "span": "nine people died"},  # not verbatim
+                    {"quantity": 25000000000, "unit": "INR", "counts": "amount", "span": "Rs 2,500 crore"}],
+        "place": {"name": "Goa"},
+    },
+}
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_items_keeps_exactly_what_verify_facts_keeps(case, facts_on):
+    its, verified = _items_and_verified(CASES[case])
+
+    def kept(kind):
+        return [i for i in its if i["kind"] == kind and i["kept"]]
+
+    assert [i["value"] for i in kept("identifier")] == [x.value for x in verified.identifiers]
+    assert [(i["quantity"], i["span"]) for i in kept("figure")] == [(f.quantity, f.span) for f in verified.figures]
+    place = kept("place")
+    expected = verified.place.model_dump(mode="json") if verified.place else None
+    assert ({k: place[0][k] for k in ("name", "level", "district", "state")} if place else None) == expected
+
+
+def test_items_names_each_reason_and_refuses_a_sensitive_value(facts_on):
+    its, _ = _items_and_verified(CASES["duplicate_sensitive_not_verbatim"])
+    over, _ = _items_and_verified(CASES["over_cap"])
+    figs, _ = _items_and_verified(CASES["figures"])
+
+    assert [(i["value"], i["reason"]) for i in its if i["kind"] == "identifier"] == [
+        ("FZ1073", None), ("fz1073", "duplicate"), ("[refused]", "identifier_sensitive"),
+        ("CVE-2026-1234", "identifier_not_verbatim"), ("73", "identifier_not_a_code"), ("12951", None),
+    ]
+    assert "1234 5678 9012" not in json.dumps(its)
+    assert [i["reason"] for i in over if i["kind"] == "identifier"][-2:] == ["over_cap", "over_cap"]
+    assert [i["reason"] for i in over if i["kind"] == "figure"][-2:] == ["over_cap", "over_cap"]
+    assert [i["reason"] for i in figs if i["kind"] == "figure"] == [
+        None, "figure_quantity_mismatch", "figure_not_verbatim", None,
+    ]
+    assert [i["reason"] for i in figs if i["kind"] == "place"] == ["place_not_verbatim"]
