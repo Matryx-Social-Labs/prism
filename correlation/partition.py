@@ -1,6 +1,6 @@
 """Global storyline partitioner: events → stories (Leiden) → branch tree (coherence).
 
-Three layers (see docs/STORYLINE-DESIGN.md):
+Three layers (see docs/archive/STORYLINE-DESIGN.md):
   L2 Story boundary — Leiden community detection over the IDF-weighted, embedding-
       gated, roundup-excluded, stoplisted actor graph. Computed GLOBALLY and ONCE
       (not per-read) so every development of a story reads the same boundary →

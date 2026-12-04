@@ -15,5 +15,5 @@ npm test         # vitest + jsdom (CI gate); npm run test:watch to iterate
 npm run build    # typecheck + build, same as Vercel (CI gate)
 ```
 
-See [../docs/PRODUCT-BRIEF.md](../docs/PRODUCT-BRIEF.md), [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md),
+See [../docs/archive/PRODUCT-BRIEF.md](../docs/archive/PRODUCT-BRIEF.md), [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md),
 and [../DESIGN.md](../DESIGN.md).

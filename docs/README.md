@@ -47,8 +47,8 @@ code is right and the document is a bug: fix it in the same change.
 | Document | Status |
 |---|---|
 | [CANONICALIZATION](./CANONICALIZATION.md) | current |
-| [STORY-GRAPH](./STORY-GRAPH.md) | **historical** (2026-07-30): the on-read story graph. The story layer now runs Leiden over a mutual-kNN graph (`correlation/partition.py`) and reconciles stories in `correlation/trending.py` — see [PIPELINE §7](./PIPELINE.md#7-story-layer) |
-| [STORYLINE-DESIGN](./STORYLINE-DESIGN.md) | **historical** proposal (2026-07-24) that became the story layer; its code sample (`RBConfigurationVertexPartition`) is not what shipped (`CPMVertexPartition`) |
+| [STORY-GRAPH](./archive/STORY-GRAPH.md) | **historical** (2026-07-30): the on-read story graph. The story layer now runs Leiden over a mutual-kNN graph (`correlation/partition.py`) and reconciles stories in `correlation/trending.py` — see [PIPELINE §7](./PIPELINE.md#7-story-layer) |
+| [STORYLINE-DESIGN](./archive/STORYLINE-DESIGN.md) | **historical** proposal (2026-07-24) that became the story layer; its code sample (`RBConfigurationVertexPartition`) is not what shipped (`CPMVertexPartition`) |
 | [INGESTION-CLASSIFICATION](./INGESTION-CLASSIFICATION.md) | **historical** (2026-07-14): the ported design. Current behaviour, including the Jev decisions path: [PIPELINE §3–4](./PIPELINE.md#3-ingestion) |
 | [DATA-SOURCES](./DATA-SOURCES.md) | sourcing strategy; the live outlet list is `GET /api/v1/sources` and `/sources` |
 | [AGENT](./AGENT.md) | the per-story grounded Ask agent (design); current wiring in [PIPELINE §8](./PIPELINE.md#8-side-channels) |
@@ -58,10 +58,10 @@ code is right and the document is a bug: fix it in the same change.
 ## Product, business and compliance
 
 [`../PRODUCT.md`](../PRODUCT.md) (product truth and founder decisions) ·
-[PRODUCT-BRIEF](./PRODUCT-BRIEF.md) · [PRODUCT](./PRODUCT.md) · [PERSONAS](./PERSONAS.md) ·
-[FEATURES](./FEATURES.md) · [ROADMAP](./ROADMAP.md) (historical phasing) ·
-[BUSINESS-MODEL](./BUSINESS-MODEL.md) · [MARKET-RESEARCH](./MARKET-RESEARCH.md) ·
-[PLAN-LAUNCH](./PLAN-LAUNCH.md) · [COMPLIANCE-INDIA](./COMPLIANCE-INDIA.md) ·
+[PRODUCT-BRIEF](./archive/PRODUCT-BRIEF.md) · [PRODUCT](./archive/PRODUCT.md) · [PERSONAS](./archive/PERSONAS.md) ·
+[FEATURES](./archive/FEATURES.md) · [ROADMAP](./archive/ROADMAP.md) (historical phasing) ·
+[BUSINESS-MODEL](./BUSINESS-MODEL.md) · [MARKET-RESEARCH](./archive/MARKET-RESEARCH.md) ·
+[PLAN-LAUNCH](./archive/PLAN-LAUNCH.md) · [COMPLIANCE-INDIA](./COMPLIANCE-INDIA.md) ·
 [`../DESIGN.md`](../DESIGN.md) (design system v2) · [`../BLUEPRINT.md`](../BLUEPRINT.md)
 
 ## Keeping these true

@@ -6,7 +6,7 @@ and per sector, plus the confusion pairs, plus what a confidence floor would
 send back to the LLM. The sample is stratified by language because Kannada is
 a third of the corpus and Jev's multilingual behaviour is undocumented.
 
-  uv run python -m tools.bakeoff_decide --per-language 150 --floor 0.6
+  uv run python -m tools.archive.bakeoff_decide --per-language 150 --floor 0.6
 
 Reads production (read-only). Spends ~$0.00005 an item: 600 items is 3 cents.
 Writes .cache/bakeoff_decide.json so the numbers can be quoted later.

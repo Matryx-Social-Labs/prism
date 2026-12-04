@@ -1,6 +1,6 @@
 """Stories that persist: a record joins one story at birth, on the judge's word.
 
-Measured 2026-10-01 (.claude/plans/stories-breaking-segments.plan.md §2.3): the
+Measured 2026-10-01 (docs/archive/plans/stories-breaking-segments.plan.md §2.3): the
 global Leiden partition held 102 Flydubai records in 35 groups; proposing the
 stories of a record's gist neighbours and asking Jev "part of this story?"
 (star to the story, never record-to-record chaining) put 92% in one story, at

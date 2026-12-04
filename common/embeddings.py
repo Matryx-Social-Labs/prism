@@ -29,7 +29,7 @@ _CUSTOM = {
 #
 # WHICH prefix is an open decision, and it is worth more than it looks. Measured
 # 2026-09-03 on the production model over 163 cross-lingual news pairs
-# (tools/score_crosslingual_news, which carries the full table):
+# (tools/archive/score_crosslingual_news, which carries the full table):
 #
 #     script       passage:/passage:   query:/query:
 #     devanagari               0.399           0.531      P@1

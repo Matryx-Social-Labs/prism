@@ -95,7 +95,7 @@ def placement(classifications: list[dict], event_path: str | None, event_confide
     always the path's: two sources of truth disagreed on 6.4% of events. A
     member classified before the subject tree has no path and does not outvote
     one that has; an event placed on the tree after the fact
-    (tools/backfill_subjects) keeps that placement while no member has one."""
+    (tools/archive/backfill_subjects) keeps that placement while no member has one."""
     placed = [c for c in classifications if c.get("subject_path")]
     if not placed and event_path:
         placed = [{"subject_path": event_path, "subject_confidence": event_confidence}]

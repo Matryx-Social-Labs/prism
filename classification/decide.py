@@ -38,7 +38,7 @@ MAX_GATE_CHARS = 4000
 
 # Where each noul crosses. Not 0.5 across the board: Jev's probabilities are
 # calibrated to the statement, not to our labels, and on 450 prod items the LLM
-# pair had labelled (tools/bakeoff_decide, 2026-09-22) the `event` noul for
+# pair had labelled (tools/archive/bakeoff_decide, 2026-09-22) the `event` noul for
 # items the LLM kept sat at 0.52-0.86 and for items it rejected at 0.09-0.77,
 # so the gate leans on `not_news` (0.07 vs 0.42 medians); `fast_lane` was
 # 0.79+ on every LLM fast-lane item and under 0.63 on 90% of the rest, so 0.7

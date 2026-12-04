@@ -55,7 +55,7 @@
    - Bombay HC stayed R9(1) and R9(3) on 14 Aug 2021. The Madras HC order records the government's lawyer accepting pan-India effect.
    - The Supreme Court moved all challenges to the **Delhi High Court on 22 Mar 2024**. The stay continues and the case is pending there [S].
    - Rules 10–19 are **not** stayed [V].
-   - Our own plan file (`.claude/plans/trust-india-indic.plan.md`) says the stay covers "the three-tier mechanism". That is only half right: R9(3) *creates* the three tiers and is stayed, but the grievance officer, MIB filing and monthly report rules are separately in force.
+   - Our own plan file (`docs/archive/plans/trust-india-indic.plan.md`) says the stay covers "the three-tier mechanism". That is only half right: R9(3) *creates* the three tiers and is stayed, but the grievance officer, MIB filing and monthly report rules are separately in force.
 3. **Two things neither of us had, now live** [V]:
    - The old privacy regime (IT Act s.43A + SPDI Rules 2011) runs until DPDP replaces it in May 2027.
    - The CERT-In fine is **up to ₹1 crore** (raised by the Jan Vishwas Act 2023), not ₹1 lakh.

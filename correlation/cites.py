@@ -1,6 +1,6 @@
 """Which report each line of a brief came from, and whether its figures are there.
 
-Phase 2 of the trust plan (.claude/plans/trust-india-indic.plan.md): every line
+Phase 2 of the trust plan (docs/archive/plans/trust-india-indic.plan.md): every line
 Prism writes should point at the report it restates, and a figure in a line must
 be a figure in that report. Computed where every brief is saved (persist_briefs)
 and stored beside it as projection.lens_cites; SHADOW until a labelled sample

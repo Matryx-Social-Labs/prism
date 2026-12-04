@@ -60,13 +60,13 @@ TIME_WINDOW_DAYS = 4
 # unrelated stories.
 #
 # Keyed by model so the two can never drift apart. Derived by matching PERCENTILES
-# of the pairwise distance distribution (tools/tune_embed_threshold), not by a
+# of the pairwise distance distribution (tools/archive/tune_embed_threshold), not by a
 # constant ratio — the distributions differ in shape as well as width.
 # EVERY cosine distance in the correlation layer lives here. Three of them did;
 # four did not, and stayed raw mpnet numbers through a model swap:
 # threads.EMBED_NEAR / EMBED_FAR / STORY_MAX_EMBED_DIST and
 # partition.STORY_EMBED_EDGE_MAX_DIST. The last was added with the v2 story layer
-# after tools/tune_embed_threshold was written, so it was not even on that tool's
+# after tools/archive/tune_embed_threshold was written, so it was not even on that tool's
 # list of what a swap invalidates.
 #
 # The failure would have been silent and severe: mE5's same-event median distance
@@ -74,14 +74,14 @@ TIME_WINDOW_DAYS = 4
 # the kNN graph goes dense, and the story layer over-merges. No error, no log.
 #
 # mE5 values are PERCENTILE-matched against mpnet's distribution by
-# tools/tune_embed_threshold, not rescaled by a constant ratio — the two
+# tools/archive/tune_embed_threshold, not rescaled by a constant ratio — the two
 # distributions differ in shape as well as width.
 #
 # `story_edge_max` IS THE EXCEPTION, and its meaning changed with the mechanism.
 # It used to be the primary criterion for a story edge, tuned as a threshold. It
 # is now a SANITY FLOOR under mutual-kNN, so it is set to each model's
 # DIFFERENT-EVENT MEDIAN (mpnet 0.656, mE5 0.145, both from
-# tools/tune_embed_threshold): do not link a pair that is further apart than a
+# tools/archive/tune_embed_threshold): do not link a pair that is further apart than a
 # typical UNRELATED pair. That has a meaning a percentile map does not, and the
 # percentile map produced 0.115, which cut 72% of the live window's edges and
 # cost real recall on the labelled snapshot (F1 0.7104 -> 0.6816) for no gain
@@ -125,7 +125,7 @@ def _scale() -> dict:
     if name not in _SCALE:
         logger.warning(
             "embedding_model_uncalibrated model=%s — using incumbent thresholds; "
-            "run tools/tune_embed_threshold before trusting match quality", name
+            "run tools/archive/tune_embed_threshold before trusting match quality", name
         )
         return _SCALE["sentence-transformers/paraphrase-multilingual-mpnet-base-v2"]
     return _SCALE[name]

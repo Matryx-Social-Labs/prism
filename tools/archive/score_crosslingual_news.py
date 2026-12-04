@@ -1,9 +1,9 @@
 """Cross-lingual retrieval on REAL NEWS, not FLORES prose.
 
-    uv run python -m tools.score_crosslingual_news --snapshot
-    uv run python -m tools.score_crosslingual_news
+    uv run python -m tools.archive.score_crosslingual_news --snapshot
+    uv run python -m tools.archive.score_crosslingual_news
 
-tools/score_crosslingual.py measures FLORES-200: professionally translated
+tools/archive/score_crosslingual.py measures FLORES-200: professionally translated
 Wikipedia-domain sentences, where a "positive" is an exact translation. That is
 the standard benchmark and it is necessary — but it is NOT the product's task.
 
@@ -73,7 +73,7 @@ async def build_snapshot() -> None:
     import asyncpg
 
     from common.text import detect_script
-    from tools.score_embeddings import _db_url
+    from tools.archive.score_embeddings import _db_url
 
     c = await asyncpg.connect(_db_url(), timeout=180)
     try:
@@ -116,7 +116,7 @@ async def build_snapshot() -> None:
 def run(models: list[str]) -> None:
     import numpy as np
 
-    from tools.score_embeddings import _embed
+    from tools.archive.score_embeddings import _embed
 
     with gzip.open(SNAPSHOT, "rt", encoding="utf-8") as fh:
         pairs = json.load(fh)

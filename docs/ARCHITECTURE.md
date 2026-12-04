@@ -391,7 +391,7 @@ Derived: `langfuse_enabled` property is true only if the flag AND both Langfuse 
   (auto-detected via TTY + `RAILWAY_ENVIRONMENT`, overridable with `LOG_FORMAT`).
   **The `event=` kwarg trap**: structlog's `BoundLogger` methods take `event` as their own
   positional argument, so a call like `logger.warning("msg", event=some_id)` collides and raises
-  `TypeError` at the log call itself. One **live, unfixed** occurrence: `tools/backfill_subjects.py`
+  `TypeError` at the log call itself. One **live, unfixed** occurrence: `tools/archive/backfill_subjects.py`
   (a `logger.warning(..., event=r["id"], ...)` call inside an `except` handler — so the failure path
   itself crashes instead of logging). One **already-fixed** occurrence with an explanatory comment
   left in place: `common/pair_judge.py` renamed the kwarg to `event_id=`, with a comment noting the

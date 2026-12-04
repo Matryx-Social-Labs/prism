@@ -8,7 +8,7 @@ API routes named below.
 
 **How this was written.** Every claim below is anchored to a `path:line` in the current
 checkout, or to a code comment quoted verbatim (with its date, where the comment has one). Where
-a design doc (`docs/STORY-GRAPH.md`, `docs/STORYLINE-DESIGN.md`, `docs/ENRICHMENT-SCHEMA.md`,
+a design doc (`docs/archive/STORY-GRAPH.md`, `docs/archive/STORYLINE-DESIGN.md`, `docs/ENRICHMENT-SCHEMA.md`,
 `docs/INGESTION-CLASSIFICATION.md`) disagrees with the code, that is called out explicitly —
 several of these docs describe an earlier or aspirational design (some ported from a prior
 project, "EduThreat") that the shipped pipeline has since diverged from. Numbers are never
@@ -469,7 +469,7 @@ hash of the question set, since the alpha endpoint has no prompt object to versi
 ### Thresholds — and why none of them is 0.5
 
 The single comment block that justifies every threshold below, quoted in full
-(`classification/decide.py:39-49`, dated 2026-09-22, `tools/bakeoff_decide` against 450 production
+(`classification/decide.py:39-49`, dated 2026-09-22, `tools/archive/bakeoff_decide` against 450 production
 items the LLM pair had already labelled):
 
 > "Where each noul crosses. Not 0.5 across the board: Jev's probabilities are calibrated to the
@@ -1034,7 +1034,7 @@ linger as near-duplicate cards until the 24-hour dormant timer.
 
 ### Docs vs. code — explicitly flagged as current vs. historical
 
-- **`docs/STORY-GRAPH.md`** describes the **pre-partitioner, on-read** story graph
+- **`docs/archive/STORY-GRAPH.md`** describes the **pre-partitioner, on-read** story graph
   (`correlation/threads.py`'s BFS + connected-components + greedy-modularity approach) as if it
   were still the primary path. It is now the **fallback** path only, used when an event hasn't
   been placed by the global Leiden partition yet — the doc was not updated when
@@ -1042,7 +1042,7 @@ linger as near-duplicate cards until the 24-hour dormant timer.
   `correlation/trending.py` closely, with one drifted number: the doc's third dedup signal is "≥3
   cast members shared outright" where the current code is an IDF-weighted sum
   (`SPECIFIC_CAST_MIN = 0.12`) — the doc predates the IDF-weighting fix.
-- **`docs/STORYLINE-DESIGN.md`** is explicitly headed *"Status: proposal. Supersedes the on-read
+- **`docs/archive/STORYLINE-DESIGN.md`** is explicitly headed *"Status: proposal. Supersedes the on-read
   story graph in STORY-GRAPH.md once staged in"* (2026-07-24) and **is** what
   `correlation/partition.py` implements — but with real deviations from what actually shipped:
   its illustrative code sample uses `RBConfigurationVertexPartition`, while shipped code uses

@@ -55,7 +55,7 @@ def test_a_member_classified_before_the_tree_does_not_outvote_a_placed_one():
 
 
 def test_an_event_placed_on_the_tree_keeps_it_when_no_member_was():
-    """tools/backfill_subjects placed old events without rewriting their sector:
+    """tools/archive/backfill_subjects placed old events without rewriting their sector:
     that is the 6.4%. The path is primary, so the sector follows it."""
     got = placement([_c(sector="business")], "politics.diplomacy", 0.8)
     assert (got["sector"], got["subject_path"], got["subject_confidence"]) == ("politics", "politics.diplomacy", 0.8)

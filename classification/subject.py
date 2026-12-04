@@ -31,7 +31,7 @@ STAY = "general"
 STAY_CRITERION = "this subject in general, or the story does not say which of the others it is"
 
 # Under this, the model is not sure enough to go deeper and the path stops at
-# the parent. Measured per branch before it ships — see tools/bakeoff_subject.
+# the parent. Measured per branch before it ships — see tools/archive/bakeoff_subject.
 DESCEND_MIN_CONFIDENCE = 0.55
 
 

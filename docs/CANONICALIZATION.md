@@ -350,7 +350,7 @@ For scale, extraction is the dominant spend (`docs/ML-EVALUATION.md`).
 
 1. **Deploy with `PRISM_EVENT_VERIFY=off`.** Migration `e5a9c3b7d2f1` adds the
    column, `ix_events_last_updated` and `event_match_verdicts`.
-2. **Backfill gists** for the window: `DATABASE_URL=<prod> uv run python -m tools.backfill_gist --days 14 --apply`
+2. **Backfill gists** for the window: `DATABASE_URL=<prod> uv run python -m tools.archive.backfill_gist --days 14 --apply`
    (no LLM spend).
 3. **Replay** the cascade with the tier on (`tools.score_cascade --verify 0.85 --sets gold,batch3,silver`)
    — ship only if it beats the current cascade. **Done 2026-09-25: F1 0.302 → 0.685,
