@@ -180,3 +180,18 @@ describe("an untagged Indian-language quote", () => {
     expect(screen.getByText(/ಅವರು ಹೇಳಿದ್ದು/).closest("[lang]")).toHaveAttribute("lang", "kn");
   });
 });
+
+// Urdu runs right to left; the blockquote takes its direction from its own text.
+describe("the quote's direction", () => {
+  it("gives an Urdu quote dir=auto and a Kannada one none", () => {
+    const sp: SpeakerClaims = {
+      speaker: "Speaker",
+      claims: [claim("شہر کی لائبریری پیر کو دوبارہ کھلے گی", "ur", "Inquilab"), claim("ಅವರು ಹೇಳಿದ್ದು", "kn", "Prajavani")],
+      languages: ["ur", "kn"],
+    };
+    const { container } = render(<Said claims={[sp]} sourceIndex={index(sp)} />);
+    const quotes = [...container.querySelectorAll("blockquote")];
+    expect(quotes.find((q) => q.getAttribute("lang") === "ur")).toHaveAttribute("dir", "auto");
+    expect(quotes.find((q) => q.getAttribute("lang") === "kn")).not.toHaveAttribute("dir");
+  });
+});

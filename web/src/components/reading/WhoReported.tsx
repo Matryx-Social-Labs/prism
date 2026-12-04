@@ -7,7 +7,7 @@ import { OutletIcon } from "@/components/Coverage";
 import { Sheet } from "@/components/story/Sheet";
 import type { StoryCounts, StoryOutlet } from "@/lib/api";
 import { ORIGINS, ORIGIN_LABEL, coverageCounts } from "@/lib/coverage";
-import { LANG_NATIVE, langName } from "@/lib/languages";
+import { LANG_NATIVE, langName, textAttrs } from "@/lib/languages";
 import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
 
 /**
@@ -55,7 +55,7 @@ function Panel({ outlets, counts }: { outlets: StoryOutlet[]; counts: Figures })
         <section key={g.lang} className="mt-5">
           <h3 className="flex items-baseline justify-between gap-2 border-b pb-1.5" style={{ font: "var(--t-label)", borderColor: "var(--line)" }}>
             {/* lang only where the name shown is the language's own (the registry has it). */}
-            <span lang={LANG_NATIVE[g.lang] ? g.lang : undefined}>{ownName(g.lang)}</span>
+            <span {...textAttrs(LANG_NATIVE[g.lang] ? g.lang : undefined)}>{ownName(g.lang)}</span>
             <span className="p-count">{plural(g.outlets.length, "outlet", "outlets")}</span>
           </h3>
           <ul>

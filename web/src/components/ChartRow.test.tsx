@@ -187,4 +187,14 @@ describe("ChartRow — the title's language", () => {
     row(item({ title: "मुंबईत पावसाचा जोर", headline_lang: "mr" }));
     expect(screen.getByRole("heading", { name: "मुंबईत पावसाचा जोर" })).toHaveAttribute("lang", "mr");
   });
+
+  // dir=auto, not rtl: the text sets the side, so an English title is never flipped.
+  it("lets an Urdu title run right to left and leaves an English one alone", () => {
+    row(item({ title: "شہر کی لائبریری پیر کو دوبارہ کھلے گی", headline_lang: "ur" }));
+    row(item({ id: "e2", title: "An English title", headline_lang: "en" }));
+    const urdu = screen.getByRole("heading", { name: "شہر کی لائبریری پیر کو دوبارہ کھلے گی" });
+    expect(urdu).toHaveAttribute("lang", "ur");
+    expect(urdu).toHaveAttribute("dir", "auto");
+    expect(screen.getByRole("heading", { name: "An English title" })).not.toHaveAttribute("dir");
+  });
 });

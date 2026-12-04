@@ -22,6 +22,7 @@ export { hamming } from "@/lib/images";
  * not settled in India (DESIGN.md § Images; legal note 2026-09-18).
  */
 import { NEAR_DUPLICATE_BITS, REPORT_IMAGES, hamming } from "@/lib/images";
+import { textAttrs } from "@/lib/languages";
 export { REPORT_IMAGES } from "@/lib/images";
 
 const FUNDING_LABEL: Record<string, string> = {
@@ -49,7 +50,7 @@ export function ReportCard({ source, n, compact = false }: { source: SourceRef; 
         {n != null && <span className="p-count ml-auto shrink-0 font-mono">[{n}]</span>}
       </span>
       <span
-        lang={s.language ?? undefined}
+        {...textAttrs(s.language)}
         className="p-row__title block [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3] overflow-hidden"
         style={{ font: compact ? "500 14px/1.35 var(--font-read)" : "var(--t-title-s)", color: "var(--ink)", overflowWrap: "anywhere" }}
       >

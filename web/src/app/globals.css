@@ -501,15 +501,15 @@
 :is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as)):is(h1, h2, h3, .p-row__title, .p-headline) {
   line-height: 1.35 !important;
 }
-/* Urdu and Arabic take their direction from the text, not the tag: `plaintext` is
-   the CSS form of `dir="auto"` (each paragraph's first strong character sets its
-   direction, and `text-align: start` its side; the layout around stays left to
-   right). `lang` is sometimes the outlet's language (SourceList), and an Urdu
-   outlet's English headline came out right-aligned with its arrow flipped. CSS,
-   not a `dir` attribute, because about twenty elements carry `lang` and one rule
-   reaches them all. */
+/* Urdu and Arabic: taller lines for Nastaliq. Their direction is NOT set here: it comes
+   from `dir="auto"`, which `textAttrs` (lib/languages.ts) sets beside `lang`, so the
+   element's own text (descendants included) picks the side and its children inherit it.
+   CSS cannot do that. `direction: rtl` on :lang() flipped an English headline that was
+   only tagged with its Urdu outlet's language (SourceList), arrow and all.
+   `unicode-bidi: plaintext` on :lang() also matched every descendant, so the inline
+   spans in an Urdu summary became isolates, the block found no strong character of its
+   own and fell back to left to right. */
 :is(:lang(ur), :lang(ar)) {
-  unicode-bidi: plaintext;
   line-height: 2 !important;
 }
 :is(:lang(ur), :lang(ar)):is(h1, h2, h3, .p-row__title, .p-headline) {

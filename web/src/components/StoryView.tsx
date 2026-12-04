@@ -39,7 +39,7 @@ import { SectionHead as Head } from "@/components/SectionHead";
 import { SourceList, indexSources } from "@/components/SourceList";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import { ReadingKey } from "@/components/ReadingKey";
-import { detectScript, headlineLang } from "@/lib/languages";
+import { detectScript, headlineLang, textAttrs } from "@/lib/languages";
 import { Rail } from "@/components/Rail";
 import { Reveal } from "@/components/Reveal";
 import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
@@ -547,12 +547,12 @@ export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: 
                 <span key={cve} className="p-meta__prov" style={{ color: "var(--ink)" }}>{cve}</span>
               ))}
             </div>
-            <h1 lang={headlineLang(event.title)} className="mt-3 text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)", overflowWrap: "anywhere" }}>
+            <h1 {...textAttrs(headlineLang(event.title))} className="mt-3 text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)", overflowWrap: "anywhere" }}>
               {event.title}
             </h1>
             <p className="mt-2 text-[13px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>{headlineByline(event)}</p>
             {event.summary && (
-              <div lang={detectScript(event.summary) ?? undefined}>
+              <div {...textAttrs(detectScript(event.summary))}>
                 <EntityText as="p" text={event.summary} entities={cast} claims={claims} className="mt-3" style={{ font: "var(--t-body-l)", color: "var(--ink)", textWrap: "pretty" }} />
               </div>
             )}

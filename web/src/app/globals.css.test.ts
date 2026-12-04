@@ -76,10 +76,10 @@ describe("Indic and Urdu typography", () => {
     expect(body).toMatch(/line-height:\s*1\.35\s*!important/);
   });
 
-  // The direction comes from the text, not the tag: an Urdu outlet\x27s English headline stays left to right.
-  it("runs Urdu and Arabic text in its own direction on taller lines", () => {
+  // Direction is dir="auto" beside lang (textAttrs), never CSS: see the comment on the block.
+  it("sets Urdu and Arabic on taller lines and leaves their direction to dir=auto", () => {
     const body = rule(/^:is\(:lang\(ur\), :lang\(ar\)\)(?=\s*\{)/m);
-    expect(body).toMatch(/unicode-bidi:\s*plaintext/);
+    expect(body).not.toMatch(/unicode-bidi:/);
     expect(body).not.toMatch(/direction:/);
     expect(body).toMatch(/line-height:\s*2/);
     expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title, \.p-headline\)\s*\{[^}]*line-height:\s*1\.8/m);

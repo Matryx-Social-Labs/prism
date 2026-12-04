@@ -4,7 +4,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { StatusPill } from "@/components/StatusPill";
 import type { StoryEdge, TrendingStoryDetail } from "@/lib/api";
 import { istTime, reportedAt, shortDate } from "@/lib/dateline";
-import { detectScript, headlineLang, langName } from "@/lib/languages";
+import { detectScript, headlineLang, langName, textAttrs } from "@/lib/languages";
 import { sectorGroup } from "@/lib/sectors";
 import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
 import { WhoReported } from "./WhoReported";
@@ -45,7 +45,7 @@ function Latest({ d, quiet, storyOutlets }: { d: StoryEdge; quiet: boolean; stor
         <h2 id="latest-title" className="p-eyebrow">{quiet ? "Last development" : "Latest"}</h2>
         {when && <time dateTime={at ?? undefined} className="p-count">{when}</time>}
       </div>
-      <Link href={`/story/${d.id}`} lang={headlineLang(d.title, d.headline_lang)} className="p-headline underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
+      <Link href={`/story/${d.id}`} {...textAttrs(headlineLang(d.title, d.headline_lang))} className="p-headline underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
       {by && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{lang ? `${by} in ${langName(lang)}` : by}</p>}
       {single && storyOutlets > 1 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>One source so far</p>}
       {spread && <p className="p-count">{spread}</p>}
@@ -90,7 +90,7 @@ export function WhereItStands({ s }: { s: TrendingStoryDetail }) {
         </div>
         <ShareButton url={`/trending/${s.canonical_slug}`} title={shareText(s, verified)} />
       </div>
-      <h1 lang={detectScript(s.label) ?? undefined} className="text-balance [font:var(--t-display-m)] lg:[font:var(--t-display-l)]" style={{ letterSpacing: "var(--track-display)" }}>{s.label}</h1>
+      <h1 {...textAttrs(detectScript(s.label))} className="text-balance [font:var(--t-display-m)] lg:[font:var(--t-display-l)]" style={{ letterSpacing: "var(--track-display)" }}>{s.label}</h1>
       {!verified && <p className="max-w-[60ch]" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>These reports may belong together. Prism has not confirmed an order of events.</p>}
       <div className="grid gap-1.5">
         <h2 id="stands-title" className="sr-only">Where it stands</h2>

@@ -6,7 +6,7 @@ import { CoverageBar, CoverageLegend } from "@/components/Coverage";
 import { Reveal } from "@/components/Reveal";
 import { StatusPill } from "@/components/StatusPill";
 import { Ago } from "@/components/Ago";
-import { headlineLang } from "@/lib/languages";
+import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
 
 // One outlet of each origin: the key's colours only. Nothing here prints a count.
@@ -29,7 +29,7 @@ export function TodayAside({ developing }: { developing: TrendingStory[] }) {
               <li key={s.slug}>
                 <Reveal delay={i * 60}>
                   <Link href={`/trending/${s.slug}`} rel={followRel(s.boundary_status === "verified")} className="group grid gap-1.5 border-b py-3" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
-                    <span lang={headlineLang(s.label)} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{s.label}</span>
+                    <span {...textAttrs(headlineLang(s.label))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{s.label}</span>
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="p-count">
                         {plural(s.developments, s.boundary_status === "verified" ? "development" : "record")} · {plural(s.source_count, "outlet")}

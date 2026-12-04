@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectScript } from "@/lib/languages";
+import { detectScript, textAttrs } from "@/lib/languages";
 
 describe("detectScript", () => {
   it.each([
@@ -35,5 +35,14 @@ describe("detectScript", () => {
 
   it("returns null for Latin script", () => {
     expect(detectScript("New Delhi")).toBeNull();
+  });
+});
+
+// Urdu runs right to left: `dir="auto"` beside its lang, so the text (not the tag) sets the side.
+describe("textAttrs", () => {
+  it("adds dir=auto only for a right-to-left language", () => {
+    expect(textAttrs("kn")).toEqual({ lang: "kn" });
+    expect(textAttrs("ur")).toEqual({ lang: "ur", dir: "auto" });
+    expect(textAttrs(null)).toEqual({});
   });
 });

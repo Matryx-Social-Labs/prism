@@ -58,3 +58,15 @@ describe("the record's first-reported time", () => {
     expect(screen.queryByText(/First reported/)).toBeNull();
   });
 });
+
+// Urdu runs right to left: the headline and the summary take their direction from their own text.
+describe("an Urdu record's direction", () => {
+  it("puts dir=auto on the h1 and the summary", () => {
+    const e = { ...event([SRC("a1", "inquilab", null)]), title: "شہر کی لائبریری پیر کو دوبارہ کھلے گی", summary: "لائبریری پیر کو کھلے گی" } as EventDetail;
+    render(<StoryView event={e} />);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveAttribute("lang", "ur");
+    expect(h1).toHaveAttribute("dir", "auto");
+    expect(screen.getByText("لائبریری پیر کو کھلے گی").closest("[lang]")).toHaveAttribute("dir", "auto");
+  });
+});

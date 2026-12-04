@@ -6,7 +6,7 @@ import { SectionHead } from "@/components/SectionHead";
 import { ShareButton } from "@/components/ShareButton";
 import { BackBar } from "@/components/ui";
 import { fetchEvent, unlessMissing, type EventDetail, type FeedItem, type OutletRef } from "@/lib/api";
-import { detectScript, langName, langNative } from "@/lib/languages";
+import { detectScript, langName, langNative, textAttrs } from "@/lib/languages";
 import { quoteLink } from "@/lib/quoteLink";
 import { findQuote, isReported, quoteProvenance, saidWords } from "@/lib/quotes";
 import { robotsUnless } from "@/lib/seo";
@@ -109,7 +109,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           // The article's report of what was said: its words, never inside
           // quotation marks, upright in the reading voice on a dashed rule.
           <p
-            lang={lang}
+            {...textAttrs(lang)}
             className="pl-4 text-pretty [font:400_22px/1.45_var(--font-read)] lg:pl-7 lg:[font:400_28px/1.4_var(--font-read)]"
             style={{ borderLeft: "var(--rule-section) dashed var(--ink)", color: "var(--ink)", overflowWrap: "anywhere" }}
           >
@@ -117,7 +117,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           </p>
         ) : (
           <blockquote
-            lang={lang}
+            {...textAttrs(lang)}
             className="pl-4 text-pretty [font:italic_400_26px/1.35_var(--font-record)] lg:pl-7 lg:[font:italic_400_38px/1.3_var(--font-record)]"
             style={{ borderLeft: "var(--rule-section) solid var(--ink)", color: "var(--ink)", overflowWrap: "anywhere" }}
           >
@@ -166,7 +166,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           <section aria-labelledby="in-article" className="grid gap-2">
             <SectionHead id="in-article" title="In the article" />
             <figure className="grid gap-2">
-              <p lang={lang} style={{ font: "400 16px/1.7 var(--font-read)", color: "var(--ink-2)", overflowWrap: "anywhere" }}>
+              <p {...textAttrs(lang)} style={{ font: "400 16px/1.7 var(--font-read)", color: "var(--ink-2)", overflowWrap: "anywhere" }}>
                 {claim.context_before && <>…{claim.context_before} </>}
                 <mark className="rounded-[2px] px-0.5" style={{ background: "var(--accent-soft)", color: "var(--ink)", boxShadow: "inset 0 -2px 0 var(--accent)" }}>{claim.quote_text}</mark>
                 {claim.context_after && <> {claim.context_after}…</>}
