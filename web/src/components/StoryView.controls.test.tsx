@@ -6,7 +6,10 @@ import type { EventDetail } from "@/lib/api";
 
 const fetchBrief = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const routerBack = vi.hoisted(() => vi.fn());
+const cameFromInside = vi.hoisted(() => vi.fn(() => false));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: routerBack }) }));
+vi.mock("@/lib/nav", () => ({ cameFromInside }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief, fetchQuestions: vi.fn(async () => []) };
@@ -250,5 +253,19 @@ describe("the record's phone bar", () => {
     expect(back).toHaveAttribute("href", "/feed");
     expect(back).not.toHaveTextContent("Today");
     expect(back.parentElement).toContainElement(screen.getAllByRole("link", { name: "readPrism.news" })[0]);
+  });
+
+  it("goes really back, not to /feed, when the reader came from inside Prism", async () => {
+    cameFromInside.mockReturnValue(true);
+    routerBack.mockClear();
+    render(<StoryView event={event()} />);
+    const link = screen.getByRole("link", { name: "Back to today" });
+    const followed = vi.fn((e: MouseEvent) => e.defaultPrevented);
+    document.addEventListener("click", followed);
+    await userEvent.click(link);
+    document.removeEventListener("click", followed);
+    cameFromInside.mockReturnValue(false);
+    expect(routerBack).toHaveBeenCalledTimes(1);
+    expect(followed).toHaveReturnedWith(true);
   });
 });

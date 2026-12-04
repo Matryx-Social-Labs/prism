@@ -57,3 +57,26 @@ describe("horizontal rails scroll one way", () => {
     expect(loose).toEqual([]);
   });
 });
+
+// The Noto Serif Indic and Urdu faces have no italic and need taller lines than Latin;
+// the record's quote and heading tokens are set as inline `font:` shorthands, so the
+// overrides live in :lang() rules that must win over them.
+describe("Indic and Urdu typography", () => {
+  const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
+  const rule = (selector: RegExp) => css.match(new RegExp(`${selector.source}[^{]*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+
+  it("sets Indic and Urdu text upright, over the inline quote shorthand", () => {
+    const body = rule(/^:is\(:lang\(hi\)[^{]*:lang\(ur\)/m);
+    expect(body).toMatch(/font-style:\s*normal\s*!important/);
+  });
+
+  it("gives Indic headings a line-height floor", () => {
+    const body = rule(/^:is\(:lang\(hi\)[^{]*\)\s*:is\(h1, h2, h3, \.p-row__title\)/m);
+    expect(body).toMatch(/line-height:\s*1\.35\s*!important/);
+  });
+
+  it("runs Urdu and Arabic right to left on taller lines", () => {
+    expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*\{[^}]*direction:\s*rtl[^}]*line-height:\s*2/m);
+    expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title\)\s*\{[^}]*line-height:\s*1\.8/m);
+  });
+});

@@ -169,3 +169,14 @@ describe("ChartRow — a hub follows only what asks to be indexed", () => {
     for (const link of screen.getAllByRole("link")) expect(link).not.toHaveAttribute("rel");
   });
 });
+
+// The :lang() rules in globals.css (upright, taller line-height) need the row to say its language.
+describe("ChartRow — the title's language", () => {
+  it("tags a Kannada title and summary, and leaves an English one untagged", () => {
+    row(item({ title: "ಬೆಂಗಳೂರು ಸುದ್ದಿ", summary: "ಬೆಂಗಳೂರು" }));
+    row(item({ id: "e2", title: "An English title" }));
+    expect(screen.getByRole("heading", { name: "ಬೆಂಗಳೂರು ಸುದ್ದಿ" })).toHaveAttribute("lang", "kn");
+    expect(screen.getByText("ಬೆಂಗಳೂರು")).toHaveAttribute("lang", "kn");
+    expect(screen.getByRole("heading", { name: "An English title" })).not.toHaveAttribute("lang");
+  });
+});

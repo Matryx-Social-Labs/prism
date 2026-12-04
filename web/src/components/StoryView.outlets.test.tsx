@@ -70,3 +70,31 @@ describe("outlets are counted by masthead on the record page", () => {
     expect(within(coverage).getByText("English national").textContent).toBe("English national2");
   });
 });
+
+describe("the record's header on a phone", () => {
+  // REGRESSION: `-order-1` on the deck (and `-order-2` on the arrival note) lifted
+  // the photos above the header below 1024px, so a cold reader met chrome, a photo
+  // and a thumbnail strip, and the headline started ~465px down.
+  it("prints the headline before the photo deck, with no phone-only reordering", () => {
+    const sources = [SRC("a1", "thehindu", "thehindu", "The Hindu", "TH")];
+    render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
+    const article = document.querySelector("article")!;
+    const h1 = within(article).getByRole("heading", { level: 1 });
+    const deck = article.querySelector("header + div")!;
+    expect(h1.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const el of [...article.children]) expect(el.className).not.toMatch(/(^|\s)-?order-/);
+  });
+});
+
+describe("the reading key under the coverage line", () => {
+  it("shows with outlets", () => {
+    const sources = [SRC("a1", "thehindu", "thehindu", "The Hindu", "TH")];
+    render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
+    expect(within(document.querySelector("header")!).getByText("How to read this")).toBeInTheDocument();
+  });
+
+  it("is absent without", () => {
+    render(<StoryView event={{ ...BASE, sources: [] } as unknown as EventDetail} />);
+    expect(screen.queryByText("How to read this")).not.toBeInTheDocument();
+  });
+});

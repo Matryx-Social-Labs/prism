@@ -120,3 +120,17 @@ describe("the two-column width (1024–1279px)", () => {
     expect(copies.some((c) => visibleAt(c, bp)), `no copy of the reports is visible at ${bp}`).toBe(true);
   });
 });
+
+describe("the reading column below 1024px", () => {
+  // REGRESSION: the 640px cap was `lg:` only, so a tablet read lines ~975px long.
+  it.each(["base", "sm", "md"])("caps the column at --reading and centres it at %s", (bp) => {
+    render(<StoryView event={EVENT} />);
+    const cls = document.querySelector("article")!.className.split(/\s+/);
+    const at = (name: RegExp) => cls.some((c) => {
+      const [pre, n] = c.includes(":") ? c.split(":") : ["", c];
+      return (pre === "" || (bp !== "base" && BPS.indexOf(pre) <= BPS.indexOf(bp))) && name.test(n);
+    });
+    expect(at(/^max-w-\[var\(--reading\)\]$/)).toBe(true);
+    expect(at(/^mx-auto$/)).toBe(true);
+  });
+});

@@ -8,7 +8,7 @@ import { ArrowUpRight, ChevronDown } from "@/components/icons";
 import { OutletIcon } from "@/components/Coverage";
 import { fallbackCode } from "@/components/SourceList";
 import { quoteLink } from "@/lib/quoteLink";
-import { langName, langNative } from "@/lib/languages";
+import { detectScript, langName, langNative } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
 import { isReported, quoteAddress, quoteOutlets, saidCount, saidWords, unitsForReader } from "@/lib/quotes";
 import { ShareButton } from "@/components/ShareButton";
@@ -95,15 +95,17 @@ function AlsoIn({ claim, sourceIndex, outletOf }: { claim: ClaimOut; sourceIndex
  * a dashed rule — the line form the system gives what is not verified in full.
  */
 export function Words({ claim, font, color }: { claim: ClaimOut; font: string; color: string }) {
+  // An untagged quote still needs a lang for the :lang() rules (upright Indic, RTL Urdu).
+  const lang = claim.lang ?? detectScript(claim.quote_text) ?? undefined;
   if (isReported(claim)) {
     return (
-      <p lang={claim.lang ?? undefined} className="border-l-2 border-dashed pl-3" style={{ font: "var(--t-body)", color, borderColor: "var(--line-strong)", textWrap: "pretty", overflowWrap: "anywhere" }}>
+      <p lang={lang} className="border-l-2 border-dashed pl-3" style={{ font: "var(--t-body)", color, borderColor: "var(--line-strong)", textWrap: "pretty", overflowWrap: "anywhere" }}>
         {claim.quote_text}
       </p>
     );
   }
   return (
-    <blockquote lang={claim.lang ?? undefined} className="font-record" style={{ font, color, textWrap: "pretty", overflowWrap: "anywhere" }}>
+    <blockquote lang={lang} className="font-record" style={{ font, color, textWrap: "pretty", overflowWrap: "anywhere" }}>
       “{claim.quote_text}”
     </blockquote>
   );

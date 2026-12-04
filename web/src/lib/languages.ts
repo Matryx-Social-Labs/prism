@@ -29,6 +29,11 @@ const SCRIPT_RANGES: [RegExp, string][] = [
   [/[஀-௿]/, "ta"], // Tamil
   [/[ఀ-౿]/, "te"], // Telugu
   [/[ঀ-৿]/, "bn"], // Bengali
+  [/[઀-૿]/, "gu"], // Gujarati
+  [/[਀-੿]/, "pa"], // Gurmukhi
+  [/[ഀ-ൿ]/, "ml"], // Malayalam
+  [/[଀-୿]/, "or"], // Odia
+  [/[؀-ۿ]/, "ur"], // Arabic script: Urdu is the language Prism ingests in it
 ];
 
 export function detectScript(text: string): string | null {

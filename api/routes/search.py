@@ -17,6 +17,8 @@ router = APIRouter()
 
 # Two matches in one story make a group; a lone match stays a row of its own.
 SEARCH_GROUP_MIN = 2
+# Words beyond this are ignored: each one adds a clause and a cast subquery.
+SEARCH_MAX_WORDS = 6
 
 
 @router.get("/api/v1/search", response_model=SearchResponse)
@@ -42,7 +44,24 @@ async def search(
     # names in the news now — the cast of the trending stories — and a name like
     # "Nanavati Hospital" sits in a record's cast without being in its headline
     # or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
+    #
+    # The query is words, not a phrase: a record matches when EVERY word is found
+    # in its title, its summary or a cast name (each word may sit in a different
+    # one). As one phrase, "earthquake Nepal" found nothing while the day's lead
+    # was "Magnitude 5.3 earthquake strikes Nepal's Koshi province" (2026-12-04).
+    # Only the parameter names are generated; the reader's words stay bound.
     pattern = f"%{q.strip()}%"
+    words = {f"w{i}": f"%{w}%" for i, w in enumerate((q.split() or [""])[:SEARCH_MAX_WORDS])}
+    every_word = " AND ".join(
+        f"""(e.title ILIKE :{k} OR e.summary ILIKE :{k}
+                   OR e.id IN (
+                       SELECT ee.event_id FROM event_entities ee
+                       JOIN entities ent ON ent.id = ee.entity_id
+                       WHERE ent.name ILIKE :{k}
+                   ))"""
+        for k in words
+    )
+    every_word_in_title = " AND ".join(f"e.title ILIKE :{k}" for k in words)
     rows = (
         await db.execute(
             text(
@@ -53,23 +72,19 @@ async def search(
                        COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at
                 FROM events e
                 {report_photo_join("e")}
-                WHERE (e.title ILIKE :q OR e.summary ILIKE :q
-                   OR e.id IN (
-                       SELECT ee.event_id FROM event_entities ee
-                       JOIN entities ent ON ent.id = ee.entity_id
-                       WHERE ent.name ILIKE :q
-                   ))
+                WHERE {every_word}
                   AND e.merged_into IS NULL
                   AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
                 -- The record the query NAMES leads: a title match outranks a
                 -- fresher record that only mentions it in its summary or cast
                 -- ("Sun Pharma" sank below the day's market wraps, audit
-                -- 2026-09-27 P0 #7). Recency orders within each tier.
-                ORDER BY (e.title ILIKE :q) DESC, e.last_updated_at DESC
+                -- 2026-09-27 P0 #7). Then a title holding every word, apart;
+                -- recency orders within each tier.
+                ORDER BY (e.title ILIKE :q) DESC, ({every_word_in_title}) DESC, e.last_updated_at DESC
                 LIMIT :limit
                 """
             ),
-            {"q": pattern, "limit": limit, "placeholders": list(await placeholders(db))},
+            {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db))},
         )
     ).mappings().all()
     reg = await outlets.registry(db)

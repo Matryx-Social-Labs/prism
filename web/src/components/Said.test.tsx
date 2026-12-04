@@ -170,3 +170,13 @@ describe("reported speech on the card", () => {
     expect(screen.getByText("1 quote · 1 reported · 2 outlets")).toBeInTheDocument();
   });
 });
+
+// The Indic faces have no italic, so an untagged Indic quote must still carry a
+// `lang` for the :lang() rule in globals.css to set it upright.
+describe("an untagged Indian-language quote", () => {
+  it("takes its lang from the script", () => {
+    const sp: SpeakerClaims = { speaker: "Siddaramaiah", claims: [claim("ಅವರು ಹೇಳಿದ್ದು", null, "Prajavani")], languages: [] };
+    render(<Said claims={[sp]} sourceIndex={index(sp)} />);
+    expect(screen.getByText(/ಅವರು ಹೇಳಿದ್ದು/).closest("[lang]")).toHaveAttribute("lang", "kn");
+  });
+});
