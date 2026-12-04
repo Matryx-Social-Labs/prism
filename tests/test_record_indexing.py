@@ -145,6 +145,3 @@ async def test_indexnow_offers_only_what_asks_to_be_indexed():
         await _drop(one, two)
     web = get_settings().prism_web_url.rstrip("/")
     assert f"{web}/story/{two}" in urls and f"{web}/story/{one}" not in urls
-    # Every story is provisional until the boundary is promoted, and a
-    # provisional story asks not to be indexed.
-    assert not [u for u in urls if "/trending/" in u]

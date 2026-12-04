@@ -16,3 +16,10 @@ def boundary_status(anchor_event_id) -> str:
     of it at birth; 0.93-0.98 of joins right on 60 read blind, 2026-10-02) is
     verified. A Leiden grouping keeps STORY_BOUNDARY_STATUS."""
     return "verified" if anchor_event_id else STORY_BOUNDARY_STATUS
+
+
+def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
+    """The rule the story page's robots (web/src/app/trending/[slug]/page.tsx) and the
+    sitemap (web/src/app/sitemap.ts) apply. The worker announces to IndexNow exactly
+    this set (common/indexnow.changed_urls)."""
+    return boundary == "verified" and developments >= 2 and outlets >= 2
