@@ -12,6 +12,7 @@ Written before anyone taps, so a tap reads a brief rather than waiting on one:
 """
 
 import json
+import re
 import uuid
 
 from sqlalchemy import text as sql_text
@@ -36,6 +37,87 @@ logger = get_logger(__name__)
 # setting), ~15% fewer words, a quarter of the price and a fifth of the wait.
 # Room for two lenses' prose and points, not for a model thinking aloud.
 BRIEF_MAX_TOKENS = 2000
+
+# Prism rates neither an outlet's politics nor a report's tone, so a brief never
+# says how the coverage sounds ("Coverage across Indian outlets is uniformly
+# positive or neutral"). Measured 2026-12-04 on 1,087 multi-outlet records from
+# seven days (public API, T-008-b): about half the Reader briefs carried such a
+# sentence, nearly always one standalone sentence, so the sentence goes and the
+# brief stays. The coverage has to be what is rated: a person's tone ("Reports
+# said the Governor struck a conciliatory tone"), a result ("Infosys reported
+# positive results") and a doping test are news and survive.
+_RATED = (r"(?:neutral(?:ly)?(?!\s+(?:venue|ground|site|umpire|observer))|celebratory|alarmist|sympathetic(?:ally)?"
+          r"|supportive(?:ly)?|approving(?:ly)?|favou?rable|admiring(?:ly)?|uncritical(?:ly)?|upbeat|glowing|hostile"
+          r"|critical(?:ly)?(?=\s+(?:of|in tone|toward|towards)\b)"
+          r"|(?<!tested )(?<!testing )positive(?!\s+(?:for|sample|test|case|result))|negative)")
+_MANNER = r"(?:neutrally|approvingly|admiringly|sympathetically|uncritically)"
+# Between the coverage and its rating: names, places, languages — never a
+# reporting verb (what follows is someone's statement) nor a first verb.
+_GAP = (r"(?:(?!\b(?:says?|said|saying|that|according|told|quot\w*|calls?|called|confirm\w*|show\w*|suggest\w*"
+        r"|is|are|was|were|been|remains?|remained)\b)(?:[^.;:]|\.(?=\S)))")
+# "reports" and "papers" are the press only when nothing says otherwise ("lab
+# reports are positive", "the CAG reports were critical of the ministry").
+_NOT_PRESS = "".join(
+    rf"(?<!{w} )" for w in ("lab", "test", "medical", "analyst", "analysts'", "audit", "CAG", "police", "forensic",
+                            "intelligence", "annual", "research", "question", "nomination", "bank", "court")
+)
+_COVER_NOUN = rf"(?<!-)\b(?:coverage|outlets|{_NOT_PRESS}reports|reporting|articles|accounts|{_NOT_PRESS}papers)\b"
+_RATES_TONE = re.compile(
+    # "Coverage across X, Y and Z is uniformly factual and neutral"
+    rf"{_COVER_NOUN}{_GAP}{{0,250}}?\b(?:is|are|was|were|been|remains?|remained|reads?|stays?|stayed)\s+"
+    rf"(?:[\w-]+,?\s+){{0,4}}?{_RATED}\b"
+    # "All five reports strike the same critical tone", "the tone is largely celebratory"
+    rf"|{_COVER_NOUN}{_GAP}{{0,250}}?\b(?:(?:strik|struck|tak|took|adopt|maintain|shar|carr)\w*|with|in)"
+    r"\s+(?:a|an|the same|their|its|the)\s+(?:[\w-]+,?\s+){0,3}?tones?\b"
+    rf"|{_COVER_NOUN}{_GAP}{{0,250}}?\bthe tone\s+(?:is|was|has been|remains)\b"
+    # "covered the verdict neutrally", "reported it in near-identical, neutral terms"
+    # (verbs of the press only: "the minister described the talks in positive terms" is news)
+    r"|\b(?:cover(?:s|ed|ing)?|report(?:s|ed|ing)?|relay(?:s|ed|ing)?|writ(?:es|ing|ten))\b"
+    rf"(?:\s+[\w-]+,?){{0,6}}?\s+(?:{_MANNER}\b|in\s+(?:[\w-]+,?\s+){{0,3}}?{_RATED}(?:,?\s+[\w-]+)?\s+"
+    r"(?:tone|terms|way|manner|register|light|fashion)\b)"
+    # "neutrally relay his statement"
+    rf"|\b{_MANNER}\s+(?:relay|report|cover)\w*"
+    # "neutral-to-supportive coverage", "neutral, mainstream Karnataka outlets", "positive press"
+    rf"|\b{_RATED}(?:-[\w-]+)?(?:,?\s+(?!(?:according|to|of|for|by|from|in|on|at|the|a|an|and|said)\b)[\w-]+){{0,3}}?"
+    r"\s+(?:coverage|reporting|reports|outlets|papers|press|framing|account)\b"
+    # "outlets differ mainly in tone", "uniform in tone", "varying tones"
+    r"|\b(?:differ\w*|differences?|splits?|vary|varies|varying|disagreement|aligned|uniform|consistent|similar)\b"
+    r"[^.;:]{0,30}\b(?:in tone|tones)\b",
+    re.IGNORECASE,
+)
+# A sentence ends at . ! ? (or one inside a closing quote) and space before a
+# capital, digit or quote; not after an initial or a title ("U.S.", "Dr. Rao").
+SENTENCE_END = re.compile(
+    r"(?:(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bRs\.)(?<!\bSt\.)(?<!\bNo\.)(?<!\bvs\.)"
+    r"(?<!\bMrs\.)(?<!\bProf\.)(?<!\bGen\.)(?<!\bSen\.)|(?<=[.!?][\"'’”]))(\s+)(?=[\"'“‘(A-Z0-9])"
+)
+
+
+def rates_tone(text: str) -> bool:
+    """True when the text rates the tone or slant of the coverage."""
+    return bool(_RATES_TONE.search(text))
+
+
+def strip_tone_ratings(text: str | None) -> str:
+    """The brief less every sentence that rates the coverage's tone; "" when
+    nothing else is left. Untouched text comes back as it was."""
+    parts = SENTENCE_END.split(text or "")  # sentence, gap, sentence, gap, …
+    kept: list[str] = []
+    cut = False
+    for sentence, gap in zip(parts[0::2], parts[1::2] + [""], strict=True):
+        if not rates_tone(sentence):
+            kept.append(sentence + gap)
+            continue
+        cut = True
+        if kept and "\n" in gap:  # a cut paragraph end keeps its break
+            kept[-1] = kept[-1].rstrip() + gap
+    return "".join(kept).strip() if cut else (text or "")
+
+
+def without_tone(read: dict) -> dict:
+    """A {text, points} read with every tone rating cut from both."""
+    return {**read, "text": strip_tone_ratings(read.get("text")),
+            "points": [p for p in read.get("points") or [] if not rates_tone(p)]}
 
 
 def template_briefs(projection: dict, summary: str | None) -> dict[str, dict]:
@@ -173,10 +255,11 @@ async def generate_briefs(event_id: uuid.UUID, lenses: list[str]) -> dict[str, d
     # A read that describes its input ("…in the provided text") is dropped here,
     # not only at the store: the API serves this return value before persisting.
     generated = {
-        slug: read
+        slug: without_tone(read)
         for slug, read in result.model_dump().items()
         if slug in lenses and read and read.get("text") and not is_model_commentary(read["text"])
     }
+    generated = {slug: read for slug, read in generated.items() if read["text"]}
     logger.info("lens_briefs_generated", event_id=str(event_id), lenses=list(generated))
     return generated
 
@@ -191,10 +274,21 @@ async def persist_briefs(event_id: uuid.UUID, briefs: dict[str, dict | str]) -> 
         return
     # Model commentary about the input is never stored, from any writer (the
     # extractor's Reader brief, the analysis pass, the API, the backfill).
+    # Nor is a sentence rating the coverage's tone (strip_tone_ratings).
     briefs = {
         slug: read for slug, read in briefs.items()
         if not is_model_commentary(read.get("text") if isinstance(read, dict) else read)
     }
+    cleaned = {
+        slug: without_tone(read) if isinstance(read, dict) else strip_tone_ratings(read)
+        for slug, read in briefs.items()
+    }
+    def _text(read):
+        return read.get("text") if isinstance(read, dict) else read
+
+    if cut := [slug for slug in briefs if _text(cleaned[slug]) != _text(briefs[slug])]:
+        logger.info("lens_brief_tone_cut", event_id=str(event_id), lenses=cut)
+    briefs = cleaned
     texts = {
         slug: (read["text"] if isinstance(read, dict) else str(read))
         for slug, read in briefs.items()
@@ -203,7 +297,7 @@ async def persist_briefs(event_id: uuid.UUID, briefs: dict[str, dict | str]) -> 
     points = {
         slug: read["points"]
         for slug, read in briefs.items()
-        if isinstance(read, dict) and read.get("points")
+        if slug in texts and isinstance(read, dict) and read.get("points")
     }
     if not texts:
         return
