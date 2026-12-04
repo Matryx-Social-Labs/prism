@@ -115,7 +115,7 @@ API (`api/routes/`):
 - Search (`search.py`) groups matches by story; story-wide Ask (`agent/rag.py::retrieve_grounding`, `story_wide=True`) reads the story's records from `story_events`, and still also the Leiden `event_story` partition.
 - `/api/v1/admin/stories` (`admin_stories.py`): listing, search, pin and unpin (1 to 30 days, audited).
 
-Web (`web/src/app/`): `/trending` (list), `/trending/[slug]` (the story page), `/story/[id]` (a record page, despite the name, with a link to its story), and the sitemap, which lists a story when it is verified, has two or more developments and two or more outlets.
+Web (`web/src/app/`): `/trending` (list), `/trending/[slug]` (the story page), `/story/[id]` (a record page, despite the name, with a link to its story), and the sitemap, which lists every story whose page asks to be indexed (`GET /api/v1/sitemap/stories`). The rule is stated once, `common/stories.py::story_indexable`, applied to rows by `api/routes/trending.py::indexable_stories`; the list and the story payload carry it as `indexable`, and the page's robots, the sitemap and IndexNow read that. A merged slug answers a permanent redirect (308) to its canonical story.
 
 ## 9. Flags and operations
 
@@ -148,7 +148,7 @@ Planned work is not built.
 - **Refresh relabels one story at a time** (audit row 11); covered by T-011.
 - **Story page**: since v0.0.138.0 (T-007) it opens on where the story stands and its latest development, one page of developments at a time. Search and related stories still count from the stored member list (T-008, T-031). T-052 is story page v2: catch up in 30 seconds, then the timeline.
 - **Breaking has no reader.** T-021 reads the shadow log and then either ships the strip or deletes the loop.
-- **IndexNow announces a story when its page asks to be indexed** (T-009-b): judge-built, two or more developments, two or more outlets (`common/stories.py::story_indexable`, the rule the page's robots and the sitemap apply), counted as the page counts them, in the hour the story gains a record or absorbs another story. The module constant `STORY_BOUNDARY_STATUS` no longer gates it; the constant still keeps the route map and the branch tree off in `api/routes/trending.py` until T-004 deletes them.
+- **IndexNow announces a story when its page asks to be indexed** (T-009-b): judge-built, two or more developments, two or more outlets (`common/stories.py::story_indexable`, the rule the page's robots and the sitemap apply), counted as the page counts them, in the run after the story gains a record or absorbs another story (since T-009-c: only a listed story, as `common/stories.py::listed_sql` says it, and the absorbed story's old address once). The module constant `STORY_BOUNDARY_STATUS` no longer gates it; the constant still keeps the route map and the branch tree off in `api/routes/trending.py` until T-004 deletes them.
 - **Splits remain possible.** The merge pass folds splinters after the fact, and a record the judge cannot read founds its own story first.
 
 ## 11. What was retired
