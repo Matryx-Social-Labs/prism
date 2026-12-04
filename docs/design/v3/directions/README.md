@@ -1,0 +1,207 @@
+# Three design directions — the brief and the screen contract
+
+Task T-081 · decision D-24 (the founder chooses) · written 2026-12-04 · built from
+[`../00-audit.md`](../00-audit.md) §8 and the behaviour specs in [`../../specs/`](../../specs/).
+
+Three answers to "what should the product look and feel like", each drawn on the same four screens from the
+same real records, so they can be compared in five minutes. This file says what the three are, and fixes
+everything that must be **identical** across them. Each direction's own page is `a/system.md`, `b/system.md`,
+`c/system.md`.
+
+Nothing here changes the app. These are documents and static pages.
+
+## 1. The three directions
+
+They differ in what separates one thing from the next — **space, surface or line** — and each choice carries
+a voice, a ground and a way of setting a number with it. Each meets every limit in audit §6.1, every fixed
+rule and every accessibility constraint in audit §8.
+
+| | **A · Space** (clean slate) | **B · Surface** (in between) | **C · Line** (evolution) |
+|---|---|---|---|
+| Starts from | The reader's task: a ₹8–10k Android phone, three minutes, any of 13 languages. Owes nothing to today's look | What audit §5 says works today, rebuilt as a new system | Today's identity, with everything audit §4 marks *remove* or *merge* gone |
+| What separates | Space. No line on a reading surface | Surface. Each thing a reader can open is its own lighter sheet on a tinted ground. No rules | Line. Rows under one hairline; one heavy rule a page |
+| Voice | One sans per script: Noto Sans and its script siblings, the face an Android phone already has. Hierarchy by size and weight. No serif, no monospace | Serif headlines (Literata for Latin, Noto Serif's siblings for the Indian scripts) over Noto Sans text. No monospace | Newsreader and Noto Serif's siblings for headlines, Anek for text, Geist Mono for figures, times and `[n]` only — never under 12 px, never a sentence |
+| Ground and action colour | White, and a true dark. **No accent hue:** the action colour is ink. A link is underlined; a button is filled | A cool tinted ground, lighter sheets. Dark is dim, with sheets lighter than the ground. One accent hue, not today's cobalt | Warm paper, carbon ink, cobalt. Dark repaired |
+| The count | The sentence, its figures set heavier | The sentence, plain | The sentence, its figures in monospace |
+| Navigation (spec 05 fixes what; this is how) | bottom bar · rail · left sidebar | bottom bar · rail · top bar with the search field, labelled `Search` | bottom bar · rail · top bar |
+| A professional reading | Text tabs under its name. No hue, no shape. An instant swap | One labelled block that opens, tinted | Its own hue and shape, always beside its name. The flip is kept |
+| Shape | Rounded | Soft sheets | Square records, pressed controls |
+
+Rules that came out of the advisor check of this table:
+
+- **B: a sheet means "you can open this", and nothing else.** An edition item, a story row, a search result.
+  The page a reader lands on is the sheet, opened: it fills the width at compact and is a centred column on
+  the ground from medium up. Sections inside it are separated by space and a heading, never by more sheets
+  (audit limit 8: one shape, one meaning).
+- **C: a reading's hue and shape are a category's colour, shown only beside the reading's name** (audit limit
+  14). C has no dashed line: its two kinds of line are the hairline and the heavy rule.
+- **Urdu is set in Noto Nastaliq Urdu in every direction**, loaded only where there is Urdu text. Readers of
+  Urdu expect Nastaliq; that outranks a direction's rule about families.
+- **No direction rests on the product's name.** The name is being changed (founder, 2026-12-01; no name is
+  chosen and nothing is renamed yet). The pages print today's name and address, from one place
+  (`shared/lib.js`). No direction uses a spectrum, split light, a gradient band or a mark drawn from a prism.
+  The wordmark in every direction is the address, set in the direction's own type.
+- **The focus ring is not counted as a kind of line** (limit 7): it is an outline that exists only on focus,
+  and accessibility constraint 7 requires it.
+- **How audit §5.1 is read:** what survives is that the headline dominates and exactly one colour marks
+  actions. The typefaces and the hue are open (audit §8, "Open"). That is why A may be all sans and may
+  use ink as its action colour. The cold read tests whether A's headline still wins.
+
+## 2. What each direction's page contains
+
+`<dir>/system.md`, one page, in this order so the three can be read side by side: in five lines · palette,
+light and dark, with computed contrast · typefaces per script, with licence, file size and what a Hindi, a
+Kannada and an Urdu reader downloads · the type scale (8 sizes or fewer, whole pixels) and its per-script
+adjustments · space and shape, and the direction's kinds of line (two at most), each with its one meaning ·
+how a count, how widely something was reported, one source versus many, and moving versus gone quiet are
+shown · what says "this can be tapped" · navigation at each width, for both kinds of page · a professional
+reading, present and absent · its one or two motions and what reduced motion does · dark as its own design ·
+what it deliberately does not have · one line for each of the thirteen questions in audit §8 · the tokens,
+as custom properties · its risks.
+
+## 3. Files
+
+```
+directions/
+  README.md                 this file
+  index.html                the comparison board (phase 4)
+  shared/data.js            real records, pulled once, dated         window.DATA
+  shared/lib.js             strings, counts, times, headline states   window.P    (no markup, no styles)
+  a/ b/ c/
+    system.md               the direction on one page
+    tokens.css              its custom properties, light and dark
+    ui.js                   its own markup (the direction owns every tag and class)
+    components.html         the component sheet
+    today.html  record.html  story.html  search.html
+```
+
+- Pages are self-contained: no build step, no framework, nothing from `web/`. They open from `file://`, so
+  scripts are classic scripts (`<script src>`), never modules.
+- Two things come from the network: the typefaces (the font host's stylesheet; `system.md` reports the file
+  sizes) and a credited photograph where a page shows one. A page that cannot reach either still renders:
+  a face that did not load prints a visible warning at the foot of the page, and a photograph that did
+  not load leaves the layout the page has without one.
+- `shared/lib.js` holds every sentence a spec gives, once. A direction never types a spec string itself.
+- `node docs/design/v3/directions/shared/lib.js` runs the library's own checks (plurals, times, headline
+  states). There is no other test harness.
+
+## 4. The same content, by construction
+
+Every page renders from `window.DATA` through `window.P`. A direction decides how things look and how they
+are grouped and spaced. It does not reorder, add to or leave out what a spec lists (specs README, "Content,
+in order").
+
+### Parameters, the same on every page
+
+| Parameter | Values | Effect |
+|---|---|---|
+| `theme` | `light` (default) · `dark` | `data-theme` on `<html>` |
+| `lang` | `en` (default) · `hi` · `kn` · `ur` | the interface language: `lang` and `dir` on `<html>`, strings from `P.t` |
+| `photo` | `1` | Today only: the lead item carries its credited photograph. Without it, no photograph (spec 01) |
+| `stress` | `1` | worst-case content from `DATA.stress` in place of the day's |
+| `state` | `loading` · `empty` · `error` | Today and Search: that state in place of the content |
+
+When a page has rendered and its faces have loaded it sets `data-ready="1"` on `<html>`. No screenshot and
+no measurement is taken before that.
+
+### The data
+
+`shared/data.js` is pulled once from the public API and committed; its first lines say when, and from which
+addresses. Nothing in it is edited or invented. Where a state has no real example on the day (a story gone
+quiet, a provisional grouping), the component sheet shows the state on a real story and says beside it
+**"state shown for the drawing; this story is not in it"**. `DATA.stress` is test content and is labelled
+as such wherever it appears.
+
+Every page ends with one line, after its footer: *Real records from the public API, pulled {date and time}.
+Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.* It sits
+at the foot so that it does not change what a first screen holds.
+
+### Today — `today.html` · an `app` page · spec 01
+
+1. Navigation for the width (spec 05).
+2. The edition head: `Today · {Fri 4 Dec}`; one line `{n} stories · updated {HH:MM}`. No reading time: no
+   edition document exists yet (T-038), and spec 01 leaves the fact out sooner than estimate it.
+3. The items, 1 to n — the day's five to seven most widely reported, most outlets first. Each: the headline ·
+   whose headline it is · `Reported by {k} outlets in {l} languages` and the time of the latest report · one
+   exact quote with its line (speaker · role · language when it is not the interface's · outlet · time), when
+   the record has one · `Part of` the story, its `{d} developments` and `Follow`, when it belongs to one.
+   The headline is the outlet's own (spec 01's states 2, 3 and 5; Prism's own waits for T-018).
+4. The end block: `You're up to date` · `{n} of {n} · updated {HH:MM}` · `Follow a story and its changes
+   appear here.` (the reader is signed out and follows nothing) · `Tell me when tomorrow's edition is ready` ·
+   `Share today's edition`.
+5. `Everything reported today`: at least eight more of the day's records as rows, with one filter control.
+   A row is its headline, one line of facts with two items at most, and its state in words where it has one.
+6. The footer: Help · Grievance contact · Corrections · Sources · Privacy · Terms — the same on all pages.
+
+`photo=1` adds the lead item's photograph, with its credit, and changes nothing else.
+
+### A record — `record.html` · a `record` page · no spec yet, so audit §6.1 and §8 decide
+
+1. Navigation: at compact the way back, named (`Back to Today`), and `Menu`; from medium up, the five.
+2. The headline, then whose headline it is. The headline starts in the top 40% of the screen.
+3. The count, once: `Reported by {k} outlets in {l} languages`, and the time.
+4. `Summary`, when the record has one, with `Written by software from the {k} reports below`.
+5. One credited photograph, when the record has one — after the headline, never before it.
+6. `Who reported it`: `{k} of the {N} outlets Prism reads`; the split by kind of outlet in words and counts;
+   then one row a report — outlet, time, the headline in the language it was printed in, its `[n]`.
+7. Quotes: `Exact words`, the rule `Only words found exactly in the article are shown.`, each quote with
+   its line. Reported speech is labelled `Reported, not a direct quote` and is never styled as a quote.
+8. A professional reading, when the record has one; nothing in its place when it has none.
+9. The story it belongs to, with `Follow`, when it belongs to one.
+10. The page's actions — `Ask about this story`, `Share` — in one place. The footer.
+
+### A running story — `story.html` · a `record` page · spec 06
+
+1. Navigation: `Back to Stories` and `Menu` at compact.
+2. The header, exactly as spec 06 orders it: the subject · the story's name, never cut · `Where it stands`
+   with its four figures, each a link with its label · `Latest` · `Began` · `Follow` and `Share`.
+3. `How it unfolded`: the latest developments first, then by day, with `Older developments` as a button.
+   An entry is a time and a headline, with whose headline it is and `One source so far` where true.
+4. The footer.
+
+The default story is a verified one of middling size. `stress=1` puts the largest real story in its place.
+
+### Search results — `search.html` · an `app` page · no spec yet
+
+1. Navigation. Where a direction makes `Search` the field itself, the page has no second field.
+2. The field, holding the query that was run, with a control that clears it.
+3. One filter control. One chip row at most, on one line.
+4. Results, first: stories that run for days · people and organisations named · reports. Each group has a
+   heading and its count. A result row follows the same rule as a row on Today.
+5. The footer.
+
+`state=empty` is a real query that found nothing.
+
+### The component sheet — `components.html`
+
+One page, both themes by parameter, every item in Latin, Devanagari, Kannada and Urdu where it holds text:
+
+the wordmark · the palette with its contrast figures · the type scale · the direction's kinds of line, each
+with its meaning · **button** (primary, secondary; pressed, focus, busy, unavailable) · **chip row** (one line,
+one selected) · **row** (default, read, one source, another language as printed, an Urdu row among Latin rows)
+· **how widely reported** (the count sentence; `Who reported it` with the split in words and counts; one
+outlet; a figure not counted yet, `—` and `Not counted yet`) · **the whose-headline line** in its five states ·
+**quote** (direct; reported; translated; a line of five parts) · **status in words** (`One source so far`,
+`Provisional grouping` with its sentence, `Last development`, `Nothing new in {d} days.`) · **the story
+header's four figures** · **a professional reading** (present, absent) · **panel** (`Who reported it`, open,
+grouped by language, with Close) · **toast** (`Link copied`) · **input** (the search field: empty, filled with
+its clear control, focus, error) · **navigation** at compact (the five; a `record` page's way back and
+`Menu`; `Menu` open), at medium (its own form) and from expanded up · **loading, empty and error** · the focus
+ring on each kind of control.
+
+Each component names the reference it learns from: `~/prism-program/design-refs/directions.md`.
+
+## 5. How the directions are judged
+
+| Check | How | Phase |
+|---|---|---|
+| The fixed shots | Per direction: the four screens at 390×844 and 1440×900, light and dark · the component sheet at 1440, light and dark · Today with `photo=1` at 390 and 1440 · Today in Hindi, a record in Kannada, Today in Urdu, at 390 · the four screens with `stress=1` at 390 · the four at 360×640 · Today and a record at 768×1024. Named `<dir>-<screen>-<width>-<theme>[-<variant>].png` | 2, 3 |
+| Scores | `../audit-data/measure.js` and `a11y.js`, run on the rendered page after `data-ready`, labelled by the page **and its parameters** (the scripts report the path without them). Limits 6.1 and scores 6.2 as the audit marks them, *script* or *by eye* | 3 |
+| One counting rule | The count sentence is one piece of text. Where a direction sets its figures in another weight or face, the script counts the pieces; the board prints the script's number and, beside it, how many of those are one sentence in parts | 3 |
+| Font cost | What a Hindi, a Kannada and an Urdu reader downloads, per direction, printed on the board | 3 |
+| Worst cases | `stress=1`; reduced motion; 200% text; 320 px wide | 3 |
+| The cold read | Four fresh reviewers a direction, given screenshots and nothing else, write what each device and word means. A device passes when three of the four are sure, and right | 3 |
+| Design review | `plan-design-review` on the drawn screens of each direction; `ecc:a11y-architect` on the recommended one | 3, 4 |
+| The survivors | A checklist on the board: where each of audit §5's eleven lives in each direction | 4 |
+
+**No direction is recommended before the cold read.**
