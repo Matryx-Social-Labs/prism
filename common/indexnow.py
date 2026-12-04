@@ -64,7 +64,13 @@ async def changed_urls(db, *, since_minutes: int = 70) -> list[str]:
     ).all()
     reg = await outlets.registry(db)
     events = [r[0] for r in rows if record_indexable(r[1] or [], reg)]
-    stories = await _stories_to_announce(db, since_minutes)
+    try:
+        stories = await _stories_to_announce(db, since_minutes)
+    except Exception:
+        # The records are already read: a story count that fails (a statement
+        # timeout on a long story) must not cost the hour's record announcements.
+        logger.exception("indexnow_stories_failed")
+        stories = []
     urls = [f"{web}/story/{i}" for i in events] + [f"{web}/trending/{s}" for s in stories]
     if urls:
         urls += [f"{web}/feed", f"{web}/trending"]

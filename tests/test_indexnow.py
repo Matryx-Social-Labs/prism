@@ -76,9 +76,17 @@ async def test_changed_urls_are_the_served_records_that_moved_and_never_cve_only
             )
         async with session_scope() as s:
             urls = await indexnow.changed_urls(s, since_minutes=70)
+
+        async def _fails(*_):
+            raise RuntimeError("the story count timed out")
+
+        monkeypatch.setattr(indexnow, "_stories_to_announce", _fails)
+        async with session_scope() as s:
+            without_stories = await indexnow.changed_urls(s, since_minutes=70)
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [str(fresh), str(stale), str(cve)]})
+    assert f"https://www.readprism.news/story/{fresh}" in without_stories, "a failing story count never costs the records"
     assert f"https://www.readprism.news/story/{fresh}" in urls
     assert f"https://www.readprism.news/story/{stale}" not in urls
     assert f"https://www.readprism.news/story/{cve}" not in urls
