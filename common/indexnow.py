@@ -20,7 +20,7 @@ from common import outlets
 from common.config import get_settings
 from common.logging import get_logger
 from common.outlets import RAW_RECORD_FEEDS, record_indexable
-from common.stories import STORY_BOUNDARY_STATUS
+from common.stories import boundary_status, story_indexable
 
 logger = get_logger(__name__)
 
@@ -41,8 +41,9 @@ async def changed_urls(db, *, since_minutes: int = 70) -> list[str]:
     """Records and stories that moved in the window: the same rows the feed and
     Stories serve (CVE-only records excluded, merged stories excluded), and of
     those only what asks to be indexed — a record from its second outlet
-    (common/outlets.record_indexable), a story once its boundary is verified
-    (common/stories). Announcing a noindex page is a crawl spent on nothing."""
+    (common/outlets.record_indexable), a story when its page asks to be indexed
+    (common/stories.story_indexable). Announcing a noindex page is a crawl spent
+    on nothing."""
     web = get_settings().prism_web_url.rstrip("/")
     rows = (
         await db.execute(
@@ -63,19 +64,36 @@ async def changed_urls(db, *, since_minutes: int = 70) -> list[str]:
     ).all()
     reg = await outlets.registry(db)
     events = [r[0] for r in rows if record_indexable(r[1] or [], reg)]
-    stories = [] if STORY_BOUNDARY_STATUS != "verified" else (
-        await db.execute(
-            text(
-                "SELECT slug FROM stories WHERE status = 'active' AND merged_into IS NULL "
-                "AND last_updated_at >= now() - make_interval(mins => :m) ORDER BY last_updated_at DESC LIMIT 500"
-            ),
-            {"m": since_minutes},
-        )
-    ).scalars().all()
+    stories = await _stories_to_announce(db, since_minutes)
+    logger.info("indexnow_changed", records=len(events), stories=len(stories))
     urls = [f"{web}/story/{i}" for i in events] + [f"{web}/trending/{s}" for s in stories]
     if urls:
         urls += [f"{web}/feed", f"{web}/trending"]
     return urls
+
+
+async def _stories_to_announce(db, since_minutes: int) -> list[str]:
+    # The counts the story page prints; imported here, as common must not import the API at load.
+    from api.routes.trending import served_source_count, story_counts, story_members
+
+    rows = (
+        await db.execute(
+            text(
+                "SELECT slug, member_event_ids, hero_event_id, anchor_event_id, source_count FROM stories "
+                "WHERE status = 'active' AND merged_into IS NULL "
+                "AND last_updated_at >= now() - make_interval(mins => :m) ORDER BY last_updated_at DESC LIMIT 500"
+            ),
+            {"m": since_minutes},
+        )
+    ).mappings().all()
+    # A Leiden-era row can never pass: do not count it.
+    rows = [r for r in rows if boundary_status(r["anchor_event_id"]) == "verified"]
+    counts = await story_counts(db, [story_members(r) for r in rows])
+    return [
+        r["slug"]
+        for r, c in zip(rows, counts, strict=True)
+        if story_indexable("verified", c["developments"], served_source_count(c, r["source_count"]))
+    ]
 
 
 async def submit(urls: list[str], client: httpx.AsyncClient | None = None) -> int:

@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.1] - 2026-12-04
+
+### Fixed — IndexNow announces a story, not only its records
+- The hourly IndexNow ping (`common/indexnow.py`) never sent a story page: it tested a module constant that
+  is the status of the retired Leiden grouping, so the judge-built stories that have been served since
+  2026-10-02 were left out. It now sends a story in the hour it gains a record or absorbs another story,
+  and only when the story's page asks to be indexed: judge-built, two or more developments, two or more
+  outlets, counted with the page's own counts (`common/stories.story_indexable`).
+- The worker logs `indexnow_changed` with the number of records and stories in each run.
+- Not changed: record announcements, the sitemaps, the page's robots rule.
+
 ## [0.0.140.0] - 2026-12-04
 
 ### Fixed — share cards draw Indian scripts and Urdu correctly; the record's card says who reported it
