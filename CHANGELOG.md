@@ -3,6 +3,45 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.137.7] - 2026-12-04
+
+### Changed — the admin's visit numbers count readers; automated traffic is counted apart
+- A page view, an arrival and a visitor-day now count only for a browser that sent both the arrival and
+  a view of a page that IST day from one address. A scraper that changes address on every request never
+  does, and that pattern was most of what the dashboard had been showing as page views.
+- Everything else a browser sends as a view is counted separately, as "Page views (automated)", split by
+  why: a declared crawler (these were dropped uncounted before); Chrome on Windows or macOS more than a
+  year old (the last build an old Windows or macOS can run is exempt, and so is every phone, Chromebook
+  and television); a view with no arrival from the same address and browser; and more than 20 arrivals
+  with no referrer from one browser in a day, which also moves what that browser was counted for earlier
+  that day.
+- The counts before this release are unchanged and still include automated traffic; each note on
+  `/admin` says from which day a figure counts readers only. The weekly CSV gains an `automated_views`
+  column; its `page_views`, `visitor_days` and `arrivals` mean readers from this release on.
+- A tab left open overnight sends its arrival again on the new day, and a story opened in a new tab from
+  Prism's own pages says so; both are listed under "tab" in where visits came from, not under "direct".
+- Known limits, to be sized by a hand count after the promote: a reader whose address changes inside one
+  tab (wifi to mobile data) has the later views counted as automated until a new tab or a new day; a
+  scraper on a current browser that keeps one address per page load still counts as a reader.
+
+### Changed — the landing is served from the cache
+- `/` no longer runs a function on every hit. The returning reader's redirect to `/feed` moved into
+  middleware (it runs for `/` only), so the landing is prerendered and refreshed every 60 s, like
+  `/about`. Its "from ₹…" price is read on that clock; `/plus` and checkout still read the live price.
+- The wordmark no longer prefetches `/`: a reader who had just reached the chart could be shown the
+  cached landing for five minutes.
+- Entity pages stay rendered per request, by measurement: in six hours of production logs (2026-11-24)
+  19,409 renders hit 18,286 different pages and 47 were fetched again within five minutes, so caching
+  them would add a paid write to about 99 of every 100 renders. The page's unused `revalidate` is gone
+  and the build now fails if the page becomes cached without that measurement being redone. Paging
+  (`?page=`), addresses and canonicals are unchanged.
+- Share images were checked on production and are cached (a year for link previews, ten minutes for
+  the Instagram shapes); nothing changed.
+
+### Changed — the daily ceiling on Ask spend is $5, down from $25
+- Anonymous Ask closes for the day at 80% of the ceiling and free Ask at 100%; Plus continues. At the
+  estimated cost of a free answer that is 8,000 and 10,000 answers a day.
+
 ## [0.0.137.6] - 2026-11-25
 
 ### Added — the pipeline's timings on `/admin/pipeline` (founders)

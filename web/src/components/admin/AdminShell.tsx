@@ -158,7 +158,7 @@ export function AdminAccess({
         )}
         {state === "forbidden" && (
           <div>
-            <Link href="/" className="p-btn p-btn--secondary">
+            <Link href="/" prefetch={false} className="p-btn p-btn--secondary">
               Back to Prism
             </Link>
           </div>

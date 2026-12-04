@@ -20,7 +20,9 @@ import { SITE_URL } from "@/lib/site";
 // A page exists for every actor a chip names — a link that 404s is worse than a
 // thin page — but only one in four or more records asks to be indexed. The
 // floor is the API's (`INDEXABLE_MIN_RECORDS`) and arrives as `indexable`.
-export const revalidate = 300;
+//
+// Rendered per request by decision: no route `revalidate`, no generateStaticParams.
+// scripts/check-cache-windows.mjs says why, and fails the build if that changes.
 
 // null only for a page that does not exist; an outage throws (a 5xx, not a 404).
 const load = (slug: string, page: number): Promise<EntityPayload | null> => fetchEntity(slug, page);
