@@ -304,6 +304,44 @@ railway variables --service api --set "CORS_ORIGINS=http://localhost:3000,https:
 - **Evals**: `uv run python evals/run_all.py` uploads the gold datasets and runs
   experiments (see `evals/README.md`).
 
+## Part 5 — Error tracking (Sentry)
+
+Off until a DSN is set: with no `SENTRY_DSN` the API, the worker and the web do not start the SDK. Errors only: no tracing, no session replay, no breadcrumbs.
+
+| Where | Variable | What it reports |
+|---|---|---|
+| Railway `api` | `SENTRY_DSN` | unhandled request errors (with the route template) and every log line at `error` |
+| Railway `worker` | `SENTRY_DSN` | every log line at `error`, with its exception; a crash of the process |
+| Vercel (runtime) | `SENTRY_DSN` | server render and route errors (`web/src/instrumentation.ts`) |
+| The web build | `NEXT_PUBLIC_SENTRY_DSN` | errors in a reader's browser — see below before setting it |
+
+- **Release** is the `VERSION` file on all three, so an issue names the release it first appeared in.
+  Railway does not redeploy on a change to `VERSION` alone (`railway.json` `watchPatterns`), so after a
+  web-only release the API and the worker keep reporting the release they were last built from — which
+  is the code they are running.
+- **Environment** is the SDK's default (`production`); set `SENTRY_ENVIRONMENT` to tell another apart.
+- **What an event may carry** (`common/sentry.py`, `web/src/lib/reportError.ts`): the event name or the
+  route template, the exception's type, first line and stack, the release. Not a log line's fields, a
+  request's address, query string, headers, cookies or body, a frame's variables, an email address, or
+  SQLAlchemy's statement-and-parameters tail. An exception's first line is the one place a value can
+  still be quoted; treat a new one that does as a bug. One report per event name, exception type and raise site per ten
+  minutes per process: Railway's logs keep every line, Sentry gets the first. A browser sends at most five per page load.
+- **Browser reports are a separate switch.** `NEXT_PUBLIC_SENTRY_DSN` is read at build time, and the
+  deploy builds in GitHub Actions, where the Vercel project's variables pull as empty strings (§3.3):
+  setting it in the Vercel dashboard does nothing. Switching browser reports on is one pinned line in
+  the "Inject public build env" step of `ci.yml` (and `preview.yml`), made only after the privacy page
+  names Sentry (Jira PRISM-89, PRISM-91). A DSN is public by design; it ships in the page.
+- **In the Sentry project:** turn on *Prevent Storing of IP Addresses* (Settings → Security & Privacy),
+  and keep the default alert that emails on a new issue.
+- **Dead letters** email the founders as well (`common/stream.py::_dead_letter` → `common/alerts.py`),
+  once per topic and error type per twelve hours, Sentry or no Sentry.
+- **To check it works** after setting a DSN, from a laptop with the service's variables (one line), then
+  look for `sentry_check` in the project, in the environment `local`, tagged with the release:
+
+  ```bash
+  SENTRY_ENVIRONMENT=local railway run --service worker uv run python -c "from common.sentry import init; init('worker'); import logging; logging.getLogger('check').error('sentry_check')"
+  ```
+
 ## Troubleshooting
 
 | Symptom | Fix |

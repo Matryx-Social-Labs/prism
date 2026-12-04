@@ -3,6 +3,42 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.2] - 2026-12-04
+
+### Added — error tracking on the API, the worker and the web, off until a DSN is set (no reader-facing change)
+- **Why.** Prism had no error tracking: a failure was a line in Railway's log that nobody was reading.
+  An unhandled API error also went out without CORS headers, so the browser reported "Failed to fetch"
+  where it should have shown a 500.
+- **API and worker** (`common/sentry.py`, `sentry-sdk` 3). `init()` runs at start and returns at
+  once without `SENTRY_DSN`, before the SDK is touched. Errors only: no tracing, no sessions, no breadcrumbs, and no client library
+  is patched. Reported: an unhandled request error, named by its route template, and every log line at
+  `error` with its exception — which covers each worker loop and each scheduled job as they are written
+  today. The release is the `VERSION` file.
+- **Web.** Server render and route errors go through `web/src/instrumentation.ts` (`SENTRY_DSN` on
+  Vercel), tagged with the route template. Browser errors go through `lib/reportError`, called by two
+  window listeners and the three error boundaries (an error with a digest is the server's to report); the SDK is fetched only when the first error happens
+  (30 kB gzip, once), and with `NEXT_PUBLIC_SENTRY_DSN` unset the build holds no Sentry code at all —
+  the shared first-load JavaScript is unchanged at 103 kB. Browser reports stay off until the privacy
+  page names Sentry (Jira PRISM-89, PRISM-91): switching them on is one pinned line in `ci.yml`.
+- **What an event may carry.** The event name or route template, the exception's type, first line and
+  stack, the release. Not a log line's fields, a request's address, query string, headers, cookies or
+  body, a frame's variables, or an email address; an exception's own first line is the one place a
+  value can still be quoted. Version 3 of the Python SDK and version 11 of the JavaScript SDK both
+  collect these by default; each is switched off by name. The Python tests assert on the serialised
+  event; the web's were checked end to end against a local stand-in for Sentry's ingest. One report per
+  event name, exception type and raise site per ten minutes per process (a loop failing every five
+  seconds sends about 144 a day, not 17,000), and five per page load from a browser.
+- **Unhandled API errors keep their CORS headers.** `ErrorInsideCors` (`api/cache_headers.py`) sits
+  inside the CORS middleware, answers a JSON 500 when nothing has been sent, and re-raises so the
+  server log and Sentry still see the error. Responses that are not unhandled errors are untouched.
+- **A dead letter emails the founders** (`common/stream.py`), once per topic
+  and error type per twelve hours — in the background so a slow mail provider cannot hold the message's ack. The email names the topic, the
+  error type and how many are waiting; never the payload. This changes every existing alert too
+  (`common/alerts.py`): one that could not be delivered is now logged at `error`, so the alert channel
+  failing is itself reported, and a send cancelled at shutdown no longer mutes its key for the window.
+- Docs: `docs/DEPLOYMENT.md` Part 5 (the variables per service, what to switch on in Sentry, how to
+  check it), `.env.example`.
+
 ## [0.0.141.1] - 2026-12-04
 
 ### Fixed — a brief is cut into the same points where the engine has no `Intl.Segmenter`

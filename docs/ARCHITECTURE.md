@@ -243,6 +243,10 @@ change needs a `vector(...)` migration.
   `RECONCILER_STATEMENT_TIMEOUT`.
 - **Reader counts.** `usage_daily` counts a reader only when one browser sent an arrival and a view the
   same IST day from one address; other views are recorded as `automated` (`common/usage.py`, v0.0.137.7).
+- **Error tracking.** Sentry, off until `SENTRY_DSN` is set (`common/sentry.py` for the API and the
+  worker; `web/src/instrumentation.ts` and `web/src/lib/reportError.ts` for the web). Errors only, and an
+  event carries no log fields, request data or frame variables (`docs/DEPLOYMENT.md` Part 5). A
+  dead-lettered message also emails the founders (`common/stream.py`).
 - **Langfuse.** `observe()` is a no-op, and the SDK is not touched, unless `prism_langfuse_enabled` and
   both keys are set, because the self-hosted instance scales to zero and tracing wakes it.
 - **Logging.** structlog, JSON on Railway (`common/logging.py`). Do not pass `event=` as a keyword to a
@@ -335,7 +339,6 @@ Task ids are from the programme board on 2026-12-04.
 | Roundups and live blogs as cited passages | T-022 |
 | Source waves | T-023 |
 | Split `common/` | T-024 |
-| Error tracking | T-025 |
 | Honest health checks, migrations as a release step, nightly backups with a restore drill | T-026 |
 | Drop retired tables and columns | T-028 |
 | Fetch quality: structured bodies, boilerplate stripping | T-029 |

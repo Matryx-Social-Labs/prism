@@ -8,7 +8,7 @@ middleware, and routers. Response models live in api/schemas.py.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.cache_headers import NoIndex, PublicCacheHeaders
+from api.cache_headers import ErrorInsideCors, NoIndex, PublicCacheHeaders
 from api.deps import PREVIEW_ORIGIN, assert_admin_token_configured
 from api.routes import (
     admin,
@@ -38,8 +38,10 @@ from api.routes import (
 )
 from common.config import get_settings
 from common.logging import setup_logging
+from common.sentry import init as init_sentry
 
 setup_logging()
+init_sentry("api")
 
 app = FastAPI(
     title="Prism API",
@@ -50,6 +52,9 @@ app = FastAPI(
 
 settings = get_settings()
 assert_admin_token_configured(settings)
+# Added BEFORE CORS on purpose: each add_middleware wraps the ones added earlier, so this
+# sits inside CORS and an unhandled error's 500 still carries the allow-origin header.
+app.add_middleware(ErrorInsideCors)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

@@ -46,11 +46,16 @@ async def notify(key: str, subject: str, body: str, *, every_hours: int = EVERY_
                 logger.warning("alert_send_failed", key=key, to=to, error=str(exc)[:160])
     except Exception as exc:  # noqa: BLE001 — an unknown provider
         logger.warning("alert_sender_unavailable", key=key, error=str(exc)[:160])
-    if not sent:
-        # Undelivered is not "told": free the window so the next pass tries again.
-        try:
-            await get_redis().delete(throttle)
-        except Exception:  # noqa: BLE001
-            pass
-    logger.warning("alert_sent" if sent else "alert_undelivered", key=key, subject=subject, provider=provider)
+    finally:
+        # Undelivered is not "told": free the window so the next pass tries again. In a
+        # `finally` because a send cancelled at shutdown would otherwise mute the key for the window.
+        if not sent:
+            try:
+                await get_redis().delete(throttle)
+            except Exception:  # noqa: BLE001
+                pass
+    # Undelivered at error: the alert channel itself failing is worth an error report (common/sentry.py).
+    (logger.warning if sent else logger.error)(
+        "alert_sent" if sent else "alert_undelivered", key=key, subject=subject, provider=provider
+    )
     return sent

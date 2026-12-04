@@ -103,3 +103,51 @@ async def test_only_a_successful_get_is_marked():
 async def test_a_routes_own_policy_wins():
     """subject.py sets s-maxage for itself; the middleware never overwrites."""
     assert (await _serve(200, [(b"cache-control", b"no-store")]))[b"cache-control"] == b"no-store"
+
+
+# ── an unhandled error keeps its CORS headers ──
+
+async def _lenses_raising(monkeypatch, *, raise_app_exceptions: bool):
+    from api.routes import meta
+    from common.config import get_settings
+
+    def boom():
+        raise RuntimeError("kaboom")
+
+    monkeypatch.setattr(meta, "active_lenses", boom)
+    origin = get_settings().cors_origin_list[0]
+    transport = ASGITransport(app=app, raise_app_exceptions=raise_app_exceptions)
+    async with AsyncClient(transport=transport, base_url="http://t") as c:
+        return origin, await c.get("/api/v1/lenses", headers={"Origin": origin})
+
+
+async def test_an_unhandled_error_reaches_the_browser_as_a_500_it_may_read(monkeypatch):
+    """Starlette answers an unhandled error outside CORS, so the browser saw "Failed to
+    fetch"; the 500 is now sent inside it, with the origin echoed."""
+    origin, r = await _lenses_raising(monkeypatch, raise_app_exceptions=False)
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Internal Server Error"}
+    assert r.headers["access-control-allow-origin"] == origin
+
+
+async def test_an_unhandled_error_still_propagates(monkeypatch):
+    """uvicorn's log and Sentry's handler see it: the 500 is sent, then re-raised."""
+    with pytest.raises(RuntimeError, match="kaboom"):
+        await _lenses_raising(monkeypatch, raise_app_exceptions=True)
+
+
+async def test_an_error_after_the_response_started_is_not_answered_twice():
+    from api.cache_headers import ErrorInsideCors
+
+    async def stream_then_fail(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise RuntimeError("mid-stream")
+
+    sent = []
+
+    async def send(message):
+        sent.append(message["type"])
+
+    with pytest.raises(RuntimeError):
+        await ErrorInsideCors(stream_then_fail)({"type": "http"}, None, send)
+    assert sent == ["http.response.start"]

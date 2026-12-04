@@ -469,6 +469,9 @@ class _Stream:
     async def xadd(self, topic, fields, **_k):
         self.dead.append((topic, fields))
 
+    async def xlen(self, topic):
+        return sum(1 for t, _ in self.dead if t == topic)
+
     def pipeline(self, **_k):
         raise ConnectionError("not needed")
 
@@ -594,3 +597,52 @@ async def test_a_redis_outage_neither_fails_the_extraction_nor_counts_a_rebill(m
     for _ in range(2):
         await _extract_and_crash(monkeypatch, raw_item)  # reaches the crash after the mark: nothing raised by it
     assert recorded["count"] == []
+
+
+async def test_a_dead_letter_tells_the_founders_without_the_payload(monkeypatch, recorded):
+    from common import alerts
+
+    calls = []
+
+    async def notify(key, subject, body, **_k):
+        calls.append((key, subject, body))
+        return True
+
+    monkeypatch.setattr(alerts, "notify", notify)
+    await stream._dead_letter(_Stream(), "raw.items", "classification", "1-0", {"data": "reader payload"}, KeyError("x"))
+    await asyncio.gather(*stream._alert_tasks)
+    ((key, _subject, body),) = calls
+    assert key == "dead-letter:raw.items:KeyError"
+    assert "raw.items" in body and "KeyError" in body and "tools.redrive_dead --list" in body
+    assert "Waiting in raw.items.dead: 1." in body
+    assert "reader payload" not in body
+
+
+async def test_a_broken_alert_never_stops_the_dead_letter(monkeypatch, recorded):
+    from common import alerts
+
+    async def broken(*_a, **_k):
+        raise ConnectionError("smtp down")
+
+    monkeypatch.setattr(alerts, "notify", broken)
+    r = _Stream()
+    await stream._dead_letter(r, "raw.items", "classification", "1-0", {"data": "{}"}, KeyError("x"))
+    await asyncio.gather(*stream._alert_tasks)  # raises here if the alert let its error out
+    assert [topic for topic, _ in r.dead] == ["raw.items.dead"]
+    assert recorded["count"] == [("dead.raw.items.KeyError", 1)]
+
+
+async def test_a_hanging_alert_does_not_hold_the_dead_letter(monkeypatch, recorded):
+    from common import alerts
+
+    hang = asyncio.Event()
+
+    async def hanging(*_a, **_k):
+        await hang.wait()
+
+    monkeypatch.setattr(alerts, "notify", hanging)
+    await asyncio.wait_for(
+        stream._dead_letter(_Stream(), "raw.items", "classification", "1-0", {"data": "{}"}, KeyError("x")), 1
+    )
+    hang.set()
+    await asyncio.gather(*stream._alert_tasks)

@@ -1,6 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import StoryError from "@/app/trending/[slug]/error";
+import { reportError } from "@/lib/reportError";
+
+vi.mock("@/lib/reportError", () => ({ reportError: vi.fn() }));
 
 it("says the story could not load, retries, and offers every story", () => {
   const reset = vi.fn();
@@ -17,4 +20,12 @@ it("announces the failure, and prints the reference after the message", () => {
   expect(alert).toHaveTextContent("This story could not load.");
   const heading = screen.getByRole("heading");
   expect(heading.compareDocumentPosition(screen.getByText(/ref-123/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("reports a browser error, and leaves a server error (it has a digest) to the server", () => {
+  const error = new Error("boom");
+  render(<StoryError error={error} reset={() => {}} />);
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+  render(<StoryError error={Object.assign(new Error("boom"), { digest: "ref-123" })} reset={() => {}} />);
+  expect(reportError).toHaveBeenCalledOnce();
 });
