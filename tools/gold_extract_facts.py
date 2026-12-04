@@ -29,8 +29,11 @@ does not apply to the row's kind.
   date
     date_ok        this is the day the happening took place, per the article's words and its published date
 
-The sensitive identifiers verify_facts refuses are never written to any file here; they are only
-counted in key.json's population.
+The sensitive identifiers verify_facts refuses are written into none of sheet.csv, key.json,
+audit.csv and the gold file; key.json's population only counts them. texts/ holds the article's own
+words and the bench's calls.jsonl the model's raw output, either of which may carry one: both stay
+outside the repository. Sheets are written and read as UTF-8 with a BOM, so a spreadsheet shows Indic
+titles and its export reads back.
 """
 
 from __future__ import annotations
@@ -82,8 +85,10 @@ def _cell(value: object) -> str:
 def collect(out_dir: Path) -> tuple[dict[str, dict], list[tuple[dict, dict]]]:
     """Articles by id, and (article, item) for every item of the `on` arm's ok, non-warm-up calls."""
     articles = {r["id"]: r for r in bench._read(out_dir / "articles.jsonl")}
-    calls = [r for r in bench._read(out_dir / "calls.jsonl")
-             if r["arm"] == "on" and r["ok"] and not r.get("warmup") and r["article"] in articles]
+    on = [r for r in bench._read(out_dir / "calls.jsonl") if r["arm"] == "on" and r["ok"] and not r.get("warmup")]
+    calls = [r for r in on if r["article"] in articles]
+    if len(on) > len(calls):
+        print(f"  {len(on) - len(calls)} `on` calls whose article is not in articles.jsonl are left out")
     return articles, [(articles[c["article"]], i) for c in calls for i in bench.items(c, articles[c["article"]])]
 
 
@@ -103,7 +108,7 @@ def pick(pairs: list[tuple[dict, dict]], per_cell: int, rng: random.Random) -> l
 
 
 def _write_csv(path: Path, rows: list[dict]) -> None:
-    with path.open("w", newline="") as f:
+    with path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
         w.writerows(rows)
@@ -123,11 +128,11 @@ def sheet(out_dir: Path, per_cell: int, force: bool) -> int:
         key_rows[str(n)] = {"article_id": a["id"], "text_sha256": a["text_sha256"], "language": a["language"],
                             "kind": i["kind"], "kept": i["kept"], "reason": i["reason"]}
         (labels / "texts" / f"{a['id']}.txt").write_text(f"{a['title']}\n\n{a['text']}")
-    _write_csv(labels / "sheet.csv", rows)
     population = Counter(f"{a['language']}|{i['kind']}|{_status(i)}" for a, i in pairs)
     key = {"seed": bench.SEED, "created": datetime.now(UTC).isoformat(), "rows": key_rows,
            "population": dict(sorted(population.items()))}
-    (labels / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False))
+    (labels / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False))  # first: no sheet without its key
+    _write_csv(labels / "sheet.csv", rows)
     print(f"  {len(rows)} rows -> {labels / 'sheet.csv'}; key.json is kept from the labeller")
     print(f"  by kind: {dict(Counter(r['kind'] for r in rows))}")
     return 0
@@ -138,7 +143,7 @@ def sheet(out_dir: Path, per_cell: int, force: bool) -> int:
 
 def read_sheet(path: Path) -> list[dict]:
     """Rows with answers parsed to y / n / u / None; any other value raises, naming row and column."""
-    with path.open(newline="") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     for row in rows:
         for col in ANSWER_FIELDS:
@@ -153,14 +158,16 @@ def _answered(row: dict) -> bool:
     return any(row[c] for c in ANSWER_FIELDS)
 
 
-def audit(sheet_path: Path, out_dir: Path) -> int:
+def audit(sheet_path: Path, out_dir: Path, force: bool) -> int:
+    path = out_dir / "labels" / "audit.csv"
+    if path.exists() and not force:
+        raise SystemExit(f"{path} exists (the audit's answers may be typed in it); --force to overwrite")
     rows = [r for r in read_sheet(sheet_path) if _answered(r)]
     flagged = [r for r in rows if "n" in (r[c] for c in ANSWER_FIELDS)]
     rest = [r for r in rows if r not in flagged]  # ponytail: O(n²), fine at a few thousand rows
     extra = min(len(rest), max(math.ceil(AUDIT_SHARE * len(rows)), AUDIT_MIN - len(flagged)))
     chosen = {r["n"] for r in flagged + random.Random(bench.SEED).sample(rest, extra)}
     out = [{**r, **dict.fromkeys(ANSWER_FIELDS, ""), "note": ""} for r in rows if r["n"] in chosen]  # sheet order
-    path = out_dir / "labels" / "audit.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(path, out)
     print(f"  {len(out)} rows ({len(flagged)} with an n) of {len(rows)} answered -> {path}")
@@ -224,19 +231,24 @@ def _precision_text(p: dict) -> str:
             f"unsure: {p['unsure']}")
 
 
-def dropped_estimate(rows: list[dict], population: dict[str, int], kind: str, reason: str) -> tuple[int, int, float, int]:
-    """(k correct, n decided, estimated correct in the population, population) for one kind and
-    reason, each language's share reweighted by its own population (drops are capped per language)."""
-    k = n = 0
+def dropped_estimate(rows: list[dict], population: dict[str, int], kind: str,
+                     reason: str) -> tuple[int, int, float, int, int]:
+    """(k correct, n decided, estimated correct in the labelled population, labelled population,
+    unlabelled population) for one kind and reason, each language's share reweighted by its own
+    population (drops are capped per language). A language with no decided label is estimated
+    nothing: its population is returned apart, never added to the denominator."""
+    k = n = unlabelled = total = 0
     estimate = 0.0
-    total = 0
     for lang in sorted({key.split("|")[0] for key in population}):
         pop = population.get(f"{lang}|{kind}|{reason}", 0)
         decided = [c for r in rows if r["language"] == lang and (c := correct(r)) is not None]
-        k, n, total = k + sum(decided), n + len(decided), total + pop
+        k, n = k + sum(decided), n + len(decided)
         if decided:
             estimate += sum(decided) / len(decided) * pop
-    return k, n, estimate, total
+            total += pop
+        else:
+            unlabelled += pop
+    return k, n, estimate, total, unlabelled
 
 
 def score(sheet_path: Path, audit_path: Path | None, key_path: Path, freeze: Path | None) -> int:
@@ -250,7 +262,11 @@ def score(sheet_path: Path, audit_path: Path | None, key_path: Path, freeze: Pat
               f"kappa {kappa(mine, theirs)}")
     rows = [r for r in rows if _answered(r)]
     for r in rows:
-        r.update(key["rows"][r["n"]])
+        k = key["rows"].get(r["n"])
+        if not k or (k["article_id"], k["kind"]) != (r["article_id"], r["kind"]):
+            raise SystemExit(f"{sheet_path.name} row n={r['n']}: {key_path.name} does not describe this row "
+                             "(a key from another run?)")
+        r.update(k)
     print(f"  {len(rows)} labelled rows")
     _print_scores(rows, key["population"])
     if freeze:
@@ -269,9 +285,10 @@ def _print_scores(rows: list[dict], population: dict[str, int]) -> None:
             print(f"  {kind:10} {scope:4} {_precision_text(p)}")
     print("\n  DROPPED items in fact correct (k of n labelled; estimated in the population)")
     for kind, reason in sorted({(r["kind"], r["reason"]) for r in rows if not r["kept"]}):
-        k, n, est, pop = dropped_estimate([r for r in rows if r["kind"] == kind and r["reason"] == reason],
-                                          population, kind, reason)
-        print(f"  {kind:10} {reason:26} {bench.share(k, n)}  est. {est:.0f} of {pop}")
+        k, n, est, pop, unlabelled = dropped_estimate(
+            [r for r in rows if r["kind"] == kind and r["reason"] == reason], population, kind, reason)
+        rest = f"  unlabelled population: {unlabelled}" if unlabelled else ""
+        print(f"  {kind:10} {reason:26} {bench.share(k, n)}  est. {est:.0f} of {pop}{rest}")
     print("\n  SECONDARY aspects of kept items (y of y+n)")
     for kind, cols in SECONDARY.items():
         for col in cols:
@@ -279,17 +296,24 @@ def _print_scores(rows: list[dict], population: dict[str, int]) -> None:
             print(f"  {kind:10} {col:10} {bench.share(got.count('y'), len(got))}")
 
 
+def _gold_line(r: dict, audited: set[str]) -> str:
+    fields = {c: r[c] or None for c in KIND_FIELDS[r["kind"]]}
+    if fields.get("quantity") is not None:
+        fields["quantity"] = float(fields["quantity"])
+    line = {"n": int(r["n"]), "article_id": r["article_id"], "url": r["url"], "language": r["language"],
+            "text_sha256": r["text_sha256"], "kind": r["kind"], **fields, "kept": r["kept"],
+            "reason": r["reason"], "answers": {c: r[c] for c in ANSWER_FIELDS}, "note": r["note"],
+            "source": "audit" if r["n"] in audited else "model"}
+    return json.dumps(line, ensure_ascii=False) + "\n"
+
+
 def _freeze(rows: list[dict], audited: set[str], path: Path) -> None:
-    with path.open("w") as f:
-        for r in rows:
-            fields = {c: r[c] or None for c in KIND_FIELDS[r["kind"]]}
-            if fields.get("quantity") is not None:
-                fields["quantity"] = float(fields["quantity"])
-            line = {"n": int(r["n"]), "article_id": r["article_id"], "url": r["url"], "language": r["language"],
-                    "text_sha256": r["text_sha256"], "kind": r["kind"], **fields, "kept": r["kept"],
-                    "reason": r["reason"], "answers": {c: r[c] for c in ANSWER_FIELDS}, "note": r["note"],
-                    "source": "audit" if r["n"] in audited else "model"}
-            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    """Every line is built before anything is written, and the file is replaced whole: a row that
+    fails leaves the old gold file as it was."""
+    text = "".join(_gold_line(r, audited) for r in rows)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
     print(f"\n  froze {len(rows)} rows -> {path}")
 
 
@@ -299,7 +323,7 @@ def main() -> int:
     s = sub.add_parser("sheet")
     s.add_argument("--dir", type=Path, default=bench.DEFAULT_DIR)
     s.add_argument("--dropped-per-cell", type=int, default=DROPPED_PER_CELL)
-    s.add_argument("--force", action="store_true", help="overwrite an existing sheet.csv")
+    s.add_argument("--force", action="store_true", help="overwrite an existing sheet.csv (or, with --audit, audit.csv)")
     s.add_argument("--audit", type=Path, metavar="SHEET.csv", help="write labels/audit.csv from a labelled sheet")
     sc = sub.add_parser("score")
     sc.add_argument("sheet", type=Path)
@@ -308,7 +332,7 @@ def main() -> int:
     sc.add_argument("--freeze", type=Path)
     a = ap.parse_args()
     if a.cmd == "sheet":
-        return audit(a.audit, a.dir) if a.audit else sheet(a.dir, a.dropped_per_cell, a.force)
+        return audit(a.audit, a.dir, a.force) if a.audit else sheet(a.dir, a.dropped_per_cell, a.force)
     return score(a.sheet, a.audit, a.key or a.sheet.parent / "key.json", a.freeze)
 
 
