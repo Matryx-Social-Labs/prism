@@ -38,6 +38,8 @@ import { X_POSTS, XPosts } from "@/components/XPosts";
 import { SectionHead as Head } from "@/components/SectionHead";
 import { SourceList, indexSources } from "@/components/SourceList";
 import { PhotoDeck } from "@/components/PhotoDeck";
+import { ReadingKey } from "@/components/ReadingKey";
+import { detectScript, headlineLang, textAttrs } from "@/lib/languages";
 import { Rail } from "@/components/Rail";
 import { Reveal } from "@/components/Reveal";
 import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
@@ -64,7 +66,7 @@ import { sentences } from "@/lib/sentences";
  * what happened, how current it is and how well supported before anything
  * else, with counted stats that jump to their section. The lens flip keeps its
  * mechanics (the locked flip, the gate, keys 1/2/3). Phone: back bar, sticky
- * section tabs, the photo deck above the header, the Ask/Share thumb bar.
+ * section tabs, the Ask/Share thumb bar.
  * Desk: "On this story" beside the record, the reports and the named beside it.
  */
 
@@ -513,9 +515,9 @@ export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: 
       <div className="mx-auto max-w-[var(--shell)] px-[var(--gutter)] pb-[calc(env(safe-area-inset-bottom)+96px)] pt-3.5 lg:grid lg:grid-cols-[var(--rail)_minmax(0,1fr)] lg:gap-x-10 lg:pb-16 lg:pt-7 xl:grid-cols-[var(--rail)_minmax(0,var(--reading))_var(--evidence)] xl:justify-between">
         <SectionRail items={navItems} />
 
-        <article className="flex min-w-0 flex-col lg:max-w-[var(--reading)]">
-          {/* A first visit by a shared link: one line on what this page is (04 P2-3). First on a phone, above the deck. */}
-          <ArrivalNote key={`note-${event.id}`} className="-order-2 mb-3 lg:order-none" />
+        <article className="mx-auto flex min-w-0 max-w-[var(--reading)] flex-col lg:mx-0">
+          {/* A first visit by a shared link: one line on what this page is (04 P2-3). */}
+          <ArrivalNote key={`note-${event.id}`} className="mb-3" />
           {/* ── The header: what happened, how current, how well supported ── */}
           <header>
             <SubjectTrail steps={place} className="mb-2.5 hidden lg:block" />
@@ -545,12 +547,14 @@ export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: 
                 <span key={cve} className="p-meta__prov" style={{ color: "var(--ink)" }}>{cve}</span>
               ))}
             </div>
-            <h1 className="mt-3 text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)", overflowWrap: "anywhere" }}>
+            <h1 {...textAttrs(headlineLang(event.title))} className="mt-3 text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)", overflowWrap: "anywhere" }}>
               {event.title}
             </h1>
             <p className="mt-2 text-[13px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>{headlineByline(event)}</p>
             {event.summary && (
-              <EntityText as="p" text={event.summary} entities={cast} claims={claims} className="mt-3" style={{ font: "var(--t-body-l)", color: "var(--ink)", textWrap: "pretty" }} />
+              <div {...textAttrs(detectScript(event.summary))}>
+                <EntityText as="p" text={event.summary} entities={cast} claims={claims} className="mt-3" style={{ font: "var(--t-body-l)", color: "var(--ink)", textWrap: "pretty" }} />
+              </div>
             )}
             <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(92px,1fr))] gap-2">
               {stats.map((st, i) => (
@@ -574,10 +578,11 @@ export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: 
                 {event.monitored_checked_at && <> · checked <Ago iso={event.monitored_checked_at} /></>}
               </span>
             </div>
+            {outlets.length > 0 && <ReadingKey className="mt-1" />}
           </header>
 
-          {/* The deck: above the header on the phone, under it on a desk. */}
-          <div className="-order-1 mb-4 empty:hidden lg:order-none lg:mb-0 lg:mt-[18px]">
+          {/* The deck: under the header at every width, so the headline comes first. */}
+          <div className="mt-[18px] empty:hidden">
             <PhotoDeck sources={event.sources} />
           </div>
 

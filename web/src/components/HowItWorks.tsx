@@ -74,6 +74,23 @@ const ACCOUNTABILITY: [string, string][] = [
   ["A correction is public.", "A record that was wrong is fixed and says so, with the date, the reason and what was wrong, and every correction is listed on the corrections page. Every earlier version of a record is kept and can be opened on it."],
 ];
 
+/**
+ * True when the text talks about the tone or sentiment of coverage: the landing's
+ * lens demo and /about's brief and lens steps must not print a brief that rates
+ * tone on a page that promises Prism rates no report's tone.
+ */
+// ponytail: a naive word filter (it also drops "the Positive Party"); the source
+// fix is task T-008-b (briefs never rate tone), after which this can go.
+function ratesTone(text: string): boolean {
+  return /\b(tone|tones|tonal|sentiment|positive|negative|neutral)\b/i.test(text);
+}
+
+/** The record's Reader brief, unless the brief or its watch points rate tone (see ratesTone). */
+export function usableBrief(e: EventDetail): string | null {
+  const brief = e.lens_briefs?.reader ?? null;
+  return brief && !ratesTone([brief, ...(e.lens_points?.reader ?? [])].join(" ")) ? brief : null;
+}
+
 type Example = { row: FeedItem; event: EventDetail; outlets: OutletRef[] };
 
 /** The story that shows the most: many outlets, a verified quote, a brief. Falls back gracefully. */
@@ -82,7 +99,7 @@ async function pickExample(): Promise<Example | null> {
     const rows = (await fetchFeed({ limit: 60, scope: "all" })).filter((r) => r.sector !== "cybersecurity");
     const ranked = [...rows].sort((a, b) => (b.source_count ?? 0) - (a.source_count ?? 0)).slice(0, 8);
     const events = (await Promise.all(ranked.map((r) => fetchEvent(r.id).catch(() => null)))).filter((e): e is EventDetail => e !== null);
-    const score = (e: EventDetail) => (e.sources.length >= 3 ? 4 : 0) + ((e.claims ?? []).some((c) => c.role) ? 3 : (e.claims ?? []).length > 0 ? 2 : 0) + (e.lens_briefs?.reader ? 1 : 0);
+    const score = (e: EventDetail) => (e.sources.length >= 3 ? 4 : 0) + ((e.claims ?? []).some((c) => c.role) ? 3 : (e.claims ?? []).length > 0 ? 2 : 0) + (usableBrief(e) ? 1 : 0);
     const best = [...events].sort((a, b) => score(b) - score(a))[0];
     if (!best) return null;
     const row = ranked.find((r) => r.id === best.id)!;
@@ -145,9 +162,10 @@ export async function HowItWorks() {
   const outlets = ex?.outlets ?? [];
   const reports = event ? [...event.sources].sort((a, b) => (a.published_at ?? "").localeCompare(b.published_at ?? "")) : [];
   const quote = showcaseQuote(event?.claims);
-  const brief = event?.lens_briefs?.reader ?? null;
+  // A brief that rates tone is no brief here: step 08 promises Prism rates none.
+  const brief = event ? usableBrief(event) : null;
   const points = brief ? sentences(brief) : [];
-  const watch = event?.lens_points?.reader ?? [];
+  const watch = brief ? (event?.lens_points?.reader ?? []) : [];
   const langs = languagesOf(outlets);
   const questions = event ? await fetchQuestions(event.id).catch(() => [] as string[]) : [];
 

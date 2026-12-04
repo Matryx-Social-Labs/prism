@@ -1,10 +1,25 @@
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
+import { notePath } from "@/lib/nav";
 import { useScrollRestore } from "@/lib/useScrollRestore";
 import { resizeObservers } from "../../vitest.setup";
 
 const KEY = "test:scrollY";
+
+// Restoring is for a history back/forward only (lib/nav arrivedByTraversal); a
+// client-side one arrives as popstate. Every restore case starts with one.
+function back() {
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+// The reader leaves the page (NavMemory notes the new path), which ends a traversal.
+function leave() {
+  window.history.pushState(null, "", "/elsewhere");
+  notePath("/elsewhere");
+  window.history.replaceState(null, "", "/");
+}
+// The traversal flag is module state: never let one test's leak into the next.
+afterEach(leave);
 
 function scrollTo(y: number) {
   window.scrollTo(0, y);
@@ -90,6 +105,7 @@ describe("useScrollRestore — saving", () => {
 
   it("does not let a mid-restore clamped position overwrite the target", async () => {
     sessionStorage.setItem(KEY, "900");
+    back();
     renderHook(() => useScrollRestore(KEY, true));
     // Restore is in flight; a short page clamps scrollTo to 300.
     scrollTo(300);
@@ -101,12 +117,14 @@ describe("useScrollRestore — saving", () => {
 describe("useScrollRestore — restoring", () => {
   it("does nothing until the list's data is ready", () => {
     sessionStorage.setItem(KEY, "500");
+    back();
     renderHook(() => useScrollRestore(KEY, false));
     expect(window.scrollY).toBe(0);
   });
 
   it("restores once the data arrives", () => {
     sessionStorage.setItem(KEY, "500");
+    back();
     const { rerender } = renderHook(({ ready }) => useScrollRestore(KEY, ready), {
       initialProps: { ready: false },
     });
@@ -116,6 +134,7 @@ describe("useScrollRestore — restoring", () => {
 
   it("re-asserts as late-loading images grow the document", () => {
     sessionStorage.setItem(KEY, "1200");
+    back();
     renderHook(() => useScrollRestore(KEY, true));
     // Page was still short, so the browser clamped the restore.
     act(() => {
@@ -127,6 +146,7 @@ describe("useScrollRestore — restoring", () => {
 
   it("stops fighting the reader the moment they scroll themselves", () => {
     sessionStorage.setItem(KEY, "1200");
+    back();
     renderHook(() => useScrollRestore(KEY, true));
     act(() => {
       window.dispatchEvent(new Event("touchstart"));
@@ -144,6 +164,7 @@ describe("useScrollRestore — restoring", () => {
   // to prevent.
   it("resumes saving once the reader takes over", async () => {
     sessionStorage.setItem(KEY, "1200");
+    back();
     renderHook(() => useScrollRestore(KEY, true));
     expect(window.scrollY).toBe(1200);
 
@@ -162,6 +183,7 @@ describe("useScrollRestore — regressions", () => {
   // newly filtered list back to the previous list's offset.
   it("does not re-restore when a filter change resets the list", () => {
     sessionStorage.setItem(KEY, "700");
+    back();
     const { rerender } = renderHook(({ ready }) => useScrollRestore(KEY, ready), {
       initialProps: { ready: true },
     });
@@ -182,6 +204,7 @@ describe("useScrollRestore — regressions", () => {
   it("re-arms when the key changes, as on /sector/a -> /sector/b", () => {
     sessionStorage.setItem("sector:a:scrollY", "400");
     sessionStorage.setItem("sector:b:scrollY", "900");
+    back();
     const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
       initialProps: { k: "sector:a:scrollY" },
     });
@@ -194,12 +217,14 @@ describe("useScrollRestore — regressions", () => {
       window.dispatchEvent(new Event("touchstart"));
     });
 
+    back(); // the reader goes back to sector B
     rerender({ k: "sector:b:scrollY" });
     expect(window.scrollY).toBe(900); // 400 => the key latch is back
   });
 
   it("does not restore a key that has nothing saved", () => {
     sessionStorage.setItem("sector:a:scrollY", "400");
+    back();
     const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
       initialProps: { k: "sector:a:scrollY" },
     });
@@ -213,6 +238,7 @@ describe("useScrollRestore — regressions", () => {
   // finish it. Without this, scroll restore could be dead in dev unnoticed.
   it("still restores through StrictMode's double-mount", () => {
     sessionStorage.setItem(KEY, "700");
+    back();
     function Feed() {
       useScrollRestore(KEY, true);
       return React.createElement("main", null, "story list");
@@ -257,5 +283,113 @@ describe("useScrollRestore — regressions", () => {
     await flushSave();
     // Still mounted => the throw never escaped the hook.
     expect(screen.getByText("story list")).toBeInTheDocument();
+  });
+});
+
+// Restoring on every mount landed a reader who tapped "Today" mid-page
+// (CLS 0.587 against 0.017). Only a back/forward may restore.
+describe("useScrollRestore — only on history traversal", () => {
+  it("a plain mount with a saved offset starts at the top", () => {
+    sessionStorage.setItem(KEY, "800");
+    const spy = vi.spyOn(window, "scrollTo");
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.scrollY).toBe(0);
+  });
+
+  it("a back navigation restores the saved offset", () => {
+    sessionStorage.setItem(KEY, "800");
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(window.scrollY).toBe(800);
+  });
+
+  it("the traversal ends with the page: a later plain mount does not restore", () => {
+    sessionStorage.setItem(KEY, "800");
+    back();
+    const first = renderHook(() => useScrollRestore(KEY, true));
+    expect(window.scrollY).toBe(800);
+    first.unmount();
+    leave(); // away and back by link
+    act(() => {
+      Object.defineProperty(window, "scrollY", { value: 0, writable: true, configurable: true });
+    });
+    const spy = vi.spyOn(window, "scrollTo");
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("a key change by link (no traversal) does not restore the new key", () => {
+    sessionStorage.setItem("sector:b:scrollY", "900");
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "sector:a:scrollY" },
+    });
+    rerender({ k: "sector:b:scrollY" });
+    expect(window.scrollY).toBe(0);
+  });
+});
+
+// The traversal is held per URL, not per key: a page whose key settles after
+// its first render (FrontPage loads the saved scope) keeps the back it was
+// reached by; a new URL takes a fresh answer.
+describe("useScrollRestore — traversal held per URL", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("same URL, new key: the held traversal restores under the new key", () => {
+    sessionStorage.setItem("feed:x:today:mine", "500");
+    back();
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "feed:x:today:all" }, // nothing saved under the default scope
+    });
+    rerender({ k: "feed:x:today:mine" }); // the saved scope loads
+    expect(window.scrollY).toBe(500); // 0 => the traversal was dropped with the key
+  });
+
+  it("/sector/a -> /sector/b by link does not restore", () => {
+    window.history.replaceState(null, "", "/sector/a");
+    sessionStorage.setItem("sector:a:scrollY", "400");
+    sessionStorage.setItem("sector:b:scrollY", "900");
+    back();
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "sector:a:scrollY" },
+    });
+    expect(window.scrollY).toBe(400);
+    act(() => {
+      window.dispatchEvent(new Event("touchstart"));
+    });
+    window.history.pushState(null, "", "/sector/b");
+    rerender({ k: "sector:b:scrollY" });
+    expect(window.scrollY).toBe(400);
+  });
+
+  it("back from /sector/b to /sector/a restores a", () => {
+    window.history.replaceState(null, "", "/sector/b");
+    sessionStorage.setItem("sector:a:scrollY", "400");
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "sector:b:scrollY" },
+    });
+    window.history.pushState(null, "", "/sector/a");
+    back();
+    rerender({ k: "sector:a:scrollY" });
+    expect(window.scrollY).toBe(400);
+  });
+
+  it("the search page typing a new term does not restore", () => {
+    window.history.replaceState(null, "", "/search?q=mon");
+    sessionStorage.setItem("search:mon", "300");
+    sessionStorage.setItem("search:monsoon", "700");
+    back();
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "search:mon" },
+    });
+    expect(window.scrollY).toBe(300);
+    act(() => {
+      window.dispatchEvent(new Event("touchstart"));
+    });
+    window.history.replaceState(null, "", "/search?q=monsoon"); // router.replace
+    rerender({ k: "search:monsoon" });
+    expect(window.scrollY).toBe(300);
   });
 });

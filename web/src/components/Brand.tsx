@@ -16,7 +16,9 @@ export function Brand({ href = "/", size = 26 }: { href?: string; size?: number 
   return (
     // `/` is prerendered: a prefetched landing is reused for five minutes without a
     // request, so a reader who has since reached the chart would skip middleware's redirect.
-    <Link href={href} prefetch={href === "/" ? false : undefined} className="flex items-center no-underline" style={{ color: "var(--ink)", gap: Math.round(size * 0.42) }}>
+    // data-no-progress: on /feed that redirect lands back on /feed, so the route never
+    // changes and RouteProgress would hold its line until it gives up.
+    <Link href={href} prefetch={href === "/" ? false : undefined} data-no-progress className="flex items-center no-underline" style={{ color: "var(--ink)", gap: Math.round(size * 0.42) }}>
       <PrismMark size={size} />
       <span className="whitespace-nowrap font-record font-semibold leading-none tracking-[-0.01em]" style={{ fontSize: Math.round(size * 0.95) }}>
         <span className="font-normal" style={{ color: "var(--ink-3)" }}>read</span>Prism<span className="font-normal" style={{ color: "var(--ink-3)" }}>.news</span>

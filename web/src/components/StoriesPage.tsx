@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CoverageBar } from "@/components/Coverage";
 import { Masthead } from "@/components/Masthead";
 import { SectorStrip } from "@/components/SectorStrip";
 import { StatusPill } from "@/components/StatusPill";
@@ -11,6 +10,7 @@ import { fetchTrending, type TrendingStory } from "@/lib/api";
 import { arcHref, isStale, spanDays } from "@/lib/arc";
 import { Ago } from "@/components/Ago";
 import { istTime } from "@/lib/dateline";
+import { headlineLang, textAttrs } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope as SharedScope } from "@/lib/scope";
 import { navFilter, navItem, sectorGroup } from "@/lib/sectors";
@@ -23,11 +23,11 @@ import { useStateName } from "@/lib/useStateName";
  * System v2 · Reading board, flow 01: a title and one line on what the page
  * is, the subject chips (no counts: the list is one capped page), then one
  * ArcRow per story — subject · span · last update, the story's name in the
- * record voice, and a bar in one ink with its counts. Stories are related
- * coverage while their boundaries are unverified (founder, 27 Sep): the page
- * says "provisional" once above the list, and a row counts records, not
- * developments. The list API carries no outlet-origin split, so the bar is
- * drawn in one ink rather than split by origins it does not know.
+ * record voice, and its counts. Stories are related coverage while their
+ * boundaries are unverified (founder, 27 Sep): the page says "provisional"
+ * once above the list, and a row counts records, not developments. The list
+ * API carries no outlet-origin split, so a row draws no coverage bar: one grey
+ * bar at a fixed width carried no data but read as a chart.
  *
  * Trending has no "all" tier — National IS everything here — so the shared
  * scope is narrowed at this one call site, and writing it back never narrows
@@ -165,7 +165,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /**
  * One developing story (Reading board · ArcRow): "Verified" first when it is
  * (provisional is said once for the page), then subject · span · last update,
- * the story's name, and the one-ink bar labelled with its counts. State is line
+ * the story's name, and its counts. State is line
  * form: a single-outlet story sits on a dashed rule, one that has not moved in
  * three days at reduced weight. A story opens on its own page (lib/arc). A
  * founder's pin is said in words, first: it is why the row leads.
@@ -189,7 +189,7 @@ function ArcRow({ story }: { story: TrendingStory }) {
       <Link
         href={arcHref(story)}
         rel={followRel(verified)}
-        className={`group grid gap-2 border-b py-4 ${single ? "p-row--single" : ""} ${stale ? "p-row--stale" : ""}`}
+        className={`group grid gap-2 border-b py-4 ${single ? "p-row--single" : ""} ${stale ? "p-row--stale" : ""} active:opacity-65`}
         style={{ borderColor: single ? "var(--line-strong)" : "var(--line)", color: "var(--ink)" }}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -206,11 +206,10 @@ function ArcRow({ story }: { story: TrendingStory }) {
             </span>
           )}
         </div>
-        <h2 className="text-balance group-hover:underline" style={{ font: "var(--t-title)", textUnderlineOffset: 4, textDecorationThickness: 1 }}>
+        <h2 {...textAttrs(headlineLang(story.label ?? story.hero_title))} className="text-balance group-hover:underline" style={{ font: "var(--t-title)", textUnderlineOffset: 4, textDecorationThickness: 1 }}>
           {story.label ?? story.hero_title}
         </h2>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <CoverageBar outlets={[]} fallbackCount={story.source_count} width={200} className="p-covbar--mono max-w-full" />
           <span className="p-count">
             {verified ? plural(story.developments, "development", "developments") : plural(story.developments, "record", "records")} · {plural(story.source_count, "outlet", "outlets")}
           </span>
@@ -220,7 +219,7 @@ function ArcRow({ story }: { story: TrendingStory }) {
   );
 }
 
-/** The list's own shape while it loads: pill and meta, a title line, the bar. */
+/** The list's own shape while it loads: pill and meta, a title line. */
 function ArcListSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label="Loading stories">
@@ -228,7 +227,6 @@ function ArcListSkeleton() {
         <div key={i} className="grid gap-2.5 border-b py-4" style={{ borderColor: "var(--line)" }}>
           <span className="p-skel h-5 w-40" />
           <span className="p-skel h-5 w-[80%]" />
-          <span className="p-skel h-2 w-[200px] max-w-full" />
         </div>
       ))}
     </div>

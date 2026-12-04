@@ -97,6 +97,7 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
         href={href}
         rel={rel}
         className="p-ent"
+        data-no-progress
         aria-describedby={open ? id : undefined}
         onClick={(e) => {
           // On touch, the first tap opens the card; the card's own link follows.
@@ -112,6 +113,9 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
         <span
           id={id}
           role="tooltip"
+          // The card is Prism's own English, whatever language and direction the text around it has.
+          lang="en"
+          dir="ltr"
           className="absolute top-[calc(100%+6px)] z-30 grid gap-2 p-3.5 text-left not-italic"
           style={{ left: dx, width: CARD_W, maxWidth: "calc(100vw - 32px)", background: "var(--elevated)", border: "1px solid var(--line-strong)", borderRadius: "var(--r-lg)", boxShadow: "var(--shadow-2)", font: "var(--t-body-s)", color: "var(--ink)", letterSpacing: 0 }}
         >

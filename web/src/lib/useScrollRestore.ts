@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { arrivedByTraversal } from "@/lib/nav";
 
 // Restore window scroll on return-navigation to a list page. Save while the reader
 // scrolls (guarded against the spurious 0 the router writes when they tap into a
-// detail page), then restore once `ready` — the list's data is present.
+// detail page), then restore once `ready` — the list's data is present. Restore
+// only when this page was reached by back/forward (lib/nav arrivedByTraversal): a link,
+// a typed URL or a reload starts at the top. Restoring on every mount landed a
+// reader who tapped "Today" mid-page (CLS 0.587 against 0.017).
 //
 // Restoring is not a single scrollTo: images and lazy content land after the first
 // paint and grow the document, so an early scrollTo clamps short and the reader
@@ -94,6 +98,7 @@ export function useScrollRestore(key: string, ready: boolean) {
   useEffect(() => {
     if (restored.current || !ready) return;
     restored.current = true;
+    if (!arrivedByTraversal()) return;
     const y = readY(key);
     if (y <= 0) return;
 

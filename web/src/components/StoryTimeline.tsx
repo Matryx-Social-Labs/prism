@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Corner } from "@/components/icons";
 import type { StoryDevelopment, StoryTimelineData } from "@/lib/api";
 import { istTime, reportedAt, shortDate } from "@/lib/dateline";
-import { detectScript } from "@/lib/languages";
+import { headlineLang, textAttrs } from "@/lib/languages";
 
 // "The story so far" — ONE canonical, chronological timeline of a story's
 // developments, identical on every development (they share the same connected
@@ -111,10 +111,10 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
             <When g={when[i]} />
             {n.is_current ? (
               <span style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
-                {n.title} <span className="p-eyebrow ml-1 whitespace-nowrap">You are here</span>
+                <span {...textAttrs(headlineLang(n.title))} className="p-headline">{n.title}</span> <span className="p-eyebrow ml-1 whitespace-nowrap">You are here</span>
               </span>
             ) : (
-              <Link href={`/story/${n.id}`} lang={detectScript(n.title) ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
+              <Link href={`/story/${n.id}`} {...textAttrs(headlineLang(n.title))} className="p-headline underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
                 {n.title}
               </Link>
             )}
@@ -157,7 +157,7 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
                   <span className="p-eyebrow">You are here</span>
                 </>
               ) : (
-                <Link href={`/story/${n.id}`} lang={detectScript(n.title) ?? undefined} className="underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
+                <Link href={`/story/${n.id}`} {...textAttrs(headlineLang(n.title))} className="p-headline underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
                   {n.title}
                 </Link>
               )}

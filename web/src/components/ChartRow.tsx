@@ -7,7 +7,7 @@ import { CoverageBar, MonogramStack, OutletIcon, coverageText, languagesOf } fro
 import { REPORT_IMAGES } from "@/lib/images";
 import { HeardOn } from "@/components/Clips";
 import { PhotoImg } from "@/components/PhotoImg";
-import { langNative } from "@/lib/languages";
+import { detectScript, headlineLang, langNative, textAttrs } from "@/lib/languages";
 import { regionLabel } from "@/lib/regions";
 import { sectorGroup } from "@/lib/sectors";
 import { followRel } from "@/lib/seo";
@@ -107,8 +107,8 @@ export function ChartRow({
         <div className="flex items-start gap-3.5">
           <div className="grid min-w-0 flex-1 gap-1.5">
             <div className="p-meta">{meta.flatMap((m, i) => (i ? [<span key={`d${i}`} className="p-meta__sep" />, m] : [m]))}</div>
-            <h2 className="p-row__title">{item.title}</h2>
-            {item.summary && <p className="p-row__sum">{item.summary}</p>}
+            <h2 className="p-row__title" {...textAttrs(headlineLang(item.title, item.headline_lang))}>{item.title}</h2>
+            {item.summary && <p className="p-row__sum" {...textAttrs(detectScript(item.summary))}>{item.summary}</p>}
           </div>
           {!lead && thumb}
         </div>

@@ -169,3 +169,32 @@ describe("ChartRow — a hub follows only what asks to be indexed", () => {
     for (const link of screen.getAllByRole("link")) expect(link).not.toHaveAttribute("rel");
   });
 });
+
+// The :lang() rules in globals.css (upright, taller line-height) need the row to say its language.
+describe("ChartRow — the title's language", () => {
+  it("tags a Kannada title and summary, and an English one only when the API says so", () => {
+    row(item({ title: "ಬೆಂಗಳೂರು ಸುದ್ದಿ", summary: "ಬೆಂಗಳೂರು", headline_lang: null }));
+    row(item({ id: "e2", title: "A tagged English title", headline_lang: "en" }));
+    row(item({ id: "e3", title: "An untagged English title", headline_lang: null }));
+    expect(screen.getByRole("heading", { name: "ಬೆಂಗಳೂರು ಸುದ್ದಿ" })).toHaveAttribute("lang", "kn");
+    expect(screen.getByText("ಬೆಂಗಳೂರು")).toHaveAttribute("lang", "kn");
+    expect(screen.getByRole("heading", { name: "A tagged English title" })).toHaveAttribute("lang", "en");
+    expect(screen.getByRole("heading", { name: "An untagged English title" })).not.toHaveAttribute("lang");
+  });
+
+  // Devanagari alone reads as Hindi; the API's tag is what tells Marathi apart.
+  it("takes a Marathi title's language from the API's tag", () => {
+    row(item({ title: "मुंबईत पावसाचा जोर", headline_lang: "mr" }));
+    expect(screen.getByRole("heading", { name: "मुंबईत पावसाचा जोर" })).toHaveAttribute("lang", "mr");
+  });
+
+  // dir=auto, not rtl: the text sets the side, so an English title is never flipped.
+  it("lets an Urdu title run right to left and leaves an English one alone", () => {
+    row(item({ title: "شہر کی لائبریری پیر کو دوبارہ کھلے گی", headline_lang: "ur" }));
+    row(item({ id: "e2", title: "An English title", headline_lang: "en" }));
+    const urdu = screen.getByRole("heading", { name: "شہر کی لائبریری پیر کو دوبارہ کھلے گی" });
+    expect(urdu).toHaveAttribute("lang", "ur");
+    expect(urdu).toHaveAttribute("dir", "auto");
+    expect(screen.getByRole("heading", { name: "An English title" })).not.toHaveAttribute("dir");
+  });
+});

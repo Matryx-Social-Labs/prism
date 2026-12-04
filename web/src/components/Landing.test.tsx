@@ -28,6 +28,7 @@ vi.mock("@/lib/lenses", () => ({
 }));
 
 import { Landing } from "@/components/Landing";
+import { usableBrief } from "@/components/HowItWorks";
 
 const outlet = (p: string) => ({ slug: p, publisher: p, name: p, code: p.toUpperCase(), origin: "national", language: "en", domain: null });
 const row = (id: string, over: Partial<FeedItem> = {}): FeedItem =>
@@ -194,4 +195,49 @@ describe("Landing", () => {
     render(await Landing());
     expect(screen.getByText("General reader")).toBeInTheDocument();
   });
+
+  // REGRESSION (T-008): the demo printed a live brief saying outlets were
+  // "uniformly positive and neutral in tone", on a page that promises Prism
+  // rates no report's tone.
+  it("never demonstrates the lens on a brief that rates tone, and takes a clean one instead", async () => {
+    const toned = (id: string) => ({ ...record(id), lens_briefs: { reader: "Coverage was uniformly positive and neutral in tone. The council met." } });
+    fetchFeed.mockResolvedValue([row("lead")]);
+    fetchEvent.mockImplementation(async (id: string) => toned(id));
+    const { container } = render(await Landing());
+    expect(within(container).queryByRole("tabpanel")).toBeNull();
+    expect(within(container).queryByText(/neutral in tone/)).toBeNull();
+    container.remove();
+
+    fetchFeed.mockResolvedValue([row("lead"), row("two")]);
+    fetchEvent.mockImplementation(async (id: string) => (id === "lead" ? toned(id) : record(id)));
+    render(await Landing());
+    expect(screen.getByText("The council voted to widen the road.")).toBeInTheDocument();
+    expect(screen.queryByText(/neutral in tone/)).toBeNull();
+  });
+
+  it("nor on a record whose watch points rate tone: the demo prints those too", async () => {
+    fetchFeed.mockResolvedValue([row("lead")]);
+    fetchEvent.mockImplementation(async (id: string) => ({ ...record(id), lens_points: { reader: ["Whether the tone of coverage shifts"] } }));
+    const { container } = render(await Landing());
+    expect(within(container).queryByRole("tabpanel")).toBeNull();
+    expect(within(container).queryByText(/tone of coverage/)).toBeNull();
+  });
 });
+
+// The brief alone, no watch points: does the tone filter keep it?
+const briefOf = (reader: string) => usableBrief({ ...record("t"), lens_briefs: { reader }, lens_points: {} } as EventDetail);
+
+describe("usableBrief tone filter", () => {
+  it("drops a brief about the tone of coverage, and keeps plain reporting", () => {
+    expect(briefOf("Coverage was uniformly positive and neutral in tone.")).toBeNull();
+    expect(briefOf("Reports were largely negative about the plan.")).toBeNull();
+    expect(briefOf("The council voted to widen the road.")).toBe("The council voted to widen the road.");
+  });
+
+  // A naive word filter: a proper noun that is also a tone word is a false
+  // positive. It costs a demo candidate, never a wrong sentence on the page.
+  it("also drops a brief that merely names the Positive Party", () => {
+    expect(briefOf("The Positive Party won the seat.")).toBeNull();
+  });
+});
+

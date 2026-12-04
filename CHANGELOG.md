@@ -3,6 +3,41 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.139.0] - 2026-12-04
+
+### Fixed — twelve things a first-time reader met in the first minute (found on production 2026-11-24)
+- **Search finds words in any order.** "earthquake Nepal" found nothing while the day's lead was "Magnitude
+  5.3 earthquake strikes Nepal's Koshi province": the query was matched as one phrase. Every word must now be
+  in the headline, the summary or a name in the story's cast (up to six words; a repeated word and a single
+  letter are ignored, a digit is kept). Order: the phrase in the headline, the phrase in the summary or cast,
+  every word in the headline, then the newest. A one-word search orders exactly as before. A search of
+  spaces returns nothing instead of the 30 newest records.
+- **A record opens on its headline on a phone.** The photographs were lifted above the headline, which
+  started at 487 px on a 390 px screen; it starts at 161 px. Headline, summary and counts come first, then
+  the photographs.
+- **A tablet reads a 640 px column.** The reading width applied only from 1024 px, so a 768 px screen read
+  720 px lines; the column is 640 px and centred below 1024.
+- **The "Has a professional read" switch no longer covers the subject chips.** Below 1280 px it has its own
+  row. A row of chips that scrolls sideways fades at its right edge.
+- **Indian-language and Urdu text.** Quotes in Indian scripts and Urdu are upright (those typefaces have no
+  italic and the browser was slanting them). Headlines in Indian scripts get a line height of 1.35; Urdu gets
+  1.8 on headlines and 2 on running text. Urdu runs right to left (`dir="auto"` beside `lang`). A headline's
+  language comes from the API when it says, else from its script, judged by the majority of its letters.
+- **Tapping Today goes to the top.** A list's scroll position is restored only when the reader comes back
+  through history; a link, a typed address or a reload starts at the top.
+- **The grey bar is gone from story rows.** It was the same length and colour on every row and counted
+  nothing. The printed counts stay.
+- **The landing and "How Prism works" no longer show a brief that describes the tone of coverage.** Both
+  pages print a live record's Reader brief, and one said outlets were "uniformly positive and neutral in
+  tone" beside the promise that Prism rates no report's tone. Each page now passes over such a brief. The
+  brief itself is still written and still shown on its record's page: stopping it at the source is a
+  separate task.
+- **The header search field shows the focus ring.**
+- **A line at the top while the next page loads**, when it takes longer than 150 ms; and rows dim while
+  pressed.
+- **"How to read this"**, one line on Today and on a record, opens to say what the round marks, the bar and
+  the language codes are. It existed only in the right-hand column of the subject pages on a desktop.
+
 ## [0.0.138.2] - 2026-12-04
 
 ### Added — three design directions, defined before anything is drawn (documents only; no reader-facing change)

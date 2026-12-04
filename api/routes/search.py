@@ -17,6 +17,8 @@ router = APIRouter()
 
 # Two matches in one story make a group; a lone match stays a row of its own.
 SEARCH_GROUP_MIN = 2
+# Words beyond this are ignored: each one adds a clause and a cast subquery.
+SEARCH_MAX_WORDS = 6
 
 
 @router.get("/api/v1/search", response_model=SearchResponse)
@@ -42,7 +44,33 @@ async def search(
     # names in the news now — the cast of the trending stories — and a name like
     # "Nanavati Hospital" sits in a record's cast without being in its headline
     # or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
+    #
+    # Every word must be found in the title, summary or a cast name, not the whole
+    # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
+    # Only the parameter names are generated; the reader's words stay bound.
     pattern = f"%{q.strip()}%"
+    # A single letter filters nothing as a substring; a digit is kept ("Class 9").
+    distinct = list(dict.fromkeys(q.split()))
+    kept = ([w for w in distinct if len(w) > 1 or w.isdigit()] or distinct)[:SEARCH_MAX_WORDS]
+    if not kept:  # spaces only: nothing was asked
+        return SearchResponse(items=[], lens=active_lens.slug, stories=[])
+    words = {f"w{i}": f"%{w}%" for i, w in enumerate(kept)}
+    def in_cast(k: str) -> str:
+        return f"""e.id IN (
+                       SELECT ee.event_id FROM event_entities ee
+                       JOIN entities ent ON ent.id = ee.entity_id
+                       WHERE ent.name ILIKE :{k}
+                   )"""
+
+    every_word = " AND ".join(f"(e.title ILIKE :{k} OR e.summary ILIKE :{k} OR {in_cast(k)})" for k in words)
+    every_word_in_title = " AND ".join(f"e.title ILIKE :{k}" for k in words)
+    # One rank, so a later tier never re-sorts an earlier one (as separate ORDER BY keys, a
+    # summary match lifted an old title match over a fresh one). With one word the phrase IS
+    # the word: title match or not, as before, and no second cast lookup.
+    rank = "CASE WHEN e.title ILIKE :q THEN 0 ELSE 1 END" if len(words) == 1 else f"""CASE
+                    WHEN e.title ILIKE :q THEN 0
+                    WHEN e.summary ILIKE :q OR {in_cast("q")} THEN 1
+                    WHEN {every_word_in_title} THEN 2 ELSE 3 END"""
     rows = (
         await db.execute(
             text(
@@ -53,23 +81,19 @@ async def search(
                        COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at
                 FROM events e
                 {report_photo_join("e")}
-                WHERE (e.title ILIKE :q OR e.summary ILIKE :q
-                   OR e.id IN (
-                       SELECT ee.event_id FROM event_entities ee
-                       JOIN entities ent ON ent.id = ee.entity_id
-                       WHERE ent.name ILIKE :q
-                   ))
+                WHERE {every_word}
                   AND e.merged_into IS NULL
                   AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
                 -- The record the query NAMES leads: a title match outranks a
                 -- fresher record that only mentions it in its summary or cast
                 -- ("Sun Pharma" sank below the day's market wraps, audit
-                -- 2026-09-27 P0 #7). Recency orders within each tier.
-                ORDER BY (e.title ILIKE :q) DESC, e.last_updated_at DESC
+                -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
+                -- scattered words; recency orders within each tier.
+                ORDER BY {rank}, e.last_updated_at DESC
                 LIMIT :limit
                 """
             ),
-            {"q": pattern, "limit": limit, "placeholders": list(await placeholders(db))},
+            {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db))},
         )
     ).mappings().all()
     reg = await outlets.registry(db)

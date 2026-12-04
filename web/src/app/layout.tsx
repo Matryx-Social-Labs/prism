@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { NavMemory } from "@/components/NavMemory";
+import { RouteProgress } from "@/components/RouteProgress";
 import { UsageBeacon } from "@/components/UsageBeacon";
 import { Anek_Bangla, Anek_Devanagari, Anek_Gujarati, Anek_Gurmukhi, Anek_Kannada, Anek_Latin, Anek_Malayalam, Anek_Odia, Anek_Tamil, Anek_Telugu, Geist_Mono, Newsreader, Noto_Naskh_Arabic, Noto_Nastaliq_Urdu, Noto_Serif_Bengali, Noto_Serif_Devanagari, Noto_Serif_Gujarati, Noto_Serif_Gurmukhi, Noto_Serif_Kannada, Noto_Serif_Malayalam, Noto_Serif_Oriya, Noto_Serif_Tamil, Noto_Serif_Telugu } from "next/font/google";
 import { BottomTabBar } from "@/components/BottomTabBar";
@@ -110,6 +111,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Aggregate counts only, cookieless (lib/analytics.ts); absent until the domain is configured. */}
         <UsageBeacon />
         <NavMemory />
+        <RouteProgress />
         <SiteHeader />
         <main id="main-content" tabIndex={-1} className="w-full flex-1 outline-none">{children}</main>
         <BottomTabBar />

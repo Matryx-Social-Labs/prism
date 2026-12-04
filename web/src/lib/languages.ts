@@ -20,20 +20,46 @@ export const langNative = (code: string): string => LANG_NATIVE[code] ?? code.to
 export const langName = (code: string): string => LANG_NAME[code] ?? code.toUpperCase();
 
 // Fallback when the API doesn't tag a headline's language: infer it from the
-// script. Covers the launch Indian languages (each has a distinct Unicode block);
-// returns null for Latin script (treated as English/unknown, no tag). Devanagari
-// maps to Hindi — it's also Marathi's script, but Hindi is the common label.
+// script. Covers the launch Indian languages (each has a distinct Unicode block).
+// The script with the most letters wins, and only if it outnumbers Latin, so one
+// Urdu word in an English headline or an English name in a Kannada one does not
+// relabel the line; Latin-led text returns null (English/unknown, no tag).
+// Devanagari maps to Hindi — it's also Marathi's script, but Hindi is the common
+// label — and leaves out the danda (U+0964–U+0965), which Bengali, Odia, Punjabi
+// and Assamese text also ends its sentences with.
 const SCRIPT_RANGES: [RegExp, string][] = [
-  [/[ऀ-ॿ]/, "hi"], // Devanagari
-  [/[ಀ-೿]/, "kn"], // Kannada
-  [/[஀-௿]/, "ta"], // Tamil
-  [/[ఀ-౿]/, "te"], // Telugu
-  [/[ঀ-৿]/, "bn"], // Bengali
+  [/[ऀ-ॣ०-ॿ]/g, "hi"], // Devanagari without the danda
+  [/[ಀ-೿]/g, "kn"], // Kannada
+  [/[஀-௿]/g, "ta"], // Tamil
+  [/[ఀ-౿]/g, "te"], // Telugu
+  [/[ঀ-৿]/g, "bn"], // Bengali
+  [/[઀-૿]/g, "gu"], // Gujarati
+  [/[਀-੿]/g, "pa"], // Gurmukhi
+  [/[ഀ-ൿ]/g, "ml"], // Malayalam
+  [/[଀-୿]/g, "or"], // Odia
+  [/[؀-ۿ]/g, "ur"], // Arabic script: Urdu is the language Prism ingests in it
 ];
 
 export function detectScript(text: string): string | null {
-  for (const [re, lang] of SCRIPT_RANGES) if (re.test(text)) return lang;
-  return null;
+  let best: string | null = null;
+  let most = text.match(/[A-Za-z]/g)?.length ?? 0;
+  for (const [re, lang] of SCRIPT_RANGES) {
+    const n = text.match(re)?.length ?? 0;
+    if (n > most) [best, most] = [lang, n];
+  }
+  return best;
+}
+
+/** The language a headline is in: the API's tag unless it says English, then the script, then the tag. */
+export function headlineLang(title: string, tagged?: string | null): string | undefined {
+  return (tagged !== "en" && tagged) || detectScript(title) || tagged || undefined;
+}
+
+/** `lang`, plus `dir="auto"` for a right-to-left language: the text, not the tag, sets the side, so an
+ *  English headline tagged with an Urdu outlet's language stays left to right. */
+export function textAttrs(lang: string | null | undefined): { lang?: string; dir?: "auto" } {
+  if (!lang) return {};
+  return lang === "ur" || lang === "ar" ? { lang, dir: "auto" } : { lang };
 }
 
 /** "Kannada, English and 9 more languages": a list a sentence can hold, in the order given. */

@@ -248,6 +248,149 @@ async def test_search_ranks_a_title_match_above_newer_summary_mentions():
             await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": [str(named), str(mention)]})
 
 
+# --- words in any order ------------------------------------------------------------
+# REGRESSION: "earthquake Nepal" found nothing on production while the day's lead
+# was "Magnitude 5.3 earthquake strikes Nepal's Koshi province" — the query was
+# matched as one phrase. Every word must be found; order and adjacency do not matter.
+
+
+async def test_search_finds_words_in_another_order_and_apart():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    eid = await _seed(f"Magnitude 5.3 Quake{tag} strikes Nepal{tag}'s Koshi province", "Tremors felt", "civic")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = {i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Nepal{tag} Quake{tag}"})).json()["items"]}
+        assert str(eid) in got
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(eid)})
+
+
+async def test_search_needs_every_word_but_each_may_sit_in_a_different_field():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    eid = await _seed(f"Alpha{tag} wins the vote", f"Observers credit Beta{tag}", "politics")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            both = {i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Alpha{tag} Beta{tag}"})).json()["items"]}
+            one_absent = (await ac.get("/api/v1/search", params={"q": f"Alpha{tag} Gamma{tag}"})).json()["items"]
+        assert str(eid) in both
+        assert one_absent == []
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(eid)})
+
+
+async def test_search_ranks_phrase_in_title_then_all_words_in_title_then_recency():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    phrase = await _seed(f"Orvin{tag} Delta{tag} talks resume", "x", "politics")
+    apart = await _seed(f"Delta{tag} rejects Orvin{tag} offer", "x", "politics")
+    split = await _seed(f"Orvin{tag} rally draws crowds", f"Delta{tag} absent", "politics")
+    ids = [str(phrase), str(apart), str(split)]
+    try:
+        async with session_scope() as s:
+            await s.execute(
+                text("UPDATE events SET last_updated_at = now() - CASE id WHEN :p THEN interval '2 days' "
+                     "WHEN :a THEN interval '1 day' ELSE interval '0' END WHERE id = ANY(:ids)"),
+                {"p": str(phrase), "a": str(apart), "ids": ids},
+            )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = [i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Orvin{tag} Delta{tag}"})).json()["items"]]
+        assert got == ids
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
+async def test_search_ranks_phrase_in_summary_or_cast_above_scattered_words_in_title():
+    # Before words were searched apart, only phrase matches came back at all; a
+    # phrase in the summary must not tie with, and be cut behind, scattered words.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    in_title = await _seed(f"Kestro{tag} Lumen{tag} pact signed", "x", "politics")
+    in_summary = await _seed("Ministers meet", f"Talks on the Kestro{tag} Lumen{tag} pact", "politics")
+    apart = await _seed(f"Lumen{tag} snubs Kestro{tag}", "x", "politics")
+    ids = [str(in_title), str(in_summary), str(apart)]
+    try:
+        async with session_scope() as s:
+            await s.execute(
+                text("UPDATE events SET last_updated_at = now() - CASE id WHEN :t THEN interval '2 days' "
+                     "WHEN :s THEN interval '1 day' ELSE interval '0' END WHERE id = ANY(:ids)"),
+                {"t": str(in_title), "s": str(in_summary), "ids": ids},
+            )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = [i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Kestro{tag} Lumen{tag}"})).json()["items"]]
+        assert got == ids
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
+async def test_search_keeps_a_one_digit_word():
+    # "Class 9 exam" lost its "9" with the one-letter words and found Class 7 too.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    word = "Zq" + uuid.uuid4().hex[:8].translate(str.maketrans("0123456789", "ghijklmnop"))  # no digits
+    nine = await _seed(f"Class 9 exam {word}", "x", "civic")
+    seven = await _seed(f"Class 7 exam {word}", "x", "civic")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = {i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Class 9 {word}"})).json()["items"]}
+        assert got == {str(nine)}
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": [str(nine), str(seven)]})
+
+
+async def test_search_ignores_repeats_one_letter_words_and_words_past_the_cap():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    eid = await _seed(f"Brelvik{tag} council opens the Tarn{tag} bridge", "x", "politics")
+    q = lambda text_: {"q": text_}  # noqa: E731
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            ids = lambda r: {i["id"] for i in r.json()["items"]}  # noqa: E731
+            # "z" is in no word of the record: alone it would exclude it; beside a longer word it is dropped.
+            assert str(eid) in ids(await ac.get("/api/v1/search", params=q(f"z Tarn{tag}")))
+            # Six distinct words are searched; the seventh, which matches nothing, is not.
+            assert str(eid) in ids(await ac.get(
+                "/api/v1/search", params=q(f"Brelvik{tag} Brelvik{tag} council opens the Tarn{tag} bridge zzqx")))
+            # Spaces only ask for nothing: not the 30 newest records.
+            assert (await ac.get("/api/v1/search", params=q("   "))).json()["items"] == []
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": eid})
+
+
+async def test_search_one_word_orders_title_matches_by_recency_alone():
+    # REGRESSION (T-008 final review): the summary tier was its own ORDER BY key, so among
+    # title matches an OLD record that also had the word in its summary came above a FRESH one.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    old = await _seed(f"Quake{tag} hits the valley", f"Quake{tag} damage is counted", "politics")
+    fresh = await _seed(f"Quake{tag} relief arrives", "Tremors continue", "politics")
+    ids = [str(fresh), str(old)]
+    try:
+        async with session_scope() as s:
+            await s.execute(
+                text("UPDATE events SET last_updated_at = now() - interval '2 days' WHERE id = :o"), {"o": str(old)}
+            )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = [i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Quake{tag}"})).json()["items"]]
+        assert got == ids
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
 async def test_search_never_returns_a_record_with_no_sources():
     # tools/repair --fulltext hides a record built from a bio or navigation page
     # by emptying its sources, which every list filters on — search did not, so

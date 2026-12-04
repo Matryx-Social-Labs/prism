@@ -10,6 +10,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Ago } from "@/components/Ago";
 import type { FeedItem, TrendingStory } from "@/lib/api";
 import { REPORT_IMAGES } from "@/lib/images";
+import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
 import type { TodayLayout, TodaySection } from "@/lib/today";
 
@@ -22,10 +23,10 @@ function RankedRow({ item, n }: { item: FeedItem; n: number }) {
   const credit = item.image_outlet ?? null;
   return (
     <li className="border-b" style={{ borderColor: "var(--line)" }}>
-      <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} className="group grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 py-3.5" style={{ color: "var(--ink)" }}>
+      <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} className="group grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 py-3.5 active:opacity-65" style={{ color: "var(--ink)" }}>
         <span className="p-count pt-1">{n}</span>
         <span className="grid min-w-0 gap-1.5">
-          <span className="underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{item.title}</span>
+          <span {...textAttrs(headlineLang(item.title, item.headline_lang))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{item.title}</span>
           <span className="flex min-w-0 flex-wrap items-center gap-2">
             <CoverageBar outlets={outlets} fallbackCount={item.source_count} width={56} />
             <span className="p-count">{coverageText(outlets, item.source_count)}</span>
@@ -54,14 +55,14 @@ function StoryTile({ s }: { s: TrendingStory }) {
       <Link
         href={`/trending/${s.slug}`}
         rel={followRel(verified)}
-        className="group grid h-full content-start gap-2.5 border p-3.5"
+        className="group grid h-full content-start gap-2.5 border p-3.5 active:opacity-65"
         style={{ borderColor: "var(--line)", borderRadius: "var(--r-record)", background: "var(--surface)", color: "var(--ink)" }}
       >
         <span className="justify-self-start">
           <StatusPill status={verified ? "verified" : "provisional"} label={verified ? undefined : "Provisional grouping"} />
         </span>
         {/* The story's own name, the one /trending prints: never its lead record's headline. */}
-        <span className="underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{s.label}</span>
+        <span {...textAttrs(headlineLang(s.label))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{s.label}</span>
         <span className="p-count mt-auto">
           {plural(s.developments, verified ? "development" : "record")} · {plural(s.source_count, "outlet")}
           {s.last_updated_at && <> · <Ago iso={s.last_updated_at} /></>}

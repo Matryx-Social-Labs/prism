@@ -57,3 +57,58 @@ describe("horizontal rails scroll one way", () => {
     expect(loose).toEqual([]);
   });
 });
+
+// The Noto Serif Indic and Urdu faces have no italic and need taller lines than Latin;
+// the record's quote and heading tokens are set as inline `font:` shorthands, so the
+// overrides live in :lang() rules that must win over them.
+describe("Indic and Urdu typography", () => {
+  const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
+  const rule = (selector: RegExp) => css.match(new RegExp(`${selector.source}[^{]*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+
+  it("sets Indic and Urdu text upright, over the inline quote shorthand", () => {
+    const body = rule(/^:is\(:lang\(hi\)[^{]*:lang\(ur\)/m);
+    expect(body).toMatch(/font-style:\s*normal\s*!important/);
+  });
+
+  it("gives Indic headings a line-height floor", () => {
+    // .p-headline: a headline that is not h1–h3 or a row title (a span or link set in a title token).
+    const body = rule(/^:is\(:lang\(hi\)[^{]*\)\s*:is\(h1, h2, h3, \.p-row__title, \.p-headline\)/m);
+    expect(body).toMatch(/line-height:\s*1\.35\s*!important/);
+  });
+
+  // Direction is dir="auto" beside lang (textAttrs), never CSS: see the comment on the block.
+  it("sets Urdu and Arabic on taller lines and leaves their direction to dir=auto", () => {
+    const body = rule(/^:is\(:lang\(ur\), :lang\(ar\)\)(?=\s*\{)/m);
+    expect(body).not.toMatch(/unicode-bidi:/);
+    expect(body).not.toMatch(/direction:/);
+    expect(body).toMatch(/line-height:\s*2/);
+    expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title, \.p-headline\)\s*\{[^}]*line-height:\s*1\.8/m);
+  });
+});
+
+// A chip focused by keyboard scrolls flush to the edge, under the fade; the padding keeps it clear.
+describe("scroll cue", () => {
+  it("keeps a focused chip out of the faded gutter", () => {
+    const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
+    expect(css.match(/^\.p-scroll-cue\s*\{([^}]*)\}/m)?.[1]).toMatch(/scroll-padding-inline:\s*var\(--gutter\)/);
+  });
+});
+
+// A tapped row answered with nothing until the next page arrived (1.5–5 s).
+describe("pressed rows", () => {
+  const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
+  // Only a link row is pressed: .p-row also frames cards that go nowhere (the pulse page).
+  it("dims a link row while pressed, as the tab bar does", () => {
+    expect(css).toMatch(/^a\.p-row:active\s*\{\s*opacity:\s*\.65;\s*\}/m);
+  });
+  // A stale row (.62) must dim further when pressed, not brighten to .65 — after the stale rule.
+  it("dims a pressed stale row below its resting opacity", () => {
+    const stale = css.search(/^\.p-row--stale\s*\{/m);
+    const pressed = css.search(/^a\.p-row--stale:active\s*\{\s*opacity:\s*\.45;\s*\}/m);
+    expect(stale).toBeGreaterThan(-1);
+    expect(pressed).toBeGreaterThan(stale);
+  });
+  it("holds the route progress line still under reduced motion", () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.p-route-progress::before\s*\{[^}]*animation:\s*none/);
+  });
+});

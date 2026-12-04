@@ -170,3 +170,28 @@ describe("reported speech on the card", () => {
     expect(screen.getByText("1 quote · 1 reported · 2 outlets")).toBeInTheDocument();
   });
 });
+
+// The Indic faces have no italic, so an untagged Indic quote must still carry a
+// `lang` for the :lang() rule in globals.css to set it upright.
+describe("an untagged Indian-language quote", () => {
+  it("takes its lang from the script", () => {
+    const sp: SpeakerClaims = { speaker: "Siddaramaiah", claims: [claim("ಅವರು ಹೇಳಿದ್ದು", null, "Prajavani")], languages: [] };
+    render(<Said claims={[sp]} sourceIndex={index(sp)} />);
+    expect(screen.getByText(/ಅವರು ಹೇಳಿದ್ದು/).closest("[lang]")).toHaveAttribute("lang", "kn");
+  });
+});
+
+// Urdu runs right to left; the blockquote takes its direction from its own text.
+describe("the quote's direction", () => {
+  it("gives an Urdu quote dir=auto and a Kannada one none", () => {
+    const sp: SpeakerClaims = {
+      speaker: "Speaker",
+      claims: [claim("شہر کی لائبریری پیر کو دوبارہ کھلے گی", "ur", "Inquilab"), claim("ಅವರು ಹೇಳಿದ್ದು", "kn", "Prajavani")],
+      languages: ["ur", "kn"],
+    };
+    const { container } = render(<Said claims={[sp]} sourceIndex={index(sp)} />);
+    const quotes = [...container.querySelectorAll("blockquote")];
+    expect(quotes.find((q) => q.getAttribute("lang") === "ur")).toHaveAttribute("dir", "auto");
+    expect(quotes.find((q) => q.getAttribute("lang") === "kn")).not.toHaveAttribute("dir");
+  });
+});

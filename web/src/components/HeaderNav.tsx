@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SearchIcon } from "@/components/icons";
+import { topIfHere } from "@/lib/nav";
 import { usePlan, useSession } from "@/lib/session";
 
 // Destinations, in the reader's words. /trending stays the URL; "Stories" is
@@ -61,6 +62,7 @@ export function HeaderNav() {
                 className="rounded-[var(--r-md)] px-3 py-2.5 text-[14.5px] font-semibold leading-none no-underline transition-colors"
                 style={{ color: on ? "var(--ink)" : "var(--ink-2)", boxShadow: on ? "inset 0 -2px 0 var(--accent)" : "none" }}
                 aria-current={on ? "page" : undefined}
+                onClick={(e) => topIfHere(e, pathname, n.href)}
               >
                 {n.label}
               </Link>
@@ -76,7 +78,7 @@ export function HeaderNav() {
       {!landing && (
         <form
           role="search"
-          className="hidden h-10 w-[300px] min-w-0 items-center gap-2.5 rounded-[var(--r-md)] border pl-3 pr-2.5 lg:flex"
+          className="hidden h-10 w-[300px] min-w-0 items-center gap-2.5 rounded-[var(--r-md)] border pl-3 pr-2.5 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] lg:flex"
           style={{ borderColor: "var(--line-strong)", background: "var(--surface)", color: "var(--ink-3)" }}
           onSubmit={(e) => {
             e.preventDefault();
@@ -91,6 +93,7 @@ export function HeaderNav() {
             type="search"
             placeholder="Search stories, people, places"
             aria-label="Search"
+            // The ring is on the form's box (focus-within), which is the field's visible shape.
             className="w-full min-w-0 bg-transparent text-[14.5px] outline-none placeholder:text-[var(--ink-3)]"
             style={{ color: "var(--ink)" }}
           />

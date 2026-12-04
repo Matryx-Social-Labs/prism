@@ -488,6 +488,34 @@
 }
 /* ── tokens:end ── */
 
+/* Indic and Urdu text, by its `lang`. The Noto Serif Indic and Urdu faces have no
+   italic (the browser would slant them synthetically) and their matras and Nastaliq
+   need taller lines than the Latin tokens give. The quote and heading tokens are
+   applied as INLINE `font:` shorthands (Said, StoryView), which set font-style and
+   line-height with inline specificity; only !important beats an inline style.
+   .p-headline marks a headline that is not h1–h3 or a row title (a span or link
+   set in a title token, e.g. TodayDesk, StoryTimeline). */
+:is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as), :lang(ur), :lang(ar)) {
+  font-style: normal !important;
+}
+:is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as)):is(h1, h2, h3, .p-row__title, .p-headline) {
+  line-height: 1.35 !important;
+}
+/* Urdu and Arabic: taller lines for Nastaliq. Their direction is NOT set here: it comes
+   from `dir="auto"`, which `textAttrs` (lib/languages.ts) sets beside `lang`, so the
+   element's own text (descendants included) picks the side and its children inherit it.
+   CSS cannot do that. `direction: rtl` on :lang() flipped an English headline that was
+   only tagged with its Urdu outlet's language (SourceList), arrow and all.
+   `unicode-bidi: plaintext` on :lang() also matched every descendant, so the inline
+   spans in an Urdu summary became isolates, the block found no strong character of its
+   own and fell back to left to right. */
+:is(:lang(ur), :lang(ar)) {
+  line-height: 2 !important;
+}
+:is(:lang(ur), :lang(ar)):is(h1, h2, h3, .p-row__title, .p-headline) {
+  line-height: 1.8 !important;
+}
+
 /* ── Base: the browser surfaces we did not draw still carry the design ── */
 html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
 body {
@@ -518,6 +546,10 @@ button:disabled { cursor: not-allowed; }
    and keep the rail's overscroll to itself. */
 .p-hide-scroll, .hide-scroll { scrollbar-width: none; -ms-overflow-style: none; overflow-y: hidden; overscroll-behavior-x: contain; }
 .p-hide-scroll::-webkit-scrollbar, .hide-scroll::-webkit-scrollbar { display: none; }
+/* A chip row that scrolls sideways fades at its trailing edge, so a row cut mid-word reads as
+   "more this way". The fade is exactly as wide as the row's own end padding (the gutter), so the
+   last chip is clear of it once the row is scrolled to its end. */
+.p-scroll-cue { scroll-padding-inline: var(--gutter); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); }
 /* A link in the reading voice: the accent, underlined on hover only. */
 .p-link { color: var(--link); text-decoration: none; font-weight: 600; }
 .p-link:hover { color: var(--link-hover); text-decoration: underline; }
@@ -597,7 +629,6 @@ button:disabled { cursor: not-allowed; }
 .p-covbar { display: inline-flex; gap: 2px; height: 6px; flex: none; vertical-align: middle; }
 .p-covbar > i { display: block; height: 100%; border-radius: 0; transform-origin: left center; }
 .p-covbar--lg { height: 10px; gap: 3px; }
-.p-covbar--mono > i { background: var(--ink-2) !important; }
 .p-cov-national { background: var(--cov-national); } .p-cov-intl { background: var(--cov-intl); } .p-cov-regional { background: var(--cov-regional); } .p-cov-wire { background: var(--cov-wire) repeating-linear-gradient(135deg, transparent 0 2px, rgba(255,255,255,.45) 2px 3px); }
 .p-covbar--draw > i { animation: p-cov-draw var(--t-std) var(--ease) both; }
 .p-covbar--draw > i:nth-child(2) { animation-delay: 40ms; } .p-covbar--draw > i:nth-child(3) { animation-delay: 80ms; } .p-covbar--draw > i:nth-child(4) { animation-delay: 120ms; }
@@ -613,9 +644,14 @@ button:disabled { cursor: not-allowed; }
 .p-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; }
 .p-row { display: flex; flex-direction: column; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); color: inherit; text-decoration: none; transition: border-color var(--t-micro) var(--ease), box-shadow var(--t-micro) var(--ease); }
 .p-row:hover { border-color: var(--line-strong); color: inherit; }
+/* Pressed: the tab bar's feedback (opacity .65), on link rows only (.p-row also frames
+   cards that go nowhere). Other pressed links use Tailwind's active:opacity-65. */
+a.p-row:active { opacity: .65; }
 .p-row:hover .p-row__title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .p-row--single { border-style: dashed; border-color: var(--line-strong); }
 .p-row--stale { opacity: .62; }
+/* A stale row pressed dims further; the .65 above would brighten it. */
+a.p-row--stale:active { opacity: .45; }
 .p-row--lead { border-color: var(--line-strong); border-top: var(--rule-section) solid var(--ink); }
 .p-row__title { font: var(--t-title); letter-spacing: -0.005em; color: var(--ink); text-wrap: balance; }
 .p-row--lead .p-row__title { font: var(--t-display-m); letter-spacing: var(--track-display); }
@@ -1187,3 +1223,9 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px; 
 @keyframes rm-draw { to { stroke-dashoffset: 0; } }
 @keyframes rm-fade { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rm-halo { display: none; } .rm-main, .rm-bline { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; animation: none !important; } .rm-branch { opacity: 1 !important; animation: none !important; } }
+
+/* ── Route progress: a 2px line at the top while the next page is on its way (RouteProgress.tsx) ── */
+.p-route-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 60; pointer-events: none; overflow: hidden; }
+.p-route-progress::before { content: ""; position: absolute; inset: 0; width: 40%; background: var(--accent); animation: p-route-slide 1.1s ease-in-out infinite; }
+@keyframes p-route-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .p-route-progress::before { animation: none; width: 100%; } }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { BottomTabBar } from "@/components/BottomTabBar";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -142,5 +142,32 @@ describe("SiteHeader — the double-header fix", () => {
       expect(container.querySelector("header")?.className).not.toContain("hidden");
       unmount();
     }
+  });
+});
+
+describe("BottomTabBar — Today on Today", () => {
+  it("tapping the current tab jumps to the top", () => {
+    at("/feed");
+    render(<BottomTabBar />);
+    window.scrollTo(0, 900);
+    fireEvent.click(screen.getByRole("link", { name: /today/i }));
+    expect(window.scrollY).toBe(0);
+  });
+
+  // A modifier-click opens the page in a new tab; this one must stay where it is.
+  it("a meta-click on the current page's link does not scroll", () => {
+    at("/feed");
+    render(<BottomTabBar />);
+    const spy = vi.spyOn(window, "scrollTo");
+    fireEvent.click(screen.getByRole("link", { name: /today/i }), { metaKey: true });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("tapping another tab leaves the scroll to the navigation", () => {
+    at("/feed");
+    render(<BottomTabBar />);
+    window.scrollTo(0, 900);
+    fireEvent.click(screen.getByRole("link", { name: /stories/i }));
+    expect(window.scrollY).toBe(900);
   });
 });

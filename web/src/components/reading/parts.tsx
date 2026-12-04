@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Ago } from "@/components/Ago";
-import { CoverageBar } from "@/components/Coverage";
 import { ChevronDown } from "@/components/icons";
 import { StatusPill } from "@/components/StatusPill";
 import type { TrendingStory } from "@/lib/api";
 import { arcHref, spanDays } from "@/lib/arc";
+import { headlineLang, textAttrs } from "@/lib/languages";
 import { sectorGroup, subjectHref, type TrailStep } from "@/lib/sectors";
 import { followRel } from "@/lib/seo";
 
@@ -93,7 +93,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
           const verified = s.boundary_status === "verified";
           return (
             <li key={s.slug}>
-              <Link href={arcHref(s)} rel={followRel(verified)} className="group grid gap-2 border-b py-4" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+              <Link href={arcHref(s)} rel={followRel(verified)} className="group grid gap-2 border-b py-4 active:opacity-65" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   {s.boundary_status && (verified ? <StatusPill status="verified" label="Verified" /> : <StatusPill status="provisional" />)}
                   <span className="p-meta">
@@ -106,9 +106,8 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
                       .flatMap((part, i) => (i ? [<span key={`sep${i}`} className="p-meta__sep" />, part] : [part]))}
                   </span>
                 </span>
-                <span className="text-balance underline-offset-4 group-hover:underline" style={{ font: "var(--t-title)" }}>{s.hero_title ?? s.label}</span>
+                <span {...textAttrs(headlineLang(s.hero_title ?? s.label))} className="p-headline text-balance underline-offset-4 group-hover:underline" style={{ font: "var(--t-title)" }}>{s.hero_title ?? s.label}</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <CoverageBar outlets={[]} fallbackCount={s.source_count} width={120} className="p-covbar--mono" />
                   <span className="p-count whitespace-normal">{plural(s.developments, verified ? "development" : "record")} · {plural(s.source_count, "outlet")}</span>
                 </span>
               </Link>
@@ -129,7 +128,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
 export function SubtopicNav({ all, nodes }: { all: string; nodes: { path: string; label: string }[] }) {
   if (nodes.length === 0) return null;
   return (
-    <nav aria-label="Sub-topics" className="p-hide-scroll -mx-[var(--gutter)] -my-1 flex gap-1.5 overflow-x-auto px-[var(--gutter)] py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+    <nav aria-label="Sub-topics" className="p-hide-scroll p-scroll-cue -mx-[var(--gutter)] -my-1 flex gap-1.5 overflow-x-auto px-[var(--gutter)] py-1 lg:mx-0 lg:flex-wrap lg:px-0 lg:[mask-image:none] lg:[-webkit-mask-image:none]">
       <Link href={all} className="p-chip" aria-current="page">All</Link>
       {nodes.map((c) => (
         <Link key={c.path} href={subjectHref(c.path)} className="p-chip">{c.label}</Link>
