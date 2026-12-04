@@ -85,6 +85,12 @@ export function ratesTone(text: string): boolean {
   return /\b(tone|tones|tonal|sentiment|positive|negative|neutral)\b/i.test(text);
 }
 
+/** The record's Reader brief, unless the brief or its watch points rate tone (see ratesTone). */
+export function usableBrief(e: EventDetail): string | null {
+  const brief = e.lens_briefs?.reader ?? null;
+  return brief && !ratesTone([brief, ...(e.lens_points?.reader ?? [])].join(" ")) ? brief : null;
+}
+
 type Example = { row: FeedItem; event: EventDetail; outlets: OutletRef[] };
 
 /** The story that shows the most: many outlets, a verified quote, a brief. Falls back gracefully. */
@@ -93,7 +99,7 @@ async function pickExample(): Promise<Example | null> {
     const rows = (await fetchFeed({ limit: 60, scope: "all" })).filter((r) => r.sector !== "cybersecurity");
     const ranked = [...rows].sort((a, b) => (b.source_count ?? 0) - (a.source_count ?? 0)).slice(0, 8);
     const events = (await Promise.all(ranked.map((r) => fetchEvent(r.id).catch(() => null)))).filter((e): e is EventDetail => e !== null);
-    const score = (e: EventDetail) => (e.sources.length >= 3 ? 4 : 0) + ((e.claims ?? []).some((c) => c.role) ? 3 : (e.claims ?? []).length > 0 ? 2 : 0) + (e.lens_briefs?.reader ? 1 : 0);
+    const score = (e: EventDetail) => (e.sources.length >= 3 ? 4 : 0) + ((e.claims ?? []).some((c) => c.role) ? 3 : (e.claims ?? []).length > 0 ? 2 : 0) + (usableBrief(e) ? 1 : 0);
     const best = [...events].sort((a, b) => score(b) - score(a))[0];
     if (!best) return null;
     const row = ranked.find((r) => r.id === best.id)!;
@@ -157,10 +163,9 @@ export async function HowItWorks() {
   const reports = event ? [...event.sources].sort((a, b) => (a.published_at ?? "").localeCompare(b.published_at ?? "")) : [];
   const quote = showcaseQuote(event?.claims);
   // A brief that rates tone is no brief here: step 08 promises Prism rates none.
-  const toned = ratesTone([event?.lens_briefs?.reader ?? "", ...(event?.lens_points?.reader ?? [])].join(" "));
-  const brief = toned ? null : (event?.lens_briefs?.reader ?? null);
+  const brief = event ? usableBrief(event) : null;
   const points = brief ? sentences(brief) : [];
-  const watch = toned ? [] : (event?.lens_points?.reader ?? []);
+  const watch = brief ? (event?.lens_points?.reader ?? []) : [];
   const langs = languagesOf(outlets);
   const questions = event ? await fetchQuestions(event.id).catch(() => [] as string[]) : [];
 

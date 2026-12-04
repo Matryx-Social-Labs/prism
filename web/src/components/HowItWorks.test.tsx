@@ -64,4 +64,16 @@ describe("HowItWorks — the example's brief", () => {
     expect(screen.getAllByText("The council voted to widen the road.").length).toBeGreaterThan(0);
     expect(screen.getByRole("tablist", { name: "Lens" })).toBeInTheDocument();
   });
+
+  // The tone filter ran only after the example was chosen, so /about printed
+  // "not available" while an equal candidate had a usable brief.
+  it("picks the candidate whose brief does not rate tone, and prints its brief", async () => {
+    const toned = { ...record("Coverage was neutral in tone.", []), id: "toned", title: "Toned record" } as EventDetail;
+    const clean = { ...record("The council voted to widen the road.", []), id: "clean", title: "Clean record" } as EventDetail;
+    fetchFeed.mockReset().mockResolvedValue([{ ...row, id: "toned" }, { ...row, id: "clean" }]);
+    fetchEvent.mockReset().mockImplementation(async (id: string) => (id === "toned" ? toned : clean));
+    render(await HowItWorks());
+    expect(screen.getAllByText("The council voted to widen the road.").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/neutral in tone/)).toBeNull();
+  });
 });

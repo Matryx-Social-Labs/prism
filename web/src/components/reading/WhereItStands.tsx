@@ -45,7 +45,7 @@ function Latest({ d, quiet, storyOutlets }: { d: StoryEdge; quiet: boolean; stor
         <h2 id="latest-title" className="p-eyebrow">{quiet ? "Last development" : "Latest"}</h2>
         {when && <time dateTime={at ?? undefined} className="p-count">{when}</time>}
       </div>
-      <Link href={`/story/${d.id}`} lang={headlineLang(d.title, d.headline_lang)} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
+      <Link href={`/story/${d.id}`} lang={headlineLang(d.title, d.headline_lang)} className="p-headline underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
       {by && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{lang ? `${by} in ${langName(lang)}` : by}</p>}
       {single && storyOutlets > 1 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>One source so far</p>}
       {spread && <p className="p-count">{spread}</p>}

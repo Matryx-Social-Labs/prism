@@ -85,8 +85,13 @@ export function useScrollRestore(key: string, ready: boolean) {
   }, [key]);
 
   const restored = useRef(false);
-  // Taken once per key and held: StrictMode's re-run must not find it consumed.
-  const traversal = useRef<boolean | null>(null);
+  // takeTraversal() is one-shot, so its answer is held per URL: StrictMode's
+  // re-run must not find it consumed, and a key that changes on the SAME URL
+  // (FrontPage's saved scope loading after a first render under `all`) must
+  // still restore the back it arrived by. A new URL — /sector/a -> /sector/b by
+  // link, or the search page's router.replace on a new term — takes a fresh one.
+  const traversal = useRef(false);
+  const traversalUrl = useRef<string | null>(null);
   // Next does not remount a client component when only a dynamic segment
   // changes, so /sector/a -> /sector/b keeps these refs. Without re-arming on
   // the key, sector B never restores its own offset (and, inside the settle
@@ -95,13 +100,16 @@ export function useScrollRestore(key: string, ready: boolean) {
   if (lastKey.current !== key) {
     lastKey.current = key;
     restored.current = false;
-    traversal.current = null;
   }
 
   useEffect(() => {
     if (restored.current || !ready) return;
     restored.current = true;
-    traversal.current ??= takeTraversal();
+    const url = window.location.pathname + window.location.search;
+    if (traversalUrl.current !== url) {
+      traversalUrl.current = url;
+      traversal.current = takeTraversal();
+    }
     if (!traversal.current) return;
     const y = readY(key);
     if (y <= 0) return;

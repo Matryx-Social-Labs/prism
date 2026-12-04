@@ -47,4 +47,11 @@ describe("Brand", () => {
     render(<Brand href="/feed" />);
     expect(screen.getByRole("link")).toHaveAttribute("data-prefetch", "undefined");
   });
+
+  // On /feed the logo's `/` is redirected straight back to /feed for a returning
+  // reader, so the route never changes and RouteProgress would hold its line for 10 s.
+  it("opts out of the route progress line", () => {
+    render(<Brand />);
+    expect(screen.getByRole("link")).toHaveAttribute("data-no-progress");
+  });
 });

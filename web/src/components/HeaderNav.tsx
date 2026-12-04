@@ -62,7 +62,7 @@ export function HeaderNav() {
                 style={{ color: on ? "var(--ink)" : "var(--ink-2)", boxShadow: on ? "inset 0 -2px 0 var(--accent)" : "none" }}
                 aria-current={on ? "page" : undefined}
                 // Next scrolls a same-URL tap to the top only after the server round trip.
-                onClick={() => pathname === n.href && window.scrollTo(0, 0)}
+                onClick={(e) => pathname === n.href && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && window.scrollTo(0, 0)}
               >
                 {n.label}
               </Link>

@@ -58,7 +58,7 @@ export function BottomTabBar() {
             href={href}
             aria-current={active ? "page" : undefined}
             // Next scrolls a same-URL tap to the top only after the server round trip.
-            onClick={() => pathname === href && window.scrollTo(0, 0)}
+            onClick={(e) => pathname === href && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && window.scrollTo(0, 0)}
             className="relative flex touch-manipulation flex-col items-center justify-center gap-[3px] text-[11px] leading-none no-underline transition-opacity active:opacity-65"
             style={{ color: active ? "var(--ink)" : "var(--ink-3)", fontWeight: active ? 600 : 500 }}
           >

@@ -20,5 +20,8 @@ describe("TodayDesk — a title's language", () => {
     render(<TodayDesk layout={layout} developing={[story]} primaryLang="en" lastOpened={null} />);
     expect(screen.getByText("ಬೆಂಗಳೂರು ಮಳೆ ಸುದ್ದಿ")).toHaveAttribute("lang", "kn");
     expect(screen.getByText("ಕಾವೇರಿ ನೀರು ಹಂಚಿಕೆ")).toHaveAttribute("lang", "kn");
+    // A span, not a heading: .p-headline is what lets globals.css give it the Indic line-height floor.
+    expect(screen.getByText("ಬೆಂಗಳೂರು ಮಳೆ ಸುದ್ದಿ")).toHaveClass("p-headline");
+    expect(screen.getByText("ಕಾವೇರಿ ನೀರು ಹಂಚಿಕೆ")).toHaveClass("p-headline");
   });
 });

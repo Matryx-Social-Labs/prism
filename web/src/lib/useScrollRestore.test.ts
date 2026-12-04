@@ -323,3 +323,68 @@ describe("useScrollRestore — only on history traversal", () => {
     expect(window.scrollY).toBe(0);
   });
 });
+
+// The traversal is held per URL, not per key: a page whose key settles after
+// its first render (FrontPage loads the saved scope) keeps the back it was
+// reached by; a new URL takes a fresh answer.
+describe("useScrollRestore — traversal held per URL", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("same URL, new key: the held traversal restores under the new key", () => {
+    sessionStorage.setItem("feed:x:today:mine", "500");
+    back();
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "feed:x:today:all" }, // nothing saved under the default scope
+    });
+    rerender({ k: "feed:x:today:mine" }); // the saved scope loads
+    expect(window.scrollY).toBe(500); // 0 => the traversal was dropped with the key
+  });
+
+  it("/sector/a -> /sector/b by link does not restore", () => {
+    window.history.replaceState(null, "", "/sector/a");
+    sessionStorage.setItem("sector:a:scrollY", "400");
+    sessionStorage.setItem("sector:b:scrollY", "900");
+    back();
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "sector:a:scrollY" },
+    });
+    expect(window.scrollY).toBe(400);
+    act(() => {
+      window.dispatchEvent(new Event("touchstart"));
+    });
+    window.history.pushState(null, "", "/sector/b");
+    rerender({ k: "sector:b:scrollY" });
+    expect(window.scrollY).toBe(400);
+  });
+
+  it("back from /sector/b to /sector/a restores a", () => {
+    window.history.replaceState(null, "", "/sector/b");
+    sessionStorage.setItem("sector:a:scrollY", "400");
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "sector:b:scrollY" },
+    });
+    window.history.pushState(null, "", "/sector/a");
+    back();
+    rerender({ k: "sector:a:scrollY" });
+    expect(window.scrollY).toBe(400);
+  });
+
+  it("the search page typing a new term does not restore", () => {
+    window.history.replaceState(null, "", "/search?q=mon");
+    sessionStorage.setItem("search:mon", "300");
+    sessionStorage.setItem("search:monsoon", "700");
+    back();
+    const { rerender } = renderHook(({ k }) => useScrollRestore(k, true), {
+      initialProps: { k: "search:mon" },
+    });
+    expect(window.scrollY).toBe(300);
+    act(() => {
+      window.dispatchEvent(new Event("touchstart"));
+    });
+    window.history.replaceState(null, "", "/search?q=monsoon"); // router.replace
+    rerender({ k: "search:monsoon" });
+    expect(window.scrollY).toBe(300);
+  });
+});

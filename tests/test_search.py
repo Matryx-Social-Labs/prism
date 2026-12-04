@@ -307,6 +307,47 @@ async def test_search_ranks_phrase_in_title_then_all_words_in_title_then_recency
             await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
 
 
+async def test_search_ranks_phrase_in_summary_or_cast_above_scattered_words_in_title():
+    # Before words were searched apart, only phrase matches came back at all; a
+    # phrase in the summary must not tie with, and be cut behind, scattered words.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    in_title = await _seed(f"Kestro{tag} Lumen{tag} pact signed", "x", "politics")
+    in_summary = await _seed("Ministers meet", f"Talks on the Kestro{tag} Lumen{tag} pact", "politics")
+    apart = await _seed(f"Lumen{tag} snubs Kestro{tag}", "x", "politics")
+    ids = [str(in_title), str(in_summary), str(apart)]
+    try:
+        async with session_scope() as s:
+            await s.execute(
+                text("UPDATE events SET last_updated_at = now() - CASE id WHEN :t THEN interval '2 days' "
+                     "WHEN :s THEN interval '1 day' ELSE interval '0' END WHERE id = ANY(:ids)"),
+                {"t": str(in_title), "s": str(in_summary), "ids": ids},
+            )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = [i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Kestro{tag} Lumen{tag}"})).json()["items"]]
+        assert got == ids
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
+async def test_search_keeps_a_one_digit_word():
+    # "Class 9 exam" lost its "9" with the one-letter words and found Class 7 too.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    word = "Zq" + uuid.uuid4().hex[:8].translate(str.maketrans("0123456789", "ghijklmnop"))  # no digits
+    nine = await _seed(f"Class 9 exam {word}", "x", "civic")
+    seven = await _seed(f"Class 7 exam {word}", "x", "civic")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = {i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Class 9 {word}"})).json()["items"]}
+        assert got == {str(nine)}
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": [str(nine), str(seven)]})
+
+
 async def test_search_ignores_repeats_one_letter_words_and_words_past_the_cap():
     if not await _db_reachable():
         pytest.skip("no database")

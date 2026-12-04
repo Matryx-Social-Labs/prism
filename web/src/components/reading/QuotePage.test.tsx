@@ -79,6 +79,13 @@ describe("/story/[id]/quote/[n] — the quote's own page", () => {
     expect(screen.getByText("translation")).toBeInTheDocument();
   });
 
+  it("marks an untagged Hindi quote as Hindi from its script, as Said does", async () => {
+    fetchEvent.mockResolvedValue(event(claim({ lang: null, quote_text: "सोमवार को पुल खुलेगा।" })));
+    await open();
+    expect(screen.getByText("“सोमवार को पुल खुलेगा।”").closest("blockquote")).toHaveAttribute("lang", "hi");
+    expect(screen.getByText("सोमवार को पुल खुलेगा।", { selector: "mark" }).closest("p")).toHaveAttribute("lang", "hi");
+  });
+
   it("leaves out the article's words when the span could not be re-verified", async () => {
     fetchEvent.mockResolvedValue(event(claim({ context_before: "", context_after: "" })));
     await open();

@@ -85,6 +85,15 @@ describe("HeaderNav — Today on Today", () => {
     expect(window.scrollY).toBe(0);
   });
 
+  // A modifier-click opens the page in a new tab; this one must stay where it is.
+  it("a meta-click on the current page's link does not scroll", () => {
+    mockPathname.mockReturnValue("/feed");
+    render(<HeaderNav />);
+    const spy = vi.spyOn(window, "scrollTo");
+    fireEvent.click(screen.getByRole("link", { name: "Today" }), { metaKey: true });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it("tapping another page's link leaves the scroll to the navigation", () => {
     mockPathname.mockReturnValue("/feed");
     render(<HeaderNav />);

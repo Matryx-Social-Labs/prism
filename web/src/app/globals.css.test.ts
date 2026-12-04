@@ -71,7 +71,8 @@ describe("Indic and Urdu typography", () => {
   });
 
   it("gives Indic headings a line-height floor", () => {
-    const body = rule(/^:is\(:lang\(hi\)[^{]*\)\s*:is\(h1, h2, h3, \.p-row__title\)/m);
+    // .p-headline: a headline that is not h1–h3 or a row title (a span or link set in a title token).
+    const body = rule(/^:is\(:lang\(hi\)[^{]*\)\s*:is\(h1, h2, h3, \.p-row__title, \.p-headline\)/m);
     expect(body).toMatch(/line-height:\s*1\.35\s*!important/);
   });
 
@@ -81,7 +82,7 @@ describe("Indic and Urdu typography", () => {
     expect(body).toMatch(/unicode-bidi:\s*plaintext/);
     expect(body).not.toMatch(/direction:/);
     expect(body).toMatch(/line-height:\s*2/);
-    expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title\)\s*\{[^}]*line-height:\s*1\.8/m);
+    expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title, \.p-headline\)\s*\{[^}]*line-height:\s*1\.8/m);
   });
 });
 
@@ -96,8 +97,16 @@ describe("scroll cue", () => {
 // A tapped row answered with nothing until the next page arrived (1.5–5 s).
 describe("pressed rows", () => {
   const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
-  it("dims a row while pressed, as the tab bar does", () => {
-    expect(css).toMatch(/^\.p-row:active, \.p-pressable:active\s*\{\s*opacity:\s*\.65;\s*\}/m);
+  // Only a link row is pressed: .p-row also frames cards that go nowhere (the pulse page).
+  it("dims a link row while pressed, as the tab bar does", () => {
+    expect(css).toMatch(/^a\.p-row:active, \.p-pressable:active\s*\{\s*opacity:\s*\.65;\s*\}/m);
+  });
+  // A stale row (.62) must dim further when pressed, not brighten to .65 — after the stale rule.
+  it("dims a pressed stale row below its resting opacity", () => {
+    const stale = css.search(/^\.p-row--stale\s*\{/m);
+    const pressed = css.search(/^a\.p-row--stale:active, \.p-pressable\.p-row--stale:active\s*\{\s*opacity:\s*\.45;\s*\}/m);
+    expect(stale).toBeGreaterThan(-1);
+    expect(pressed).toBeGreaterThan(stale);
   });
   it("holds the route progress line still under reduced motion", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.p-route-progress::before\s*\{[^}]*animation:\s*none/);

@@ -52,21 +52,21 @@ async def search(
     # Only the parameter names are generated; the reader's words stay bound.
     pattern = f"%{q.strip()}%"
     # A repeated word adds cost and no meaning; a one-letter word matches nearly every
-    # row, so it is dropped when the query has a longer word to search on.
+    # row, so it is dropped when the query has a longer word to search on. A digit
+    # is kept: the "9" in "Class 9 exam" is what tells it from Class 7.
     distinct = list(dict.fromkeys(q.split()))
-    kept = ([w for w in distinct if len(w) > 1] or distinct)[:SEARCH_MAX_WORDS]
+    kept = ([w for w in distinct if len(w) > 1 or w.isdigit()] or distinct)[:SEARCH_MAX_WORDS]
     if not kept:  # spaces only: nothing was asked
         return SearchResponse(items=[], lens=active_lens.slug, stories=[])
     words = {f"w{i}": f"%{w}%" for i, w in enumerate(kept)}
-    every_word = " AND ".join(
-        f"""(e.title ILIKE :{k} OR e.summary ILIKE :{k}
-                   OR e.id IN (
+    def in_cast(k: str) -> str:
+        return f"""e.id IN (
                        SELECT ee.event_id FROM event_entities ee
                        JOIN entities ent ON ent.id = ee.entity_id
                        WHERE ent.name ILIKE :{k}
-                   ))"""
-        for k in words
-    )
+                   )"""
+
+    every_word = " AND ".join(f"(e.title ILIKE :{k} OR e.summary ILIKE :{k} OR {in_cast(k)})" for k in words)
     every_word_in_title = " AND ".join(f"e.title ILIKE :{k}" for k in words)
     rows = (
         await db.execute(
@@ -84,9 +84,12 @@ async def search(
                 -- The record the query NAMES leads: a title match outranks a
                 -- fresher record that only mentions it in its summary or cast
                 -- ("Sun Pharma" sank below the day's market wraps, audit
-                -- 2026-09-27 P0 #7). Then a title holding every word, apart;
-                -- recency orders within each tier.
-                ORDER BY (e.title ILIKE :q) DESC, ({every_word_in_title}) DESC, e.last_updated_at DESC
+                -- 2026-09-27 P0 #7). Then the phrase in the summary or a cast
+                -- name (all that was found before words were searched apart, so
+                -- scattered words never displace it), then a title holding every
+                -- word, apart; recency orders within each tier.
+                ORDER BY (e.title ILIKE :q) DESC, (e.summary ILIKE :q OR {in_cast("q")}) DESC,
+                         ({every_word_in_title}) DESC, e.last_updated_at DESC
                 LIMIT :limit
                 """
             ),
