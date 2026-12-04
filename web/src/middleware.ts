@@ -8,7 +8,12 @@ import { RETURNING_COOKIE } from "@/lib/returning";
 // and first visitors hit: with no cookie or query read inside it, it is
 // prerendered and served from the CDN, and a returning reader is sent on before
 // the request reaches it. Only `/` runs this.
-export const config = { matcher: "/" };
+//
+// `runtime: "nodejs"` is load-bearing. Next builds middleware for the Edge
+// runtime unless told otherwise, and Vercel deploys the web as a service
+// (vercel.json), which refuses Edge output: the build passes and the deploy
+// fails, so a release ships no web (T-055-b). Stable since Next 15.5.
+export const config = { matcher: "/", runtime: "nodejs" };
 
 /** The words a link to `/` carried that say where it came from; they go on to
  *  /feed with a returning reader, or the visit loses its link (UsageBeacon).
