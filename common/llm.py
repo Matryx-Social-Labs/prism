@@ -509,10 +509,12 @@ def _looks_like_json_schema(obj: Any) -> bool:
 
 def _prune_schema_props(schema: dict[str, Any], fields: set[str]) -> None:
     """Remove named properties from every object node in a JSON Schema, incl.
-    the $defs pydantic emits for nested models. Mutates in place. The referenced
-    $def (e.g. ExtractedImpact) is left orphaned — harmless, since no property
-    points at it anymore so the model is never asked to produce it."""
-    for node in [schema, *(schema.get("$defs") or {}).values()]:
+    the $defs pydantic emits for nested models. Mutates in place. A $def nothing
+    references any more (ExtractedImpact once `impacts` is gone) is deleted too,
+    to a fixed point: it sits in the cached prefix as tokens paid on every call
+    and describes a shape the model is no longer asked for."""
+    defs = schema.get("$defs") or {}
+    for node in [schema, *defs.values()]:
         props = node.get("properties")
         if isinstance(props, dict):
             for f in fields:
@@ -520,6 +522,14 @@ def _prune_schema_props(schema: dict[str, Any], fields: set[str]) -> None:
         req = node.get("required")
         if isinstance(req, list):
             node["required"] = [r for r in req if r not in fields]
+
+    def referenced(name: str) -> bool:
+        rest = ({k: v for k, v in schema.items() if k != "$defs"}, {k: v for k, v in defs.items() if k != name})
+        return f'"#/$defs/{name}"' in json.dumps(rest)
+
+    while orphans := [name for name in defs if not referenced(name)]:
+        for name in orphans:
+            del defs[name]
 
 
 def _parse_json_loose(content: str) -> Any:

@@ -9,20 +9,65 @@ strings where objects belong, nulls where lists belong. Load-bearing content
 still fails loudly; only recoverable shape drift is repaired.
 """
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-CYBER_EVENT_TYPES = [
-    "data_breach",
-    "ransomware_attack",
-    "vulnerability_disclosure",
-    "exploitation_activity",
-    "security_advisory",
-    "supply_chain_attack",
-    "ddos_attack",
-    "espionage_campaign",
-    "security_policy",
-    "other",
-]
+from common.config import get_settings
+
+# A general happening type (T-012). The gloss rides into the schema the model is
+# shown; verify_facts (enrichment/facts.py) folds anything off this list to "other".
+EVENT_TYPES = (
+    "accident", "disaster", "weather", "crime", "court", "government_action", "civic", "election",
+    "politics", "protest", "conflict", "death", "health", "business", "sports", "cyber", "ceremony",
+    "statement", "other",
+)
+_EVENT_TYPE_GLOSS = {
+    "court": "a ruling, hearing or order",
+    "government_action": "a decision, order, scheme or notification by a government body",
+    "civic": "a public-service notice or disruption: power, water, transport, exams, results, recruitment",
+    "politics": "party or political manoeuvre that is not an election or a government decision",
+    "death": "a notable person's death",
+    "ceremony": "a festival, inauguration or commemoration",
+    "statement": "the news is that someone said something",
+}
+IDENTIFIER_KINDS = ("flight", "train", "vehicle", "cve", "case", "fir", "order", "bill", "tender", "other")
+FIGURE_BOUNDS = ("exact", "at_least", "at_most", "about")
+PLACE_LEVELS = ("country", "state", "district", "subdistrict", "city", "town", "village", "locality")
+ARTICLE_FORMS = ("report", "roundup", "live_blog", "opinion", "explainer", "other")
+_FORM_GLOSS = {
+    "report": "one happening",
+    "roundup": "several unrelated happenings in one article",
+    "live_blog": "timestamped running updates",
+    "opinion": "a column, editorial or analysis arguing a view",
+    "explainer": "background on a topic, no single new happening",
+}
+FACT_FIELDS = frozenset({"identifiers", "figures", "place", "form"})
+
+
+def _one_of(values: tuple[str, ...], gloss: dict[str, str] | None = None) -> str:
+    gloss = gloss or {}
+    return " | ".join(f"{v} ({gloss[v]})" if v in gloss else v for v in values)
+
+
+def extract_prune_fields() -> set[str]:
+    """Properties hidden from the extraction model's schema.
+
+    `impacts` stays pruned: correlation re-derives them in event-analysis and
+    nothing reads the extracted ones, so asking for them costs output tokens on
+    the highest-volume stage for nothing.
+
+    `claims` is BACK. It was pruned on the same "nothing reads it" reasoning,
+    which was true and is the reason the perspectives layer did not exist — the
+    tagline promises every perspective and the pipeline was told not to collect
+    any.
+
+    The hard facts are asked for only when PRISM_EXTRACT_FACTS=on (common/config.py).
+    """
+    return {"impacts"} if get_settings().prism_extract_facts == "on" else {"impacts", *FACT_FIELDS}
+
+
+def _strip(v):
+    # A train number sent as a JSON number is still the code; verify_facts checks it.
+    return str(v).strip() if isinstance(v, str | int | float) else v
 
 
 class ExtractedEntity(BaseModel):
@@ -82,11 +127,6 @@ class Claim(BaseModel):
         return (v or "").strip()
 
 
-class Stance(BaseModel):
-    label: str = Field(description="critical|neutral|supportive|defensive|alarmist|other")
-    toward: str | None = Field(default=None, description="Who/what the stance is toward")
-
-
 class ExtractedImpact(BaseModel):
     entity: str
     effect: str = Field(default="affected", description="e.g. service_outage, data_exposed, patch_required, stock_drop")
@@ -106,8 +146,91 @@ class ExtractedImpact(BaseModel):
         return data
 
 
+class Identifier(BaseModel):
+    kind: str = Field(default="other", description=f"One of: {_one_of(IDENTIFIER_KINDS)}")
+    value: str = Field(
+        description=(
+            "The code exactly as the article writes it, character for character, in the article's own script "
+            "and digits — never reformatted, translated or transliterated"
+        )
+    )
+
+    _strip_value = field_validator("value", mode="before")(_strip)
+
+
+def _quantity(v):
+    """A number, or None: "1,74,000" parses; "5 lakh" and "many" do not."""
+    if isinstance(v, bool):
+        return None
+    if v is None or isinstance(v, int | float):
+        return v
+    try:
+        return float(str(v).replace(",", ""))
+    except ValueError:
+        return None
+
+
+class Figure(BaseModel):
+    quantity: float | None = Field(
+        default=None,
+        description='The number as a plain numeral, lakh/crore/million/billion expanded ("5 lakh" -> 500000)',
+    )
+    unit: str | None = Field(
+        default=None, description="people, INR, USD, km, percent, ...; null for a bare count of things"
+    )
+    counts: str = Field(
+        default="",
+        description=(
+            'What it counts, a short plain English noun phrase: "deaths", "injured", "passengers aboard", '
+            '"arrested", "amount sanctioned"'
+        ),
+    )
+    bound: str | None = Field(
+        default=None, description=f"{_one_of(FIGURE_BOUNDS)}; null if the article does not qualify it"
+    )
+    span: str = Field(
+        default="",
+        description=(
+            "The shortest run of the article's own words that states the figure, at most about twelve words, "
+            "copied character for character in the article's script — never translated"
+        ),
+    )
+
+    _parse_quantity = field_validator("quantity", mode="before")(_quantity)
+    _strip_span = field_validator("span", mode="before")(_strip)
+
+
+class Place(BaseModel):
+    name: str = Field(
+        description="The most specific place where the happening took place, as the article writes it, own script"
+    )
+    level: str | None = Field(default=None, description=_one_of(PLACE_LEVELS))
+    district: str | None = Field(
+        default=None,
+        description="As the article writes it; null when the article does not name it — never from general knowledge",
+    )
+    state: str | None = Field(
+        default=None,
+        description="As the article writes it; null when the article does not name it — never from general knowledge",
+    )
+
+    _strip_name = field_validator("name", mode="before")(_strip)
+
+
+def _items(v, model: type[BaseModel], coerce_str) -> list:
+    """The items that validate, whatever else the model sent: one malformed item
+    must never fail the whole paid extraction."""
+    out = []
+    for item in v if isinstance(v, list) else []:
+        try:
+            out.append(model.model_validate(coerce_str(item) if isinstance(item, str) else item))
+        except ValidationError:
+            continue
+    return out
+
+
 class SharedExtraction(BaseModel):
-    event_type: str = Field(default="other", description=f"One of: {', '.join(CYBER_EVENT_TYPES)}")
+    event_type: str = Field(default="other", description=f"The kind of happening, one of: {_one_of(EVENT_TYPES, _EVENT_TYPE_GLOSS)}")
     headline_summary: str = Field(description="One neutral sentence")
     headline: str | None = Field(
         default=None,
@@ -133,10 +256,35 @@ class SharedExtraction(BaseModel):
     occurred_at: str | None = Field(default=None, description="ISO date the event occurred, null if not stated")
     entities: list[ExtractedEntity] = Field(default_factory=list)
     regions: list[str] = Field(default_factory=list, description="ISO country codes involved")
-    stance: Stance | None = None
+    identifiers: list[Identifier] = Field(
+        default_factory=list,
+        description=(
+            "Codes that name one specific thing in this happening (flight number, train number, vehicle "
+            "registration, CVE id, court case number, FIR number, government order/circular/notification number, "
+            "bill or act number, tender number), copied from the article; at most ten; NEVER a phone number, "
+            "Aadhaar, PAN, bank account, price, date, age, count or a section of law; [] when the article has "
+            "none — [] is a correct answer"
+        ),
+    )
+    figures: list[Figure] = Field(
+        default_factory=list,
+        description=(
+            "The numbers central to the happening (dead, injured, people affected, amounts of money, sizes, votes, "
+            "scores), at most eight; not dates, times, ages, phone numbers or section numbers; [] when none"
+        ),
+    )
+    place: Place | None = Field(
+        default=None,
+        description=(
+            "Where the happening took place; a dateline (the city the report was filed from) is NOT the place "
+            "unless the happening was there; null when the article names no place for it or it has no single place"
+        ),
+    )
+    form: str | None = Field(
+        default=None, description=f"What kind of article this is: {_one_of(ARTICLE_FORMS, _FORM_GLOSS)}"
+    )
     claims: list[Claim] = Field(default_factory=list)
     impacts: list[ExtractedImpact] = Field(default_factory=list)
-    sentiment: float | None = Field(default=None, ge=-1.0, le=1.0)
 
     @field_validator("entities", "regions", "claims", "impacts", "watch_points", mode="before")
     @classmethod
@@ -157,14 +305,26 @@ class SharedExtraction(BaseModel):
             return []
         return [{"text": c} if isinstance(c, str) else c for c in v]
 
-    @field_validator("stance", mode="before")
+    @field_validator("identifiers", mode="before")
     @classmethod
-    def _coerce_stance(cls, v):
+    def _coerce_identifiers(cls, v):
+        return _items(v, Identifier, lambda s: {"kind": "other", "value": s})
+
+    @field_validator("figures", mode="before")
+    @classmethod
+    def _coerce_figures(cls, v):
+        return _items(v, Figure, lambda s: None)
+
+    @field_validator("place", mode="before")
+    @classmethod
+    def _coerce_place(cls, v):
         if isinstance(v, str):
-            return {"label": v}
-        if isinstance(v, dict) and "label" not in v:
+            v = {"name": v}
+        try:
+            place = Place.model_validate(v) if isinstance(v, dict) else None
+        except ValidationError:
             return None
-        return v
+        return place if place and place.name else None
 
     @field_validator("occurred_at", mode="before")
     @classmethod

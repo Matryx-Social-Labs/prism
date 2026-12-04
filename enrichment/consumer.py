@@ -28,8 +28,9 @@ from common.securities import article_tickers
 from common.text import chunk_text, is_model_commentary, title_share
 from correlation.verify import gist_text
 from enrichment.claims import verify_claims
+from enrichment.facts import verify_facts
 from enrichment.fulltext import HEAD_CHARS, MIN_HEAD_SHARE, retrieve_fulltext
-from enrichment.schemas import ArticleExtraction
+from enrichment.schemas import ArticleExtraction, extract_prune_fields
 
 logger = get_logger(__name__)
 
@@ -122,15 +123,7 @@ async def handle_classified_item(payload: dict) -> None:
             metadata=meta,
             langfuse_prompt=prompt if prompt.version else None,
             providers=[p.strip() for p in settings.prism_extract_providers.split(",") if p.strip()] or None,
-            # `impacts` stays pruned: correlation re-derives them in
-            # event-analysis and nothing reads the extracted ones, so asking for
-            # them costs output tokens on the highest-volume stage for nothing.
-            #
-            # `claims` is BACK. It was pruned on the same "nothing reads it"
-            # reasoning, which was true and is the reason the perspectives layer
-            # does not exist — the tagline promises every perspective and the
-            # pipeline was told not to collect any.
-            prune_fields={"impacts"},
+            prune_fields=extract_prune_fields(),
         )
         # Paid. A second paid extraction of this item (a redelivery after a crash
         # or deploy found no article and paid again) is a re-bill.
@@ -205,6 +198,11 @@ async def handle_classified_item(payload: dict) -> None:
         shared = shared.model_copy(update={"claims": verified})
         if any(claim_rejects.values()):
             logger.info("claims_rejected", raw_item_id=str(raw_item_id), **claim_rejects)
+        # The same rule for hard facts: a code, figure or place the article does
+        # not carry is not stored, checked against the slice the model saw.
+        shared, fact_rejects = verify_facts(shared, title, clean_text[:MAX_EXTRACT_CHARS])
+        if any(fact_rejects.values()):
+            logger.info("facts_rejected", raw_item_id=str(raw_item_id), **fact_rejects)
 
         lens_fields = {}
         if extraction.cyber and cyber_ok:
@@ -229,7 +227,6 @@ async def handle_classified_item(payload: dict) -> None:
                 event_type=shared.event_type,
                 summary=shared.headline_summary,
                 occurred_at=occurred_on(shared.occurred_at, published_at),
-                sentiment=shared.sentiment,
                 shared_fields=shared.model_dump(),
                 lens_fields=lens_fields or None,
                 raw_model_output=raw_model_output,
