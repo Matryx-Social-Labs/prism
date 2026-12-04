@@ -71,7 +71,7 @@ def _stub(monkeypatch, gate: asyncio.Event | None = None) -> dict:
         return ArticleExtraction.model_validate({"shared": {"headline_summary": "A claim test happened."}})
 
     async def _fulltext(url, body, title=None):
-        return "A claim test happened. " * 20, "direct", None
+        return "A claim test happened. " * 20, "direct", None, None
 
     async def _embed(chunks):
         return [[0.0] * 768 for _ in chunks]
@@ -187,3 +187,26 @@ async def test_the_claim_does_not_touch_updated_at():
 
     row = await _row(rid)
     assert row["updated_at"] == before and row["extract_claimed_at"] is not None
+
+
+@pytest.mark.parametrize(("repeats", "stored"), [(False, {"canonical_url": "https://example.test/c"}), (True, None)],
+                         ids=["direct-keeps-meta", "body-fallback-stores-null"])
+async def test_the_page_meta_is_stored_only_for_the_direct_page(monkeypatch, repeats, stored):
+    await _require_db()
+    rid = await _seed()
+    _stub(monkeypatch)
+
+    async def _fulltext(url, body, title=None):
+        return "A claim test happened. " * 20, "direct", None, {"canonical_url": "https://example.test/c"}
+
+    async def _repeats_on_site(*_a) -> bool:
+        return repeats
+
+    monkeypatch.setattr(ec, "retrieve_fulltext", _fulltext)
+    monkeypatch.setattr(ec, "_repeats_on_site", _repeats_on_site)
+
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    async with session_scope() as s:
+        meta = (await s.execute(text("SELECT meta FROM articles WHERE raw_item_id = :r"), {"r": str(rid)})).scalar_one()
+    assert meta == stored

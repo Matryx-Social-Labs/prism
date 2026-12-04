@@ -260,7 +260,7 @@ async def report_markup(c: asyncpg.Connection, limit: int | None = None) -> list
     async def one(r: dict) -> dict:
         async with sem:
             try:
-                text, _tier, _img = await retrieve_fulltext(r["url"], None)
+                text, _tier, _img, _meta = await retrieve_fulltext(r["url"], None)
             except Exception as exc:
                 return {**r, "skip": f"fetch failed ({type(exc).__name__})"}
         if not text:

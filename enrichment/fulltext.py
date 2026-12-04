@@ -5,10 +5,13 @@
 
 import asyncio
 import html
+import json
 import re
 import statistics
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 import httpx
+import lxml.html
 import trafilatura
 
 from common.imagehash import refuse_non_public
@@ -119,18 +122,116 @@ def _demarkup(text: str, url: str | None) -> str:
     return html.unescape(_HTML_TAG.sub(" ", text)).strip()
 
 
+# What the fetched page says about itself (articles.meta). The page is
+# untrusted, so every value is bounded; nothing reads this yet and it is never
+# served to readers.
+MAX_META_HTML_CHARS = 5_000_000
+MAX_CANONICAL_CHARS = 2000
+MAX_DATE_CHARS = 64
+MAX_AUTHOR_CHARS = 200
+MAX_LINK_CHARS = 500
+MAX_LINKS = 40
+_UTF8_HTML = lxml.html.HTMLParser(encoding="utf-8")
+
+
+def _host(u: str) -> str:
+    return (urlsplit(u).hostname or "").lower().removeprefix("www.")
+
+
+def _http_url(href: str, base: str, limit: int) -> str | None:
+    """`href` resolved against `base`, if it is http(s) and at most `limit` chars."""
+    try:
+        resolved = urljoin(base, href.strip())
+        scheme = urlsplit(resolved).scheme
+    except ValueError:  # a malformed IPv6 host, say
+        return None
+    return resolved if scheme in ("http", "https") and len(resolved) <= limit else None
+
+
+def _first_date(*candidates: object) -> str | None:
+    """The first non-empty string, exactly as the page gave it."""
+    return next((c for c in candidates if isinstance(c, str) and c.strip() and len(c) <= MAX_DATE_CHARS), None)
+
+
+def _ld_values(root, key: str) -> list:
+    """`key` on every JSON-LD object: top level, each list item, each @graph item."""
+    values = []
+    for script in root.xpath('//script[contains(@type, "ld+json")]'):
+        try:
+            data = json.loads(script.text or "")
+        except ValueError:
+            continue  # publishers ship broken JSON-LD
+        items = [i for i in (data if isinstance(data, list) else [data]) if isinstance(i, dict)]
+        graph = [g for i in items if isinstance(i.get("@graph"), list) for g in i["@graph"] if isinstance(g, dict)]
+        values += [i.get(key) for i in items + graph]
+    return values
+
+
+def _article_links(root, url: str) -> list[str]:
+    """Outbound links inside the article (<article>, else <main>; never page-wide)."""
+    scope = root.xpath("//article") or root.xpath("//main")
+    page_host, links = _host(url), []
+    for href in (h for s in scope for h in s.xpath(".//a/@href")):
+        link = _http_url(href, url, MAX_LINK_CHARS)
+        link = urldefrag(link).url if link else None
+        if link and _host(link) != page_host and link not in links:
+            links.append(link)
+    return links[:MAX_LINKS]
+
+
+def page_meta(html: str, url: str, doc) -> dict | None:
+    """The page's canonical URL, dates, author and outbound article links —
+    only the keys found, or None. Pure; the caller runs it off the event loop.
+
+    The canonical is read from the HTML, not `doc.url`: trafilatura falls back
+    to the URL it was given, which would record our request as the page's claim.
+    """
+    if not html.strip():
+        return None
+    root = lxml.html.fromstring(html.encode("utf-8", "replace"), parser=_UTF8_HTML)
+
+    def tag(attr: str) -> list[str]:
+        return root.xpath("//meta[@property=$p or @name=$p]/@content", p=attr)
+
+    canonical = next(
+        filter(None, (_http_url(h, url, MAX_CANONICAL_CHARS) for h in root.xpath('//link[@rel="canonical"]/@href') + tag("og:url"))),
+        None,
+    )
+    author = getattr(doc, "author", None)
+    meta = {
+        "canonical_url": canonical,
+        "published": _first_date(*tag("article:published_time"), *_ld_values(root, "datePublished"), getattr(doc, "date", None)),
+        "modified": _first_date(*tag("article:modified_time"), *tag("og:updated_time"), *_ld_values(root, "dateModified")),
+        "author": author.strip()[:MAX_AUTHOR_CHARS] if isinstance(author, str) else None,
+        "links": _article_links(root, url),
+    }
+    return {k: v for k, v in meta.items() if v} or None
+
+
+async def _page_meta_or_none(html: str, url: str, doc) -> dict | None:
+    """The article matters more than its metadata: any failure is meta None."""
+    if len(html) > MAX_META_HTML_CHARS:
+        return None
+    try:
+        return await asyncio.to_thread(page_meta, html, url, doc)
+    except Exception as exc:
+        logger.warning("page_meta_failed", url=url, error=repr(exc)[:200])
+        return None
+
+
 async def retrieve_fulltext(
     url: str | None, body: str | None, title: str | None = None
-) -> tuple[str, str, str | None]:
-    """Return (clean_text, retrieval_tier, og_image). Prefers a complete body.
+) -> tuple[str, str, str | None, dict | None]:
+    """Return (clean_text, retrieval_tier, og_image, meta). Prefers a complete body.
 
-    og_image comes for free from the metadata of the page we already fetch —
-    never a separate request. A page off its `title` is refused for the feed
-    body: the wrong text is worse than a short one, because it is what the
-    extractor summarises and what the matcher embeds.
+    og_image and meta come for free from the page we already fetch — never a
+    separate request — so both are None on every tier but "direct". A page
+    off its `title` is refused for the feed body: the wrong text is worse than
+    a short one, because it is what the extractor summarises and what the
+    matcher embeds.
     """
     if body and len(body) >= FULL_BODY_CHARS:
-        return body, "body", None
+        return body, "body", None, None
 
     if url:
         try:
@@ -174,10 +275,13 @@ async def retrieve_fulltext(
             # A page shorter than the feed's own summary is a teaser or a failed
             # extraction, not the article.
             if extracted and (not body or len(extracted) >= max(MIN_USEFUL_CHARS, len(body))):
-                return extracted, "direct", image
+                # The redirect's end, not the feed's URL: links and a relative
+                # canonical belong to the page that was actually served.
+                page_url = str(getattr(response, "url", None) or url)
+                return extracted, "direct", image, await _page_meta_or_none(response.text, page_url, doc)
         except Exception:
             logger.warning("fulltext_fetch_failed", url=url, exc_info=True)
 
     if body:
-        return body, "body", None
-    return "", "none", None
+        return body, "body", None, None
+    return "", "none", None, None

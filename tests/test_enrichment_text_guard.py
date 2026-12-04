@@ -77,7 +77,7 @@ def _stub_pipeline(monkeypatch, fetched: str, summary: str = "The chief minister
     seen = {}
 
     async def _fulltext(url, body, title=None):
-        return fetched, "direct", None
+        return fetched, "direct", None, None
 
     async def _chat(*, messages, **kw):
         seen["prompt"] = str(messages)

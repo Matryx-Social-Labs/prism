@@ -129,15 +129,17 @@ async def handle_classified_item(payload: dict) -> None:
 
     # 1. Full text
     og_image: str | None = None
+    article_meta: dict | None = None  # what the fetched page says about itself; direct tier only
     if reused:
         clean_text, raw_model_output, model_used = reused[0], reused[1], reused[2]
         extraction = ArticleExtraction.model_validate(raw_model_output)
         tier = "duplicate_url"
         logger.info("enrichment_reused_for_duplicate_url", raw_item_id=str(raw_item_id), url=url)
     else:
-        clean_text, tier, og_image = await retrieve_fulltext(url, body, title)
+        clean_text, tier, og_image, article_meta = await retrieve_fulltext(url, body, title)
         if tier == "direct" and await _repeats_on_site(source_id, url_canonical, title, clean_text):
-            clean_text, tier = body or "", "body"
+            # The meta described the boilerplate page, not this article.
+            clean_text, tier, article_meta = body or "", "body", None
         if not clean_text:
             clean_text, tier = title, "title"
 
@@ -240,6 +242,7 @@ async def handle_classified_item(payload: dict) -> None:
                 retrieval_tier=tier,
                 word_count=len(clean_text.split()),
                 gist_embedding=gist_vector,
+                meta=article_meta,
             )
         )
         for idx, (text, vector) in enumerate(zip(chunks, embeddings, strict=True)):

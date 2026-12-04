@@ -124,7 +124,7 @@ async def test_an_off_title_page_falls_back_to_the_feed_body(monkeypatch):
     monkeypatch.setattr(fulltext.httpx, "AsyncClient", _Client)
     monkeypatch.setattr(fulltext.trafilatura, "bare_extraction", lambda *a, **kw: _Doc(IE_BIO * 2))
 
-    text, tier, _image = await fulltext.retrieve_fulltext(
+    text, tier, _image, _meta = await fulltext.retrieve_fulltext(
         "https://example.test/ed", "ED files chargesheet in betting case.",
         "ED chargesheets EaseMyTrip promoter in Mahadev betting app case",
     )
@@ -139,7 +139,7 @@ async def test_an_off_title_page_with_no_feed_body_returns_nothing(monkeypatch):
     monkeypatch.setattr(fulltext.httpx, "AsyncClient", _Client)
     monkeypatch.setattr(fulltext.trafilatura, "bare_extraction", lambda *a, **kw: _Doc(IE_BIO * 2))
 
-    text, tier, _image = await fulltext.retrieve_fulltext(
+    text, tier, _image, _meta = await fulltext.retrieve_fulltext(
         "https://example.test/ed", None, "ED chargesheets EaseMyTrip promoter in Mahadev betting app case",
     )
 
@@ -151,7 +151,7 @@ async def test_an_on_title_page_is_kept(monkeypatch):
     monkeypatch.setattr(fulltext.httpx, "AsyncClient", _Client)
     monkeypatch.setattr(fulltext.trafilatura, "bare_extraction", lambda *a, **kw: _Doc(IE_STORY * 4))
 
-    text, tier, _image = await fulltext.retrieve_fulltext(
+    text, tier, _image, _meta = await fulltext.retrieve_fulltext(
         "https://example.test/ed", None, "ED chargesheets EaseMyTrip promoter in Mahadev betting app case",
     )
 
