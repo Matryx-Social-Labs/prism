@@ -500,11 +500,12 @@ class _Crash(Exception):
 async def _lease_lapsed(rid) -> None:
     """A crashed delivery is redelivered only after STALE_CLAIM_IDLE_MS, when its
     extraction lease (enrichment/consumer.py) has lapsed: age the claim to match."""
+    import enrichment.consumer as ec
     from tests import test_enrichment_text_guard as guard
 
     async with guard.session_scope() as s:
-        await s.execute(sa_text("UPDATE raw_items SET extract_claimed_at = now() - interval '6 minutes' "
-                                "WHERE id = :r"), {"r": str(rid)})
+        await s.execute(sa_text("UPDATE raw_items SET extract_claimed_at = now() - make_interval(secs => :age) "
+                                "WHERE id = :r"), {"r": str(rid), "age": ec.EXTRACT_CLAIM_LEASE_S + 60})
 
 
 async def _extract_and_crash(monkeypatch, rid) -> None:

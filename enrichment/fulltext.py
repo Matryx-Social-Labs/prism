@@ -15,6 +15,7 @@ import lxml.html
 import trafilatura
 
 from common.imagehash import refuse_non_public
+from common.llm import pg_safe
 from common.logging import get_logger
 from common.text import title_share
 from ingestion.rss import USER_AGENT
@@ -135,17 +136,19 @@ _UTF8_HTML = lxml.html.HTMLParser(encoding="utf-8")
 
 
 def _host(u: str) -> str:
-    return (urlsplit(u).hostname or "").lower().removeprefix("www.")
+    return (urlsplit(u).hostname or "").lower().rstrip(".").removeprefix("www.")
 
 
 def _http_url(href: str, base: str, limit: int) -> str | None:
-    """`href` resolved against `base`, if it is http(s) and at most `limit` chars."""
+    """`href` resolved against `base`, if it is http(s), carries no userinfo
+    (user:pass@) and is at most `limit` chars."""
     try:
         resolved = urljoin(base, href.strip())
-        scheme = urlsplit(resolved).scheme
+        parts = urlsplit(resolved)
     except ValueError:  # a malformed IPv6 host, say
         return None
-    return resolved if scheme in ("http", "https") and len(resolved) <= limit else None
+    ok = parts.scheme in ("http", "https") and "@" not in parts.netloc and len(resolved) <= limit
+    return resolved if ok else None
 
 
 def _first_date(*candidates: object) -> str | None:
@@ -153,67 +156,76 @@ def _first_date(*candidates: object) -> str | None:
     return next((c for c in candidates if isinstance(c, str) and c.strip() and len(c) <= MAX_DATE_CHARS), None)
 
 
-def _ld_values(root, key: str) -> list:
-    """`key` on every JSON-LD object: top level, each list item, each @graph item."""
-    values = []
+def _ld_objects(root) -> list[dict]:
+    """Every JSON-LD object: top level, each list item, each @graph item."""
+    objects = []
     for script in root.xpath('//script[contains(@type, "ld+json")]'):
         try:
             data = json.loads(script.text or "")
         except ValueError:
             continue  # publishers ship broken JSON-LD
         items = [i for i in (data if isinstance(data, list) else [data]) if isinstance(i, dict)]
-        graph = [g for i in items if isinstance(i.get("@graph"), list) for g in i["@graph"] if isinstance(g, dict)]
-        values += [i.get(key) for i in items + graph]
-    return values
+        objects += items + [g for i in items if isinstance(i.get("@graph"), list) for g in i["@graph"] if isinstance(g, dict)]
+    return objects
 
 
 def _article_links(root, url: str) -> list[str]:
-    """Outbound links inside the article (<article>, else <main>; never page-wide)."""
-    scope = root.xpath("//article") or root.xpath("//main")
-    page_host, links = _host(url), []
-    for href in (h for s in scope for h in s.xpath(".//a/@href")):
-        link = _http_url(href, url, MAX_LINK_CHARS)
+    """Outbound links inside the article (the first <article>, else the first
+    <main>; never page-wide). Linear and stops at MAX_LINKS: nested <article>
+    elements would otherwise re-yield every link."""
+    scope = root.xpath("(//article)[1]") or root.xpath("(//main)[1]")
+    page_host, links = _host(url), {}
+    for anchor in scope[0].iter("a") if scope else ():
+        link = _http_url(anchor.get("href") or "", url, MAX_LINK_CHARS)
         link = urldefrag(link).url if link else None
-        if link and _host(link) != page_host and link not in links:
-            links.append(link)
-    return links[:MAX_LINKS]
+        if link and _host(link) != page_host:
+            links[link] = None
+            if len(links) == MAX_LINKS:
+                break
+    return list(links)
 
 
-def page_meta(html: str, url: str, doc) -> dict | None:
+_CANONICAL = "//link[contains(concat(' ', translate(normalize-space(@rel), 'CANONICAL', 'canonical'), ' '), ' canonical ')]/@href"
+
+
+def page_meta(page: str, url: str, doc) -> dict | None:
     """The page's canonical URL, dates, author and outbound article links —
-    only the keys found, or None. Pure; the caller runs it off the event loop.
+    only the keys found, or None. Pure; the caller runs it off the event loop
+    and turns a parse failure (an empty page, say) into None.
 
     The canonical is read from the HTML, not `doc.url`: trafilatura falls back
     to the URL it was given, which would record our request as the page's claim.
     """
-    if not html.strip():
-        return None
-    root = lxml.html.fromstring(html.encode("utf-8", "replace"), parser=_UTF8_HTML)
+    root = lxml.html.fromstring(page.encode("utf-8", "replace"), parser=_UTF8_HTML)
 
     def tag(attr: str) -> list[str]:
         return root.xpath("//meta[@property=$p or @name=$p]/@content", p=attr)
 
     canonical = next(
-        filter(None, (_http_url(h, url, MAX_CANONICAL_CHARS) for h in root.xpath('//link[@rel="canonical"]/@href') + tag("og:url"))),
+        filter(None, (_http_url(h, url, MAX_CANONICAL_CHARS) for h in root.xpath(_CANONICAL) + tag("og:url"))),
         None,
     )
+    ld = _ld_objects(root)
     author = getattr(doc, "author", None)
     meta = {
         "canonical_url": canonical,
-        "published": _first_date(*tag("article:published_time"), *_ld_values(root, "datePublished"), getattr(doc, "date", None)),
-        "modified": _first_date(*tag("article:modified_time"), *tag("og:updated_time"), *_ld_values(root, "dateModified")),
+        "published": _first_date(*tag("article:published_time"), *(o.get("datePublished") for o in ld),
+                                 getattr(doc, "date", None)),
+        "modified": _first_date(*tag("article:modified_time"), *tag("og:updated_time"),
+                                *(o.get("dateModified") for o in ld)),
         "author": author.strip()[:MAX_AUTHOR_CHARS] if isinstance(author, str) else None,
         "links": _article_links(root, url),
     }
     return {k: v for k, v in meta.items() if v} or None
 
 
-async def _page_meta_or_none(html: str, url: str, doc) -> dict | None:
-    """The article matters more than its metadata: any failure is meta None."""
-    if len(html) > MAX_META_HTML_CHARS:
+async def _page_meta_or_none(page: str, url: str, doc) -> dict | None:
+    """The article matters more than its metadata: any failure is meta None.
+    What Postgres cannot store (NUL, lone surrogates) is removed."""
+    if len(page) > MAX_META_HTML_CHARS:
         return None
     try:
-        return await asyncio.to_thread(page_meta, html, url, doc)
+        return pg_safe(await asyncio.to_thread(page_meta, page, url, doc))
     except Exception as exc:
         logger.warning("page_meta_failed", url=url, error=repr(exc)[:200])
         return None

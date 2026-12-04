@@ -8,6 +8,7 @@ order matters: langfuse must wrap openai before any client is created
 
 import asyncio
 import json
+import re
 import time
 from typing import Any
 
@@ -541,7 +542,7 @@ def _parse_json_loose(content: str) -> Any:
     def _braces() -> Any:
         start, end = text.find("{"), text.rfind("}")
         if start != -1 and end > start:
-            return _strip_nul_characters(json.loads(text[start : end + 1]))
+            return pg_safe(json.loads(text[start : end + 1]))
         raise ValueError("no JSON object in model output")
 
     try:
@@ -562,22 +563,27 @@ def _parse_json_loose(content: str) -> Any:
             raise ValueError(
                 f"model returned a bare {type(parsed).__name__}, not a JSON object"
             ) from None
-    return _strip_nul_characters(parsed)
+    return pg_safe(parsed)
 
 
-def _strip_nul_characters(value: Any) -> Any:
-    """Remove PostgreSQL-incompatible NULs from otherwise valid model JSON.
+_LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
-    JSON permits ``\u0000`` in strings; PostgreSQL text/JSONB does not. Models
-    have emitted it inside summaries and entity names, causing the entire
-    enrichment to be dead-lettered at commit time. Preserve every other byte.
+
+def pg_safe(value: Any) -> Any:
+    """A copy with what PostgreSQL text/JSONB refuses removed: NUL and lone
+    surrogates (U+D800–U+DFFF).
+
+    JSON permits ``\\u0000`` and an unpaired ``\\ud800`` in strings; PostgreSQL
+    does not. Models have emitted NUL inside summaries and entity names, and a
+    fetched page's JSON-LD can carry either, dead-lettering the item at commit
+    time after it was paid for. Every other character is preserved.
     """
     if isinstance(value, str):
-        return value.replace("\x00", "")
+        return _LONE_SURROGATE.sub("", value.replace("\x00", ""))
     if isinstance(value, list):
-        return [_strip_nul_characters(item) for item in value]
+        return [pg_safe(item) for item in value]
     if isinstance(value, dict):
-        return {key: _strip_nul_characters(item) for key, item in value.items()}
+        return {key: pg_safe(item) for key, item in value.items()}
     return value
 
 

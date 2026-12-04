@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -77,7 +78,7 @@ class Settings(BaseSettings):
     # yet. Off until T-012's phase 2 has measured tokens per language and
     # labelled 100 articles; republish the Langfuse prompt (its "copied from the
     # article" sentence) before turning this on.
-    prism_extract_facts: str = "off"
+    prism_extract_facts: Literal["off", "on"] = "off"  # a typo fails at startup, never silently off
     # analysis / briefs / thread-link / digest. Bake-off 2026-09-17 on 30 live
     # multi-source events, judged blind (tools/archive/bakeoff_brief): glm-5.3-flash
     # grounded 0.92 vs qwen3.7-plus 0.91, complete 0.99 vs 0.98, neutral 0.98

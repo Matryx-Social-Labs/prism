@@ -11,8 +11,18 @@ from pathlib import Path
 import pytest
 
 from common.config import get_settings
+from enrichment import schemas
 from enrichment.facts import verify_facts
-from enrichment.schemas import ArticleExtraction, SharedExtraction
+from enrichment.schemas import ArticleExtraction, Place, SharedExtraction
+
+
+@pytest.fixture(autouse=True)
+def _facts_on(monkeypatch):
+    """verify_facts stores nothing with the flag off; these tests are about the rules."""
+    monkeypatch.setenv("PRISM_EXTRACT_FACTS", "on")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 def _shared(**kw) -> SharedExtraction:
@@ -22,13 +32,14 @@ def _shared(**kw) -> SharedExtraction:
 # --- identifiers -------------------------------------------------------------
 
 
-def test_identifier_inside_a_longer_token_is_dropped():
-    shared = _shared(identifiers=[{"kind": "flight", "value": "73"}])
+@pytest.mark.parametrize("value", ["Z1073", "FZ107", "73"])
+def test_identifier_inside_a_longer_token_is_dropped(value):
+    shared = _shared(identifiers=[{"kind": "flight", "value": value}])
 
     out, rejects = verify_facts(shared, "Flight FZ1073 diverted", "The plane FZ1073 landed in Kochi.")
 
     assert out.identifiers == []
-    assert rejects["identifier_not_verbatim"] == 1
+    assert sum(rejects.values()) == 1
 
 
 def test_identifier_differing_only_in_case_is_kept_as_the_model_wrote_it():
@@ -40,9 +51,9 @@ def test_identifier_differing_only_in_case_is_kept_as_the_model_wrote_it():
 
 
 def test_identifier_with_an_off_list_kind_becomes_other():
-    shared = _shared(identifiers=[{"kind": "aircraft", "value": "VT-ANB"}])
+    shared = _shared(identifiers=[{"kind": "aircraft", "value": "VT-AN7"}])
 
-    out, _ = verify_facts(shared, "", "The aircraft, registered VT-ANB, was a Boeing.")
+    out, _ = verify_facts(shared, "", "The aircraft, registered VT-AN7, was a Boeing.")
 
     assert out.identifiers[0].kind == "other"
 
@@ -72,6 +83,53 @@ def test_identifier_found_in_the_title_alone_is_kept():
     assert len(out.identifiers) == 1
 
 
+@pytest.mark.parametrize(
+    "value", ["9876543210", "+91 98765 43210", "1234 5678 9012", "ABCDE1234F", "302", "2026", "(022) 2345-6789"]
+)
+def test_sensitive_shapes_are_refused_even_when_verbatim(value):
+    shared = _shared(identifiers=[{"value": value}])
+
+    out, rejects = verify_facts(shared, "", f"The record reads {value} in full.")
+
+    assert out.identifiers == []
+    assert rejects == {"identifier_sensitive": 1}
+
+
+@pytest.mark.parametrize("value", ["12951", "FZ1073", "CVE-2026-1234", "KA-01-AB-1234"])
+def test_codes_are_kept_when_verbatim(value):
+    shared = _shared(identifiers=[{"value": value}])
+
+    out, _ = verify_facts(shared, "", f"The record reads {value} in full.")
+
+    assert [i.value for i in out.identifiers] == [value]
+
+
+@pytest.mark.parametrize("text", ["ವಿಮಾನ FZ1073ನಲ್ಲಿ ಪ್ರಯಾಣ", "விமானம் FZ1073இல் தரையிறங்கியது", "ರೈಲು 12951ರಲ್ಲಿ"])
+def test_a_code_carrying_an_attached_indic_case_suffix_is_kept(text):
+    value = "12951" if "12951" in text else "FZ1073"
+    shared = _shared(identifiers=[{"value": value}])
+
+    out, _ = verify_facts(shared, "", text)
+
+    assert [i.value for i in out.identifiers] == [value]
+
+
+def test_an_identifier_with_no_digit_is_dropped():
+    out, rejects = verify_facts(_shared(identifiers=[{"value": "VT-ANB"}]), "", "registered VT-ANB")
+
+    assert out.identifiers == []
+    assert rejects == {"identifier_no_digit": 1}
+
+
+@pytest.mark.parametrize(("value", "text"), [("FZ1073", "Flight FZ 1073 landed"), ("A1" * 41, "A1" * 41)],
+                         ids=["separator-differs", "over-80-chars"])
+def test_an_identifier_not_matched_exactly_is_dropped(value, text):
+    out, rejects = verify_facts(_shared(identifiers=[{"value": value}]), "", text)
+
+    assert out.identifiers == []
+    assert rejects == {"identifier_not_verbatim": 1}
+
+
 # --- figures -----------------------------------------------------------------
 
 
@@ -84,20 +142,47 @@ def test_figure_with_a_quantity_its_span_does_not_state_is_dropped():
     assert rejects["figure_quantity_mismatch"] == 1
 
 
-def test_figure_in_lakh_passes_the_digit_rule():
-    shared = _shared(figures=[{"quantity": 500000, "unit": "INR", "counts": "compensation", "span": "₹5 lakh"}])
+@pytest.mark.parametrize(
+    ("quantity", "span"),
+    [
+        (174, "174 passengers were aboard"),
+        (0, "0 deaths"),
+        (10, "10–12 dead"),
+        (15_000_000, "1.5 crore"),
+        (25_000_000_000, "₹2,500 crore"),
+        (2_500_000, "25 lakh"),
+        (500_000, "₹5 lakh"),
+        (0.25, "0.25%"),
+        (174_000, "1,74,000 people"),
+        (-3.5, "-3.5 degrees"),
+        (1.23456789, "1.23456789 units"),
+        (2024, "In 2024, 174 people died"),  # magnitude and relevance are labelled in phase 2, not checked here
+    ],
+)
+def test_a_quantity_equal_to_one_number_in_its_span_is_kept(quantity, span):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "x", "span": span}])
 
-    out, _ = verify_facts(shared, "", "The family will receive ₹5 lakh as compensation.")
+    out, rejects = verify_facts(shared, "", f"Reported: {span}.")
 
-    assert out.figures[0].quantity == 500000
+    assert len(out.figures) == 1, rejects
 
 
-def test_figure_in_indian_grouping_passes_the_digit_rule():
-    shared = _shared(figures=[{"quantity": 174000, "counts": "people", "span": "1,74,000 people"}])
+@pytest.mark.parametrize("quantity", [7, 17, 0])
+def test_a_quantity_that_is_only_part_of_a_number_in_its_span_is_dropped(quantity):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "aboard", "span": "174 passengers were aboard"}])
 
-    out, _ = verify_facts(shared, "", "About 1,74,000 people were evacuated.")
+    out, rejects = verify_facts(shared, "", "In all, 174 passengers were aboard.")
 
-    assert len(out.figures) == 1
+    assert out.figures == []
+    assert rejects["figure_quantity_mismatch"] == 1
+
+
+@pytest.mark.parametrize("quantity", ["NaN", "inf", "-inf", "1e999", 1e999, float("nan"), True])
+def test_a_non_finite_or_boolean_quantity_is_none(quantity):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "x", "span": "12 dead"}])
+
+    assert shared.figures[0].quantity is None
+    assert verify_facts(shared, "", "12 dead")[0].figures == []
 
 
 def test_figure_stated_in_words_skips_the_digit_rule():
@@ -117,20 +202,17 @@ def test_figure_whose_span_is_a_translation_is_dropped():
     assert rejects["figure_not_verbatim"] == 1
 
 
-def test_devanagari_digit_article_matches_an_ascii_digit_span():
-    shared = _shared(figures=[{"quantity": 12, "counts": "deaths", "span": "12 लोगों की मौत"}])
+@pytest.mark.parametrize(
+    ("span", "text"),
+    [("12 लोगों की मौत", "हादसे में १२ लोगों की मौत हो गई।"), ("१२ लोगों की मौत", "हादसे में 12 लोगों की मौत हो गई।")],
+    ids=["devanagari-article", "devanagari-span"],
+)
+def test_devanagari_and_ascii_digits_match_each_other(span, text):
+    shared = _shared(figures=[{"quantity": 12, "counts": "deaths", "span": span}])
 
-    out, _ = verify_facts(shared, "", "हादसे में १२ लोगों की मौत हो गई।")
+    out, _ = verify_facts(shared, "", text)
 
-    assert out.figures[0].span == "12 लोगों की मौत"
-
-
-def test_ascii_digit_article_matches_a_devanagari_digit_span():
-    shared = _shared(figures=[{"quantity": 12, "counts": "deaths", "span": "१२ लोगों की मौत"}])
-
-    out, _ = verify_facts(shared, "", "हादसे में 12 लोगों की मौत हो गई।")
-
-    assert out.figures[0].span == "१२ लोगों की मौत"
+    assert out.figures[0].span == span
 
 
 def test_span_differing_from_the_article_only_by_a_zwnj_matches():
@@ -191,6 +273,56 @@ def test_place_found_with_an_unfound_district_keeps_the_place_without_it():
     assert out.place.district is None and out.place.state == "Karnataka" and out.place.level is None
 
 
+@pytest.mark.parametrize(
+    ("name", "text", "kept"),
+    [
+        ("Goa", "Floods in Goalpara district.", False),
+        ("Goa", "Floods in North Goa today.", True),
+        ("Kullu", "LANDSLIDE IN KULLU", True),
+        ("ullu", "Landslide in Kullu.", False),
+        ("சென்னை", "சென்னையில் கனமழை", True),
+    ],
+)
+def test_place_matches_casefolded_from_a_word_edge(name, text, kept):
+    out, _ = verify_facts(_shared(place={"name": name}), "", text)
+
+    assert (out.place is not None) is kept
+
+
+def test_place_district_and_state_follow_the_same_edges():
+    shared = _shared(place={"name": "Hunsur", "district": "Mysuru", "state": "Goa"})
+
+    out, _ = verify_facts(shared, "", "A wall fell in Hunsur, MYSURU district, near Goalpara.")
+
+    assert out.place.district == "Mysuru" and out.place.state is None
+
+
+@pytest.mark.parametrize(
+    ("event_type", "form", "want"),
+    [("Court (a ruling, hearing or order)", "report (one happening)", ("court", "report"))],
+)
+def test_an_echoed_gloss_folds_to_its_value(event_type, form, want):
+    out, rejects = verify_facts(_shared(event_type=event_type, form=form), "", "x")
+
+    assert (out.event_type, out.form) == want
+    assert rejects == {}
+
+
+def test_flag_off_stores_no_facts_whatever_the_model_sent(monkeypatch):
+    monkeypatch.setenv("PRISM_EXTRACT_FACTS", "off")
+    get_settings.cache_clear()
+    shared = _shared(
+        event_type="data_breach", form="report", place={"name": "Hunsur"},
+        identifiers=[{"value": "12951"}], figures=[{"quantity": 3, "counts": "deaths", "span": "3 dead"}],
+    )
+
+    out, rejects = verify_facts(shared, "", "Train 12951 near Hunsur: 3 dead.")
+
+    assert (out.identifiers, out.figures, out.place, out.form) == ([], [], None, None)
+    assert out.event_type == "other"
+    assert rejects == {"event_type_off_list": 1}
+
+
 def test_form_is_normalised_and_off_list_becomes_none():
     assert verify_facts(_shared(form="Live Blog"), "", "x")[0].form == "live_blog"
     assert verify_facts(_shared(form="press release"), "", "x")[0].form is None
@@ -241,6 +373,39 @@ def test_numeric_string_quantity_is_parsed():
     assert len(shared.figures) == 1
 
 
+def test_a_single_object_where_a_list_belongs_is_one_item():
+    shared = _shared(figures={"quantity": 3, "counts": "deaths", "span": "3 dead"}, identifiers={"value": "12951"})
+
+    assert len(shared.figures) == 1 and shared.identifiers[0].value == "12951"
+
+
+@pytest.mark.parametrize(("raw", "want"), [(12951.0, "12951"), (12951, "12951"), (" FZ1073 ", "FZ1073")])
+def test_a_numeric_identifier_becomes_its_written_code(raw, want):
+    assert _shared(identifiers=[{"value": raw}]).identifiers[0].value == want
+
+
+def test_a_boolean_identifier_is_dropped_and_logged(monkeypatch):
+    logged = []
+    monkeypatch.setattr(schemas.logger, "info", lambda event, **kw: logged.append((event, kw)))
+
+    shared = _shared(identifiers=[{"value": True}, {"value": "12951"}])
+
+    assert [i.value for i in shared.identifiers] == ["12951"]
+    assert logged == [("extraction_item_malformed", {"model": "Identifier"})]
+
+
+def test_a_place_instance_is_kept():
+    place = Place(name="Hunsur")
+
+    assert SharedExtraction(headline_summary="x", place=place).place == place
+
+
+def test_the_fact_fields_come_last_in_the_schema():
+    props = list(SharedExtraction.model_json_schema()["properties"])
+
+    assert props[-4:] == ["identifiers", "figures", "place", "form"]
+
+
 @pytest.mark.parametrize("stance", [{"label": "critical", "toward": "govt"}, "critical"])
 def test_old_stored_output_with_stance_and_sentiment_still_validates(stance):
     old = {"shared": {"event_type": "data_breach", "headline_summary": "x", "stance": stance, "sentiment": -0.4}}
@@ -254,15 +419,20 @@ def test_old_stored_output_with_stance_and_sentiment_still_validates(stance):
 # --- fallback prompt -----------------------------------------------------------
 
 
-def test_fallback_prompt_drops_stance_and_sentiment_and_still_compiles(monkeypatch):
+def test_fallback_prompt_drops_stance_and_sentiment_and_carries_every_input(monkeypatch):
     path = Path(__file__).parent.parent / "common/prompts/fallbacks/extract-shared.json"
     system = json.loads(path.read_text())[0]["content"]
     monkeypatch.delenv("PRISM_LANGFUSE_ENABLED", raising=False)
     get_settings.cache_clear()
     from common.observability import fetch_prompt
 
-    compiled = fetch_prompt("extract-shared").compile(title="t", source="s", published_at="p", text="x")
+    sentinels = {"title": "TITLE-SENTINEL", "source": "SOURCE-SENTINEL", "published_at": "DATE-SENTINEL",
+                 "text": "TEXT-SENTINEL"}
+    try:
+        compiled = json.dumps(fetch_prompt("extract-shared").compile(**sentinels))
+    finally:
+        get_settings.cache_clear()
 
     assert "stance:" not in system and "sentiment:" not in system
     assert "any field the schema says to copy" in system
-    assert compiled
+    assert all(value in compiled for value in sentinels.values())

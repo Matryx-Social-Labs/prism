@@ -30,31 +30,24 @@ from correlation.verify import gist_text
 from enrichment.claims import verify_claims
 from enrichment.facts import verify_facts
 from enrichment.fulltext import HEAD_CHARS, MIN_HEAD_SHARE, retrieve_fulltext
-from enrichment.schemas import ArticleExtraction, extract_prune_fields
+from enrichment.schemas import ArticleExtraction, SharedExtraction, extract_prune_fields, facts_on
 
 logger = get_logger(__name__)
 
 MAX_EXTRACT_CHARS = 12000
 # A raw item's paid mark outlives any redelivery: XAUTOCLAIM, the stalled-item sweep.
 PAID_MARK_TTL_S = 14 * 86400
-# How long a delivery's claim on an item keeps a twin from extracting it. The
-# stream redelivers a dead consumer's message only after this idle time, and a
-# live handler's heartbeat keeps XAUTOCLAIM away, so nothing legitimate asks for
-# the item sooner than the lease lapses. A handler that outlives the lease
-# degrades to the old behaviour (the unique index), never worse. No release step:
-# the article's existence, not the lease, is what ends the work.
+# A claim keeps a twin from paying for the same item. 300 s = the stream's own
+# redelivery idle time, so nothing legitimate asks sooner; a handler that outlives
+# it degrades to the unique index. No release: the article's existence ends the work.
 EXTRACT_CLAIM_LEASE_S = stream.STALE_CLAIM_IDLE_MS // 1000
 
 
 class ExtractionClaimHeld(TimeoutError):
-    """A live twin delivery holds this item's extraction lease.
+    """The item's extraction lease is held (a twin, or this entry's earlier attempt).
 
-    A TimeoutError because common/stream.py::_is_transient treats one as
-    transient: _handle_one leaves the message pending and XAUTOCLAIM redelivers
-    it after five minutes, by which time the twin's article exists (ack) or its
-    lease has lapsed (this delivery extracts). Returning instead would ack the
-    only remaining copy while the twin could still die, and the item would wait
-    for the 20-minute stalled sweep on every deploy."""
+    A TimeoutError so the stream treats it as transient and redelivers after the
+    lease; returning would ack the only copy while the holder could still die."""
 
 
 async def _claim(session, raw_item_id: uuid.UUID) -> Row | None:
@@ -85,7 +78,8 @@ async def _refuse_if_held(raw_item_id: uuid.UUID) -> None:
         row = (
             await session.execute(
                 sa_text(
-                    "SELECT relevance, EXISTS (SELECT 1 FROM articles a WHERE a.raw_item_id = ri.id) AS enriched "
+                    "SELECT relevance, extract_claimed_at, "
+                    "EXISTS (SELECT 1 FROM articles a WHERE a.raw_item_id = ri.id) AS enriched "
                     "FROM raw_items ri WHERE ri.id = :id"
                 ),
                 {"id": raw_item_id},
@@ -94,8 +88,10 @@ async def _refuse_if_held(raw_item_id: uuid.UUID) -> None:
     if row is None or row.relevance != "relevant" or row.enriched:
         return
     await timings.count("extract.claim_refused")
-    logger.info("extraction_claim_held", raw_item_id=str(raw_item_id))
-    raise ExtractionClaimHeld(f"raw item {raw_item_id} is being extracted by another delivery")
+    logger.info("extraction_claim_held", raw_item_id=str(raw_item_id), claimed_at=str(row.extract_claimed_at))
+    raise ExtractionClaimHeld(
+        f"raw item {raw_item_id}: the extraction lease is held by another delivery or an earlier attempt of this one"
+    )
 
 
 @observe(name="enrichment-stage")
@@ -314,6 +310,8 @@ async def handle_classified_item(payload: dict) -> None:
                 )
             )
 
+    # Redis, so outside the transaction above.
+    await _count_facts(shared, fact_rejects, language)
     await stream.publish(
         stream.ENRICHED_ITEMS,
         EnrichedItemMessage(
@@ -322,6 +320,22 @@ async def handle_classified_item(payload: dict) -> None:
             enrichment_id=str(enrichment_id),
         ).model_dump(),
     )
+
+
+async def _count_facts(shared: SharedExtraction, rejects: dict[str, int], language: str | None) -> None:
+    """Per-language kept/rejected fact counts, so a language losing all its facts
+    shows on the timings page rather than only in per-article logs."""
+    if rejects.get("event_type_off_list"):
+        await timings.count("extract.event_type_off_list")
+    if not facts_on():
+        return
+    lang = language or "und"
+    kept = len(shared.identifiers) + len(shared.figures) + (1 if shared.place else 0)
+    rejected = sum(n for reason, n in rejects.items() if reason != "event_type_off_list")
+    if kept:
+        await timings.count(f"extract.facts.kept.{lang}", kept)
+    if rejected:
+        await timings.count(f"extract.facts.rejected.{lang}", rejected)
 
 
 def cyber_classified(classification: dict) -> bool:

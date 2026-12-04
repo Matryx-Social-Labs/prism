@@ -137,8 +137,8 @@ class Enrichment(TimestampMixin, Base):
     event_type: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
     occurred_at: Mapped[date | None] = mapped_column(Date)
-    sentiment: Mapped[float | None] = mapped_column(Float)
-    shared_fields: Mapped[dict | None] = mapped_column(JSONB)  # claims, stance, regions, entities, impacts
+    sentiment: Mapped[float | None] = mapped_column(Float)  # no longer written since T-012; the column goes in T-028
+    shared_fields: Mapped[dict | None] = mapped_column(JSONB)  # claims, regions, entities, and the extracted facts (enrichment/facts.py)
     lens_fields: Mapped[dict | None] = mapped_column(JSONB)  # keyed by lens, e.g. {"cyber": {...}}
     raw_model_output: Mapped[dict | None] = mapped_column(JSONB)  # for reproducibility
     model: Mapped[str | None] = mapped_column(Text)  # provider + model id, for auditability

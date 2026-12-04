@@ -86,3 +86,13 @@ def test_flag_on_shows_the_fact_fields(monkeypatch):
     assert FACT_FIELDS <= set(schema["$defs"]["SharedExtraction"]["properties"])
     assert {"Identifier", "Figure", "Place"} <= set(schema["$defs"])
     assert "ExtractedImpact" not in schema["$defs"]
+
+
+def test_a_mistyped_facts_flag_fails_at_startup():
+    import pytest
+    from pydantic import ValidationError
+
+    from common.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(prism_extract_facts="On")

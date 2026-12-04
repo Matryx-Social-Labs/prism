@@ -6,16 +6,20 @@ uq_articles_raw_item then dead-lettered the loser as a re-bill.
 """
 
 import asyncio
+import json
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 import enrichment.consumer as ec
+from common.config import get_settings
 from common.db import session_scope
 from common.stream import _is_transient
-from enrichment.schemas import ArticleExtraction
+from enrichment.schemas import FACT_FIELDS, ArticleExtraction
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -60,18 +64,22 @@ async def _row(rid: uuid.UUID) -> dict:
         )).mappings().one())
 
 
-def _stub(monkeypatch, gate: asyncio.Event | None = None) -> dict:
-    """Stub the network, the model and Redis; count extractor calls and counters."""
-    seen: dict = {"extract": 0, "counts": []}
+ARTICLE = "A claim test happened. " * 20
 
-    async def _chat(**_kw) -> ArticleExtraction:
+
+def _stub(monkeypatch, gate: asyncio.Event | None = None, output: dict | None = None, text: str = ARTICLE) -> dict:
+    """Stub the network, the model and Redis; count extractor calls and counters."""
+    seen: dict = {"extract": 0, "counts": [], "n": {}}
+
+    async def _chat(**kw) -> ArticleExtraction:
         seen["extract"] += 1
+        seen["prune_fields"] = kw.get("prune_fields")
         if gate is not None:
             await gate.wait()
-        return ArticleExtraction.model_validate({"shared": {"headline_summary": "A claim test happened."}})
+        return ArticleExtraction.model_validate(output or {"shared": {"headline_summary": "A claim test happened."}})
 
     async def _fulltext(url, body, title=None):
-        return "A claim test happened. " * 20, "direct", None, None
+        return text, "direct", None, None
 
     async def _embed(chunks):
         return [[0.0] * 768 for _ in chunks]
@@ -81,6 +89,7 @@ def _stub(monkeypatch, gate: asyncio.Event | None = None) -> dict:
 
     async def _count(name: str, n: int = 1) -> None:
         seen["counts"].append(name)
+        seen["n"][name] = n
 
     async def _seen_before(_key: str, _ttl: int) -> bool:
         return False
@@ -130,16 +139,18 @@ async def test_two_concurrent_deliveries_buy_one_extraction(monkeypatch):
     gate = asyncio.Event()
     seen = _stub(monkeypatch, gate)
 
-    async def _release_when_one_is_in_flight() -> None:
-        while seen["extract"] == 0:
-            await asyncio.sleep(0.01)
-        await asyncio.sleep(0.2)  # the twin's claim has had time to be refused
+    async def _release_when_the_twin_is_settled() -> None:
+        # The twin is refused (the expected path) or, if the claim is broken, also
+        # extracting; either way the gate opens and the assertions say which.
+        async with asyncio.timeout(10):
+            while "extract.claim_refused" not in seen["counts"] and seen["extract"] < 2:
+                await asyncio.sleep(0.01)
         gate.set()
 
     results = await asyncio.gather(
         ec.handle_classified_item({"raw_item_id": str(rid)}),
         ec.handle_classified_item({"raw_item_id": str(rid)}),
-        _release_when_one_is_in_flight(),
+        _release_when_the_twin_is_settled(),
         return_exceptions=True,
     )
 
@@ -210,3 +221,101 @@ async def test_the_page_meta_is_stored_only_for_the_direct_page(monkeypatch, rep
     async with session_scope() as s:
         meta = (await s.execute(text("SELECT meta FROM articles WHERE raw_item_id = :r"), {"r": str(rid)})).scalar_one()
     assert meta == stored
+
+
+@contextmanager
+def _facts_flag(monkeypatch, value: str) -> Iterator[None]:
+    monkeypatch.setenv("PRISM_EXTRACT_FACTS", value)
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        get_settings.cache_clear()
+
+
+FACT_ARTICLE = "Train 12951 was delayed near the station. " + ARTICLE
+MODEL_OUTPUT = {
+    "shared": {
+        "headline_summary": "A claim test happened.",
+        "event_type": "data_breach",
+        "identifiers": [{"kind": "train", "value": "12951"}, {"kind": "train", "value": "22222"}],
+        "figures": [{"quantity": 7, "counts": "deaths", "span": "7 people died"}],
+        "place": {"name": "Hunsur"},
+        "form": "report",
+        "sentiment": -0.4,
+    }
+}
+
+
+async def _stored(rid: uuid.UUID) -> dict:
+    async with session_scope() as s:
+        row = (await s.execute(
+            text("SELECT e.event_type, e.sentiment, e.shared_fields, e.raw_model_output FROM enrichments e "
+                 "JOIN articles a ON a.id = e.article_id WHERE a.raw_item_id = :r"), {"r": str(rid)},
+        )).mappings().one()
+    jsonb = ("shared_fields", "raw_model_output")
+    return {k: json.loads(v) if k in jsonb and isinstance(v, str) else v for k, v in row.items()}
+
+
+async def test_the_stored_enrichment_holds_the_verified_facts_not_the_raw_ones(monkeypatch):
+    await _require_db()
+    rid = await _seed()
+    seen = _stub(monkeypatch, output=MODEL_OUTPUT, text=FACT_ARTICLE)
+
+    with _facts_flag(monkeypatch, "on"):
+        await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    row = await _stored(rid)
+    assert row["event_type"] == "other"
+    assert [i["value"] for i in row["shared_fields"]["identifiers"]] == ["12951"]
+    assert row["shared_fields"]["figures"] == [] and row["shared_fields"]["place"] is None
+    assert row["sentiment"] is None
+    assert [i["value"] for i in row["raw_model_output"]["shared"]["identifiers"]] == ["12951", "22222"]
+    # kept: one identifier; rejected: the unseen identifier, the figure and the place
+    assert seen["n"] == {"extract.facts.kept.und": 1, "extract.facts.rejected.und": 3, "extract.event_type_off_list": 1}
+
+
+async def test_flag_off_stores_no_facts_whatever_the_model_sent(monkeypatch):
+    await _require_db()
+    rid = await _seed()
+    seen = _stub(monkeypatch, output=MODEL_OUTPUT, text=FACT_ARTICLE)
+
+    with _facts_flag(monkeypatch, "off"):
+        await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    shared = (await _stored(rid))["shared_fields"]
+    assert (shared["identifiers"], shared["figures"], shared["place"], shared["form"]) == ([], [], None, None)
+    assert seen["n"] == {"extract.event_type_off_list": 1}
+
+
+async def test_an_old_output_reused_for_the_same_url_is_stored_without_its_retired_fields(monkeypatch):
+    await _require_db()
+    rid = await _seed()
+    seen = _stub(monkeypatch)
+    old = {"shared": {"headline_summary": "An old extraction.", "event_type": "data_breach",
+                      "stance": {"label": "critical", "toward": "govt"}, "sentiment": -0.4}}
+
+    async def _same_url(_url):
+        return ARTICLE, old, "openrouter:old-model"
+
+    monkeypatch.setattr(ec, "_extraction_for_same_url", _same_url)
+
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    row = await _stored(rid)
+    assert seen["extract"] == 0
+    assert row["event_type"] == "other" and row["sentiment"] is None
+    assert "stance" not in row["shared_fields"]
+
+
+@pytest.mark.parametrize("flag", ["off", "on"])
+async def test_the_consumer_prunes_the_facts_only_with_the_flag_off(monkeypatch, flag):
+    await _require_db()
+    rid = await _seed()
+    seen = _stub(monkeypatch)
+
+    with _facts_flag(monkeypatch, flag):
+        await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    pruned = seen["prune_fields"]
+    assert (FACT_FIELDS <= pruned) if flag == "off" else (pruned == {"impacts"})
