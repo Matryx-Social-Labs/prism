@@ -31,6 +31,12 @@ describe("todaySections", () => {
     expect(t.sections[0].href).toBe("/sector/politics");
   });
 
+  it("counts a record tagged with a state alone as India's, not the world's", () => {
+    const t = todaySections([...items, rec("ka2", 4, { regions: ["IN-KA"] })], { state: null });
+    expect(ids(t.sections.find((s) => s.key === "world")!.all)).toEqual(["w2"]);
+    expect(ids(t.sections[0].all)).toContain("ka2");
+  });
+
   it("gives the reader's state its own section first when they have set one", () => {
     const t = todaySections(items, { state: "IN-KA", stateName: "Karnataka" });
     expect(t.sections[0]).toMatchObject({ key: "state", title: "Karnataka", href: "/state/karnataka" });

@@ -12,6 +12,18 @@ describe("fallbackCode", () => {
     expect(fallbackCode("Daily News")).toBe("DA");
   });
 
+  it("reads every dash in a name as a space", () => {
+    expect(fallbackCode("The Hindu — Business — Line")).toBe("HBL");
+    expect(fallbackCode("Mint – Lounge")).toBe("ML");
+  });
+
+  it("takes whole characters of an Indian-script name, never a consonant with its virama hanging", () => {
+    expect(fallbackCode("ಪ್ರಜಾವಾಣಿ")).toBe("ಪ್ರಜಾ");
+    expect(fallbackCode("ಉದಯವಾಣಿ")).toBe("ಉದ");
+    expect(fallbackCode("दैनिक भास्कर")).toBe("दैभा");
+    expect(fallbackCode("प्रभात खबर")).toBe("प्रख");
+  });
+
   it("prints ? when there is no name", () => {
     expect(fallbackCode(null)).toBe("?");
     expect(fallbackCode("")).toBe("?");

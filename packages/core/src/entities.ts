@@ -5,8 +5,11 @@ import { stateBySlug } from "./regions";
  * mark them (DESIGN.md § Entity marks). Rules, all about reading comfort:
  *
  * - Longest name first, so "Indian Navy" wins over "India" inside it.
- * - Whole words only, Unicode-aware, case-sensitive for names shorter than
- *   four characters (so "US" never marks "us") and case-insensitive otherwise.
+ * - Whole words only, Unicode-aware: a vowel sign, a virama or a joiner next
+ *   to the name means it is inside a longer word ("भारत" in "भारती").
+ * - Case-sensitive for names shorter than four characters (so "US" never
+ *   marks "us") and case-insensitive otherwise — but a mention spelled exactly
+ *   as another entity's name is that entity's ("India" is not the INDIA bloc).
  * - ONE mark per entity per passage: the first mention. A paragraph in which
  *   every "India" is underlined is a paragraph nobody finishes. A passage
  *   rendered as several blocks (the read-along splits sentences) goes through
@@ -19,13 +22,14 @@ import { stateBySlug } from "./regions";
 export type Segment<E = { name: string }> = { text: string; entity?: E };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const isWord = (ch: string | undefined) => ch != null && /[\p{L}\p{N}]/u.test(ch);
+const isWord = (ch: string | undefined) => ch != null && /[\p{L}\p{N}\p{M}\u200C\u200D]/u.test(ch);
 
 export function markEntities<E extends { name: string }>(text: string, entities: readonly E[], seen?: Set<string>): Segment<E>[] {
   if (!text || entities.length === 0) return [{ text }];
   const names = [...new Map(entities.map((e) => [e.name.trim(), e])).values()]
     .filter((e) => e.name.trim().length >= 2)
     .sort((a, b) => b.name.length - a.name.length);
+  const spellings = new Set(names.map((e) => e.name.trim()));
   const taken: [number, number, E][] = [];
   for (const e of names) {
     const name = e.name.trim();
@@ -37,6 +41,7 @@ export function markEntities<E extends { name: string }>(text: string, entities:
       const end = start + m[0].length;
       if (isWord(text[start - 1]) || isWord(text[end])) continue; // inside a word
       if (taken.some(([s, t]) => start < t && end > s)) continue; // overlaps a longer name
+      if (m[0] !== name && spellings.has(m[0])) continue; // another entity's own spelling
       taken.push([start, end, e]);
       seen?.add(name);
       break; // first mention only

@@ -1,8 +1,12 @@
+import { clusters } from "./graphemes";
+
 /** Pure helpers on the reports: an outlet's fallback code, the [n] index, the languages not yet read. */
 export function fallbackCode(name: string | null | undefined): string {
-  const words = (name ?? "").replace("—", " ").split(/\s+/).filter((w) => w && !/^(the|of|news|&|and)$/i.test(w));
+  const words = (name ?? "").replace(/[—–]/g, " ").split(/\s+/).filter((w) => w && !/^(the|of|news|&|and)$/i.test(w));
   if (words.length === 0) return "?";
-  return (words.length === 1 ? words[0].slice(0, 2) : words.slice(0, 3).map((w) => w[0]).join("")).toUpperCase();
+  // Whole characters: two UTF-16 units of "ಪ್ರಜಾವಾಣಿ" are a consonant and a hanging virama.
+  const letters = words.length === 1 ? clusters(words[0]).slice(0, 2) : words.slice(0, 3).map((w) => clusters(w)[0]);
+  return letters.join("").toUpperCase();
 }
 
 /** One index for [n], shared by the quotes and the report cards. */
