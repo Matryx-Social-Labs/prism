@@ -37,11 +37,21 @@ describe("markEntities — the record's named entities, marked for reading", () 
     expect(kinds("The INDIA bloc met; India watched.")).toEqual([["INDIA", "organization"], ["India", "government"]]);
     // With no mention of its own, the bloc takes none of the country's.
     expect(kinds("India votes in May; India waits.")).toEqual([["India", "government"]]);
+    // A lower-case mention is nobody's spelling: it goes to the entity whose own spelling is not in the text.
+    expect(kinds("india is here. The INDIA bloc met.")).toEqual([["india", "government"], ["INDIA", "organization"]]);
+  });
+
+  it("marks the mention in the name's own spelling before an earlier one in another case", () => {
+    // The record names the bloc and not the country: "India" is not its mention when "INDIA" is in the text.
+    const segs = markEntities("India votes in May; the INDIA bloc named its candidates.", [E("INDIA", "organization")]);
+    expect(segs.filter((s) => s.entity).map((s) => s.text)).toEqual(["INDIA"]);
   });
 
   it("is case-sensitive for short names so US never marks us", () => {
     expect(markEntities("tell us what the US said", [E("US")]).filter((s) => s.entity).map((s) => s.text)).toEqual(["US"]);
     expect(markEntities("modi said", [E("Modi", "person")]).filter((s) => s.entity)).toHaveLength(1); // long names match case-insensitively
+    // With no mention in its own spelling, the first in any case, not a later one.
+    expect(markEntities("modi said; MODI replied", [E("Modi", "person")]).filter((s) => s.entity).map((s) => s.text)).toEqual(["modi"]);
   });
 
   it("marks once per passage across blocks, and is pure — the same input marks the same words twice", () => {
