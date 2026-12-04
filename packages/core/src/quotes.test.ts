@@ -139,6 +139,13 @@ describe("reported speech", () => {
     expect(saidWords(said("q2", "We will reopen the bridge on Monday"), 10)).toBe("“We will r…”");
   });
 
+  it("cuts on a whole character: never between a consonant and its sign, never inside an emoji", () => {
+    // slice(0, 5) ended on न with its vowel sign and anusvara cut off; slice(0, 7) on ರ with a hanging virama.
+    expect(saidWords(said("hi", "किसानों की आय दोगुनी होगी"), 6)).toBe("“किसा…”");
+    expect(saidWords(reported, 8)).toBe("ಪೌರಕಾ…");
+    expect(saidWords(said("e", "Great 👍 news for farmers"), 8)).toBe("“Great …”");
+  });
+
   it("counts quotes and reported words apart", () => {
     expect(saidCount([said("a", "one"), said("b", "two"), reported])).toBe("2 quotes · 1 reported");
     expect(saidCount([said("a", "one")])).toBe("1 quote");

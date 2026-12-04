@@ -15,9 +15,14 @@ export function parseDay(s: string): string | null {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
 }
 
-/** Today on the newsroom clock, yyyy-mm-dd. */
+const IST_OFFSET_MS = 5.5 * 3_600_000; // no daylight saving since 1945
+
+/**
+ * Today on the newsroom clock, yyyy-mm-dd. By arithmetic, not a locale's date
+ * format: the app's engine takes its locale data from the device.
+ */
 export function istToday(now: Date = new Date()): string {
-  return now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /** "27 September 2026": a calendar date, so no zone is involved. */

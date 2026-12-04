@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type DayReading, SETTLED_DAY_REVALIDATE, YOUNG_DAY_REVALIDATE, archiveMonths, bySubject, dayRevalidate, dayStrip, istToday, longDay, monthGrid, parseDay } from "./archive";
 
 describe("parseDay", () => {
@@ -17,6 +17,19 @@ describe("the IST calendar", () => {
     // 20:00 UTC on the 28th is 01:30 on the 29th in India.
     expect(istToday(new Date("2026-09-28T20:00:00Z"))).toBe("2026-09-29");
     expect(istToday(new Date("2026-09-28T18:00:00Z"))).toBe("2026-09-28");
+  });
+
+  it("turns the day at 18:30 UTC, and reads no locale's date format to say so", () => {
+    expect(istToday(new Date("2026-12-04T18:29:59Z"))).toBe("2026-12-04");
+    expect(istToday(new Date("2026-12-04T18:30:00Z"))).toBe("2026-12-05");
+    expect(istToday(new Date("2026-12-31T18:30:00Z"))).toBe("2027-01-01");
+    // The app's engine takes locale data from the device: en-CA's default format is not ours to rely on.
+    const device = vi.spyOn(Date.prototype, "toLocaleDateString").mockReturnValue("04/12/2026");
+    try {
+      expect(istToday(new Date("2026-12-04T10:00:00Z"))).toBe("2026-12-04");
+    } finally {
+      device.mockRestore();
+    }
   });
 
   it("prints a date in words, with no zone to get wrong", () => {

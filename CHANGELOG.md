@@ -3,6 +3,37 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.3] - 2026-12-04
+
+### Fixed — four shared rules that printed the wrong thing on Indian-language text
+- **An entity was linked from inside a longer word.** The whole-word test in `packages/core` `entities.ts` knew
+  letters and digits but not vowel signs or viramas, so "भारत" was linked from inside "भारती एयरटेल" (and
+  "महाभारत", and Kannada "ಭಾರತೀಯ"), with the sign left outside the link. Marks and the two joiners now count as
+  part of a word.
+- **Two entities whose names differ only by case took each other's links.** With both "INDIA" (the bloc) and
+  "India" on a record, whichever was listed first took the first mention in either case. A name's own spelling
+  is now marked first, and a mention spelled exactly as another entity's name is never taken by a looser match.
+  A record with one such entity still marks a mention in another case when its own spelling is absent.
+- **An outlet's fallback code could be half a letter.** `fallbackCode` cut by UTF-16 unit: "ಪ್ರಜಾವಾಣಿ" gave "ಪ್",
+  a consonant with a hanging virama, and "दैनिक भास्कर" gave "दभ", both vowel signs dropped. It now takes whole
+  characters ("ಪ್ರಜಾ", "दैभा"), and reads every em or en dash in a name as a space ("The Hindu — Business — Line"
+  is "HBL", was "HB—"). No outlet configured today has an Indian-script name, so no code on the site changes.
+- **A quote cut for a share title or an Ask prompt could end mid-syllable** (or inside an emoji). `saidWords`
+  now cuts on a whole character; the budget is unchanged.
+- **One rule for "a character as a reader counts it"**, new `packages/core/src/graphemes.ts` (`clusters`,
+  `clip`): a base with its marks and joiners, and the letter a conjunct-forming virama ties on. Not
+  `Intl.Segmenter`: measured on ICU 78 it still cuts Kannada and Gurmukhi at the virama (it returns "ಪ್" for
+  "ಪ್ರಜಾವಾಣಿ"), and the app's engine has none. Tamil's pulli is left out on purpose.
+- **Today's date on the newsroom clock is arithmetic now** (`istToday`: UTC + 05:30), not the `en-CA` locale's
+  date format, which the app's engine takes from the device. Compared with the old rule on 389,670 instants
+  from 2024 to 2027, the minute around every 18:30 UTC turn second by second: the same day every time.
+- **Measured.** 30 new assertions and a 14-row table of real words in Devanagari, Kannada, Bengali, Gurmukhi, Gujarati, Odia,
+  Telugu, Malayalam, Tamil and Urdu; 25 mutations of the rules (each virama, each joiner, each fix put back)
+  each fail a test. English output is unchanged at every call site. Both new regular expressions compile on
+  the current Hermes compiler; nothing has yet been run on a device.
+- **Not in this release** (T-064-e): the share card and the X draft still cut text their own way, and the
+  outlet monogram sizes an Indian-script code by the wrong count.
+
 ## [0.0.141.2] - 2026-12-04
 
 ### Added — error tracking on the API, the worker and the web, off until a DSN is set (no reader-facing change)

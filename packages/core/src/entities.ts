@@ -5,9 +5,14 @@ import { stateBySlug } from "./regions";
  * mark them (DESIGN.md § Entity marks). Rules, all about reading comfort:
  *
  * - Longest name first, so "Indian Navy" wins over "India" inside it.
- * - Whole words only, Unicode-aware, case-sensitive for names shorter than
- *   four characters (so "US" never marks "us") and case-insensitive otherwise.
- * - ONE mark per entity per passage: the first mention. A paragraph in which
+ * - Whole words only, Unicode-aware: a vowel sign, a virama or a joiner next
+ *   to the name means it is inside a longer word ("भारत" in "भारती").
+ * - Case-sensitive for names shorter than four characters (so "US" never
+ *   marks "us") and case-insensitive otherwise — but the name's own spelling
+ *   comes first, and a mention spelled exactly as another entity's name is
+ *   that entity's ("India" is not the INDIA bloc).
+ * - ONE mark per entity per passage: the first mention in the name's own
+ *   spelling, else the first in any case. A paragraph in which
  *   every "India" is underlined is a paragraph nobody finishes. A passage
  *   rendered as several blocks (the read-along splits sentences) goes through
  *   markBlocks, which is pure — no set mutated during render, which React's
@@ -19,28 +24,35 @@ import { stateBySlug } from "./regions";
 export type Segment<E = { name: string }> = { text: string; entity?: E };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const isWord = (ch: string | undefined) => ch != null && /[\p{L}\p{N}]/u.test(ch);
+const isWord = (ch: string | undefined) => ch != null && /[\p{L}\p{N}\p{M}\u200C\u200D]/u.test(ch);
 
 export function markEntities<E extends { name: string }>(text: string, entities: readonly E[], seen?: Set<string>): Segment<E>[] {
   if (!text || entities.length === 0) return [{ text }];
   const names = [...new Map(entities.map((e) => [e.name.trim(), e])).values()]
     .filter((e) => e.name.trim().length >= 2)
     .sort((a, b) => b.name.length - a.name.length);
+  const spellings = new Set(names.map((e) => e.name.trim()));
   const taken: [number, number, E][] = [];
   for (const e of names) {
     const name = e.name.trim();
     if (seen?.has(name)) continue; // already marked earlier in this passage
     const re = new RegExp(escape(name), name.length < 4 ? "g" : "gi");
+    let hit: [number, number] | undefined;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text))) {
       const start = m.index;
       const end = start + m[0].length;
       if (isWord(text[start - 1]) || isWord(text[end])) continue; // inside a word
       if (taken.some(([s, t]) => start < t && end > s)) continue; // overlaps a longer name
-      taken.push([start, end, e]);
-      seen?.add(name);
-      break; // first mention only
+      if (m[0] === name) {
+        hit = [start, end];
+        break; // its own spelling: look no further
+      }
+      if (!spellings.has(m[0])) hit ??= [start, end]; // any other case, unless it is another entity's spelling
     }
+    if (!hit) continue;
+    taken.push([...hit, e]);
+    seen?.add(name);
   }
   if (taken.length === 0) return [{ text }];
   taken.sort((a, b) => a[0] - b[0]);

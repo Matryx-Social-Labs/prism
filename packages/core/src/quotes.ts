@@ -6,6 +6,7 @@
 // now holding its words (`quote_aliases`), and an older payload without the
 // map is still read by position.
 import { istTime, shortDate } from "./dateline";
+import { clip } from "./graphemes";
 
 /** The fields of a quote these rules read (the API's ClaimOut is one). */
 export interface QuoteClaim {
@@ -63,10 +64,11 @@ export const isReported = (claim: QuoteClaim) => claim.speech === "reported";
 /**
  * The words as the record may print them in a line of text (a share title, an
  * Ask prompt): a quote inside its quotation marks, reported words never —
- * marks would claim they are the speaker's exact words.
+ * marks would claim they are the speaker's exact words. Cut to `max` UTF-16
+ * units on a whole character, never between a consonant and its vowel sign.
  */
 export function saidWords(claim: QuoteClaim, max?: number): string {
-  const t = max && claim.quote_text.length > max ? `${claim.quote_text.slice(0, max - 1)}…` : claim.quote_text;
+  const t = max && claim.quote_text.length > max ? `${clip(claim.quote_text, max - 1)}…` : claim.quote_text;
   return isReported(claim) ? t : `“${t}”`;
 }
 
