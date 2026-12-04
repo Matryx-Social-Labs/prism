@@ -23,7 +23,7 @@ function RankedRow({ item, n }: { item: FeedItem; n: number }) {
   const credit = item.image_outlet ?? null;
   return (
     <li className="border-b" style={{ borderColor: "var(--line)" }}>
-      <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} className="group grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 py-3.5" style={{ color: "var(--ink)" }}>
+      <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} className="group grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 py-3.5 active:opacity-65" style={{ color: "var(--ink)" }}>
         <span className="p-count pt-1">{n}</span>
         <span className="grid min-w-0 gap-1.5">
           <span {...textAttrs(headlineLang(item.title, item.headline_lang))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{item.title}</span>
@@ -55,7 +55,7 @@ function StoryTile({ s }: { s: TrendingStory }) {
       <Link
         href={`/trending/${s.slug}`}
         rel={followRel(verified)}
-        className="group grid h-full content-start gap-2.5 border p-3.5"
+        className="group grid h-full content-start gap-2.5 border p-3.5 active:opacity-65"
         style={{ borderColor: "var(--line)", borderRadius: "var(--r-record)", background: "var(--surface)", color: "var(--ink)" }}
       >
         <span className="justify-self-start">

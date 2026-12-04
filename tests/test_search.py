@@ -369,6 +369,28 @@ async def test_search_ignores_repeats_one_letter_words_and_words_past_the_cap():
             await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": eid})
 
 
+async def test_search_one_word_orders_title_matches_by_recency_alone():
+    # REGRESSION (T-008 final review): the summary tier was its own ORDER BY key, so among
+    # title matches an OLD record that also had the word in its summary came above a FRESH one.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    old = await _seed(f"Quake{tag} hits the valley", f"Quake{tag} damage is counted", "politics")
+    fresh = await _seed(f"Quake{tag} relief arrives", "Tremors continue", "politics")
+    ids = [str(fresh), str(old)]
+    try:
+        async with session_scope() as s:
+            await s.execute(
+                text("UPDATE events SET last_updated_at = now() - interval '2 days' WHERE id = :o"), {"o": str(old)}
+            )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            got = [i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Quake{tag}"})).json()["items"]]
+        assert got == ids
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
 async def test_search_never_returns_a_record_with_no_sources():
     # tools/repair --fulltext hides a record built from a bio or navigation page
     # by emptying its sources, which every list filters on — search did not, so

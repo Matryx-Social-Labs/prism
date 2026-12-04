@@ -15,8 +15,9 @@ export function ReadingKey({ codes = false, className = "" }: { codes?: boolean;
         <ChevronDown className="transition-transform group-open:rotate-180" />
         How to read this
       </summary>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-[12.5px]" style={{ color: "var(--ink-2)" }}>
-        <span>Each round mark is an outlet that reported it.</span>
+      {/* data-nosnippet: the same words sit on every record; they are not what the page is about. */}
+      <div data-nosnippet className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-[12.5px]" style={{ color: "var(--ink-2)" }}>
+        <span>Each round mark is an outlet that reported the story.</span>
         <span>The bar counts the outlets by kind:</span>
         {ORIGINS.map((k, i) => (
           <span key={k} className="inline-flex items-center gap-1.5">
@@ -25,8 +26,8 @@ export function ReadingKey({ codes = false, className = "" }: { codes?: boolean;
             {i < ORIGINS.length - 1 ? "," : "."}
           </span>
         ))}
-        {codes && <span>Codes such as EN·HI are the languages it was reported in.</span>}
-      </p>
+        {codes && <span>The two-letter codes are the languages it was reported in.</span>}
+      </div>
     </details>
   );
 }

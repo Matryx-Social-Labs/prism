@@ -64,6 +64,13 @@ async def search(
 
     every_word = " AND ".join(f"(e.title ILIKE :{k} OR e.summary ILIKE :{k} OR {in_cast(k)})" for k in words)
     every_word_in_title = " AND ".join(f"e.title ILIKE :{k}" for k in words)
+    # One rank, so a later tier never re-sorts an earlier one (as separate ORDER BY keys, a
+    # summary match lifted an old title match over a fresh one). With one word the phrase IS
+    # the word: title match or not, as before, and no second cast lookup.
+    rank = "CASE WHEN e.title ILIKE :q THEN 0 ELSE 1 END" if len(words) == 1 else f"""CASE
+                    WHEN e.title ILIKE :q THEN 0
+                    WHEN e.summary ILIKE :q OR {in_cast("q")} THEN 1
+                    WHEN {every_word_in_title} THEN 2 ELSE 3 END"""
     rows = (
         await db.execute(
             text(
@@ -82,8 +89,7 @@ async def search(
                 -- ("Sun Pharma" sank below the day's market wraps, audit
                 -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
                 -- scattered words; recency orders within each tier.
-                ORDER BY (e.title ILIKE :q) DESC, (e.summary ILIKE :q OR {in_cast("q")}) DESC,
-                         ({every_word_in_title}) DESC, e.last_updated_at DESC
+                ORDER BY {rank}, e.last_updated_at DESC
                 LIMIT :limit
                 """
             ),

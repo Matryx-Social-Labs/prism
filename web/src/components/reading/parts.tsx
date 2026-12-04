@@ -93,7 +93,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
           const verified = s.boundary_status === "verified";
           return (
             <li key={s.slug}>
-              <Link href={arcHref(s)} rel={followRel(verified)} className="group grid gap-2 border-b py-4" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+              <Link href={arcHref(s)} rel={followRel(verified)} className="group grid gap-2 border-b py-4 active:opacity-65" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   {s.boundary_status && (verified ? <StatusPill status="verified" label="Verified" /> : <StatusPill status="provisional" />)}
                   <span className="p-meta">
