@@ -76,8 +76,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       // "hourly" would be false for them. Google and Bing read lastmod and ignore both.
       lastModified: s.lastmod ?? undefined,
     }));
-  } catch {
-    // as above
+  } catch (e) {
+    // As above, but said out loud: this hour's sitemap offers no story at all.
+    console.error("sitemap: the story list failed", e);
   }
 
   // The state hubs and the day archive (audit 02, P1): their indexes always,
