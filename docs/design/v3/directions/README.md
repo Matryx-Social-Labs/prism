@@ -261,8 +261,8 @@ reports found.
 
 - **Nothing is held back behind a control except older developments.** A record draws every report as a
   row and every quote, in the data's order. A report's headline links to the report itself.
-- **A record's photograph is drawn whenever the record has one**, after the headline and whose headline it
-  is; `photo=1` belongs to Today alone. If it does not load, the layout is the one without it.
+- **A record's photograph is drawn whenever the record has one**, in the place the list above gives it:
+  after `Summary`. `photo=1` belongs to Today alone. If it does not load, the layout is the one without it.
 - **A professional reading** is its name, its text and its points, as the data has them. Its machine
   fields (`facts`) have no reader's words yet and are not drawn. With `reading=1` the whole page is
   `DATA.recordReading`; with `lang=kn`, `DATA.recordKn`; `reading=1` wins when both are given.
@@ -272,6 +272,8 @@ reports found.
   whose headline it is, and `One source so far` when one outlet reported it. An entry links to a record.
 - **A story's header** follows spec 06 to the letter, the quiet and not-counted cases included. Under
   `stress=1` the story's languages are not counted: that figure is `—` with `Not counted yet`.
+  `outlets` and `languages` open `Who reported it` as the direction's panel. The panel is never drawn
+  open on the page at any width: what a screen shows before a tap is the same in all three.
 - **Search**: the field holds the query that was run. The chips are `All` · `Stories` · `Reports`, and
   choosing one shows that group alone. A group's heading carries its count as a figure. A story found is its
   name, its `{d} developments` and the time of its latest — or `Nothing new in {d} days.` when it has gone

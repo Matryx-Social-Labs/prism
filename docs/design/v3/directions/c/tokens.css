@@ -100,8 +100,8 @@ a:active { color: var(--action-press); }
 /* Navigation (system.md §8): one markup, four forms chosen by data-nav on the shell */
 .nav a, .menu-rows a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; min-width: var(--target);
   color: var(--ink-2); text-decoration: none; text-align: center; font-size: var(--fs-nav); line-height: var(--lh-label); }
-.nav a[aria-current="page"] { color: var(--ink); font-weight: var(--weight-strong); }
-.nav a[aria-current="page"] .icon { stroke-width: 2.5; }
+.nav a[aria-current], .menu-rows a[aria-current] { color: var(--ink); font-weight: var(--weight-strong); }
+.nav a[aria-current] .icon, .menu-rows a[aria-current] .icon { stroke-width: 2.5; }
 .nav__w { display: block; max-width: 100%; overflow-wrap: normal; word-break: keep-all; }
 .nav .fig { color: inherit; }
 [data-nav="bar"] .nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(var(--target), 64px));
@@ -182,7 +182,7 @@ q { quotes: auto; }
 .figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .figure { display: flex; flex-direction: column; font-size: var(--fs-small); line-height: var(--lh-text); }
 .figure .fig { align-self: flex-start; font-size: var(--text-6); line-height: 1.2; color: inherit; }
-.reading h3 { display: flex; align-items: center; gap: var(--space-2); }
+.reading > .label-l { display: flex; align-items: center; gap: var(--space-2); }
 .reading .body { margin-top: var(--space-3); }
 .mark { flex: none; }
 .groups { margin-top: var(--space-2); }
@@ -246,3 +246,31 @@ q { quotes: auto; }
 .swatch i { flex: none; width: 48px; height: 48px; border-radius: var(--radius-record); }
 .sample-line { height: 0; border-top: var(--hairline) solid var(--line); margin-top: var(--space-3); }
 .sample-rule { height: 0; border-top: var(--heavy-rule) solid var(--ink); margin-top: var(--space-3); }
+
+/* The record, the story and search (phase 2b). Scoped under main so the sheet's specimens keep their size. */
+@media (min-width: 1024px) { main .h-page { font-size: var(--text-7); } }
+@media (min-width: 600px) { main .figures { grid-template-columns: repeat(4, 1fr); } }
+.rule + .sect, .rule + .results > .sect:first-child { margin-top: var(--space-5); }
+.rows > li > .facts:first-child { margin-top: 0; }
+.rows .facts + .h-row { margin-top: var(--space-1); }
+.h-row .n { font-size: var(--text-1); font-weight: var(--weight-medium); }
+.quotes .quote { margin-top: 0; }
+.points { margin-top: var(--space-3); }
+.points li { font-size: var(--fs-body); line-height: var(--lh-text); }
+.points li + li { margin-top: var(--space-2); }
+.acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.day { margin-top: var(--space-5); }
+.head + .chips { margin-top: var(--space-4); }
+/* Nastaliq is drawn at 400 only: a heavier weight breaks its joins, so it is never synthesised either. */
+:lang(ur) { font-synthesis-weight: none; }
+/* At 320 px and 200% text (a 160 px layout): a word wider than the line breaks, the four figures stack, the way back
+   and Menu wrap and the pinned bar grows with them (fit() measures it into --top-h). */
+main { overflow-wrap: break-word; }
+@media (max-width: 299px) { main .figures { grid-template-columns: 1fr; } }
+@media (max-width: 299px) { .wayback { flex-wrap: wrap; } }
+[data-kind="record"][data-nav="bar"] { padding-top: var(--top-h, 52px); }
+@media (max-width: 299px) {
+  .btn { max-width: 100%; }
+  .btn__in { min-width: 0; max-width: 100%; }
+  .btn__in > span { min-width: 0; overflow-wrap: break-word; }
+}

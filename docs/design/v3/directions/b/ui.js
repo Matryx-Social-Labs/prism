@@ -5,6 +5,7 @@
   var P = root.P, ICONS = root.ICONS, UI = {};
   var LANG = P.params.lang, LANGS = ['en', 'hi', 'kn', 'ur'];
   var D = P.data();
+  var came = false; // a record page marks the destination the reader came through (aria-current="true", spec 05)
   var FONT_HOST = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400..700&display=swap';
 
   function t(key, vars, L) { return P.t(key, vars || {}, L || LANG); }
@@ -40,10 +41,10 @@
       (o.icon ? icon(o.icon) : '') + '<span>' + esc(label) + '</span></button>';
   };
   // state: undefined (Follow) · 'on' (Following) · 'busy' (the words change; never `disabled`)
-  UI.follow = function (L, state) {
+  UI.follow = function (L, state, main) {
     var inner = state === 'on' ? icon('check') + '<span>' + esc(t('followingState', {}, L)) + '</span>'
       : '<span>' + esc(t(state === 'busy' ? 'followBusy' : 'follow', {}, L)) + '</span>';
-    return '<button type="button" class="btn lift"' + (state === 'busy' ? ' aria-busy="true" aria-disabled="true"' : '') + '>' + inner + '</button>';
+    return '<button type="button" class="btn lift' + (main ? ' btn--main' : '') + '"' + (state === 'busy' ? ' aria-busy="true" aria-disabled="true"' : '') + '>' + inner + '</button>';
   };
   UI.readMark = function (L) { return '<span class="read label">' + icon('check') + esc(t('read', {}, L)) + '</span>'; };
   UI.testLabel = function (L) { return '<p class="label state-word">' + esc(t('testContent', {}, L)) + '</p>'; };
@@ -91,11 +92,12 @@
       (it.story ? UI.belongs(it.story, L) : '') + '</li>';
   };
   // A row: its headline, one line of facts with two items at most, its state in words (README §4 Today 5).
+  // o.before: a first line (a development's time) · o.whose: whose headline it is · o.noCount: no count line (a development)
   UI.row = function (it, o) {
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
-    return '<li class="sheet row" data-subject="' + esc(top(it.subject)) + '">' + (isTest(it) ? UI.testLabel(L) : '') +
-      '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.countFacts(it, L) +
+    return '<li class="sheet row"' + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
+      '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L)) +
       (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + '</li>';
   };
 
@@ -107,8 +109,8 @@
     return [{ label: t('all', {}, L), value: '', on: true }].concat(keys.map(function (k) { return { label: t('subject_' + k, {}, L), value: k }; }));
   };
   function chipInner(label, on) { return (on ? icon('check') : '') + '<span>' + esc(label) + '</span>'; }
-  UI.chips = function (list, L) {
-    return '<div class="chips"><div class="chip-list" role="group" aria-label="' + esc(t('filter', {}, L)) + '">' +
+  UI.chips = function (list, L, by) {
+    return '<div class="chips"' + (by ? ' data-by="' + by + '"' : '') + '><div class="chip-list" role="group" aria-label="' + esc(t('filter', {}, L)) + '">' +
       list.map(function (c) {
         return '<button type="button" class="chip" aria-pressed="' + !!c.on + '" data-chip="' + esc(c.value) + '">' + chipInner(c.label, c.on) + '</button>';
       }).join('') + '</div><button type="button" class="btn btn--icon" data-filter aria-label="' + esc(t('filter', {}, L)) + '">' + icon('filter') + '</button></div>';
@@ -118,7 +120,7 @@
   var DESTS = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
   function dest(d, cur, L, count) {
     var c = d[0] === 'following' && count ? P.navCount(count).visible : '';
-    return '<a class="dest" href="' + d[2] + '"' + (d[0] === cur ? ' aria-current="page"' : '') +
+    return '<a class="dest" href="' + d[2] + '"' + (d[0] === cur ? ' aria-current="' + (came ? 'true' : 'page') + '"' : '') +
       (c ? ' aria-label="' + esc(t('followingMoved', { k: count }, L)) + '"' : '') + '><span class="dest-icon">' + icon(d[0]) +
       (c ? '<span class="count" dir="ltr" aria-hidden="true">' + esc(c) + '</span>' : '') + '</span><span class="dest-name">' + esc(t(d[1], {}, L)) + '</span></a>';
   }
@@ -128,38 +130,41 @@
   UI.navBottom = function (cur, L, count) { return navOf('nav-bottom', cur, L || LANG, count); };
   UI.navRail = function (cur, L, count) { return navOf('nav-rail', cur, L || LANG, count); };
   // Expanded: the wordmark · Today · Stories · the search field (the Search destination) · Following · You
-  UI.navTop = function (cur, L, count) {
+  UI.navTop = function (cur, L, count, query) {
     L = L || LANG;
     var d = function (i) { return dest(DESTS[i], cur, L, count); };
     return '<nav class="nav-top" aria-label="' + esc(t('navLabel', {}, L)) + '">' + UI.wordmark() + d(0) + d(1) +
-      UI.field({ L: L, id: 'nav-q-' + L + (count || ''), current: cur === 'search' }) + d(3) + d(4) + '</nav>';
+      UI.field({ L: L, id: 'nav-q-' + L + (count || ''), current: cur === 'search', value: query }) + d(3) + d(4) + '</nav>';
   };
   UI.back = function (key, L, href) {
     return '<a class="back" href="' + (href || 'today.html') + '">' + icon('back', 'icon-back') + '<span>' + esc(t(key, {}, L)) + '</span></a>';
   };
   // A record page at compact: the named way back and Menu, in a 48 px bar that stays.
-  UI.navRecord = function (backKey, L) {
-    return '<nav class="bar-record" aria-label="' + esc(t('navLabel', {}, L)) + '">' + UI.back(backKey, L) +
-      UI.button(t('menu', {}, L), { icon: 'menu', attrs: 'aria-haspopup="dialog" aria-expanded="false"' }) + '</nav>';
+  UI.navRecord = function (backKey, L, href, dlg) {
+    return '<nav class="bar-record" aria-label="' + esc(t('navLabel', {}, L)) + '">' + UI.back(backKey, L, href) +
+      UI.button(t('menu', {}, L), { icon: 'menu', attrs: 'aria-haspopup="dialog" aria-expanded="false"' + (dlg ? ' data-open="' + dlg + '"' : '') }) + '</nav>';
   };
-  UI.menu = function (cur, L, count) {
-    return UI.panel(t('menu', {}, L), '<ul class="menu-list">' + DESTS.map(function (d) { return '<li>' + dest(d, cur, L, count) + '</li>'; }).join('') + '</ul>', L, 'menu-' + L);
+  UI.menu = function (cur, L, count, dlg) {
+    return UI.panel(t('menu', {}, L), '<ul class="menu-list">' + DESTS.map(function (d) { return '<li>' + dest(d, cur, L, count) + '</li>'; }).join('') + '</ul>', L, 'menu-' + L, dlg);
   };
 
   // ---------- held things ----------
-  UI.panel = function (title, body, L, id) {
-    return '<div class="panel" role="dialog" aria-modal="true" aria-labelledby="' + id + '"><div class="panel-head"><h2 id="' + id + '" class="h-product">' +
-      esc(title) + '</h2>' + UI.button(t('close', {}, L)) + '</div><div class="panel-body">' + body + '</div></div>';
+  // dlg: drawn as a native <dialog> with that id (modal, focus held, Escape closes); without it, a drawing of the panel.
+  UI.panel = function (title, body, L, id, dlg) {
+    return (dlg ? '<dialog class="panel" id="' + dlg + '"' : '<div class="panel" role="dialog" aria-modal="true"') + ' aria-labelledby="' + id + '"><div class="panel-head"><h2 id="' + id + '" class="h-product">' +
+      esc(title) + '</h2>' + UI.button(t('close', {}, L)) + '</div><div class="panel-body">' + body + '</div>' + (dlg ? '</dialog>' : '</div>');
   };
-  UI.whoPanel = function (story, L) {
+  // dlg: the page's panel, spec 06's contents in order: the count, the split, then each language with its count.
+  UI.whoPanel = function (story, L, dlg) {
     // not counted: `—` with `Not counted yet`, as a figure not counted is drawn
     var body = !story.outletsByLanguage ? '<p class="facts-line"><span class="fig-n">' + P.dash + '</span><br>' + esc(t('notCounted', {}, L)) + '</p>' :
       story.outletsByLanguage.map(function (g) {
-      return '<section><h3 class="label"' + at(g.lang) + '>' + esc(P.langName(g.lang)) + '</h3><ul>' + g.outlets.map(function (o) {
+      return '<section><h3 class="label"' + at(g.lang) + '>' + esc(P.langName(g.lang)) + (dlg ? ' <bdi dir="ltr">' + esc(P.count(g.outlets.length)) + '</bdi>' : '') + '</h3><ul>' + g.outlets.map(function (o) {
         return '<li><span>' + esc(o.name) + '</span><span class="facts-line soft">' + esc(P.count(o.reports) + ' ' + t('figReports', { n: o.reports }, L)) + '</span></li>';
       }).join('') + '</ul></section>';
     }).join('');
-    return UI.panel(t('whoReported', {}, L), body, L, 'who-' + L);
+    var head = dlg && story.outletsByLanguage ? '<section><p class="facts-line">' + esc(t('outletsLanguages', { k: story.outlets, l: story.outletsByLanguage.length }, L)) + '</p>' + splitList(story.split, L) + '</section>' : '';
+    return UI.panel(t('whoReported', {}, L), head + body, L, 'who-' + L, dlg);
   };
   UI.toast = function (text) { return '<p class="toast">' + esc(text) + '</p>'; }; // announced by the page's one live region
   // The search field: the label `Search` is visible; the clear control exists once there is text.
@@ -174,28 +179,37 @@
       '</div>' + (err ? '<p id="' + err + '" class="field-error" role="alert">' + esc(o.error) + '</p>' : '') + '</form>';
   };
   // A professional reading: one tinted block, its name on a capsule that opens it in place.
-  UI.reading = function (r, id) {
-    return '<section class="reading"' + at('en') + '><h3>' + UI.button(r.name, { cls: 'reading-btn', attrs: 'aria-expanded="false" aria-controls="' + id + '" data-reading' }).replace('</button>', icon('chevron', 'icon-chevron') + '</button>') +
-      '</h3><div id="' + id + '" class="reading-text" role="status" hidden>' + esc(r.text) + '</div></section>';
+  // open: drawn open, its points under its text (README: nothing is held back on a record)
+  UI.reading = function (r, id, open) {
+    var pts = open ? '<ul class="points">' + r.points.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '';
+    return '<section class="reading"' + at('en') + (open ? ' data-open' : '') + '><h3>' + UI.button(r.name, { cls: 'reading-btn', attrs: 'aria-expanded="' + !!open + '" aria-controls="' + id + '" data-reading' }).replace('</button>', icon('chevron', 'icon-chevron') + '</button>') +
+      '</h3><div id="' + id + '" class="reading-text" role="status"' + (open ? '' : ' hidden') + '>' + esc(r.text) + pts + '</div></section>';
   };
   // The story header's four figures, each a link over its label; a figure not counted is `—` with `Not counted yet`.
-  function fig(key, n, L) {
+  // to: a link's address (default '#'), or 'who' for the button that opens Who reported it
+  function fig(key, n, L, to) {
     // not counted: the label takes its plural form (no number is printed), no underline
     if (n == null) return '<li class="fig"><span class="fig-n">' + P.dash + '</span><span class="label">' + esc(t(key, { n: 2 }, L)) + '</span><span class="facts-line">' + esc(t('notCounted', {}, L)) + '</span></li>';
-    return '<li><a class="fig" href="#"><span class="fig-n link">' + esc(P.count(n)) + '</span><span class="label">' + esc(t(key, { n: n }, L)) + '</span></a></li>';
+    var inner = '<span class="fig-n link">' + esc(P.count(n)) + '</span><span class="label">' + esc(t(key, { n: n }, L)) + '</span>';
+    return '<li>' + (to === 'who' ? '<button type="button" class="fig" aria-haspopup="dialog" data-open="who-dlg">' + inner + '</button>' : '<a class="fig" href="' + (to || '#') + '">' + inner + '</a>') + '</li>';
   }
-  UI.figures = function (s, L) {
-    var langs = Array.isArray(s.languages) ? s.languages.length : null;
-    return '<h3 class="h-product">' + esc(t('whereItStands', {}, L)) + '</h3><ul class="figs">' + fig('figDays', s.daysRunning, L) + fig('figDevelopments', s.developments, L) +
-      fig('figOutlets', s.outlets, L) + fig('figLanguages', langs, L) + '</ul>';
+  // o.tag: the heading's level · o.to: where each of the four goes (spec 06, item 5)
+  UI.figures = function (s, L, o) {
+    o = o || {};
+    var langs = Array.isArray(s.languages) ? s.languages.length : null, to = o.to || [], tag = o.tag || 'h3';
+    return '<' + tag + ' class="h-product">' + esc(t('whereItStands', {}, L)) + '</' + tag + '><ul class="figs">' + fig('figDays', s.daysRunning, L, to[0]) +
+      fig(s.status === 'provisional' ? 'figReports' : 'figDevelopments', s.developments, L, to[1]) + fig('figOutlets', s.outlets, L, to[2]) + fig('figLanguages', langs, L, to[3]) + '</ul>';
   };
   // Who reported it: k of the N outlets, then the split by kind in words and counts, one kind a line.
-  UI.who = function (rec, L) {
-    var split = rec.split || {};
-    return '<h3 class="h-product">' + esc(t('whoReported', {}, L)) + '</h3><p class="facts-line">' + esc(t('outletsOfN', { k: rec.outlets, N: D.monitoredOutlets }, L)) + '</p>' +
-      '<ul class="facts-line">' + Object.keys(split).filter(function (k) { return split[k] > 0; }).map(function (k) {
-        return '<li>' + esc(t('kind_' + k, {}, L)) + ' <bdi>' + esc(P.count(split[k])) + '</bdi></li>';
-      }).join('') + '</ul>';
+  function splitList(split, L) {
+    split = split || {};
+    return '<ul class="facts-line">' + Object.keys(split).filter(function (k) { return split[k] > 0; }).map(function (k) {
+      return '<li>' + esc(t('kind_' + k, {}, L)) + ' <bdi>' + esc(P.count(split[k])) + '</bdi></li>';
+    }).join('') + '</ul>';
+  }
+  UI.who = function (rec, L, tag) {
+    tag = tag || 'h3';
+    return '<' + tag + ' class="h-product">' + esc(t('whoReported', {}, L)) + '</' + tag + '><p class="facts-line">' + esc(t('outletsOfN', { k: rec.outlets, N: D.monitoredOutlets }, L)) + '</p>' + splitList(rec.split, L);
   };
 
   // ---------- states, footer, foot ----------
@@ -205,8 +219,8 @@
     return '<div class="state"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p><ol class="items" aria-hidden="true">' + sk.repeat(5) + '</ol></div>';
   };
   UI.empty = function (L) { return '<p class="state-msg">' + esc(t('noEdition', {}, L)) + '</p>'; };
-  UI.error = function (L) {
-    return '<div class="state"><p class="state-msg" role="alert">' + esc(t('editionError', {}, L)) + '</p>' + UI.button(t('tryAgain', {}, L), { main: true }) + '</div>';
+  UI.error = function (L, key) {
+    return '<div class="state"><p class="state-msg" role="alert">' + esc(t(key || 'editionError', {}, L)) + '</p>' + UI.button(t('tryAgain', {}, L), { main: true }) + '</div>';
   };
   UI.footer = function (L) {
     return '<footer class="foot"><ul>' + ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'].map(function (k) {
@@ -222,10 +236,13 @@
   };
 
   // ---------- pages ----------
-  function shell(cur, main, count, cls) {
-    return '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.navTop(cur, LANG, count) +
-      '<div class="page' + (cls ? ' ' + cls : '') + '">' + UI.mast() + '<main id="main" class="main">' + main + '</main>' + UI.footer() + UI.footline() +
-      '<p id="warn" class="warn" role="status" hidden></p></div>' + UI.navRail(cur, LANG, count) + UI.navBottom(cur, LANG, count) +
+  // o.back: a record page's way back (its key and address); its five are behind Menu at compact · o.query: the search run
+  function shell(cur, main, count, cls, o) {
+    o = o || {};
+    var back = o.back ? UI.navRecord(o.back[0], LANG, o.back[1], 'menu-dlg') + '<div class="back-row">' + UI.back(o.back[0], LANG, o.back[1]) + '</div>' : '';
+    return '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.navTop(cur, LANG, count, o.query) +
+      '<div class="page' + (cls ? ' ' + cls : '') + '">' + UI.mast() + back + '<main id="main" class="main">' + main + '</main>' + UI.footer() + UI.footline() +
+      '<p id="warn" class="warn" role="status" hidden></p></div>' + UI.navRail(cur, LANG, count) + (o.back ? UI.menu(cur, LANG, count, 'menu-dlg') : UI.navBottom(cur, LANG, count)) +
       '<div class="toast-host" role="status"></div>';
   }
   UI.end = function (n, time, L) {
@@ -252,6 +269,93 @@
     wire(el);
   };
 
+  // ---------- a record: the sheet, opened (README §4, A record) ----------
+  function reportRow(r) {
+    return '<li class="report">' + facts([esc(r.outlet), timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
+      safeUrl(r.url) + '">' + esc(r.title) + '</a> <bdi class="report-n soft" dir="ltr">[' + esc(P.count(r.n)) + ']</bdi></p></li>';
+  }
+  function summary(rec) {
+    return '<section aria-labelledby="sum-h"><h2 id="sum-h" class="h-product">' + esc(t('summary')) + '</h2><p class="facts-line soft">' +
+      esc(t('summaryNote', { k: rec.reports.length })) + '</p><p class="body"' + at('en') + '>' + esc(rec.summary) + '</p></section>';
+  }
+  function quotes(rec) {
+    if (!rec.quotes.length) return '';
+    return '<section aria-labelledby="q-h"><h2 id="q-h" class="h-product">' + esc(t('exactWords')) + '</h2><p class="facts-line soft">' + esc(t('exactRule')) + '</p>' +
+      '<div class="quotes">' + rec.quotes.map(function (q) { return UI.quote(q); }).join('') + '</div></section>';
+  }
+  // The story a record belongs to opens a page of its own, so it lies beneath on the ground, as a sheet.
+  function belongsSheet(s) {
+    return storySheet(s, '<div class="belongs"><p class="facts-line soft">' + esc(t('developments', { d: s.developments })) + '</p>' + UI.follow(LANG) + '</div>',
+      LANG, false, '<p class="pos label soft">' + esc(t('partOf')) + '</p>');
+  }
+  function pageActions(main) { return '<div class="actions page-actions">' + main + UI.button(t('share'), { icon: 'share', attrs: 'data-share' }) + '</div>'; }
+  UI.record = function (el) {
+    var rec = P.params.reading ? D.recordReading : LANG === 'kn' ? D.recordKn : D.record, h = P.headline(rec), reading = (rec.readings || [])[0];
+    came = true;
+    var page = '<article class="opened-page">' + tl(rec) + '<h1 class="hl hl--1"' + at(h.lang) + '>' + esc(h.text) + '</h1>' + UI.whose(h) + UI.countFacts(rec) +
+      (rec.summary ? summary(rec) : '') + (rec.photo ? UI.photo(rec.photo) : '') +
+      '<section>' + UI.who(rec, LANG, 'h2') + '<ol class="reports">' + rec.reports.map(reportRow).join('') + '</ol></section>' + quotes(rec) +
+      (reading ? '<section>' + UI.reading(reading, 'reading-1', true) + '</section>' : '') + '</article>' +
+      (rec.story ? belongsSheet(rec.story) : '') + pageActions(UI.button(t('ask'), { main: true }));
+    el.innerHTML = shell('today', page, D.followingMoved, 'record-page', { back: ['backToday', 'today.html'] });
+    wire(el);
+  };
+
+  // ---------- a running story: spec 06's header opened, its developments beneath ----------
+  // Latest (or Last development, gone quiet) and Began: a label and its time, the headline as a link, whose it is.
+  function devBlock(e, key) {
+    var h = P.headline(e), when = key === 'latest' ? P.time(e.at) : P.day(e.at), l = e.languages.length;
+    return '<section class="dev"><p class="pos"><span class="label">' + esc(t(key)) + '</span><time class="facts-line soft" datetime="' + esc(e.at) + '">' + esc(when) + '</time></p>' +
+      '<p class="hl hl--3"' + at(h.lang) + '><a class="hl-link" href="record.html">' + esc(h.text) + '</a></p>' + UI.whose(h) +
+      (key === 'began' ? '' : '<p class="facts-line">' + esc(t('outletsLanguages', { k: e.outlets, l: l })) + '</p>' + (e.outlets === 1 ? UI.stateWord(t('oneSource')) : '')) + '</section>';
+  }
+  function entry(e, tag) { return UI.row(e, { tag: tag, whose: true, noCount: true, before: '<p class="pos label">' + timeTag(e.at) + '</p>' }); }
+  // The three newest; then what remains of the three most recent days, each under its date; then Older developments.
+  function timeline(s) {
+    var days = s.timeline.map(function (e) { return P.day(e.at); }).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 3);
+    var rest = days.map(function (d) {
+      var es = s.timeline.slice(3).filter(function (e) { return P.day(e.at) === d; });
+      return es.length ? '<h3 class="h-product day">' + esc(d) + '</h3><ol class="rows">' + es.map(function (e) { return entry(e, 'h4'); }).join('') + '</ol>' : '';
+    }).join('');
+    return '<section id="unfolded" class="section" aria-labelledby="unf-h"><h2 id="unf-h" class="h-product">' + esc(t('howUnfolded')) + '</h2><ol class="rows">' +
+      s.timeline.slice(0, 3).map(function (e) { return entry(e, 'h3'); }).join('') + '</ol>' + rest + '<div class="older">' + UI.button(t('olderDevelopments')) + '</div></section>';
+  }
+  UI.story = function (el) {
+    var s = D.story, quiet = daysSince(s.latest.at), prov = s.status === 'provisional';
+    quiet = quiet >= 7 ? quiet : 0; came = true;
+    var head = '<article class="opened-page">' + tl(s) + '<p class="label soft">' + esc(P.subject(s.sector)) + '</p>' + (prov ? UI.stateWord(t('provisional')) : '') +
+      '<h1 class="hl hl--1"' + at('en') + '>' + esc(s.label) + '</h1>' + (prov ? '<p class="body">' + esc(t('provisionalSentence')) + '</p>' : '') +
+      (s.outlets === 1 ? UI.stateWord(t('oneSource')) : '') +
+      '<section>' + UI.figures(s, LANG, { tag: 'h2', to: ['record.html', '#unfolded', 'who', 'who'] }) + (quiet ? UI.stateWord(t('quiet', { d: quiet })) : '') + '</section>' +
+      devBlock(s.latest, quiet ? 'lastDevelopment' : 'latest') + (s.first.id !== s.latest.id ? devBlock(s.first, 'began') : '') +
+      '<div class="actions">' + UI.follow(LANG, null, true) + UI.button(t('share'), { icon: 'share', attrs: 'data-share' }) + '</div></article>';
+    el.innerHTML = shell('stories', head + timeline(s), D.followingMoved, 'record-page', { back: ['backStories', '#'] }) + UI.whoPanel(s, LANG, 'who-dlg');
+    wire(el);
+  };
+
+  // ---------- search results: an app page; the field holds the query that was run ----------
+  function storyFound(s) {
+    var d = daysSince(s.latest_published_at), dev = esc(t('developments', { d: s.developments }));
+    return storyRow(s, d >= 7 ? facts([dev]) + UI.stateWord(t('quiet', { d: d })) : facts([dev, timeTag(s.latest_published_at)]), LANG);
+  }
+  function group(key, title, items) {
+    return '<section class="group" data-group="' + key + '" aria-labelledby="g-' + key + '"><h2 id="g-' + key + '" class="h-product">' + esc(t(title)) +
+      ' <span class="group-n">' + esc(P.count(items.length)) + '</span></h2><ul class="rows">' + items.join('') + '</ul></section>';
+  }
+  function results(S) {
+    var chips = [{ label: t('all'), value: '', on: true }, { label: t('navStories'), value: 'stories' }, { label: t('reports'), value: 'reports' }];
+    return '<section class="results" aria-labelledby="search-h">' + UI.chips(chips, LANG, 'group') + group('stories', 'storiesRunning', S.stories.map(storyFound)) +
+      group('reports', 'reports', S.records.map(function (r) { return UI.row(r); })) + '</section>';
+  }
+  UI.search = function (el) {
+    var st = P.params.state, q = st === 'empty' ? D.searchEmpty.query : D.search.query;
+    var body = st === 'empty' ? '<p class="state-msg">' + esc(t('searchEmpty', { q: q })) + '</p>' : st === 'loading' ? UI.loading()
+      : st === 'error' ? UI.error(LANG, 'searchError') : results(D.search);
+    var main = '<h1 id="search-h" class="sr">' + esc(t('navSearch')) + '</h1><div class="search-head">' + UI.field({ id: 'q', value: q }) + '</div>' + body;
+    el.innerHTML = shell('search', main, D.followingMoved, 'search-page', { query: q });
+    wire(el);
+  };
+
   // ---------- behaviour: one listener ----------
   // `Link copied` shows only once the copy worked, in the page's one live region. A refused copy says nothing:
   // the library has no sentence for it (contract gap).
@@ -264,17 +368,28 @@
     }, function () {});
   }
   function pickChip(b) {
-    var group = b.parentNode, v = b.dataset.chip, scope = b.closest('.lang-cell, section') || document;
+    var group = b.parentNode, v = b.dataset.chip, scope = b.closest('.lang-cell, section') || document, by = b.closest('[data-by]'), key = by ? by.dataset.by : 'subject';
     group.querySelectorAll('.chip').forEach(function (c) {
       c.setAttribute('aria-pressed', String(c === b));
       c.innerHTML = chipInner(c.querySelector('span').textContent, c === b);
     });
-    scope.querySelectorAll('[data-subject]').forEach(function (r) { r.hidden = !!v && r.dataset.subject !== v; });
+    scope.querySelectorAll('[data-' + key + ']').forEach(function (r) { r.hidden = !!v && r.dataset[key] !== v; });
+  }
+  // The shared element transition (system.md §10): the pressed sheet and its headline carry the names the opened page's
+  // sheet and headline carry, so a cross-document view transition moves one into the other. One pair at a time.
+  function pressSheet(a) {
+    document.querySelectorAll('.sheet, .hl, .opened-page').forEach(function (n) { n.style.viewTransitionName = 'none'; });
+    a.closest('.sheet').style.viewTransitionName = 'opened';
+    a.parentNode.style.viewTransitionName = 'opened-hl';
   }
   function wire(el) {
     el.addEventListener('click', function (e) {
+      var a = e.target.closest('a.sheet-link');
+      if (a) { pressSheet(a); return; }
       var b = e.target.closest('button');
       if (!b) return;
+      if (b.dataset.open) { document.getElementById(b.dataset.open).showModal(); return; }
+      if (b.closest('dialog') && b.closest('.panel-head')) { b.closest('dialog').close(); return; }
       if (b.hasAttribute('data-share')) share();
       else if (b.hasAttribute('data-chip')) pickChip(b);
       else if (b.hasAttribute('data-filter')) { var l = b.previousElementSibling; l.scrollBy({ left: (getComputedStyle(l).direction === 'rtl' ? -1 : 1) * l.clientWidth * 0.8 }); }
@@ -322,7 +437,7 @@
   UI.finish = function (missing) {
     var app = document.getElementById('app'), bottom = app.querySelector(':scope > .nav-bottom'), rail = app.querySelector(':scope > .nav-rail');
     var shown = [bottom, rail].filter(function (n) { return n && getComputedStyle(n).display !== 'none'; })[0];
-    if (shown && isCut(shown)) { toList(bottom, app.querySelector('.page > .mast')); document.documentElement.classList.add('nav-wrapped'); }
+    if (shown && isCut(shown)) { toList(bottom || rail, app.querySelector('.page > .mast')); document.documentElement.classList.add('nav-wrapped'); }
     app.querySelectorAll('.frame .nav-bottom, .frame .nav-rail').forEach(function (n) { var m = n.parentNode.querySelector('.mast'); if (m && isCut(n)) toList(n, m); });
     var w = document.getElementById('warn');
     if (missing.length && w) { w.textContent = UI.fontWarning(missing); w.hidden = false; }
@@ -414,13 +529,16 @@
       '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' + cap('translated (no translation exists yet)') +
       UI.quote(pick(function (q) { return q.lang === 'te'; }), L) + cap('a line of five parts');
   }
-  function storySheet(s, words, L, shown) {
-    return '<ul class="rows"><li class="sheet row"><h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
-      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + '</li></ul>';
+  function storyRow(s, words, L, shown, before) {
+    return '<li class="sheet row">' + (before || '') + '<h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
+      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + '</li>';
   }
+  function storySheet(s, words, L, shown, before) { return '<ul class="rows">' + storyRow(s, words, L, shown, before) + '</ul>'; }
+  // Whole days from a time to the pull: spec 06 calls a story quiet at seven.
+  function daysSince(iso) { return Math.round((Date.parse(D.pulledAt) - Date.parse(iso)) / 864e5); }
   function statusCell(L) {
     var quiet = D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
-    var d = Math.round((Date.parse(D.pulledAt) - Date.parse(quiet.latest_published_at)) / 864e5);
+    var d = daysSince(quiet.latest_published_at);
     return UI.stateWord(t('oneSource', {}, L)) + cap('one source') +
       storySheet(D.stories[1], UI.stateWord(t('provisional', {}, L)) + '<p class="body">' + esc(t('provisionalSentence', {}, L)) + '</p>', L, true) + cap('provisional grouping') +
       storySheet(quiet, '<p class="label">' + esc(t('lastDevelopment', {}, L)) + '</p><p class="facts-line">' + timeTag(quiet.latest_published_at, L) + '</p>' +

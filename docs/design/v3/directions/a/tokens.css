@@ -30,7 +30,7 @@
 /* ---- Roles by script (§4). Set where a lang attribute is, so the roles below inherit them. -x: from expanded. ---- */
 [lang|="en"] {
   --fs-head: var(--text-7); --fs-head-x: var(--text-8); --fs-lead: var(--text-7); --fs-lead-x: var(--text-8);
-  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-4); --fs-row: var(--text-3);
+  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-4); --fs-row: var(--text-3); --fs-latest: var(--text-5);
   --fs-body: var(--text-3); --fs-body-x: var(--text-4); --fs-facts: var(--text-2); --fs-nav: var(--text-1);
   --lh-head: var(--leading-headline); --lh-item: var(--leading-item);
   --lh-row: var(--leading-row); --lh-body: var(--leading-body); --lh-facts: var(--leading-facts);
@@ -38,14 +38,14 @@
 [lang|="hi"], [lang|="mr"], [lang|="kn"], [lang|="ta"], [lang|="te"], [lang|="ml"], [lang|="bn"], [lang|="as"],
 [lang|="gu"], [lang|="pa"], [lang|="or"] {
   --fs-head: var(--text-7); --fs-head-x: var(--text-8); --fs-lead: var(--text-7); --fs-lead-x: var(--text-8);
-  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-4); --fs-row: var(--text-3);
+  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-4); --fs-row: var(--text-3); --fs-latest: var(--text-5);
   --fs-body: var(--text-3); --fs-body-x: var(--text-4); --fs-facts: var(--text-2); --fs-nav: var(--text-2);
   --lh-head: var(--leading-indic-head); --lh-item: var(--leading-indic-head);
   --lh-row: var(--leading-indic); --lh-body: var(--leading-indic); --lh-facts: var(--leading-indic);
 }
 [lang|="ur"] {
   --fs-head: var(--text-7); --fs-head-x: var(--text-8); --fs-lead: var(--text-7); --fs-lead-x: var(--text-8);
-  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-5); --fs-row: var(--text-4);
+  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-5); --fs-row: var(--text-4); --fs-latest: var(--text-6);
   --fs-body: var(--text-4); --fs-body-x: var(--text-4); --fs-facts: var(--text-3); --fs-nav: var(--text-3);
   --lh-head: var(--leading-urdu); --lh-item: var(--leading-urdu);
   --lh-row: var(--leading-urdu); --lh-body: var(--leading-urdu); --lh-facts: var(--leading-urdu);
@@ -88,7 +88,7 @@ a { color: var(--ink); text-decoration: underline var(--underline); text-underli
 .page-h { font-size: var(--fs-page); line-height: var(--lh-row); font-weight: 700; }
 .row-h { font-size: var(--fs-row); line-height: var(--lh-row); font-weight: 700; }
 /* Urdu: a headline's last line of Nastaliq descenders gets 8 px more before the line under it */
-.head:lang(ur), .item-h:lang(ur), .row-h:lang(ur) { padding-block-end: var(--space-2); }
+.head:lang(ur), .item-h:lang(ur), .row-h:lang(ur), .latest-h:lang(ur) { padding-block-end: var(--space-2); }
 .body { font-size: var(--fs-body); line-height: var(--lh-body); }
 .facts, .state, .read { font-size: var(--fs-facts); line-height: var(--lh-facts); color: var(--ink-2); }
 .label { font-size: var(--fs-facts); line-height: var(--lh-facts); font-weight: 700; }
@@ -130,7 +130,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 /* A record page at compact: a top bar with the way back and Menu, and no bottom bar. */
 .topbar { display: none; }
 .shell--record .topbar { order: 1; position: sticky; top: 0; z-index: 2; display: flex; align-items: center;
-  justify-content: space-between; gap: var(--space-2); min-height: var(--bar-top); padding-inline: var(--space-4); background: var(--over); }
+  justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); min-height: var(--bar-top); padding-inline: var(--space-4); background: var(--over); }
 .shell--record > .nav { display: none; }
 .back { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target); }
 .back .i { transform: none; }
@@ -256,6 +256,37 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .foot-links a { display: inline-flex; align-items: center; min-height: var(--target); min-width: var(--target); font-size: var(--fs-facts); }
 
+/* ---- A record, a story, search (README §4) ---- */
+.rec-head, .block { display: grid; gap: var(--space-1); }
+/* grid items shrink to the line, so a long word breaks (body's overflow-wrap) rather than widen the page */
+.rec-head, .block, .story-head, .search, .results, .sec, .rows, .row, .quotes, .quote { grid-template-columns: minmax(0, 1fr); }
+@container app (max-width: 299px) { .nw { white-space: normal; } } /* 200% text: a last word wider than the line may break */
+@container app (max-width: 359px) { .story-head .figs { grid-template-columns: minmax(0, 1fr); } }
+.story-head { display: grid; gap: var(--space-5); }
+.story-head .btn-row { margin-block-start: var(--space-3); }
+.latest-h { font-size: var(--fs-latest); line-height: var(--lh-item); font-weight: 700; }
+.label .facts { font-weight: 400; }
+button.figure { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.quotes { display: grid; gap: var(--space-5); }
+.points { display: grid; gap: var(--space-2); }
+.entry { display: grid; grid-template-columns: var(--gutter-time) minmax(0, 1fr); align-items: baseline; }
+.entry .row { padding-block-start: 0; margin-block-start: 0; } /* the headline's first line sits on the time's */
+.when { font-variant-numeric: tabular-nums; }
+.day { margin-block-start: calc(var(--space-6) - var(--space-4)); } /* 64 above a day, the section's 16 included */
+.search { display: grid; gap: var(--space-1); }
+.results { display: grid; margin-block-start: var(--space-5); }
+.results > .chips + .sec { margin-block-start: var(--space-5); } /* the first group sits under its filter, not a section away */
+main > .msg, main > .loading { margin-block-start: var(--space-5); }
+.side { display: none; }
+@container app (min-width: 1280px) {
+  .shell:has(> .side) { grid-template-columns: var(--sidebar) calc(var(--column-start) + var(--column)) minmax(0, 1fr); }
+  .side { display: grid; align-content: start; gap: var(--space-4); grid-column: 3; grid-row: 1 / 4; position: sticky; top: 0;
+    max-height: 100dvh; overflow-y: auto; max-width: var(--column-2); margin-inline-start: var(--column-start); padding-block: var(--space-5); }
+  .side li { align-items: baseline; }
+  .side .page-h:focus { outline: none; }
+  .side .page-h:focus-visible { outline: var(--ring) solid var(--ink); }
+}
+
 /* ---- Panel (blocking) and toast: the two motions (§10) ---- */
 .panel { margin: 0; padding: 0; border: 0; background: var(--over); color: var(--ink); width: 100%; max-width: none;
   max-height: 85dvh; inset: auto 0 0 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; overflow: auto;
@@ -331,4 +362,4 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 
 /* ---- Urdu: Noto Nastaliq Urdu at 700 breaks its joins (گاندھی is drawn apart), so Urdu text is 400 at every
    role and hierarchy there is size. Last in the file so it outranks each role's 700; Latin figures keep theirs. ---- */
-:is(.head, .item-h, .row-h, .page-h, .label, .btn, .chip, .dest-name, .tab, h1, h2, h3, b, strong):lang(ur):not(.fig, .big) { font-weight: 400; }
+:is(.head, .item-h, .latest-h, .row-h, .page-h, .label, .btn, .chip, .dest-name, .tab, h1, h2, h3, b, strong):lang(ur):not(.fig, .big) { font-weight: 400; }
