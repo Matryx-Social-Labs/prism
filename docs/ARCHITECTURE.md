@@ -8,15 +8,6 @@ come from the programme's `PLAN.md` §3 and the audit in `evidence/01-backend-au
 exists unless section 2 says so. Section 3 lists code that is still in the repo but no longer
 serves readers. Section 5 lists the known structural problems of the system as it runs.
 
-## 1. Contents
-
-1. This header
-2. The system today
-3. Retired but still in the code
-4. Target architecture
-5. Known structural problems today
-6. Where to read more
-
 ## 2. The system today
 
 Prism is a multilingual Indian news-intelligence product. Postgres (with pgvector) and Redis are the

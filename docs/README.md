@@ -11,6 +11,7 @@ If two documents answer the same question, the one in this table wins and the ot
 
 | Topic | The source | Notes |
 |---|---|---|
+| Running Prism on your machine for the first time | [TUTORIAL](./TUTORIAL.md) | |
 | What runs today, and the target it is moving to | [ARCHITECTURE](./ARCHITECTURE.md) | the target and its decisions come from the programme plan |
 | One article, stage by stage | [PIPELINE](./PIPELINE.md) | |
 | How reports become one record | [CANONICALIZATION](./CANONICALIZATION.md) | |
@@ -29,21 +30,6 @@ If two documents answer the same question, the one in this table wins and the ot
 | Branches, promotion, tests | [`../CLAUDE.md`](../CLAUDE.md) | |
 | Deploying and operating | [DEPLOYMENT](./DEPLOYMENT.md), [HOWTO](./HOWTO.md) | |
 | Compliance research (India) | [COMPLIANCE-INDIA](./COMPLIANCE-INDIA.md) | research, not legal advice; open legal questions are tracked outside the repository |
-
-## Start here
-
-| If you want to… | Read |
-|---|---|
-| run Prism on your machine | [TUTORIAL](./TUTORIAL.md) |
-| understand the whole system on one page | [ARCHITECTURE](./ARCHITECTURE.md) |
-| follow one article from feed to screen | [PIPELINE](./PIPELINE.md) |
-| understand how duplicate reports become one record | [CANONICALIZATION](./CANONICALIZATION.md) |
-| understand how records become a story | [STORIES](./STORIES.md) |
-| call or change the API | [API](./API.md) |
-| work on the web app | [FRONTEND](./FRONTEND.md) and [`../DESIGN.md`](../DESIGN.md) |
-| know what every table holds | [DB-SCHEMA](./DB-SCHEMA.md) |
-| know which models run, how good they are, how that was measured | [ML-EVALUATION](./ML-EVALUATION.md) |
-| deploy, or find out why production is unhappy | [DEPLOYMENT](./DEPLOYMENT.md), [HOWTO](./HOWTO.md) |
 
 ## Reference
 
