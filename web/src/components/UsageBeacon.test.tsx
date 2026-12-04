@@ -62,6 +62,15 @@ describe("the usage beacon", () => {
       expect(send.mock.calls.filter(([e]) => e === "campaign" || e === "link")).toEqual([]);
     });
 
+    it("arrives once, as a tab, in a tab opened before this release (arrived, but no day stored)", () => {
+      // Every tab open across the deploy is in this state after its next reload.
+      sessionStorage.setItem("prism.arrived", "1");
+      const { rerender } = render(<UsageBeacon />);
+      pathname.current = "/feed";
+      rerender(<UsageBeacon />);
+      expect(arrivals()).toEqual([["arrival", "", { s: "tab" }]]);
+    });
+
     // `loadArrivedDay` is module state, so each storage failure gets a fresh copy
     // of the component: one test's page-load memory cannot decide another's count.
     const freshBeacon = async () => {

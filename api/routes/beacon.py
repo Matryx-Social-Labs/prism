@@ -21,8 +21,9 @@ Held: an arrival or a view from a browser that has not yet sent the other kind
 today from this address. The view is counted as automated/unpaired meanwhile;
 when the other kind comes, every held beacon is counted as the reader's and the
 unpaired views are taken back (usage.reader). Past the day's cap on arrivals
-with no referrer (fresh tabs), a browser's views are automated/flood and its
-arrivals count nothing.
+with no referrer (fresh tabs), a browser's views are automated/flood, its
+arrivals count nothing, and everything it was counted for that day as a
+reader's (views, arrivals, the visitor) is moved to automated/flood when it trips.
 
 Counted as a reader's: every other event, and a paired view or arrival. The
 pairing is once per browser per day, so it is also the day's new visitor, under
@@ -94,6 +95,14 @@ def _rows(event: str, dim: str, verdict: str, held: list[tuple[str, str, int]],
         rows = [*held, *([("automated", "unpaired", -back)] if back > 0 else [])]
     elif verdict == "reader":
         rows = [(event, dim, 1)]
+    elif verdict == "flood" and held:
+        # The cap just tripped: what this browser was counted for today as a
+        # reader's is taken back, its views moved to flood. Known edge: the
+        # visitor is taken back whenever it paired, even if its address was past
+        # NEW_VISITORS_PER_IP_PER_DAY and it was never counted, so visitor-days
+        # can read one low (the dashboard clamps at zero).
+        views = sum(n for kind, _, n in held if kind == "view") + (1 if event == "view" else 0)
+        rows = [*((kind, d, -n) for kind, d, n in held), ("automated", "flood", views)]
     elif event == "view":
         rows = [("automated", "unpaired" if verdict == "held" else verdict, 1)]
     return sorted(rows + ([("visitors", "", 1)] if new_visitor else []))

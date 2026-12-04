@@ -12,7 +12,8 @@ either order and concurrently; a lone view is counted as automated/unpaired
 until its arrival comes; a declared crawler (whose other beacons are dropped
 before any work) and a Chrome on Windows or macOS more than a year old, but not the last
 build an old system can run, are automated; past ARRIVALS_PER_VISITOR_PER_DAY
-arrivals with no referrer a browser's views are automated/flood; a completed
+arrivals with no referrer a browser's views are automated/flood, and what it
+was counted for that day as a reader's moves there with them; a completed
 pair writes its rows in one order; a signed-in account on an old browser is
 still active that day.
 """
@@ -412,18 +413,47 @@ async def test_a_declared_crawler_is_dropped_before_any_work_unless_it_is_a_view
     assert calls == []
 
 
-async def test_past_the_fresh_tab_ceiling_views_are_a_flood(monkeypatch):
-    """The other fleet: one arrival per view, every page a fresh tab."""
+async def test_past_the_fresh_tab_ceiling_the_days_reader_counts_move_to_flood(monkeypatch):
+    """The other fleet: one arrival per view, every page a fresh tab. What it
+    was counted for as a reader's before the cap tripped is taken back too —
+    ~100 such browsers a day leaked ~2,000 views otherwise."""
     if not await _db_reachable():
         pytest.skip("no database")
-    monkeypatch.setattr(usage, "ARRIVALS_PER_VISITOR_PER_DAY", 2)
+    monkeypatch.setattr(usage, "ARRIVALS_PER_VISITOR_PER_DAY", 3)
     before = await _totals("label", "direct")
     h = _reader()
     async with _client() as c:
-        for _ in range(4):
+        for _ in range(3):
             await _arrive(c, h, page="label", ref="")  # no referrer: a fresh tab
-    # Two page loads are a reader's; the 3rd and 4th arrivals pass the ceiling.
-    assert _moved(before, await _totals("label", "direct")) == {"view": 2, "arrival": 2, "visitors": 1, "flood": 2}
+        assert _moved(before, await _totals("label", "direct")) == {"view": 3, "arrival": 3, "visitors": 1}
+        await c.post("/api/v1/beacon", json={"e": "arrival"}, headers=h)  # the 4th trips the cap
+        assert _moved(before, await _totals("label", "direct")) == {"flood": 3}
+        await _arrive(c, h, page="label")  # taken back once only
+        assert _moved(before, await _totals("label", "direct")) == {"flood": 4}
+        await _arrive(c, _reader(), page="label")  # another browser is untouched
+    assert _moved(before, await _totals("label", "direct")) == {"view": 1, "arrival": 1, "visitors": 1, "flood": 4}
+
+
+async def test_a_flood_takes_back_what_was_counted_as_a_readers():
+    held = [("arrival", "direct", 20), ("view", "story", 19), ("view", "feed", 1), ("visitors", "", 1)]
+    assert beacon_route._rows("arrival", "direct", "flood", held, new_visitor=False) == [
+        ("arrival", "direct", -20), ("automated", "flood", 20), ("view", "feed", -1), ("view", "story", -19),
+        ("visitors", "", -1)]
+    assert beacon_route._rows("view", "story", "flood", [], new_visitor=False) == [("automated", "flood", 1)]
+    assert beacon_route._rows("arrival", "direct", "flood", [], new_visitor=False) == []
+
+
+async def test_a_reader_under_the_fresh_tab_cap_with_mixed_sources_is_counted(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(usage, "ARRIVALS_PER_VISITOR_PER_DAY", 3)
+    before = {**await _totals("plus", "direct"), "tab": await _count("arrival", "tab")}
+    h = _reader()
+    async with _client() as c:
+        for i in range(5):
+            await _arrive(c, h, page="plus", **({"s": "tab"} if i >= 2 else {}))
+    after = {**await _totals("plus", "direct"), "tab": await _count("arrival", "tab")}
+    assert _moved(before, after) == {"view": 5, "arrival": 2, "tab": 3, "visitors": 1}
 
 
 async def test_tabs_opened_from_our_own_pages_or_from_search_are_not_a_flood():

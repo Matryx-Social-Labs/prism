@@ -55,7 +55,8 @@ NEW_VISITORS_PER_IP_PER_DAY = 50
 # in a day before its views are counted as a flood. The October fleet averaged
 # ~70 per visitor per day, every page a fresh tab with no referrer; a reader's
 # many tabs come from our own pages (`tab`) or from search and social, so only
-# `direct` counts.
+# `direct` counts. When it trips, what the browser was counted for that day as
+# a reader's moves to automated/flood.
 # ponytail: an office behind one address with Chrome's identical reduced user
 # agent shares one visitor hash — raise it if the dashboard shows "flood" on
 # days without a fleet.
@@ -241,18 +242,33 @@ async def day_salt(r, day: str) -> str:
 # One browser's day (salt + address + browser), as a Redis hash. Atomic because
 # the arrival and the view of one page load arrive concurrently. ARGV: kind
 # (arrival | view), dim, the fresh-tab cap, the TTL. Fields: `arrivals` (with no
-# referrer: `direct` only), `flood`, `paired`, and `p|<kind>|<dim>` = beacons
-# held until the other kind comes.
-# Returns {verdict} or, once both kinds are held, {'paired', field, n, ...}.
+# referrer: `direct` only), `flood`, `paired`, `p|<kind>|<dim>` = beacons held
+# until the other kind comes, and `c|<kind>|<dim>` = what was counted as a
+# reader's today, kept so a flood can take it back.
+# Returns {verdict}; once both kinds are held, {'paired', p-field, n, ...}; the
+# first time the cap trips, {'flood', c-field, n, ..., 'c|visitors|', 1 if paired}.
 _PAIR = """
 local k, kind = KEYS[1], ARGV[1]
 if kind == 'arrival' and ARGV[2] == 'direct' then
   local n = redis.call('HINCRBY', k, 'arrivals', 1)
   redis.call('EXPIRE', k, ARGV[4])
-  if n > tonumber(ARGV[3]) then redis.call('HSET', k, 'flood', 1) end
+  -- HSETNX: only the trip hands the reader's counts back, or a later one takes them back twice.
+  if n > tonumber(ARGV[3]) and redis.call('HSETNX', k, 'flood', 1) == 1 then
+    local all, out = redis.call('HGETALL', k), {'flood'}
+    for i = 1, #all, 2 do
+      if string.sub(all[i], 1, 2) == 'c|' then
+        table.insert(out, all[i]); table.insert(out, all[i + 1]); redis.call('HDEL', k, all[i])
+      end
+    end
+    if redis.call('HEXISTS', k, 'paired') == 1 then table.insert(out, 'c|visitors|'); table.insert(out, 1) end
+    return out
+  end
 end
 if redis.call('HEXISTS', k, 'flood') == 1 then return {'flood'} end
-if redis.call('HEXISTS', k, 'paired') == 1 then return {'reader'} end
+if redis.call('HEXISTS', k, 'paired') == 1 then
+  redis.call('HINCRBY', k, 'c|' .. kind .. '|' .. ARGV[2], 1)
+  return {'reader'}
+end
 redis.call('HINCRBY', k, 'p|' .. kind .. '|' .. ARGV[2], 1)
 redis.call('EXPIRE', k, ARGV[4])
 local all, out, kinds = redis.call('HGETALL', k), {'paired'}, {}
@@ -261,7 +277,11 @@ for i = 1, #all, 2 do
   if held then kinds[held] = true; table.insert(out, all[i]); table.insert(out, all[i + 1]) end
 end
 if not (kinds['arrival'] and kinds['view']) then return {'held'} end
-for i = 2, #out, 2 do redis.call('HDEL', k, out[i]) end
+-- The held beacons are counted now, so they become counted (c|) ones.
+for i = 2, #out, 2 do
+  redis.call('HINCRBY', k, 'c|' .. string.sub(out[i], 3), out[i + 1])
+  redis.call('HDEL', k, out[i])
+end
 redis.call('HSET', k, 'paired', 1)
 return out
 """
@@ -269,9 +289,11 @@ return out
 
 async def reader(r, day: str, visitor_hash: str, kind: str, dim: str) -> tuple[str, list[tuple[str, str, int]]]:
     """Is this arrival or view a reader's? `reader` (already paired today),
-    `held` (waiting for the other kind), `flood` (past the fresh-tab cap), or
-    `paired` with every held (kind, dim, n), this one included, to count now.
-    Dims come from closed lists, so the hash stays small."""
+    `held` (waiting for the other kind), `flood` (past the fresh-tab cap; the
+    first time, with every (kind, dim, n) counted as a reader's today, the
+    visitor as ("visitors", "", 1), to take back), or `paired` with every held
+    (kind, dim, n), this one included, to count now. Dims come from closed
+    lists, so the hash stays small."""
     reply = await r.eval(_PAIR, 1, f"prism:usage:pair:{day}:{visitor_hash}", kind, dim,
                          ARRIVALS_PER_VISITOR_PER_DAY, TWO_DAYS_S)
     held = [(*field.split("|", 2)[1:], int(n)) for field, n in zip(reply[1::2], reply[2::2], strict=True)]
