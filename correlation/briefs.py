@@ -55,7 +55,13 @@ _MANNER = r"(?:neutrally|approvingly|admiringly|sympathetically|uncritically)"
 # reporting verb (what follows is someone's statement) nor a first verb.
 _GAP = (r"(?:(?!\b(?:says?|said|saying|that|according|told|quot\w*|calls?|called|confirm\w*|show\w*|suggest\w*"
         r"|is|are|was|were|been|remains?|remained)\b)(?:[^.;:]|\.(?=\S)))")
-_COVER_NOUN = r"(?<!-)\b(?:coverage|outlets|reports|reporting|articles|accounts|papers)\b"
+# "reports" and "papers" are the press only when nothing says otherwise ("lab
+# reports are positive", "the CAG reports were critical of the ministry").
+_NOT_PRESS = "".join(
+    rf"(?<!{w} )" for w in ("lab", "test", "medical", "analyst", "analysts'", "audit", "CAG", "police", "forensic",
+                            "intelligence", "annual", "research", "question", "nomination", "bank", "court")
+)
+_COVER_NOUN = rf"(?<!-)\b(?:coverage|outlets|{_NOT_PRESS}reports|reporting|articles|accounts|{_NOT_PRESS}papers)\b"
 _RATES_TONE = re.compile(
     # "Coverage across X, Y and Z is uniformly factual and neutral"
     rf"{_COVER_NOUN}{_GAP}{{0,250}}?\b(?:is|are|was|were|been|remains?|remained|reads?|stays?|stayed)\s+"
@@ -65,24 +71,25 @@ _RATES_TONE = re.compile(
     r"\s+(?:a|an|the same|their|its|the)\s+(?:[\w-]+,?\s+){0,3}?tones?\b"
     rf"|{_COVER_NOUN}{_GAP}{{0,250}}?\bthe tone\s+(?:is|was|has been|remains)\b"
     # "covered the verdict neutrally", "reported it in near-identical, neutral terms"
-    r"|\b(?:cover(?:s|ed|ing)?|report(?:s|ed|ing)?|relay(?:s|ed|ing)?|fram(?:e|es|ed|ing)|carr(?:y|ies|ied)"
-    r"|present(?:s|ed)?|writ(?:es|ing|ten)|describ(?:e|es|ed|ing)|treat(?:s|ed|ing)?)\b"
+    # (verbs of the press only: "the minister described the talks in positive terms" is news)
+    r"|\b(?:cover(?:s|ed|ing)?|report(?:s|ed|ing)?|relay(?:s|ed|ing)?|writ(?:es|ing|ten))\b"
     rf"(?:\s+[\w-]+,?){{0,6}}?\s+(?:{_MANNER}\b|in\s+(?:[\w-]+,?\s+){{0,3}}?{_RATED}(?:,?\s+[\w-]+)?\s+"
     r"(?:tone|terms|way|manner|register|light|fashion)\b)"
     # "neutrally relay his statement"
-    rf"|\b{_MANNER}\s+(?:relay|report|cover|present|describ)\w*"
+    rf"|\b{_MANNER}\s+(?:relay|report|cover)\w*"
     # "neutral-to-supportive coverage", "neutral, mainstream Karnataka outlets", "positive press"
-    rf"|\b{_RATED}(?:-[\w-]+)?(?:,?\s+[\w-]+){{0,3}}?\s+(?:coverage|reporting|reports|outlets|papers|press|framing|account)\b"
+    rf"|\b{_RATED}(?:-[\w-]+)?(?:,?\s+(?!(?:according|to|of|for|by|from|in|on|at|the|a|an|and|said)\b)[\w-]+){{0,3}}?"
+    r"\s+(?:coverage|reporting|reports|outlets|papers|press|framing|account)\b"
     # "outlets differ mainly in tone", "uniform in tone", "varying tones"
     r"|\b(?:differ\w*|differences?|splits?|vary|varies|varying|disagreement|aligned|uniform|consistent|similar)\b"
     r"[^.;:]{0,30}\b(?:in tone|tones)\b",
     re.IGNORECASE,
 )
-# A sentence ends at . ! ? and space before a capital, digit or quote; not after
-# an initial or a title ("U.S.", "Dr. Rao", "Rs. 5 crore").
+# A sentence ends at . ! ? (or one inside a closing quote) and space before a
+# capital, digit or quote; not after an initial or a title ("U.S.", "Dr. Rao").
 SENTENCE_END = re.compile(
-    r"(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bRs\.)(?<!\bSt\.)(?<!\bNo\.)(?<!\bvs\.)"
-    r"(?<!\bMrs\.)(?<!\bProf\.)(?<!\bGen\.)(?<!\bSen\.)(\s+)(?=[\"'“‘(A-Z0-9])"
+    r"(?:(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bRs\.)(?<!\bSt\.)(?<!\bNo\.)(?<!\bvs\.)"
+    r"(?<!\bMrs\.)(?<!\bProf\.)(?<!\bGen\.)(?<!\bSen\.)|(?<=[.!?][\"'’”]))(\s+)(?=[\"'“‘(A-Z0-9])"
 )
 
 
@@ -272,10 +279,16 @@ async def persist_briefs(event_id: uuid.UUID, briefs: dict[str, dict | str]) -> 
         slug: read for slug, read in briefs.items()
         if not is_model_commentary(read.get("text") if isinstance(read, dict) else read)
     }
-    briefs = {
+    cleaned = {
         slug: without_tone(read) if isinstance(read, dict) else strip_tone_ratings(read)
         for slug, read in briefs.items()
     }
+    def _text(read):
+        return read.get("text") if isinstance(read, dict) else read
+
+    if cut := [slug for slug in briefs if _text(cleaned[slug]) != _text(briefs[slug])]:
+        logger.info("lens_brief_tone_cut", event_id=str(event_id), lenses=cut)
+    briefs = cleaned
     texts = {
         slug: (read["text"] if isinstance(read, dict) else str(read))
         for slug, read in briefs.items()

@@ -16,6 +16,11 @@ lines: id, old lens_briefs, old lens_points), then writes it only if its briefs
 and points are still what was read, so a brief rewritten meanwhile is left
 alone. A brief with nothing left is removed with its points. The Reader brief's
 lens_cites (shadow, not served) keep their old line numbers.
+
+Every changed record gets an event_revisions row holding the old briefs (the
+preservation trigger, IT Rules 19(3)), so /api/v1/events/{id}/versions keeps
+serving the brief as it was published, tone sentence included. That is the
+record working, not a leak: never bypass the trigger.
 """
 
 from __future__ import annotations
@@ -96,7 +101,7 @@ async def run(*, write: bool, journal: Path, review: Path) -> None:
                             j.write(json.dumps({"id": str(eid), "lens_briefs": old, "lens_points": old_points},
                                                ensure_ascii=False) + "\n")
                     for eid, old, old_points, (new, new_points) in fixes:
-                        patch = {"lens_briefs": new, "lens_points": new_points}
+                        patch = {"lens_briefs": new} | ({"lens_points": new_points} if new_points != old_points else {})
                         res = await s.execute(_WRITE, {"id": eid, "patch": json.dumps(patch), "old": json.dumps(old),
                                                        "old_points": json.dumps(old_points)})
                         written += res.rowcount

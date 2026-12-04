@@ -9,7 +9,8 @@ yet say whether…") is the product working and must survive.
 Nor does a brief rate the coverage's tone: production 2026-11-24, the landing's
 lens demo printed a Reader brief calling the outlets "uniformly positive and
 neutral in tone". The sentence goes; the rest of the brief, and a person's own
-tone, stay. Every example below is a real stored brief (T-008-b sample).
+tone, stay. MAHINDRA, TONE_ONLY and RATINGS are real stored briefs (T-008-b
+public-API sample); SURVIVORS add the probes the reviews used.
 """
 
 import json
@@ -54,6 +55,11 @@ SURVIVORS = [
     "At a press conference, the minister struck a defiant tone.",
     "Press freedom groups were positive about the ruling.",
     "Police reported two critically injured.",
+    "Analyst reports are upbeat on the stock.",
+    "Lab reports are positive in 14 of 20 samples.",
+    "The CAG reports were critical of the ministry.",
+    "The RBI kept its neutral stance, according to reports.",
+    "The minister described the talks in positive terms.",
 ]
 RATINGS = [
     TONE_ONLY,
@@ -62,7 +68,8 @@ RATINGS = [
     "The move, reported uniformly and neutrally by Deccan Herald, The Hindu and Prajavani, puts the rollout on hold.",
     "The overwhelmingly neutral-to-supportive coverage suggests the story is a straightforward political update.",
     "All five Indian reports strike the same critical tone, framing the episode as parental negligence.",
-    "Coverage across Telangana Today, The Hindu, and Sakshi is uniform in tone, with no pushback reported so far.",
+    "Coverage across Telangana Today, The Hindu, and Sakshi is uniform in tone, with no pharmacy-industry pushback "
+    "reported so far.",
     "All three reports neutrally relay his statement.",
 ]
 
@@ -123,6 +130,8 @@ def test_a_cut_keeps_abbreviations_and_paragraph_breaks_whole():
     assert briefs.strip_tone_ratings("The U.S. coverage is neutral. Dr. Rao said 3 died.") == "Dr. Rao said 3 died."
     assert briefs.strip_tone_ratings("Police said 3 died. Coverage is uniformly neutral.\n\nThe probe continues.") \
         == "Police said 3 died.\n\nThe probe continues."
+    assert briefs.strip_tone_ratings("Sitharaman said growth is 'robust.' Coverage is uniformly neutral.") \
+        == "Sitharaman said growth is 'robust.'"
 
 
 def test_points_lose_tone_ratings_and_go_with_their_brief():
