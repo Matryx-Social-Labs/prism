@@ -20,7 +20,7 @@ day's record, the sector pages and Stories shipped a skeleton and nothing else.
 | `/robots.txt` | Everything public allowed for every agent (AI crawlers included — being cited is the point); account, auth, `/you`, `/search`, `/label/`, `/plus/welcome` disallowed; both sitemaps listed. `/card/` (Instagram-shaped share images for the founders, rendered per request) is disallowed; `/go/` (founder short links) stays open, because X's link-preview crawler obeys robots.txt and follows the redirect to the page's card. Short links redirect with `X-Robots-Tag: noindex`; tagged URLs are not split in search, since every page's canonical drops the query. | `app/robots.ts` |
 | `/llms.txt` | What Prism is, how to cite a record, the live URLs — the emerging convention answer engines read first. | `public/llms.txt` |
 | `/manifest.webmanifest` | Installable: name, icons (brand exports), `start_url` `/feed`, theme. | `app/manifest.ts` |
-| IndexNow | Every hour the worker posts the records and stories that changed (only what asks to be indexed: records from two outlets; judge-built stories with two developments from two outlets, in the hour they gain a record) to `api.indexnow.org` (Bing → Copilot and ChatGPT search; Yandex; Naver). The key is public by design and served at `/<key>.txt`. Google ignores IndexNow; the sitemaps carry it there. | `common/indexnow.py`, `worker/__main__.py` job `indexnow` |
+| IndexNow | Every hour the worker posts the records and stories that changed (only what asks to be indexed: records from two outlets; judge-built stories with two developments from two outlets, in the hour they gain a record or absorb another story) to `api.indexnow.org` (Bing → Copilot and ChatGPT search; Yandex; Naver). The key is public by design and served at `/<key>.txt`. Google ignores IndexNow; the sitemaps carry it there. | `common/indexnow.py`, `worker/__main__.py` job `indexnow` |
 
 Share cards (OG images) were already the record's own (`lib/ogCard.tsx`);
 nothing here changes them.
@@ -119,7 +119,7 @@ all pass every technical check today. What they share is content:
 **Fixed (0.0.105.0):** a record asks to be indexed from its second outlet on
 (`common/outlets.record_indexable`, counted by publisher as the page prints it),
 and a story once its boundary is verified (`common/stories.STORY_BOUNDARY_STATUS`,
-provisional for all today). Both stay readable and linked (`noindex, follow`,
+provisional for all at the time; since T-009-b the story's own status and counts decide, `common/stories.story_indexable`). Both stay readable and linked (`noindex, follow`,
 `lib/seo.NOT_INDEXED`); the record page, its quote pages, the feed rows, all
 three sitemaps and IndexNow read the same rule. The records sitemap went from
 ~26k URLs to the multi-outlet ~3.6k. The duplicates need the verified matching
