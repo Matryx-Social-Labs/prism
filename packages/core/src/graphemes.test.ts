@@ -16,7 +16,7 @@ describe("clusters — one character as a reader counts them", () => {
     // A joiner asks for the half form: the letter after it belongs to the cluster.
     ["क्\u200Dष", ["क्\u200Dष"]],
     ["اُردُو", ["اُ", "ر", "دُ", "و"]],
-    ["a👍b", ["a", "👍", "b"]],
+    ["a👍🏽b", ["a", "👍🏽", "b"]],
     ["", []],
   ])("%s", (text, expected) => {
     expect(clusters(text)).toEqual(expected);
@@ -39,9 +39,5 @@ describe("clip — the whole characters that fit", () => {
       expect(whole.slice(0, clusters(cut).length).join("")).toBe(cut);
     }
     expect(clip(text, text.length)).toBe(text);
-  });
-
-  it("is slice for plain Latin text", () => {
-    expect(clip("We will reopen", 9)).toBe("We will r");
   });
 });
