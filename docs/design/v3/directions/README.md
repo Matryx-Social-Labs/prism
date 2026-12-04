@@ -115,7 +115,7 @@ as such wherever it appears.
 **What the pull of 2026-12-04 (14:21 IST) holds, and what it could not:**
 
 - Six edition items (21 to 12 outlets), fourteen more records of the day, one record in full (25 reports,
-  18 quotes), one with Kannada reports, twelve running stories, one story in full (98 developments, 27
+  18 quotes), one with Kannada reports, ten running stories, one story in full (98 developments, 27
   outlets, 70 days), the largest story (5,958 developments), one search (`Amarinder`) and one that found
   nothing.
 - `DATA.recordReading` is a real record with a real professional reading (Markets), read as an anonymous
