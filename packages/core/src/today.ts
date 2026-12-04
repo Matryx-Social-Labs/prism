@@ -1,5 +1,5 @@
 import { bySubject, type SubjectRow } from "./archive";
-import { chartOrder, type ChartRow } from "./chart";
+import { chartOrder, type ChartEntry } from "./chart";
 import { STATE_HUBS } from "./regions";
 
 /** The most-reported records that lead Today: the lead and the four after it. */
@@ -8,7 +8,7 @@ const LEAD_BLOCK = 5;
 export const PER_SECTION = 6;
 
 /** The fields Today reads: its own, and what chartOrder and bySubject read. */
-export type TodayRow = ChartRow & SubjectRow & { id: string; regions?: string[] | null };
+export type TodayRow = ChartEntry & SubjectRow & { id: string; regions?: string[] | null };
 
 export type TodaySection<T> = { key: string; title: string; href: string | null; items: T[]; all: T[]; total: number };
 export type TodayLayout<T> = { lead: T | null; next: T[]; sections: TodaySection<T>[] };

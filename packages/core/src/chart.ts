@@ -1,5 +1,5 @@
 /** The fields the chart reads to order a record. */
-export type ChartRow = { source_count: number; latest_published_at?: string | null; last_updated_at: string };
+export type ChartEntry = { source_count: number; latest_published_at?: string | null; last_updated_at: string };
 
 /**
  * The chart: one public list, most-corroborated first.
@@ -10,7 +10,7 @@ export type ChartRow = { source_count: number; latest_published_at?: string | nu
  * place, and it is the same for every reader (the founder's D2: one page
  * everyone can check). Ties break on recency.
  */
-export function chartOrder<T extends ChartRow>(items: readonly T[]): T[] {
+export function chartOrder<T extends ChartEntry>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => {
     if (b.source_count !== a.source_count) return b.source_count - a.source_count;
     const ta = Date.parse(a.latest_published_at ?? a.last_updated_at) || 0;

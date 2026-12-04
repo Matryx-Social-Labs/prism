@@ -5,12 +5,12 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
 ## [0.0.140.7] - 2026-12-04
 
-### Changed — six more rule modules move into `packages/core`; the move is complete (no reader-facing change)
-- **Moved from `web/src/lib/` to `packages/core/src/`, each with its tests:** `chart`, `archive`, `today`,
-  `sources`, `quotes`, `entities`. Every old path re-exports the core module, so no import changed and
-  nothing under `web/src` outside `lib/` was edited. Core now holds seventeen modules.
-- These six took the API's types (`FeedItem`, `ClaimOut`, `SpeakerClaims`, `EntityOut`, `ArchiveReading`).
-  Core declares the fields each rule reads (`ChartRow`, `SubjectRow`, `TodayRow`, `DayReading`, `QuoteClaim`,
+### Changed — six more rule modules move into `packages/core` (no reader-facing change)
+- **Moved from `web/src/lib/` to `packages/core/src/`, with the tests they had:** `chart`, `archive`, `today`,
+  `sources`, `quotes`, `entities` (`chart` and `sources` had none of their own). Every old path re-exports the core module, so no import changed and
+  nothing under `web/src` outside `lib/` was edited. Core now holds seventeen modules; `thumb`, `photos` and `feedWindow` stay in the web until the app needs them.
+- These six took the API's types (`FeedItem`, `ClaimOut`, `SpeakerClaims`, `EntityOut`, `ArchiveReading`, `MonitoredFeed`, `SourceRef`).
+  Core declares the fields each rule reads (`ChartEntry`, `SubjectRow`, `TodayRow`, `DayReading`, `QuoteClaim`,
   `SpeakerGroup`) and a function that hands its input back is generic, so a caller keeps its own type:
   `chartOrder`, `bySubject`, `todaySections`, `monthGrid`, `findQuote`, `showcaseQuote`, `orderForReader`,
   `unitsForReader`, `markEntities`, `markBlocks`. Where a component imports a type that became generic, the
