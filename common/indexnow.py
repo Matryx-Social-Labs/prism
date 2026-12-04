@@ -64,13 +64,8 @@ async def changed_urls(db, *, since_minutes: int = 70) -> list[str]:
     ).all()
     reg = await outlets.registry(db)
     events = [r[0] for r in rows if record_indexable(r[1] or [], reg)]
-    try:
-        stories = await _stories_to_announce(db, since_minutes)
-    except Exception:
-        # The records are already read: a story count that fails (a statement
-        # timeout on a long story) must not cost the hour's record announcements.
-        logger.exception("indexnow_stories_failed")
-        stories = []
+    stories = await _stories_to_announce(db, since_minutes)
+    logger.info("indexnow_changed", records=len(events), stories=len(stories))
     urls = [f"{web}/story/{i}" for i in events] + [f"{web}/trending/{s}" for s in stories]
     if urls:
         urls += [f"{web}/feed", f"{web}/trending"]
@@ -91,11 +86,13 @@ async def _stories_to_announce(db, since_minutes: int) -> list[str]:
             {"m": since_minutes},
         )
     ).mappings().all()
+    # A Leiden-era row can never pass: do not count it.
+    rows = [r for r in rows if boundary_status(r["anchor_event_id"]) == "verified"]
     counts = await story_counts(db, [story_members(r) for r in rows])
     return [
         r["slug"]
         for r, c in zip(rows, counts, strict=True)
-        if story_indexable(boundary_status(r["anchor_event_id"]), c["developments"], served_source_count(c, r["source_count"]))
+        if story_indexable("verified", c["developments"], served_source_count(c, r["source_count"]))
     ]
 
 
