@@ -26,7 +26,9 @@ export function reportedAt(d: { first_published_at?: string | null; occurred_at:
 
 /** 14:22 IST — the reader's newsroom clock, not their device's. */
 export function istTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-IN", {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return ""; // toLocaleTimeString would print "Invalid Date"
+  return at.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -54,7 +56,9 @@ const two = (n: number) => String(n).padStart(2, "0");
  *  timeZone, so the same article was dated two ways depending on the reader's
  *  machine, and disagreed with the ledger rail a few pixels away. */
 export function shortDate(iso: string): string {
-  const { day, month } = ist(new Date(iso));
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return ""; // as relativeTime: a time that cannot be read prints nothing
+  const { day, month } = ist(at);
   return `${day} ${MONTHS[month]}`;
 }
 

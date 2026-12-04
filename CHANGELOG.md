@@ -3,6 +3,30 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.1] - 2026-12-04
+
+### Fixed — a brief is cut into the same points where the engine has no `Intl.Segmenter`
+- **What was wrong.** `sentences()` in `packages/core` cuts a brief with `Intl.Segmenter` and, where the engine
+  has none, with a regex that cut at every full stop: "rose 2.5 per cent in May." came back as "rose 2." and
+  "5 per cent in May." Firefox before 125 takes the regex; so will the app, always (Hermes in Expo SDK 58 has
+  no `Intl.Segmenter`, checked 2026-12-04).
+- **The regex now follows the segmenter's rules.** A full stop ends a sentence only before white space, and not
+  when the next word, across any figures, is lower-case ("i.e. the repo rate", "Sec. 144 in the district",
+  "Art. 370 was abrogated"); `! ? । ॥ ۔ ؟` end one wherever they stand, with their closing quote; a line break
+  ends one. Decimals, grouped figures, "U.S." and web addresses stay whole. It has no lookbehind (Safari before
+  16.4 cannot parse one) and is linear on long runs of stops or spaces.
+- **Nothing changes where the segmenter exists**: that branch is untouched, so every current browser and the
+  server print what they printed.
+- **Measured.** One table of 26 inputs (English, Hindi, Kannada, Urdu) is run on both engines and must give the
+  same sentences; thirteen mutations of the rule each fail it. On 900 paragraphs of this repository's own prose
+  the old regex differed from the segmenter on 625 and the new one on 183, of which 169 are Markdown (a list
+  dash or a link after a stop). Never measured on real briefs.
+- **Known differences, not fixed here:** both engines join "Five died. 12 were hurt." and both cut
+  "The U.S. President" in two; the segmenter alone cuts "पी.वी. सिंधु" at the inner stop.
+- **`shortDate("")` threw `RangeError`** where `relativeTime("")` returns nothing. `shortDate` and `istTime` now
+  return an empty string for a time they cannot read (`istTime` printed "Invalid Date"). `billingDay`,
+  `istStamp` and `istDate` still throw.
+
 ## [0.0.141.0] - 2026-12-04
 
 ### Added — the one extraction call can return the hard facts later stages need (off by default; no reader-facing change)
