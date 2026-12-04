@@ -408,6 +408,33 @@ async def _dead_letter(r, topic: str, group: str, entry_id, fields: dict, exc: E
     else:
         cause = type(exc).__name__
     await timings.count(f"dead.{topic}.{cause}")
+    # In the background: an email provider that hangs must not hold this message's ack.
+    task = asyncio.create_task(_alert_dead_letter(r, topic, type(exc).__name__))
+    _alert_tasks.add(task)
+    task.add_done_callback(_alert_tasks.discard)
+
+
+_alert_tasks: set[asyncio.Task] = set()  # the loop holds tasks weakly; this keeps them alive
+
+
+async def _alert_dead_letter(r, topic: str, error: str) -> None:
+    """Email the founders (throttled per topic). Never the payload: it is reader text.
+    Never raises: the alert must not become the worker's problem."""
+    from common import alerts  # here, not at the top: alerts imports get_redis from this module
+
+    try:
+        try:
+            waiting = f"Waiting in {topic}.dead: {await r.xlen(f'{topic}.dead')}."
+        except Exception:  # noqa: BLE001
+            waiting = f"The length of {topic}.dead could not be read."
+        await alerts.notify(
+            f"dead-letter:{topic}:{error}",  # per error type: a new kind of failure is a new email
+            f"A message on {topic} was dead-lettered",
+            f"A message on {topic} failed permanently ({error}) and was moved aside.\n"
+            f"{waiting}\n\nTo see them: uv run python -m tools.redrive_dead --list",
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.error("dead_letter_alert_failed", topic=topic, error=str(exc)[:160])
 
 
 async def _handle_one(r, topic: str, group: str, handler, message, consumer_name: str = "") -> None:

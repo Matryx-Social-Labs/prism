@@ -27,11 +27,13 @@ from classification.consumer import handle_raw_item
 from common import stream
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
+from common.sentry import init as init_sentry
 from correlation.consumer import handle_enriched_item, run_due_analyses
 from enrichment.consumer import handle_classified_item
 from ingestion.runner import requeue_stalled, run_all
 
 setup_logging()
+init_sentry("worker")
 logger = get_logger("worker")
 
 INGEST_INTERVAL_MINUTES = int(os.environ.get("PRISM_INGEST_INTERVAL_MINUTES", "5"))

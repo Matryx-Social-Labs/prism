@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 
@@ -9,6 +10,10 @@ import type { NextConfig } from "next";
 // our API. Next.js inlines its RSC payload, so script-src keeps 'unsafe-inline'
 // until nonces are wired; the report still catches any unexpected host.
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Browser error reports (lib/reportError) go to the DSN's host; the report-only
+// CSP would otherwise log every one of them as a violation.
+const SENTRY_DSN = process.env.NEXT_PUBLIC_SENTRY_DSN ?? "";
+const SENTRY = SENTRY_DSN ? ` ${new URL(SENTRY_DSN).origin}` : "";
 export const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://accounts.google.com https://checkout.razorpay.com",
@@ -16,7 +21,7 @@ export const CSP = [
   "img-src 'self' data: blob: https:",
   "media-src 'self' https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${API} https://accounts.google.com https://api.razorpay.com https://lumberjack.razorpay.com`,
+  `connect-src 'self' ${API} https://accounts.google.com https://api.razorpay.com https://lumberjack.razorpay.com${SENTRY}`,
   "frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -30,8 +35,16 @@ export const CSP = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: {
+    // The release every error report carries: the repo's VERSION file.
+    NEXT_PUBLIC_RELEASE: readFileSync(path.join(__dirname, "..", "VERSION"), "utf8").trim(),
+    // Always defined, so an unset DSN inlines as "" and the SDK import in
+    // lib/reportError is dead code: no Sentry chunk is built.
+    NEXT_PUBLIC_SENTRY_DSN: SENTRY_DSN,
+  },
   // Takumi's renderer (share cards, lib/cards) is a native addon: Node loads it, the bundler cannot.
-  serverExternalPackages: ["@takumi-rs/core"],
+  // @sentry/node (instrumentation.ts) patches Node's module loader, so Node loads it too.
+  serverExternalPackages: ["@takumi-rs/core", "@sentry/node"],
   // npm workspaces (root package.json): packages/* ship TypeScript source, so
   // Next compiles them, and file tracing starts at the repo root, where the one
   // lockfile and the hoisted node_modules live.

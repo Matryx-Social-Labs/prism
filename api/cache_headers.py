@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 
 from starlette.datastructures import MutableHeaders
+from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # Seconds a browser may reuse a response; it may serve one twice that old while
@@ -85,3 +86,34 @@ class NoIndex:
             await send(message)
 
         await self.app(scope, receive, send_marked)
+
+
+class ErrorInsideCors:
+    """An unhandled error is answered with a JSON 500 here, inside CORSMiddleware, then
+    re-raised. Starlette's own 500 is sent outside CORS, without the allow-origin header,
+    so the browser saw "Failed to fetch" instead of an error it could read. Re-raised so
+    uvicorn's log and Sentry still see it. Pure ASGI, like the two above."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def send_seen(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_seen)
+        except Exception:
+            if not started:
+                try:
+                    await JSONResponse({"detail": "Internal Server Error"}, status_code=500)(scope, receive, send)
+                except Exception:  # noqa: BLE001, S110 — the reader has gone; the error below is the one to report
+                    pass
+            raise
