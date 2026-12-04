@@ -33,11 +33,14 @@ MAX_IDENTIFIERS = 10
 MAX_FIGURES = 8
 MAX_SPAN_CHARS = 200
 MAX_IDENTIFIER_CHARS = 80
-# A bare number is a code only at train/route length; shorter is a section or a
-# year, longer a phone, Aadhaar or bank account. PAN has its own shape.
-BARE_CODE_DIGITS = (5, 8)
+# A bare number is a code only at train or release-id length; shorter is a
+# section or a year, longer a landline, phone, Aadhaar or bank account. A PAN, or
+# nine digits in a row, is refused wherever it sits ("Aadhaar 1234 5678 9012"):
+# spaces group a personal number, a code's own separators (CVE-2026-12345) stay.
+BARE_CODE_DIGITS = (5, 7)
 _CODE_PUNCT = re.compile(r"[\s\-.()]")
-_PAN = re.compile(r"[a-z]{5}\d{4}[a-z]")
+_PAN = re.compile(r"(?<![0-9a-z])[a-z]{5}\d{4}[a-z](?![0-9a-z])")
+_LONG_DIGITS = re.compile(r"\d{9,}")
 
 _INVISIBLE = dict.fromkeys(map(ord, "\u200d\u200c\u200b\ufeff\u00ad"))  # ZWJ, ZWNJ, ZWSP, BOM, soft hyphen
 _FOLD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2011": "-", "\u2212": "-"})  # curly quotes; en, em, non-breaking hyphen, minus
@@ -80,7 +83,8 @@ def _identifier_reject(value: str, folded: tuple[str, ...]) -> str | None:
         return "identifier_no_digit"
     bare = _CODE_PUNCT.sub("", value).removeprefix("+")
     low, high = BARE_CODE_DIGITS
-    if (bare.isascii() and bare.isdigit() and not low <= len(bare) <= high) or _PAN.fullmatch(bare):
+    bare_number = bare.isascii() and bare.isdigit() and not low <= len(bare) <= high
+    if bare_number or _PAN.search(value) or _PAN.search(bare) or _LONG_DIGITS.search(value.replace(" ", "")):
         return "identifier_sensitive"
     # ASCII-only edges: FZ1073ನಲ್ಲಿ (attached Indic suffix) keeps FZ1073, while 73
     # inside FZ1073 is refused. Separators stay strict (FZ1073 is not "FZ 1073");

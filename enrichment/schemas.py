@@ -75,6 +75,11 @@ def facts_on() -> bool:
     return get_settings().prism_extract_facts == "on"
 
 
+def _default(default: str):
+    """A before-validator: null means "not given", so the default, not a dropped item."""
+    return lambda v: default if v is None else v
+
+
 def _strip(v):
     # A train number sent as a JSON number is still the code (12951.0 -> "12951");
     # verify_facts checks it. A bool is left to fail validation.
@@ -171,6 +176,7 @@ class Identifier(BaseModel):
     )
 
     _strip_value = field_validator("value", mode="before")(_strip)
+    _kind_given = field_validator("kind", mode="before")(_default("other"))
 
 
 def _quantity(v):
@@ -217,6 +223,7 @@ class Figure(BaseModel):
 
     _parse_quantity = field_validator("quantity", mode="before")(_quantity)
     _strip_span = field_validator("span", mode="before")(_strip)
+    _counts_given = field_validator("counts", mode="before")(_default(""))
 
 
 class Place(BaseModel):
@@ -238,11 +245,13 @@ class Place(BaseModel):
 
 def _items(v, model: type[BaseModel], coerce_str) -> list:
     """The items that validate, whatever else the model sent: one malformed item
-    must never fail the whole paid extraction. A lone object is a one-item list."""
+    must never fail the whole paid extraction. A lone object is a one-item list;
+    a bare string or number is the item's value."""
     out = []
     for item in [v] if isinstance(v, dict) else v if isinstance(v, list) else []:
         try:
-            out.append(model.model_validate(coerce_str(item) if isinstance(item, str) else item))
+            bare = isinstance(item, str | int | float) and not isinstance(item, bool)
+            out.append(model.model_validate(coerce_str(item) if bare else item))
         except ValidationError:
             logger.info("extraction_item_malformed", model=model.__name__)
     return out

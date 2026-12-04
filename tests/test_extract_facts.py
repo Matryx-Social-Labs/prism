@@ -356,8 +356,8 @@ def test_verify_facts_does_not_mutate_its_input():
 def test_bare_string_identifier_and_bare_string_place_are_coerced():
     shared = _shared(identifiers=["CVE-2026-1", 7, None], place="Delhi", figures=None)
 
-    assert shared.identifiers[0].kind == "other" and shared.identifiers[0].value == "CVE-2026-1"
-    assert len(shared.identifiers) == 1
+    # A bare number is kept as a value for verify_facts to judge; None is no item.
+    assert [(i.kind, i.value) for i in shared.identifiers] == [("other", "CVE-2026-1"), ("other", "7")]
     assert shared.place.name == "Delhi"
     assert shared.figures == []
 
@@ -436,3 +436,46 @@ def test_fallback_prompt_drops_stance_and_sentiment_and_carries_every_input(monk
     assert "stance:" not in system and "sentiment:" not in system
     assert "any field the schema says to copy" in system
     assert all(value in compiled for value in sentinels.values())
+
+
+# --- review round 2: labelled sensitive values, null members, bare numbers ----
+
+
+@pytest.mark.parametrize("value", ["Aadhaar 1234 5678 9012", "PAN: ABCDE1234F", "A/c 123456789012", "2345 6789"])
+def test_a_sensitive_number_is_refused_with_a_label_in_front_of_it(value):
+    shared = _shared(identifiers=[{"kind": "other", "value": value}])
+
+    out, rejects = verify_facts(shared, "Notice", f"The notice printed {value} in full.")
+
+    assert out.identifiers == []
+    assert rejects == {"identifier_sensitive": 1}
+
+
+@pytest.mark.parametrize("value", ["CVE-2026-12345", "W.P.(C) 12345/2026", "KA 01 AB 1234", "2081234"])
+def test_a_long_code_with_its_own_separators_is_not_mistaken_for_a_sensitive_number(value):
+    shared = _shared(identifiers=[{"kind": "other", "value": value}])
+
+    out, rejects = verify_facts(shared, "Notice", f"The order cites {value} today.")
+
+    assert [i.value for i in out.identifiers] == [value]
+    assert rejects == {}
+
+
+def test_a_null_kind_or_counts_keeps_the_item_the_article_supports():
+    shared = _shared(
+        identifiers=[{"kind": None, "value": "FZ1073"}],
+        figures=[{"quantity": 174, "counts": None, "span": "174 died"}],
+    )
+
+    out, _ = verify_facts(shared, "Flight FZ1073", "Officials said 174 died aboard FZ1073.")
+
+    assert [(i.kind, i.value) for i in out.identifiers] == [("other", "FZ1073")]
+    assert [(f.quantity, f.counts) for f in out.figures] == [(174, "")]
+
+
+def test_an_identifier_sent_as_a_bare_number_is_still_the_code():
+    shared = _shared(identifiers=[12951])
+
+    out, _ = verify_facts(shared, "Train 12951 late", "The 12951 Rajdhani ran late.")
+
+    assert [i.value for i in out.identifiers] == ["12951"]
