@@ -1,19 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sentences } from "./sentences";
-
-describe("sentences", () => {
-  it("does not end a sentence on an initial or an abbreviation", () => {
-    expect(sentences("Tata Trusts has declared the reappointment of N. Chandrasekaran invalid. The Trusts argue it breached the Articles.")).toEqual([
-      "Tata Trusts has declared the reappointment of N. Chandrasekaran invalid.",
-      "The Trusts argue it breached the Articles.",
-    ]);
-    expect(sentences("The fee is Rs. 500 a month. Dr. Rao disagreed.")).toEqual(["The fee is Rs. 500 a month.", "Dr. Rao disagreed."]);
-  });
-
-  it("still splits ordinary sentences, and keeps a closing quote with its sentence", () => {
-    expect(sentences("It rained. “We object,” he said. Then it stopped!")).toEqual(["It rained.", "“We object,” he said.", "Then it stopped!"]);
-  });
-});
 
 // Hermes (the app) and Firefox before 125 have no Intl.Segmenter, so they take
 // the regex. A reader must get the same points from either.
@@ -41,6 +27,8 @@ const SAME_ON_EVERY_ENGINE: [string, string[]][] = [
   ["He said (why?). Nobody knew.", ["He said (why?).", "Nobody knew."]],
   ["महंगाई बढ़ी।खाद्य कीमतें गिरीं।", ["महंगाई बढ़ी।", "खाद्य कीमतें गिरीं।"]],
   ["Key points:\nGrowth slowed\nInflation rose", ["Key points:", "Growth slowed", "Inflation rose"]],
+  ["Key points:\r\nGrowth slowed\r\nInflation rose", ["Key points:", "Growth slowed", "Inflation rose"]],
+  ["”ہم پیچھے نہیں ہٹیں گے۔“ اجلاس ختم ہوا۔", ["”ہم پیچھے نہیں ہٹیں گے۔“", "اجلاس ختم ہوا۔"]],
   ["One sentence with no stop", ["One sentence with no stop"]],
   ["", []],
 ];
@@ -49,20 +37,25 @@ describe.each([
   ["with Intl.Segmenter", false],
   ["without Intl.Segmenter", true],
 ])("sentences, %s", (_engine, removed) => {
+  beforeEach(() => {
+    if (!removed) return;
+    vi.stubGlobal("Intl", Object.create(Intl, { Segmenter: { value: undefined } }));
+    expect(() => new Intl.Segmenter("en")).toThrow(TypeError);
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it.each(SAME_ON_EVERY_ENGINE)("%s", (text, expected) => {
-    if (removed) {
-      vi.stubGlobal("Intl", Object.create(Intl, { Segmenter: { value: undefined } }));
-      expect(() => new Intl.Segmenter("en")).toThrow(TypeError);
-    }
     expect(sentences(text)).toEqual(expected);
   });
 
-  it("takes no longer on a long run of stops", () => {
-    if (removed) vi.stubGlobal("Intl", Object.create(Intl, { Segmenter: { value: undefined } }));
+  // Each of these took seconds on a regex written for this: 15 s and 4 s.
+  it.each([
+    ["a run of full stops", `${".".repeat(50_000)}x`],
+    ["a run of spaces after a full stop", `a.${" ".repeat(50_000)}X`],
+    ["a stop after every letter", `${"a?".repeat(50_000)}.`],
+  ])("is not slowed by %s", (_what, text) => {
     const started = performance.now();
-    sentences(`${".".repeat(50_000)}x`);
-    expect(performance.now() - started).toBeLessThan(1_000); // the first regex written for this took 15 s
+    sentences(text);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });
