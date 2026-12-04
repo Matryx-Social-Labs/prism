@@ -11,7 +11,7 @@
 // cached per (family, weight, text) for the life of the server process, which
 // covers the repeat scrapes that follow a share.
 
-import { detectScript } from "@/lib/languages";
+import { SCRIPT_RANGES, detectScript } from "@/lib/languages";
 
 // Design System v2 light tokens (design/tokens.json): share cards are light,
 // except the site card, which keeps the ink ground (outside/ShareCards.html v3).
@@ -36,32 +36,31 @@ export const OG_COLORS = DESIGN;
 
 // Script → the record voice's Noto Serif and the reading voice's Anek for it
 // (tokens/typography.css --font-record / --font-read); Urdu's are Noto Nastaliq
-// Urdu and Noto Naskh Arabic (DESIGN.md). A card loads the pair for every
-// script its words use: a Kannada quote can sit under a Hindi-titled record.
+// Urdu and Noto Naskh Arabic (DESIGN.md). Keyed by the language detectScript
+// names each script for, and found with its ranges (lib/languages), so a card
+// and the page agree on what script a line is in. A card loads the pair for
+// every script its words use: a Kannada quote can sit under a Hindi-titled record.
 /** Urdu's record and reading faces: next/og (the fallback renderer, lib/cards) cannot draw them. */
-export const URDU_FAMILIES = ["Noto Nastaliq Urdu", "Noto Naskh Arabic"];
-/** Urdu's letters: Arabic, Arabic Supplement, and both presentation-form blocks (a regex class body). */
-export const ARABIC = "\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF";
+export const URDU_FAMILIES: [string, string] = ["Noto Nastaliq Urdu", "Noto Naskh Arabic"];
 
-const SCRIPTS: [RegExp, string, string][] = [
-  [/[\u0900-\u097F]/, "Noto Serif Devanagari", "Anek Devanagari"], // Hindi, Marathi
-  [/[\u0B80-\u0BFF]/, "Noto Serif Tamil", "Anek Tamil"],
-  [/[\u0C00-\u0C7F]/, "Noto Serif Telugu", "Anek Telugu"],
-  [/[\u0980-\u09FF]/, "Noto Serif Bengali", "Anek Bangla"],
-  [/[\u0A80-\u0AFF]/, "Noto Serif Gujarati", "Anek Gujarati"],
-  [/[\u0C80-\u0CFF]/, "Noto Serif Kannada", "Anek Kannada"],
-  [/[\u0D00-\u0D7F]/, "Noto Serif Malayalam", "Anek Malayalam"],
-  [/[\u0A00-\u0A7F]/, "Noto Serif Gurmukhi", "Anek Gurmukhi"],
-  [/[\u0B00-\u0B7F]/, "Noto Serif Oriya", "Anek Odia"],
-  [new RegExp(`[${ARABIC}]`), URDU_FAMILIES[0], URDU_FAMILIES[1]],
-];
+const FACES: Record<string, [string, string]> = {
+  hi: ["Noto Serif Devanagari", "Anek Devanagari"], // Hindi, Marathi
+  ta: ["Noto Serif Tamil", "Anek Tamil"],
+  te: ["Noto Serif Telugu", "Anek Telugu"],
+  bn: ["Noto Serif Bengali", "Anek Bangla"],
+  gu: ["Noto Serif Gujarati", "Anek Gujarati"],
+  kn: ["Noto Serif Kannada", "Anek Kannada"],
+  ml: ["Noto Serif Malayalam", "Anek Malayalam"],
+  pa: ["Noto Serif Gurmukhi", "Anek Gurmukhi"],
+  or: ["Noto Serif Oriya", "Anek Odia"],
+  ur: URDU_FAMILIES,
+};
 
-const scriptOf = (text: string) => SCRIPTS.find(([re]) => re.test(text));
-const scriptsOf = (text: string) => SCRIPTS.filter(([re]) => re.test(text));
-
-/** The record voice's family for this text's script, or null when it is plain Latin. */
-export function indicFamilyFor(text: string): string | null {
-  return scriptOf(text)?.[1] ?? null;
+/** Each script the text uses, the majority's first: its face draws the digits and punctuation every face has. */
+function scriptsIn(text: string): [string, string][] {
+  const lead = detectScript(text);
+  const used = SCRIPT_RANGES.filter(([re]) => text.search(re) >= 0).map(([, lang]) => lang);
+  return [...new Set([...(lead ? [lead] : []), ...used])].map((lang) => FACES[lang]);
 }
 
 const cache = new Map<string, ArrayBuffer | null>();
@@ -94,7 +93,7 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
   return data;
 }
 
-type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" };
+export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" };
 
 /**
  * Fonts for one card, the three voices of Design System v2: Newsreader for the
@@ -121,7 +120,7 @@ export async function ogFonts(...text: string[]): Promise<OgFont[]> {
     ["Anek Latin", 600, false],
     ["Geist Mono", 400, false],
     ["Geist Mono", 600, false],
-    ...scriptsOf(all).flatMap(([, record, read]) =>
+    ...scriptsIn(all).flatMap(([record, read]) =>
       [[record, 600, false], [record, 400, false], [read, 400, false], [read, 600, false]] as [string, 400 | 600, boolean][]),
   ];
   const loaded = await Promise.all(
@@ -143,11 +142,11 @@ function stack(text: string, faces: string[], latin: string, generic: string): s
 }
 /** font-family stack for the record voice: each script's face, the majority's first. */
 export function displayStack(text: string): string {
-  return stack(text, scriptsOf(text).map((s) => s[1]), "Newsreader", "serif");
+  return stack(text, scriptsIn(text).map((s) => s[0]), "Newsreader", "serif");
 }
 /** font-family stack for the reading voice: each script's face, the majority's first. */
 export function bodyStack(text: string): string {
-  return stack(text, scriptsOf(text).map((s) => s[2]), "Anek Latin", "sans-serif");
+  return stack(text, scriptsIn(text).map((s) => s[1]), "Anek Latin", "sans-serif");
 }
 
 export const OG_MONO = "Geist Mono, monospace";

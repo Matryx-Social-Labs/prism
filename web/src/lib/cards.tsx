@@ -7,12 +7,12 @@ import { dayRevalidate, istToday, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
 import { SCHEMA_KIND } from "@/lib/entities";
 import { headlineByline } from "@/lib/headline";
-import { langNative, languageList } from "@/lib/languages";
+import { LANG_NATIVE, langName, languageList } from "@/lib/languages";
 import {
   CARD_TEXT, type CardFormat, CollectionCard, type Figure, FORMATS, QuoteCard, SITE_HEADLINE, SITE_LINE, SiteCard,
   StoryCard, type Tally, stamp, tally,
 } from "@/lib/ogCard";
-import { URDU_FAMILIES, ogFonts } from "@/lib/ogFonts";
+import { type OgFont, URDU_FAMILIES, ogFonts } from "@/lib/ogFonts";
 import { findQuote } from "@/lib/quotes";
 import { stateBySlug } from "@/lib/regions";
 import { sectorGroup } from "@/lib/sectors";
@@ -44,7 +44,7 @@ export async function storyCard(id: string, format: CardFormat): Promise<Built> 
   const count = reportedBy(t);
   const path = `/story/${id}`;
   return {
-    el: <StoryCard path={path} story={story} headline={e.title} byline={byline} tally={t} count={count} prose single={e.sources.length === 1} format={format} />,
+    el: <StoryCard path={path} story={story} headline={e.title} byline={byline} tally={t} count={count} record single={e.sources.length === 1} format={format} />,
     text: [story ? `Story: ${story}` : "", e.title, byline, count, path],
   };
 }
@@ -91,8 +91,8 @@ export async function trendingCard(slug: string, format: CardFormat): Promise<Bu
  * said it, and OUTLET · [n] · DATE · LANGUAGE — the language it was PRINTED in, in its own
  * script, because the verbatim check is against the article, not the speaker.
  */
-/** A language in its own script; English by name (LANG_NATIVE's "EN" is a chip's label). */
-const printedIn = (code: string) => (code === "en" ? "English" : langNative(code));
+/** A language in its own script; English, and any language without a native label, by its English name. */
+const printedIn = (code: string) => (code !== "en" && LANG_NATIVE[code]) || langName(code);
 
 export async function quoteCard(id: string, n: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
@@ -208,15 +208,20 @@ export function cardForPath(segments: string[], format: CardFormat): Promise<Bui
   return none;
 }
 
-type Font = Awaited<ReturnType<typeof ogFonts>>[number];
+/** next/og's default: a card is cached for a year (in dev, not at all), or every scraper hit renders it again. */
+const CARD_CACHE = process.env.NODE_ENV === "development" ? "no-cache, no-store" : "public, immutable, no-transform, max-age=31536000";
 
 /**
  * Renders with Takumi, which shapes Indic conjuncts and Nastaliq and sets Urdu
  * right to left. If it fails, the card is still served, by next/og as before
- * Takumi, without the Urdu faces: next/og's Satori throws on Nastaliq.
+ * Takumi, without the Urdu faces (Satori throws on Nastaliq). next/og cannot
+ * draw an Urdu card either way: it fetches a Google Arabic face for the letters
+ * it lacks and Satori throws on that face ("lookupType: 5 - substFormat: 3"),
+ * so the image body errors; when that fetch fails it draws the letters as boxes.
  */
-async function render(el: ReactElement, format: CardFormat, fonts: Font[], headers?: Record<string, string>): Promise<Response> {
+async function render(el: ReactElement, format: CardFormat, fonts: OgFont[], given?: Record<string, string>): Promise<Response> {
   const { width, height } = FORMATS[format];
+  const headers = { "cache-control": CARD_CACHE, ...given };
   try {
     // Our own log below, not Takumi's default one as well.
     const res = new ImageResponse(el, { width, height, fonts, headers, onError: () => {} });

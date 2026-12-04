@@ -31,6 +31,7 @@ import * as siteRoute from "@/app/opengraph-image";
 import * as storyRoute from "@/app/story/[id]/opengraph-image";
 import * as quoteRoute from "@/app/story/[id]/quote/[n]/opengraph-image";
 import * as trendingRoute from "@/app/trending/[slug]/opengraph-image";
+import { cardImage, storyCard as buildStory } from "@/lib/cards";
 import { SITE_HEADLINE, SITE_LINE, SiteCard } from "@/lib/ogCard";
 
 type Held = { element: ReactElement; renderer: string; init: { fonts?: { name: string }[] } };
@@ -109,6 +110,30 @@ describe("the record's share card", () => {
     fetchEvent.mockResolvedValue(record({ sources: [report("a1", "jang", "ur")] }));
     expect(block(await storyCard() as unknown as Held, "The council widens the ring road").style.direction).not.toBe("rtl");
   });
+  // The story line is the card's own English: it stays left to right, its label
+  // in the reading voice, an Urdu story's name isolated inside it.
+  it("keeps the story line left to right, with an Urdu story's name isolated after its label", async () => {
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road" }));
+    fetchTrendingStory.mockResolvedValue({ ...arc, label: "کووڈ امدادی پیکیج" });
+    const line = block(await storyCard() as unknown as Held, "Story: \u2067کووڈ امدادی پیکیج\u2069");
+    expect(line.style.direction).not.toBe("rtl");
+    expect((line.firstElementChild as HTMLElement).style.fontFamily).toMatch(/^"?Anek Latin"?, sans-serif$/);
+  });
+
+  // An Urdu headline is set on the right, and the lines above and below it follow it there.
+  it("sets the story line and the byline on the right under an Urdu headline only", async () => {
+    const urdu = "وزیر اعظم نے امدادی پیکیج منظور کر لیا";
+    fetchTrendingStory.mockResolvedValue(arc);
+    fetchEvent.mockResolvedValue(record({ title: urdu, story_slug: "ring-road", headline_by: "prism" }));
+    const ur = await storyCard() as unknown as Held;
+    expect(block(ur, "Story: The ring road dispute").style.textAlign).toBe("right");
+    expect(block(ur, "Headline by Prism · from 3 reports").style.textAlign).toBe("right");
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road", headline_by: "prism" }));
+    const en = await storyCard() as unknown as Held;
+    expect(block(en, "Story: The ring road dispute").style.textAlign).not.toBe("right");
+    expect(block(en, "Headline by Prism · from 3 reports").style.textAlign).not.toBe("right");
+  });
+
   // Left alone, the bidi algorithm carries the count after an Urdu name into
   // its run and prints "1 · روزنامہ جنگ report".
   it("isolates an Urdu outlet's name inside the English byline", async () => {
@@ -133,9 +158,25 @@ describe("the card's renderer", () => {
     error.mockRestore();
   });
 
-  it("renders with Takumi when it succeeds", async () => {
+  // next/og sent a year's immutable cache by default; a card without it is re-rendered on every scraper hit.
+  it("caches a built card for a year, the unreadable page's brand card never, and lets a caller's header win", async () => {
+    const cache = async (res: unknown) => ((await res) as Held & { init: { headers?: Record<string, string> } }).init.headers?.["cache-control"];
     fetchEvent.mockResolvedValue(record());
-    expect((await storyCard() as unknown as Held).renderer).toBe("takumi");
+    expect(await cache(storyCard())).toBe("public, immutable, no-transform, max-age=31536000");
+    fetchEvent.mockRejectedValue(new Error("api down"));
+    expect(await cache(storyCard())).toBe("no-store");
+    fetchEvent.mockResolvedValue(record());
+    expect(await cache(cardImage(buildStory("e1", "portrait"), "portrait", { "cache-control": "public, max-age=600" }))).toBe("public, max-age=600");
+  });
+
+  it("keeps the year's cache when Takumi fails and next/og serves the card", async () => {
+    fetchEvent.mockResolvedValue(record());
+    takumi.fail = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await storyCard() as unknown as Held & { init: { headers?: Record<string, string> } };
+    expect(res.renderer).toBe("next/og");
+    expect(res.init.headers?.["cache-control"]).toBe("public, immutable, no-transform, max-age=31536000");
+    error.mockRestore();
   });
 });
 
@@ -153,6 +194,12 @@ describe("the quote card", () => {
     expect(await cardText(quoteCard())).toContain("हिंदी");
     fetchEvent.mockResolvedValue(quoted("en"));
     expect(await cardText(quoteCard())).toContain("ENGLISH");
+  });
+
+  // LANG_NATIVE names only the languages Prism ingests; any other is named in English, never a bare code.
+  it("names a language with no native label by its English name", async () => {
+    fetchEvent.mockResolvedValue(quoted("ar"));
+    expect(await cardText(quoteCard())).toContain("ARABIC");
   });
 });
 

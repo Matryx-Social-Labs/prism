@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bodyStack, displayStack, indicFamilyFor, ogFonts } from "@/lib/ogFonts";
+import { bodyStack, displayStack, ogFonts } from "@/lib/ogFonts";
 
 describe("script detection for social cards", () => {
   it.each([
@@ -14,12 +14,11 @@ describe("script detection for social cards", () => {
     ["ଓଡ଼ିଶା ସରକାର", "Noto Serif Oriya"],
     ["پنجاب حکومت", "Noto Nastaliq Urdu"],
   ])("picks a family for %s", (text, family) => {
-    expect(indicFamilyFor(text)).toBe(family);
+    expect(displayStack(text)).toBe(`${family}, Newsreader, serif`);
   });
 
   it("asks for no extra family when the headline is Latin", () => {
-    expect(indicFamilyFor("Delhi Police · Sonam Wangchuk")).toBeNull();
-    expect(displayStack("Delhi Police")).toBe("Newsreader, serif");
+    expect(displayStack("Delhi Police · Sonam Wangchuk")).toBe("Newsreader, serif");
   });
 
   // The Indic face has to win for its own glyphs, so it goes first — Newsreader
@@ -33,11 +32,11 @@ describe("script detection for social cards", () => {
 
   // A headline that mixes scripts still needs the non-Latin one covered.
   it("handles a headline that mixes Latin and Indic", () => {
-    expect(indicFamilyFor("UP Police: 81,000 पदों पर भर्ती")).toBe("Noto Serif Devanagari");
+    expect(displayStack("UP Police: 81,000 पदों पर भर्ती")).toContain("Noto Serif Devanagari");
   });
 
   it("ignores digits and punctuation, which every family covers", () => {
-    expect(indicFamilyFor("81,000 · 2026 — (updated)")).toBeNull();
+    expect(displayStack("81,000 · 2026 — (updated)")).toBe("Newsreader, serif");
   });
 });
 
@@ -75,7 +74,13 @@ describe("the fonts a card loads", () => {
     expect(bodyStack("روزنامہ جنگ کی رپورٹ")).toBe("Noto Naskh Arabic, Anek Latin, sans-serif");
   });
 
+  // A Bengali headline quoting one Hindi word: Bengali's face draws its digits
+  // and punctuation, not Devanagari's.
+  it("puts the majority script's face first among the script faces", () => {
+    expect(bodyStack("কলকাতায় ১২টি নতুন লাইন: 'उत्तर' বলেছেন মন্ত্রী")).toBe("Anek Bangla, Anek Devanagari, Anek Latin, sans-serif");
+  });
+
   it("puts every script's family ahead of Newsreader when one block mixes two", () => {
-    expect(displayStack("उत्तर ಕರ್ನಾಟಕ")).toBe("Noto Serif Devanagari, Noto Serif Kannada, Newsreader, serif");
+    expect(displayStack("उत्तर ಕರ್ನಾಟಕ")).toBe("Noto Serif Kannada, Noto Serif Devanagari, Newsreader, serif");
   });
 });
