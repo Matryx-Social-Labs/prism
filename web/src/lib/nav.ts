@@ -6,6 +6,8 @@
 const KEY = "prism.nav.prev.v1";
 
 export function notePath(pathname: string): void {
+  // A traversal nobody took (the list never became ready) ends with the page it landed on.
+  if (traversedTo !== null && traversedTo !== here()) traversedTo = null;
   try {
     const cur = window.sessionStorage.getItem(`${KEY}:cur`);
     if (cur === pathname) return;
@@ -34,7 +36,7 @@ export function cameFromInside(): boolean {
 const here = () => window.location.pathname + window.location.search;
 let traversedTo: string | null = null;
 if (typeof window !== "undefined") {
-  const entry = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const entry = window.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
   if (entry?.type === "back_forward") traversedTo = here();
   window.addEventListener("popstate", () => {
     traversedTo = here();

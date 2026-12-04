@@ -25,7 +25,8 @@ function Line() {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a");
-      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      // data-no-progress: a link whose tap may open something instead of navigating (EntityText's card).
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || a.hasAttribute("data-no-progress")) return;
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || url.pathname + url.search === location.pathname + location.search) return;
       clearTimeout(show);
@@ -38,6 +39,8 @@ function Line() {
       document.removeEventListener("click", onClick, true);
       clearTimeout(show);
       clearTimeout(hide);
+      // The route changed: without this the line would be back, and stuck, on a return to this route.
+      setShownOn(null);
     };
   }, [here]);
 

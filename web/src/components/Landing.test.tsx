@@ -213,6 +213,14 @@ describe("Landing", () => {
     expect(screen.getByText("The council voted to widen the road.")).toBeInTheDocument();
     expect(screen.queryByText(/neutral in tone/)).toBeNull();
   });
+
+  it("nor on a record whose watch points rate tone: the demo prints those too", async () => {
+    fetchFeed.mockResolvedValue([row("lead")]);
+    fetchEvent.mockImplementation(async (id: string) => ({ ...record(id), lens_points: { reader: ["Whether the tone of coverage shifts"] } }));
+    const { container } = render(await Landing());
+    expect(within(container).queryByRole("tabpanel")).toBeNull();
+    expect(within(container).queryByText(/tone of coverage/)).toBeNull();
+  });
 });
 
 describe("ratesTone", () => {

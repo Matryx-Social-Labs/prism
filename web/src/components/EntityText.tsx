@@ -97,6 +97,7 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
         href={href}
         rel={rel}
         className="p-ent"
+        data-no-progress
         aria-describedby={open ? id : undefined}
         onClick={(e) => {
           // On touch, the first tap opens the card; the card's own link follows.

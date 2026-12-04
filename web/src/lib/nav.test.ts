@@ -41,6 +41,24 @@ describe("history traversal", () => {
     expect(takeTraversal()).toBe(false);
   });
 
+  // REGRESSION (T-008 review): back to the list, a tap away before the list was ready
+  // (so nothing took the traversal), then a LINK to the list restored its old scroll.
+  it("a traversal nobody took ends when the reader leaves the page it landed on", () => {
+    window.history.replaceState(null, "", "/feed");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.history.pushState(null, "", "/story/b");
+    notePath("/story/b");
+    window.history.pushState(null, "", "/feed"); // a link back to the list
+    expect(takeTraversal()).toBe(false);
+  });
+
+  it("a traversal is kept while the reader is still on the page it landed on", () => {
+    window.history.replaceState(null, "", "/feed");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    notePath("/feed");
+    expect(takeTraversal()).toBe(true);
+  });
+
   it("a back that landed elsewhere does not carry to the next link navigation", () => {
     window.history.replaceState(null, "", "/story/b");
     window.dispatchEvent(new PopStateEvent("popstate"));

@@ -65,6 +65,28 @@ describe("RouteProgress", () => {
     expect(line()).toBeNull();
   });
 
+  // REGRESSION (T-008 review): the cleanup cleared the timers but kept the route the
+  // line was shown on, so coming back to that route showed the line again, for good.
+  it("is not shown again on coming back to the route it was shown on", () => {
+    const { rerender } = render(page("/story/a"));
+    tap();
+    wait(150);
+    mockPathname.mockReturnValue("/story/a");
+    rerender(page("/story/a"));
+    mockPathname.mockReturnValue("/");
+    rerender(page("/story/a"));
+    expect(line()).toBeNull();
+    wait(10_000);
+    expect(line()).toBeNull();
+  });
+
+  it("stays out of a link that may open something instead of navigating", () => {
+    render(page("/story/a", { "data-no-progress": "" }));
+    tap();
+    wait(500);
+    expect(line()).toBeNull();
+  });
+
   it("never sticks: hides after 10 s regardless", () => {
     render(page("/story/a"));
     tap();

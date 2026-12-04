@@ -93,7 +93,8 @@ async function loadEvidence(): Promise<Evidence | null> {
       }
     }
     const quoted = (e: EventDetail) => (e.claims ?? []).length > 0;
-    const briefed = (e: EventDetail) => Boolean(e.lens_briefs?.reader) && !ratesTone(e.lens_briefs?.reader ?? "");
+    const briefed = (e: EventDetail) =>
+      Boolean(e.lens_briefs?.reader) && !ratesTone([e.lens_briefs?.reader, ...(e.lens_points?.reader ?? [])].join(" "));
     // Counted from the window, never typed: distinct mastheads and languages
     // across every row that carries outlet facts.
     const outletRefs = all.flatMap((i) => i.outlets ?? []);
