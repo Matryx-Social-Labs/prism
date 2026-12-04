@@ -150,6 +150,25 @@ async def test_automated_views_are_their_own_row_and_counted_from_their_own_firs
     assert _row(uncounted, "automated_views")["current"] is None and _row(uncounted, "views")["note"]
 
 
+async def test_a_take_back_never_shows_a_negative_count(seeded):
+    """A held view's automated/unpaired write can roll back while Redis keeps
+    it held; the take-back then subtracts a view never added. A day is never
+    below zero, on the dashboard or in the CSV; the CSV counts automated views
+    from the week they began."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with session_scope() as s:
+        for day, dim, n in [(date(2031, 1, 29), "unpaired", -1), (date(2031, 1, 30), "declared", 3)]:
+            await s.execute(text("INSERT INTO usage_daily (day, event, dim, count) VALUES (:d, 'automated', :m, :n)"),
+                            {"d": day, "m": dim, "n": n})
+        visits = await metrics.visits(s, metrics.window(28, TODAY), since=date(2031, 1, 1),
+                                      automated_since=date(2031, 1, 29))
+        weeks = await metrics.weekly(s, 5, TODAY)
+    auto = _row(visits, "automated_views")
+    assert auto["series"][-3:] == [0, 3, 0] and auto["current"] == 3
+    assert next(r for r in weeks if r["week_start"] == "2031-01-27")["automated_views"] == 3
+
+
 async def test_sign_ups_and_retention_are_counted_per_week(seeded):
     if not await _db_reachable():
         pytest.skip("no database")

@@ -62,33 +62,73 @@ describe("the usage beacon", () => {
       expect(send.mock.calls.filter(([e]) => e === "campaign" || e === "link")).toEqual([]);
     });
 
-    it("still sends exactly one arrival when storage is blocked", () => {
-      const blocked = () => {
-        throw new DOMException("blocked", "SecurityError");
-      };
-      vi.stubGlobal("sessionStorage", { getItem: blocked, setItem: blocked, clear: blocked });
-      const { rerender } = render(<UsageBeacon />);
-      for (const path of ["/feed", "/story/b"]) {
+    // `loadArrivedDay` is module state, so each storage failure gets a fresh copy
+    // of the component: one test's page-load memory cannot decide another's count.
+    const freshBeacon = async () => {
+      vi.resetModules();
+      return (await import("@/components/UsageBeacon")).UsageBeacon;
+    };
+    const visit = async () => {
+      const Beacon = await freshBeacon();
+      const { rerender } = render(<Beacon />);
+      for (const path of ["/feed", "/story/b", "/trending"]) {
         pathname.current = path;
-        rerender(<UsageBeacon />);
+        rerender(<Beacon />);
       }
+    };
+    const fail = (name: string) => () => {
+      throw new DOMException(name, name);
+    };
+
+    it("still sends exactly one first arrival when storage is blocked", async () => {
+      vi.stubGlobal("sessionStorage", { getItem: fail("SecurityError"), setItem: fail("SecurityError"), clear: () => {} });
+      await visit();
       expect(arrivals()).toHaveLength(1);
+      expect(arrivals()[0][2]).toHaveProperty("ref");
     });
 
-    it("still sends exactly one arrival when storage reads but refuses every write", () => {
-      // Its own day, so the page-load fallback another test left behind cannot decide the count.
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2031-01-01T06:00:00Z") });
-      const refused = () => {
-        throw new DOMException("quota", "QuotaExceededError");
-      };
-      vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: refused, clear: () => {} });
-      const { rerender } = render(<UsageBeacon />);
-      for (const path of ["/feed", "/story/b"]) {
-        pathname.current = path;
-        rerender(<UsageBeacon />);
-      }
-      vi.useRealTimers();
+    it("still sends exactly one first arrival when storage reads but refuses every write", async () => {
+      vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: fail("QuotaExceededError"), clear: () => {} });
+      await visit();
       expect(arrivals()).toHaveLength(1);
+      expect(arrivals()[0][2]).toHaveProperty("ref");
+    });
+
+    // Storage remembers an arrival on an earlier day, then refuses today's write:
+    // that is a tab arrival, not a second first one crediting the campaign again.
+    it("sends one tab arrival when storage remembers an earlier day but refuses today's write", async () => {
+      window.history.replaceState(null, "", "/story/7f9d86ff?ref=hn&utm_source=x&utm_content=k3f9qa");
+      const kept: Record<string, string> = { "prism.arrived": "1", "prism.arrived.day": "2026-01-01" };
+      vi.stubGlobal("sessionStorage", { getItem: (k: string) => kept[k] ?? null, setItem: fail("QuotaExceededError"), clear: () => {} });
+      await visit();
+      expect(arrivals()).toEqual([["arrival", "", { s: "tab" }]]);
+      expect(send.mock.calls.filter(([e]) => e === "campaign" || e === "link")).toEqual([]);
+    });
+  });
+
+  // A story opened in a new tab from our own pages is not a new visit, and the
+  // API caps fresh tabs by their `direct` arrivals, so it says so.
+  describe("an arrival from our own pages", () => {
+    const arrival = () => send.mock.calls.filter(([e]) => e === "arrival");
+    const from = (referrer: string) => Object.defineProperty(document, "referrer", { value: referrer, configurable: true });
+
+    it("is a tab arrival", () => {
+      from(`${window.location.origin}/feed`);
+      render(<UsageBeacon />);
+      expect(arrival()).toEqual([["arrival", "", { ref: "", s: "tab" }]]);
+    });
+
+    it("keeps a real share marker over tab", () => {
+      from(`${window.location.origin}/feed`);
+      window.history.replaceState(null, "", "/story/7f9d86ff?s=story");
+      render(<UsageBeacon />);
+      expect(arrival()).toEqual([["arrival", "", { ref: "", s: "story" }]]);
+    });
+
+    it("leaves an arrival with no referrer as it was", () => {
+      from("");
+      render(<UsageBeacon />);
+      expect(arrival()).toEqual([["arrival", "", { ref: "", s: "" }]]);
     });
   });
 

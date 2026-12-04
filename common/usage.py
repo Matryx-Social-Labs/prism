@@ -10,18 +10,14 @@ a short slug — a kind of page, never which story; where a visit came from,
 never the full referrer; how Ask was opened, never the question.
 
 How a visitor is counted once a day without an identifier: sha256(daily salt,
-IP, browser) goes into a Redis set for that day. The salt is random, made the
-first time it is needed each day, and deleted with the set within two days, so
-a hash cannot be tied to a person or to another day, and none reaches Postgres
-— the table holds only the count. The same salt keys the per-visitor cap that
-stops one script inflating the numbers.
+IP, browser) keys that browser's Redis hash for the day (`reader`). The salt is
+random, made the first time it is needed each day, and deleted with the hashes
+within two days, so a hash cannot be tied to a person or to another day, and
+none reaches Postgres — the table holds only the count. The same salt keys the
+per-visitor cap that stops one script inflating the numbers.
 
-Readers, not traffic (T-005): page views, arrivals and visitor-days count a
-browser only once it has sent BOTH the arrival and a view of one page load that
-day from one address (`reader`, below). Everything else a browser sends as a
-view is counted apart, as event `automated` with why: a declared crawler, a
-desktop Chrome more than a year old (`stale_browser`), a view with no arrival
-from the same address and browser, or a browser past the day's fresh tabs.
+Readers, not traffic (T-005): which views count as a reader's and which as
+`automated` is the beacon's contract, written out in api/routes/beacon.py.
 """
 
 from __future__ import annotations
@@ -55,12 +51,14 @@ EVENTS_PER_VISITOR_PER_DAY = 400
 # it or key on a /24 if the dashboard ever shows addresses pinned at it.
 EVENTS_PER_IP_PER_DAY = 5000
 NEW_VISITORS_PER_IP_PER_DAY = 50
-# Arrivals (fresh tabs) one visitor may open in a day before its views are
-# counted as a flood. A reader opens a handful; the October fleet averaged ~70
-# arrivals per visitor per day, every page a fresh tab.
-# ponytail: behind carrier NAT with Chrome's reduced user agent many readers can
-# share one visitor hash — raise it if the dashboard shows "flood" on days
-# without a fleet.
+# Arrivals with no referrer (source `direct`: fresh tabs) one visitor may open
+# in a day before its views are counted as a flood. The October fleet averaged
+# ~70 per visitor per day, every page a fresh tab with no referrer; a reader's
+# many tabs come from our own pages (`tab`) or from search and social, so only
+# `direct` counts.
+# ponytail: an office behind one address with Chrome's identical reduced user
+# agent shares one visitor hash — raise it if the dashboard shows "flood" on
+# days without a fleet.
 ARRIVALS_PER_VISITOR_PER_DAY = 20
 
 # Kinds of page (web/src/lib/analytics.pageKind is the other half of this list).
@@ -135,6 +133,14 @@ BOT = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|preview|curl|wget|
                  r"node-fetch|go-http|java/|okhttp|phantomjs|puppeteer|playwright", re.IGNORECASE)
 
 
+# The last Chrome some systems can run: 109 for Windows 7/8/8.1, 116 for macOS
+# 10.13–10.14, 128 for macOS 10.15, 138 for macOS 11 (and Android 8–9, exempt
+# anyway). Chrome's reduced user agent says `Windows NT 10.0` for every Windows
+# and `10_15_7` for every macOS, so the system cannot be read; the majors are
+# exempt themselves. A fleet wearing one of these still has to pair and stay
+# under the fresh-tab cap.
+END_OF_LINE_CHROME = frozenset({109, 116, 128, 138})
+
 # Chrome stable release dates by major (Chromium schedule,
 # chromiumdash.appspot.com/fetch_milestone_schedule, read 2026-11-25; 159 onward
 # are SCHEDULED dates, not releases yet).
@@ -167,20 +173,22 @@ def stale_browser(user_agent: str, day: date) -> bool:
     is exempt on purpose: Chrome 138 is the last build for Android 8 and 9, so
     an old Android reader is a reader, and Samsung Internet, UC and Mi browsers
     (all Android) ship an older Chromium. iOS Chrome says `CriOS/`, so it never
-    matches."""
+    matches. The last build an old system can run is exempt (END_OF_LINE_CHROME)."""
     m = CHROME.search(user_agent)
     if m is None or "Android" in user_agent:
         return False
+    major = int(m.group(1))
     year_ago = day - timedelta(days=365)
     floor = max((major for major, released in CHROME_STABLE if released <= year_ago), default=CHROME_STABLE[0][0])
-    return int(m.group(1)) < floor
+    return major < floor and major not in END_OF_LINE_CHROME
 
 
 def source(ref_host: str, shared: str) -> str:
     """Where an arrival came from. A link carrying `?s=<surface>` came from a
     Share button, whatever app it travelled through — chat apps often strip the
-    referrer, so the marker is the reliable half. `s=tab` is not a share: a tab
-    left open from an earlier day sends its arrival again on a new IST day."""
+    referrer, so the marker is the reliable half. `s=tab` is an arrival that is
+    not a new visit: a tab opened from our own pages, or one left open from an
+    earlier day (it sends its arrival again on a new IST day)."""
     if shared == "tab":
         return "tab"
     if shared in SHARE_SURFACES:
@@ -231,12 +239,13 @@ async def day_salt(r, day: str) -> str:
 # is large, pair on a /24 or a /64 instead of the whole address.
 # One browser's day (salt + address + browser), as a Redis hash. Atomic because
 # the arrival and the view of one page load arrive concurrently. ARGV: kind
-# (arrival | view), dim, the fresh-tab cap, the TTL. Fields: `arrivals`, `flood`,
-# `paired`, and `p|<kind>|<dim>` = beacons held until the other kind comes.
+# (arrival | view), dim, the fresh-tab cap, the TTL. Fields: `arrivals` (with no
+# referrer: `direct` only), `flood`, `paired`, and `p|<kind>|<dim>` = beacons
+# held until the other kind comes.
 # Returns {verdict} or, once both kinds are held, {'paired', field, n, ...}.
 _PAIR = """
 local k, kind = KEYS[1], ARGV[1]
-if kind == 'arrival' then
+if kind == 'arrival' and ARGV[2] == 'direct' then
   local n = redis.call('HINCRBY', k, 'arrivals', 1)
   redis.call('EXPIRE', k, ARGV[4])
   if n > tonumber(ARGV[3]) then redis.call('HSET', k, 'flood', 1) end
@@ -337,6 +346,8 @@ def demo() -> None:
     assert not stale_browser(chrome(120, "Linux; Android 9; SM-J600G"), day), "an old Android is a reader"
     assert not stale_browser("Mozilla/5.0 (iPhone) CriOS/120.0.0.0 Mobile Safari/604.1", day)
     assert not stale_browser("Mozilla/5.0 (Windows NT 10.0; rv:120.0) Gecko/20100101 Firefox/120.0", day)
+    assert not stale_browser(chrome(109), day) and stale_browser(chrome(110), day), "109 is Windows 7's last"
+    assert not any(stale_browser(chrome(n, "Macintosh; Intel Mac OS X 10_15_7"), day) for n in (116, 128, 138))
     assert stale_browser(chrome(161), date(2030, 1, 1)) and not stale_browser(chrome(162), date(2030, 1, 1)), \
         "past the table the floor freezes at its last major"
 

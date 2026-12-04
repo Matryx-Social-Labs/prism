@@ -6,24 +6,28 @@ exactly what is and is not kept, and the privacy policy says the same).
 
 Always 204, whatever happened, so a script learns nothing from the answer.
 
-Dropped, nothing counted: anything whose word is not on the list; a visitor or
-an address past the day's cap (checked first, so a script announcing itself as
-a bot cannot write unbounded rows either); and everything while Redis is away —
-the caps and the visitor count both live there, and an uncapped counter would
-let one script write the numbers investors are shown. An outage undercounts; it
-never overcounts.
+Dropped, nothing counted: anything a declared crawler sends but a view
+(before any other work); anything whose word is not on the list; a visitor or
+an address past the day's cap (checked first, so a crawler's views cannot write
+unbounded rows either); and everything while Redis is away — the caps and the
+pairing both live there, and an uncapped counter would let one script write the
+numbers investors are shown. An outage undercounts; it never overcounts.
 
 Counted apart as `automated` (views only; that browser's other events count
-nothing): a declared crawler, a desktop Chrome more than a year old
-(usage.stale_browser).
+nothing): a declared crawler, a desktop Chrome more than a year old that is not
+the last build an old system can run (usage.stale_browser).
 
 Held: an arrival or a view from a browser that has not yet sent the other kind
 today from this address. The view is counted as automated/unpaired meanwhile;
 when the other kind comes, every held beacon is counted as the reader's and the
-unpaired views are taken back (usage.reader). Past the day's fresh-tab cap a
-browser's views are automated/flood and its arrivals count nothing.
+unpaired views are taken back (usage.reader). Past the day's cap on arrivals
+with no referrer (fresh tabs), a browser's views are automated/flood and its
+arrivals count nothing.
 
-Counted as a reader's: every other event, and a paired view or arrival.
+Counted as a reader's: every other event, and a paired view or arrival. The
+pairing is once per browser per day, so it is also the day's new visitor, under
+a per-address ceiling. A signed-in account is active that day whatever its
+browser, unless it declares itself a crawler.
 """
 
 from __future__ import annotations
@@ -78,29 +82,21 @@ async def _verdict(r, event: str, dim: str, ua: str, day: date, v: str) -> tuple
     return await usage.reader(r, day.isoformat(), v, event, dim)
 
 
-async def _new_visitor(r, day: str, v: str, addr: str) -> bool:
-    """The first reader's beacon of the day from this browser, under the
-    per-address ceiling on new visitors."""
-    v_key = f"prism:usage:v:{day}"
-    new = await r.sadd(v_key, v) == 1
-    await r.expire(v_key, usage.TWO_DAYS_S)
-    return new and not await _over(r, f"prism:usage:vip:{day}:{addr}", usage.NEW_VISITORS_PER_IP_PER_DAY)
-
-
-async def _record(db: AsyncSession, event: str, dim: str, day: date, verdict: str,
-                  held: list[tuple[str, str, int]]) -> None:
-    """Write what the verdict says to usage_daily (the module docstring)."""
+def _rows(event: str, dim: str, verdict: str, held: list[tuple[str, str, int]],
+          new_visitor: bool) -> list[tuple[str, str, int]]:
+    """The (event, dim, n) the verdict writes to usage_daily (the module
+    docstring), sorted: every request takes its row locks in one order, or two
+    requests completing pairs (one view-first, one arrival-first) deadlock."""
+    rows: list[tuple[str, str, int]] = []
     if verdict == "paired":
-        for kind, d, n in held:
-            await usage.bump(db, kind, d, day, n)
         # The held views were counted unpaired while they waited; this one was not.
         back = sum(n for kind, _, n in held if kind == "view") - (1 if event == "view" else 0)
-        if back > 0:
-            await usage.bump(db, "automated", "unpaired", day, n=-back)
+        rows = [*held, *([("automated", "unpaired", -back)] if back > 0 else [])]
     elif verdict == "reader":
-        await usage.bump(db, event, dim, day)
+        rows = [(event, dim, 1)]
     elif event == "view":
-        await usage.bump(db, "automated", "unpaired" if verdict == "held" else verdict, day)
+        rows = [("automated", "unpaired" if verdict == "held" else verdict, 1)]
+    return sorted(rows + ([("visitors", "", 1)] if new_visitor else []))
 
 
 @router.post("/api/v1/beacon", status_code=204)
@@ -111,6 +107,10 @@ async def beacon(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     ua = request.headers.get("user-agent", "")
+    # A declared crawler's views are counted apart; nothing else it sends is
+    # counted, so it costs no lookup and no Redis.
+    if usage.is_bot(ua) and body.e != "view":
+        return Response(status_code=204)
     # A founder link's code counts only when it is a link (common/share_links).
     if body.e in ("link", "goal"):
         dim = await share_links.dimension(db, body.e, body.d)
@@ -131,14 +131,15 @@ async def beacon(
                 or await _over(r, f"prism:usage:ip:{day.isoformat()}:{addr}", usage.EVENTS_PER_IP_PER_DAY)):
             return Response(status_code=204)
         verdict, held = await _verdict(r, body.e, dim, ua, day, v)
-        new_visitor = (body.e in PAIRED and verdict in ("paired", "reader")
-                       and await _new_visitor(r, day.isoformat(), v, addr))
+        # The pairing hash is per browser per day, so `paired` comes once per visitor.
+        new_visitor = verdict == "paired" and not await _over(
+            r, f"prism:usage:vip:{day.isoformat()}:{addr}", usage.NEW_VISITORS_PER_IP_PER_DAY)
     except Exception as exc:  # noqa: BLE001 — fail closed: see the module docstring
         logger.warning("beacon_redis_unavailable", error_type=type(exc).__name__)
         return Response(status_code=204)
-    await _record(db, body.e, dim, day, verdict, held)
-    if new_visitor:
-        await usage.bump(db, "visitors", "", day)
-    if user_id is not None and verdict not in ("declared", "stale"):
+    for event, d, n in _rows(body.e, dim, verdict, held, new_visitor):
+        await usage.bump(db, event, d, day, n)
+    # A signed-in account is a person, whatever browser it reads in.
+    if user_id is not None and verdict != "declared":
         await usage.active(db, user_id, day)
     return Response(status_code=204)

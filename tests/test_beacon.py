@@ -9,13 +9,18 @@ investors are shown); and a signed-in beacon records the day, and only the day.
 Readers vs automated traffic (T-005): a view or an arrival counts as a reader's
 only once the same browser on the same address has sent both that day, in
 either order and concurrently; a lone view is counted as automated/unpaired
-until its arrival comes; a declared crawler and a desktop Chrome more than a
-year old are automated; past ARRIVALS_PER_VISITOR_PER_DAY a browser's views are
-automated/flood.
+until its arrival comes; a declared crawler (whose other beacons are dropped
+before any work) and a desktop Chrome more than a year old, but not the last
+build an old system can run, are automated; past ARRIVALS_PER_VISITOR_PER_DAY
+arrivals with no referrer a browser's views are automated/flood; a completed
+pair writes its rows in one order; a signed-in account on an old browser is
+still active that day.
 """
 
 import asyncio
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -23,7 +28,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
-from common import auth, stream, usage
+from api.routes import beacon as beacon_route
+from common import auth, share_links, stream, usage
 from common.db import session_scope
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -216,25 +222,48 @@ async def test_nothing_is_counted_while_redis_is_away(monkeypatch):
     assert _moved(before, await _totals("trending", "direct")) == {}
 
 
-async def test_a_signed_in_beacon_records_the_day_and_nothing_else():
-    if not await _db_reachable():
-        pytest.skip("no database")
+@asynccontextmanager
+async def _signed_in() -> AsyncIterator[tuple[uuid.UUID, str]]:
+    """An account and its bearer token, removed after."""
     uid = uuid.uuid4()
     async with session_scope() as s:
         await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"r-{uid.hex[:8]}@example.test"})
         bearer = await auth.create_session(s, uid)
     try:
-        async with _client() as c:
-            for page in ("feed", "story"):
-                await c.post("/api/v1/beacon", json={"e": "view", "d": page},
-                             headers={**_reader(), "Authorization": f"Bearer {bearer}"})
-        async with session_scope() as s:
-            days = (await s.execute(text("SELECT day FROM user_days WHERE user_id = :u"), {"u": uid})).scalars().all()
-        assert days == [usage.today()]
+        yield uid, bearer
     finally:
         async with session_scope() as s:
+            await s.execute(text("DELETE FROM user_days WHERE user_id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM sessions WHERE user_id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
+
+
+async def _days_active(uid: uuid.UUID) -> list:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT day FROM user_days WHERE user_id = :u"), {"u": uid})).scalars().all()
+
+
+async def test_a_signed_in_beacon_records_the_day_and_nothing_else():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with _signed_in() as (uid, bearer), _client() as c:
+        for page in ("feed", "story"):
+            await c.post("/api/v1/beacon", json={"e": "view", "d": page},
+                         headers={**_reader(), "Authorization": f"Bearer {bearer}"})
+        assert await _days_active(uid) == [usage.today()]
+
+
+async def test_a_signed_in_reader_on_an_old_browser_is_active_but_not_a_reader():
+    """A signed-in account is a person, whatever browser it uses; its views
+    still count as automated."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    before = await _totals("account", "direct")
+    async with _signed_in() as (uid, bearer), _client() as c:
+        await c.post("/api/v1/beacon", json={"e": "view", "d": "account"},
+                     headers={**_desktop_chrome(120), "Authorization": f"Bearer {bearer}"})
+        assert await _days_active(uid) == [usage.today()]
+    assert _moved(before, await _totals("account", "direct")) == {"stale": 1}
 
 
 
@@ -276,10 +305,22 @@ async def test_a_view_before_its_arrival_is_taken_back_from_automated():
     before = await _totals("quote", "search")
     h = _reader()
     async with _client() as c:
-        await c.post("/api/v1/beacon", json={"e": "view", "d": "quote"}, headers=h)
-        assert _moved(before, await _totals("quote", "search")) == {"unpaired": 1}
+        for _ in range(2):
+            await c.post("/api/v1/beacon", json={"e": "view", "d": "quote"}, headers=h)
+        assert _moved(before, await _totals("quote", "search")) == {"unpaired": 2}
         await c.post("/api/v1/beacon", json={"e": "arrival", "ref": "www.google.co.in"}, headers=h)
-    assert _moved(before, await _totals("quote", "search")) == {"view": 1, "arrival": 1, "visitors": 1}
+    assert _moved(before, await _totals("quote", "search")) == {"view": 2, "arrival": 1, "visitors": 1}
+
+
+async def test_a_completed_pair_writes_its_rows_in_one_order():
+    """Two requests completing pairs take the same usage_daily row locks; taken
+    in opposite orders (a view-first browser and an arrival-first one), Postgres
+    aborts one and that browser's held counts are lost."""
+    held = [("view", "story", 2), ("arrival", "search", 1)]
+    rows = beacon_route._rows("arrival", "search", "paired", held, new_visitor=True)
+    assert rows == beacon_route._rows("arrival", "search", "paired", held[::-1], new_visitor=True)
+    assert rows == [("arrival", "search", 1), ("automated", "unpaired", -2), ("view", "story", 2), ("visitors", "", 1)]
+    assert beacon_route._rows("view", "story", "reader", [], new_visitor=False) == [("view", "story", 1)]
 
 
 async def test_a_view_or_an_arrival_alone_is_not_a_reader():
@@ -321,6 +362,21 @@ async def test_desktop_chrome_over_a_year_old_is_automated_and_android_is_not():
     assert _moved(before, await _totals("entity", "social:linkedin")) == {"view": 2, "arrival": 2, "visitors": 2}
 
 
+async def test_the_last_chrome_an_old_system_can_run_is_a_reader():
+    """Chrome 109 is the last build for Windows 7/8; 110 is a build any Windows
+    10 would have updated past."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    before = await _totals("search", "ai")
+    async with _client() as c:
+        await _arrive(c, _desktop_chrome(109), page="search", ref="perplexity.ai")
+    assert _moved(before, await _totals("search", "ai")) == {"view": 1, "arrival": 1, "visitors": 1}
+    before = await _totals("search", "ai")
+    async with _client() as c:
+        await _arrive(c, _desktop_chrome(110), page="search", ref="perplexity.ai")
+    assert _moved(before, await _totals("search", "ai")) == {"stale": 1}
+
+
 async def test_a_declared_crawler_counts_one_automated_view_and_nothing_else():
     if not await _db_reachable():
         pytest.skip("no database")
@@ -334,6 +390,28 @@ async def test_a_declared_crawler_counts_one_automated_view_and_nothing_else():
     assert await _count("share", "story") == shares
 
 
+async def test_a_declared_crawler_is_dropped_before_any_work_unless_it_is_a_view(monkeypatch):
+    """Its views are counted apart; anything else it sends counts nothing, so
+    it costs neither a founder-link lookup nor a Redis round trip."""
+    calls: list[str] = []
+
+    async def lookup(db, event, d):
+        calls.append("share_links")
+        return d
+
+    def redis():
+        calls.append("redis")
+        raise ConnectionError("must not be reached")
+
+    monkeypatch.setattr(share_links, "dimension", lookup)
+    monkeypatch.setattr("api.routes.beacon.get_redis", redis)
+    bot = {**_reader(), "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)"}
+    async with _client() as c:
+        for e in ("link", "goal", "arrival", "share"):
+            assert (await c.post("/api/v1/beacon", json={"e": e, "d": "story"}, headers=bot)).status_code == 204
+    assert calls == []
+
+
 async def test_past_the_fresh_tab_ceiling_views_are_a_flood(monkeypatch):
     """The other fleet: one arrival per view, every page a fresh tab."""
     if not await _db_reachable():
@@ -343,9 +421,24 @@ async def test_past_the_fresh_tab_ceiling_views_are_a_flood(monkeypatch):
     h = _reader()
     async with _client() as c:
         for _ in range(4):
-            await _arrive(c, h, page="label")
+            await _arrive(c, h, page="label", ref="")  # no referrer: a fresh tab
     # Two page loads are a reader's; the 3rd and 4th arrivals pass the ceiling.
     assert _moved(before, await _totals("label", "direct")) == {"view": 2, "arrival": 2, "visitors": 1, "flood": 2}
+
+
+async def test_tabs_opened_from_our_own_pages_or_from_search_are_not_a_flood():
+    """A reader opening stories in new tabs from the feed sends one arrival per
+    tab; only arrivals with no referrer count toward the fresh-tab cap."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    n = usage.ARRIVALS_PER_VISITOR_PER_DAY + 5
+    before = {**await _totals("other", "tab"), "search": await _count("arrival", "search")}
+    h = _reader()
+    async with _client() as c:
+        for i in range(n):
+            await _arrive(c, h, page="other", **({"s": "tab"} if i % 2 else {"ref": "www.google.co.in"}))
+    after = {**await _totals("other", "tab"), "search": await _count("arrival", "search")}
+    assert _moved(before, after) == {"view": n, "arrival": n // 2, "search": n - n // 2, "visitors": 1}
 
 
 async def test_an_arrival_and_its_view_at_the_same_moment_pair_exactly_once():

@@ -8,9 +8,10 @@
 // against it. The API counts a view as a reader's only when the same browser
 // arrived that IST day, so a tab still open on a later day arrives again, as
 // `s: "tab"` and nothing else — the link and campaign were counted on the day
-// they were followed. /admin is never counted — the
-// founders reading their own dashboard are not usage. Also, per tab: the 2nd
-// and 5th story read (does a visit go past one story?), and any click on an
+// they were followed. `tab` marks an arrival that is not a new visit: a tab
+// opened from our own pages, or one left open from an earlier day.
+// /admin is never counted — the founders reading their own dashboard are not
+// usage. Also, per tab: the 2nd and 5th story read (does a visit go past one story?), and any click on an
 // element marked `data-cta` — the landing's buttons, which are server-rendered
 // and cannot hold a handler (the API keeps only the words on its list).
 
@@ -36,13 +37,16 @@ let loadArrivedDay: string | null = null;
 /** The tab's first arrival: where it came from, its campaign word and founder link. */
 function firstArrival(params: URLSearchParams, s: string) {
   let ref = "";
+  let own = false;
   try {
     const from = new URL(document.referrer);
-    if (from.host !== window.location.host) ref = from.hostname;
+    own = from.host === window.location.host;
+    if (!own) ref = from.hostname;
   } catch {
     /* no referrer */
   }
-  send("arrival", "", { ref, s });
+  // Opened from our own pages: not a new visit, unless a real share marker says otherwise.
+  send("arrival", "", { ref, s: own && !isShareMarker(s) ? "tab" : s });
   const campaign = campaignWord(params);
   if (campaign) send("campaign", campaign);
   const code = linkCode(params);
@@ -59,17 +63,21 @@ export function UsageBeacon() {
     const params = new URLSearchParams(window.location.search);
     const s = params.get("s") ?? "";
     const today = istToday();
-    let last = loadArrivedDay; // null: this tab has not arrived yet
+    let stored: string | null = null; // null: storage holds no arrival (or cannot be read)
     try {
-      last = sessionStorage.getItem(ARRIVED) ? (sessionStorage.getItem(ARRIVED_DAY) ?? "") : null;
+      stored = sessionStorage.getItem(ARRIVED) ? (sessionStorage.getItem(ARRIVED_DAY) ?? "") : null;
+    } catch {
+      /* unreadable: this page load's own memory decides */
+    }
+    // Arrived today if either memory says so; otherwise what storage says, then
+    // the page load's. Old Safari reads in private mode and throws on every
+    // write, so storage alone would read "not arrived yet" on every page.
+    const last = loadArrivedDay === today ? today : (stored ?? loadArrivedDay);
+    try {
       if (last === null) sessionStorage.setItem(ARRIVED, isShareMarker(s) ? "share" : "1");
       if (last !== today) sessionStorage.setItem(ARRIVED_DAY, today);
     } catch {
-      // Whatever a half-working storage answered is not to be trusted: old
-      // Safari reads in private mode and throws on every write, which would
-      // read as "not arrived yet" on every page.
-      last = loadArrivedDay;
-      loadArrivedDay = today;
+      loadArrivedDay = today; // storage will not remember, so the page load does
     }
     if (last === null) firstArrival(params, s);
     else if (last !== today) send("arrival", "", { s: "tab" });

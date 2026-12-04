@@ -14,7 +14,9 @@ import { PrismMark } from "@/components/PrismMark";
  */
 export function Brand({ href = "/", size = 26 }: { href?: string; size?: number }) {
   return (
-    <Link href={href} className="flex items-center no-underline" style={{ color: "var(--ink)", gap: Math.round(size * 0.42) }}>
+    // `/` is prerendered: a prefetched landing is reused for five minutes without a
+    // request, so a reader who has since reached the chart would skip middleware's redirect.
+    <Link href={href} prefetch={href === "/" ? false : undefined} className="flex items-center no-underline" style={{ color: "var(--ink)", gap: Math.round(size * 0.42) }}>
       <PrismMark size={size} />
       <span className="whitespace-nowrap font-record font-semibold leading-none tracking-[-0.01em]" style={{ fontSize: Math.round(size * 0.95) }}>
         <span className="font-normal" style={{ color: "var(--ink-3)" }}>read</span>Prism<span className="font-normal" style={{ color: "var(--ink-3)" }}>.news</span>

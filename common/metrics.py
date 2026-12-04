@@ -58,9 +58,10 @@ def _row(key: str, label: str, current: Any, previous: Any, source: str, *, seri
 
 async def _usage(db: AsyncSession, w: dict[str, date], event: str, since: date | None) -> dict[str, Any]:
     """One usage_daily event: totals now and before, the daily series, and the
-    split by its word."""
+    split by its word. A row is never read below zero: a take-back whose
+    count rolled back (api/routes/beacon.py) must not show a negative day."""
     rows = (await db.execute(text(
-        "SELECT day, dim, count FROM usage_daily WHERE event = :e AND day BETWEEN :a AND :b"),
+        "SELECT day, dim, greatest(count, 0) AS count FROM usage_daily WHERE event = :e AND day BETWEEN :a AND :b"),
         {"e": event, "a": w["prev_start"], "b": w["end"]})).mappings().all()
     by_day: dict[date, int] = {}
     by_day_before: dict[date, int] = {}
@@ -552,7 +553,8 @@ async def dashboard(db: AsyncSession, days: int, today: date | None = None) -> d
     }
 
 
-WEEKLY_COLUMNS = ("week_start", "visitor_days", "page_views", "arrivals", "shares", "new_accounts",
+# page_views, visitor_days and arrivals are readers' (T-005); automated_views are the rest.
+WEEKLY_COLUMNS = ("week_start", "visitor_days", "page_views", "automated_views", "arrivals", "shares", "new_accounts",
                   "active_accounts", "questions", "hit_question_limit", "subscriptions_started")
 
 
@@ -570,9 +572,10 @@ async def weekly(db: AsyncSession, weeks: int, today: date | None = None) -> lis
 
     since = (await db.execute(text("SELECT min(day) FROM usage_daily"))).scalar()
     since_active = (await db.execute(text("SELECT min(day) FROM user_days"))).scalar()
+    since_automated = (await db.execute(text("SELECT min(day) FROM usage_daily WHERE event = 'automated'"))).scalar()
     used: dict[tuple[date, str], int] = {
         (r[0], r[1]): int(r[2]) for r in (await db.execute(text(
-            f"SELECT {week.format(d='day')}, event, sum(count) FROM usage_daily WHERE day BETWEEN :a AND :b GROUP BY 1, 2"),
+            f"SELECT {week.format(d='day')}, event, sum(greatest(count, 0)) FROM usage_daily WHERE day BETWEEN :a AND :b GROUP BY 1, 2"),
             rng)).all()}
     active = dict((await db.execute(text(
         f"SELECT {week.format(d='day')}, count(DISTINCT user_id) FROM user_days WHERE day BETWEEN :a AND :b GROUP BY 1"),
@@ -590,14 +593,13 @@ async def weekly(db: AsyncSession, weeks: int, today: date | None = None) -> lis
     out = []
     for i in range(weeks):
         a = first + timedelta(weeks=i)
-        counted = since is not None and a + timedelta(days=6) >= since
 
-        def u(event: str, a: date = a, counted: bool = counted) -> int | None:
-            return used.get((a, event), 0) if counted else None
+        def u(event: str, a: date = a, start: date | None = since) -> int | None:
+            return used.get((a, event), 0) if start is not None and a + timedelta(days=6) >= start else None
 
         out.append({
             "week_start": a.isoformat(), "visitor_days": u("visitors"), "page_views": u("view"),
-            "arrivals": u("arrival"), "shares": u("share"), "new_accounts": accounts.get(a, 0),
+            "automated_views": u("automated", start=since_automated), "arrivals": u("arrival"), "shares": u("share"), "new_accounts": accounts.get(a, 0),
             "active_accounts": active.get(a, 0) if since_active is not None and a + timedelta(days=6) >= since_active else None,
             "questions": questions.get(a, 0), "hit_question_limit": u("ask_limit"),
             "subscriptions_started": started.get(a, 0),

@@ -1,6 +1,14 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import type { ComponentProps } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { Brand } from "@/components/Brand";
+
+// next/link rendered as a plain anchor that prints its `prefetch` prop.
+vi.mock("next/link", () => ({
+  default: ({ prefetch, ...rest }: ComponentProps<"a"> & { prefetch?: boolean | null }) => (
+    <a data-prefetch={String(prefetch)} {...rest} />
+  ),
+}));
 
 /**
  * The wordmark is the address (Design System v2 · screens/Wordmark.html, adopted
@@ -27,5 +35,16 @@ describe("Brand", () => {
     }
     expect(word).toHaveClass("font-semibold");
     expect(word.style.color).toBe("");
+  });
+
+  // `/` is prerendered; a prefetched landing is reused by the client router for
+  // five minutes, so a reader who has since reached the chart would be shown the
+  // pitch without the middleware's redirect ever running.
+  it("never prefetches the landing, and leaves other addresses on the default", () => {
+    const { unmount } = render(<Brand />);
+    expect(screen.getByRole("link")).toHaveAttribute("data-prefetch", "false");
+    unmount();
+    render(<Brand href="/feed" />);
+    expect(screen.getByRole("link")).toHaveAttribute("data-prefetch", "undefined");
   });
 });

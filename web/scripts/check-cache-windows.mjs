@@ -25,10 +25,7 @@ const EXPECTED = {
   "/archive": 3600,
 };
 
-// Rendered per request by decision, so never cached. Entity pages were measured
-// twice and caching costs more than it saves: 2026-09-27 (CHANGELOG 0.0.100.0),
-// and 2026-11-24, when 19,409 renders in six hours hit 18,286 different pages and
-// 47 were fetched again within five minutes — every cached page is a paid write.
+// Rendered per request by decision (the error message below gives the measurement).
 const UNCACHED = ["/entity/[slug]"];
 
 const { routes, dynamicRoutes } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8"));
