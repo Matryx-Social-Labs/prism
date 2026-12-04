@@ -28,11 +28,12 @@ Leiden-era. They are still in `tools/`:
 | `title_cosine` | the headline tier in `correlation/clustering.py` (off; deleted by T-004), three tools and a test |
 | `l2` | `gold_candidates` and its test |
 | `score_stories` | `l2`, `sweep_partition`, `tests/test_gold_stories.py` |
-| `sweep_partition`, `score_clustering` | `make sweep`, `make score` (removed by T-004) |
+| `sweep_partition` | `make sweep` (removed by T-004) |
+| `score_clustering` | not Leiden, whatever the audit's list says: `make score` runs it to score the stored record clustering against the hand labels |
 | `backfill_classification`, `backfill_first_published`, `backfill_headlines`, `backfill_reported_claims`, `backfill_source_count` | a test imports each |
 | `tune_embed_threshold`, `score_embeddings`, `score_crosslingual`, `score_crosslingual_news` | not finished: they calibrate the distance scale the live match cascade uses, and the `embedding_model_uncalibrated` warning in `correlation/clustering.py` tells an operator to run the first. Programme task T-020 is the next user |
 | `stories_live` | not finished: it is the go-live step for any environment that turns `PRISM_STORIES` to `live` |
 | `bakeoff_extract` | programme task T-013 extends it |
 
-Each of the first seven rows moves here when its last dependant goes; programme task T-004 removes
-most of those dependants. Every `gold_*` file is label data and stays.
+The rows that name a dependant move here when that dependant goes; programme task T-004 removes
+most of them. Every `gold_*` file is label data and stays.

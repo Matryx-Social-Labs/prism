@@ -78,6 +78,7 @@ Inside the worker (`worker/__main__.py`):
 | Story refresh and breaking marker | `correlation.stories.refresh_stories`, `correlation.heat.mark_breaking` | scheduled loop |
 | Story merge | `correlation.story_merge` | scheduled loop |
 | Partition and veto loops | `correlation.partition` (Leiden); skip every cycle while `prism_stories == "live"` | see section 3 |
+| Quote reconciler, lens-brief sweeper, budget watch | `_quote_reconciler` (only when `PRISM_QUOTE_VERDICTS` is on for the service), `_lens_brief_sweeper`, `_budget_watch` (records the LLM balance every fifteen minutes) | one loop each |
 | Podcasts, X posts, billing reconcile, IndexNow, weekly digest | scheduled jobs | one instance each |
 | Health server | answers 200 on any path, whatever the consumers are doing | n/a |
 
@@ -138,7 +139,7 @@ API routes at a glance (`api/routes/`, full list in [API](./API.md)):
 |---|---|
 | Public reads | `meta` (`/healthz`, lenses, sources, sitemaps, CSP reports), `feed`, `search`, `events`, `trending`, `entity`, `subject`, `hubs`, `corrections`, `digest`, `weekly_digest` |
 | Reader | `auth`, `watchlist`, `billing` |
-| Beacon | `beacon` (page-view counting; see section 2.8) |
+| Beacon | `beacon` (page-view counting; see section 2.9) |
 | Labelling | `labeller` (user session), `label` (per-batch invite token) |
 | Admin | `admin` (static token), `admin_controls`, `admin_metrics`, `admin_stories`, `admin_labellers`, `admin_marketing`, `grievances` (admin-user session) |
 
@@ -265,12 +266,12 @@ change needs a `vector(...)` migration.
 | `reconcile_stories` and the community detection it uses | `correlation/trending.py`; `correlation/stories.py` still imports its private helpers `_community_facts` and `_label` | `stories.refresh_stories` | T-004 |
 | Hourly LLM veto over the partition | `correlation.partition.persist_veto_overlay`, `story_veto` table, `prism_veto_enabled` (default `True`) | none needed | T-004; tables T-028 |
 | Partition and veto worker loops | `worker/__main__.py` (`_partition_reconciler`, `_veto_reconciler`); skip each cycle while `prism_stories == "live"` | none | T-004 |
-| Leiden scoring targets | `make sweep`, `make score` (partition sweep, story scoring) | the programme's quality loop | T-004 / T-019 |
+| Leiden scoring target | `make sweep` (the partition sweep). `make score` is not Leiden: it scores the stored record clustering against the hand labels | the programme's quality loop (`make eval`) | T-004 removes `make sweep`; T-019 adds `make eval` |
 | Thread-linker model call | `correlation/threads.py` `link_event_threads`, still called from `correlation/consumer.py` | the verified follow-up link | T-004, under programme decision D-07 |
 | Perspectives and stance | `perspectives` table and writer in `correlation/consumer.py`; stance in extraction | impacts and briefs are rendered; perspectives are served by the API but not drawn by the web | T-004 stops the writes, under programme decision D-07; tables T-028 |
 | `field_provenance` | table `FieldProvenance`; written in `enrichment/consumer.py` | none; nothing reads it | T-004; table T-028 |
 | Orphaned 3D assets | `web/public/prism3d/` (nothing references it) | none | T-004. The 3D libraries in `web/package.json` stay: the admin coverage graph (`web/src/components/admin/coverage/CoverageGraph.tsx`) uses them |
-| Early design with Kafka and OpenSearch | nowhere in the code (no match in any `.py`, `.toml`, `.yml`, `.json` or `Dockerfile`) | Redis Streams and Postgres | n/a; the old documents are in `docs/archive/` |
+| Early design with Kafka and OpenSearch | nothing in the code uses either (the only mention is a sentence in the `common/stream.py` docstring) | Redis Streams and Postgres | n/a; the old documents are in `docs/archive/` |
 
 `stories.member_event_ids` (JSON) is dual-written beside `story_events`; serving reads the JSON.
 Consolidation to `story_events` is T-031 for serving and T-028 for the column.

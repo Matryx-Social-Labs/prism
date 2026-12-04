@@ -1,5 +1,10 @@
 # Prism — context pack for the redesign
 
+> **Status (checked 2026-12-04).** Written in September 2026 as the brief for Design System v2
+> (2026-09-24). Where it says "today" it means the design before v2: the typefaces and colours
+> it lists as current are gone, and the branch tree and route map it lists as components are retired.
+> The live site's design is [`DESIGN.md`](../../../DESIGN.md); new design work follows [`../v3/`](../v3/).
+
 Everything a designer needs to redesign Prism completely without missing a
 surface. This pack comes from the running product's code (September 2026), not
 from memory. Sections 1–6 are the product and its rules. Sections 7–12 list

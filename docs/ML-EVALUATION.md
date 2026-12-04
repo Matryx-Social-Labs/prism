@@ -516,7 +516,7 @@ narrative behind each constant, it is unusually well-commented.
 - Attach floor `prism_story_min = 0.70`: prototype 2026-10-01, precision 0.92-0.97 at 0.70 (`common/config.py`); the same prototype on 12,941 records took Flydubai from 13% to 92% in one story (`CHANGELOG.md [0.0.125.0]`).
 - Running-story floor `prism_story_running_min = 0.60`: of 105 running-story judgements at 0.45-0.90, 101 belonged, and none at 0.55-0.70 was wrong (2026-10-02, production; `common/config.py`, `CHANGELOG.md [0.0.131.0]`).
 - Merge margin `MERGE_MARGIN = 0.15` (`correlation/story_merge.py`): prototype on production, 2026-10-02, 1,563 pairs from the judge's own verdicts; at floor + 0.10, 35 of 40 read right, and the 5 doubtful merges all scored below +0.15, where 18 of 18 read right.
-- There is **no repeatable scorer for the live story layer yet**: these are one-off prototypes read by hand, and `make sweep` / `make score` still score the retired Leiden layer. Programme task T-019 adds one `make eval` for the live layers.
+- There is **no repeatable scorer for the live story layer yet**: these are one-off prototypes read by hand, `make sweep` still scores the retired Leiden layer, and `make score` scores the stored record clustering, not stories. Programme task T-019 adds one `make eval` for the live layers.
 
 Three layers: L2 Leiden story boundary over a mutual-kNN graph, an L2.5 content
 gate, an L3 branch tree. Leiden **guarantees** well-connected communities where
