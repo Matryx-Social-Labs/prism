@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entityHref, entityKind, markBlocks, markEntities } from "@/lib/entities";
+import { entityHref, entityKind, markBlocks, markEntities } from "./entities";
 
 const E = (name: string, entity_type = "government") => ({ name, entity_type, role: "affected" });
 
@@ -10,6 +10,12 @@ describe("markEntities — the record's named entities, marked for reading", () 
     // "Indian Navy" wins over "India" inside it; "India" is marked once; "Indiana" is untouched
     expect(marked).toEqual(["India", "Indian Navy"]);
     expect(segs.map((s) => s.text).join("")).toBe("India and the Indian Navy; India again. Indiana is not India.");
+  });
+
+  it("passes over a name inside a longer word and marks the whole word after it", () => {
+    // Without the whole-word rule the first five letters of "Indiana" are marked and the search stops there.
+    const segs = markEntities("Indiana and India", [E("India")]);
+    expect(segs.map((s) => [s.text, Boolean(s.entity)])).toEqual([["Indiana and ", false], ["India", true]]);
   });
 
   it("is case-sensitive for short names so US never marks us", () => {
