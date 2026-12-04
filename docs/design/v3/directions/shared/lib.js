@@ -368,6 +368,8 @@
     assert.throws(function () { time('yesterday', NOW, 'en'); }, /Not a date/);
     ['all', 'filter', 'clear', 'photoCredit', 'testContent', 'followingState', 'followBusy', 'unfollowBusy', 'navStories', 'reports', 'peopleNamed', 'stateShown', 'readingNote']
       .forEach(function (k) { UI_LANGS.forEach(function (l) { assert.ok(t(k, { outlet: 'X' }, l)); }); });
+    assert.strictEqual(t('more', { n: 4 }, 'en'), '4 more');
+    UI_LANGS.forEach(function (l) { assert.ok(t('more', { n: 4 }, l).indexOf('4') >= 0); });
     assert.strictEqual(t('followBusy', {}, 'en'), 'Following…');
     assert.strictEqual(t('unfollowBusy', {}, 'en'), 'Unfollowing…');
     // every subject code in the data has a name in all four languages
