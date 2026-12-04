@@ -1,0 +1,17 @@
+{
+  // The no-DOM guard: ES2022 only and no ambient @types, so window, fetch, URL
+  // and process do not compile. Tests are excluded because importing vitest
+  // pulls in @types/node; tsconfig.test.json checks them separately.
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

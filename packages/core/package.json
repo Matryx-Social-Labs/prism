@@ -1,15 +1,20 @@
 {
   "name": "@prism/core",
   "private": true,
-  "description": "Rules both apps must print identically. TypeScript source, compiled by the app that imports it (Next: transpilePackages).",
+  "description": "Rules the web and the app print identically: no React, Next or browser global here, and web/src/lib/<name>.ts re-exports each module. TypeScript source, compiled by the app that imports it (Next: transpilePackages).",
   "type": "module",
   "exports": {
-    "./coverage": "./src/coverage.ts"
+    "./*": "./src/*.ts"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "TZ=Asia/Kolkata vitest run",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },
   "devDependencies": {
+    "@typescript-eslint/parser": "^8.70.1",
+    "eslint": "^9.39.5",
+    "typescript": "^5",
     "vitest": "^3.2.7"
   }
 }

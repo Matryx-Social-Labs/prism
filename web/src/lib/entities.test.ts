@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entityKind, markBlocks, markEntities } from "@/lib/entities";
+import { entityHref, entityKind, markBlocks, markEntities } from "@/lib/entities";
 
 const E = (name: string, entity_type = "government") => ({ name, entity_type, role: "affected" });
 
@@ -36,5 +36,16 @@ describe("markEntities — the record's named entities, marked for reading", () 
     expect(entityKind(E("India", "government|subject"))).toBe("Government");
     expect(entityKind(E("X", "political_party"))).toBe("Political party");
     expect(entityKind(E("X", ""))).toBe("Named");
+  });
+});
+
+// /entity/karnataka and /state/karnataka competed for "Karnataka news": a
+// state's own name links straight to its hub, every other actor to its page.
+describe("entityHref", () => {
+  it("sends a state's own name to its hub and anyone else to their page", () => {
+    expect(entityHref("karnataka")).toBe("/state/karnataka");
+    expect(entityHref("jammu-and-kashmir")).toBe("/state/jammu-and-kashmir");
+    expect(entityHref("dk-shivakumar")).toBe("/entity/dk-shivakumar");
+    expect(entityHref("new-delhi")).toBe("/entity/new-delhi");
   });
 });

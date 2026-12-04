@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectScript, textAttrs } from "@/lib/languages";
+import { detectScript, textAttrs } from "./languages";
 
 describe("detectScript", () => {
   it.each([

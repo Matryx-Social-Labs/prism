@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entityHref } from "@/lib/entities";
-import { STATE_HUBS, regionLabel, stateByCode, stateBySlug, stateSlug } from "@/lib/regions";
+import { STATE_HUBS, regionLabel, stateByCode, stateBySlug, stateSlug } from "./regions";
 
 // The state hubs (audit 02, P1-1) are addressed by slug, never by the ISO code,
 // and the code is what the API filters on: the two must round-trip for all 33.
@@ -35,16 +34,5 @@ describe("state hub slugs", () => {
   it("knows no hub for an unknown slug or code", () => {
     expect(stateBySlug("bengaluru")).toBeNull();
     expect(stateByCode("IN-BLR")).toBeNull();
-  });
-});
-
-// /entity/karnataka and /state/karnataka competed for "Karnataka news": a
-// state's own name links straight to its hub, every other actor to its page.
-describe("entityHref", () => {
-  it("sends a state's own name to its hub and anyone else to their page", () => {
-    expect(entityHref("karnataka")).toBe("/state/karnataka");
-    expect(entityHref("jammu-and-kashmir")).toBe("/state/jammu-and-kashmir");
-    expect(entityHref("dk-shivakumar")).toBe("/entity/dk-shivakumar");
-    expect(entityHref("new-delhi")).toBe("/entity/new-delhi");
   });
 });

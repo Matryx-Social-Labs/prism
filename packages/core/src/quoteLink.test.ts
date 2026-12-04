@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quoteLink } from "@/lib/quoteLink";
+import { quoteLink } from "./quoteLink";
 
 describe("quoteLink — the citation opens the article on the quote", () => {
   it("sends a short quote whole", () => {
