@@ -1,6 +1,6 @@
 # Direction C · Line (the evolution)
 
-T-081 · written 2026-12-04 · fills in [`../README.md`](../README.md) §1 column C, in §2's order, under its ten rulings · every contrast figure is computed (WCAG 2 relative luminance) · every font size is from `.context/t081/font-facts.md`.
+T-081 · written 2026-12-04 · fills in [`../README.md`](../README.md) §1 column C, in §2's order, under its ten rulings · every contrast figure is computed (WCAG 2 relative luminance) · every font size is from `../font-facts.md`.
 
 ## 1. In five lines
 1. Today's identity with everything audit §4 marks remove or merge taken out. Three things on a first screen are ones today's site already has: warm paper with carbon ink and cobalt only on what acts; a Newsreader headline at 600 over an Anek facts line whose figures are Geist Mono; a 3 px ink rule.
@@ -114,7 +114,7 @@ Six forms. Nothing else is tappable, and nothing else carries an 8 px corner or 
 Where the controls sit: `Follow` is outlined on an edition item and on a record's story line, on a line of its own under `Part of`. In a story's header `Follow` is filled and `Share` outlined beside it, after `Began`. At a record's end `Ask about this story` is filled and `Share` outlined beside it. In Today's end block the notification action is filled and `Share today's edition` outlined beneath it.
 
 ## 8. Navigation at each width, for both kinds of page
-Icons are `shared/icons.js`'s stroke drawings: 24 px in navigation, 20 px inside a control or a line of text, stroke 1.5. The current destination is `--ink`, its word at 600 and its icon's stroke at 2.5; the others are `--ink-2`, 400 and 1.5. No icon is filled. `Following` carries its count as a plain mono figure, with no capsule. Pinned at 360×640: 56 px on an `app` page, 52 px on a `record` page, one bar each (the limit is two and 128). Under 480 px of height nothing is pinned and the rail becomes a row that scrolls away. Scroll padding equals the bar, so focus is never under it. At 320 the five targets are 56×48 with 8 between; at 200% text a word may take two lines and its bar grows. In Urdu the order, the arrow and the rail's edge mirror.
+Icons are `shared/icons.js`'s stroke drawings: 24 px in navigation, 20 px inside a control or a line of text, stroke 1.5. The current destination is `--ink`, its word at 600 and its icon's stroke at 2.5; the others are `--ink-2`, 400 and 1.5. No icon is filled. `Following` carries its count as a plain mono figure, with no capsule. Pinned at 360×640: 56 px on an `app` page, 52 px on a `record` page, one bar each (the limit is two and 128). Under 480 px of height nothing is pinned and the rail becomes a row that scrolls away. Scroll padding equals the bar, so focus is never under it. At 320 the five targets are 56×48 with 8 between; at 200% text a word may take two lines and its bar grows; a name that is one long word and wider than its target is never broken: the five then leave the bar and sit as a wrapped list at the top of the page. In Urdu the order, the arrow and the rail's edge mirror.
 
 | Width | An `app` page | A `record` page |
 |---|---|---|
@@ -162,7 +162,7 @@ What a reader of today's site finds unchanged on a first screen: (1) the ground,
 | 12 | Chip rows | One row on one line, 44 px chips, with the one filter control at its end |
 | 13 | "Has a professional read" toggle | Gone |
 | 14 | Day tabs with bare numbers | Gone. Reaching another day is not on these screens |
-| 15 | Photo deck, thumbnail strip | One credited photograph after the headline's lines, its credit beneath it |
+| 15 | Photo deck, thumbnail strip | One credited photograph after the headline, its lines and the summary, its credit beneath it |
 | 16 | Pinned section tabs | Gone. Sections are real headings |
 | 17 | Pinned Ask and Share bar | Not pinned: `Ask about this story` and `Share` once, at the record's end |
 | 18 | Lens switch | A row of chips, each a mark and a name, only where a second reading exists. Not on these screens: the record drawn has one reading |

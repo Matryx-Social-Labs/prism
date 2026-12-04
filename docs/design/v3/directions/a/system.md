@@ -1,6 +1,6 @@
 # Direction A · Space — the system on one page
 
-Task T-081 · decision D-24 · 2026-12-04 · fills in [`../README.md`](../README.md) §1 column A, in §2's order, under its ten rulings. Contrast figures are computed (WCAG relative luminance, run 2026-12-04). Font file sizes are from `.context/t081/font-facts.md`. Pixel positions are arithmetic from the tokens below, not yet measured on a drawn page.
+Task T-081 · decision D-24 · 2026-12-04 · fills in [`../README.md`](../README.md) §1 column A, in §2's order, under its ten rulings. Contrast figures are computed (WCAG relative luminance, run 2026-12-04). Font file sizes are from `../font-facts.md`. Pixel positions are arithmetic from the tokens below, not yet measured on a drawn page.
 
 ## 1. In five lines
 
@@ -147,7 +147,7 @@ Each thing starts at something that is already content: an item at its position,
 
 ## 9. A professional reading, present and absent
 
-- **Present, two readings or more:** a section under its one name, then text tabs, one a reading, each 44 px high. The selected tab is 700 with the 3 px bar beneath it. The others are 400 and underlined, like any text that can be tapped. No hue and no shape. Choosing one swaps the text at once, and the change is announced as a status.
+- **Present, two readings or more:** a section under its one name, then text tabs, one a reading, each 44 px high. The selected tab is 700 with the 3 px bar beneath it. The others are 400 and underlined, like any text that can be tapped. No hue and no shape. Choosing one swaps the text at once, and the change is announced as a status. Not on these screens: the record drawn has one reading.
 - **Present, one reading:** its name as a plain label and the reading beneath. One option is not a switch. **Absent:** nothing. No heading, no empty tab, no gap. Nothing on a row or on Today points to a reading.
 
 ## 10. Its two motions, and reduced motion
@@ -168,7 +168,7 @@ Everything else is instant: a reading's swap, `See the original`, the pressed fi
 
 ## 12. What it deliberately does not have
 
-An accent hue, or any hue · a serif · a monospace · italics, capitals or letter-spacing · a rule, hairline or border on a reading surface · cards and shadows · a dashed, dotted or hatched form · a gradient, a spectrum or a drawn mark · a bar or any drawing of the split by kind of outlet · outlet logos in a stack · language codes · a badge for the normal state · a fill or a rounded corner on anything that is not a control · a timeline rail or dots · a row that scrolls sideways · a pinned action bar · a spinner or shimmer · a photograph before a headline · a weight between 400 and 700 · a size under 12 px · a spec string typed by hand (all come from `shared/lib.js`).
+An accent hue, or any hue · a serif · a monospace · italics, capitals or letter-spacing · a rule, hairline or border on a reading surface · cards and shadows · a dashed, dotted or hatched form · a gradient, a spectrum or a drawn mark · a bar or any drawing of the split by kind of outlet · outlet logos in a stack · language codes · a badge for the normal state · a fill or a rounded corner on anything that is not a control or a panel · a timeline rail or dots · a row that scrolls sideways · a pinned action bar · a spinner or shimmer · a photograph before a headline · a weight between 400 and 700 · a size under 12 px · a spec string typed by hand (all come from `shared/lib.js`).
 
 ## 13. The thirteen questions
 

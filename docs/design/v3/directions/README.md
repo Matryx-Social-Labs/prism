@@ -13,14 +13,14 @@ Nothing here changes the app. These are documents and static pages.
 ## 1. The three directions
 
 They differ in what separates one thing from the next — **space, surface or line** — and each choice carries
-a voice, a ground and a way of setting a number with it. Each meets every limit in audit §6.1, every fixed
-rule and every accessibility constraint in audit §8.
+a voice, a ground and a way of setting a number with it. Each is designed to meet every limit in audit §6.1,
+every fixed rule and every accessibility constraint in audit §8; phase 3 measures whether it does.
 
 | | **A · Space** (clean slate) | **B · Surface** (in between) | **C · Line** (evolution) |
 |---|---|---|---|
 | Starts from | The reader's task: a ₹8–10k Android phone, three minutes, any of 13 languages. Owes nothing to today's look | What audit §5 says works today, rebuilt as a new system | Today's identity, with everything audit §4 marks *remove* or *merge* gone |
 | What separates | Space. No line on a reading surface | Surface. Each thing a reader can open is its own lighter sheet on a tinted ground. No rules | Line. Rows under one hairline; one heavy rule a page |
-| Voice | One sans per script: Noto Sans and its script siblings, the face an Android phone already has. Hierarchy by size and weight. No serif, no monospace | Serif headlines (Literata for Latin, Noto Serif's siblings for the Indian scripts) over Noto Sans text. No monospace | Newsreader and Noto Serif's siblings for headlines, Anek for text, Geist Mono for figures, times and `[n]` only — never under 12 px, never a sentence |
+| Voice | One sans per script: Noto Sans and its script siblings. Hierarchy by size and weight. No serif, no monospace | Serif headlines (Literata for Latin, Noto Serif's siblings for the Indian scripts) over Noto Sans text. No monospace | Newsreader and Noto Serif's siblings for headlines, Anek for text, Geist Mono for figures, times and `[n]` only — never under 12 px, never a sentence |
 | Ground and action colour | White, and a true dark. **No accent hue:** the action colour is ink. A link is underlined; a button is filled | A cool tinted ground, lighter sheets. Dark is dim, with sheets lighter than the ground. One accent hue, not today's cobalt | Warm paper, carbon ink, cobalt. Dark repaired |
 | The count | The sentence, its figures set heavier | The sentence, plain | The sentence, its figures in monospace |
 | Navigation (spec 05 fixes what; this is how) | bottom bar · rail · left sidebar | bottom bar · rail · top bar with the search field, labelled `Search` | bottom bar · rail · top bar |
@@ -66,13 +66,16 @@ one of them; each page carries its own fixes.
 4. **The wordmark is on every page** (spec 05), a compact `record` page included. Where is the direction's.
 5. **At 320 px wide and at 200% text** nothing scrolls sideways and nothing is cut: the five destinations
    still fit (a target may narrow to 44 px), a bar grows for a name on two lines, and a chip row wraps.
+   A name that is one long word and wider than its target (the draft Kannada for `Following`) is never
+   broken or shrunk: the five then leave the bar and sit as a wrapped list at the top of the page.
    Above that a chip row stays on one line; if it continues sideways, a control of 44 px reaches the rest.
 6. **An item's position is always shown** (spec 01). Read is said by a mark and the word `Read`, beside the
    position, not in its place — and not by the same means that says "this can be tapped".
 7. **No direction adds content.** A page may say what it would do with something outside the four screens;
    it marks it "not on these screens", and nothing beyond README §4 is drawn.
-8. **Icons come from one file**, `shared/icons.js`: the same drawings in every direction, so the icons are
-   not a variable. A direction chooses their size, their weight and whether the current one is filled.
+8. **Icons come from one file**, `shared/icons.js`: the same twelve stroke drawings in every direction, so
+   the icons are not a variable. A direction chooses their size and the weight of their stroke. There are no
+   filled forms: the current destination differs by stroke weight and by something that is not the icon.
 9. **Downloads are stated the same way:** what the font host serves, for a Hindi, a Kannada and an Urdu
    reader. What a phone's own faces might save is unmeasured and is said once, under risks.
 10. **A page describes; it does not argue.** No comparison with the other two, no "passes on paper".
@@ -131,6 +134,7 @@ in order").
 | `photo` | `1` | Today only: the lead item carries its credited photograph. Without it, no photograph (spec 01) |
 | `stress` | `1` | worst-case content from `DATA.stress` in place of the day's |
 | `state` | `loading` · `empty` · `error` | Today and Search: that state in place of the content |
+| `reading` | `1` | A record only: the page draws `DATA.recordReading`, the record that has a professional reading |
 
 When a page has rendered and its faces have loaded it sets `data-ready="1"` on `<html>`. No screenshot and
 no measurement is taken before that.
@@ -161,9 +165,8 @@ as such wherever it appears.
   no outlets is not printed.
 - Counted here from the API's own fields, because it does not return them yet: days running, the split,
   the outlets grouped by language, and the lead outlet (the first to publish). T-007 makes these one query.
-- Four sentences come from no spec and are marked so in `lib.js`: search with no results, search that
-  could not load, the heading `Reports`, and the warning for a face that did not load. T-046 owns the
-  words.
+- Some sentences come from no spec, because no spec covers the surface yet. Each is marked `not from a
+  spec` in `lib.js`, which is the full list. T-046 owns the words.
 
 Every page ends with one line, after its footer: *Real records from the public API, pulled {date and time}.
 Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.* It sits
@@ -172,7 +175,8 @@ at the foot so that it does not change what a first screen holds.
 ### Today — `today.html` · an `app` page · spec 01
 
 1. Navigation for the width (spec 05).
-2. The edition head: `Today · {Fri 4 Dec}`; one line `{n} stories · updated {HH:MM}`. No reading time: no
+2. The edition head: `Today · {Fri 4 Dec}`; one line `{n} stories · updated {HH:MM}`, the time being when
+   the records were pulled (`DATA.pulledAt`). No reading time: no
    edition document exists yet (T-038), and spec 01 leaves the fact out sooner than estimate it.
 3. The items, 1 to n — the day's five to seven most widely reported, most outlets first. Each: the headline ·
    whose headline it is · `Reported by {k} outlets in {l} languages` and the time of the latest report · one
@@ -182,8 +186,10 @@ at the foot so that it does not change what a first screen holds.
 4. The end block: `You're up to date` · `{n} of {n} · updated {HH:MM}` · `Follow a story and its changes
    appear here.` (the reader is signed out and follows nothing) · `Tell me when tomorrow's edition is ready` ·
    `Share today's edition`.
-5. `Everything reported today`: at least eight more of the day's records as rows, with one filter control.
-   A row is its headline, one line of facts with two items at most, and its state in words where it has one.
+5. `Everything reported today`: the fourteen records of `DATA.chart`, in its order, as rows. Above them the
+   one filter: a row of subject chips — `All`, then the subjects those rows have, the one with most rows
+   first (`P.subject`). A row is its headline, one line of facts with two items at most, and its state in
+   words where it has one.
 6. The footer: Help · Grievance contact · Corrections · Sources · Privacy · Terms — the same on all pages.
 
 `photo=1` adds the lead item's photograph, with its credit, and changes nothing else.
@@ -199,7 +205,9 @@ at the foot so that it does not change what a first screen holds.
    then one row a report — outlet, time, the headline in the language it was printed in, its `[n]`.
 7. Quotes: `Exact words`, the rule `Only words found exactly in the article are shown.`, each quote with
    its line. Reported speech is labelled `Reported, not a direct quote` and is never styled as a quote.
-8. A professional reading, when the record has one; nothing in its place when it has none.
+8. A professional reading, when the record has one; nothing in its place when it has none. `DATA.record`
+   has none, so the page as it opens shows the absent case; `reading=1` shows the present one. With
+   `lang=kn` the page draws `DATA.recordKn`, the record with Kannada reports.
 9. The story it belongs to, with `Follow`, when it belongs to one.
 10. The page's actions — `Ask about this story`, `Share` — in one place. The footer.
 
@@ -218,12 +226,13 @@ The default story is a verified one of middling size. `stress=1` puts the larges
 
 1. Navigation. Where a direction makes `Search` the field itself, the page has no second field.
 2. The field, holding the query that was run, with a control that clears it.
-3. One filter control. One chip row at most, on one line.
+3. The one filter: a row of chips for the kind of result — `All` · `Stories` · `Reports`.
 4. Results, first: stories that run for days · people and organisations named · reports. Each group has a
    heading and its count. A result row follows the same rule as a row on Today.
 5. The footer.
 
-`state=empty` is a real query that found nothing.
+`state=empty` is a real query that found nothing. `stress=1` puts the worst-case rows in place of the
+reports found.
 
 ### The component sheet — `components.html`
 
@@ -234,7 +243,8 @@ with its meaning · **button** (primary, secondary; pressed, focus, busy, unavai
 one selected) · **row** (default, read, one source, another language as printed, an Urdu row among Latin rows)
 · **how widely reported** (the count sentence; `Who reported it` with the split in words and counts; one
 outlet; a figure not counted yet, `—` and `Not counted yet`) · **the whose-headline line** in its five states ·
-**quote** (direct; reported; translated; a line of five parts) · **status in words** (`One source so far`,
+**quote** (direct; reported; translated, labelled as a state shown for the drawing, since no translation
+exists yet; a line of five parts) · **status in words** (`One source so far`,
 `Provisional grouping` with its sentence, `Last development`, `Nothing new in {d} days.`) · **the story
 header's four figures** · **a professional reading** (present, absent) · **panel** (`Who reported it`, open,
 grouped by language, with Close) · **toast** (`Link copied`) · **input** (the search field: empty, filled with
