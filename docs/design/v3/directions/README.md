@@ -94,7 +94,11 @@ one of them; each page carries its own fixes.
     space are what is left to tell them apart, and A does not give them up in the scripts most readers
     use. Three more readers of that drawing said the same of Hindi, and that the likeness is in C's
     headline: Noto Serif Devanagari at 600 reads as a heavy sans at a phone's size. So **C's headline in
-    the Indian scripts is weight 500**, where the serif's thick and thin strokes show; Latin stays 600.
+    the Indian scripts is weight 500**, where the serif's thick and thin strokes show; Latin stays 600. That
+    did not settle it: of three readers of the last drawing, two still called A and C cousins in Hindi
+    and one called B and C cousins there. All eleven readings agree on English, and on B against A.
+    Phase 3 tests the lever the readers named that does not depend on script — a paper for C that reads
+    as paper, not as white — and the board says plainly what a Hindi reader sees.
 
 ## 2. What each direction's page contains
 
