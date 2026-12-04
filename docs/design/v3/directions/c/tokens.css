@@ -33,9 +33,10 @@
   --lh-head: var(--leading-indic); --lh-quote: var(--leading-indic); --lh-text: var(--leading-indic); --lh-label: var(--leading-indic);
   --w-head: var(--weight-medium); --fs-nav: var(--text-2);
 }
+/* Urdu headlines are 400: Nastaliq above 400 breaks its joins. */
 :lang(ur) {
   --lh-head: var(--leading-urdu); --lh-quote: var(--leading-urdu); --lh-text: var(--leading-urdu); --lh-label: var(--leading-urdu);
-  --w-head: var(--weight-strong); --fs-nav: var(--text-3); --fs-small: var(--text-3); --fs-body: var(--text-4);
+  --w-head: var(--weight-regular); --fs-nav: var(--text-3); --fs-small: var(--text-3); --fs-body: var(--text-4);
 }
 :lang(ur) .fig { font-size: .875em; } /* 14 inside a 16 px sentence */
 
@@ -66,13 +67,20 @@ a:active { color: var(--action-press); }
 .h-item { font: var(--w-head) var(--text-5)/var(--lh-head) var(--font-headline); margin-top: var(--space-2); }
 .h-row { font: var(--w-head) var(--text-4)/var(--lh-head) var(--font-headline); }
 .h-item a, .h-row a { color: var(--ink); text-decoration: none; }
+/* A 44 px target with nothing drawn (system.md §7): an inline link's block padding is hit area, not layout. */
+.h-item a, .partof a { padding-block: calc((var(--target) - 1em) / 2); }
 .body { font-size: var(--fs-body); line-height: var(--lh-text); }
 .facts { font-size: var(--fs-small); line-height: var(--lh-text); color: var(--ink-2); margin-top: var(--space-1); }
 .label-l { font: var(--weight-strong) var(--text-4)/var(--lh-label) var(--font-text); }
 .state { font-size: var(--fs-small); line-height: var(--lh-text); font-weight: var(--weight-medium); color: var(--ink); margin-top: var(--space-1); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
 .read { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-regular); color: var(--ink-2); }
-/* A facts line: its last two parts move to the next line together, unless together they are wider than the line. */
-.keep { display: inline-block; max-width: 100%; }
+/* A line of parts (system.md §13). Each part carries its separator in a start padding of --sep; the row starts --sep
+   before the line and the line clips its inline edges, so a separator that lands at a line's start is not seen. The
+   line's 4 px padding (cancelled by its margin) leaves room for a focus ring; the dot sits clear of it. */
+.facts:has(> .parts) { --sep: 1em; overflow-x: clip; padding-inline: 4px; margin-inline: -4px; }
+.parts { display: block; margin-inline-start: calc(-1 * var(--sep)); }
+.part { display: inline-block; max-width: 100%; position: relative; padding-inline-start: var(--sep); }
+.part::before { content: "·" / ""; position: absolute; inset-inline-start: 0; width: var(--sep); text-align: center; }
 
 /* The two kinds of line (system.md §5) */
 .rule { border: 0; border-top: var(--heavy-rule) solid var(--ink); margin: var(--space-4) 0 0; }

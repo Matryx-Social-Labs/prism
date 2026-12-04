@@ -20,14 +20,16 @@
   function timeTag(iso, L) { return '<time datetime="' + esc(iso) + '">' + esc(P.time(iso, null, L || LANG)) + '</time>'; }
   // A link or a picture from the data is http(s), or it is not one.
   function safeUrl(u) { return /^https?:/i.test(String(u)) ? esc(u) : '#'; }
-  // One line of facts. Each part is isolated (its own direction inside an Urdu line); each separator is glued to the part
-  // before it; the last two parts are one inline block glued on both sides of their separator, so the last part (a time)
-  // moves with the one before it, and when the two cannot fit, it keeps that part's last word.
+  // One line of facts. Each part is an inline block that carries its separator before it and is isolated (its own direction
+  // inside an Urdu line); the row is pulled back one separator's width at its starting edge and clipped there, so a separator
+  // that lands at a line's start is not seen and none is left at a line's end. The first one is never seen, so it is not read.
   function facts(parts, cls) {
-    var iso = parts.map(function (p) { return '<bdi>' + p + '</bdi>'; });
-    return '<p class="facts' + (cls ? ' ' + cls : '') + '">' + iso.slice(0, -2).map(function (p) { return p + '&nbsp;· '; }).join('') +
-      '<span class="facts-tail">' + iso.slice(-2).join('&nbsp;·&nbsp;') + '</span></p>';
+    return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span class="facts-row">' + parts.map(function (p, i) {
+      return '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + p + '</bdi></span>';
+    }).join('') + '</span></p>';
   }
+  // Content drawn from DATA.stress is test content wherever it shows: marked `test` by the library, or one of its own records.
+  function isTest(x) { return !!x.test || Object.keys(D.stress).some(function (k) { return D.stress[k] === x; }); }
 
   // ---------- small pieces ----------
   UI.wordmark = function () { return '<p class="wordmark"' + at('en') + '>' + esc(P.brand.address) + '</p>'; };
@@ -82,7 +84,7 @@
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2';
     return '<li class="sheet item"><p class="pos label">' + esc(P.count(i + 1)) + (o.read ? UI.readMark(L) : '') + '</p>' +
-      (it.test ? UI.testLabel(L) : '') +
+      (isTest(it) ? UI.testLabel(L) : '') +
       '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L) +
       (o.photo && it.photo ? UI.photo(it.photo, L) : '') +
       (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L) : '') +
@@ -92,7 +94,7 @@
   UI.row = function (it, o) {
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
-    return '<li class="sheet row" data-subject="' + esc(top(it.subject)) + '">' + (it.test ? UI.testLabel(L) : '') +
+    return '<li class="sheet row" data-subject="' + esc(top(it.subject)) + '">' + (isTest(it) ? UI.testLabel(L) : '') +
       '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.countFacts(it, L) +
       (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + '</li>';
   };
@@ -361,7 +363,7 @@
   function typeCell(L) {
     var hl = headIn(L), q = D.record.quotes.filter(function (x) { return x.lang === L; })[0] || D.record.quotes[0];
     var h = function (cls, size) { return '<p class="hl ' + cls + '"' + at(hl.h.lang) + '>' + esc(hl.h.title) + '</p>' + cap(size); };
-    return h('hl--0', '38 · serif 400 · a headline from expanded up') + h('hl--1', '30 · serif 400 · headline; first item') +
+    return tl(hl.item, L) + h('hl--0', '38 · serif 400 · a headline from expanded up') + h('hl--1', '30 · serif 400 · headline; first item') +
       h('hl--2', '24 · serif 400 · other edition items') + h('hl--3', '20 · serif 400 · a row, a development') +
       '<p class="quote-text"' + at(q.lang) + '>' + esc(q.text) + '</p>' + cap('16 · serif 400 · a quote') +
       '<p class="h-product">' + esc(t('editionHead', { date: P.day(D.pulledAt, L) }, L)) + '</p>' + cap('16 · sans 600 · a heading the product writes') +
@@ -382,15 +384,15 @@
   }
   function rowsCell(L) {
     var ur = D.stress.urduRecord, urH = ur.outletHeadlines.filter(function (x) { return x.lang === 'ur'; })[0];
-    var urduRow = Object.assign({}, ur, { lead: urH.outlet, outletHeadlines: [urH] });
+    var urduRow = Object.assign({}, ur, { lead: urH.outlet, outletHeadlines: [urH], test: true });
     var list = function (rows, o) { return '<ul class="rows">' + rows.map(function (r) { return UI.row(r, Object.assign({ L: L }, o)); }).join('') + '</ul>'; };
     return cap('default') + list([D.chart[5]]) + cap('read') + list([D.chart[6]], { read: true }) + cap('one source') + list([D.chart[0]]) +
       cap('another language, as printed') + list([D.chart[4]]) + cap('an Urdu row among Latin rows') + list([D.chart[7], urduRow, D.chart[9]]);
   }
-  function tl(x, L) { return x.test ? UI.testLabel(L) : ''; } // stress=1 content is labelled wherever it shows
+  function tl(x, L) { return isTest(x) ? UI.testLabel(L) : ''; }
   function widelyCell(L) {
     return tl(D.record, L) + UI.countFacts(D.record, L) + cap('the count sentence and its time') + UI.who(D.record, L) + cap('who reported it: the split in words and counts') +
-      UI.countFacts(D.stress.oneOutletRecord, L) + UI.stateWord(t('oneSource', {}, L)) + cap('one outlet') +
+      tl(D.stress.oneOutletRecord, L) + UI.countFacts(D.stress.oneOutletRecord, L) + UI.stateWord(t('oneSource', {}, L)) + cap('one outlet') +
       '<ul class="figs">' + fig('figLanguages', null, L) + '</ul>' + cap('a figure not counted yet');
   }
   function whoseCell(L) {
@@ -421,9 +423,9 @@
     var d = Math.round((Date.parse(D.pulledAt) - Date.parse(quiet.latest_published_at)) / 864e5);
     return UI.stateWord(t('oneSource', {}, L)) + cap('one source') +
       storySheet(D.stories[1], UI.stateWord(t('provisional', {}, L)) + '<p class="body">' + esc(t('provisionalSentence', {}, L)) + '</p>', L, true) + cap('provisional grouping') +
-      '<p class="label">' + esc(t('lastDevelopment', {}, L)) + '</p><p class="facts-line">' + timeTag(D.story.latest.at, L) + '</p>' + cap('last development') +
-      storySheet(quiet, UI.stateWord(t('quiet', { d: d }, L)), L) +
-      cap('gone quiet: the search story whose latest development is oldest; d = ' + d + ', the days since its latest development at the pull');
+      storySheet(quiet, '<p class="label">' + esc(t('lastDevelopment', {}, L)) + '</p><p class="facts-line">' + timeTag(quiet.latest_published_at, L) + '</p>' +
+        UI.stateWord(t('quiet', { d: d }, L)), L) +
+      cap('last development and gone quiet: the search story whose latest development is oldest, with its date; d = ' + d + ', the days since it at the pull');
   }
   function fieldCell(L) {
     var f = function (n, o) { return UI.field(Object.assign({ L: L, id: 'f-' + L + '-' + n }, o)); };

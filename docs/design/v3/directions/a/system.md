@@ -57,20 +57,20 @@ Eight sizes, whole pixels: **12 · 14 · 16 · 18 · 24 · 28 · 34 · 44**. Two
 
 | Role | Latin | Indian scripts | Urdu |
 |---|---|---|---|
-| Headline: a record's headline, a story's name | 34 / 700 / 1.15 · from expanded 44 | 34 / 700 / 1.45 · from expanded 44 | 34 / 700 / 1.8 · from expanded 44 |
-| Item headline: an edition item. The edition's first item is one step up | 28 / 700 / 1.2 · first item 34 / 700 / 1.15 · from expanded 34 and 44 | 28 / 700 / 1.45 · first item 34 · from expanded 34 and 44 | 28 / 700 / 1.8 · first item 34 · from expanded 34 and 44 |
+| Headline: a record's headline, a story's name | 34 / 700 / 1.15 · from expanded 44 | 34 / 700 / 1.45 · from expanded 44 | 34 / 400 / 1.8 · from expanded 44 |
+| Item headline: an edition item. The edition's first item is one step up | 28 / 700 / 1.2 · first item 34 / 700 / 1.15 · from expanded 34 and 44 | 28 / 700 / 1.45 · first item 34 · from expanded 34 and 44 | 28 / 400 / 1.8 · first item 34 · from expanded 34 and 44 |
 | An edition item's position | its headline's size / 400 / 1.2, `--ink-2` | the same | the same |
-| `Latest`'s headline | 24 / 700 / 1.2 | 24 / 700 / 1.45 | 28 / 700 / 1.8 |
-| A heading: an `app` page's own heading, the end block's, a panel's title | 18 / 700 / 1.4 | 18 / 700 / 1.6 | 24 / 700 / 1.8 |
-| Row headline: a row, a timeline entry, `Began`; also a button's label | 16 / 700 / 1.4 | 16 / 700 / 1.6 | 18 / 700 / 1.8 |
+| `Latest`'s headline | 24 / 700 / 1.2 | 24 / 700 / 1.45 | 28 / 400 / 1.8 |
+| A heading: an `app` page's own heading, the end block's, a panel's title | 18 / 700 / 1.4 | 18 / 700 / 1.6 | 24 / 400 / 1.8 |
+| Row headline: a row, a timeline entry, `Began`; also a button's label | 16 / 700 / 1.4 | 16 / 700 / 1.6 | 18 / 400 / 1.8 |
 | Body: a summary, a quote's words, reported speech, the lists in a panel | 16 / 400 / 1.5 · from expanded 18 | 16 / 400 / 1.6 · from expanded 18 | 18 / 400 / 1.8 |
 | The facts line: the count sentence, whose headline it is, times, credits, `[n]`, the words of a state, `Read` | 14 / 400 / 1.45 | 14 / 400 / 1.6 | 16 / 400 / 1.8 |
-| A label: a section's heading, `Latest`, a group's name. A chip is the same at 400, and 700 when selected | 14 / 700 / 1.45 | 14 / 700 / 1.6 | 16 / 700 / 1.8 |
+| A label: a section's heading, `Latest`, a group's name. A chip is the same at 400, and 700 when selected | 14 / 700 / 1.45 | 14 / 700 / 1.6 | 16 / 400 / 1.8, in `--ink` |
 | A figure in the story header | 24 / 700 / 1.2 | the same: digits are Latin | the same |
 | A figure in a sentence | 14 / 700 | 14 / 700 | 14 / 700, inside 16 px text |
-| A destination's name in the bottom bar | 12 / 400, current 700 / 1.3 | 14 / 1.6 | 16 / 1.8 |
+| A destination's name in the bottom bar | 12 / 400, current 700 / 1.3 | 14 / 1.6 | 16 / 400 / 1.8 |
 
-- **Indian scripts** keep the Latin sizes at every role, the headline roles included (a record's headline, a story's name, an edition item), with a floor of 14 (README ruling 11). Their headlines are set at 1.45, at which the Hindi and Kannada shots show no mark clipped and none touching the next line, conjuncts with a reph, ू and ृ, and Kannada's subscript consonants included; every other role is at 1.6. **Urdu** takes the Latin sizes at the headline roles and is one step up at every other role, except its body from expanded, which stays 18 since 20 has left the scale; a floor of 16 and a line height of 1.8, because Nastaliq is small on its body. Line heights are where testing starts (constraint 9).
+- **Indian scripts** keep the Latin sizes at every role, the headline roles included (a record's headline, a story's name, an edition item), with a floor of 14 (README ruling 11). Their headlines are set at 1.45, at which the Hindi and Kannada shots show no mark clipped and none touching the next line, conjuncts with a reph, ू and ृ, and Kannada's subscript consonants included; every other role is at 1.6. **Urdu** is 400 at every role, because Noto Nastaliq Urdu at 700 breaks its joins (گاندھی is drawn apart); hierarchy there is size alone, a label is told from the facts line by `--ink` against `--ink-2`, and a selected chip or the current destination by its tick or bar; the Latin figures inside it stay 700. A headline's last line has 8 px more under it, for Nastaliq's descenders. Urdu takes the Latin sizes at the headline roles and is one step up at every other role, except its body from expanded, which stays 18 since 20 has left the scale; a floor of 16 and a line height of 1.8, because Nastaliq is small on its body. Line heights are where testing starts (constraint 9).
 - **Where the old 20 went:** an edition item's headline moved to 28, `Latest`'s headline to 24, an `app` page's own heading, the end block's and a panel's title to 18, and Urdu's body from expanded stays at 18.
 - **A headline is 700 whether or not it has been read.** Its weight ranks it on the screen; it is not the sign that it can be tapped (the arrow is) or that it is unread (nothing is; read has its own mark). **An edition item's position** is its figure at its headline's size, 400, `--ink-2`, on a line of its own at the start edge, 4 px above the headline: the landmark the item starts at. It is always shown.
 - `Part of … · {d} developments` beside `Follow` is balanced (`text-wrap: balance`), so its lines are of a length and no word stands alone on one.
@@ -188,7 +188,7 @@ An accent hue, or any hue · a serif · a monospace · italics, capitals or lett
 | A professional reading, present and absent | Text tabs under its name: bar and weight on the selected, an underline on the others, an instant swap. Absent: nothing (§9) |
 | What can be tapped, and what a tap does | Five forms, each with one result (§7): a headline that ends in an arrow, underlined text, the ink fill, a rounded outline, a destination in the navigation |
 | What separates sections, and the kinds of line | 96 px and the section's label; 64 px between edition items on a phone, 96 from medium. One counted line: solid 3 px, the current one. An underline and a control's outline are not counted, and each has one meaning (§5) |
-| A fact line that does not fit; chips that continue sideways | The line wraps at ` · `; the dot stays with the fact before it, and the last fact stays with the one before it; nothing is cut. Chips never continue: the row shows one line, and `Filter`, a 44 px chip at its end, wraps the row in place. At 320 px the row wraps of itself |
+| A fact line that does not fit; chips that continue sideways | A ` · ` is drawn only between two facts that share a line, so a wrapped line neither ends nor starts with one, and a fact breaks within itself only when it is wider than the line; nothing is cut. Chips never continue: the row shows one line, and `Filter`, a 44 px chip at its end, wraps the row in place. At 320 px the row wraps of itself |
 | Loading, empty, error, not counted yet | Loading: still, square `--tone` blocks the size of the lines they stand for, announced. Empty: the given sentence as body text where the content would start. Error: the mark, the sentence, `Try again`. `—` with `Not counted yet` |
 | One whole screen in Urdu, mirrored | `dir="rtl"`: the position, the state mark, the time gutter and the sidebar on the right; the order of the five runs right to left; arrows turned; Nastaliq one step up at 1.8; figures, Latin names and `[n]` isolated. An Urdu row among Latin rows carries its own `lang` and `dir` |
 | Dark as its own design | Black ground, lighter raised surfaces, ink short of white, one fill a screen (§11) |

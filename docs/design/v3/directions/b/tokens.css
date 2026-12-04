@@ -68,9 +68,16 @@ img { display: block; max-width: 100%; }
 .label { font-size: max(var(--size-2), var(--size-label)); font-weight: var(--weight-strong); line-height: var(--leading-text); }
 .body { font-size: var(--size-body); }
 .link { color: var(--accent); text-decoration: underline var(--outline); text-underline-offset: var(--underline-offset); }
-/* facts in one line: a separator stays with the part before it; the last two parts move as one unless they cannot fit */
-.facts { font-size: var(--size-facts); line-height: var(--leading-text); }
-.facts-tail { display: inline-block; max-width: 100%; }
+/* facts in one line: each part carries its separator before it; the row reaches one separator's width past its starting
+   edge, where it is clipped, so a separator is seen only between two parts on one line (either direction) */
+.facts { --sep: 1.1em; font-size: var(--size-facts); line-height: var(--leading-text); overflow-x: clip; }
+.facts-row { display: block; margin-inline-start: calc(-1 * var(--sep)); }
+/* the separator sits in the part's starting padding, so a part that wraps continues at the line's start, never in the clip */
+.fact { position: relative; display: inline-block; max-width: 100%; padding-inline-start: var(--sep); }
+.sep { position: absolute; inset-inline-start: 0; width: var(--sep); text-align: center; }
+/* a quote or a story's name in the other direction sits at its line's starting edge, as the quote's line and `Part of` do */
+.quote:dir(rtl) > :dir(ltr), .quote:dir(ltr) > :dir(rtl),
+.belongs-story:dir(rtl) > .story-link:dir(ltr), .belongs-story:dir(ltr) > .story-link:dir(rtl) { text-align: end; justify-content: flex-end; }
 
 /* ---------- the sheet: "this opens", and nothing else ---------- */
 .sheet { position: relative; background: var(--sheet); border-radius: var(--radius-sheet); padding: var(--space-4); box-shadow: var(--shadow-sheet); }
@@ -198,7 +205,7 @@ html.nav-wrapped .nav-list { display: flex; }
 .section .chips { margin-bottom: var(--field); }
 .foot { padding: var(--space-6) var(--field) var(--space-4); }
 .foot ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
-.foot a { display: inline-flex; align-items: center; min-height: var(--target); font-size: max(var(--size-2), var(--size-label)); }
+.foot a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); min-width: var(--target); font-size: max(var(--size-2), var(--size-label)); }
 .footline, .warn { padding: 0 var(--field) var(--space-6); font-size: var(--size-facts); color: var(--ink-soft); }
 .warn { color: var(--ink); font-weight: var(--weight-strong); }
 

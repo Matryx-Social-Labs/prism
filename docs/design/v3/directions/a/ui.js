@@ -17,18 +17,19 @@
   function id(p) { uid += 1; return p + uid; }
   // A link or a photograph's src from the data is http(s), or it is '#'
   function url(u) { return /^https?:/i.test(u || '') ? esc(u) : '#'; }
-  // Parts of one line joined by ` · `: the dot stays with the part before it, and the last part keeps to the
-  // one before it (and to its last word) unless the two cannot fit on a line
-  function dots(parts) { // each part isolated, so a Latin name inside Urdu keeps the parts in reading order
-    parts = parts.map(function (p) { return '<bdi>' + p + '</bdi>'; });
-    var n = parts.length, tail = n > 1 ? parts[n - 2] + '&nbsp;·&nbsp;<span class="nw">' + parts[n - 1] + '</span>' : parts[0];
-    return parts.slice(0, -2).map(function (p) { return p + '&nbsp;· '; }).join('') +
-      (n > 1 ? '<span class="keep">' + tail + '</span>' : tail);
+  // Parts of one line: each is unbroken where the width allows and carries its ` · ` before it; the line box
+  // clips its start edge by the separator's width, so a ` · ` is seen only between two parts that share a line.
+  // Each part is isolated, so a Latin name inside Urdu keeps the parts in reading order.
+  function dots(parts) {
+    return '<span class="dots"><span class="dl">' + parts.map(function (p) { return '<span class="dp"><bdi>' + p + '</bdi></span>'; }).join('') +
+      '</span></span>';
   }
   function dotted(html) { return dots(html.split(' · ')); } // a sentence from P.t that carries its own ` · `
 
   // ---- Small pieces ----
-  UI.wordmark = function () { return '<p class="wordmark"' + la('en') + '>' + esc(P.brand.address) + '</p>'; };
+  UI.wordmark = function (style) { // at the page's starting edge; the Latin address isolated
+    return '<p class="wordmark"' + (style ? ' style="' + style + '"' : '') + '><bdi' + la('en') + '>' + esc(P.brand.address) + '</bdi></p>';
+  };
   UI.button = function (label, o) { // o: {main, icon, busy, disabled, attrs, cls}
     o = o || {};
     return '<button type="button" class="btn' + (o.main ? ' btn--main' : '') + (o.cls ? ' ' + o.cls : '') + '"' +
@@ -37,7 +38,9 @@
   };
   UI.state = function (text, attrs) { return '<p class="state"' + (attrs || '') + '>' + esc(text) + '</p>'; };
   UI.readMark = function () { return '<span class="read">' + icon('check', 'i--text') + esc(t('read')) + '</span>'; };
-  UI.test = function (it, h) { return it.test || (h && h.test) ? UI.state(t('testContent')) : ''; };
+  // Test content: marked by the library, or drawn straight from DATA.stress
+  function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
+  UI.test = function (it, h) { return it.test || (h && h.test) || fromStress(it) ? UI.state(t('testContent')) : ''; };
   UI.whose = function (h) { return '<p class="facts">' + esc(h.line) + '</p>'; };
   UI.countFacts = function (it, at) {
     return '<p class="facts">' + dots([figs(P.countLine(it).sentence)].concat(at ? [esc(P.time(at))] : [])) + '</p>';
@@ -346,7 +349,7 @@
   function chipRow() { var s = UI.subjects(P.data().chart); return UI.chips(s, s[0]); }
   function urduRow(D) {
     var r = D.stress.urduRecord, h = r.outletHeadlines.filter(function (x) { return x.lang === 'ur'; })[0];
-    return Object.assign({}, r, { lead: h.outlet, outletHeadlines: [h] });
+    return Object.assign({}, r, { lead: h.outlet, outletHeadlines: [h], test: true });
   }
   function find(pool, state) { return pool.filter(function (it) { return P.headline(it).state === state; })[0]; }
   function list(rows) { return '<ul class="rows">' + rows.join('') + '</ul>'; }
@@ -371,7 +374,7 @@
     return labelled('The count sentence', UI.countFacts(R, R.latestPublishedAt)) +
       labelled('Out of how many, and the split', '<p class="label">' + esc(t('whoReported')) + '</p><p class="facts">' + figs(t('outletsOfN', { k: R.outlets, N: D.monitoredOutlets })) +
         '</p>' + split(R.split)) +
-      labelled('One outlet', UI.countFacts(one, one.latestPublishedAt) + UI.state(t('oneSource'))) +
+      labelled('One outlet', UI.test(one) + UI.countFacts(one, one.latestPublishedAt) + UI.state(t('oneSource'))) +
       labelled('A figure not counted yet', notCounted('figLanguages'));
   }
   function whoseStates() {
@@ -472,7 +475,7 @@
 
   UI.components = function (root) {
     var D = P.data(), body = [
-      spec('The wordmark', 'system.md §8: the address, Noto Sans 700, 16 at compact and 18 above', UI.wordmark() + '<p class="wordmark" style="font-size:var(--text-4)"' + la('en') + '>' + esc(P.brand.address) + '</p>'),
+      spec('The wordmark', 'system.md §8: the address, Noto Sans 700, 16 at compact and 18 above', UI.wordmark() + UI.wordmark('font-size:var(--text-4)')),
       spec('The palette, with its contrast figures', 'system.md §2', palette()),
       spec('The type scale', 'system.md §4; samples from P.samples; the figures under each are read from the page as drawn at this width', typeScale(D)),
       spec('The kinds of line', 'system.md §5 and README ruling 2', inLangs(lines)),

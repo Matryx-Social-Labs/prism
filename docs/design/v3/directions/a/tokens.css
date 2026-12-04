@@ -80,8 +80,15 @@ a { color: var(--ink); text-decoration: underline var(--underline); text-underli
 .head { font-size: var(--fs-head); line-height: var(--lh-head); font-weight: 700; }
 .item-h { font-size: var(--fs-item); line-height: var(--lh-item); font-weight: 700; }
 .item-h--lead { font-size: var(--fs-lead); line-height: var(--lh-head); }
+/* The position: a figure at its headline's size, 400, --ink-2, on a line of its own; Read follows it.
+   Before the expanded sizes below, so they reach it too */
+.pos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); font-family: "Noto Sans", var(--font);
+  font-size: var(--fs-item); line-height: var(--leading-item); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.item--lead .pos { font-size: var(--fs-lead); }
 .page-h { font-size: var(--fs-page); line-height: var(--lh-row); font-weight: 700; }
 .row-h { font-size: var(--fs-row); line-height: var(--lh-row); font-weight: 700; }
+/* Urdu: a headline's last line of Nastaliq descenders gets 8 px more before the line under it */
+.head:lang(ur), .item-h:lang(ur), .row-h:lang(ur) { padding-block-end: var(--space-2); }
 .body { font-size: var(--fs-body); line-height: var(--lh-body); }
 .facts, .state, .read { font-size: var(--fs-facts); line-height: var(--lh-facts); color: var(--ink-2); }
 .label { font-size: var(--fs-facts); line-height: var(--lh-facts); font-weight: 700; }
@@ -130,7 +137,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .back .i:dir(rtl) { transform: scaleX(-1); }
 
 /* The five as a wrapped list in the flow: a name wider than its target, or a screen under 480 px high. */
-.shell.is-list > .nav { order: 1; position: static; display: block; }
+.shell.is-list > .nav { order: 1; flex: none; position: static; display: block; } /* never squashed by a short frame */
 .shell.is-list .dests { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--target-gap); max-height: none; padding: var(--space-2) var(--space-4); }
 .shell.is-list .dest { flex-direction: row; min-height: var(--target); height: auto; padding-inline: var(--space-3); }
 .shell.is-list .dest-name { text-align: start; }
@@ -209,17 +216,23 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .edhead { display: grid; gap: var(--space-1); margin-block-end: var(--space-5); } /* the head belongs to the list */
 .items, .loading { display: grid; gap: var(--space-6); }
 @container app (min-width: 600px) { .items, .loading { gap: var(--space-7); } }
-/* The position: a figure at its headline's size, 400, --ink-2, on a line of its own; Read follows it */
-.pos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); font-family: "Noto Sans", var(--font);
-  font-size: var(--fs-item); line-height: var(--leading-item); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.item--lead .pos { font-size: var(--fs-lead); }
-.item, .row { position: relative; display: grid; gap: var(--space-1); padding: var(--space-2); margin-inline: calc(-1 * var(--space-2));
+/* The padding is the pressed fill's room; the negative margin keeps it inside the gaps of §5, not added to them */
+.item, .row { position: relative; display: grid; gap: var(--space-1); padding: var(--space-2); margin: calc(-1 * var(--space-2));
   border-radius: var(--radius-control); }
 .open { text-decoration: none; }
 .open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-control); }
 .item:has(.open:active), .row:has(.open:active) { background: var(--tone); }
 .item a:not(.open), .item button, .row a:not(.open) { position: relative; z-index: 1; }
-.keep { display: inline-block; max-width: 100%; }
+/* A line of parts (ui.js dots): the row starts one separator before the box, which clips that edge only, 2 + 2 px
+   short of it so a focus ring shows; the separator is wider than that, so one at a line's start is never seen */
+.dots { display: block; pointer-events: none;
+  clip-path: inset(-1em -1em -1em calc(-1 * (var(--ring) + var(--ring-offset)))); }
+.dots:dir(rtl) { clip-path: inset(-1em calc(-1 * (var(--ring) + var(--ring-offset))) -1em -1em); }
+.dl { display: block; margin-inline-start: -1em; }
+.dp { position: relative; display: inline-block; max-width: 100%; padding-inline-start: 1em; } /* every line of a part clear of the clip */
+.dp::before { content: "·"; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
+.dots a, .dots button { pointer-events: auto; }
+.state > .dots { flex: 1; min-width: 0; }
 .read { display: inline-flex; align-items: center; gap: var(--space-1); }
 .state { display: flex; align-items: baseline; gap: var(--space-2); color: var(--ink); }
 .state::before { content: ""; flex: none; width: var(--state-mark); height: var(--state-mark); background: var(--ink); }
@@ -230,6 +243,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .quote blockquote, .quote .said { font-size: var(--fs-body); line-height: var(--lh-body); }
 .part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .part p { flex: 1 1 16em; text-wrap: balance; }
+.part a { display: inline-flex; align-items: center; min-height: var(--target); } /* a 44 px target, no box drawn */
 .end { display: grid; gap: var(--space-2); justify-items: start; margin-block-start: var(--space-7); }
 .end .btn-row { margin-block-start: var(--space-3); }
 .sec { display: grid; gap: var(--space-4); margin-block-start: var(--space-7); }
@@ -240,7 +254,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 
 .foot { display: grid; gap: var(--space-3); padding-block: 0 var(--space-5); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
-.foot-links a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--fs-facts); }
+.foot-links a { display: inline-flex; align-items: center; min-height: var(--target); min-width: var(--target); font-size: var(--fs-facts); }
 
 /* ---- Panel (blocking) and toast: the two motions (§10) ---- */
 .panel { margin: 0; padding: 0; border: 0; background: var(--over); color: var(--ink); width: 100%; max-width: none;
@@ -314,3 +328,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .tabs { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .tab { position: relative; display: inline-flex; align-items: center; min-height: var(--target); font-weight: 700; }
 .tab::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: var(--line-current); background: var(--ink); }
+
+/* ---- Urdu: Noto Nastaliq Urdu at 700 breaks its joins (گاندھی is drawn apart), so Urdu text is 400 at every
+   role and hierarchy there is size. Last in the file so it outranks each role's 700; Latin figures keep theirs. ---- */
+:is(.head, .item-h, .row-h, .page-h, .label, .btn, .chip, .dest-name, .tab, h1, h2, h3, b, strong):lang(ur):not(.fig, .big) { font-weight: 400; }

@@ -45,7 +45,7 @@
       var c = d[0] === 'following' && moved ? P.navCount(moved) : null;
       return '<a href="' + d[2] + '"' + (d[0] === current ? ' aria-current="page"' : '') + (c ? ' aria-label="' + esc(c.name) + '"' : '') +
         (focus === d[0] ? ' class="is-focus"' : '') + '>' + icon(d[0], 24) +
-        '<span class="nav__w">' + esc(T(d[1])) + (c ? ' <span class="fig">' + esc(c.visible) + '</span>' : '') + '</span></a>';
+        '<span class="nav__w">' + esc(T(d[1])) + (c ? '&#8239;<span class="fig">' + esc(c.visible) + '</span>' : '') + '</span></a>';
     }).join('');
   }
   function nav(current, moved) { return '<nav class="nav" aria-label="' + esc(T('navLabel')) + '">' + navLinks(current, moved) + '</nav>'; }
@@ -122,20 +122,21 @@
   }
 
   // ---- Lines of text ----
-  // Parts joined by " · ", each separator kept on the line before it; the last two parts stay together unless they
-  // cannot fit one line, and then the last part still keeps a word of the one before it.
+  // A line of parts. Each part carries its " · " before it (drawn by CSS), and the line clips the one that lands at a
+  // line's start, so a dot is drawn only between two parts that share a line.
   function facts(parts, tag, cls) {
     tag = tag || 'p';
-    var cut = Math.max(0, parts.length - 2);
-    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '">' + parts.slice(0, cut).map(function (p) { return p + '&nbsp;· '; }).join('') +
-      '<span class="keep">' + parts.slice(cut).join('&nbsp;·&nbsp;') + '</span></' + tag + '>';
+    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '"><span class="parts">' +
+      parts.map(function (p) { return '<span class="part">' + p + '</span>'; }).join('') + '</span></' + tag + '>';
   }
+  // A sentence from P that holds " · ", as a line of parts; each part escaped by f (glue, or fig for figures).
+  function factsOf(s, f, tag, cls) { return facts(String(s).split(' · ').map(f || glue), tag, cls); }
   function countFacts(item) { return facts([fig(P.countLine(item).sentence), fig(P.time(item.latestPublishedAt))]); }
   function readMark() { return '<span class="read">' + icon('check') + esc(T('read')) + '</span>'; }
   function testLabel(on) { return on ? '<p class="state">' + esc(T('testContent')) + '</p>' : ''; }
   function stateLine(words) { return '<p class="state">' + esc(words) + '</p>'; }
   function whose(h, tag, cls) {
-    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '><a href="record.html">' + esc(h.text) + '</a></' + tag + '><p class="facts">' + glue(h.line) + '</p>';
+    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '><a href="record.html">' + esc(h.text) + '</a></' + tag + '>' + factsOf(h.line);
   }
 
   // ---- A quote: direct in serif inside quotation marks; reported in the text voice, labelled, without them ----
@@ -178,12 +179,12 @@
   // line: 'hold' draws the provenance line's loading block; falsy leaves the line out.
   function editionHead(D, line) {
     var under = line === 'hold' ? '<div class="hold hold--f" aria-hidden="true"></div>'
-      : line ? '<p class="facts">' + fig(T('editionLine', { n: D.edition.length, time: P.time(D.pulledAt) })) + '</p>' : '';
+      : line ? factsOf(T('editionLine', { n: D.edition.length, time: P.time(D.pulledAt) }), fig) : '';
     return '<div class="head"><h1 class="label-l">' + esc(T('editionHead', { date: P.day(D.pulledAt) })) + '</h1>' + under + '</div><hr class="rule">';
   }
   function endBlock(D) {
-    return '<section class="sect end"><h2 class="label-l">' + esc(T('upToDate')) + '</h2><p class="facts">' +
-      fig(T('endCount', { n: D.edition.length, time: P.time(D.pulledAt) })) + '</p><p class="body">' + esc(T('followPrompt')) + '</p>' +
+    return '<section class="sect end"><h2 class="label-l">' + esc(T('upToDate')) + '</h2>' +
+      factsOf(T('endCount', { n: D.edition.length, time: P.time(D.pulledAt) }), fig) + '<p class="body">' + esc(T('followPrompt')) + '</p>' +
       '<div class="stack">' + button(T('tellMe'), { primary: true }) + button(T('shareEdition'), { icon: 'share' }) + '</div></section>';
   }
   function everything(D) {
@@ -222,8 +223,8 @@
     telu: 'Noto Serif Telugu', mlym: 'Noto Serif Malayalam', gujr: 'Noto Serif Gujarati', guru: 'Noto Serif Gurmukhi', arab: 'Noto Nastaliq Urdu' };
   var TEXT = { latn: 'Anek Latin', deva: 'Anek Devanagari', knda: 'Anek Kannada', arab: 'Noto Nastaliq Urdu' };
   var SAMPLE = { latn: 'latin', deva: 'deva', knda: 'knda', arab: 'arab' };
-  // A headline's weight follows its script, as --w-head does: 500 in the Indian scripts (ruling 11), 600 in Latin and Urdu.
-  function headWeight(s) { return s === 'latn' || s === 'arab' ? 600 : 500; }
+  // A headline's weight follows its script, as --w-head does: 600 in Latin, 500 in the Indian scripts (ruling 11), 400 in Urdu.
+  function headWeight(s) { return s === 'latn' ? 600 : s === 'arab' ? 400 : 500; }
   function faces() {
     var out = [], seen = {};
     var add = function (family, weight, sample) { if (!seen[family + weight]) { seen[family + weight] = 1; out.push({ family: family, weight: weight, sample: sample }); } };

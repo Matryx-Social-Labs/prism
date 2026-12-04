@@ -1,6 +1,6 @@
 # Direction C · Line (the evolution)
 
-T-081 · written 2026-12-04 · fills in [`../README.md`](../README.md) §1 column C, in §2's order, under its ten rulings · every contrast figure is computed (WCAG 2 relative luminance) · every font size is from `../font-facts.md`.
+T-081 · written 2026-12-04 · fills in [`../README.md`](../README.md) §1 column C, in §2's order, under its eleven rulings · every contrast figure is computed (WCAG 2 relative luminance) · every font size is from `../font-facts.md`.
 
 ## 1. In five lines
 1. Today's identity with everything audit §4 marks remove or merge taken out. Three things on a first screen are ones today's site already has: warm paper with carbon ink and cobalt only on what acts; a Newsreader headline at 600 over an Anek facts line whose figures are Geist Mono; a 3 px ink rule.
@@ -67,9 +67,9 @@ Seven sizes, whole pixels (today 33): **12 · 14 · 16 · 18 · 22 · 28 · 36**
 
 | Role | Latin | Indian scripts | Urdu |
 |---|---|---|---|
-| Headline: a record's, a story's name | Newsreader 600 · 28/1.2; 36/1.2 from expanded | Noto Serif 500 · 28/1.6; 36/1.6 | Nastaliq 600 · 28/1.8; 36/1.8 |
-| Item headline: an edition item, `Latest`, `Began` | Newsreader 600 · 22/1.2 | Noto Serif 500 · 22/1.6 | Nastaliq 600 · 22/1.8 |
-| Row headline; a report's own headline; a quote (400) | Newsreader 600 · 18/1.2; quote 18/1.5 | Noto Serif 500 · 18/1.6 | Nastaliq 600 · 18/1.8 |
+| Headline: a record's, a story's name | Newsreader 600 · 28/1.2; 36/1.2 from expanded | Noto Serif 500 · 28/1.6; 36/1.6 | Nastaliq 400 · 28/1.8; 36/1.8 |
+| Item headline: an edition item, `Latest`, `Began` | Newsreader 600 · 22/1.2 | Noto Serif 500 · 22/1.6 | Nastaliq 400 · 22/1.8 |
+| Row headline; a report's own headline; a quote (400) | Newsreader 600 · 18/1.2; quote 18/1.5 | Noto Serif 500 · 18/1.6 | Nastaliq 400 · 18/1.8 |
 | Body: a summary, a reading | Anek 400 · 16/1.5 | Anek 400 · 16/1.6 | Nastaliq 400 · 18/1.8 |
 | The facts line, in `--ink-2` | Anek 400 · 14/1.5 | Anek 400 · 14/1.6 | Nastaliq 400 · 16/1.8 |
 | A label: `Today · {date}` and a section heading · a control · a state · a navigation word | Anek 600 18/1.2 · 500 16/1.2 · 500 14/1.5 · 400 12/1.2 (600 when current) | 18 · 16 · 14 · 14, all /1.6 | 18 · 16 · 16 · 16, all /1.8 |
@@ -77,7 +77,7 @@ Seven sizes, whole pixels (today 33): **12 · 14 · 16 · 18 · 22 · 28 · 36**
 
 - **`Today · {date}`** is the page's own heading and not a headline: Anek 600 18, directly over the heavy rule. Newsreader sets only words that were reported: a headline, a story's name, a quote.
 - **Indian scripts:** a headline is weight 500 at every headline role, so the serif's thick and thin strokes show (ruling 11); the weight follows the headline's own language, not the interface's. Nothing under 14; every role starts at line height 1.6, headlines included (the audit found below-base forms touching the next line), and none is tightened before the stacked-conjunct test.
-- **Urdu:** nothing under 16, body 18, line height 1.8 everywhere; one family, so size and weight alone rank.
+- **Urdu:** nothing under 16, body 18, line height 1.8 everywhere; one family. Every headline role is weight 400, because Nastaliq drawn heavier breaks the script's joins (گاندھی comes apart at 600), so headlines rank by size alone.
 - **Monospace** is for Latin digits and their punctuation: a count, a clock time, `[n]`, `9+`, `—`. A date's weekday and month are words and stay in Anek. Never a sentence, a label or a heading; never under 12.
 
 ## 5. Space, shape, and the two kinds of line
@@ -187,7 +187,7 @@ What a reader of today's site finds unchanged on a first screen: (1) the ground,
 | A reading, present and absent | Present: a headed section, mark and name. Absent: nothing |
 | What can be tapped, and what a tap does | The six forms in §7: cobalt, an 8 px box, a serif headline in a row, a destination |
 | What separates sections; the two lines | Space and a heading. Hairline: a neighbour begins. Heavy rule: the page's head ends |
-| A fact line that does not fit; chips that run on | The line wraps at its ` · `, which is dropped at the break; never cut, never an ellipsis. A chip row stays on one line and does not scroll: it shows the chips that fit whole, and the filter control at its end, 44 px, reaches the rest. At 320 px and at 200% text it wraps |
+| A fact line that does not fit; chips that run on | A ` · ` is drawn only between two parts on one line: each part carries its separator before it and the line clips the one that lands at a line's start, so a wrapped line has no dot at either end, a part breaks inside only when it is wider than the line, and nothing is cut or ellipsed. A chip row stays on one line and does not scroll: it shows the chips that fit whole, and the filter control at its end, 44 px, reaches the rest. At 320 px and at 200% text it wraps |
 | Loading, empty, error, not counted yet | `--hold` blocks in the content's shape, still. Empty and error are the spec's words in ink with the one way on as an outlined control. `—` in mono with `Not counted yet` beneath, not a link |
 | One whole screen in Urdu | Right to left throughout: Nastaliq 16 or more at 1.8, the bar's order and the arrow mirrored, position figures and the time gutter at the right, figures in mono isolated left to right |
 | Dark as its own design | Warm carbon, lighter opaque bars, softened ink, a light blue filled control with a dark label (§11) |
