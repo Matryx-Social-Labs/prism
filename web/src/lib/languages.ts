@@ -27,7 +27,7 @@ export const langName = (code: string): string => LANG_NAME[code] ?? code.toUppe
 // Devanagari maps to Hindi — it's also Marathi's script, but Hindi is the common
 // label — and leaves out the danda (U+0964–U+0965), which Bengali, Odia, Punjabi
 // and Assamese text also ends its sentences with.
-const SCRIPT_RANGES: [RegExp, string][] = [
+export const SCRIPT_RANGES: [RegExp, string][] = [
   [/[ऀ-ॣ०-ॿ]/g, "hi"], // Devanagari without the danda
   [/[ಀ-೿]/g, "kn"], // Kannada
   [/[஀-௿]/g, "ta"], // Tamil

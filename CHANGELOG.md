@@ -3,6 +3,38 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.0] - 2026-12-04
+
+### Fixed — share cards draw Indian scripts and Urdu correctly; the record's card says who reported it
+- **The card renderer shapes text.** Share images (the link preview WhatsApp shows, and the 4:5 and 9:16
+  shapes) are now drawn by Takumi (`takumi-js`, a Rust renderer with the `next/og` interface) instead of the
+  Satori that Next 15 bundles. The old one did no text shaping: Hindi, Kannada, Tamil and Bengali came out
+  with unformed conjuncts and misplaced vowel signs, and an Urdu card failed outright. Measured on the same
+  text before choosing: the bundled renderer (broken), Satori 0.64 with HarfBuzz (Indic shaped but lines ran
+  past their box; Urdu lost its dots), Takumi (all five right). Every existing card was drawn through both
+  renderers side by side and matches.
+- **Urdu is set in Noto Nastaliq Urdu, right to left**, with numbers and Latin names in reading order; the
+  reading voice is Noto Naskh Arabic. A card loads the faces for every script its words use, not only the first.
+- **Each script gets the size and line height it needs**: Indian-script headlines at 1.35, Urdu at 2.2 and
+  smaller, sizes stepped by how wide the script sets. A long headline or quote is cut at a word, never inside
+  a letter cluster, and never reaches the coverage bar; an unbroken token wraps.
+- **The record's card (D-18)** prints the story it belongs to, the headline as the page prints it, the page's
+  own byline ("Headline by Prism · from n reports", or the outlet's), the coverage bar with its counts, and
+  **"Reported by k outlets in l languages"**. The status pill, the subject and time line and the "of n
+  monitored" denominator left this card. Its count, legend, story line and byline are larger, to be read at
+  the width a chat app shows the card.
+- **The quote card names the language the article printed in, in its own script** (हिंदी, ಕನ್ನಡ, اردو; English
+  stays "English").
+- A path longer than 28 characters (a record's id) is left off every card shape; the lockup is the address.
+- If Takumi cannot draw a card, the old renderer draws it and the image is sent `no-store`, so a poor card is
+  never kept. Cards keep the cache lifetime they had.
+- `next.config.ts`: `@takumi-rs/core` is a server-external package (a native addon).
+
+### Known
+- Checked on a production build against the live read API, not yet on Vercel: a preview deploy of `dev`
+  fails for an unrelated reason (the middleware's Edge function, task T-055-b). The real-phone WhatsApp check
+  of the five scripts waits for the next release.
+
 ## [0.0.139.1] - 2026-12-04
 
 ### Added — the three design directions drawn: Today and a component sheet each (static pages; no reader-facing change)

@@ -1,15 +1,17 @@
 // Fonts for the social cards.
 //
-// next/font can't help here: ImageResponse needs raw font bytes, not a CSS class.
-// Without them Satori falls back to a built-in Latin face, so every Hindi, Tamil,
-// Telugu, Bengali, Gujarati, Kannada or Malayalam headline rendered as a row of
-// tofu boxes — on an India-first product whose most-shared surface is a WhatsApp
-// preview.
+// next/font can't help here: the card renderer (Takumi, lib/cards) needs raw
+// font bytes, not a CSS class. A script with no font loaded renders as tofu
+// boxes, so every Hindi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam
+// or Urdu headline needs its own face — on an India-first product whose
+// most-shared surface is a WhatsApp preview.
 //
 // Each request asks Google for a SUBSET (`text=`), so we fetch only the glyphs
 // this one headline actually uses — a few KB, not a megabyte — and the result is
 // cached per (family, weight, text) for the life of the server process, which
 // covers the repeat scrapes that follow a share.
+
+import { SCRIPT_RANGES, detectScript } from "@/lib/languages";
 
 // Design System v2 light tokens (design/tokens.json): share cards are light,
 // except the site card, which keeps the ink ground (outside/ShareCards.html v3).
@@ -33,31 +35,32 @@ const DESIGN = {
 export const OG_COLORS = DESIGN;
 
 // Script → the record voice's Noto Serif and the reading voice's Anek for it
-// (tokens/typography.css --font-record / --font-read). Ordered by reach in the
-// launch markets; the first hit wins, and a card that mixes two Indic scripts
-// is rare enough that one extra pair is the right trade against fetching nine.
-const SCRIPTS: [RegExp, string, string][] = [
-  [/[\u0900-\u097F]/, "Noto Serif Devanagari", "Anek Devanagari"], // Hindi, Marathi
-  [/[\u0B80-\u0BFF]/, "Noto Serif Tamil", "Anek Tamil"],
-  [/[\u0C00-\u0C7F]/, "Noto Serif Telugu", "Anek Telugu"],
-  [/[\u0980-\u09FF]/, "Noto Serif Bengali", "Anek Bangla"],
-  [/[\u0A80-\u0AFF]/, "Noto Serif Gujarati", "Anek Gujarati"],
-  [/[\u0C80-\u0CFF]/, "Noto Serif Kannada", "Anek Kannada"],
-  [/[\u0D00-\u0D7F]/, "Noto Serif Malayalam", "Anek Malayalam"],
-  [/[\u0A00-\u0A7F]/, "Noto Serif Gurmukhi", "Anek Gurmukhi"],
-  [/[\u0B00-\u0B7F]/, "Noto Serif Oriya", "Anek Odia"],
-];
+// (tokens/typography.css --font-record / --font-read); Urdu's are Noto Nastaliq
+// Urdu and Noto Naskh Arabic (DESIGN.md). Keyed by the language detectScript
+// names each script for, and found with its ranges (lib/languages), so a card
+// and the page agree on what script a line is in. A card loads the pair for
+// every script its words use: a Kannada quote can sit under a Hindi-titled record.
+/** Urdu's record and reading faces: next/og (the fallback renderer, lib/cards) cannot draw them. */
+export const URDU_FAMILIES: [string, string] = ["Noto Nastaliq Urdu", "Noto Naskh Arabic"];
 
-const scriptOf = (text: string) => SCRIPTS.find(([re]) => re.test(text));
+const FACES: Record<string, [string, string]> = {
+  hi: ["Noto Serif Devanagari", "Anek Devanagari"], // Hindi, Marathi
+  ta: ["Noto Serif Tamil", "Anek Tamil"],
+  te: ["Noto Serif Telugu", "Anek Telugu"],
+  bn: ["Noto Serif Bengali", "Anek Bangla"],
+  gu: ["Noto Serif Gujarati", "Anek Gujarati"],
+  kn: ["Noto Serif Kannada", "Anek Kannada"],
+  ml: ["Noto Serif Malayalam", "Anek Malayalam"],
+  pa: ["Noto Serif Gurmukhi", "Anek Gurmukhi"],
+  or: ["Noto Serif Oriya", "Anek Odia"],
+  ur: URDU_FAMILIES,
+};
 
-/** The record voice's family for this text's script, or null when it is plain Latin. */
-export function indicFamilyFor(text: string): string | null {
-  return scriptOf(text)?.[1] ?? null;
-}
-
-/** The reading voice's family for this text's script, or null when it is plain Latin. */
-export function indicBodyFamilyFor(text: string): string | null {
-  return scriptOf(text)?.[2] ?? null;
+/** Each script the text uses, the majority's first: its face draws the digits and punctuation every face has. */
+function scriptsIn(text: string): [string, string][] {
+  const lead = detectScript(text);
+  const used = SCRIPT_RANGES.filter(([re]) => text.search(re) >= 0).map(([, lang]) => lang);
+  return [...new Set([...(lead ? [lead] : []), ...used])].map((lang) => FACES[lang]);
 }
 
 const cache = new Map<string, ArrayBuffer | null>();
@@ -73,8 +76,8 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
     const url =
       `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:${axis}` +
       `&text=${encodeURIComponent(text)}`;
-    // Without a modern UA Google serves a TTF fallback; Satori reads either, but
-    // the woff2 is a fraction of the size.
+    // Without a modern UA Google serves a TTF fallback; the renderer reads
+    // either, but the woff2 is a fraction of the size.
     const css = await fetch(url, {
       headers: { "User-Agent": "Mozilla/5.0 Chrome/120 Safari/537.36" },
     }).then((r) => (r.ok ? r.text() : ""));
@@ -90,26 +93,25 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
   return data;
 }
 
-type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" };
+export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" };
 
 /**
  * Fonts for one card, the three voices of Design System v2: Newsreader for the
  * headline (and its italic for a verbatim quote), Anek Latin for the reading text,
- * Geist Mono for provenance (600 for the counts). An Indic script adds its Noto
- * Serif (record) and Anek (reading) only when the text needs them.
+ * Geist Mono for provenance (600 for the counts). Each other script the text
+ * uses adds its record and reading faces (SCRIPTS) only when the text needs them.
  *
  * Pass EVERY string the card draws. The subset contains exactly the glyphs you
  * ask for, so anything omitted silently disappears from the render — the first
  * cut subsetted on the headline alone and the tagline came out as "Every
  * perspective." with the space dropped.
  *
- * Returns whatever loaded; an empty array means the card renders in Satori's
- * default face rather than failing the share.
+ * Returns whatever loaded; an empty array means the card renders in the
+ * renderer's default face rather than failing the share.
  */
 export async function ogFonts(...text: string[]): Promise<OgFont[]> {
   const joined = text.join(" ");
   const all = [...new Set((joined + joined.toUpperCase() + joined.toLowerCase() + "0123456789·—–’“”[]").split(""))].join("");
-  const script = scriptOf(all);
   const wanted: [string, 400 | 600, boolean][] = [
     ["Newsreader", 600, false],
     ["Newsreader", 400, false], // the lockup's quiet "read" and ".news"
@@ -118,9 +120,8 @@ export async function ogFonts(...text: string[]): Promise<OgFont[]> {
     ["Anek Latin", 600, false],
     ["Geist Mono", 400, false],
     ["Geist Mono", 600, false],
-    ...(script
-      ? ([[script[1], 600, false], [script[1], 400, false], [script[2], 400, false], [script[2], 600, false]] as [string, 400 | 600, boolean][])
-      : []),
+    ...scriptsIn(all).flatMap(([record, read]) =>
+      [[record, 600, false], [record, 400, false], [read, 400, false], [read, 600, false]] as [string, 400 | 600, boolean][]),
   ];
   const loaded = await Promise.all(
     wanted.map(async ([family, weight, italic]) => {
@@ -131,15 +132,23 @@ export async function ogFonts(...text: string[]): Promise<OgFont[]> {
   return loaded.filter((f): f is OgFont => f !== null);
 }
 
-/** font-family stack for the record voice, Indic first so it wins for those glyphs. */
-export function displayStack(text: string): string {
-  return [indicFamilyFor(text), "Newsreader", "Georgia", "serif"].filter(Boolean).join(", ");
+/**
+ * The face of the script most of the text is in leads the stack, so it sets
+ * the letters both faces have: Noto Naskh Arabic carries a serif Latin of its
+ * own, and an English byline naming an Urdu outlet came out in it.
+ */
+function stack(text: string, faces: string[], latin: string, generic: string): string {
+  return [...(detectScript(text) ? [...faces, latin] : [latin, ...faces]), generic].join(", ");
 }
-/** font-family stack for the reading voice, Indic first. */
+/** font-family stack for the record voice: each script's face, the majority's first. */
+export function displayStack(text: string): string {
+  return stack(text, scriptsIn(text).map((s) => s[0]), "Newsreader", "serif");
+}
+/** font-family stack for the reading voice: each script's face, the majority's first. */
 export function bodyStack(text: string): string {
-  return [indicBodyFamilyFor(text), "Anek Latin", "sans-serif"].filter(Boolean).join(", ");
+  return stack(text, scriptsIn(text).map((s) => s[1]), "Anek Latin", "sans-serif");
 }
 
 export const OG_MONO = "Geist Mono, monospace";
-export const OG_DISPLAY = "Newsreader, Georgia, serif";
+export const OG_DISPLAY = "Newsreader, serif";
 export const OG_SANS = "Anek Latin, sans-serif";
