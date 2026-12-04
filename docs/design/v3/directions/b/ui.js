@@ -200,7 +200,7 @@
   // spec 01 States: five items' worth of loading state, no text, announced as loading.
   UI.loading = function (L) {
     var sk = '<li class="sheet item"><span class="skel skel--pos"></span><span class="skel skel--hl"></span><span class="skel skel--hl skel--short"></span><span class="skel"></span></li>';
-    return '<div class="state" aria-busy="true"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p><ol class="items" aria-hidden="true">' + sk.repeat(5) + '</ol></div>';
+    return '<div class="state"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p><ol class="items" aria-hidden="true">' + sk.repeat(5) + '</ol></div>';
   };
   UI.empty = function (L) { return '<p class="state-msg">' + esc(t('noEdition', {}, L)) + '</p>'; };
   UI.error = function (L) {
@@ -310,6 +310,7 @@
       var l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = FONT_HOST;
       l.onload = l.onerror = function () { done(faces); };
+      setTimeout(function () { done(faces); }, 5000); // a stalled request: P.ready then reports the face missing
       document.head.appendChild(l);
     });
   };

@@ -155,7 +155,7 @@
   UI.loading = function (n) {
     var one = '<span><i class="ph" style="width:2em;height:2em"></i><i class="ph" style="width:92%;height:2em"></i><i class="ph" style="width:70%;height:2em"></i>' +
       '<i class="ph" style="width:48%"></i><i class="ph" style="width:80%"></i></span>';
-    return '<div class="loading" role="status" aria-busy="true"><span class="vh">' + esc(t('loading')) + '</span>' + new Array(n + 1).join(one) + '</div>';
+    return '<div class="loading" role="status"><span class="vh">' + esc(t('loading')) + '</span>' + new Array(n + 1).join(one) + '</div>';
   };
   UI.empty = function (key, vars) { return '<p class="body msg">' + esc(t(key, vars)) + '</p>'; };
   UI.error = function (key) { return '<div class="msg" role="alert">' + UI.state(t(key)) + UI.button(t('tryAgain')) + '</div>'; };

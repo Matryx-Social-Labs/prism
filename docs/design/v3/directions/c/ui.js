@@ -95,7 +95,7 @@
   function chips(labels, focus) {
     return '<div class="chips"><div class="chips__set">' + labels.map(function (l, i) {
       return '<button type="button" class="chip' + (focus && i === 1 ? ' is-focus' : '') + '" aria-pressed="' + (i === 0) + '">' + esc(l) + '</button>';
-    }).join('') + '</div><button type="button" class="btn btn--icon" aria-label="' + esc(T('filter')) + '" onclick="this.parentNode.toggleAttribute(\'data-open\')">' +
+    }).join('') + '</div><button type="button" class="btn btn--icon" aria-label="' + esc(T('filter')) + '" aria-expanded="false" onclick="this.setAttribute(\'aria-expanded\', this.parentNode.toggleAttribute(\'data-open\'))">' +
       icon('filter') + '</button></div>';
   }
   // A chip selects itself in its own row; the list right after that row (if there is one) shows its subject's rows.
