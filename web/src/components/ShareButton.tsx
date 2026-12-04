@@ -64,7 +64,7 @@ export function ShareButton({ url, title, fill, compact, label }: { url: string;
     <button
       type="button"
       onClick={share}
-      className={`p-btn p-btn--secondary ${fill ? "w-full" : "p-btn--sm"}`}
+      className={`p-btn p-btn--secondary ${fill ? "w-full" : "p-btn--sm p-hit"}`}
       aria-label={label ?? "Share this story"}
     >
       <ShareIcon size={16} />

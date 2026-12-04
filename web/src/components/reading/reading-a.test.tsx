@@ -53,7 +53,7 @@ describe("The story arc — a provisional grouping", () => {
     render(<StoryArc s={story()} />);
     expect(screen.getAllByText("Provisional grouping").length).toBeGreaterThan(0);
     expect(screen.getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
-    expect(screen.getByText(/No chronology implied/)).toBeInTheDocument();
+    expect(screen.getAllByText(/may belong together/)).toHaveLength(1);
     expect(screen.queryByText(/You are here/i)).toBeNull();
     expect(screen.queryByText("How it unfolded")).toBeNull();
   });

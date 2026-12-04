@@ -62,7 +62,7 @@ function Panel({ outlets, counts }: { outlets: StoryOutlet[]; counts: Figures })
             {g.outlets.map(({ outlet, reports }) => (
               <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
                 <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-                <span dir="auto" className="min-w-0 flex-1" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
+                <span className="min-w-0 flex-1" style={{ font: "var(--t-ui)" }}><bdi>{outlet.name}</bdi></span>
                 <span className="p-count">{plural(reports, "report", "reports")}</span>
               </li>
             ))}

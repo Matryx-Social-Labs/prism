@@ -80,7 +80,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
           {mastheads.slice(0, 12).map(({ outlet, reports }) => (
             <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
               <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-              <span dir="auto" className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
+              <span className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}><bdi>{outlet.name}</bdi></span>
               <span className="p-count">{plural(reports, "report", "reports")}</span>
             </li>
           ))}
@@ -131,21 +131,20 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
         </section>
       )}
       {tree ? (
-        <section aria-labelledby="developments">
-          <SectionHead id="developments" title="All developments" sub="main line and branches" />
+        <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
+          <SectionHead id="developments-title" title="All developments" sub="main line and branches" />
           <div className="mt-2"><BranchTree tree={tree} developments={developments} defaultAll={openAll} readout={false} /></div>
         </section>
       ) : (
-        <section aria-labelledby="developments">
-          <SectionHead id="developments" title="All developments" sub={plural(s.counts.developments, "development", "developments")} />
+        <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
+          <SectionHead id="developments-title" title="All developments" />
           <div className="mt-2">{list("timeline")}</div>
         </section>
       )}
     </>
   ) : (
-    <section aria-labelledby="developments">
-      <h2 id="developments" className="sr-only">Related reporting</h2>
-      <p className="mb-2" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>Related reporting, grouped automatically and under review. No chronology implied.</p>
+    <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
+      <h2 id="developments-title" className="sr-only">Related reporting</h2>
       {list("related")}
     </section>
   );
