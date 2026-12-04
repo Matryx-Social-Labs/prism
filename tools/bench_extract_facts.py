@@ -8,7 +8,8 @@ Three arms run the production extraction call on the same articles:
   on     today's schema and prompt with them shown (PRISM_EXTRACT_FACTS=on)
 
 Same model, provider pin, max_tokens, REASONING_OFF and text slice as enrichment/consumer.py.
-Every attempt's tokens, cached tokens, cost, provider and served model are kept, as is the
+The model is prism_model_extract only: production sends sports, entertainment, health and science
+to prism_model_extract_light, which the bench does not measure. Every attempt's tokens, cached tokens, cost, provider and served model are kept, as is the
 validated output, so the report (and the label sheet) can be replayed after enrichment/facts.py
 changes without paying again.
 
@@ -20,7 +21,10 @@ changes without paying again.
 Files live in ~/prism-bench/extract-facts/ (outside the worktree: archiving a workspace deletes
 .cache/ and .context/): articles.jsonl from `sample`, calls.jsonl from `run`, appended and
 resumable. The sample is what the enabled feeds carried in one hour, ungated, with blocked
-outlets absent — not a random draw from the corpus.
+outlets absent — not a random draw from the corpus. articles.jsonl holds the article's own words
+and calls.jsonl the model's raw output, a sensitive identifier included: both stay there, outside
+the repository. The report shows such a value as "[refused]"; tools/gold_extract_facts writes it
+into none of sheet.csv, key.json, audit.csv or the gold file.
 """
 
 from __future__ import annotations
@@ -60,6 +64,8 @@ from enrichment.schemas import (
     ARTICLE_FORMS,
     EVENT_TYPES,
     FACT_FIELDS,
+    FIGURE_BOUNDS,
+    IDENTIFIER_KINDS,
     ArticleExtraction,
     SharedExtraction,
 )
@@ -103,7 +109,16 @@ ARMS: dict[str, tuple[type[ArticleExtraction], _LocalPrompt, set[str] | None]] =
 def _read(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    rows = []
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            raise SystemExit(f"{path}:{n}: not valid JSON — a run was cut off while writing; remove or repair "
+                             "that line (it may be a paid call)") from None
+    return rows
 
 
 def _append(path: Path, rows: list[dict]) -> None:
@@ -182,10 +197,13 @@ async def article_row(url: str, source: str, language: str, title: str | None, b
 
 def _url_lines(path: Path) -> list[tuple[str, str, str | None]]:
     out = []
-    for line in path.read_text().splitlines():
+    for n, line in enumerate(path.read_text().splitlines(), 1):
         parts = [p.strip() for p in line.split("\t")]
-        if parts[0] and not parts[0].startswith("#"):
-            out.append((parts[0], parts[1], parts[2] if len(parts) > 2 and parts[2] else None))
+        if not parts[0] or parts[0].startswith("#"):
+            continue
+        if len(parts) < 2 or not parts[1]:
+            raise SystemExit(f"{path}:{n}: expected url<TAB>language<TAB>group (group optional)")
+        out.append((parts[0], parts[1], parts[2] if len(parts) > 2 and parts[2] else None))
     return out
 
 
@@ -203,8 +221,14 @@ async def sample(per_language: int, languages: list[str] | None, urls: Path | No
     for url, lang, group in _url_lines(urls) if urls else []:
         if article_id(url) not in seen:
             jobs.append(article_row(url, urlsplit(url).hostname or "", lang, None, None, None, "urls", group))
-    rows = await asyncio.gather(*jobs)
-    _append(path, list(rows))
+    results = await asyncio.gather(*jobs, return_exceptions=True)
+    errors = [r for r in results if isinstance(r, BaseException)]
+    rows = [r for r in results if not isinstance(r, BaseException) and r["words"]]
+    if errors:
+        print(f"  {len(errors)} articles raised and are left out; first: {type(errors[0]).__name__}: {errors[0]}")
+    if empty := len(results) - len(errors) - len(rows):
+        print(f"  {empty} articles with no text (the fetch failed) are left out: never paid for")
+    _append(path, rows)
     print(f"  {len(rows)} new articles -> {path}; by language {dict(Counter(r['language'] for r in rows))}")
     print(f"  biases: {BIASES}")
     return 0
@@ -261,26 +285,42 @@ class Runner:
         self.spent += sum(charged(r, self.ceiling) for r in _read(self.path))
 
     async def call(self, arm: str, article: dict, warmup: bool = False) -> dict | None:
-        """One paid call, or None when the budget forbids starting it (and every one after)."""
+        """One paid call, or None when the budget forbids starting it (and every one after). A call
+        cut off (Ctrl-C, a cancelled task) is still written and counted, ok=False, before the
+        interruption goes on: its attempts may already be paid for."""
         if self.stopped or self.spent + self.in_flight * self.ceiling >= self.budget:
             self.stopped = True
             self.skipped[arm] += 1
             return None
         self.in_flight += 1
+        attempts: list[dict] = []
+        t0 = time.monotonic()
+
+        def record(output: dict | None, error: str | None) -> dict:
+            row = {
+                "article": article["id"], "language": article["language"], "stratum": article["stratum"],
+                "arm": arm, "model": self.model, "providers": self.providers, "warmup": warmup,
+                "ok": output is not None, "error": error, "secs": round(time.monotonic() - t0, 2),
+                "attempts": attempts, "output": output,
+            }
+            self.spent += charged(row, self.ceiling)
+            _append(self.path, [row])
+            return row
+
         try:
-            row = await self._extract(arm, article)
+            output, error = await self._extract(arm, article, attempts)
+        except BaseException as e:
+            record(None, f"interrupted: {type(e).__name__}")
+            raise
         finally:
             self.in_flight -= 1
-        row["warmup"] = warmup
-        self.spent += charged(row, self.ceiling)
-        _append(self.path, [row])
-        return row
+        return record(output, error)
 
-    async def _extract(self, arm: str, article: dict) -> dict:
+    async def _extract(self, arm: str, article: dict, attempts: list[dict]) -> tuple[dict | None, str | None]:
+        """(validated output, None) or (None, the error); every attempt lands in `attempts`."""
         output_model, prompt, prune = ARMS[arm]
-        attempts: list[dict] = []
         _ATTEMPTS.set(attempts)
-        t0, output, error = time.monotonic(), None, None
+        output, error = None, None
         try:
             extraction = await structured_chat(
                 model=self.model,
@@ -292,11 +332,7 @@ class Runner:
             output = extraction.model_dump(mode="json")
         except Exception as e:  # noqa: BLE001 — the failure IS the measurement
             error = f"{type(e).__name__}: {str(e)[:200]}"
-        return {
-            "article": article["id"], "language": article["language"], "stratum": article["stratum"], "arm": arm,
-            "model": self.model, "providers": self.providers, "warmup": False, "ok": output is not None,
-            "error": error, "secs": round(time.monotonic() - t0, 2), "attempts": attempts, "output": output,
-        }
+        return output, error
 
     async def warm(self, arms: list[str], article: dict) -> None:
         """Each arm on one article until an attempt reads from cache (at most WARMUP_TRIES), `on`
@@ -355,7 +391,7 @@ async def execute(runner: Runner, articles: list[dict], arms: list[str], concurr
                 await runner.call(arm, article)
 
     with captured_usage():
-        await runner.warm(arms, work[0][0])
+        await runner.warm([x for x in arms if any(x in todo for _, todo in work)], work[0][0])
         await asyncio.gather(*(one(a, todo) for a, todo in work))
 
 
@@ -364,6 +400,9 @@ async def run(args: argparse.Namespace) -> int:
     if settings.llm_provider == "openrouter" and not settings.openrouter_api_key:
         print("  OPENROUTER_API_KEY is empty: no model can be called from this workspace.")
         return 2
+    if settings.prism_model_extract_light != settings.prism_model_extract:
+        print(f"  production sends sports, entertainment, health and science to {settings.prism_model_extract_light}; "
+              f"this bench uses prism_model_extract ({settings.prism_model_extract}) only")
     articles = select(_read(args.dir / "articles.jsonl"), args.per_language, args.languages, args.stratum)
     providers = [p.strip() for p in settings.prism_extract_providers.split(",") if p.strip()] or None
     runner = Runner(args.dir / "calls.jsonl", settings.prism_model_extract, providers, args.budget, args.ceiling)
@@ -391,8 +430,17 @@ def pctl(values: list[float], q: float) -> float | None:
     return s[max(0, math.ceil(q * len(s)) - 1)]
 
 
+def _unpriced(row: dict) -> bool:
+    """An attempt reported no cost: the row is left out of every cost figure, never counted as 0."""
+    return any(a["cost"] is None for a in row["attempts"])
+
+
 def _cost(row: dict) -> float:
-    return sum(a["cost"] or 0.0 for a in row["attempts"])
+    return sum(a["cost"] for a in row["attempts"])
+
+
+def _unpriced_note(k: int) -> str:
+    return f"  unpriced left out: {k}" if k else ""
 
 
 def _scopes(rows: list[dict]) -> list[tuple[str, list[dict]]]:
@@ -430,10 +478,10 @@ def _tokens_table(calls: list[dict]) -> None:
                 "prompt": [r["attempts"][0]["prompt_tokens"] for r in paid],
                 "cached": [r["attempts"][0]["cached_tokens"] for r in paid],
                 "output": [sum(a["output_tokens"] for a in r["attempts"]) for r in paid],
-                "cost": [_cost(r) for r in paid],
+                "cost": [_cost(r) for r in paid if not _unpriced(r)],
             }
             cells = "  ".join(f"{k} {pctl(v, .5)} / {pctl(v, .95)} / {pctl(v, .99)}" for k, v in columns.items())
-            print(f"  {scope:4} {arm:4} n={len(paid)}  {cells}")
+            print(f"  {scope:4} {arm:4} n={len(paid)}  {cells}{_unpriced_note(sum(map(_unpriced, paid)))}")
 
 
 def modal_cached(rows: list[dict]) -> int:
@@ -477,10 +525,13 @@ def paired(calls: list[dict], arm: str, ref: str = "base") -> dict:
     """sum(arm cost) / sum(ref cost) over articles that succeeded in both, leaving out any served
     off the requested model or provider; bootstrap-by-article 95% interval."""
     by = {(r["article"], r["arm"]): r for r in calls}
-    pairs, left_out = [], 0
+    pairs, left_out, failed_either = [], 0, 0
     for article in sorted({r["article"] for r in calls if r["arm"] == arm}):
         x, y = by.get((article, arm)), by.get((article, ref))
-        if not (x and y and x["ok"] and y["ok"]):
+        if not (x and y):
+            continue
+        if not (x["ok"] and y["ok"]):
+            failed_either += 1
             continue
         if not (_pure(x) and _pure(y)):
             left_out += 1
@@ -494,7 +545,8 @@ def paired(calls: list[dict], arm: str, ref: str = "base") -> dict:
     rng = random.Random(SEED)
     boots = sorted(ratio([rng.choice(pairs) for _ in pairs]) for _ in range(RESAMPLES)) if pairs else []
     lo, hi = (boots[int(0.025 * RESAMPLES)], boots[int(0.975 * RESAMPLES) - 1]) if boots else (None, None)
-    return {"ratio": ratio(pairs) if pairs else None, "lo": lo, "hi": hi, "n": len(pairs), "left_out": left_out}
+    return {"ratio": ratio(pairs) if pairs else None, "lo": lo, "hi": hi, "n": len(pairs), "left_out": left_out,
+            "failed_either": failed_either}
 
 
 def _f(v: float | None) -> str:
@@ -505,14 +557,16 @@ def _cost_table(calls: list[dict]) -> None:
     print("\n  COST (mean USD per article, ok calls; paired ratio = sum over sum, bootstrap 95%)")
     for scope, rows in _scopes(calls):
         for arm, rs in _by_arm(rows).items():
-            ok = [_cost(r) for r in rs if r["ok"]]
-            mean = f"{sum(ok) / len(ok):.5f}" if ok else "-"
-            print(f"  {scope:4} {arm:4} mean {mean} (n={len(ok)})")
+            ok = [r for r in rs if r["ok"]]
+            priced = [_cost(r) for r in ok if not _unpriced(r)]
+            mean = f"{sum(priced) / len(priced):.5f}" if priced else "-"
+            print(f"  {scope:4} {arm:4} mean {mean} (n={len(priced)}){_unpriced_note(len(ok) - len(priced))}")
         for arm in ("on", "off"):
             p = paired(rows, arm)
-            if p["n"] or p["left_out"]:
+            if p["n"] or p["left_out"] or p["failed_either"]:
                 print(f"  {scope:4} {arm}/base {_f(p['ratio'])} [{_f(p['lo'])}, {_f(p['hi'])}] "
-                      f"(n={p['n']} articles; left out {p['left_out']}: another model or provider, or no cost)")
+                      f"(n={p['n']} articles; left out {p['left_out']}: another model or provider, or no cost; "
+                      f"failed in either arm {p['failed_either']})")
 
 
 # --- items ---------------------------------------------------------------------
@@ -534,7 +588,8 @@ def _identifier_items(shared: SharedExtraction, folded: tuple[str, ...]) -> list
             passed += 1
             reason = "over_cap" if passed > facts.MAX_IDENTIFIERS else None
         shown = "[refused]" if reason == "identifier_sensitive" else ident.value  # never written where a person reads
-        out.append({"kind": "identifier", "identifier_kind": ident.kind, "value": shown, "kept": reason is None,
+        kind = "other" if reason is None and ident.kind not in IDENTIFIER_KINDS else ident.kind  # as verify_facts stores it
+        out.append({"kind": "identifier", "identifier_kind": kind, "value": shown, "kept": reason is None,
                     "reason": reason})
     return out
 
@@ -546,6 +601,8 @@ def _figure_items(shared: SharedExtraction, hay: tuple[str, ...]) -> list[dict]:
         if reason is None:
             passed += 1
             reason = "over_cap" if passed > facts.MAX_FIGURES else None
+        if reason is None and fig.bound not in FIGURE_BOUNDS:
+            fig = fig.model_copy(update={"bound": None})  # as verify_facts stores it
         out.append({"kind": "figure", **fig.model_dump(mode="json"), "kept": reason is None, "reason": reason})
     return out
 
@@ -628,11 +685,16 @@ def report(out_dir: Path) -> int:
     every = _read(out_dir / "calls.jsonl")
     calls = [r for r in every if not r.get("warmup")]
     print(f"  {len(calls)} calls ({len(every) - len(calls)} warm-up calls left out) over {len(articles)} articles")
+    if orphans := sum(r["article"] not in articles for r in calls):
+        print(f"  {orphans} calls whose article is not in articles.jsonl: counted in calls, tokens, cache and "
+              "cost; left out of facts, content and URL groups")
     print(f"  sample biases: {BIASES}; `urls` articles run `on` only")
     for stratum in ("feeds", "urls"):
         rows = [r for r in calls if r["stratum"] == stratum]
         if rows:
             print(f"\n  ===== stratum: {stratum} =====")
+            tiers = Counter(a["tier"] for a in articles.values() if a["stratum"] == stratum)
+            print(f"  articles by tier {dict(sorted(tiers.items()))}")
             _calls_table(rows)
             _tokens_table(rows)
             _cache_table(rows)

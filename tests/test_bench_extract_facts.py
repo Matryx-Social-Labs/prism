@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from common.config import get_settings
+from common.llm import REASONING_OFF, reasoning_payload
 from enrichment.facts import verify_facts
 from enrichment.schemas import FACT_FIELDS, SharedExtraction
 from tools import bench_extract_facts as bench
@@ -96,6 +97,36 @@ async def test_each_arm_shows_the_model_its_own_schema_and_prefix(arm, tmp_path,
     assert ("ExtractedImpact" in schema["$defs"]) is (arm == "base"), "production at 2d8e2e1 still sent the orphan"
     assert kw["response_format"]["json_schema"]["name"] == "ArticleExtraction"
     assert kw["max_tokens"] == 6000 and kw["name"] == bench.TRACE
+    assert kw["model"] == MODEL
+    assert kw["extra_body"]["reasoning"] == reasoning_payload(MODEL, REASONING_OFF)
+    assert kw["extra_body"]["provider"]["order"] == PIN
+
+
+def _settings(**kw) -> SimpleNamespace:
+    return SimpleNamespace(**{"llm_provider": "openrouter", "openrouter_api_key": "k", "prism_model_extract": "m/full",
+                              "prism_model_extract_light": "m/full", "prism_extract_providers": "p/one, p/two", **kw})
+
+
+def _run_args(tmp_path) -> SimpleNamespace:
+    return SimpleNamespace(dir=tmp_path, per_language=None, languages=None, stratum=None, arms=["on"], budget=0.1,
+                           ceiling=0.01, concurrency=1)
+
+
+@pytest.mark.parametrize("light", ["m/full", "m/light"])
+def test_run_builds_the_runner_from_the_production_settings(light, monkeypatch, tmp_path, capsys):
+    built = []
+
+    async def execute(runner, articles, arms, concurrency):
+        built.append(runner)
+
+    monkeypatch.setattr(bench, "get_settings", lambda: _settings(prism_model_extract_light=light))
+    monkeypatch.setattr(bench, "execute", execute)
+
+    assert asyncio.run(bench.run(_run_args(tmp_path))) == 0
+
+    assert (built[0].model, built[0].providers) == ("m/full", ["p/one", "p/two"])
+    said = "this bench uses prism_model_extract (m/full) only" in capsys.readouterr().out
+    assert said is (light != "m/full")
 
 
 # --- usage -----------------------------------------------------------------------
@@ -161,6 +192,79 @@ async def test_calls_in_flight_count_against_the_budget(tmp_path, fake):
     await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=3)
 
     assert sum(not r["warmup"] for r in _rows(tmp_path)) == 2
+
+
+@pytest.mark.asyncio
+async def test_an_unpriced_attempt_counts_at_the_ceiling(tmp_path, fake):
+    fake(lambda n, kw: _resp(cached=500, cost=None))
+    runner = _runner(tmp_path, budget=0.025)
+
+    await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=1)
+
+    assert [r["warmup"] for r in _rows(tmp_path)] == [True, False, False]
+    assert runner.spent == pytest.approx(3 * bench.CEILING_USD)
+    assert runner.skipped == {"on": 3}
+
+
+@pytest.mark.asyncio
+async def test_a_failed_call_is_charged_what_its_attempts_cost_when_that_passes_the_ceiling(tmp_path, fake):
+    fake(lambda n, kw: _resp("not json", cost=0.008))
+    runner = _runner(tmp_path)
+
+    with bench.captured_usage():
+        row = await runner.call("on", _article(0))
+
+    assert not row["ok"] and [a["cost"] for a in row["attempts"]] == [0.008, 0.008]
+    assert runner.spent == pytest.approx(0.016)
+
+
+@pytest.mark.asyncio
+async def test_each_call_keeps_only_its_own_attempts(tmp_path, fake):
+    fake(lambda n, kw: _resp(cached=500))
+
+    await bench.execute(_runner(tmp_path), [_article(0), _article(1)], ["base", "on"], concurrency=2)
+
+    rows = _rows(tmp_path)
+    assert len(rows) == 6  # a warm-up per arm, then 2 articles x 2 arms
+    assert all(len(r["attempts"]) == 1 for r in rows)
+
+
+@pytest.mark.asyncio
+async def test_an_interrupted_call_is_written_and_counted_before_the_interruption_goes_on(tmp_path, fake):
+    def reply(n, kw):
+        if n == 0:
+            return _resp("not json", cost=0.002)
+        raise asyncio.CancelledError
+
+    fake(reply)
+    runner = _runner(tmp_path)
+
+    with bench.captured_usage(), pytest.raises(asyncio.CancelledError):
+        await runner.call("on", _article(0))
+
+    [row] = _rows(tmp_path)
+    assert (row["ok"], row["error"]) == (False, "interrupted: CancelledError")
+    assert [a["cost"] for a in row["attempts"]] == [0.002]
+    assert runner.spent == pytest.approx(bench.CEILING_USD) and runner.in_flight == 0
+
+
+@pytest.mark.asyncio
+async def test_warm_up_warms_only_the_arms_still_to_run(tmp_path, fake):
+    bench._append(tmp_path / "calls.jsonl", [
+        {"article": f"a{i}", "arm": "base", "ok": True, "warmup": False, "attempts": []} for i in range(2)])
+    fake(lambda n, kw: _resp(cached=500))
+
+    await bench.execute(_runner(tmp_path), [_article(0), _article(1)], ["base", "on"], concurrency=1)
+
+    assert {r["arm"] for r in _rows(tmp_path) if r["warmup"]} == {"on"}
+
+
+def test_a_cut_off_line_stops_the_read_naming_file_and_line(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    path.write_text('{"article": "a0"}\n\n{"article": "a1", "ar')
+
+    with pytest.raises(SystemExit, match=r"calls\.jsonl:3: not valid JSON .*\(it may be a paid call\)"):
+        bench._read(path)
 
 
 @pytest.mark.asyncio
@@ -250,10 +354,38 @@ async def test_article_row_is_the_slice_the_model_sees_with_the_title_fallback(m
     assert empty["id"] == bench.article_id("https://a.test/empty")
 
 
+@pytest.mark.asyncio
+async def test_sample_keeps_the_rest_when_a_fetch_raises_or_brings_no_text(monkeypatch, tmp_path, capsys):
+    async def row(url, source, language, title, body, published_at, stratum, group=None):
+        if url.endswith("/boom"):
+            raise RuntimeError("tls reset")
+        return {**_article(0, stratum="urls"), "id": bench.article_id(url), "words": 0 if url.endswith("/empty") else 9}
+
+    monkeypatch.setattr(bench, "FEEDS", [])
+    monkeypatch.setattr(bench, "article_row", row)
+    urls = tmp_path / "urls.tsv"
+    urls.write_text("https://a.test/boom\ten\nhttps://a.test/empty\ten\n# a comment\nhttps://a.test/ok\ten\tg1\n")
+
+    await bench.sample(5, None, urls, tmp_path)
+
+    assert [r["id"] for r in bench._read(tmp_path / "articles.jsonl")] == [bench.article_id("https://a.test/ok")]
+    out = capsys.readouterr().out
+    assert "1 articles raised and are left out; first: RuntimeError: tls reset" in out
+    assert "1 articles with no text (the fetch failed) are left out" in out
+
+
+def test_a_urls_line_without_a_language_names_the_line(tmp_path):
+    urls = tmp_path / "urls.tsv"
+    urls.write_text("https://a.test/1\ten\nhttps://a.test/2\n")
+
+    with pytest.raises(SystemExit, match=r"urls\.tsv:2: expected url<TAB>language"):
+        bench._url_lines(urls)
+
+
 # --- report ------------------------------------------------------------------------
 
 
-def _call(article: str, arm: str, cost: float, *, cached: int = 0, model: str = MODEL,
+def _call(article: str, arm: str, cost: float | None, *, cached: int = 0, model: str = MODEL,
           provider: str = "Google AI Studio", ok: bool = True, warmup: bool = False, language: str = "en") -> dict:
     attempt = {"prompt_tokens": 100, "cached_tokens": cached, "output_tokens": 50, "cost": cost,
                "provider": provider, "served_model": model, "finish_reason": "stop"}
@@ -284,12 +416,15 @@ def test_paired_ratio_leaves_out_articles_served_elsewhere():
         _call("c", "on", 0.050, model="z-ai/glm-5.3-flash"), _call("c", "base", 0.001),  # the fallback model
         _call("d", "on", 0.050), _call("d", "base", 0.001, provider="Google Vertex"),  # off the pin
         _call("e", "on", 0.050, ok=False), _call("e", "base", 0.001),  # failed in one arm
+        _call("f", "on", None), _call("f", "base", 0.001),  # no reported cost
+        _call("g", "on", 0.001),  # base not run yet: neither left out nor failed
     ]
 
     p = bench.paired(calls, "on")
 
-    assert (p["ratio"], p["n"], p["left_out"]) == (2.0, 2, 2)
-    assert 1.0 <= p["lo"] <= p["ratio"] <= p["hi"] <= 3.0
+    assert (p["ratio"], p["n"], p["left_out"], p["failed_either"]) == (2.0, 2, 3, 1)
+    assert p["lo"] < p["ratio"] < p["hi"]
+    assert (p["lo"], p["hi"]) == (1.0, 3.0)  # seeded: two articles, so the draws are 1, 2 and 3
 
 
 def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys):
@@ -306,6 +441,23 @@ def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys
     assert "4 calls (1 warm-up calls left out)" in out
     assert "all  on   modal 800  full 1 of 2  partial 1 of 2  zero 0 of 2" in out
     assert "all  on/base 2.000" in out
+    assert "articles by tier {'body': 2}" in out
+    get_settings.cache_clear()
+
+
+def test_report_counts_unpriced_rows_and_calls_without_an_article(tmp_path, capsys):
+    bench._append(tmp_path / "articles.jsonl", [_article(0), _article(1)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "on", 0.002), _call("a1", "on", None), _call("a9", "on", None),
+    ])
+
+    bench.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert "all  on   mean 0.00200 (n=1)  unpriced left out: 2" in out
+    assert "cost 0.002 / 0.002 / 0.002  unpriced left out: 2" in out  # counted as 0 the p50 would be 0.0
+    assert "1 calls whose article is not in articles.jsonl" in out
+    assert "all  identifier proposed 0 in 2 articles" in out
     get_settings.cache_clear()
 
 
@@ -337,8 +489,8 @@ def _items_and_verified(shared: dict) -> tuple[list[dict], SharedExtraction]:
 CASES = {
     "duplicate_sensitive_not_verbatim": {
         "identifiers": [{"kind": "flight", "value": "FZ1073"}, {"kind": "flight", "value": "fz1073"},
-                        {"value": "1234 5678 9012"}, {"value": "CVE-2026-1234"}, {"value": "73"},
-                        {"kind": "train", "value": "12951"}],
+                        {"value": "1234 5678 9012"}, {"kind": "bug", "value": "CVE-2026-1234"}, {"value": "73"},
+                        {"kind": "rail", "value": "12951"}],  # off-list kind: stored as "other"
         "place": {"name": "Kochi", "district": "Ernakulam", "state": "Kerala"},
     },
     "over_cap": {
@@ -347,10 +499,11 @@ CASES = {
                     for n in range(1, 11)],
     },
     "figures": {
-        "figures": [{"quantity": 174, "counts": "passengers", "span": "174 passengers were held"},
+        "figures": [{"quantity": 174, "counts": "passengers", "span": "174 passengers were held", "bound": "roughly"},
                     {"quantity": 17, "counts": "passengers", "span": "174 passengers were held"},  # mismatch
                     {"quantity": 9, "counts": "dead", "span": "nine people died"},  # not verbatim
-                    {"quantity": 25000000000, "unit": "INR", "counts": "amount", "span": "Rs 2,500 crore"}],
+                    {"quantity": 25000000000, "unit": "INR", "counts": "amount", "span": "Rs 2,500 crore",
+                     "bound": "about"}],
         "place": {"name": "Goa"},
     },
 }
@@ -363,8 +516,10 @@ def test_items_keeps_exactly_what_verify_facts_keeps(case, facts_on):
     def kept(kind):
         return [i for i in its if i["kind"] == kind and i["kept"]]
 
-    assert [i["value"] for i in kept("identifier")] == [x.value for x in verified.identifiers]
-    assert [(i["quantity"], i["span"]) for i in kept("figure")] == [(f.quantity, f.span) for f in verified.figures]
+    assert [(i["value"], i["identifier_kind"]) for i in kept("identifier")] == [
+        (x.value, x.kind) for x in verified.identifiers]
+    assert [(i["quantity"], i["span"], i["bound"]) for i in kept("figure")] == [
+        (f.quantity, f.span, f.bound) for f in verified.figures]
     place = kept("place")
     expected = verified.place.model_dump(mode="json") if verified.place else None
     assert ({k: place[0][k] for k in ("name", "level", "district", "state")} if place else None) == expected
@@ -380,6 +535,7 @@ def test_items_names_each_reason_and_refuses_a_sensitive_value(facts_on):
         ("CVE-2026-1234", "identifier_not_verbatim"), ("73", "identifier_not_a_code"), ("12951", None),
     ]
     assert "1234 5678 9012" not in json.dumps(its)
+    assert next(i for i in its if i["value"] == "CVE-2026-1234")["identifier_kind"] == "bug", "a drop keeps the model's kind"
     assert [i["reason"] for i in over if i["kind"] == "identifier"][-2:] == ["over_cap", "over_cap"]
     assert [i["reason"] for i in over if i["kind"] == "figure"][-2:] == ["over_cap", "over_cap"]
     assert [i["reason"] for i in figs if i["kind"] == "figure"] == [

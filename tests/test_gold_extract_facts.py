@@ -1,5 +1,6 @@
 """tools/gold_extract_facts: the label sheet is blind and the score is honest. No model, no network."""
 
+import codecs
 import csv
 import json
 
@@ -54,7 +55,7 @@ def run_dir(tmp_path):
 
 
 def _sheet_rows(path) -> list[dict]:
-    with path.open(newline="") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
 
@@ -69,7 +70,8 @@ def test_the_sheet_is_blind_and_holds_every_kept_item_and_capped_drops(run_dir):
     labels = run_dir / "labels"
     rows = _sheet_rows(labels / "sheet.csv")
     key = json.loads((labels / "key.json").read_text())
-    header = (labels / "sheet.csv").read_text().splitlines()[0].split(",")
+    header = (labels / "sheet.csv").read_text(encoding="utf-8-sig").splitlines()[0].split(",")
+    assert (labels / "sheet.csv").read_bytes().startswith(codecs.BOM_UTF8), "so a spreadsheet shows Indic titles"
     assert header == gx.COLUMNS
     assert not {"kept", "reason", "arm"} & set(header)
     assert all(r[c] == "" for r in rows for c in gx.ANSWER_FIELDS)
@@ -115,14 +117,34 @@ def test_an_existing_sheet_is_kept_unless_forced(run_dir):
     assert (run_dir / "labels" / "sheet.csv").read_text() == "typed answers"
 
     gx.sheet(run_dir, per_cell=15, force=True)
-    assert (run_dir / "labels" / "sheet.csv").read_text().startswith("n,article_id")
+    assert (run_dir / "labels" / "sheet.csv").read_text(encoding="utf-8-sig").startswith("n,article_id")
+
+
+def test_the_key_is_written_before_the_sheet(run_dir, monkeypatch):
+    def fail(path, rows):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(gx, "_write_csv", fail)
+
+    with pytest.raises(OSError):
+        gx.sheet(run_dir, per_cell=15, force=False)
+    assert (run_dir / "labels" / "key.json").exists() and not (run_dir / "labels" / "sheet.csv").exists()
+
+
+def test_the_sheet_counts_calls_whose_article_is_missing(run_dir, capsys):
+    bench._append(run_dir / "calls.jsonl", [_call("a9")])
+
+    gx.sheet(run_dir, per_cell=15, force=False)
+
+    assert "1 `on` calls whose article is not in articles.jsonl are left out" in capsys.readouterr().out
 
 
 # --- audit ---------------------------------------------------------------------
 
 
 def _write(path, rows: list[dict]) -> None:
-    with path.open("w", newline="") as f:
+    """As a spreadsheet exports it: UTF-8 with a BOM."""
+    with path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=gx.COLUMNS, restval="")
         w.writeheader()
         w.writerows(rows)
@@ -135,13 +157,26 @@ def test_the_audit_has_every_n_at_least_the_minimum_and_no_answers(tmp_path, ans
     rows += [{"n": answered + 1, "kind": "identifier"}]  # unanswered: never audited
     _write(tmp_path / "sheet.csv", rows)
 
-    gx.audit(tmp_path / "sheet.csv", tmp_path)
+    gx.audit(tmp_path / "sheet.csv", tmp_path, force=False)
 
     out = _sheet_rows(tmp_path / "labels" / "audit.csv")
     assert len(out) == expected
     assert {"5", "6", "7"} <= {r["n"] for r in out}
     assert str(answered + 1) not in {r["n"] for r in out}
     assert all(r[c] == "" for r in out for c in [*gx.ANSWER_FIELDS, "note"])
+
+
+def test_an_existing_audit_is_kept_unless_forced(tmp_path):
+    _write(tmp_path / "sheet.csv", [{"n": 1, "kind": "identifier", "is_identifier": "y"}])
+    gx.audit(tmp_path / "sheet.csv", tmp_path, force=False)
+    (tmp_path / "labels" / "audit.csv").write_text("the founder's answers")
+
+    with pytest.raises(SystemExit, match="--force"):
+        gx.audit(tmp_path / "sheet.csv", tmp_path, force=False)
+    assert (tmp_path / "labels" / "audit.csv").read_text() == "the founder's answers"
+
+    gx.audit(tmp_path / "sheet.csv", tmp_path, force=True)
+    assert len(_sheet_rows(tmp_path / "labels" / "audit.csv")) == 1
 
 
 # --- score ---------------------------------------------------------------------
@@ -211,12 +246,14 @@ def test_dropped_items_are_reweighted_by_each_languages_population(tmp_path, cap
     y = {"quantity_ok": "y", "unit_ok": "y", "counts_ok": "y"}
     n = {"quantity_ok": "n", "unit_ok": "y", "counts_ok": "y"}
     specs = [_fig("en", **drop, **y)] * 2 + [_fig("en", **drop, **n)] * 2 + [_fig("hi", **drop, **y)]
-    population = {"en|figure|figure_not_verbatim": 100, "hi|figure|figure_not_verbatim": 10, "en|figure|kept": 50}
+    population = {"en|figure|figure_not_verbatim": 100, "hi|figure|figure_not_verbatim": 10, "en|figure|kept": 50,
+                  "ta|figure|figure_not_verbatim": 40}  # no decided label in ta: estimated nothing, shown apart
     sheet = _labelled(tmp_path, specs, population)
 
     gx.score(sheet, None, tmp_path / "key.json", None)
 
-    assert "figure     figure_not_verbatim        3 of 5  est. 60 of 110" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "figure     figure_not_verbatim        3 of 5  est. 60 of 110  unlabelled population: 40\n" in out
 
 
 def test_a_bad_answer_raises_naming_row_and_column(tmp_path):
@@ -225,6 +262,29 @@ def test_a_bad_answer_raises_naming_row_and_column(tmp_path):
 
     with pytest.raises(ValueError, match="row n=2, column unit_ok: 'yes'"):
         gx.score(sheet, None, tmp_path / "key.json", None)
+
+
+@pytest.mark.parametrize("field", ["article_id", "kind"])
+def test_a_key_that_does_not_describe_the_row_is_refused(tmp_path, field):
+    sheet = _labelled(tmp_path, [_ident("y"), _ident("y", article="a1")])
+    key = json.loads((tmp_path / "key.json").read_text())
+    key["rows"]["2"][field] = "zz"
+    (tmp_path / "key.json").write_text(json.dumps(key))
+
+    with pytest.raises(SystemExit, match="sheet.csv row n=2: key.json does not describe this row"):
+        gx.score(sheet, None, tmp_path / "key.json", None)
+
+
+def test_a_failing_freeze_leaves_the_old_gold_file_whole(tmp_path):
+    sheet = _labelled(tmp_path, [_ident("y"), _fig(quantity_ok="y", unit_ok="y", counts_ok="y", quantity="lots")])
+    frozen = tmp_path / "gold.jsonl"
+    frozen.write_text("old\n")
+
+    with pytest.raises(ValueError):
+        gx.score(sheet, None, tmp_path / "key.json", frozen)
+
+    assert frozen.read_text() == "old\n"
+    assert not (tmp_path / "gold.jsonl.tmp").exists()
 
 
 def test_the_audit_overrides_and_freeze_round_trips_without_text(tmp_path, capsys):
