@@ -74,6 +74,22 @@ describe("the usage beacon", () => {
       }
       expect(arrivals()).toHaveLength(1);
     });
+
+    it("still sends exactly one arrival when storage reads but refuses every write", () => {
+      // Its own day, so the page-load fallback another test left behind cannot decide the count.
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2031-01-01T06:00:00Z") });
+      const refused = () => {
+        throw new DOMException("quota", "QuotaExceededError");
+      };
+      vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: refused, clear: () => {} });
+      const { rerender } = render(<UsageBeacon />);
+      for (const path of ["/feed", "/story/b"]) {
+        pathname.current = path;
+        rerender(<UsageBeacon />);
+      }
+      vi.useRealTimers();
+      expect(arrivals()).toHaveLength(1);
+    });
   });
 
   // Audit 2026-09-29 §2.5: does a visit go past one story? The 2nd and 5th, per tab.

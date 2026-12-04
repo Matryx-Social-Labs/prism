@@ -224,6 +224,11 @@ async def day_salt(r, day: str) -> str:
     return await r.get(key)
 
 
+# ponytail: pairing is by address, so a reader whose address changes inside one
+# tab (wifi to mobile data, a carrier that re-maps mid-session) has the views
+# after the change counted automated/unpaired until a new tab or a new day. The
+# hand count against one day's request logs (T-005, To verify) sizes it; if it
+# is large, pair on a /24 or a /64 instead of the whole address.
 # One browser's day (salt + address + browser), as a Redis hash. Atomic because
 # the arrival and the view of one page load arrive concurrently. ARGV: kind
 # (arrival | view), dim, the fresh-tab cap, the TTL. Fields: `arrivals`, `flood`,

@@ -65,6 +65,10 @@ export function UsageBeacon() {
       if (last === null) sessionStorage.setItem(ARRIVED, isShareMarker(s) ? "share" : "1");
       if (last !== today) sessionStorage.setItem(ARRIVED_DAY, today);
     } catch {
+      // Whatever a half-working storage answered is not to be trusted: old
+      // Safari reads in private mode and throws on every write, which would
+      // read as "not arrived yet" on every page.
+      last = loadArrivedDay;
       loadArrivedDay = today;
     }
     if (last === null) firstArrival(params, s);
