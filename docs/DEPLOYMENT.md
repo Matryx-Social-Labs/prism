@@ -262,9 +262,12 @@ gh secret set VERCEL_PROJECT_ID --repo Matryx-Social-Labs/prism   # projectId fr
   either (`npm run check:edge`, which reads the build's
   `middleware-manifest.json`).
 - **One preview deploy before merge** for a change to `web/src/middleware.ts`,
-  `vercel.json`, `web/next.config.ts`, a route's `runtime`, or the deploy
-  steps in `ci.yml` / `preview.yml`: CI builds with `next build` and never
-  runs the deploy step, so only a preview shows what Vercel will refuse.
+  `vercel.json`, `web/next.config.ts` or a route's `runtime`: CI builds with
+  `next build` and never runs the deploy step, so only a preview shows what
+  Vercel will refuse. (A dispatched run uses the workflow file on `dev` and
+  checks out only the code at `ref`: to try an edit to `preview.yml` itself
+  add `--ref <branch>`; the production deploy steps in `ci.yml` run on `main`
+  alone and no preview exercises them.)
   `gh workflow run preview.yml -f ref=<full SHA>`, then read the preview
   through the CLI, since an anonymous request is sent to sign-in:
   `vercel curl / --deployment <preview URL> -- -sI` (add

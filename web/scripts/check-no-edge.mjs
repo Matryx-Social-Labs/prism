@@ -10,7 +10,8 @@
 
 import { readFileSync } from "node:fs";
 
-const { middleware = {}, functions = {} } = JSON.parse(readFileSync(".next/server/middleware-manifest.json", "utf8"));
+// No defaults: a manifest without these keys throws, so a changed shape cannot pass unread.
+const { middleware, functions } = JSON.parse(readFileSync(".next/server/middleware-manifest.json", "utf8"));
 const edge = [...Object.keys(middleware).map((k) => `middleware ${k}`), ...Object.keys(functions).map((k) => `route ${k}`)];
 for (const what of edge) console.error(`check-no-edge: ${what} is built for the Edge runtime; a Vercel service refuses it`);
 if (edge.length) process.exit(1);

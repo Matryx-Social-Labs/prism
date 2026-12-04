@@ -224,7 +224,7 @@ change needs a `vector(...)` migration.
 - **CI** (`.github/workflows/ci.yml`). Job `backend · lint + import + migrate + tests`: ruff, design-token
   check, import check, single migration head, `alembic upgrade head` and downgrade, then
   `PRISM_REQUIRE_DB=1` pytest. Job `web · test + typecheck + build`: vitest, eslint, `tsc --noEmit`,
-  `next build`, `check:guides`, `check:charts`, `check:cache`. Both skip on `main`. On a push to `main` a `vouched` job
+  `next build`, `check:guides`, `check:charts`, `check:cache`, `check:edge`. Both skip on `main`. On a push to `main` a `vouched` job
   re-reads those two check results for the same SHA and does not re-run tests; `deploy-web` then deploys
   to Vercel. `preview.yml` is manual only.
 - **Migrations** run at API boot (section 2.2). Moving them to a release step is T-026.
@@ -256,7 +256,7 @@ change needs a `vector(...)` migration.
   `PRISM_REQUIRE_DB=1` turns a skipped database test into a failure; CI sets it. `make check` is the
   full local gate.
 - **Web:** `cd web && npm test` (vitest, jsdom, Testing Library); tests sit beside code as
-  `web/src/**/*.test.ts(x)`. `make web` adds lint, typecheck, build and two of CI's three custom checks (`check:guides`, `check:charts`); CI also runs `check:cache`.
+  `web/src/**/*.test.ts(x)`. `make web` adds lint, typecheck, build and three of CI's four custom checks (`check:guides`, `check:charts`, `check:edge`); CI also runs `check:cache`.
 
 ## 3. Retired but still in the code
 
