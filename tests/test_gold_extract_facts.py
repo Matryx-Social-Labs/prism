@@ -84,6 +84,7 @@ def test_the_sheet_is_blind_and_holds_every_kept_item_and_capped_drops(run_dir):
     assert sorted(v["reason"] for v in dropped) == ["figure_not_verbatim", "identifier_not_verbatim",
                                                    "identifier_not_verbatim"], "3 not-verbatim codes capped at 2"
     assert "form" not in {r["kind"] for r in rows}
+    assert {v["stratum"] for v in key["rows"].values()} == {"feeds"}
     assert next(r for r in rows if r["kind"] == "figure" and r["counts"] == "passengers")["quantity"] == "174"
 
 
@@ -150,32 +151,39 @@ def _write(path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
-@pytest.mark.parametrize(("answered", "expected"), [(100, 50), (800, 3 + 80), (20, 20)])
-def test_the_audit_has_every_n_at_least_the_minimum_and_no_answers(tmp_path, answered, expected):
-    rows = [{"n": i, "kind": "identifier", "is_identifier": "n" if i in (5, 6, 7) else "y", "note": "model says"}
-            for i in range(1, answered + 1)]
-    rows += [{"n": answered + 1, "kind": "identifier"}]  # unanswered: never audited
-    _write(tmp_path / "sheet.csv", rows)
+def test_the_audit_holds_every_n_and_a_random_draw_of_correct_kept_rows_per_kind(tmp_path):
+    y3 = {"quantity_ok": "y", "unit_ok": "y", "counts_ok": "y"}
+    specs = ([_ident("y", note="model says")] * 30 + [_ident("n")] * 3 + [_ident("u")]
+             + [_ident("y", kept=False, reason="identifier_not_verbatim")] * 6
+             + [_fig(**y3)] * 10 + [_fig(**y3, central="n")]  # an n outside the deciding columns: audited too
+             + [_ident("")])  # unanswered: never audited
+    sheet = _labelled(tmp_path, specs)
 
-    gx.audit(tmp_path / "sheet.csv", tmp_path, force=False)
+    gx.audit(sheet, tmp_path, force=False, per_kind=5)
 
     out = _sheet_rows(tmp_path / "labels" / "audit.csv")
-    assert len(out) == expected
-    assert {"5", "6", "7"} <= {r["n"] for r in out}
-    assert str(answered + 1) not in {r["n"] for r in out}
+    ns = [int(r["n"]) for r in out]
+    assert ns == sorted(ns), "the sheet's order"
+    assert {31, 32, 33, 51} <= set(ns)
+    assert len([n for n in ns if n <= 30]) == 5 and len([n for n in ns if 41 <= n <= 50]) == 5
+    assert len(ns) == 14, "never the labeller's u, a dropped row or an unanswered one"
     assert all(r[c] == "" for r in out for c in [*gx.ANSWER_FIELDS, "note"])
+    gx.audit(sheet, tmp_path, force=True, per_kind=5)
+    assert [int(r["n"]) for r in _sheet_rows(tmp_path / "labels" / "audit.csv")] == ns, "seeded"
+    gx.audit(sheet, tmp_path, force=True, per_kind=100)
+    assert {int(r["n"]) for r in _sheet_rows(tmp_path / "labels" / "audit.csv")} == {*range(1, 34), *range(41, 52)}
 
 
 def test_an_existing_audit_is_kept_unless_forced(tmp_path):
-    _write(tmp_path / "sheet.csv", [{"n": 1, "kind": "identifier", "is_identifier": "y"}])
-    gx.audit(tmp_path / "sheet.csv", tmp_path, force=False)
+    sheet = _labelled(tmp_path, [_ident("y")])
+    gx.audit(sheet, tmp_path, force=False)
     (tmp_path / "labels" / "audit.csv").write_text("the founder's answers")
 
     with pytest.raises(SystemExit, match="--force"):
-        gx.audit(tmp_path / "sheet.csv", tmp_path, force=False)
+        gx.audit(sheet, tmp_path, force=False)
     assert (tmp_path / "labels" / "audit.csv").read_text() == "the founder's answers"
 
-    gx.audit(tmp_path / "sheet.csv", tmp_path, force=True)
+    gx.audit(sheet, tmp_path, force=True)
     assert len(_sheet_rows(tmp_path / "labels" / "audit.csv")) == 1
 
 
@@ -189,7 +197,8 @@ def _labelled(tmp_path, specs: list[dict], population: dict | None = None, name:
         rows.append({"n": n, "url": f"https://x.test/{s['article_id']}", **{k: v for k, v in s.items()
                                                                             if k in gx.COLUMNS}})
         key[str(n)] = {"article_id": s["article_id"], "text_sha256": "sha", "language": s["language"],
-                       "kind": s["kind"], "kept": s["kept"], "reason": s["reason"]}
+                       "kind": s["kind"], "kept": s["kept"], "reason": s["reason"],
+                       **({"stratum": s["stratum"]} if "stratum" in s else {})}
     _write(tmp_path / name, rows)
     (tmp_path / "key.json").write_text(json.dumps({"seed": 7, "rows": key, "population": population or {}}))
     return tmp_path / name
@@ -200,32 +209,37 @@ def _ident(answer: str, article: str = "a0", language: str = "en", **kw) -> dict
             "value": "FZ1073", "is_identifier": answer, **kw}
 
 
-def _fig(language: str = "en", kept: bool = True, reason: str | None = None, **answers) -> dict:
-    return {"article_id": "a0", "language": language, "kind": "figure", "kept": kept, "reason": reason,
+def _fig(language: str = "en", kept: bool = True, reason: str | None = None, article: str = "a0",
+         **answers) -> dict:
+    return {"article_id": article, "language": language, "kind": "figure", "kept": kept, "reason": reason,
             "quantity": "174", "span": "174 passengers", **answers}
 
 
 def test_correctness_rules():
     assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "y", "counts_ok": "y"}) is True
     assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "n", "counts_ok": "y"}) is False
-    assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "y", "counts_ok": "u"}) is None
+    assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "y", "counts_ok": "u"}) is False
     assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "y", "counts_ok": None}) is None
+    assert gx.correct({"kind": "figure", "quantity_ok": "u", "unit_ok": "y", "counts_ok": None}) is None
+    assert gx.correct({"kind": "figure", "quantity_ok": "n", "unit_ok": "y", "counts_ok": None}) is False
     assert gx.correct({"kind": "identifier", "is_identifier": "y"}) is True
     assert gx.correct({"kind": "place", "is_where": "n"}) is False
-    assert gx.correct({"kind": "date", "date_ok": "u"}) is None
+    assert gx.correct({"kind": "date", "date_ok": "u"}) is False
 
 
-def test_score_prints_k_of_n_and_counts_the_unsure(tmp_path, capsys):
-    specs = [_ident("y")] * 7 + [_ident("n")] * 3 + [_ident("u")] + [
+def test_score_counts_u_as_wrong_and_a_blank_as_unlabelled(tmp_path, capsys):
+    specs = [_ident("y")] * 7 + [_ident("y", value="fz1073", article="a1"), _ident("n", value="QQ1")] + [
+        _ident("n")] * 2 + [_ident("u"), _ident("", kind_ok="y")] + [
         _fig(quantity_ok="y", unit_ok="n", counts_ok="y"), _fig(quantity_ok=" Y ", unit_ok="y", counts_ok="y"),
-        _fig(quantity_ok="y", unit_ok="y", counts_ok="u", bound_ok="y", central="n")]
+        _fig(quantity_ok="y", unit_ok="y", counts_ok="u", bound_ok="y", central="n"),
+        _fig(quantity_ok="y", unit_ok="y", note="counts left blank")]
     sheet = _labelled(tmp_path, specs)
 
     assert gx.score(sheet, None, tmp_path / "key.json", None) == 0
 
     out = capsys.readouterr().out
-    assert "identifier all  7 of 10  unsure: 1" in out
-    assert "figure     all  1 of 2  unsure: 1" in out
+    assert "identifier all  8 of 12 (12 items, 2 articles, 2 distinct values)  unlabelled: 1" in out
+    assert "figure     all  1 of 3 (3 items, 1 articles)  unlabelled: 1" in out
     assert "figure     bound_ok   1 of 1" in out and "figure     central    0 of 1" in out
 
 
@@ -264,9 +278,21 @@ def test_a_bad_answer_raises_naming_row_and_column(tmp_path):
         gx.score(sheet, None, tmp_path / "key.json", None)
 
 
+def test_precision_is_printed_per_stratum_and_a_key_without_one_says_feeds(tmp_path, capsys):
+    sheet = _labelled(tmp_path, [_ident("y", stratum="urls"), _ident("n", stratum="urls"), _ident("y"),
+                                 _ident("y", stratum="feeds")])
+
+    gx.score(sheet, None, tmp_path / "key.json", None)
+
+    out = capsys.readouterr().out
+    feeds, urls = out.index("===== stratum: feeds ====="), out.index("===== stratum: urls =====")
+    assert "identifier all  2 of 2" in out[feeds:urls] and "identifier all  1 of 2" in out[urls:]
+
+
 @pytest.mark.parametrize("field", ["article_id", "kind"])
-def test_a_key_that_does_not_describe_the_row_is_refused(tmp_path, field):
-    sheet = _labelled(tmp_path, [_ident("y"), _ident("y", article="a1")])
+@pytest.mark.parametrize("second", ["y", ""])
+def test_a_key_that_does_not_describe_the_row_is_refused(tmp_path, field, second):
+    sheet = _labelled(tmp_path, [_ident("y"), _ident(second, article="a1")])
     key = json.loads((tmp_path / "key.json").read_text())
     key["rows"]["2"][field] = "zz"
     (tmp_path / "key.json").write_text(json.dumps(key))
@@ -287,21 +313,31 @@ def test_a_failing_freeze_leaves_the_old_gold_file_whole(tmp_path):
     assert not (tmp_path / "gold.jsonl.tmp").exists()
 
 
-def test_the_audit_overrides_and_freeze_round_trips_without_text(tmp_path, capsys):
-    specs = [_ident("y"), _ident("y", note="looks right"), _fig(quantity_ok="y", unit_ok="y", counts_ok="y")]
+def test_the_audit_reads_both_directions_and_freeze_round_trips_without_text(tmp_path, capsys):
+    y3 = {"quantity_ok": "y", "unit_ok": "y", "counts_ok": "y"}
+    specs = [_ident("y"), _ident("y", note="looks right"), _ident("y"), _ident("y"), _ident("n"), _fig(**y3),
+             _ident("y", kept=False, reason="identifier_not_verbatim")]
     sheet = _labelled(tmp_path, specs)
     _write(tmp_path / "audit.csv", [{"n": 1, "kind": "identifier", "is_identifier": "n"},
-                                    {"n": 2, "kind": "identifier", "is_identifier": "y"}])
+                                    {"n": 2, "kind": "identifier", "is_identifier": "y"},
+                                    {"n": 3, "kind": "identifier", "is_identifier": "u"},
+                                    {"n": 5, "kind": "identifier", "is_identifier": "y"},
+                                    {"n": 6, "kind": "figure", "counts_ok": "n"},
+                                    {"n": 7, "kind": "identifier", "is_identifier": "n"}])
     frozen = tmp_path / "gold.jsonl"
 
     gx.score(sheet, tmp_path / "audit.csv", tmp_path / "key.json", frozen)
 
     out = capsys.readouterr().out
-    assert "agreement on 2 cells both answered: 1 of 2" in out
-    assert "identifier all  1 of 2" in out, "the audit's n overrides the model's y"
+    assert "AUDIT: 6 rows answered by the founder" in out and "kappa" not in out
+    assert "identifier random audited correct rows: founder confirmed 1 of 3" in out, "a dropped row is not drawn"
+    assert "identifier is_identifier flips {'n→y': 1, 'y→n': 2, 'y→u': 1}" in out
+    assert "figure     random audited correct rows: founder confirmed 0 of 1" in out
+    assert "figure     counts_ok     flips {'y→n': 1}" in out and "figure     unit_ok       flips {}" in out
+    assert "identifier all  3 of 5" in out, "the audit's answers override the labeller's, both ways"
     lines = [json.loads(x) for x in frozen.read_text().splitlines()]
-    assert [(x["n"], x["answers"]["is_identifier"], x["source"]) for x in lines[:2]] == [(1, "n", "audit"),
-                                                                                       (2, "y", "audit")]
+    assert [(x["n"], x["answers"]["is_identifier"], x["source"]) for x in lines[:5]] == [
+        (1, "n", "audit"), (2, "y", "audit"), (3, "u", "audit"), (4, "y", "model"), (5, "y", "audit")]
     assert lines[1]["note"] == "looks right" and lines[1]["value"] == "FZ1073" and lines[1]["kept"] is True
-    assert lines[2]["source"] == "model" and lines[2]["quantity"] == 174.0 and lines[2]["text_sha256"] == "sha"
+    assert lines[5]["source"] == "audit" and lines[5]["quantity"] == 174.0 and lines[5]["text_sha256"] == "sha"
     assert TEXT not in frozen.read_text() and "text" not in lines[0]

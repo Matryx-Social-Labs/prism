@@ -6,6 +6,7 @@ Three arms run the production extraction call on the same articles:
          snapshot in tools/bench_extract_facts_base/: CI clones shallow, so no `git show`)
   off    today's schema and prompt with the four fields pruned (PRISM_EXTRACT_FACTS=off)
   on     today's schema and prompt with them shown (PRISM_EXTRACT_FACTS=on)
+  base2  base again under another name: the noise floor every comparison with base is read against
 
 Same model, provider pin, max_tokens, REASONING_OFF and text slice as enrichment/consumer.py.
 The model is prism_model_extract only: production sends sports, entertainment, health and science
@@ -32,8 +33,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
+import functools
 import hashlib
+import itertools
 import json
+import subprocess
 import sys
 import time
 from collections import Counter, deque
@@ -50,7 +54,7 @@ import httpx
 
 from common import spend
 from common.config import get_settings
-from common.llm import REASONING_OFF, structured_chat
+from common.llm import REASONING_OFF, _prune_schema_props, structured_chat
 from common.observability import _load_fallback, _LocalPrompt
 from enrichment.consumer import MAX_EXTRACT_CHARS
 from enrichment.fulltext import retrieve_fulltext
@@ -69,7 +73,7 @@ RESAMPLES = 2000
 SEED = 7
 BIASES = "ungated (the relevance gate never saw these), one hour's news, blocked outlets absent"
 
-_BASE_SCHEMA = json.loads((BASE_DIR / "schema.json").read_text())
+_BASE_SCHEMA = json.loads((BASE_DIR / "schema.json").read_text(encoding="utf-8"))
 
 
 class _BaseExtraction(ArticleExtraction):
@@ -85,17 +89,39 @@ _BaseExtraction.__name__ = "ArticleExtraction"  # the response_format name produ
 _TODAY_PROMPT = _LocalPrompt("extract-shared", _load_fallback("extract-shared", "chat"), "chat")
 # (output model, prompt, prune_fields) — prune sets explicit, never read off PRISM_EXTRACT_FACTS.
 ARMS: dict[str, tuple[type[ArticleExtraction], _LocalPrompt, set[str] | None]] = {
-    "base": (_BaseExtraction, _LocalPrompt("extract-shared", json.loads((BASE_DIR / "extract-shared.json").read_text()), "chat"), None),
+    "base": (_BaseExtraction, _LocalPrompt("extract-shared", json.loads((BASE_DIR / "extract-shared.json").read_text(encoding="utf-8")), "chat"), None),
     "off": (ArticleExtraction, _TODAY_PROMPT, {"impacts", *FACT_FIELDS}),
     "on": (ArticleExtraction, _TODAY_PROMPT, {"impacts"}),
 }
+ARMS["base2"] = ARMS["base"]  # the same call under another name: base's own run-to-run noise floor
+
+
+@functools.cache
+def prefix_sha(arm: str) -> str:
+    """sha1 of the arm's system instructions and json.dumps(schema), as structured_chat sends them."""
+    output_model, prompt, prune = ARMS[arm]
+    messages = prompt.compile(title="", source="", published_at="", text="")
+    system = "\n\n".join(m["content"] for m in itertools.takewhile(lambda m: m["role"] == "system", messages))
+    schema = output_model.model_json_schema()
+    if prune:
+        _prune_schema_props(schema, prune)
+    return hashlib.sha1((system + json.dumps(schema)).encode()).hexdigest()
+
+
+def git_rev() -> str:
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=Path(__file__).parent, capture_output=True,
+                             text=True, check=True, timeout=10)
+        return out.stdout.strip() or "unknown"
+    except Exception:  # noqa: BLE001 — provenance is best effort, never a reason not to run
+        return "unknown"
 
 
 def _read(path: Path) -> list[dict]:
     if not path.exists():
         return []
     rows = []
-    for n, line in enumerate(path.read_text().splitlines(), 1):
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
         try:
@@ -108,7 +134,7 @@ def _read(path: Path) -> list[dict]:
 
 def _append(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as f:
+    with path.open("a", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -182,7 +208,7 @@ async def article_row(url: str, source: str, language: str, title: str | None, b
 
 def _url_lines(path: Path) -> list[tuple[str, str, str | None]]:
     out = []
-    for n, line in enumerate(path.read_text().splitlines(), 1):
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         parts = [p.strip() for p in line.split("\t")]
         if not parts[0] or parts[0].startswith("#"):
             continue
@@ -264,8 +290,10 @@ class Runner:
     in_flight: int = 0
     stopped: bool = False
     skipped: Counter = field(default_factory=Counter)
+    rev: str = ""
 
     def __post_init__(self) -> None:
+        self.rev = git_rev()
         # The budget is for the folder, not the invocation: every earlier run's calls count.
         self.spent += sum(charged(r, self.ceiling) for r in _read(self.path))
 
@@ -286,7 +314,8 @@ class Runner:
                 "article": article["id"], "language": article["language"], "stratum": article["stratum"],
                 "arm": arm, "model": self.model, "providers": self.providers, "warmup": warmup,
                 "ok": output is not None, "error": error, "secs": round(time.monotonic() - t0, 2),
-                "attempts": attempts, "output": output,
+                "attempts": attempts, "output": output, "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "rev": self.rev, "prefix_sha": prefix_sha(arm),
             }
             self.spent += charged(row, self.ceiling)
             _append(self.path, [row])
