@@ -127,12 +127,17 @@ jobs:
       - name: Install dependencies
         # npm workspaces: one lockfile at the repo root; web and its packages/*.
         working-directory: .
-        run: npm ci --workspace web --include-workspace-root --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Test (vitest)
         # From the root: the web's suite and every package's (packages/*).
         working-directory: .
         run: npm test
+
+      - name: Core package (lint + typecheck without DOM types)
+        # packages/core is shared with the app: no React, Next or browser global.
+        working-directory: .
+        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core
 
       - name: Lint (eslint — rules-of-hooks and exhaustive-deps were never enforced before 0.0.86)
         run: npm run lint

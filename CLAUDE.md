@@ -30,6 +30,10 @@ Testing Library; `npm run test:watch` while iterating). Tests live beside the co
 `web/src/**/*.test.ts(x)`, config in `web/vitest.config.ts`, jsdom shims in
 `web/vitest.setup.ts`. A package's tests sit beside its code in `packages/*/src`, run by vitest's
 node default (no jsdom, no DOM). CI runs them all in the `web` job, so a failing test blocks the PR.
+A rule the web and the app must print identically (counts, datelines, languages, sectors) lives in
+`packages/core/src` and `web/src/lib/<name>.ts` is its one-line re-export: edit the rule in core. Core
+may not import React, Next or `@/…`, nor use a browser or Node global (its lint and no-DOM typecheck
+run in `make web` and CI); it takes a structural type of the fields it reads, never the API's type.
 Backend tests: `uv run pytest -q`. The suite runs on `TEST_DATABASE_URL` when it is set (in
 the environment or `.env`) and hard-exits (code 2, not a skip) unless the database name ends
 in `_test`. The DB tests insert events and supersede partition runs, and this repo reaches prod

@@ -111,7 +111,7 @@ Languages rank and localize the feed; they never filter it.
    ```python
    "ta": Language(code="ta", name="Tamil", native="தமிழ்"),
    ```
-2. Add native short labels for the UI in `web/src/lib/languages.ts`
+2. Add native short labels for the UI in `packages/core/src/languages.ts`
    (`LANG_NATIVE` + `LANG_NAME`) — the feed language chip and per-card headline
    tag read these.
 3. Add feeds in that language ([add an RSS source](#how-to-add-an-rss-source)) so

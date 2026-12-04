@@ -57,7 +57,7 @@ echo "python: venv synced"
 # install is redone.
 if [ ! -f node_modules/.package-lock.json ]; then
   rm -rf web/node_modules
-  npm ci --workspace web --include-workspace-root --no-audit --no-fund
+  npm ci --no-audit --no-fund
 fi
 echo "web: node_modules present"
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headlineByline } from "@/lib/headline";
+import { headlineByline } from "./headline";
 
 const src = (source_name: string) => ({ article_id: "a", source_slug: "s", source_name, title: "t", url: null, published_at: null, language: "en", funding: null });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confidenceWords } from "@/lib/reading";
+import { confidenceWords } from "./reading";
 
 describe("A model's confidence is printed in words, never as its number", () => {
   it.each([

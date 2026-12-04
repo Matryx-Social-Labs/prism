@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sentences } from "@/lib/sentences";
+import { sentences } from "./sentences";
 
 describe("sentences", () => {
   it("does not end a sentence on an initial or an abbreviation", () => {
