@@ -3,6 +3,34 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.4] - 2026-12-04
+
+### Added — the three design directions drawn on a record, a running story and search (static pages; no reader-facing change)
+- `docs/design/v3/directions/a|b|c/`: `record.html`, `story.html` and `search.html`, built from each
+  direction's existing pieces (`UI.record`, `UI.story`, `UI.search` in its `ui.js`). The same real records
+  of 2026-12-04 in all three: a record with its 25 reports and 18 quotes, a 70-day story with its header
+  as spec 06 orders it, one search and one that found nothing. `record.html` takes `reading=1` (the record
+  that has a professional reading) and `lang=kn` (the record with Kannada reports); `story.html` takes
+  `stress=1` (the largest story, a figure not counted); `search.html` takes `state` and `stress=1`.
+- README §4, **"Fixed on these three screens"**: what would otherwise differ between the three. Every
+  report and quote is drawn; the photograph comes after `Summary`; a reading is its name, text and points;
+  a timeline is the three newest entries, then the three most recent days by date (the clock time alone
+  under a date), then `Older developments`; `Who reported it` opens from the story's figures and is never
+  drawn open; search's chips, counts and states; the order inside a row is the direction's.
+
+### Fixed — from three reviews before merge
+- No headline is underlined in B (the underline crossed Urdu's descenders); Urdu is drawn at weight 400
+  everywhere in B; a figure not counted keeps its label in C; C's panels are native dialogs that close on
+  Escape; an unknown reading no longer stops C's record; in A a headline's tap target stays inside its own
+  block (it covered the story's first screen). Days since a story's latest development round down.
+- B and C show `Filter` beside a chip row only where the chips do not all fit; where they fit, the control
+  had nothing to reach.
+
+### Not built
+- C's flip between readings: the one record with a reading has one reading, so there is nothing real to
+  flip between. B's sheet-to-page transition runs one way and only when the pages are served, not from a
+  file. Both are said in the task's notes for the comparison board.
+
 ## [0.0.140.3] - 2026-12-04
 
 ### Fixed — a brief no longer rates how the coverage sounds

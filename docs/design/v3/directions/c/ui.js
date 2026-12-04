@@ -40,26 +40,29 @@
     return '<a class="wordmark" href="today.html" lang="en" dir="ltr">' + esc(a.slice(0, i)) + '<b>' + esc(n) + '</b>' + esc(a.slice(i + n.length)) + '</a>';
   }
   var DEST = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
-  function navLinks(current, moved, focus, dests) {
+  function navLinks(current, moved, focus, dests, mark) {
     return (dests || DEST).map(function (d) {
       var c = d[0] === 'following' && moved ? P.navCount(moved) : null;
-      return '<a href="' + d[2] + '"' + (d[0] === current ? ' aria-current="page"' : '') + (c ? ' aria-label="' + esc(c.name) + '"' : '') +
+      return '<a href="' + d[2] + '"' + (d[0] === current ? ' aria-current="' + (mark || 'page') + '"' : '') + (c ? ' aria-label="' + esc(c.name) + '"' : '') +
         (focus === d[0] ? ' class="is-focus"' : '') + '>' + icon(d[0], 24) +
         '<span class="nav__w">' + esc(T(d[1])) + (c ? '&#8239;<span class="fig">' + esc(c.visible) + '</span>' : '') + '</span></a>';
     }).join('');
   }
-  function nav(current, moved) { return '<nav class="nav" aria-label="' + esc(T('navLabel')) + '">' + navLinks(current, moved) + '</nav>'; }
+  function nav(current, moved, mark) { return '<nav class="nav" aria-label="' + esc(T('navLabel')) + '">' + navLinks(current, moved, null, null, mark) + '</nav>'; }
   function backLink(key, href) { return '<a class="back" href="' + href + '">' + icon('back') + '<span>' + esc(T(key)) + '</span></a>'; }
   // kind: 'app' or 'record'. A record page adds the way back and Menu (pinned at compact, heading the content above).
-  function masthead(kind, current, moved) {
-    var way = kind === 'record' ? '<div class="wayback">' + backLink('backToday', 'today.html') +
+  // back: [string key, href] of the way back (default Back to Today). On a record page the destination the reader came
+  // through is marked aria-current="true" (spec 05).
+  function masthead(kind, current, moved, back) {
+    back = back || ['backToday', 'today.html'];
+    var way = kind === 'record' ? '<div class="wayback">' + backLink(back[0], back[1]) +
       button(T('menu'), { icon: 'menu', small: true, cls: 'menu-btn' }) + '</div>' : '';
-    return '<header class="masthead">' + wordmark() + nav(current, moved) + '</header>' + way;
+    return '<header class="masthead">' + wordmark() + nav(current, moved, kind === 'record' ? 'true' : 'page') + '</header>' + way;
   }
-  // o: kind, current, moved, main; bare (a specimen: no skip link, footer or ids); base (a fixed navigation form).
+  // o: kind, current, moved, main, back; bare (a specimen: no skip link, footer or ids); base (a fixed navigation form).
   function shell(o) {
     return '<div class="shell" data-kind="' + o.kind + '"' + (o.base ? ' data-base="' + o.base + '" data-nav="' + o.base + '"' : '') + '>' +
-      (o.bare ? '' : '<a class="skip" href="#main">' + esc(T('skip')) + '</a>') + masthead(o.kind, o.current, o.moved) +
+      (o.bare ? '' : '<a class="skip" href="#main">' + esc(T('skip')) + '</a>') + masthead(o.kind, o.current, o.moved, o.back) +
       '<main class="col"' + (o.bare ? '' : ' id="main"') + '>' + o.main + '</main>' + (o.bare ? '' : footer()) + '</div>';
   }
   function formFor(width) { return width < 600 ? 'bar' : width < 1024 ? 'rail' : 'top'; }
@@ -73,6 +76,8 @@
         [].some.call(bar.querySelectorAll('.nav__w'), function (w) { return w.scrollWidth > w.clientWidth + 1; }));
       if (over) s.dataset.nav = 'list';
       if (s.dataset.nav === 'bar' && bar) s.style.setProperty('--bar-h', bar.offsetHeight + 'px');
+      var way = s.querySelector('.wayback');
+      if (way && s.dataset.nav === 'bar') s.style.setProperty('--top-h', way.offsetHeight + 'px');
     });
   }
   function footer() {
@@ -98,13 +103,15 @@
     }).join('') + '</div><button type="button" class="btn btn--icon" aria-label="' + esc(T('filter')) + '" aria-expanded="false" onclick="this.setAttribute(\'aria-expanded\', this.parentNode.toggleAttribute(\'data-open\'))">' +
       icon('filter') + '</button></div>';
   }
-  // A chip selects itself in its own row; the list right after that row (if there is one) shows its subject's rows.
+  // A chip selects itself in its own row; the list right after that row (past a rule, if there is one) shows the
+  // children whose data-subject is the chip's: Today's rows by subject, search's groups by kind.
   function onChip(e) {
     var chip = e.target.closest('.chip'), set = chip && chip.parentNode;
     if (!chip) return;
     set.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
     var list = set.parentNode.nextElementSibling, all = chip === set.firstElementChild;
-    if (list && list.matches('.rows')) list.querySelectorAll(':scope > li').forEach(function (li) { li.hidden = !all && li.dataset.subject !== chip.textContent; });
+    if (list && list.matches('.rule')) list = list.nextElementSibling;
+    if (list && list.matches('.rows, .results')) list.querySelectorAll(':scope > [data-subject]').forEach(function (li) { li.hidden = !all && li.dataset.subject !== chip.textContent; });
   }
   // `All`, then the subjects the rows have, the one with most rows first.
   function subjects(rows) {
@@ -135,14 +142,17 @@
   function readMark() { return '<span class="read">' + icon('check') + esc(T('read')) + '</span>'; }
   function testLabel(on) { return on ? '<p class="state">' + esc(T('testContent')) + '</p>' : ''; }
   function stateLine(words) { return '<p class="state">' + esc(words) + '</p>'; }
-  function whose(h, tag, cls) {
-    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '><a href="record.html">' + esc(h.text) + '</a></' + tag + '>' + factsOf(h.line);
+  // plain: the page's own headline, which links nowhere.
+  function whose(h, tag, cls, plain) {
+    var text = plain ? esc(h.text) : '<a href="record.html">' + esc(h.text) + '</a>';
+    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '>' + text + '</' + tag + '>' + factsOf(h.line);
   }
 
   // ---- A quote: direct in serif inside quotation marks; reported in the text voice, labelled, without them ----
   function quote(q, label) {
     var name = q.lang !== P.params.lang ? P.langName(q.lang) : null;
-    var line = P.quoteLine(q).map(function (p) { return p === name ? '<bdi' + at(q.lang, p) + '>' + esc(p) + '</bdi>' : '<bdi>' + fig(p) + '</bdi>'; });
+    var when = q.publishedAt ? P.time(q.publishedAt) : null; // only the time is a figure: an outlet's name keeps its digits in Anek (TV9)
+    var line = P.quoteLine(q).map(function (p) { return p === name ? '<bdi' + at(q.lang, p) + '>' + esc(p) + '</bdi>' : '<bdi>' + (p === when ? fig(p) : glue(p)) + '</bdi>'; });
     var words = q.speech === 'reported'
       ? stateLine(T('reportedSpeech')) + '<p class="body"' + at(q.lang, q.text) + '>' + esc(q.text) + '</p>'
       : '<blockquote' + at(q.lang, q.text) + '><q>' + esc(q.text) + '</q></blockquote>';
@@ -192,8 +202,9 @@
       '<ol class="rows">' + D.chart.map(function (r) { return row(r); }).join('') + '</ol></section>';
   }
   var LOADING_ITEMS = 5; // spec 01: five items' worth of loading state
-  function loading() {
-    var item = '<li><div class="hold hold--pos"></div><div class="hold hold--h"></div><div class="hold hold--h hold--short"></div><div class="hold hold--f"></div></li>';
+  // noPos: rows that have no position (search).
+  function loading(noPos) {
+    var item = '<li>' + (noPos ? '' : '<div class="hold hold--pos"></div>') + '<div class="hold hold--h"></div><div class="hold hold--h hold--short"></div><div class="hold hold--f"></div></li>';
     return '<p class="vh" role="status">' + esc(T('loading')) + '</p><ol class="items" aria-hidden="true">' + new Array(LOADING_ITEMS + 1).join(item) + '</ol>';
   }
   // action: the one way on, when the state has one.
@@ -214,7 +225,143 @@
     el.innerHTML = shell({ kind: 'app', current: 'today', moved: D.followingMoved, main: stateBody(D, P.params.state) });
     el.addEventListener('click', onChip);
     fit(el);
-    root.addEventListener('resize', function () { fit(el); });
+    root.addEventListener('resize', function () { fit(el); fitChips(); });
+  }
+
+  // ---- The three pages of phase 2b: one frame, the same listeners as Today, and Menu that opens ----
+  function page(el, o) {
+    uiLangs[P.params.lang] = true;
+    el.innerHTML = shell(o);
+    el.addEventListener('click', onChip);
+    el.addEventListener('click', onPanel);
+    el.addEventListener('click', onClear);
+    fit(el);
+    root.addEventListener('resize', function () { fit(el); fitChips(); });
+  }
+  // Menu (a record page at compact) opens the panel with the wordmark and the five; a story's outlets and languages
+  // figures open Who reported it, languages at its first language group.
+  function onPanel(e) {
+    var s = e.target.closest('.shell'), b = e.target.closest('.menu-btn, [data-panel]');
+    if (!s || !b) return;
+    if (b.matches('.menu-btn')) return openPanel(s, b, T('menu'), wordmark() + '<nav class="menu-rows" aria-label="' + esc(T('navLabel')) + '">' + s.querySelector('.nav').innerHTML + '</nav>');
+    openPanel(s, b, T('whoReported'), storyWho(P.data().story));
+    var first = b.dataset.panel === 'languages' && s.querySelector('dialog .lang-h');
+    if (first) first.focus();
+  }
+  // A panel is a native dialog: showModal blocks the page and keeps focus in it, Escape closes it; so do Close and a tap
+  // on the scrim (the dialog's backdrop). Closed, it is removed and focus returns to what opened it.
+  function openPanel(s, opener, title, body) {
+    s.insertAdjacentHTML('beforeend', panel(title, body, 'dialog'));
+    var d = s.lastElementChild;
+    d.addEventListener('close', function () { d.remove(); opener.focus(); });
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('.panel__title .btn')) d.close(); });
+    d.showModal();
+  }
+  // The search field's clear control empties the field and gives it focus.
+  function onClear(e) {
+    var b = e.target.closest('.field .btn'), input = b && b.parentNode.querySelector('input');
+    if (!input) return;
+    input.value = '';
+    input.focus();
+  }
+  function section(heading, body, attrs) { return '<section class="sect"' + (attrs || '') + '><h2 class="label-l">' + heading + '</h2>' + body + '</section>'; }
+  function actions(first, second) { return '<div class="acts">' + first + second + '</div>'; }
+
+  // ---- A record (README §4, in its order) ----
+  // reading=1 wins over lang=kn (README §4, fixed on these screens).
+  function recordOf(D) { return P.params.reading ? D.recordReading : P.params.lang === 'kn' ? D.recordKn : D.record; }
+  function recordHead(r) {
+    return '<div class="head">' + whose(P.headline(r), 'h1', 'h-page', true) + countFacts(r) + testLabel(r.test) + '</div><hr class="rule">';
+  }
+  function summary(r) {
+    return r.summary ? section(esc(T('summary')), '<p class="body"' + at('en', r.summary) + '>' + esc(r.summary) + '</p>' +
+      facts([fig(T('summaryNote', { k: r.reports.length }))])) : '';
+  }
+  // One report: outlet and time, its headline as printed (the whole row goes to the report), its [n].
+  function reportRow(x) {
+    return '<li>' + facts([esc(x.outlet), fig(P.time(x.publishedAt))]) + '<h3 class="h-row"' + at(x.lang, x.title) + '><a href="' + url(x.url) + '">' +
+      esc(x.title) + '</a> <span class="fig n">[' + esc(x.n) + ']</span></h3></li>';
+  }
+  function quotesOf(r) {
+    if (!r.quotes || !r.quotes.length) return '';
+    return section(esc(T('exactWords')), '<p class="facts">' + esc(T('exactRule')) + '</p><ol class="rows quotes">' +
+      r.quotes.map(function (q) { return '<li>' + quote(q) + '</li>'; }).join('') + '</ol>');
+  }
+  // A single reading has no switch, so the flip (system.md §10) has nothing to run on here.
+  function record(el) {
+    var D = P.data(), r = recordOf(D), rd = r.readings && r.readings[0];
+    var main = recordHead(r) + summary(r) + (r.photo ? photo(r.photo) : '') +
+      section(esc(T('whoReported')), whoReported(D, false, r) + '<ol class="rows">' + r.reports.map(reportRow).join('') + '</ol>') +
+      quotesOf(r) + (rd ? readingBlock(rd, { points: true, tag: 'h2', cls: 'sect' }) : '') +
+      (r.story ? '<section class="sect">' + partOf(r.story) + '</section>' : '') +
+      '<div class="sect">' + actions(button(T('ask'), { primary: true }), button(T('share'), { icon: 'share' })) + '</div>';
+    page(el, { kind: 'record', current: 'today', moved: D.followingMoved, main: main });
+  }
+
+  // ---- A running story (spec 06's header, then the timeline) ----
+  function storyHead(s) {
+    var prov = s.status === 'provisional';
+    return '<div class="head"><p class="facts">' + esc(P.subject(s.sector)) + '</p>' + (prov ? stateLine(T('provisional')) : '') +
+      '<h1 class="h-page"' + at('en', s.label) + '>' + esc(s.label) + '</h1>' + (prov ? '<p class="body">' + esc(T('provisionalSentence')) + '</p>' : '') +
+      (s.outlets === 1 ? stateLine(T('oneSource')) : '') + testLabel(s.test) + '</div><hr class="rule">';
+  }
+  // key: latest, lastDevelopment or began; when: the time or date beside it. Began carries only whose headline it is.
+  function development(e, key, when) {
+    var more = key === 'began' ? '' : factsOf(T('outletsLanguages', { k: e.outlets, l: e.languages.length }), fig) + (e.outlets === 1 ? stateLine(T('oneSource')) : '');
+    return section(esc(T(key)), facts([fig(when)]) + whose(P.headline(e), 'h3', 'h-item') + more);
+  }
+  function entry(e, underDay) { // under its date, the clock time alone
+    return '<li>' + facts([fig(P.time(e.at, underDay ? e.at : null))]) + whose(P.headline(e), 'h3', 'h-row') + (e.outlets === 1 ? stateLine(T('oneSource')) : '') + '</li>';
+  }
+  function entries(list, underDay) { return '<ol class="rows">' + list.map(function (e) { return entry(e, underDay); }).join('') + '</ol>'; }
+  // README §4: the three newest; then what remains of the three most recent days, each under its date; then the button.
+  var NEWEST = 3, RECENT_DAYS = 3;
+  function timeline(s) {
+    var tl = s.timeline.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }), days = [];
+    tl.forEach(function (e) { var d = P.day(e.at); if (days.indexOf(d) < 0) days.push(d); });
+    var drawn = Math.min(NEWEST, tl.length);
+    var byDay = days.slice(0, RECENT_DAYS).map(function (d) {
+      var list = tl.slice(NEWEST).filter(function (e) { return P.day(e.at) === d; });
+      drawn += list.length;
+      return list.length ? '<h3 class="state day">' + esc(d) + '</h3>' + entries(list, true) : '';
+    }).join('');
+    var older = s.developments > drawn ? '<p class="act">' + button(T('olderDevelopments')) + '</p>' : '';
+    return section(esc(T('howUnfolded')), entries(tl.slice(0, NEWEST)) + byDay + older, ' id="timeline"');
+  }
+  function story(el) {
+    var D = P.data(), s = D.story, d = daysSince(D, s.latest.at), quiet = isQuiet(d);
+    var main = storyHead(s) + '<section class="sect">' + figures(D, ['record.html', '#timeline'], 'h2', true) + (quiet ? stateLine(T('quiet', { d: d })) : '') + '</section>' +
+      development(s.latest, quiet ? 'lastDevelopment' : 'latest', quiet ? P.day(s.latest.at) : P.time(s.latest.at)) +
+      (s.first.id !== s.latest.id ? development(s.first, 'began', P.day(s.first.at)) : '') +
+      '<div class="sect">' + actions(follow({ primary: true }), button(T('share'), { icon: 'share' })) + '</div>' + timeline(s);
+    page(el, { kind: 'record', current: 'stories', moved: D.followingMoved, back: ['backStories', '#'], main: main });
+  }
+
+  // ---- Search results ----
+  // A story found: its name, its developments and the time of its latest, or quiet by spec 06's rule.
+  function storyRow(D, s) {
+    var d = daysSince(D, s.latest_published_at), quiet = isQuiet(d);
+    return '<li><h3 class="h-row"' + at('en', s.label) + '><a href="story.html">' + esc(s.label) + '</a></h3>' +
+      facts([fig(T('developments', { d: s.developments }))].concat(quiet ? [] : [fig(P.time(s.latest_published_at))])) + (quiet ? stateLine(T('quiet', { d: d })) : '') + '</li>';
+  }
+  // A group's heading, with its count as a figure at the line's far end, outside the heading's words; data-subject is
+  // its chip's word.
+  function group(key, chip, items) {
+    return '<section class="sect" data-subject="' + esc(chip) + '"><div class="group-h"><h2 class="label-l">' + esc(T(key)) + '</h2><span class="fig">' +
+      P.count(items.length) + '</span></div><ol class="rows">' + items.join('') + '</ol></section>';
+  }
+  function searchBody(D, st) {
+    var S = D.search, q = st === 'empty' ? D.searchEmpty.query : S.query, kinds = [T('all'), T('navStories'), T('reports')];
+    var head = function (more) { return '<div class="head">' + field({ value: q, error: st === 'error' }) + '</div>' + (more || '') + '<hr class="rule">'; };
+    if (st === 'empty') return head() + message(T('searchEmpty', { q: q }));
+    if (st === 'error') return head() + '<p class="act">' + button(T('tryAgain')) + '</p>';
+    if (st === 'loading') return head() + loading(true);
+    return head(chips(kinds)) + '<div class="results">' + group('storiesRunning', kinds[1], S.stories.map(function (s) { return storyRow(D, s); })) +
+      group('reports', kinds[2], S.records.map(function (r) { return row(r); })) + '</div>';
+  }
+  function search(el) {
+    var D = P.data();
+    page(el, { kind: 'app', current: 'search', moved: D.followingMoved, main: searchBody(D, P.params.state) });
   }
 
   // ---- Faces for P.ready, and what follows it ----
@@ -235,8 +382,16 @@
     Object.keys(uiLangs).forEach(function (l) { var s = SCRIPT[l]; add(SERIF[s], headWeight(s), sample(s, l)); add(TEXT[s], 400, sample(s, l)); });
     return out;
   }
+  // Filter opens the chips past the first line: where they all fit there is nothing to open (the sheet keeps its specimen)
+  function fitChips() {
+    document.querySelectorAll('.shell .chips').forEach(function (c) {
+      var set = c.firstElementChild;
+      c.lastElementChild.hidden = !c.hasAttribute('data-open') && set.scrollHeight <= set.clientHeight + 1;
+    });
+  }
   function after(missing) {
     fit(document);
+    fitChips();
     if (!missing.length) return;
     var fams = missing.map(function (f) { return f.family; }).filter(function (f, i, a) { return a.indexOf(f) === i; }).join(', ');
     document.querySelectorAll('.warn').forEach(function (w) { w.textContent = T('fontWarning', { families: fams }); w.hidden = false; });
@@ -314,9 +469,28 @@
     var h = D.stress.urduRecord.outletHeadlines.filter(function (x) { return x.lang === 'ur'; })[0];
     return Object.assign({}, D.stress.urduRecord, { lead: h.outlet, outletHeadlines: [h], test: true });
   }
-  function whoReported(D, rowsToo) {
-    var r = D.record, split = r.split ? Object.keys(r.split).map(function (k) { return '<p class="facts">' + esc(T('kind_' + k)) + ' <span class="fig">' + P.count(r.split[k]) + '</span></p>'; }).join('') : notCounted();
-    return '<p class="body">' + fig(T('outletsOfN', { k: r.outlets, N: D.monitoredOutlets })) + '</p>' + split + (rowsToo ? groups(r) : '');
+  // r: the record (default D.record). One outlet has no split, only One source so far.
+  function whoReported(D, rowsToo, r) {
+    r = r || D.record;
+    return '<p class="body">' + fig(T('outletsOfN', { k: r.outlets, N: D.monitoredOutlets })) + '</p>' + splitOf(r) + (rowsToo ? groups(r) : '');
+  }
+  function splitOf(r) {
+    return r.outlets === 1 ? stateLine(T('oneSource')) : r.split ? Object.keys(r.split).map(function (k) { return '<p class="facts">' + esc(T('kind_' + k)) + ' <span class="fig">' + P.count(r.split[k]) + '</span></p>'; }).join('') : notCounted();
+  }
+  // A story's Who reported it (spec 06): its outlets and languages, the split, then every outlet grouped by language
+  // (groups by outlets, outlets by reports, most first, ties by name). What is not counted reads as not counted.
+  function storyWho(s) {
+    var l = s.languages && s.languages.length;
+    var head = l ? factsOf(T('outletsLanguages', { k: s.outlets, l: l }), fig) : facts([fig(P.count(s.outlets) + ' ' + T('figOutlets', { n: s.outlets }))]);
+    var most = function (a, b, n) { return n(b) - n(a) || a.name.localeCompare(b.name); };
+    var by = (s.outletsByLanguage || []).slice().sort(function (a, b) { return b.outlets.length - a.outlets.length || a.lang.localeCompare(b.lang); });
+    return head + splitOf(s) + (s.outletsByLanguage ? by.map(function (g) {
+      var list = g.outlets.slice().sort(function (a, b) { return most(a, b, function (x) { return x.reports; }); });
+      return '<div class="group-h lang-h" tabindex="-1"><h3 class="label-l"' + at(g.lang, P.langName(g.lang)) + '>' + esc(P.langName(g.lang)) + '</h3><span class="fig">' + P.count(list.length) + '</span></div>' +
+        '<ul class="groups">' + list.map(function (o) {
+          return '<li><span>' + esc(o.name) + '</span><span class="facts">' + fig(P.count(o.reports) + ' ' + T('figReports', { n: o.reports })) + '</span></li>';
+        }).join('') + '</ul>';
+    }).join('') : s.split ? notCounted() : '');
   }
   function groups(r) {
     var by = {};
@@ -334,7 +508,11 @@
       cap('a figure not counted yet') + notCounted();
   }
   // A figure that is not counted: the dash and the library's words, never a link.
-  function notCounted() { return '<div class="figure"><span class="fig">' + P.dash + '</span><span>' + esc(T('notCounted')) + '</span></div>'; }
+  function notCounted(label) {
+    return '<div class="figure"><span class="fig">' + P.dash + '</span>' + (label ? '<span>' + esc(label) + '</span>' : '') + '<span>' + esc(T('notCounted')) + '</span></div>';
+  }
+  // A plural slot only, never printed: 2 takes the `other` form in all four interface languages.
+  var OTHER = 2;
   function headStates(D) {
     var all = D.edition.concat(D.chart), r = D.record;
     var shown = function (h) { return h ? whose(h, 'h3', 'h-row') : cap('no real item in this state in this language'); };
@@ -358,32 +536,48 @@
   function quietest(D) {
     return D.search.stories.slice().sort(function (a, b) { return Date.parse(a.latest_published_at) - Date.parse(b.latest_published_at); })[0];
   }
+  // Whole days from a development to the pull; spec 06 calls a story quiet at QUIET_DAYS or more.
+  var QUIET_DAYS = 7;
+  function daysSince(D, iso) { return Math.floor((Date.parse(D.pulledAt) - Date.parse(iso)) / 864e5); }
+  function isQuiet(d) { return d >= QUIET_DAYS; }
   function status(D) {
-    var s = D.story, q = quietest(D), d = Math.round((Date.parse(D.pulledAt) - Date.parse(q.latest_published_at)) / 864e5);
+    var s = D.story, q = quietest(D), d = daysSince(D, q.latest_published_at);
     return cap('one source') + stateLine(T('oneSource')) +
       cap('provisional grouping') + '<h3 class="h-row"' + at('en', s.label) + '>' + esc(s.label) + '</h3>' + stateLine(T('provisional')) +
       '<p class="body">' + esc(T('provisionalSentence')) + '</p>' + stateLine(T('stateShown')) +
       cap('gone quiet · ' + d + ' is the days from its latest development to the pull') + '<h3 class="h-row"' + at('en', q.label) + '><a href="story.html">' + esc(q.label) + '</a></h3>' +
       '<h4 class="label-l">' + esc(T('lastDevelopment')) + '</h4>' + facts([fig(P.time(q.latest_published_at))]) + stateLine(T('quiet', { d: d }));
   }
-  function figures(D) {
-    var s = D.story, f = [['figDays', s.daysRunning], ['figDevelopments', s.developments], ['figOutlets', s.outlets], ['figLanguages', s.languages && s.languages.length]];
-    return '<h3 class="label-l">' + esc(T('whereItStands')) + '</h3><div class="figures" style="margin-top:12px">' + f.map(function (x) {
-      if (x[1] == null) return notCounted();
-      return '<a class="figure" href="#"><span class="fig">' + P.count(x[1]) + '</span><span>' + esc(T(x[0], { n: x[1] })) + '</span></a>';
+  // hrefs: where each of the four goes (default '#'); on a provisional story the second counts reports. panel: outlets
+  // and languages open Who reported it (spec 06: a button that opens a dialog).
+  function figures(D, hrefs, tag, panel) {
+    var s = D.story, h = hrefs || [], f = [['figDays', s.daysRunning], [s.status === 'provisional' ? 'figReports' : 'figDevelopments', s.developments],
+      ['figOutlets', s.outlets], ['figLanguages', s.languages && s.languages.length]];
+    return '<' + (tag || 'h3') + ' class="label-l">' + esc(T('whereItStands')) + '</' + (tag || 'h3') + '><div class="figures" style="margin-top:12px">' + f.map(function (x, i) {
+      if (x[1] == null) return notCounted(T(x[0], { n: OTHER }));
+      var inner = '<span class="fig">' + P.count(x[1]) + '</span><span>' + esc(T(x[0], { n: x[1] })) + '</span>';
+      return panel && i > 1 ? '<button type="button" class="figure" aria-haspopup="dialog" data-panel="' + (i === 3 ? 'languages' : 'outlets') + '">' + inner + '</button>'
+        : '<a class="figure" href="' + (h[i] || '#') + '">' + inner + '</a>';
     }).join('') + '</div>';
   }
   var MARK = { markets: ['reading-1', '<circle cx="6" cy="6" r="6"/>'], cyber: ['reading-2', '<rect width="12" height="12"/>'],
     health: ['reading-3', '<path d="M6 0l6 6-6 6-6-6z"/>'], policy: ['reading-4', '<path d="M6 0l6 12H0z"/>'] };
-  function reading(D) {
-    var r = D.recordReading.readings[0], m = MARK[r.lens];
-    return cap('present') + '<section class="reading"><h3 class="label-l"><svg class="mark" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill:var(--' + m[0] + ')">' +
-      m[1] + '</svg><span' + at('en', r.name) + '>' + esc(r.name) + '</span></h3><p class="body"' + at('en', r.text) + '>' + esc(r.text) + '</p></section>' +
-      cap('absent: nothing is drawn, no heading, no empty state');
+  // A reading: its mark and name, its text; o.points adds its points, o.tag its heading level, o.cls the section's class.
+  function readingBlock(r, o) {
+    o = o || {};
+    var m = MARK[r.lens], tag = o.tag || 'h3'; // a lens outside the four has no mark yet: the reading is drawn without one
+    var points = o.points && r.points ? '<ul class="points">' + r.points.map(function (p) { return '<li' + at('en', p) + '>' + esc(p) + '</li>'; }).join('') + '</ul>' : '';
+    return '<section class="reading' + (o.cls ? ' ' + o.cls : '') + '"><' + tag + ' class="label-l">' + (m ? '<svg class="mark" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill:var(--' + m[0] + ')">' +
+      m[1] + '</svg>' : '') + '<span' + at('en', r.name) + '>' + esc(r.name) + '</span></' + tag + '><p class="body"' + at('en', r.text) + '>' + esc(r.text) + '</p>' + points + '</section>';
   }
-  function panel(title, body) {
-    return '<div class="scrim"></div><div class="panel" role="dialog" aria-label="' + esc(title) + '"><div class="panel__title"><h2 class="label-l">' + esc(title) + '</h2>' +
-      button(T('close'), { icon: 'close', small: true }) + '</div><div class="panel__body">' + body + '</div></div>';
+  function reading(D) {
+    return cap('present') + readingBlock(D.recordReading.readings[0]) + cap('absent: nothing is drawn, no heading, no empty state');
+  }
+  // tag 'dialog': the live panel (showModal draws the scrim as its backdrop); default: the sheet's specimen, drawn open.
+  function panel(title, body, tag) {
+    var live = tag === 'dialog';
+    return (live ? '' : '<div class="scrim"></div>') + '<' + (live ? 'dialog' : 'div role="dialog"') + ' class="panel" aria-label="' + esc(title) + '"><div class="panel__title"><h2 class="label-l">' + esc(title) + '</h2>' +
+      button(T('close'), { icon: 'close', small: true }) + '</div><div class="panel__body">' + body + '</div></' + (live ? 'dialog' : 'div') + '>';
   }
   function panelSpec(D) {
     return spec(320, 640, shell({ kind: 'app', current: 'today', bare: true, base: 'bar', main: editionHead(D, true) + panel(T('whoReported'), whoReported(D, true)) }));
@@ -446,5 +640,5 @@
     fit(el);
   }
 
-  root.UI = { today: today, components: components, faces: faces, after: after };
+  root.UI = { today: today, components: components, record: record, story: story, search: search, faces: faces, after: after };
 })(window);

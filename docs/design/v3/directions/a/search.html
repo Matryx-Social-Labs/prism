@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search · Direction A · Space</title>
+<link rel="stylesheet" href="tokens.css">
+<!-- The font host. One request declares every script; a woff2 downloads only when its script is drawn (unicode-range),
+     so Noto Nastaliq Urdu loads only where there is Urdu text. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&amp;family=Noto+Sans+Bengali:wght@400;700&amp;family=Noto+Sans+Gujarati:wght@400;700&amp;family=Noto+Sans+Gurmukhi:wght@400;700&amp;family=Noto+Sans+Kannada:wght@400;700&amp;family=Noto+Sans+Malayalam:wght@400;700&amp;family=Noto+Sans+Oriya:wght@400;700&amp;family=Noto+Sans+Tamil:wght@400;700&amp;family=Noto+Sans+Telugu:wght@400;700&amp;family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap">
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="ui.js"></script>
+<script>
+P.apply();
+UI.search(document.getElementById('app'));
+P.ready(UI.faces()).then(UI.done);
+</script>
+</body>
+</html>

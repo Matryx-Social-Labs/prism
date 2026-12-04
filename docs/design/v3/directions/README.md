@@ -174,7 +174,9 @@ as such wherever it appears.
   outlets, 70 days), the largest story (5,958 developments), one search (`Amarinder`) and one that found
   nothing.
 - `DATA.recordReading` is a real record with a real professional reading (Markets), read as an anonymous
-  reader's one free reading. The record page draws the reading from it.
+  reader's one free reading. The record page draws the reading from it. It is the record `DATA.recordKn`
+  holds in full (19 outlets, 32 reports, 18 quotes), as the reading's own address returned it: 6 of its
+  reports and 2 of its quotes. With `reading=1` the page draws those, under the count of 19.
 - **No story was provisional that day, and no quote was a translation.** Those two states appear on the
   component sheet only, on real items, labelled as README says above. **None of the ten running stories
   was quiet; one story the search found was** — its latest development was 68 days before the pull, and
@@ -256,6 +258,38 @@ The default story is a verified one of middling size. `stress=1` puts the larges
 
 `state=empty` is a real query that found nothing. `stress=1` puts the worst-case rows in place of the
 reports found.
+
+### Fixed on these three screens, so the content is the same in each direction
+
+- **Nothing is held back behind a control except older developments.** A record draws every report as a
+  row and every quote, in the data's order. A report's headline links to the report itself.
+- **A record's photograph is drawn whenever the record has one**, in the place the list above gives it:
+  after `Summary`. `photo=1` belongs to Today alone. If it does not load, the layout is the one without it.
+- **A professional reading** is its name, its text and its points, as the data has them. Its machine
+  fields (`facts`) have no reader's words yet and are not drawn. With `reading=1` the whole page is
+  `DATA.recordReading`; with `lang=kn`, `DATA.recordKn`; `reading=1` wins when both are given.
+- **A story's timeline** is drawn from the timeline the data holds: the three newest entries first; then
+  what remains of the three most recent days in it, each day under its date (`P.day`), newest first; then
+  `Older developments`, a button that does nothing here. An entry is its time (under a date, the clock time alone), its headline (`P.headline`),
+  whose headline it is, and `One source so far` when one outlet reported it. An entry links to a record.
+- **A story's header** follows spec 06 to the letter, the quiet and not-counted cases included. Under
+  `stress=1` the story's languages are not counted: that figure is `—` with `Not counted yet`.
+  `outlets` and `languages` open `Who reported it` as the direction's panel. The panel is never drawn
+  open on the page at any width: what a screen shows before a tap is the same in all three.
+- **Search**: the field holds the query that was run. The chips are `All` · `Stories` · `Reports`, and
+  choosing one shows that group alone. A group's heading carries its count as a figure. A story found is its
+  name, its `{d} developments` and the time of its latest — or `Nothing new in {d} days.` when it has gone
+  quiet by spec 06's rule (seven days or more before the pull; two of the five found). The people group is
+  left off (no data). `state=empty` is the field holding the query that found nothing and the one sentence:
+  no chips, no groups. `state=loading` and `state=error` keep the field and draw the direction's own
+  loading and error forms.
+- **Inside a row the order is the direction's.** The contract lists what a row holds; a direction may lead
+  with the headline or with the outlet, as it does on Today.
+- `Older developments` is drawn only when the story has more developments than the page shows. A group's
+  count in search is set apart from its heading, so the two are not read as one phrase.
+- **Ways back**: a record's is `Back to Today`, a story's `Back to Stories`. Where a page that would be
+  linked to is not one of the four, the link goes nowhere (`#`).
+- **`state` is for Today and Search only.** A record and a story have no loading or error drawing here.
 
 ### The component sheet — `components.html`
 
