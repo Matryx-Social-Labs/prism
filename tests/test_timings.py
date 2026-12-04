@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import text as sa_text
 
 from common import stream, timings
 from common.decisions import ChoiceAnswer, NoulAnswer
@@ -496,6 +497,16 @@ class _Crash(Exception):
     """The worker killed between the paid extraction and the insert (a deploy)."""
 
 
+async def _lease_lapsed(rid) -> None:
+    """A crashed delivery is redelivered only after STALE_CLAIM_IDLE_MS, when its
+    extraction lease (enrichment/consumer.py) has lapsed: age the claim to match."""
+    from tests import test_enrichment_text_guard as guard
+
+    async with guard.session_scope() as s:
+        await s.execute(sa_text("UPDATE raw_items SET extract_claimed_at = now() - interval '6 minutes' "
+                                "WHERE id = :r"), {"r": str(rid)})
+
+
 async def _extract_and_crash(monkeypatch, rid) -> None:
     import enrichment.consumer as ec
 
@@ -503,6 +514,7 @@ async def _extract_and_crash(monkeypatch, rid) -> None:
         raise _Crash
 
     monkeypatch.setattr(ec, "embed_texts", crash)
+    await _lease_lapsed(rid)
     with pytest.raises(_Crash):
         await ec.handle_classified_item({"raw_item_id": str(rid)})
 
@@ -550,6 +562,7 @@ async def test_a_second_attempt_whose_call_never_returned_is_a_reattempt_not_a_r
 
     monkeypatch.setattr(ec, "structured_chat", never_returns)
     for _ in range(2):
+        await _lease_lapsed(raw_item)
         with pytest.raises(_Crash):
             await ec.handle_classified_item({"raw_item_id": str(raw_item)})
     assert recorded["count"] == [("extract.reattempt", 1)]

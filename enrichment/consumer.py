@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, update
+from sqlalchemy import Row, update
 from sqlalchemy import text as sa_text
 
 from common import stream, timings
@@ -37,6 +37,65 @@ logger = get_logger(__name__)
 MAX_EXTRACT_CHARS = 12000
 # A raw item's paid mark outlives any redelivery: XAUTOCLAIM, the stalled-item sweep.
 PAID_MARK_TTL_S = 14 * 86400
+# How long a delivery's claim on an item keeps a twin from extracting it. The
+# stream redelivers a dead consumer's message only after this idle time, and a
+# live handler's heartbeat keeps XAUTOCLAIM away, so nothing legitimate asks for
+# the item sooner than the lease lapses. A handler that outlives the lease
+# degrades to the old behaviour (the unique index), never worse. No release step:
+# the article's existence, not the lease, is what ends the work.
+EXTRACT_CLAIM_LEASE_S = stream.STALE_CLAIM_IDLE_MS // 1000
+
+
+class ExtractionClaimHeld(TimeoutError):
+    """A live twin delivery holds this item's extraction lease.
+
+    A TimeoutError because common/stream.py::_is_transient treats one as
+    transient: _handle_one leaves the message pending and XAUTOCLAIM redelivers
+    it after five minutes, by which time the twin's article exists (ack) or its
+    lease has lapsed (this delivery extracts). Returning instead would ack the
+    only remaining copy while the twin could still die, and the item would wait
+    for the 20-minute stalled sweep on every deploy."""
+
+
+async def _claim(session, raw_item_id: uuid.UUID) -> Row | None:
+    """Take the extraction lease on a relevant item with no article, returning
+    the fields enrichment needs, or None when it is not ours to extract. Raw SQL
+    on purpose: updated_at is not bumped, ingestion/runner._stalled reads it."""
+    return (
+        await session.execute(
+            sa_text(
+                """
+                UPDATE raw_items SET extract_claimed_at = now()
+                WHERE id = :id AND relevance = 'relevant'
+                  AND (extract_claimed_at IS NULL OR extract_claimed_at < now() - make_interval(secs => :lease))
+                  AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.raw_item_id = raw_items.id)
+                RETURNING source_id, title, body, url, url_canonical, published_at, language,
+                          classification, image_url
+                """
+            ),
+            {"id": raw_item_id, "lease": EXTRACT_CLAIM_LEASE_S},
+        )
+    ).first()
+
+
+async def _refuse_if_held(raw_item_id: uuid.UUID) -> None:
+    """After a refused claim: return when there is nothing to extract; raise
+    ExtractionClaimHeld when a live twin holds the lease."""
+    async with session_scope() as session:
+        row = (
+            await session.execute(
+                sa_text(
+                    "SELECT relevance, EXISTS (SELECT 1 FROM articles a WHERE a.raw_item_id = ri.id) AS enriched "
+                    "FROM raw_items ri WHERE ri.id = :id"
+                ),
+                {"id": raw_item_id},
+            )
+        ).first()
+    if row is None or row.relevance != "relevant" or row.enriched:
+        return
+    await timings.count("extract.claim_refused")
+    logger.info("extraction_claim_held", raw_item_id=str(raw_item_id))
+    raise ExtractionClaimHeld(f"raw item {raw_item_id} is being extracted by another delivery")
 
 
 @observe(name="enrichment-stage")
@@ -44,27 +103,23 @@ async def handle_classified_item(payload: dict) -> None:
     raw_item_id = uuid.UUID(payload["raw_item_id"])
 
     async with session_scope() as session:
-        item = await session.get(RawItem, raw_item_id)
-        if item is None or item.relevance != "relevant":
-            return
-        existing = await session.execute(
-            select(Article.id).where(Article.raw_item_id == raw_item_id).limit(1)
-        )
-        if existing.first() is not None:
-            return  # already enriched (stream replay, or a reclaimed twin that finished first)
-        source = await session.get(Source, item.source_id)
-        source_slug = source.slug if source else "unknown"
-        source_id = item.source_id
-        title = item.title
-        body = item.body
-        url = item.url
-        url_canonical = item.url_canonical or item.url
-        published_at = item.published_at
-        language = item.language  # an Indian language admits reported speech (enrichment/claims.py)
-        sector = (item.classification or {}).get("sector")
-        cyber_ok = cyber_classified(item.classification or {})
-        has_image = item.image_url is not None
-        image_url = item.image_url
+        item = await _claim(session, raw_item_id)
+        source = await session.get(Source, item.source_id) if item else None
+    if item is None:
+        await _refuse_if_held(raw_item_id)
+        return  # missing, not relevant, or already enriched (a replay, a twin that finished first)
+    source_slug = source.slug if source else "unknown"
+    source_id = item.source_id
+    title = item.title
+    body = item.body
+    url = item.url
+    url_canonical = item.url_canonical or item.url
+    published_at = item.published_at
+    language = item.language  # an Indian language admits reported speech (enrichment/claims.py)
+    sector = (item.classification or {}).get("sector")
+    cyber_ok = cyber_classified(item.classification or {})
+    has_image = item.image_url is not None
+    image_url = item.image_url
 
     meta = {"stage": "enrichment", "source_slug": source_slug, "raw_item_id": str(raw_item_id)}
     settings = get_settings()
