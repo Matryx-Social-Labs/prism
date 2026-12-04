@@ -8,6 +8,7 @@ order matters: langfuse must wrap openai before any client is created
 
 import asyncio
 import json
+import re
 import time
 from typing import Any
 
@@ -509,10 +510,12 @@ def _looks_like_json_schema(obj: Any) -> bool:
 
 def _prune_schema_props(schema: dict[str, Any], fields: set[str]) -> None:
     """Remove named properties from every object node in a JSON Schema, incl.
-    the $defs pydantic emits for nested models. Mutates in place. The referenced
-    $def (e.g. ExtractedImpact) is left orphaned — harmless, since no property
-    points at it anymore so the model is never asked to produce it."""
-    for node in [schema, *(schema.get("$defs") or {}).values()]:
+    the $defs pydantic emits for nested models. Mutates in place. A $def nothing
+    references any more (ExtractedImpact once `impacts` is gone) is deleted too,
+    to a fixed point: it sits in the cached prefix as tokens paid on every call
+    and describes a shape the model is no longer asked for."""
+    defs = schema.get("$defs") or {}
+    for node in [schema, *defs.values()]:
         props = node.get("properties")
         if isinstance(props, dict):
             for f in fields:
@@ -520,6 +523,14 @@ def _prune_schema_props(schema: dict[str, Any], fields: set[str]) -> None:
         req = node.get("required")
         if isinstance(req, list):
             node["required"] = [r for r in req if r not in fields]
+
+    def referenced(name: str) -> bool:
+        rest = ({k: v for k, v in schema.items() if k != "$defs"}, {k: v for k, v in defs.items() if k != name})
+        return f'"#/$defs/{name}"' in json.dumps(rest)
+
+    while orphans := [name for name in defs if not referenced(name)]:
+        for name in orphans:
+            del defs[name]
 
 
 def _parse_json_loose(content: str) -> Any:
@@ -531,7 +542,7 @@ def _parse_json_loose(content: str) -> Any:
     def _braces() -> Any:
         start, end = text.find("{"), text.rfind("}")
         if start != -1 and end > start:
-            return _strip_nul_characters(json.loads(text[start : end + 1]))
+            return pg_safe(json.loads(text[start : end + 1]))
         raise ValueError("no JSON object in model output")
 
     try:
@@ -552,22 +563,27 @@ def _parse_json_loose(content: str) -> Any:
             raise ValueError(
                 f"model returned a bare {type(parsed).__name__}, not a JSON object"
             ) from None
-    return _strip_nul_characters(parsed)
+    return pg_safe(parsed)
 
 
-def _strip_nul_characters(value: Any) -> Any:
-    """Remove PostgreSQL-incompatible NULs from otherwise valid model JSON.
+_LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
-    JSON permits ``\u0000`` in strings; PostgreSQL text/JSONB does not. Models
-    have emitted it inside summaries and entity names, causing the entire
-    enrichment to be dead-lettered at commit time. Preserve every other byte.
+
+def pg_safe(value: Any) -> Any:
+    """A copy with what PostgreSQL text/JSONB refuses removed: NUL and lone
+    surrogates (U+D800–U+DFFF).
+
+    JSON permits ``\\u0000`` and an unpaired ``\\ud800`` in strings; PostgreSQL
+    does not. Models have emitted NUL inside summaries and entity names, and a
+    fetched page's JSON-LD can carry either, dead-lettering the item at commit
+    time after it was paid for. Every other character is preserved.
     """
     if isinstance(value, str):
-        return value.replace("\x00", "")
+        return _LONE_SURROGATE.sub("", value.replace("\x00", ""))
     if isinstance(value, list):
-        return [_strip_nul_characters(item) for item in value]
+        return [pg_safe(item) for item in value]
     if isinstance(value, dict):
-        return {key: _strip_nul_characters(item) for key, item in value.items()}
+        return {key: pg_safe(item) for key, item in value.items()}
     return value
 
 

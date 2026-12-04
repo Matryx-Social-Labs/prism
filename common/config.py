@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -72,6 +73,12 @@ class Settings(BaseSettings):
     # a failure there falls back to standard endpoints (allow_fallbacks), never
     # to a lost article. Vertex flex was 18 s median: not that one.
     prism_extract_providers: str = "google-ai-studio/flex"
+    # off | on. on asks the one extraction call for identifiers, figures, place
+    # and form (enrichment/schemas.py) — stored in shared_fields, read by nothing
+    # yet. Off until T-012's phase 2 has measured tokens per language and
+    # labelled 100 articles; republish the Langfuse prompt (its "copied from the
+    # article" sentence) before turning this on.
+    prism_extract_facts: Literal["off", "on"] = "off"  # a typo fails at startup, never silently off
     # analysis / briefs / thread-link / digest. Bake-off 2026-09-17 on 30 live
     # multi-source events, judged blind (tools/archive/bakeoff_brief): glm-5.3-flash
     # grounded 0.92 vs qwen3.7-plus 0.91, complete 0.99 vs 0.98, neutral 0.98

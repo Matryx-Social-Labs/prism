@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, update
+from sqlalchemy import Row, update
 from sqlalchemy import text as sa_text
 
 from common import stream, timings
@@ -28,14 +28,70 @@ from common.securities import article_tickers
 from common.text import chunk_text, is_model_commentary, title_share
 from correlation.verify import gist_text
 from enrichment.claims import verify_claims
+from enrichment.facts import verify_facts
 from enrichment.fulltext import HEAD_CHARS, MIN_HEAD_SHARE, retrieve_fulltext
-from enrichment.schemas import ArticleExtraction
+from enrichment.schemas import ArticleExtraction, SharedExtraction, extract_prune_fields, facts_on
 
 logger = get_logger(__name__)
 
 MAX_EXTRACT_CHARS = 12000
 # A raw item's paid mark outlives any redelivery: XAUTOCLAIM, the stalled-item sweep.
 PAID_MARK_TTL_S = 14 * 86400
+# A claim keeps a twin from paying for the same item. 300 s = the stream's own
+# redelivery idle time, so nothing legitimate asks sooner; a handler that outlives
+# it degrades to the unique index. No release: the article's existence ends the work.
+EXTRACT_CLAIM_LEASE_S = stream.STALE_CLAIM_IDLE_MS // 1000
+
+
+class ExtractionClaimHeld(TimeoutError):
+    """The item's extraction lease is held (a twin, or this entry's earlier attempt).
+
+    A TimeoutError so the stream treats it as transient and redelivers after the
+    lease; returning would ack the only copy while the holder could still die."""
+
+
+async def _claim(session, raw_item_id: uuid.UUID) -> Row | None:
+    """Take the extraction lease on a relevant item with no article, returning
+    the fields enrichment needs, or None when it is not ours to extract. Raw SQL
+    on purpose: updated_at is not bumped, ingestion/runner._stalled reads it."""
+    return (
+        await session.execute(
+            sa_text(
+                """
+                UPDATE raw_items SET extract_claimed_at = now()
+                WHERE id = :id AND relevance = 'relevant'
+                  AND (extract_claimed_at IS NULL OR extract_claimed_at < now() - make_interval(secs => :lease))
+                  AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.raw_item_id = raw_items.id)
+                RETURNING source_id, title, body, url, url_canonical, published_at, language,
+                          classification, image_url
+                """
+            ),
+            {"id": raw_item_id, "lease": EXTRACT_CLAIM_LEASE_S},
+        )
+    ).first()
+
+
+async def _refuse_if_held(raw_item_id: uuid.UUID) -> None:
+    """After a refused claim: return when there is nothing to extract; raise
+    ExtractionClaimHeld when a live twin holds the lease."""
+    async with session_scope() as session:
+        row = (
+            await session.execute(
+                sa_text(
+                    "SELECT relevance, extract_claimed_at, "
+                    "EXISTS (SELECT 1 FROM articles a WHERE a.raw_item_id = ri.id) AS enriched "
+                    "FROM raw_items ri WHERE ri.id = :id"
+                ),
+                {"id": raw_item_id},
+            )
+        ).first()
+    if row is None or row.relevance != "relevant" or row.enriched:
+        return
+    await timings.count("extract.claim_refused")
+    logger.info("extraction_claim_held", raw_item_id=str(raw_item_id), claimed_at=str(row.extract_claimed_at))
+    raise ExtractionClaimHeld(
+        f"raw item {raw_item_id}: the extraction lease is held by another delivery or an earlier attempt of this one"
+    )
 
 
 @observe(name="enrichment-stage")
@@ -43,27 +99,23 @@ async def handle_classified_item(payload: dict) -> None:
     raw_item_id = uuid.UUID(payload["raw_item_id"])
 
     async with session_scope() as session:
-        item = await session.get(RawItem, raw_item_id)
-        if item is None or item.relevance != "relevant":
-            return
-        existing = await session.execute(
-            select(Article.id).where(Article.raw_item_id == raw_item_id).limit(1)
-        )
-        if existing.first() is not None:
-            return  # already enriched (stream replay, or a reclaimed twin that finished first)
-        source = await session.get(Source, item.source_id)
-        source_slug = source.slug if source else "unknown"
-        source_id = item.source_id
-        title = item.title
-        body = item.body
-        url = item.url
-        url_canonical = item.url_canonical or item.url
-        published_at = item.published_at
-        language = item.language  # an Indian language admits reported speech (enrichment/claims.py)
-        sector = (item.classification or {}).get("sector")
-        cyber_ok = cyber_classified(item.classification or {})
-        has_image = item.image_url is not None
-        image_url = item.image_url
+        item = await _claim(session, raw_item_id)
+        source = await session.get(Source, item.source_id) if item else None
+    if item is None:
+        await _refuse_if_held(raw_item_id)
+        return  # missing, not relevant, or already enriched (a replay, a twin that finished first)
+    source_slug = source.slug if source else "unknown"
+    source_id = item.source_id
+    title = item.title
+    body = item.body
+    url = item.url
+    url_canonical = item.url_canonical or item.url
+    published_at = item.published_at
+    language = item.language  # an Indian language admits reported speech (enrichment/claims.py)
+    sector = (item.classification or {}).get("sector")
+    cyber_ok = cyber_classified(item.classification or {})
+    has_image = item.image_url is not None
+    image_url = item.image_url
 
     meta = {"stage": "enrichment", "source_slug": source_slug, "raw_item_id": str(raw_item_id)}
     settings = get_settings()
@@ -73,15 +125,17 @@ async def handle_classified_item(payload: dict) -> None:
 
     # 1. Full text
     og_image: str | None = None
+    article_meta: dict | None = None  # what the fetched page says about itself; direct tier only
     if reused:
         clean_text, raw_model_output, model_used = reused[0], reused[1], reused[2]
         extraction = ArticleExtraction.model_validate(raw_model_output)
         tier = "duplicate_url"
         logger.info("enrichment_reused_for_duplicate_url", raw_item_id=str(raw_item_id), url=url)
     else:
-        clean_text, tier, og_image = await retrieve_fulltext(url, body, title)
+        clean_text, tier, og_image, article_meta = await retrieve_fulltext(url, body, title)
         if tier == "direct" and await _repeats_on_site(source_id, url_canonical, title, clean_text):
-            clean_text, tier = body or "", "body"
+            # The meta described the boilerplate page, not this article.
+            clean_text, tier, article_meta = body or "", "body", None
         if not clean_text:
             clean_text, tier = title, "title"
 
@@ -122,15 +176,7 @@ async def handle_classified_item(payload: dict) -> None:
             metadata=meta,
             langfuse_prompt=prompt if prompt.version else None,
             providers=[p.strip() for p in settings.prism_extract_providers.split(",") if p.strip()] or None,
-            # `impacts` stays pruned: correlation re-derives them in
-            # event-analysis and nothing reads the extracted ones, so asking for
-            # them costs output tokens on the highest-volume stage for nothing.
-            #
-            # `claims` is BACK. It was pruned on the same "nothing reads it"
-            # reasoning, which was true and is the reason the perspectives layer
-            # does not exist — the tagline promises every perspective and the
-            # pipeline was told not to collect any.
-            prune_fields={"impacts"},
+            prune_fields=extract_prune_fields(),
         )
         # Paid. A second paid extraction of this item (a redelivery after a crash
         # or deploy found no article and paid again) is a re-bill.
@@ -192,6 +238,7 @@ async def handle_classified_item(payload: dict) -> None:
                 retrieval_tier=tier,
                 word_count=len(clean_text.split()),
                 gist_embedding=gist_vector,
+                meta=article_meta,
             )
         )
         for idx, (text, vector) in enumerate(zip(chunks, embeddings, strict=True)):
@@ -205,6 +252,11 @@ async def handle_classified_item(payload: dict) -> None:
         shared = shared.model_copy(update={"claims": verified})
         if any(claim_rejects.values()):
             logger.info("claims_rejected", raw_item_id=str(raw_item_id), **claim_rejects)
+        # The same rule for hard facts: a code, figure or place the article does
+        # not carry is not stored, checked against the slice the model saw.
+        shared, fact_rejects = verify_facts(shared, title, clean_text[:MAX_EXTRACT_CHARS])
+        if any(fact_rejects.values()):
+            logger.info("facts_rejected", raw_item_id=str(raw_item_id), **fact_rejects)
 
         lens_fields = {}
         if extraction.cyber and cyber_ok:
@@ -229,7 +281,6 @@ async def handle_classified_item(payload: dict) -> None:
                 event_type=shared.event_type,
                 summary=shared.headline_summary,
                 occurred_at=occurred_on(shared.occurred_at, published_at),
-                sentiment=shared.sentiment,
                 shared_fields=shared.model_dump(),
                 lens_fields=lens_fields or None,
                 raw_model_output=raw_model_output,
@@ -259,6 +310,8 @@ async def handle_classified_item(payload: dict) -> None:
                 )
             )
 
+    # Redis, so outside the transaction above.
+    await _count_facts(shared, fact_rejects, language)
     await stream.publish(
         stream.ENRICHED_ITEMS,
         EnrichedItemMessage(
@@ -267,6 +320,22 @@ async def handle_classified_item(payload: dict) -> None:
             enrichment_id=str(enrichment_id),
         ).model_dump(),
     )
+
+
+async def _count_facts(shared: SharedExtraction, rejects: dict[str, int], language: str | None) -> None:
+    """Per-language kept/rejected fact counts, so a language losing all its facts
+    shows on the timings page rather than only in per-article logs."""
+    if rejects.get("event_type_off_list"):
+        await timings.count("extract.event_type_off_list")
+    if not facts_on():
+        return
+    lang = language or "und"
+    kept = len(shared.identifiers) + len(shared.figures) + (1 if shared.place else 0)
+    rejected = sum(n for reason, n in rejects.items() if reason != "event_type_off_list")
+    if kept:
+        await timings.count(f"extract.facts.kept.{lang}", kept)
+    if rejected:
+        await timings.count(f"extract.facts.rejected.{lang}", rejected)
 
 
 def cyber_classified(classification: dict) -> bool:

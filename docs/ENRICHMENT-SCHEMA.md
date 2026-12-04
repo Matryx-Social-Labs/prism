@@ -15,7 +15,7 @@ augmentation narrows candidate labels before the extraction call.
 ## Shared schema (every story, every role)
 ```jsonc
 {
-  "event_type": "data_breach",        // controlled vocabulary per sector
+  "event_type": "accident",           // one general list (enrichment/schemas.py EVENT_TYPES)
   "headline_summary": "…",            // one-sentence neutral summary
   "occurred_at": "2026-07-10",        // event date, null if not stated
   "entities": [
@@ -23,10 +23,6 @@ augmentation narrows candidate labels before the extraction call.
     { "name": "Jane Doe",  "type": "person",  "role": "subject",  "provenance": ["src_2"] }
   ],
   "regions": ["US", "DE"],            // countries involved
-  "stance": {                          // per-source stance, feeds perspective grouping
-    "src_1": "critical_of_A",
-    "src_2": "defends_A"
-  },
   "claims": [                          // discrete factual claims, each with its source
     { "text": "…", "provenance": ["src_1"], "contested": true }
   ],
@@ -34,7 +30,13 @@ augmentation narrows candidate labels before the extraction call.
     { "entity": "Acme Corp", "effect": "stock_drop", "horizon": "days",
       "direction": "negative", "confidence": 0.6, "provenance": ["src_3"] }
   ],
-  "sentiment": -0.4,
+  // Hard facts, asked for only when PRISM_EXTRACT_FACTS=on and kept only when the
+  // article carries them (enrichment/facts.py). Copied as the article writes them.
+  "identifiers": [ { "kind": "flight", "value": "FZ1073" } ],
+  "figures": [ { "quantity": 174, "unit": "people", "counts": "aboard", "bound": null,
+                 "span": "174 passengers were aboard" } ],
+  "place": { "name": "Kozhikode", "level": "city", "district": null, "state": "Kerala" },
+  "form": "report",                   // report | roundup | live_blog | opinion | explainer | other
   "provenance_note": "field-level source ids recorded for every value"
 }
 ```

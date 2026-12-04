@@ -381,7 +381,7 @@ async def build_claims(name: str, articles: int, url: str | None = None) -> None
     from common.llm import structured_chat
     from common.observability import fetch_prompt
     from enrichment.claims import verify_claims
-    from enrichment.schemas import ArticleExtraction
+    from enrichment.schemas import ArticleExtraction, extract_prune_fields
     from tools.snapshot_l2 import _prod_url
 
     c = await asyncpg.connect(url or _prod_url(), timeout=180)
@@ -417,7 +417,7 @@ async def build_claims(name: str, articles: int, url: str | None = None) -> None
                     ),
                     output_model=ArticleExtraction,
                     trace_name="extract-shared",
-                    prune_fields={"impacts"},
+                    prune_fields=extract_prune_fields(),
                 )
             except Exception:
                 failed += 1

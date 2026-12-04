@@ -107,7 +107,7 @@ def test_an_article_is_not_a_headline_list(text):
 @pytest.mark.asyncio
 async def test_a_feed_summary_does_not_stop_the_page_fetch(page):
     page(STORY)
-    text, tier, _ = await fulltext.retrieve_fulltext("https://toi.test/lpu", TOI_SUMMARY, "Protest violence rocks LPU")
+    text, tier, _, _ = await fulltext.retrieve_fulltext("https://toi.test/lpu", TOI_SUMMARY, "Protest violence rocks LPU")
     assert (tier, text) == ("direct", STORY)
 
 
@@ -116,7 +116,7 @@ async def test_a_full_text_feed_is_used_without_a_fetch(page):
     page(STORY)
     body = STORY * 2
     assert len(body) >= fulltext.FULL_BODY_CHARS
-    text, tier, _ = await fulltext.retrieve_fulltext("https://feed.test/a", body, "Protest violence rocks LPU")
+    text, tier, _, _ = await fulltext.retrieve_fulltext("https://feed.test/a", body, "Protest violence rocks LPU")
     assert (tier, text) == ("body", body)
     assert _Client.fetched == []
 
@@ -124,14 +124,14 @@ async def test_a_full_text_feed_is_used_without_a_fetch(page):
 @pytest.mark.asyncio
 async def test_a_page_shorter_than_the_summary_keeps_the_summary(page):
     page(TOI_SUMMARY[:410])  # over the old 400 floor, under the summary
-    text, tier, _ = await fulltext.retrieve_fulltext("https://toi.test/lpu", TOI_SUMMARY, "Protest violence rocks LPU")
+    text, tier, _, _ = await fulltext.retrieve_fulltext("https://toi.test/lpu", TOI_SUMMARY, "Protest violence rocks LPU")
     assert (tier, text) == ("body", TOI_SUMMARY)
 
 
 @pytest.mark.asyncio
 async def test_a_headline_list_page_falls_back_to_the_summary(page):
     page(HEADLINE_LIST)
-    text, tier, _ = await fulltext.retrieve_fulltext("https://aajtak.test/short-videos/x", SUMMARY, TITLE)
+    text, tier, _, _ = await fulltext.retrieve_fulltext("https://aajtak.test/short-videos/x", SUMMARY, TITLE)
     assert (tier, text) == ("body", SUMMARY)
 
 
@@ -140,5 +140,5 @@ async def test_a_list_page_with_no_summary_is_kept(page):
     """A real list article (a party's appointments) can look like one; with no
     summary to fall back to, the list is still more than nothing."""
     page(HEADLINE_LIST)
-    text, tier, _ = await fulltext.retrieve_fulltext("https://aajtak.test/short-videos/x", None, TITLE)
+    text, tier, _, _ = await fulltext.retrieve_fulltext("https://aajtak.test/short-videos/x", None, TITLE)
     assert tier == "direct" and text == HEADLINE_LIST

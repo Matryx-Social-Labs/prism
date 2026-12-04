@@ -110,7 +110,7 @@ async def test_retrieve_fulltext_never_returns_markup(monkeypatch):
         fulltext.trafilatura, "bare_extraction", lambda *a, **kw: _Doc(PRAJAVANI_SHAPED)
     )
 
-    text, tier, _image = await fulltext.retrieve_fulltext("https://example.test/a", None)
+    text, tier, _image, _meta = await fulltext.retrieve_fulltext("https://example.test/a", None)
 
     assert tier == "direct"
     assert "</p>" not in text and "</div>" not in text and "<a " not in text
@@ -127,7 +127,7 @@ async def test_retrieve_fulltext_leaves_clean_extraction_untouched(monkeypatch):
     monkeypatch.setattr(fulltext.httpx, "AsyncClient", _Client)
     monkeypatch.setattr(fulltext.trafilatura, "bare_extraction", lambda *a, **kw: _Doc(clean))
 
-    text, tier, _image = await fulltext.retrieve_fulltext("https://example.test/a", None)
+    text, tier, _image, _meta = await fulltext.retrieve_fulltext("https://example.test/a", None)
 
     assert tier == "direct"
     assert text == clean

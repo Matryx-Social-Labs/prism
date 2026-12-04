@@ -3,6 +3,63 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.0] - 2026-12-04
+
+### Added — the one extraction call can return the hard facts later stages need (off by default; no reader-facing change)
+- **Four new fields on the extraction, behind `PRISM_EXTRACT_FACTS` (`off` | `on`, default `off`):**
+  `identifiers` (flight, train, vehicle, CVE, case, FIR, order, bill and tender numbers, as the article writes
+  them), `figures` (quantity, unit, what it counts, whether it is a bound, and the article's own words for
+  it), `place` (the name as written, its level, and the district and state the article names) and `form`
+  (report, roundup, live blog, opinion, explainer). They go into `enrichments.shared_fields`; nothing reads
+  them yet (place rules and the fact ledger are later work). With the flag off the model is shown none of
+  them — the schema it receives loses the four properties and every definition only they used — and none is
+  kept in `shared_fields` even if an article talks the model into sending one.
+- **The article's or not stored.** `enrichment/facts.verify_facts` drops an identifier, a figure's words or a
+  place name that is not in the title or the text the model saw, the way quotes are already checked. Matching
+  forgives only what a faithful copy can differ by: Unicode composition, joiners, the script of the digits,
+  curly quotes and dashes, whitespace, and letter case for identifiers and places. An identifier must stand
+  as a whole code (`73` is not in `FZ1073`; `FZ1073ನಲ್ಲಿ` still carries `FZ1073`), and a figure's number must be
+  one of the numbers in its own words (180, 7 and 17 against "174 passengers" are dropped; 500000 against
+  "₹5 lakh" is kept). `raw_model_output` still keeps the model's answer. Drops log `facts_rejected` and count
+  `extract.facts.kept.<language>` / `extract.facts.rejected.<language>`.
+- **Personal numbers are refused as identifiers**, with or without a label in front: phone numbers, Aadhaar,
+  PAN, bank accounts — a bare number is a code only at five to seven digits, and nine digits in a row never
+  are. Sections of law and years are refused as `identifier_not_a_code`. An identifier needs a digit.
+- **`articles.meta`** (new column): what the fetched page says about itself — its canonical URL, published
+  and modified dates, author, and up to 40 links to other sites from inside the article. Filled only when the
+  text came from the page; never served. A page that breaks the parser, or is over 5 MB, costs the metadata,
+  never the article.
+
+### Changed
+- **An item is claimed before it is paid for.** Enrichment opened with a read; two deliveries of one item
+  could both pass it and both pay for an extraction, and the loser was dead-lettered as a re-bill. It now
+  takes a five-minute lease on the item (`raw_items.extract_claimed_at`) in one statement; a delivery that
+  finds a live lease is left pending on the stream (`ExtractionClaimHeld`, counter `extract.claim_refused`) and
+  is redelivered after five minutes, when the article exists or the lease has lapsed. Not covered: two raw
+  items that carry one URL and arrive together.
+- **`event_type` is a general happening type** (accident, crime, court, government action, election, protest
+  … `other`), no longer a list of cyber incident kinds. Nothing branches on its value; existing rows keep
+  theirs. A value off the list is stored as `other` and counted (`extract.event_type_off_list`).
+- **`stance` and `sentiment` are no longer asked for or stored.** Neither was ever served. The
+  `enrichments.sentiment` column stays, unwritten. The event-analysis prompt line that printed an article's
+  stance prints `unknown` for new articles.
+- The schema shown to a model no longer carries definitions nothing points at (`ExtractedImpact` rode in the
+  cached extraction prefix after `impacts` was pruned). The prefix changes once with this release.
+- `common/llm.pg_safe` (was `_strip_nul_characters`) also removes lone surrogates, which Postgres refuses
+  like NUL; it now cleans page metadata as well as every stage's model JSON.
+- `PRISM_EXTRACT_FACTS` accepts only `off` or `on`: any other value stops the API and the worker at boot.
+- The `extract-shared` prompt fallback loses its stance and sentiment rules and says that text copied from
+  the article is never translated. **Live only after republishing to Langfuse**
+  (`uv run python evals/sync_prompts.py extract-shared`), and before `PRISM_EXTRACT_FACTS` is turned on.
+
+### Migration
+- `7edc6d834515`: `raw_items.extract_claimed_at timestamptz` and `articles.meta jsonb`, both nullable with no
+  default (catalog-only). The worker reads the new column at once: let the migration land before the worker
+  restarts, and confirm `alembic_version` after the promote.
+
+### Not yet
+- Tokens and cost per language before and after, and the labelled articles for identifier and figure
+  precision, need live model calls; they are phase 2 of T-012. Leave the flag off until then.
 ## [0.0.140.7] - 2026-12-04
 
 ### Changed — six more rule modules move into `packages/core` (no reader-facing change)

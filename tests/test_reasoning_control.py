@@ -138,11 +138,11 @@ async def _sleep0(_):
     return None
 
 
-def test_model_json_nul_characters_are_removed_recursively():
+def test_model_json_nul_characters_and_lone_surrogates_are_removed_recursively():
     parsed = llm._parse_json_loose(
-        '{"summary":"safe\\u0000text","nested":{"names":["a\\u0000b"]}}'
+        '{"summary":"safe\\u0000text","nested":{"names":["a\\u0000b", "c\\ud800d"]}}'
     )
-    assert parsed == {"summary": "safetext", "nested": {"names": ["ab"]}}
+    assert parsed == {"summary": "safetext", "nested": {"names": ["ab", "cd"]}}
 
 
 @pytest.mark.asyncio

@@ -93,6 +93,8 @@ class RawItem(TimestampMixin, Base):
     classified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejection_reason: Mapped[str | None] = mapped_column(Text)
     classification: Mapped[dict | None] = mapped_column(JSONB)
+    # When an enrichment delivery took this item to extract: a lease, see enrichment/consumer.py.
+    extract_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Article(TimestampMixin, Base):
@@ -106,6 +108,8 @@ class Article(TimestampMixin, Base):
     # The extractor's English headline + summary, embedded: what the verified
     # matching tier retrieves on (correlation/verify.py). Not the body — see there.
     gist_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
+    # What the fetched page says about itself: canonical URL, dates, author, outbound links (enrichment/fulltext.py).
+    meta: Mapped[dict | None] = mapped_column(JSONB)
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -133,8 +137,8 @@ class Enrichment(TimestampMixin, Base):
     event_type: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
     occurred_at: Mapped[date | None] = mapped_column(Date)
-    sentiment: Mapped[float | None] = mapped_column(Float)
-    shared_fields: Mapped[dict | None] = mapped_column(JSONB)  # claims, stance, regions, entities, impacts
+    sentiment: Mapped[float | None] = mapped_column(Float)  # no longer written since T-012; the column goes in T-028
+    shared_fields: Mapped[dict | None] = mapped_column(JSONB)  # claims, regions, entities, and the extracted facts (enrichment/facts.py)
     lens_fields: Mapped[dict | None] = mapped_column(JSONB)  # keyed by lens, e.g. {"cyber": {...}}
     raw_model_output: Mapped[dict | None] = mapped_column(JSONB)  # for reproducibility
     model: Mapped[str | None] = mapped_column(Text)  # provider + model id, for auditability

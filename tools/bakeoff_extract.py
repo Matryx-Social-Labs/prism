@@ -41,7 +41,7 @@ from common.llm import REASONING_OFF, structured_chat
 from common.observability import fetch_prompt
 from common.text import entity_slug
 from enrichment.claims import verify_claims
-from enrichment.schemas import ArticleExtraction
+from enrichment.schemas import ArticleExtraction, extract_prune_fields
 from tools.snapshot_l2 import _prod_url
 
 OUT = Path(".cache/bakeoff_extract.json")
@@ -102,7 +102,7 @@ async def run_model(model: str, rows: list[dict], prompt) -> dict:
             ext = await structured_chat(
                 model=model,
                 messages=prompt.compile(title=r["title"], source=r["src"], published_at=str(r["published_at"] or "unknown"), text=(r["clean_text"] or "")[:12000]),
-                output_model=ArticleExtraction, trace_name="bakeoff-extract", prune_fields={"impacts"}, max_tokens=6000, reasoning=REASONING_OFF,
+                output_model=ArticleExtraction, trace_name="bakeoff-extract", prune_fields=extract_prune_fields(), max_tokens=6000, reasoning=REASONING_OFF,
             )
         except Exception as e:  # noqa: BLE001 — the failure IS the measurement
             m["schema_fail"] += 1
