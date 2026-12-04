@@ -12,6 +12,7 @@ Written before anyone taps, so a tap reads a brief rather than waiting on one:
 """
 
 import json
+import re
 import uuid
 
 from sqlalchemy import text as sql_text
@@ -36,6 +37,37 @@ logger = get_logger(__name__)
 # setting), ~15% fewer words, a quarter of the price and a fifth of the wait.
 # Room for two lenses' prose and points, not for a model thinking aloud.
 BRIEF_MAX_TOKENS = 2000
+
+# Prism rates neither an outlet's politics nor a report's tone, so a brief never
+# says how the coverage sounds ("Coverage across Indian outlets is uniformly
+# positive or neutral"). Measured 2026-12-04 on 1,087 multi-outlet records from
+# seven days (public API, T-008-b): 502 briefs carried such a sentence, nearly
+# always one standalone sentence, so the sentence goes and the brief stays. A
+# person's tone is news and survives ("Malik struck an optimistic tone"), as
+# does a doping test ("testing positive") and market "sentiment" (not listed).
+_COVERAGE = (r"(?<!-)(?:coverage|outlets?|reports?|reported|reporting|articles?|accounts|press|media|papers"
+             r"|cover(?:s|ed|ing)?|relay(?:s|ed)?|fram(?:e|es|ed|ing))")
+_TONE = (r"(?:(?<!skin )tones?|tonal|neutrally|neutral(?!\s+(?:venue|ground|umpire|observer))"
+         r"|celebratory|alarmist|approvingly|sympathetic"
+         r"|(?<!tested )(?<!testing )(?<!tests )positive(?!\s+(?:for|sample|test|case)))")
+_RATES_TONE = re.compile(
+    # the coverage, then within the same clause its tone ("Scroll.in" is no clause end)
+    rf"\b{_COVERAGE}\b(?:[^.;:]|\.(?=\S)){{0,250}}?\b{_TONE}\b"
+    # a tone word on the coverage itself ("neutral-to-supportive coverage", "in neutral terms")
+    rf"|\b{_TONE}(?:-[\w-]+)?\s+(?:coverage|reporting|reports|outlets|papers|terms|way|manner|register)\b"
+    r"|\b(?:differ\w*|differences?|split|vary|varies)\b[^.;:]{0,30}\bin tone\b",
+    re.IGNORECASE,
+)
+
+
+def strip_tone_ratings(text: str | None) -> str:
+    """The brief less every sentence that rates the coverage's tone; "" when
+    nothing else is left. Untouched text comes back as it was."""
+    parts = re.split(r"(?<=[.!?])(\s+)", text or "")  # sentence, gap, sentence, gap, …
+    sentences = list(zip(parts[0::2], parts[1::2] + [""], strict=True))
+    kept = [s + gap for s, gap in sentences if not _RATES_TONE.search(s)]
+    return (text or "") if len(kept) == len(sentences) else "".join(kept).strip()
+
 
 
 def template_briefs(projection: dict, summary: str | None) -> dict[str, dict]:
@@ -173,10 +205,11 @@ async def generate_briefs(event_id: uuid.UUID, lenses: list[str]) -> dict[str, d
     # A read that describes its input ("…in the provided text") is dropped here,
     # not only at the store: the API serves this return value before persisting.
     generated = {
-        slug: read
+        slug: {**read, "text": strip_tone_ratings(read["text"])}
         for slug, read in result.model_dump().items()
         if slug in lenses and read and read.get("text") and not is_model_commentary(read["text"])
     }
+    generated = {slug: read for slug, read in generated.items() if read["text"]}
     logger.info("lens_briefs_generated", event_id=str(event_id), lenses=list(generated))
     return generated
 
@@ -191,9 +224,14 @@ async def persist_briefs(event_id: uuid.UUID, briefs: dict[str, dict | str]) -> 
         return
     # Model commentary about the input is never stored, from any writer (the
     # extractor's Reader brief, the analysis pass, the API, the backfill).
+    # Nor is a sentence rating the coverage's tone (strip_tone_ratings).
     briefs = {
         slug: read for slug, read in briefs.items()
         if not is_model_commentary(read.get("text") if isinstance(read, dict) else read)
+    }
+    briefs = {
+        slug: {**read, "text": strip_tone_ratings(read.get("text"))} if isinstance(read, dict) else strip_tone_ratings(read)
+        for slug, read in briefs.items()
     }
     texts = {
         slug: (read["text"] if isinstance(read, dict) else str(read))
