@@ -22,19 +22,20 @@
 }
 @media (prefers-reduced-motion: reduce) { :root { --flip-min: 0ms; --flip-max: 0ms; --press: 0ms; } }
 
-/* Per-script settings (system.md §4): line heights and the sizes that rise for Indian scripts and Urdu.
-   Every element sets them from its own language, so a Hindi headline on an English page gets 1.6. */
+/* Per-script settings (system.md §4): line heights, the sizes that rise for Indian scripts and Urdu, and the
+   headline weight (500 in the Indian scripts, ruling 11). Every element sets them from its own language, so a
+   Hindi headline on an English page gets 1.6 and 500. */
 :root, :lang(en) {
   --lh-head: var(--leading-tight); --lh-quote: var(--leading-text); --lh-text: var(--leading-text); --lh-label: var(--leading-tight);
-  --fs-nav: var(--text-1); --fs-small: var(--text-2); --fs-body: var(--text-3);
+  --w-head: var(--weight-strong); --fs-nav: var(--text-1); --fs-small: var(--text-2); --fs-body: var(--text-3);
 }
 :lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa) {
   --lh-head: var(--leading-indic); --lh-quote: var(--leading-indic); --lh-text: var(--leading-indic); --lh-label: var(--leading-indic);
-  --fs-nav: var(--text-2);
+  --w-head: var(--weight-medium); --fs-nav: var(--text-2);
 }
 :lang(ur) {
   --lh-head: var(--leading-urdu); --lh-quote: var(--leading-urdu); --lh-text: var(--leading-urdu); --lh-label: var(--leading-urdu);
-  --fs-nav: var(--text-3); --fs-small: var(--text-3); --fs-body: var(--text-4);
+  --w-head: var(--weight-strong); --fs-nav: var(--text-3); --fs-small: var(--text-3); --fs-body: var(--text-4);
 }
 :lang(ur) .fig { font-size: .875em; } /* 14 inside a 16 px sentence */
 
@@ -60,10 +61,10 @@ a:active { color: var(--action-press); }
 
 /* Type roles (system.md §4) */
 .fig { font-family: var(--font-figure); font-weight: var(--weight-medium); color: var(--ink); direction: ltr; unicode-bidi: isolate; }
-.h-page { font: var(--weight-strong) var(--text-6)/var(--lh-head) var(--font-headline); }
+.h-page { font: var(--w-head) var(--text-6)/var(--lh-head) var(--font-headline); }
 .h-page.xl { font-size: var(--text-7); }
-.h-item { font: var(--weight-strong) var(--text-5)/var(--lh-head) var(--font-headline); margin-top: var(--space-2); }
-.h-row { font: var(--weight-strong) var(--text-4)/var(--lh-head) var(--font-headline); }
+.h-item { font: var(--w-head) var(--text-5)/var(--lh-head) var(--font-headline); margin-top: var(--space-2); }
+.h-row { font: var(--w-head) var(--text-4)/var(--lh-head) var(--font-headline); }
 .h-item a, .h-row a { color: var(--ink); text-decoration: none; }
 .body { font-size: var(--fs-body); line-height: var(--lh-text); }
 .facts { font-size: var(--fs-small); line-height: var(--lh-text); color: var(--ink-2); margin-top: var(--space-1); }

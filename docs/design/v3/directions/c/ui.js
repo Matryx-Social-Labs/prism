@@ -222,14 +222,16 @@
     telu: 'Noto Serif Telugu', mlym: 'Noto Serif Malayalam', gujr: 'Noto Serif Gujarati', guru: 'Noto Serif Gurmukhi', arab: 'Noto Nastaliq Urdu' };
   var TEXT = { latn: 'Anek Latin', deva: 'Anek Devanagari', knda: 'Anek Kannada', arab: 'Noto Nastaliq Urdu' };
   var SAMPLE = { latn: 'latin', deva: 'deva', knda: 'knda', arab: 'arab' };
+  // A headline's weight follows its script, as --w-head does: 500 in the Indian scripts (ruling 11), 600 in Latin and Urdu.
+  function headWeight(s) { return s === 'latn' || s === 'arab' ? 600 : 500; }
   function faces() {
     var out = [], seen = {};
     var add = function (family, weight, sample) { if (!seen[family + weight]) { seen[family + weight] = 1; out.push({ family: family, weight: weight, sample: sample }); } };
     var sample = function (s, lang) { return SAMPLE[s] ? P.samples[SAMPLE[s]] : drawn[lang]; };
     add('Newsreader', 600, P.samples.latin); add('Newsreader', 400, P.samples.latin);
     add('Anek Latin', 400, P.samples.latin); add('Anek Latin', 600, P.samples.latin); add('Geist Mono', 500, P.samples.latin);
-    Object.keys(drawn).forEach(function (l) { var s = SCRIPT[l]; if (s && drawn[l]) add(SERIF[s], 600, sample(s, l)); });
-    Object.keys(uiLangs).forEach(function (l) { var s = SCRIPT[l]; add(SERIF[s], 600, sample(s, l)); add(TEXT[s], 400, sample(s, l)); });
+    Object.keys(drawn).forEach(function (l) { var s = SCRIPT[l]; if (s && drawn[l]) add(SERIF[s], headWeight(s), sample(s, l)); });
+    Object.keys(uiLangs).forEach(function (l) { var s = SCRIPT[l]; add(SERIF[s], headWeight(s), sample(s, l)); add(TEXT[s], 400, sample(s, l)); });
     return out;
   }
   function after(missing) {

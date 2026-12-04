@@ -46,7 +46,7 @@ Fifteen colour tokens a theme (today's stylesheet: 105 colours). The admin's cha
 Today's figures for what changed: the muted grey `#5B6069` is 5.85 on paper and 5.35 on the sunken fill; the hairline `#DFDDD6` is 1.26 and was also a control's boundary; the control edge `#8E8B82` is 3.15; current against not current in navigation is 1.01 in light and 1.26 in dark, by hue alone; white on the dark fill `#2A63D1` is 5.52. Gone with their devices: the four coverage colours, the reading tints and slots 5 to 8, the status colours, the accent tint, the spectrum stops. A fifth reading gets no hue until its pairs are computed.
 
 ## 3. Typefaces per script
-All SIL OFL 1.1. One variable file a face, weights 400 to 700, no italic, no optical-size axis: as measured. A file is fetched only when a glyph needs it, and text in another language carries its `lang`.
+All SIL OFL 1.1. One variable file a face, weights 400 to 700, no italic, no optical-size axis: as measured. The font host's stylesheet asks for Noto Serif's siblings at 400 and 500 (the headline weight in the Indian scripts, §4) and Newsreader at 400, 500 (Latin letters and digits inside such a headline) and 600; every weight of a face points at that one variable file, so the weights change nothing below. A file is fetched only when a glyph needs it, and text in another language carries its `lang`.
 
 | Voice | Latin | The Indian scripts (KB) | Urdu |
 |---|---|---|---|
@@ -67,16 +67,16 @@ Seven sizes, whole pixels (today 33): **12 · 14 · 16 · 18 · 22 · 28 · 36**
 
 | Role | Latin | Indian scripts | Urdu |
 |---|---|---|---|
-| Headline: a record's, a story's name | Newsreader 600 · 28/1.2; 36/1.2 from expanded | Noto Serif 600 · 28/1.6; 36/1.6 | Nastaliq 600 · 28/1.8; 36/1.8 |
-| Item headline: an edition item, `Latest`, `Began` | Newsreader 600 · 22/1.2 | Noto Serif 600 · 22/1.6 | Nastaliq 600 · 22/1.8 |
-| Row headline; a report's own headline; a quote (400) | Newsreader 600 · 18/1.2; quote 18/1.5 | Noto Serif 600 · 18/1.6 | Nastaliq 600 · 18/1.8 |
+| Headline: a record's, a story's name | Newsreader 600 · 28/1.2; 36/1.2 from expanded | Noto Serif 500 · 28/1.6; 36/1.6 | Nastaliq 600 · 28/1.8; 36/1.8 |
+| Item headline: an edition item, `Latest`, `Began` | Newsreader 600 · 22/1.2 | Noto Serif 500 · 22/1.6 | Nastaliq 600 · 22/1.8 |
+| Row headline; a report's own headline; a quote (400) | Newsreader 600 · 18/1.2; quote 18/1.5 | Noto Serif 500 · 18/1.6 | Nastaliq 600 · 18/1.8 |
 | Body: a summary, a reading | Anek 400 · 16/1.5 | Anek 400 · 16/1.6 | Nastaliq 400 · 18/1.8 |
 | The facts line, in `--ink-2` | Anek 400 · 14/1.5 | Anek 400 · 14/1.6 | Nastaliq 400 · 16/1.8 |
 | A label: `Today · {date}` and a section heading · a control · a state · a navigation word | Anek 600 18/1.2 · 500 16/1.2 · 500 14/1.5 · 400 12/1.2 (600 when current) | 18 · 16 · 14 · 14, all /1.6 | 18 · 16 · 16 · 16, all /1.8 |
 | A figure | Geist Mono 500, at its sentence's size (14); a story's four figures 28; `[n]` 12 | the same, Latin digits | 14 inside a 16 px sentence; isolated left to right |
 
 - **`Today · {date}`** is the page's own heading and not a headline: Anek 600 18, directly over the heavy rule. Newsreader sets only words that were reported: a headline, a story's name, a quote.
-- **Indian scripts:** nothing under 14; every role starts at line height 1.6, headlines included (the audit found below-base forms touching the next line), and none is tightened before the stacked-conjunct test.
+- **Indian scripts:** a headline is weight 500 at every headline role, so the serif's thick and thin strokes show (ruling 11); the weight follows the headline's own language, not the interface's. Nothing under 14; every role starts at line height 1.6, headlines included (the audit found below-base forms touching the next line), and none is tightened before the stacked-conjunct test.
 - **Urdu:** nothing under 16, body 18, line height 1.8 everywhere; one family, so size and weight alone rank.
 - **Monospace** is for Latin digits and their punctuation: a count, a clock time, `[n]`, `9+`, `—`. A date's weekday and month are words and stay in Anek. Never a sentence, a label or a heading; never under 12.
 

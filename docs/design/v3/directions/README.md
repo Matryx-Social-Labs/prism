@@ -54,7 +54,8 @@ A fresh critic read the three pages cold before anything was drawn. These settle
 one of them; each page carries its own fixes.
 
 1. **B and C must not be cousins.** B's headline is its serif at weight 400, one step larger than C's; C's
-   stays at 600. That difference survives in Hindi and Kannada, where the two share a headline face. B's
+   stays at 600 in Latin and is 500 in the Indian scripts (ruling 11). The difference from B survives in
+   Hindi and Kannada, where the two share a headline face. B's
    ground is a field a reader can see between and beside the sheets, not a hairline's worth of gap. C keeps
    Anek for text and monospace for figures; its trimmed font set is a fallback, not what is drawn.
 2. **What counts as a line** (limits 7 and 8). Counted: a rule or a border that divides or marks. Not
@@ -82,7 +83,7 @@ one of them; each page carries its own fixes.
 11. **A and C must not be cousins either.** The look-alike gate (2026-12-04: a cold reader given the three
     Today pages at 390, in English and in Hindi, and nothing else) found B different in kind from both, and
     A "C without its rule, its serif and its blue" — most of all in Hindi, where both headlines are heavy
-    Devanagari of one size. C is today's identity and does not move. A's separator is space, so A is drawn
+    Devanagari of one size. C is today's identity, so A moves first. A's separator is space, so A is drawn
     at a scale where space and size do the separating: an edition item's headline is 28 and the first
     item's 34 at compact, one step up from expanded (34 and 44); 64 between edition items at compact and
     96 from medium, 96 between sections; an item's position is a figure at its headline's size in weight
@@ -91,7 +92,9 @@ one of them; each page carries its own fixes.
     further cold readers of the redrawn pages all found the three different in kind in English, and A and
     C still cousins in Hindi: in Devanagari a sans and a serif of the same weight read alike, so size and
     space are what is left to tell them apart, and A does not give them up in the scripts most readers
-    use.
+    use. Three more readers of that drawing said the same of Hindi, and that the likeness is in C's
+    headline: Noto Serif Devanagari at 600 reads as a heavy sans at a phone's size. So **C's headline in
+    the Indian scripts is weight 500**, where the serif's thick and thin strokes show; Latin stays 600.
 
 ## 2. What each direction's page contains
 
