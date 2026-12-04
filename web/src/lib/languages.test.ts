@@ -17,6 +17,22 @@ describe("detectScript", () => {
     expect(detectScript(text)).toBe(lang);
   });
 
+  it("reads a Bengali sentence ending in a danda as Bengali, not Hindi", () => {
+    expect(detectScript("কলকাতায় ভারী বৃষ্টি।")).toBe("bn");
+  });
+
+  it("counts the danda, which several scripts share, as no script\x27s letter", () => {
+    expect(detectScript("। ॥")).toBeNull();
+  });
+
+  it("leaves an English headline holding one Urdu word untagged", () => {
+    expect(detectScript("Minister thanks voters with a شکریہ after the result")).toBeNull();
+  });
+
+  it("reads a Kannada headline holding an English name as Kannada", () => {
+    expect(detectScript("ಬೆಂಗಳೂರಿನಲ್ಲಿ Siddaramaiah ಭಾಷಣ")).toBe("kn");
+  });
+
   it("returns null for Latin script", () => {
     expect(detectScript("New Delhi")).toBeNull();
   });

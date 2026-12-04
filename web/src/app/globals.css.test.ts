@@ -75,9 +75,21 @@ describe("Indic and Urdu typography", () => {
     expect(body).toMatch(/line-height:\s*1\.35\s*!important/);
   });
 
-  it("runs Urdu and Arabic right to left on taller lines", () => {
-    expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*\{[^}]*direction:\s*rtl[^}]*line-height:\s*2/m);
+  // The direction comes from the text, not the tag: an Urdu outlet\x27s English headline stays left to right.
+  it("runs Urdu and Arabic text in its own direction on taller lines", () => {
+    const body = rule(/^:is\(:lang\(ur\), :lang\(ar\)\)(?=\s*\{)/m);
+    expect(body).toMatch(/unicode-bidi:\s*plaintext/);
+    expect(body).not.toMatch(/direction:/);
+    expect(body).toMatch(/line-height:\s*2/);
     expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title\)\s*\{[^}]*line-height:\s*1\.8/m);
+  });
+});
+
+// A chip focused by keyboard scrolls flush to the edge, under the fade; the padding keeps it clear.
+describe("scroll cue", () => {
+  it("keeps a focused chip out of the faded gutter", () => {
+    const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
+    expect(css.match(/^\.p-scroll-cue\s*\{([^}]*)\}/m)?.[1]).toMatch(/scroll-padding-inline:\s*var\(--gutter\)/);
   });
 });
 

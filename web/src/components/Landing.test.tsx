@@ -27,7 +27,8 @@ vi.mock("@/lib/lenses", () => ({
   ],
 }));
 
-import { Landing, ratesTone } from "@/components/Landing";
+import { Landing } from "@/components/Landing";
+import { ratesTone } from "@/components/HowItWorks";
 
 const outlet = (p: string) => ({ slug: p, publisher: p, name: p, code: p.toUpperCase(), origin: "national", language: "en", domain: null });
 const row = (id: string, over: Partial<FeedItem> = {}): FeedItem =>

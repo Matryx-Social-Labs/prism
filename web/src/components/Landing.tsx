@@ -6,7 +6,7 @@ import { RouteMap } from "@/components/RouteMap";
 import { Said } from "@/components/Said";
 import { StoryCard } from "@/components/StoryCard";
 import { PlanCards, StatusColumns } from "@/components/StatusGrid";
-import { REFUSALS, RuledList } from "@/components/HowItWorks";
+import { REFUSALS, RuledList, ratesTone } from "@/components/HowItWorks";
 import { Faq } from "@/components/landing/Faq";
 import { ArrowRight } from "@/components/icons";
 import { IndicName } from "@/components/landing/IndicName";
@@ -46,17 +46,6 @@ import { Ago } from "@/components/Ago";
 const CTA = "Read today’s record";
 /** The three refusals a first visitor needs most: counts, quotes, no ratings (the rest are on /about). */
 const LANDING_REFUSALS = [0, 2, 4].map((i) => REFUSALS[i]);
-
-/**
- * True when the text talks about the tone or sentiment of coverage: the lens
- * demo must not print a brief that rates tone on a page that promises Prism
- * rates no report's tone.
- */
-// ponytail: a naive word filter (it also drops "the Positive Party"); the source
-// fix is task T-008-b (briefs never rate tone), after which this can go.
-export function ratesTone(text: string): boolean {
-  return /\b(tone|tones|tonal|sentiment|positive|negative|neutral)\b/i.test(text);
-}
 
 type Evidence = {
   rows: FeedItem[];

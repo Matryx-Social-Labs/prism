@@ -4,6 +4,7 @@ import { ChevronDown } from "@/components/icons";
 import { StatusPill } from "@/components/StatusPill";
 import type { TrendingStory } from "@/lib/api";
 import { arcHref, spanDays } from "@/lib/arc";
+import { headlineLang } from "@/lib/languages";
 import { sectorGroup, subjectHref, type TrailStep } from "@/lib/sectors";
 import { followRel } from "@/lib/seo";
 
@@ -105,7 +106,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
                       .flatMap((part, i) => (i ? [<span key={`sep${i}`} className="p-meta__sep" />, part] : [part]))}
                   </span>
                 </span>
-                <span className="text-balance underline-offset-4 group-hover:underline" style={{ font: "var(--t-title)" }}>{s.hero_title ?? s.label}</span>
+                <span lang={headlineLang(s.hero_title ?? s.label)} className="text-balance underline-offset-4 group-hover:underline" style={{ font: "var(--t-title)" }}>{s.hero_title ?? s.label}</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-2.5">
                   <span className="p-count whitespace-normal">{plural(s.developments, verified ? "development" : "record")} · {plural(s.source_count, "outlet")}</span>
                 </span>

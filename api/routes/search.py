@@ -51,7 +51,13 @@ async def search(
     # was "Magnitude 5.3 earthquake strikes Nepal's Koshi province" (2026-12-04).
     # Only the parameter names are generated; the reader's words stay bound.
     pattern = f"%{q.strip()}%"
-    words = {f"w{i}": f"%{w}%" for i, w in enumerate((q.split() or [""])[:SEARCH_MAX_WORDS])}
+    # A repeated word adds cost and no meaning; a one-letter word matches nearly every
+    # row, so it is dropped when the query has a longer word to search on.
+    distinct = list(dict.fromkeys(q.split()))
+    kept = ([w for w in distinct if len(w) > 1] or distinct)[:SEARCH_MAX_WORDS]
+    if not kept:  # spaces only: nothing was asked
+        return SearchResponse(items=[], lens=active_lens.slug, stories=[])
+    words = {f"w{i}": f"%{w}%" for i, w in enumerate(kept)}
     every_word = " AND ".join(
         f"""(e.title ILIKE :{k} OR e.summary ILIKE :{k}
                    OR e.id IN (

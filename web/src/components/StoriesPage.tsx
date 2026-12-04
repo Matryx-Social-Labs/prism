@@ -10,6 +10,7 @@ import { fetchTrending, type TrendingStory } from "@/lib/api";
 import { arcHref, isStale, spanDays } from "@/lib/arc";
 import { Ago } from "@/components/Ago";
 import { istTime } from "@/lib/dateline";
+import { headlineLang } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope as SharedScope } from "@/lib/scope";
 import { navFilter, navItem, sectorGroup } from "@/lib/sectors";
@@ -205,7 +206,7 @@ function ArcRow({ story }: { story: TrendingStory }) {
             </span>
           )}
         </div>
-        <h2 className="text-balance group-hover:underline" style={{ font: "var(--t-title)", textUnderlineOffset: 4, textDecorationThickness: 1 }}>
+        <h2 lang={headlineLang(story.label ?? story.hero_title)} className="text-balance group-hover:underline" style={{ font: "var(--t-title)", textUnderlineOffset: 4, textDecorationThickness: 1 }}>
           {story.label ?? story.hero_title}
         </h2>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">

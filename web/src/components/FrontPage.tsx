@@ -222,7 +222,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
         if (id) rememberOpened(id);
       }}
     >
-      <ReadingKey className="pb-3" />
+      <ReadingKey codes />
       <TodayDesk layout={layout} developing={developing} primaryLang={primaryLang} lastOpened={lastOpened} />
     </div>
   ) : (

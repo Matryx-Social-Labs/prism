@@ -4,7 +4,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { StatusPill } from "@/components/StatusPill";
 import type { StoryEdge, TrendingStoryDetail } from "@/lib/api";
 import { istTime, reportedAt, shortDate } from "@/lib/dateline";
-import { detectScript, langName } from "@/lib/languages";
+import { detectScript, headlineLang, langName } from "@/lib/languages";
 import { sectorGroup } from "@/lib/sectors";
 import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
 import { WhoReported } from "./WhoReported";
@@ -45,7 +45,7 @@ function Latest({ d, quiet, storyOutlets }: { d: StoryEdge; quiet: boolean; stor
         <h2 id="latest-title" className="p-eyebrow">{quiet ? "Last development" : "Latest"}</h2>
         {when && <time dateTime={at ?? undefined} className="p-count">{when}</time>}
       </div>
-      <Link href={`/story/${d.id}`} lang={(d.headline_lang !== "en" && d.headline_lang) || detectScript(d.title) || d.headline_lang || undefined} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
+      <Link href={`/story/${d.id}`} lang={headlineLang(d.title, d.headline_lang)} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title)", color: "var(--ink)" }}>{d.title}</Link>
       {by && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{lang ? `${by} in ${langName(lang)}` : by}</p>}
       {single && storyOutlets > 1 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>One source so far</p>}
       {spread && <p className="p-count">{spread}</p>}

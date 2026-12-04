@@ -499,8 +499,15 @@
 :is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as)):is(h1, h2, h3, .p-row__title) {
   line-height: 1.35 !important;
 }
+/* Urdu and Arabic take their direction from the text, not the tag: `plaintext` is
+   the CSS form of `dir="auto"` (each paragraph's first strong character sets its
+   direction, and `text-align: start` its side; the layout around stays left to
+   right). `lang` is sometimes the outlet's language (SourceList), and an Urdu
+   outlet's English headline came out right-aligned with its arrow flipped. CSS,
+   not a `dir` attribute, because about twenty elements carry `lang` and one rule
+   reaches them all. */
 :is(:lang(ur), :lang(ar)) {
-  direction: rtl;
+  unicode-bidi: plaintext;
   line-height: 2 !important;
 }
 :is(:lang(ur), :lang(ar)):is(h1, h2, h3, .p-row__title) {
@@ -540,7 +547,7 @@ button:disabled { cursor: not-allowed; }
 /* A chip row that scrolls sideways fades at its trailing edge, so a row cut mid-word reads as
    "more this way". The fade is exactly as wide as the row's own end padding (the gutter), so the
    last chip is clear of it once the row is scrolled to its end. */
-.p-scroll-cue { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); }
+.p-scroll-cue { scroll-padding-inline: var(--gutter); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); }
 /* A link in the reading voice: the accent, underlined on hover only. */
 .p-link { color: var(--link); text-decoration: none; font-weight: 600; }
 .p-link:hover { color: var(--link-hover); text-decoration: underline; }
