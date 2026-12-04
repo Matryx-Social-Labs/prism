@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.3] - 2026-12-04
+
+### Fixed — a brief no longer rates how the coverage sounds
+- Prism promises it rates neither an outlet's politics nor a report's tone, but about half of all Reader briefs
+  said things like "Coverage across Indian outlets is uniformly positive or neutral" (public-API sample of
+  2026-12-04: 550 of 1,087 multi-outlet records; 297 of 639 on a held-out set of other days). The landing's lens
+  demo printed one. Every brief writer (the extractor, the analysis pass, the API, the sweep) now drops each
+  sentence that rates the coverage's tone, and each watch point that does; a brief with nothing left is
+  dropped with its points (`correlation/briefs.strip_tone_ratings`). The coverage must be what is rated: a
+  person's tone ("the Governor struck a conciliatory tone"), a result ("reported positive results"), a test,
+  a country's neutrality and lab or audit reports survive. Blind labelling of the 300 held-out cuts: 299 were
+  ratings. About 1 cut in 8 also carried a second fact, which goes with it. Each cut logs `lens_brief_tone_cut`.
+- The `lens-brief` and `event-analysis` prompt fallbacks ask where the reports differ on facts, never how the
+  coverage sounds. **Live only after republishing to Langfuse:**
+  `uv run python evals/sync_prompts.py lens-brief event-analysis`.
+- `tools/repair_tone_briefs.py`: a dry run lists every stored sentence and point it would cut (TSV) and counts
+  them; `--apply` journals the old briefs and writes only records unchanged since they were read. Nothing is
+  repaired until the founder runs it. The landing's own tone filter (`usableBrief`) stays until then.
+
 ## [0.0.140.2] - 2026-12-04
 
 ### Changed — npm workspaces at the repo root; `packages/*` can be imported by the web (no reader-facing change)
