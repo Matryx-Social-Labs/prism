@@ -122,12 +122,16 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        # npm workspaces: one lockfile at the repo root; web and its packages/*.
+        working-directory: .
+        run: npm ci --workspace web --include-workspace-root --no-audit --no-fund
 
       - name: Test (vitest)
+        # From the root: the web's suite and every package's (packages/*).
+        working-directory: .
         run: npm test
 
       - name: Lint (eslint — rules-of-hooks and exhaustive-deps were never enforced before 0.0.86)
@@ -234,7 +238,7 @@ jobs:
             "https://api.vercel.com/v13/deployments/$PROD_HOST?teamId=$VERCEL_ORG_ID" \
             | jq -r '.meta.prismSha // empty') || live=""
           if [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null \
-             && git diff --quiet "$live" "$GITHUB_SHA" -- web/ vercel.json .github/workflows/ci.yml; then
+             && git diff --quiet "$live" "$GITHUB_SHA" -- web/ packages/ package.json package-lock.json vercel.json .github/workflows/ci.yml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "### Web unchanged since ${live:0:7} (live) — deploy skipped, page cache kept" >> "$GITHUB_STEP_SUMMARY"
           else

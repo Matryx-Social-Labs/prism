@@ -52,8 +52,12 @@ fi
 uv sync --frozen
 echo "python: venv synced"
 
-if [ ! -f web/node_modules/.package-lock.json ]; then  # npm writes it last, so a half install is redone
-  (cd web && npm ci --no-audit --no-fund)
+# npm workspaces: one lockfile and one node_modules at the repo root. A web/node_modules
+# from before them would shadow it, so it goes. npm writes the marker last, so a half
+# install is redone.
+if [ ! -f node_modules/.package-lock.json ]; then
+  rm -rf web/node_modules
+  npm ci --workspace web --include-workspace-root --no-audit --no-fund
 fi
 echo "web: node_modules present"
 

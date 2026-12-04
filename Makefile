@@ -40,8 +40,8 @@ test: fresh-test-db  ## Python tests on a fresh test database
 test-db: fresh-test-db  ## The same, and a DB test that cannot reach the database FAILS instead of skipping
 	PRISM_REQUIRE_DB=1 uv run pytest -q
 
-web:  ## Web tests + typecheck + build
-	cd web && npm test && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts
+web:  ## Web and packages/* tests + typecheck + build
+	npm test && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts
 
 # The workspace's test database (scripts/workspace_setup.sh writes it to .env).
 # The test targets migrate and test THAT database. Exported only when set (an
@@ -76,7 +76,7 @@ agent.rag, personalization.ranking, common.lenses"
 	uv run alembic downgrade -1
 	uv run alembic upgrade head
 	PRISM_REQUIRE_DB=1 uv run pytest -q
-	cd web && npm test && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts
+	npm test && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts
 	@echo ""
 	@echo "  check: PASS"
 
