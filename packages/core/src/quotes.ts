@@ -1,6 +1,6 @@
 // A quote's address, /story/<id>/quote/<n>: the API's `id`, a hash of the
 // quote's words, so a newer report can never renumber a link already shared
-// (the quote card, lib/ogCard QuoteCard, and the share link on each quote).
+// (the web's quote card and the share link on each quote).
 // Before 27 Sep 2026 the address was `<speaker index>-<claim index>` in the
 // order the record listed them; the API maps each such position to the quote
 // now holding its words (`quote_aliases`), and an older payload without the

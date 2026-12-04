@@ -1,4 +1,4 @@
-/** Pure helpers on the reports, callable from server components (see lib/coverage.ts for why). */
+/** Pure helpers on the reports: an outlet's fallback code, the [n] index, the languages not yet read. */
 export function fallbackCode(name: string | null | undefined): string {
   const words = (name ?? "").replace("—", " ").split(/\s+/).filter((w) => w && !/^(the|of|news|&|and)$/i.test(w));
   if (words.length === 0) return "?";
