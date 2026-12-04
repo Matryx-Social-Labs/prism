@@ -1,40 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { FeedItem } from "@/lib/api";
-import { billingDay, istDate, istStamp, istTag, istTime, newsTime, origins, shortDate } from "@/lib/dateline";
-
-function item(id: string, sector: string, over: Partial<FeedItem> = {}): FeedItem {
-  return {
-    id,
-    title: `t-${id}`,
-    headline_lang: null,
-    available_languages: [],
-    summary: null,
-    sector,
-    subsector: null,
-    regions: [],
-    image_url: null,
-    is_regional: false,
-    coverage: null,
-    event_type: null,
-    source_count: 1,
-    cvss_score: null,
-    cvss_severity: null,
-    kev_listed: false,
-    cve_ids: [],
-    tickers: [],
-    catalyst: null,
-    price_impact_direction: null,
-    last_updated_at: "2026-07-27T10:00:00Z",
-    score: 1,
-    ...over,
-  } as FeedItem;
-}
+import { billingDay, istDate, istStamp, istTag, istTime, newsTime, origins, shortDate } from "./dateline";
 
 describe("the ledger rail", () => {
   it("orders origins by volume and caps them, because the rail is 104px", () => {
-    const i = item("a", "politics", {
-      coverage: { origins: { AE: 3, IN: 27, UK: 1, US: 9 }, unknown: 0, single_origin: false },
-    } as Partial<FeedItem>);
+    const i = { coverage: { origins: { AE: 3, IN: 27, UK: 1, US: 9 }, unknown: 0, single_origin: false } };
     expect(origins(i)).toBe("IN ×27 · US ×9 · AE ×3");
   });
 
@@ -110,7 +79,7 @@ describe("billingDay — the Indian calendar day Razorpay bills on", () => {
     expect(istTag("Asia/Calcutta")).toBe("");
     expect(istTag("Europe/Berlin")).toBe("IST");
     expect(istTag("UTC")).toBe("IST");
-    // The suite runs on IST (vitest.setup), so the rendered date is untagged here.
+    // The suite runs on IST (the test script pins TZ), so the rendered date is untagged here.
     expect(billingDay("2027-09-20T18:30:00Z")).not.toContain("IST");
   });
 });

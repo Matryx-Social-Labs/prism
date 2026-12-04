@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { staleSince } from "@/lib/staleness";
+import { staleSince } from "./staleness";
 
 const now = Date.parse("2026-09-17T10:00:00Z");
 const row = (iso: string) => ({ latest_published_at: iso, last_updated_at: iso });
