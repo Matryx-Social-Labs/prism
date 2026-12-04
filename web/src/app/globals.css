@@ -645,13 +645,13 @@ button:disabled { cursor: not-allowed; }
 .p-row { display: flex; flex-direction: column; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); color: inherit; text-decoration: none; transition: border-color var(--t-micro) var(--ease), box-shadow var(--t-micro) var(--ease); }
 .p-row:hover { border-color: var(--line-strong); color: inherit; }
 /* Pressed: the tab bar's feedback (opacity .65), on link rows only (.p-row also frames
-   cards that go nowhere). .p-pressable carries it to rows that are not .p-row. */
-a.p-row:active, .p-pressable:active { opacity: .65; }
+   cards that go nowhere). Other pressed links use Tailwind's active:opacity-65. */
+a.p-row:active { opacity: .65; }
 .p-row:hover .p-row__title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .p-row--single { border-style: dashed; border-color: var(--line-strong); }
 .p-row--stale { opacity: .62; }
 /* A stale row pressed dims further; the .65 above would brighten it. */
-a.p-row--stale:active, .p-pressable.p-row--stale:active { opacity: .45; }
+a.p-row--stale:active { opacity: .45; }
 .p-row--lead { border-color: var(--line-strong); border-top: var(--rule-section) solid var(--ink); }
 .p-row__title { font: var(--t-title); letter-spacing: -0.005em; color: var(--ink); text-wrap: balance; }
 .p-row--lead .p-row__title { font: var(--t-display-m); letter-spacing: var(--track-display); }

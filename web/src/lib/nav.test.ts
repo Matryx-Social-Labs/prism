@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cameFromInside, notePath, takeTraversal } from "@/lib/nav";
+import { arrivedByTraversal, cameFromInside, notePath } from "@/lib/nav";
 
 describe("nav memory", () => {
   afterEach(() => window.sessionStorage.clear());
@@ -27,18 +27,29 @@ describe("nav memory", () => {
 // a typed URL or a reload start at the top: restoring there was a 0.587 CLS jump.
 describe("history traversal", () => {
   afterEach(() => {
-    takeTraversal(); // never leak a pending traversal into the next test
+    // never leak a pending traversal into the next test: leave the page
+    window.history.pushState(null, "", "/elsewhere");
+    notePath("/elsewhere");
     window.history.replaceState(null, "", "/");
   });
 
   it("a plain load or link navigation is not a traversal", () => {
-    expect(takeTraversal()).toBe(false);
+    expect(arrivedByTraversal()).toBe(false);
   });
 
-  it("a popstate (client back/forward) is a traversal, consumed once", () => {
+  it("a popstate (client back/forward) is a traversal while the reader stays on its page", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(takeTraversal()).toBe(true);
-    expect(takeTraversal()).toBe(false);
+    expect(arrivedByTraversal()).toBe(true);
+    expect(arrivedByTraversal()).toBe(true); // a re-check (StrictMode, a key change) reads the same
+  });
+
+  it("a URL change in place (a new search term) ends the traversal, even back to the same URL", () => {
+    window.history.replaceState(null, "", "/search?q=mon");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.history.replaceState(null, "", "/search?q=monsoon");
+    expect(arrivedByTraversal()).toBe(false);
+    window.history.replaceState(null, "", "/search?q=mon");
+    expect(arrivedByTraversal()).toBe(false);
   });
 
   // REGRESSION (T-008 review): back to the list, a tap away before the list was ready
@@ -49,21 +60,21 @@ describe("history traversal", () => {
     window.history.pushState(null, "", "/story/b");
     notePath("/story/b");
     window.history.pushState(null, "", "/feed"); // a link back to the list
-    expect(takeTraversal()).toBe(false);
+    expect(arrivedByTraversal()).toBe(false);
   });
 
   it("a traversal is kept while the reader is still on the page it landed on", () => {
     window.history.replaceState(null, "", "/feed");
     window.dispatchEvent(new PopStateEvent("popstate"));
     notePath("/feed");
-    expect(takeTraversal()).toBe(true);
+    expect(arrivedByTraversal()).toBe(true);
   });
 
   it("a back that landed elsewhere does not carry to the next link navigation", () => {
     window.history.replaceState(null, "", "/story/b");
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.history.pushState(null, "", "/feed"); // then a link to /feed
-    expect(takeTraversal()).toBe(false);
+    expect(arrivedByTraversal()).toBe(false);
   });
 
   it("a document loaded by back/forward is a traversal for its first page only", async () => {
@@ -72,8 +83,11 @@ describe("history traversal", () => {
       { type: "back_forward" } as PerformanceNavigationTiming,
     ]);
     const fresh = await import("@/lib/nav");
-    expect(fresh.takeTraversal()).toBe(true);
-    expect(fresh.takeTraversal()).toBe(false);
+    expect(fresh.arrivedByTraversal()).toBe(true);
+    window.history.pushState(null, "", "/story/b");
+    fresh.notePath("/story/b");
+    window.history.pushState(null, "", "/"); // a link back
+    expect(fresh.arrivedByTraversal()).toBe(false);
   });
 
   it("a reload is not a traversal", async () => {
@@ -82,6 +96,6 @@ describe("history traversal", () => {
       { type: "reload" } as PerformanceNavigationTiming,
     ]);
     const fresh = await import("@/lib/nav");
-    expect(fresh.takeTraversal()).toBe(false);
+    expect(fresh.arrivedByTraversal()).toBe(false);
   });
 });

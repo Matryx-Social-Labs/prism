@@ -99,12 +99,12 @@ describe("pressed rows", () => {
   const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
   // Only a link row is pressed: .p-row also frames cards that go nowhere (the pulse page).
   it("dims a link row while pressed, as the tab bar does", () => {
-    expect(css).toMatch(/^a\.p-row:active, \.p-pressable:active\s*\{\s*opacity:\s*\.65;\s*\}/m);
+    expect(css).toMatch(/^a\.p-row:active\s*\{\s*opacity:\s*\.65;\s*\}/m);
   });
   // A stale row (.62) must dim further when pressed, not brighten to .65 — after the stale rule.
   it("dims a pressed stale row below its resting opacity", () => {
     const stale = css.search(/^\.p-row--stale\s*\{/m);
-    const pressed = css.search(/^a\.p-row--stale:active, \.p-pressable\.p-row--stale:active\s*\{\s*opacity:\s*\.45;\s*\}/m);
+    const pressed = css.search(/^a\.p-row--stale:active\s*\{\s*opacity:\s*\.45;\s*\}/m);
     expect(stale).toBeGreaterThan(-1);
     expect(pressed).toBeGreaterThan(stale);
   });

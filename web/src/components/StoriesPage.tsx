@@ -189,7 +189,7 @@ function ArcRow({ story }: { story: TrendingStory }) {
       <Link
         href={arcHref(story)}
         rel={followRel(verified)}
-        className={`group p-pressable grid gap-2 border-b py-4 ${single ? "p-row--single" : ""} ${stale ? "p-row--stale" : ""}`}
+        className={`group grid gap-2 border-b py-4 ${single ? "p-row--single" : ""} ${stale ? "p-row--stale" : ""} active:opacity-65`}
         style={{ borderColor: single ? "var(--line-strong)" : "var(--line)", color: "var(--ink)" }}
       >
         <div className="flex flex-wrap items-center gap-2">

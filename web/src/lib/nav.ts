@@ -43,9 +43,21 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** True once if the current URL was reached by back/forward; consumes the flag. */
-export function takeTraversal(): boolean {
-  const hit = traversedTo !== null && traversedTo === here();
-  traversedTo = null;
-  return hit;
+/** True while the reader is on the URL a back/forward landed on. Leaving it
+ *  (notePath) or changing the URL in place (a search term) ends the traversal. */
+export function arrivedByTraversal(): boolean {
+  if (traversedTo !== here()) traversedTo = null;
+  return traversedTo !== null;
+}
+
+type Modifiers = { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean };
+
+/** A modified click opens a tab or window, not a navigation in this one. */
+export function withModifier(e: Modifiers): boolean {
+  return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+}
+
+/** A plain tap on the link to the page already shown: Next scrolls to the top only after the server round trip. */
+export function topIfHere(e: Modifiers, pathname: string | null, href: string): void {
+  if (pathname === href && !withModifier(e)) window.scrollTo(0, 0);
 }

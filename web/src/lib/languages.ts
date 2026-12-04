@@ -55,13 +55,11 @@ export function headlineLang(title: string, tagged?: string | null): string | un
   return (tagged !== "en" && tagged) || detectScript(title) || tagged || undefined;
 }
 
-const RIGHT_TO_LEFT = new Set(["ur", "ar"]);
-
 /** `lang`, plus `dir="auto"` for a right-to-left language: the text, not the tag, sets the side, so an
  *  English headline tagged with an Urdu outlet's language stays left to right. */
 export function textAttrs(lang: string | null | undefined): { lang?: string; dir?: "auto" } {
   if (!lang) return {};
-  return RIGHT_TO_LEFT.has(lang) ? { lang, dir: "auto" } : { lang };
+  return lang === "ur" || lang === "ar" ? { lang, dir: "auto" } : { lang };
 }
 
 /** "Kannada, English and 9 more languages": a list a sentence can hold, in the order given. */

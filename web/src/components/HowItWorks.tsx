@@ -81,7 +81,7 @@ const ACCOUNTABILITY: [string, string][] = [
  */
 // ponytail: a naive word filter (it also drops "the Positive Party"); the source
 // fix is task T-008-b (briefs never rate tone), after which this can go.
-export function ratesTone(text: string): boolean {
+function ratesTone(text: string): boolean {
   return /\b(tone|tones|tonal|sentiment|positive|negative|neutral)\b/i.test(text);
 }
 

@@ -45,15 +45,11 @@ async def search(
     # "Nanavati Hospital" sits in a record's cast without being in its headline
     # or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
     #
-    # The query is words, not a phrase: a record matches when EVERY word is found
-    # in its title, its summary or a cast name (each word may sit in a different
-    # one). As one phrase, "earthquake Nepal" found nothing while the day's lead
-    # was "Magnitude 5.3 earthquake strikes Nepal's Koshi province" (2026-12-04).
+    # Every word must be found in the title, summary or a cast name, not the whole
+    # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
     # Only the parameter names are generated; the reader's words stay bound.
     pattern = f"%{q.strip()}%"
-    # A repeated word adds cost and no meaning; a one-letter word matches nearly every
-    # row, so it is dropped when the query has a longer word to search on. A digit
-    # is kept: the "9" in "Class 9 exam" is what tells it from Class 7.
+    # A single letter filters nothing as a substring; a digit is kept ("Class 9").
     distinct = list(dict.fromkeys(q.split()))
     kept = ([w for w in distinct if len(w) > 1 or w.isdigit()] or distinct)[:SEARCH_MAX_WORDS]
     if not kept:  # spaces only: nothing was asked
@@ -84,10 +80,8 @@ async def search(
                 -- The record the query NAMES leads: a title match outranks a
                 -- fresher record that only mentions it in its summary or cast
                 -- ("Sun Pharma" sank below the day's market wraps, audit
-                -- 2026-09-27 P0 #7). Then the phrase in the summary or a cast
-                -- name (all that was found before words were searched apart, so
-                -- scattered words never displace it), then a title holding every
-                -- word, apart; recency orders within each tier.
+                -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
+                -- scattered words; recency orders within each tier.
                 ORDER BY (e.title ILIKE :q) DESC, (e.summary ILIKE :q OR {in_cast("q")}) DESC,
                          ({every_word_in_title}) DESC, e.last_updated_at DESC
                 LIMIT :limit

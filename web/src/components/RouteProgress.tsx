@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { withModifier } from "@/lib/nav";
 
 // The App Router has no route events, so a tap on a link to another page is
 // noticed here: a 2px line at the top if the next page is not up in 150 ms.
@@ -14,7 +15,7 @@ export function RouteProgress() {
 }
 
 function Line() {
-  const here = `${usePathname()}?${useSearchParams()?.toString() ?? ""}`;
+  const here = `${usePathname()}?${useSearchParams().toString()}`;
   // The route the line was shown on: a route change hides it by no longer matching.
   const [shownOn, setShownOn] = useState<string | null>(null);
 
@@ -23,8 +24,9 @@ function Line() {
     let hide: ReturnType<typeof setTimeout> | undefined;
     // Capture phase: Link calls preventDefault on its own click, so in bubble every link looks handled.
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element | null)?.closest?.("a");
+      if (e.defaultPrevented || e.button !== 0 || withModifier(e)) return;
+      // The target can be a text node or the document, which have no closest().
+      const a = e.target instanceof Element ? e.target.closest("a") : null;
       // data-no-progress: a link whose tap may open something instead of navigating (EntityText's card).
       if (!a || a.target === "_blank" || a.hasAttribute("download") || a.hasAttribute("data-no-progress")) return;
       const url = new URL(a.href, location.href);

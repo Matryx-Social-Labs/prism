@@ -28,7 +28,7 @@ vi.mock("@/lib/lenses", () => ({
 }));
 
 import { Landing } from "@/components/Landing";
-import { ratesTone } from "@/components/HowItWorks";
+import { usableBrief } from "@/components/HowItWorks";
 
 const outlet = (p: string) => ({ slug: p, publisher: p, name: p, code: p.toUpperCase(), origin: "national", language: "en", domain: null });
 const row = (id: string, over: Partial<FeedItem> = {}): FeedItem =>
@@ -224,17 +224,20 @@ describe("Landing", () => {
   });
 });
 
-describe("ratesTone", () => {
-  it("catches a sentence about the tone of coverage, and passes plain reporting", () => {
-    expect(ratesTone("Coverage was uniformly positive and neutral in tone.")).toBe(true);
-    expect(ratesTone("Reports were largely negative about the plan.")).toBe(true);
-    expect(ratesTone("The council voted to widen the road.")).toBe(false);
+// The brief alone, no watch points: does the tone filter keep it?
+const briefOf = (reader: string) => usableBrief({ ...record("t"), lens_briefs: { reader }, lens_points: {} } as EventDetail);
+
+describe("usableBrief tone filter", () => {
+  it("drops a brief about the tone of coverage, and keeps plain reporting", () => {
+    expect(briefOf("Coverage was uniformly positive and neutral in tone.")).toBeNull();
+    expect(briefOf("Reports were largely negative about the plan.")).toBeNull();
+    expect(briefOf("The council voted to widen the road.")).toBe("The council voted to widen the road.");
   });
 
   // A naive word filter: a proper noun that is also a tone word is a false
   // positive. It costs a demo candidate, never a wrong sentence on the page.
   it("also drops a brief that merely names the Positive Party", () => {
-    expect(ratesTone("The Positive Party won the seat.")).toBe(true);
+    expect(briefOf("The Positive Party won the seat.")).toBeNull();
   });
 });
 

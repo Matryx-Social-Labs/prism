@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { takeTraversal } from "@/lib/nav";
+import { arrivedByTraversal } from "@/lib/nav";
 
 // Restore window scroll on return-navigation to a list page. Save while the reader
 // scrolls (guarded against the spurious 0 the router writes when they tap into a
 // detail page), then restore once `ready` — the list's data is present. Restore
-// only when this page was reached by back/forward (lib/nav takeTraversal): a link,
+// only when this page was reached by back/forward (lib/nav arrivedByTraversal): a link,
 // a typed URL or a reload starts at the top. Restoring on every mount landed a
 // reader who tapped "Today" mid-page (CLS 0.587 against 0.017).
 //
@@ -85,13 +85,6 @@ export function useScrollRestore(key: string, ready: boolean) {
   }, [key]);
 
   const restored = useRef(false);
-  // takeTraversal() is one-shot, so its answer is held per URL: StrictMode's
-  // re-run must not find it consumed, and a key that changes on the SAME URL
-  // (FrontPage's saved scope loading after a first render under `all`) must
-  // still restore the back it arrived by. A new URL — /sector/a -> /sector/b by
-  // link, or the search page's router.replace on a new term — takes a fresh one.
-  const traversal = useRef(false);
-  const traversalUrl = useRef<string | null>(null);
   // Next does not remount a client component when only a dynamic segment
   // changes, so /sector/a -> /sector/b keeps these refs. Without re-arming on
   // the key, sector B never restores its own offset (and, inside the settle
@@ -105,12 +98,7 @@ export function useScrollRestore(key: string, ready: boolean) {
   useEffect(() => {
     if (restored.current || !ready) return;
     restored.current = true;
-    const url = window.location.pathname + window.location.search;
-    if (traversalUrl.current !== url) {
-      traversalUrl.current = url;
-      traversal.current = takeTraversal();
-    }
-    if (!traversal.current) return;
+    if (!arrivedByTraversal()) return;
     const y = readY(key);
     if (y <= 0) return;
 

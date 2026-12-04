@@ -1,21 +1,25 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
-import { takeTraversal } from "@/lib/nav";
+import { notePath } from "@/lib/nav";
 import { useScrollRestore } from "@/lib/useScrollRestore";
 import { resizeObservers } from "../../vitest.setup";
 
 const KEY = "test:scrollY";
 
-// Restoring is for a history back/forward only (lib/nav takeTraversal); a
+// Restoring is for a history back/forward only (lib/nav arrivedByTraversal); a
 // client-side one arrives as popstate. Every restore case starts with one.
 function back() {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
+// The reader leaves the page (NavMemory notes the new path), which ends a traversal.
+function leave() {
+  window.history.pushState(null, "", "/elsewhere");
+  notePath("/elsewhere");
+  window.history.replaceState(null, "", "/");
+}
 // The traversal flag is module state: never let one test's leak into the next.
-afterEach(() => {
-  takeTraversal();
-});
+afterEach(leave);
 
 function scrollTo(y: number) {
   window.scrollTo(0, y);
@@ -300,12 +304,13 @@ describe("useScrollRestore — only on history traversal", () => {
     expect(window.scrollY).toBe(800);
   });
 
-  it("the traversal is consumed: the next plain mount does not restore", () => {
+  it("the traversal ends with the page: a later plain mount does not restore", () => {
     sessionStorage.setItem(KEY, "800");
     back();
     const first = renderHook(() => useScrollRestore(KEY, true));
     expect(window.scrollY).toBe(800);
     first.unmount();
+    leave(); // away and back by link
     act(() => {
       Object.defineProperty(window, "scrollY", { value: 0, writable: true, configurable: true });
     });

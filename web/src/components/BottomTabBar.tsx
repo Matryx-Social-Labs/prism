@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SearchIcon, StoriesIcon, TodayIcon, WatchlistIcon, YouIcon } from "@/components/icons";
+import { topIfHere } from "@/lib/nav";
 
 type Tab = { href: string; label: string; Icon: (p: { size?: number }) => React.ReactNode };
 
@@ -57,8 +58,7 @@ export function BottomTabBar() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            // Next scrolls a same-URL tap to the top only after the server round trip.
-            onClick={(e) => pathname === href && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && window.scrollTo(0, 0)}
+            onClick={(e) => topIfHere(e, pathname, href)}
             className="relative flex touch-manipulation flex-col items-center justify-center gap-[3px] text-[11px] leading-none no-underline transition-opacity active:opacity-65"
             style={{ color: active ? "var(--ink)" : "var(--ink-3)", fontWeight: active ? 600 : 500 }}
           >
