@@ -11,6 +11,8 @@
 // cached per (family, weight, text) for the life of the server process, which
 // covers the repeat scrapes that follow a share.
 
+import { detectScript } from "@/lib/languages";
+
 // Design System v2 light tokens (design/tokens.json): share cards are light,
 // except the site card, which keeps the ink ground (outside/ShareCards.html v3).
 const DESIGN = {
@@ -38,6 +40,8 @@ export const OG_COLORS = DESIGN;
 // script its words use: a Kannada quote can sit under a Hindi-titled record.
 /** Urdu's record and reading faces: next/og (the fallback renderer, lib/cards) cannot draw them. */
 export const URDU_FAMILIES = ["Noto Nastaliq Urdu", "Noto Naskh Arabic"];
+/** Urdu's letters: Arabic, Arabic Supplement, and both presentation-form blocks (a regex class body). */
+export const ARABIC = "\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF";
 
 const SCRIPTS: [RegExp, string, string][] = [
   [/[\u0900-\u097F]/, "Noto Serif Devanagari", "Anek Devanagari"], // Hindi, Marathi
@@ -49,8 +53,7 @@ const SCRIPTS: [RegExp, string, string][] = [
   [/[\u0D00-\u0D7F]/, "Noto Serif Malayalam", "Anek Malayalam"],
   [/[\u0A00-\u0A7F]/, "Noto Serif Gurmukhi", "Anek Gurmukhi"],
   [/[\u0B00-\u0B7F]/, "Noto Serif Oriya", "Anek Odia"],
-  // Arabic, Arabic Supplement, and both presentation-form blocks.
-  [/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/, URDU_FAMILIES[0], URDU_FAMILIES[1]],
+  [new RegExp(`[${ARABIC}]`), URDU_FAMILIES[0], URDU_FAMILIES[1]],
 ];
 
 const scriptOf = (text: string) => SCRIPTS.find(([re]) => re.test(text));
@@ -130,13 +133,21 @@ export async function ogFonts(...text: string[]): Promise<OgFont[]> {
   return loaded.filter((f): f is OgFont => f !== null);
 }
 
-/** font-family stack for the record voice, each script's face first so it wins for its glyphs. */
-export function displayStack(text: string): string {
-  return [...scriptsOf(text).map((s) => s[1]), "Newsreader", "serif"].join(", ");
+/**
+ * The face of the script most of the text is in leads the stack, so it sets
+ * the letters both faces have: Noto Naskh Arabic carries a serif Latin of its
+ * own, and an English byline naming an Urdu outlet came out in it.
+ */
+function stack(text: string, faces: string[], latin: string, generic: string): string {
+  return [...(detectScript(text) ? [...faces, latin] : [latin, ...faces]), generic].join(", ");
 }
-/** font-family stack for the reading voice, each script's face first. */
+/** font-family stack for the record voice: each script's face, the majority's first. */
+export function displayStack(text: string): string {
+  return stack(text, scriptsOf(text).map((s) => s[1]), "Newsreader", "serif");
+}
+/** font-family stack for the reading voice: each script's face, the majority's first. */
 export function bodyStack(text: string): string {
-  return [...scriptsOf(text).map((s) => s[2]), "Anek Latin", "sans-serif"].join(", ");
+  return stack(text, scriptsOf(text).map((s) => s[2]), "Anek Latin", "sans-serif");
 }
 
 export const OG_MONO = "Geist Mono, monospace";

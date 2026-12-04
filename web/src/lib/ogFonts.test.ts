@@ -68,6 +68,13 @@ describe("the fonts a card loads", () => {
     expect(families).toEqual(expect.arrayContaining(["Noto Serif Devanagari", "Anek Devanagari", "Noto Serif Kannada", "Anek Kannada"]));
   });
 
+  // Noto Naskh Arabic has Latin letters of its own, in a serif: an English
+  // byline naming an Urdu outlet was set in them when Naskh led the stack.
+  it("leads with the Latin face when most of a line is Latin", () => {
+    expect(bodyStack("Headline as filed by روزنامہ جنگ · 1 report")).toBe("Anek Latin, Noto Naskh Arabic, sans-serif");
+    expect(bodyStack("روزنامہ جنگ کی رپورٹ")).toBe("Noto Naskh Arabic, Anek Latin, sans-serif");
+  });
+
   it("puts every script's family ahead of Newsreader when one block mixes two", () => {
     expect(displayStack("उत्तर ಕರ್ನಾಟಕ")).toBe("Noto Serif Devanagari, Noto Serif Kannada, Newsreader, serif");
   });

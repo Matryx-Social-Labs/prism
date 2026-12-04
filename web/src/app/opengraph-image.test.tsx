@@ -109,6 +109,12 @@ describe("the record's share card", () => {
     fetchEvent.mockResolvedValue(record({ sources: [report("a1", "jang", "ur")] }));
     expect(block(await storyCard() as unknown as Held, "The council widens the ring road").style.direction).not.toBe("rtl");
   });
+  // Left alone, the bidi algorithm carries the count after an Urdu name into
+  // its run and prints "1 · روزنامہ جنگ report".
+  it("isolates an Urdu outlet's name inside the English byline", async () => {
+    fetchEvent.mockResolvedValue(record({ sources: [{ ...report("a1", "jang", "ur"), source_name: "روزنامہ جنگ" }] }));
+    expect(await cardText(storyCard())).toContain("Headline as filed by \u2067روزنامہ جنگ\u2069 · 1 report");
+  });
 });
 
 describe("the card's renderer", () => {

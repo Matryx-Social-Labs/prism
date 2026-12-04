@@ -5,7 +5,7 @@ import { ORIGINS, type Origin } from "@/lib/coverage";
 import { shortDate, istTime } from "@/lib/dateline";
 import { detectScript } from "@/lib/languages";
 import { MARK_BAND, MARK_BOX, MARK_TRIANGLE, SPECTRUM_STOPS } from "@/lib/mark";
-import { OG_COLORS, OG_DISPLAY, OG_MONO, OG_SANS, bodyStack, displayStack } from "@/lib/ogFonts";
+import { ARABIC, OG_COLORS, OG_DISPLAY, OG_MONO, OG_SANS, bodyStack, displayStack } from "@/lib/ogFonts";
 
 // Share cards v3 (Claude Design, outside/ShareCards.html): 1200 × 630, the
 // record's voices, a 3px rule under the masthead, the coverage bar in its slot
@@ -78,20 +78,41 @@ const scriptOf = (text: string): Script => {
 const SCRIPT_LEADING = { indic: 1.35, urdu: 1.8 } as const;
 /** How large each script is set against the Latin step: Nastaliq a step down, since its taller lines hold fewer. */
 const SCRIPT_SIZE: Record<Script, number> = { latin: 1, indic: 0.9, urdu: 0.75 };
+/** How far past its line boxes Nastaliq's tails and strokes reach, in ems. */
+const NASTALIQ_REACH = 0.3;
 
 const leading = (text: string, latin: number) => {
   const s = scriptOf(text);
   return s === "latin" ? latin : SCRIPT_LEADING[s];
 };
+const ARABIC_RUN = new RegExp(`[${ARABIC}]+(?:\\s+[${ARABIC}]+)*`, "g");
+/**
+ * An Urdu name inside a left-to-right line, isolated (RLI … PDI): otherwise the
+ * bidi algorithm carries the digits after it into its run, and "روزنامہ جنگ · 3
+ * reports" prints as "3 · روزنامہ جنگ reports".
+ */
+const isolateUrdu = (text: string) => text.replace(ARABIC_RUN, (run) => `\u2067${run}\u2069`);
+
 /** Urdu is set from the right; the card's frame (lockup, path, bar, legend) stays left to right. */
 const side = (text: string): { direction?: "rtl" } => (scriptOf(text) === "urdu" ? { direction: "rtl" } : {});
 
 /** A block of record text in its own script's face, size, line height and side. Only Latin is tracked in. */
 function recordStyle(text: string, latinSize: number, latinLeading: number, tracking = 0) {
-  const latin = scriptOf(text) === "latin";
-  const fontSize = latinSize * SCRIPT_SIZE[scriptOf(text)];
-  return { fontFamily: displayStack(text), fontSize, lineHeight: leading(text, latinLeading), letterSpacing: latin ? tracking * fontSize : 0, ...side(text) };
+  const s = scriptOf(text);
+  const fontSize = latinSize * SCRIPT_SIZE[s];
+  // Nastaliq reaches past its line boxes: tails below the last line, keheh's stroke past the right edge.
+  const tail = s === "urdu" ? { paddingBottom: NASTALIQ_REACH * fontSize, paddingRight: NASTALIQ_REACH * fontSize } : {};
+  return { fontFamily: displayStack(text), fontSize, lineHeight: leading(text, latinLeading), letterSpacing: s === "latin" ? tracking * fontSize : 0, ...side(text), ...tail };
 }
+
+/**
+ * How wide a grapheme is in each script's record face against Newsreader's
+ * Latin letter (measured on Takumi renders of a news headline per script, 600).
+ * A block's size steps are read off its length in Latin letters, so a Tamil
+ * headline of 77 graphemes is stepped as the 186-letter line it is as wide as.
+ */
+const WIDTH: Record<string, number> = { hi: 1.22, bn: 1.52, gu: 1.48, pa: 1.42, or: 1.62, kn: 1.59, te: 1.73, ta: 2.42, ml: 2.37, ur: 0.94 };
+const span = (text: string) => glyphs(text).length * (WIDTH[detectScript(text) ?? ""] ?? 1);
 
 /** How many of a block's lines fit in `room` layout px: the line clamp that keeps it off what sits below. */
 const linesIn = (room: number, st: { fontSize: number; lineHeight: number }) => Math.max(1, Math.floor(room / (st.fontSize * st.lineHeight)));
@@ -292,8 +313,8 @@ export function StoryCard({ path, pill, meta = [], story, headline, byline, tall
 }) {
   const hasRoute = !!route && route.length > 1;
   const hasMeta = !!pill || meta.some(Boolean);
-  const n = glyphs(headline).length;
-  const latin = FORMATS[format].display * (hasRoute ? (n > 60 ? 52 : 62) : n > 95 ? 54 : n > 75 ? 60 : 66);
+  const n = span(headline);
+  const latin = FORMATS[format].display * (hasRoute ? (n > 60 ? 52 : 62) : n > 190 ? 42 : n > 150 ? 46 : n > 120 ? 50 : n > 95 ? 54 : n > 75 ? 60 : 66);
   const style = recordStyle(headline, latin, 1.06, -0.022);
   const room = textRoom(format) - ROOM.coverage - ROOM.gap - (hasMeta ? ROOM.meta : 0) - (story ? ROOM.story : 0) - (byline ? ROOM.byline : 0) - (hasRoute ? ROOM.route : 0);
   const line = { display: "block", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", fontSize: 22, color: c.inkMuted } as const;
@@ -304,7 +325,7 @@ export function StoryCard({ path, pill, meta = [], story, headline, byline, tall
       <div style={{ display: "block", marginTop: hasMeta || story ? ROOM.gap : 34, fontWeight: 600, ...style, lineClamp: linesIn(room, style) }}>
         {headline}
       </div>
-      {byline && <div style={{ ...line, marginTop: 12, fontFamily: bodyStack(byline), fontSize: 20 }}>{byline}</div>}
+      {byline && <div style={{ ...line, marginTop: 12, fontFamily: bodyStack(byline), fontSize: 20 }}>{isolateUrdu(byline)}</div>}
       {hasRoute && <RouteLine dates={route!} width={innerWidth(format)} />}
       <CoverageBlock counts={t.counts} count={count} prose={prose} single={single} width={innerWidth(format)} />
     </Frame>
@@ -328,11 +349,11 @@ export function QuoteCard({ path, quote, speaker, role, meta, translated, report
   storyTitle?: string | null;
 }) {
   const q = fit(quote, 240);
-  const n = glyphs(q).length;
+  const n = span(q);
   const style = recordStyle(q, FORMATS[format].display * (n > 180 ? 40 : n > 120 ? 46 : 54), 1.26);
   // Indic and Urdu faces have no italic, and a slanted one is synthetic.
   const italic = !reported && scriptOf(q) === "latin";
-  const provenance = meta.filter(Boolean).join(" · ").toUpperCase();
+  const provenance = isolateUrdu(meta.filter(Boolean).join(" · ").toUpperCase());
   return (
     <Frame path={path} format={format}>
       <div style={{ display: "flex", flexDirection: "column", marginTop: "auto", borderLeft: `6px ${reported ? "dashed" : "solid"} ${c.ink}`, paddingLeft: 34 }}>
@@ -408,7 +429,7 @@ export function CollectionCard({ path, meta, title, line, figures, format = "og"
   format?: CardFormat;
 }) {
   const name = fit(title, 80);
-  const n = glyphs(name).length;
+  const n = span(name);
   const style = recordStyle(name, FORMATS[format].display * (n > 48 ? 64 : n > 28 ? 76 : 88), 1.04, -0.022);
   // A tall card stacks its figures, larger; the link card lays them in a row.
   const tall = format !== "og";
