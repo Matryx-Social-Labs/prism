@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { FeedItem } from "@/lib/api";
-import { todaySections } from "@/lib/today";
+import { type TodayRow, todaySections } from "./today";
 
 // Today showed its five most-reported records twice: a card rail on top, then
 // the same five again at the head of the list (2026-11-02). Each record now
 // appears exactly once: the lead, the next four, then one section each.
-const rec = (id: string, source_count: number, over: Partial<FeedItem> = {}) =>
-  ({ id, title: id, source_count, sector: "politics", subject_path: "politics.elections", regions: ["IN"], last_updated_at: "2026-11-02T10:00:00Z", outlets: [], ...over }) as unknown as FeedItem;
+const rec = (id: string, source_count: number, over: Partial<TodayRow> = {}): TodayRow =>
+  ({ id, source_count, sector: "politics", subject_path: "politics.elections", regions: ["IN"], last_updated_at: "2026-11-02T10:00:00Z", ...over });
 
-const ids = (xs: FeedItem[]) => xs.map((x) => x.id);
+const ids = (xs: TodayRow[]) => xs.map((x) => x.id);
 
 describe("todaySections", () => {
   const items = [

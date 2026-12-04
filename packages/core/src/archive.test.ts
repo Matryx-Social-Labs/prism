@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ArchiveReading, FeedItem } from "@/lib/api";
-import { SETTLED_DAY_REVALIDATE, YOUNG_DAY_REVALIDATE, archiveMonths, bySubject, dayRevalidate, dayStrip, istToday, longDay, monthGrid, parseDay } from "@/lib/archive";
+import { type ArchiveDay, SETTLED_DAY_REVALIDATE, YOUNG_DAY_REVALIDATE, archiveMonths, bySubject, dayRevalidate, dayStrip, istToday, longDay, monthGrid, parseDay } from "./archive";
 
 describe("parseDay", () => {
   it("takes a strict yyyy-mm-dd that names a real day", () => {
@@ -34,7 +33,7 @@ describe("the IST calendar", () => {
   });
 });
 
-const item = (id: string, subject_path: string | null, sector: string | null = null) => ({ id, subject_path, sector }) as unknown as FeedItem;
+const item = (id: string, subject_path: string | null, sector: string | null = null) => ({ id, subject_path, sector });
 
 describe("bySubject", () => {
   it("groups under the nav's roots in the nav's order, keeping each group's order", () => {
@@ -53,9 +52,7 @@ describe("bySubject", () => {
   });
 });
 
-const day = (date: string, read: boolean): ArchiveReading => ({
-  date, read, whole_day: read, read_from: null, read_to: null, settled: true, records: read ? 5 : null, multi_outlet: read ? 2 : null, indexable: false,
-});
+const day = (date: string, read: boolean): ArchiveDay => ({ date, read, multi_outlet: read ? 2 : null });
 
 // There was no way from Today to yesterday's record: /feed/<date> and /archive
 // existed, linked only from the desktop footer, which a phone never shows.
