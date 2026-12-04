@@ -1,8 +1,9 @@
 """Trending stories: the persistent, shareable community layer.
 
 GET /api/v1/trending            — scoped, ranked list for the feed block + /trending page
-GET /api/v1/trending/{slug}     — a shareable story (follows merges); its developments paged newest
-                                  first (?limit=&before=&facet=), whole-story counts in the header
+GET /api/v1/trending/{slug}     — a shareable story (follows merges): whole-story counts and the
+                                  first page of its developments, newest first (?limit=)
+GET /api/v1/trending/{slug}/developments — the next pages, rows only (?limit=&before=&facet=)
 
 Stories are produced by the reconciliation pass (correlation/trending.py); this route
 only serves them. Scope filters (state, sector) mirror the feed's axes.
@@ -471,7 +472,10 @@ async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: lis
 
 
 async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
-    """A development's own picture, never a placeholder (the timeline shows it)."""
+    """A development's own picture, never a placeholder (the timeline shows it).
+
+    The hash check reads only these records' own reports: raw_items has no index on
+    image_url or image_phash, and this runs on every page of a story."""
     furniture = await placeholders(db)
     urls = [d["image_url"] for d in devs if d.get("image_url")]
     if not urls or not furniture:
@@ -479,8 +483,17 @@ async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
     bad = {u for u in urls if u in furniture} | set(
         (
             await db.execute(
-                text("SELECT DISTINCT image_url FROM raw_items WHERE image_phash = ANY(CAST(:h AS text[])) AND image_url = ANY(CAST(:u AS text[]))"),
-                {"h": list(furniture), "u": urls},
+                text(
+                    """
+                    SELECT DISTINCT ri.image_url
+                    FROM event_memberships m
+                    JOIN articles a ON a.id = m.article_id
+                    JOIN raw_items ri ON ri.id = a.raw_item_id
+                    WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
+                      AND ri.image_phash = ANY(CAST(:h AS text[])) AND ri.image_url = ANY(CAST(:u AS text[]))
+                    """
+                ),
+                {"ids": [d["id"] for d in devs], "h": list(furniture), "u": urls},
             )
         ).scalars().all()
     )

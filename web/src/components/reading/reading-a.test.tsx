@@ -232,4 +232,14 @@ describe("The rail", () => {
     render(<StoryArc s={paged({ outlets: [edition("th", "The Hindu", "en"), edition("tht", "Hindu Tamil Thisai", "ta")], counts: { days: 120, developments: 5690, outlets: 1, languages: 2 } })} />);
     expect(within(screen.getByRole("region", { name: "Coverage" })).getByText("1 outlet · 2 languages")).toBeInTheDocument();
   });
+
+  it("lists a masthead once, its language editions' reports summed, most reports first", () => {
+    const edition = (slug: string, publisher: string, name: string, language: string, reports: number) => ({ outlet: { slug, publisher, name, code: "X", origin: "national", language }, reports });
+    render(<StoryArc s={paged({
+      outlets: [edition("ie", "express", "The Indian Express", "en", 5), edition("th", "the-hindu", "The Hindu", "en", 4), edition("tht", "the-hindu", "Hindu Tamil Thisai", "ta", 3)],
+      counts: { days: 120, developments: 5690, outlets: 2, languages: 2 },
+    })} />);
+    const rows = within(screen.getByRole("region", { name: "Who reported it · 2" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows).toEqual(["XThe Hindu7 reports", "XThe Indian Express5 reports"]);
+  });
 });

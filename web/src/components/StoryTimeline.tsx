@@ -19,8 +19,8 @@ import { detectScript } from "@/lib/languages";
 // provisional grouping: date · title · sources on DASHED rules, because the
 // grouping is under review and no order between the rows is claimed.
 //
-// Both list the developments in the order given (the record page gives them
-// oldest first, the story page newest first), grouped by day: the gutter prints
+// Both list the developments in the order given (the API serves a story's
+// newest first, a page at a time), grouped by day: the gutter prints
 // the day on the first development of each run of a day, and every
 // development's time under it. chips={false} hands the facet chips to the
 // caller (the story page counts and fetches them through the API).

@@ -12,7 +12,7 @@ export const reach = (outlets: number | null, languages: number | null): string 
   [counted(outlets) && plural(outlets, "outlet", "outlets"), counted(languages) && plural(languages, "language", "languages")].filter(Boolean).join(" · ");
 
 /** The wrapper every "Where it stands" figure sits in: a 44px target when it is a link or button. */
-export const FIGURE_BOX = "grid min-h-[44px] content-start text-left";
+export const FIGURE_BOX = "grid min-h-[44px] min-w-[44px] content-start text-left";
 
 /**
  * One figure of "Where it stands" (the landing's counted-figures pattern: the

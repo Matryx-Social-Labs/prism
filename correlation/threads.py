@@ -634,15 +634,11 @@ async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limi
 
 
 async def story_developments_page(seed: uuid.UUID, member_ids: list, *, limit: int, before: tuple | None = None,
-                                  facet: str | None = None, session=None) -> tuple[list[dict], bool]:
+                                  facet: str | None = None, session) -> tuple[list[dict], bool]:
     """One page of a frozen member set's developments and whether more follow: the rows
     and their "why" notes only, for the story page's "Older" (no cast, no ends). Reads
-    on `session` when given, else a scope of its own."""
-    ids = [str(m) for m in member_ids]
-    if session is not None:
-        return await _developments_page(session, seed, ids, limit, before, facet)
-    async with session_scope() as own:
-        return await _developments_page(own, seed, ids, limit, before, facet)
+    on the caller's `session` (the route's, with its statement timeout)."""
+    return await _developments_page(session, seed, [str(m) for m in member_ids], limit, before, facet)
 
 
 async def branch_tree_for_members(member_ids: list) -> dict | None:

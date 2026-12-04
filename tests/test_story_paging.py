@@ -384,3 +384,33 @@ async def test_the_routes_read_on_the_requests_own_session(world, monkeypatch):
     assert first.status_code == 200 and len(first.json()["developments"]) == 5
     older = await _get(f"/api/v1/trending/{slug}/developments", limit=5, before=first.json()["next_before"])
     assert older.status_code == 200 and len(older.json()["developments"]) == 5
+
+
+async def test_a_placeholder_picture_is_blanked_on_the_story_and_on_its_pages(world, monkeypatch):
+    """A record whose picture is an outlet's placeholder (its report's hash is a known one)
+    is served without it, by both routes; a real picture stays."""
+    from api.routes import trending as route
+
+    async def known(_db):
+        return frozenset({"hash-of-a-logo"})
+
+    monkeypatch.setattr(route, "placeholders", known)
+    async with session_scope() as s:
+        feed = await world.source(s, "p", "en")
+        sid = await world.story_row(s)
+        logo = await world.record(s, T0, story=sid, facet="event")
+        photo = await world.record(s, T0 + timedelta(hours=1), story=sid, facet="event")
+        for ev, url, phash in ((logo, "https://example.org/logo.png", "hash-of-a-logo"),
+                               (photo, "https://example.org/photo.jpg", "hash-of-a-photo")):
+            await world.report(s, ev, feed, T0)
+            await s.execute(text("UPDATE events SET image_url = :u WHERE id = :e"), {"u": url, "e": str(ev)})
+            await s.execute(text("UPDATE raw_items SET image_url = :u, image_phash = :h WHERE id = :r"),
+                            {"u": url, "h": phash, "r": str(world.raws[-1])})
+        slug = await world.attach(s, sid, [logo, photo])
+    expected = [("https://example.org/photo.jpg"), None]  # newest first
+    story = (await _get(f"/api/v1/trending/{slug}")).json()
+    page = (await _get(f"/api/v1/trending/{slug}/developments")).json()
+    assert [d["image_url"] for d in story["developments"]] == expected
+    assert [d["image_url"] for d in page["developments"]] == expected
+    assert story["first"]["image_url"] is None and story["latest"]["image_url"] == expected[0]
+

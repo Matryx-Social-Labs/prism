@@ -9,7 +9,7 @@ import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { RouteMap } from "@/components/RouteMap";
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
-import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
+import type { StoryDevelopment, StoryOutlet, TrendingStoryDetail } from "@/lib/api";
 import { publishers } from "@/lib/coverage";
 import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
@@ -37,6 +37,17 @@ function RailHead({ id, children }: { id: string; children: React.ReactNode }) {
   return <h2 id={id} className="p-eyebrow mb-1 pb-2" style={{ borderBottom: "var(--rule-section) solid var(--ink)" }}>{children}</h2>;
 }
 
+/** One row per masthead: a publisher's language editions (separate entries in the API's list)
+ *  summed under its busiest one, most reports first — so the rows count what the heading counts. */
+function byMasthead(outlets: StoryOutlet[]): StoryOutlet[] {
+  const rows = new Map<string, StoryOutlet>();
+  for (const o of outlets) {
+    const seen = rows.get(o.outlet.publisher);
+    rows.set(o.outlet.publisher, seen ? { ...seen, reports: seen.reports + o.reports } : o);
+  }
+  return [...rows.values()].sort((a, b) => b.reports - a.reports || a.outlet.name.localeCompare(b.outlet.name));
+}
+
 /** Beside the story at lg; below lg only sources per day and who is in it (the header's panel holds the rest). */
 function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: StoryDevelopment[] }) {
   // Distinct mastheads (The Hindu's English and Tamil editions count once), so
@@ -45,6 +56,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
   // ponytail: Sources per day cannot be drawn from one page of developments; it
   // shows only when the page holds them all (T-052 decides whether a per-day aggregate earns its place).
   const dated = s.developments.length >= s.counts.developments && s.developments.some((d) => reportedAt(d));
+  const mastheads = byMasthead(s.outlets ?? []);
   return (
   <Rail className="grid min-w-0 content-start gap-6" label="About this story">
     {dated && (
@@ -61,11 +73,11 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
       </span>
       {outlets.length > 0 && <CoverageLegend outlets={outlets} />}
     </section>
-    {(s.outlets ?? []).length > 0 && (
+    {mastheads.length > 0 && (
       <section aria-labelledby="outlets-title" className="hidden lg:block">
         <RailHead id="outlets-title">Who reported it · <span className="font-mono">{s.counts.outlets}</span></RailHead>
         <ol>
-          {s.outlets.slice(0, 12).map(({ outlet, reports }) => (
+          {mastheads.slice(0, 12).map(({ outlet, reports }) => (
             <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
               <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
               <span dir="auto" className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}>{outlet.name}</span>
@@ -73,7 +85,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
             </li>
           ))}
         </ol>
-        {s.outlets.length > 12 && <p className="p-count mt-2">+{s.outlets.length - 12} more</p>}
+        {mastheads.length > 12 && <p className="p-count mt-2">+{mastheads.length - 12} more</p>}
       </section>
     )}
     {s.cast.length > 0 && (
