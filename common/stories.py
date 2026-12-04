@@ -25,9 +25,12 @@ def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
     return boundary == "verified" and developments >= 2 and outlets >= 2
 
 
-def listed_sql(alias: str) -> str:
-    """SQL: is the stories row `alias` on the list (/api/v1/trending)? Active, or pinned
-    by a founder (api/routes/admin_stories.py) while the pin holds; never a shadow
-    story, never a merged one. `alias` is a table alias pasted into the SQL — never a value."""
-    a = alias
-    return f"({a}.status = 'active' OR ({a}.pinned_until > now() AND {a}.status <> 'shadow')) AND {a}.merged_into IS NULL"
+# SQL over the `stories` table, unaliased: the stories whose page could ask to be indexed,
+# before any counting — the stories sitemap's and IndexNow's candidates. Judge-built,
+# never merged, never shadow; dormant too, as the page's robots do not read the status.
+# Two records at least (story_members): a NULL hero or list leaves the last test unknown,
+# which WHERE drops, since no hero and fewer than two members is one record at most.
+INDEX_CANDIDATE_SQL = (
+    "anchor_event_id IS NOT NULL AND merged_into IS NULL AND status <> 'shadow' "
+    "AND (jsonb_array_length(member_event_ids) >= 2 OR NOT (member_event_ids ? hero_event_id::text))"
+)

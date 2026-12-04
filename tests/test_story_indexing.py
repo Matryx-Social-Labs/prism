@@ -59,3 +59,11 @@ async def test_the_list_and_the_page_say_whether_the_story_asks_to_be_indexed():
         assert page["indexable"] is expected[k], k
         assert page["indexable"] == story_indexable(page["boundary_status"], page["counts"]["developments"],
                                                     page["source_count"])
+
+
+async def test_the_stories_sitemap_counts_a_hero_kept_outside_the_member_list():
+    # One member in the list plus a different hero is two records (story_members).
+    await _skip_without_db()
+    async with seeded_stories({"apart": {"records": ("x", "y"), "hero_apart": True}}) as slugs:
+        body = await _get("/api/v1/sitemap/stories")
+    assert slugs["apart"] in {s["slug"] for s in body["stories"]}

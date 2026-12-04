@@ -106,7 +106,8 @@ async def seeded_stories(plan: dict[str, dict]):
     `records`, one string per record with a character per outlet reporting it (x and y
     are two publishers; "xx" is one masthead twice); `judged` (an anchor, default
     True), `ago` (minutes since it moved, default 0), `status` (default active),
-    `pinned`, `merged`. Every story stores source_count 2, so only the page's own count
+    `pinned`, `merged`, `hero_apart` (the list holds the first record only, the second is
+    the hero: story_members adds it back). Every story stores source_count 2, so only the page's own count
     of mastheads can keep a one-masthead story out; velocity 1000 leads the list.
     event_memberships is UNIQUE(article_id): one report per membership."""
     tag = uuid.uuid4().hex[:6]
@@ -132,11 +133,12 @@ async def seeded_stories(plan: dict[str, dict]):
                                 {"m": str(uuid.uuid4()), "e": e, "r": raw})
             for k, spec in plan.items():
                 await s.execute(
-                    text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, source_count, velocity, anchor_event_id, "
-                         "status, pinned_until, merged_into, last_updated_at) "
-                         "VALUES (:i, :s, 'l', '[]'::jsonb, CAST(:m AS jsonb), 2, 1000, :a, :st, "
+                    text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id, source_count, velocity, "
+                         "anchor_event_id, status, pinned_until, merged_into, last_updated_at) "
+                         "VALUES (:i, :s, 'l', '[]'::jsonb, CAST(:m AS jsonb), :h, 2, 1000, :a, :st, "
                          "CASE WHEN CAST(:pin AS boolean) THEN now() + interval '1 day' END, :into, now() - make_interval(mins => :ago))"),
-                    {"i": str(uuid.uuid4()), "s": slugs[k], "m": json.dumps(events[k]),
+                    {"i": str(uuid.uuid4()), "s": slugs[k], "m": json.dumps(events[k][:1] if spec.get("hero_apart") else events[k]),
+                     "h": events[k][1] if spec.get("hero_apart") else None,
                      "a": events[k][0] if spec.get("judged", True) else None, "st": spec.get("status", "active"),
                      "pin": spec.get("pinned", False), "into": str(uuid.uuid4()) if spec.get("merged") else None,
                      "ago": spec.get("ago", 0)},
@@ -180,8 +182,8 @@ async def test_changed_urls_announce_a_story_exactly_when_its_page_asks_to_be_in
 
 
 async def test_changed_urls_announce_a_pinned_story_the_list_shows_and_never_a_shadow_one(monkeypatch):
-    # The list's own condition (common/stories.listed_sql): a founder's pin lists a
-    # dormant story; a shadow story is never served, pinned or not.
+    # A pinned dormant story is announced like any judge-built one; a shadow story is
+    # never served, pinned or not (common/stories.INDEX_CANDIDATE_SQL).
     story, urls = await _announced(
         {"pinned": {"records": ("x", "y"), "status": "dormant", "pinned": True},
          "shadow": {"records": ("x", "y"), "status": "shadow", "pinned": True}},
@@ -189,6 +191,13 @@ async def test_changed_urls_announce_a_pinned_story_the_list_shows_and_never_a_s
     )
     assert story["pinned"] in urls
     assert story["shadow"] not in urls
+
+
+async def test_changed_urls_announce_a_dormant_story_that_moved(monkeypatch):
+    # A story is founded dormant and listed up to ten minutes later (refresh_stories);
+    # a run in that gap advances the window, so a listed-only rule would lose it.
+    story, urls = await _announced({"dormant": {"records": ("x", "y"), "status": "dormant"}}, monkeypatch)
+    assert story["dormant"] in urls
 
 
 async def test_changed_urls_announce_an_absorbed_story_once_it_had_two_records(monkeypatch):
@@ -240,29 +249,50 @@ async def _db_now() -> datetime:
         return (await s.execute(text("SELECT now()"))).scalar_one()
 
 
-async def test_ping_changed_sends_what_moved_since_the_last_accepted_run_less_the_overlap(monkeypatch):
-    await _skip_without_db()
-    stored = await _db_now() - timedelta(minutes=30)
+async def _ping_over_records(monkeypatch, stored: datetime, minutes_ago: list[int]) -> tuple[list[str], FakeRedis]:
+    """Records of two outlets that moved `minutes_ago`, one ping_changed answered 200 with
+    `stored` as the last accepted run; (the record URLs sent, in seed order, else None; the Redis)."""
     redis = FakeRedis(stored.isoformat())
     monkeypatch.setattr(indexnow, "get_redis", lambda: redis)
     sent = _answer(monkeypatch, 200)
-    # Before the stored run less the overlap, and inside the overlap.
-    older, newer = uuid.uuid4(), uuid.uuid4()
-    two_outlets = '{"source_slugs": ["zz_a", "zz_b"]}'
+    ids = [uuid.uuid4() for _ in minutes_ago]
     try:
         async with session_scope() as s:
-            for i, ago in ((older, 40), (newer, 31)):
+            for i, ago in zip(ids, minutes_ago, strict=True):
                 await s.execute(text("INSERT INTO events (id,title,summary,last_updated_at,projection) "
                                      "VALUES (:i,'r','s',now() - make_interval(mins => :ago), CAST(:p AS jsonb))"),
-                                {"i": str(i), "ago": ago, "p": two_outlets})
+                                {"i": str(i), "ago": ago, "p": '{"source_slugs": ["zz_a", "zz_b"]}'})
         async with session_scope() as s:
             await indexnow.ping_changed(s)
     finally:
         async with session_scope() as s:
-            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [str(older), str(newer)]})
-    assert f"https://www.readprism.news/story/{newer}" in sent[0]
-    assert f"https://www.readprism.news/story/{older}" not in sent[0]
-    assert datetime.fromisoformat(redis.store[indexnow.SINCE_KEY]) > stored, "an accepted POST advances the key"
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [str(i) for i in ids]})
+    urls = [f"https://www.readprism.news/story/{i}" for i in ids]
+    return [u if sent and u in sent[0] else None for u in urls], redis
+
+
+async def test_ping_changed_sends_what_moved_since_the_last_accepted_run_less_the_overlap(monkeypatch):
+    await _skip_without_db()
+    stored = await _db_now() - timedelta(minutes=30)
+    # Before the stored run less the ten-minute overlap, and inside the overlap.
+    older, newer = (await _ping_over_records(monkeypatch, stored, [45, 35]))[0]
+    assert newer is not None, "a row stamped inside the overlap is sent"
+    assert older is None, "a row before the overlap was sent by an earlier run"
+
+
+async def test_an_accepted_post_advances_the_key(monkeypatch):
+    await _skip_without_db()
+    stored = await _db_now() - timedelta(minutes=30)
+    _, redis = await _ping_over_records(monkeypatch, stored, [5])
+    assert datetime.fromisoformat(redis.store[indexnow.SINCE_KEY]) > stored
+
+
+async def test_a_key_days_old_reaches_back_one_day_at_most(monkeypatch):
+    await _skip_without_db()
+    stored = await _db_now() - timedelta(days=3)
+    thirty_hours, twenty_hours = (await _ping_over_records(monkeypatch, stored, [30 * 60, 20 * 60]))[0]
+    assert twenty_hours is not None
+    assert thirty_hours is None, "the window opens 24 hours back, not at a stale key"
 
 
 async def test_a_refused_post_leaves_the_key_so_the_next_run_covers_it(monkeypatch):
@@ -298,14 +328,40 @@ def _returning(urls: list[str], seen: list | None = None):
     return changed_urls
 
 
-@pytest.mark.parametrize("redis", [FakeRedis(broken=True), FakeRedis(), FakeRedis("not a time")],
+class _Warnings:
+    def __init__(self):
+        self.seen: list[str] = []
+
+    def warning(self, name: str, **_) -> None:
+        self.seen.append(name)
+
+    def info(self, *_, **__) -> None:
+        pass
+
+
+@pytest.mark.parametrize(("redis", "warns"), [(FakeRedis(broken=True), True), (FakeRedis(), False),
+                                               (FakeRedis("not a time"), True)],
                          ids=["redis down", "no key", "unreadable"])
-async def test_ping_changed_falls_back_to_seventy_minutes_without_raising(monkeypatch, redis):
+async def test_ping_changed_falls_back_to_seventy_minutes_without_raising(monkeypatch, redis, warns):
+    # No key is the first run in production and every run on a dev host (submit never
+    # sends there, so the key is never written): quiet. A broken or unreadable one warns.
     await _skip_without_db()
     monkeypatch.setattr(indexnow, "get_redis", lambda: redis)
+    log = _Warnings()
+    monkeypatch.setattr(indexnow, "logger", log)
     seen: list[datetime] = []
     monkeypatch.setattr(indexnow, "changed_urls", _returning([], seen))
     async with session_scope() as s:
         await indexnow.ping_changed(s)
     behind = await _db_now() - seen[0]
     assert timedelta(minutes=70) <= behind < timedelta(minutes=71)
+    assert ("indexnow_since_unread" in log.seen) is warns
+
+
+async def test_a_query_that_returns_its_limit_warns_that_the_oldest_were_cut(monkeypatch):
+    await _skip_without_db()
+    log = _Warnings()
+    monkeypatch.setattr(indexnow, "logger", log)
+    monkeypatch.setattr(indexnow, "RECORDS_LIMIT", 1)
+    await _ping_over_records(monkeypatch, await _db_now() - timedelta(minutes=30), [5, 6])
+    assert "indexnow_truncated" in log.seen

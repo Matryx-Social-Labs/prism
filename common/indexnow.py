@@ -10,35 +10,34 @@ the last accepted run; never a failure that reaches the worker's other jobs.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
 from sqlalchemy import text
 
-from common import outlets
 from common.config import get_settings
 from common.logging import get_logger
-from common.outlets import RAW_RECORD_FEEDS, record_indexable
-from common.stories import listed_sql
+from common.outlets import record_indexable_sql
+from common.stories import INDEX_CANDIDATE_SQL
 from common.stream import get_redis
 
 logger = get_logger(__name__)
 
-# The feed's own rule (api/routes/feed.py): a record whose only sources are the
-# CVE feeds is not journalism and is not served — so not pinged either.
-CVE_ONLY_JSON = json.dumps(sorted(RAW_RECORD_FEEDS))
-
 KEY = "f03e0a4bf99412be88776a3ae743d5fd"
 ENDPOINT = "https://api.indexnow.org/indexnow"
 BATCH = 10_000  # the protocol's cap per submission
+RECORDS_LIMIT = 2000  # records a run sends at most, newest first
+STORIES_LIMIT = 500  # stories (and, apart, absorbed slugs) a run reads at most, newest first
 
 # The database clock of the last run whose POST was accepted (or had nothing to send).
 SINCE_KEY = "indexnow:since"
-# A row written by a transaction that began before the previous run read its clock and
-# committed after it carries an earlier last_updated_at: without the overlap it is never sent.
-OVERLAP = timedelta(minutes=2)
+# A row is stamped now(), its transaction's START, and is visible only at its commit:
+# correlation/stories.assign_story can wait on a transaction lock and on serialised judge
+# calls in between. A row stamped before the previous run read its clock and committed
+# after it would never be sent; ten minutes is the overlap the old 70-minute window read
+# every 60 had. The cost: each hourly run resends ten minutes of URLs.
+OVERLAP = timedelta(minutes=10)
 MAX_LOOKBACK = timedelta(hours=24)  # a key gone stale (the job stopped) does not resend days
 FALLBACK = timedelta(minutes=70)  # no readable key: the hourly job's old fixed window
 
@@ -48,32 +47,25 @@ def _host() -> str:
 
 
 async def changed_urls(db, since: datetime) -> list[str]:
-    """Records and stories that moved since `since`: the same rows the feed and the
-    list serve (CVE-only records excluded, merged stories excluded), and of those only
-    what asks to be indexed — a record from its second outlet
-    (common/outlets.record_indexable), a story when its page asks to be indexed
+    """Records and stories that moved since `since` and ask to be indexed — a record from
+    its second outlet (common/outlets.record_indexable_sql, which never counts the CVE
+    feeds, so a CVE-only record is never sent), a story when its page asks to be indexed
     (common/stories.story_indexable). Announcing a noindex page is a crawl spent on
     nothing. Plus the slugs of stories absorbed since, whose pages now redirect."""
     web = get_settings().prism_web_url.rstrip("/")
-    rows = (
+    events = (
         await db.execute(
             text(
-                """
-                SELECT e.id, e.projection->'source_slugs' FROM events e
-                WHERE e.last_updated_at >= :since
-                  AND e.merged_into IS NULL
-                  AND NOT (
-                      COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-                      AND (e.projection->'source_slugs') <@ CAST(:cve_only AS jsonb)
-                  )
-                ORDER BY e.last_updated_at DESC LIMIT 2000
+                f"""
+                SELECT e.id FROM events e
+                WHERE e.last_updated_at >= :since AND e.merged_into IS NULL AND {record_indexable_sql("e")}
+                ORDER BY e.last_updated_at DESC LIMIT {RECORDS_LIMIT}
                 """
             ),
-            {"since": since, "cve_only": CVE_ONLY_JSON},
+            {"since": since},
         )
-    ).all()
-    reg = await outlets.registry(db)
-    events = [r[0] for r in rows if record_indexable(r[1] or [], reg)]
+    ).scalars().all()
+    _warn_if_cut("records", len(events), RECORDS_LIMIT)
     stories = await _stories_to_announce(db, since)
     absorbed = await _absorbed_since(db, since)
     logger.info("indexnow_changed", records=len(events), stories=len(stories), absorbed=len(absorbed))
@@ -83,39 +75,50 @@ async def changed_urls(db, since: datetime) -> list[str]:
     return urls
 
 
+def _warn_if_cut(which: str, returned: int, limit: int) -> None:
+    # ponytail: newest-first LIMIT, so a run past it drops its oldest rows (the sitemaps
+    # still carry them); if this ever fires, store the oldest returned clock, not `now`.
+    if returned == limit:
+        logger.warning("indexnow_truncated", which=which, limit=limit)
+
+
 async def _stories_to_announce(db, since: datetime) -> list[str]:
+    """The stories sitemap's candidates that moved, whatever their status: a story is
+    founded dormant and listed only at the next refresh_stories, up to ten minutes after
+    its stamp, so a run in that gap would lose a listed-only announcement."""
     # The rule the story page applies; imported here, as common must not import the API at load.
     from api.routes.trending import indexable_stories
 
     rows = (
         await db.execute(
             text(
-                f"SELECT st.slug, st.member_event_ids, st.hero_event_id, st.anchor_event_id, st.source_count "
-                f"FROM stories st WHERE {listed_sql('st')} "
-                "AND st.last_updated_at >= :since ORDER BY st.last_updated_at DESC LIMIT 500"
+                "SELECT slug, member_event_ids, hero_event_id, anchor_event_id, source_count "
+                f"FROM stories WHERE {INDEX_CANDIDATE_SQL} "
+                f"AND last_updated_at >= :since ORDER BY last_updated_at DESC LIMIT {STORIES_LIMIT}"
             ),
             {"since": since},
         )
     ).mappings().all()
+    _warn_if_cut("stories", len(rows), STORIES_LIMIT)
     return [r["slug"] for r in await indexable_stories(db, rows)]
 
 
 async def _absorbed_since(db, since: datetime) -> list[str]:
     """Judge-built stories of two records or more absorbed since `since`: their page answers
     a permanent redirect. correlation/stories.absorb stamps last_updated_at at the merge and
-    nothing touches the row again, so with windows that do not overlap it goes out once."""
-    return list(
-        (
-            await db.execute(
-                text(
-                    "SELECT slug FROM stories WHERE merged_into IS NOT NULL AND anchor_event_id IS NOT NULL "
-                    "AND status <> 'shadow' AND jsonb_array_length(member_event_ids) >= 2 "
-                    "AND last_updated_at >= :since ORDER BY last_updated_at DESC LIMIT 500"
-                ),
-                {"since": since},
-            )
-        ).scalars()
-    )
+    nothing touches the row again, so it goes out once (twice inside the overlap)."""
+    slugs = (
+        await db.execute(
+            text(
+                "SELECT slug FROM stories WHERE merged_into IS NOT NULL AND anchor_event_id IS NOT NULL "
+                "AND status <> 'shadow' AND last_updated_at >= :since AND jsonb_array_length(member_event_ids) >= 2 "
+                f"ORDER BY last_updated_at DESC LIMIT {STORIES_LIMIT}"
+            ),
+            {"since": since},
+        )
+    ).scalars().all()
+    _warn_if_cut("absorbed", len(slugs), STORIES_LIMIT)
+    return list(slugs)
 
 
 async def submit(urls: list[str], client: httpx.AsyncClient | None = None) -> int:
@@ -148,8 +151,10 @@ async def _window_start(now: datetime) -> datetime:
     """Where this run's window opens: the last accepted run's clock less OVERLAP, never
     further back than MAX_LOOKBACK; FALLBACK when that clock cannot be read."""
     try:
-        start = datetime.fromisoformat(await get_redis().get(SINCE_KEY)) - OVERLAP
-        return max(start, now - MAX_LOOKBACK)
+        stored = await get_redis().get(SINCE_KEY)
+        if stored is None:  # the first run, or a dev host, where submit never sends: not a fault
+            return now - FALLBACK
+        return max(datetime.fromisoformat(stored) - OVERLAP, now - MAX_LOOKBACK)
     except Exception as exc:
         logger.warning("indexnow_since_unread", error=str(exc)[:160])
         return now - FALLBACK

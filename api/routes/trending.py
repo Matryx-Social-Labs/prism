@@ -22,7 +22,7 @@ from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDe
 from common import outlets
 from common.db import get_db
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
-from common.stories import STORY_BOUNDARY_STATUS, boundary_status, listed_sql, story_indexable
+from common.stories import STORY_BOUNDARY_STATUS, boundary_status, story_indexable
 from common.taxonomy import TAXONOMY
 from correlation.verify import FACETS
 
@@ -53,7 +53,7 @@ async def trending(
     rows = (
         await db.execute(
             text(
-                f"""
+                """
                 SELECT st.slug, st.label, st."cast" AS cast, st.source_count, st.velocity,
                        st.sector, st.regions, st.hero_event_id, st.member_event_ids,
                        st.first_seen_at, st.last_updated_at, st.anchor_event_id,
@@ -62,7 +62,8 @@ async def trending(
                 FROM stories st
                 LEFT JOIN events e ON e.id = st.hero_event_id
                 -- listed, or pinned by a founder (api/routes/admin_stories.py) while the pin holds
-                WHERE {listed_sql("st")}
+                WHERE (st.status = 'active' OR (st.pinned_until > now() AND st.status <> 'shadow'))
+                  AND st.merged_into IS NULL
                   AND (CAST(:state AS text) IS NULL OR :state = ANY(st.regions))
                   AND (CAST(:sectors AS text[]) IS NULL OR st.sector = ANY(:sectors))
                   AND (CAST(:subject AS text) IS NULL OR e.subject_path = :subject OR e.subject_path LIKE :subject_under)

@@ -25,6 +25,7 @@ from common.freshness import MAX_WINDOW_HOURS, MIN_WINDOW_HOURS, WINDOW_HOURS
 from common.lenses import DEFAULT_LENS, active_lenses
 from common.logging import get_logger
 from common.outlets import monitored, record_indexable, record_indexable_sql
+from common.stories import INDEX_CANDIDATE_SQL
 from common.stream import backlog
 from common.taxonomy import TAXONOMY, display_name
 
@@ -206,11 +207,7 @@ async def sitemap_stories(db: AsyncSession = Depends(get_db)):
             text(
                 f"""
                 SELECT slug, last_updated_at, member_event_ids, hero_event_id, anchor_event_id, source_count
-                FROM stories
-                WHERE anchor_event_id IS NOT NULL AND merged_into IS NULL AND status <> 'shadow'
-                  -- two records at least (story_members); a NULL hero or list leaves this unknown, which
-                  -- WHERE drops: no hero and fewer than two members is one record at most
-                  AND (jsonb_array_length(member_event_ids) >= 2 OR NOT (member_event_ids ? hero_event_id::text))
+                FROM stories WHERE {INDEX_CANDIDATE_SQL}
                 ORDER BY last_updated_at DESC LIMIT {SITEMAP_MAX_URLS}
                 """
             )
