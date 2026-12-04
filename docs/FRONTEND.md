@@ -27,10 +27,11 @@ the product/design decisions this code implements, and `docs/API.md` for the bac
 | `check:guides` | `node scripts/check-no-guides.mjs` | Repo-specific guard (labelling guides) |
 | `check:charts` | `node scripts/check-admin-only.mjs` | Repo-specific guard (chart library confined to admin) |
 | `check:cache` | `node scripts/check-cache-windows.mjs` | Every cached route refreshes on its declared clock, read from `.next/prerender-manifest.json` (a route re-renders at its shortest fetch, so a page's own `revalidate` can be undercut silently; both sitemaps were, to 60 s) |
+| `check:edge` | `node scripts/check-no-edge.mjs` | Nothing is built for the Edge runtime, read from `.next/server/middleware-manifest.json` (a Vercel service refuses Edge output at deploy: `docs/DEPLOYMENT.md` §3.3) |
 
 There is no `test:coverage` script in `package.json` — coverage tooling is not currently wired into an npm script (flagged in Open Questions).
 
-`web/next.config.ts` (no `middleware.ts` exists anywhere in the app — all auth/redirect logic lives in page bodies or client-side shells):
+`web/next.config.ts` (the one middleware is `web/src/middleware.ts`, for `/` only and on the Node.js runtime, because a Vercel service refuses Edge output: `docs/DEPLOYMENT.md` §3.3; all other auth/redirect logic lives in page bodies or client-side shells):
 
 - `reactStrictMode: true`.
 - `images.unoptimized: true`, `remotePatterns: [{ protocol: "https", hostname: "**" }]` — deliberate: publisher thumbnail CDNs block Vercel's server-side image optimizer (datacenter IP / hotlink protection), so photos are fetched directly by the browser, never proxied.

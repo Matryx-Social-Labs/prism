@@ -41,7 +41,7 @@ test-db: fresh-test-db  ## The same, and a DB test that cannot reach the databas
 	PRISM_REQUIRE_DB=1 uv run pytest -q
 
 web:  ## Web and packages/* tests + typecheck + build
-	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts
+	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts && npm run check:edge
 
 # The workspace's test database (scripts/workspace_setup.sh writes it to .env).
 # The test targets migrate and test THAT database. Exported only when set (an
@@ -76,7 +76,7 @@ agent.rag, personalization.ranking, common.lenses"
 	uv run alembic downgrade -1
 	uv run alembic upgrade head
 	PRISM_REQUIRE_DB=1 uv run pytest -q
-	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts
+	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts && npm run check:edge
 	@echo ""
 	@echo "  check: PASS"
 

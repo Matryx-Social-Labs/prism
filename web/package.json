@@ -8,6 +8,7 @@
     "check:guides": "node scripts/check-no-guides.mjs",
     "check:charts": "node scripts/check-admin-only.mjs",
     "check:cache": "node scripts/check-cache-windows.mjs",
+    "check:edge": "node scripts/check-no-edge.mjs",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",

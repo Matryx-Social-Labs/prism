@@ -15,6 +15,12 @@ describe("/ — landing for a first visitor, chart for a returning reader", () =
     expect(config.matcher).toBe("/");
   });
 
+  // Vercel deploys the web as a service (vercel.json) and refuses Edge output
+  // from one: on Next's default runtime the build passes and the deploy fails.
+  it("runs on the Node.js runtime, the only one a Vercel service accepts", () => {
+    expect(config.runtime).toBe("nodejs");
+  });
+
   it("lets the landing through when the returning cookie is absent", () => {
     const res = visit("?utm_source=x");
     expect(res.headers.get("location")).toBeNull();

@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.6] - 2026-12-04
+
+### Fixed — the web can be deployed again: the middleware runs on the Node.js runtime (no reader-facing change)
+- **What was wrong.** `web/src/middleware.ts` (0.0.137.7, T-005) sends a returning reader from `/` to
+  `/feed`. Next builds middleware for the Edge runtime by default, and Vercel deploys the web as a
+  service (`vercel.json`), which refuses Edge output: `vercel build` passed and the deploy step failed
+  with "Edge Runtime is not supported in services". Production deploys the same way, so the next promote
+  would have shipped the API and the worker and left the web on the old release. Nothing reached
+  production; `main` has no middleware yet.
+- **The fix** is one key: `export const config = { matcher: "/", runtime: "nodejs" }` (stable since
+  Next 15.5). The redirect is unchanged: with the `prism.returning` cookie `/` answers 307 to `/feed`
+  with `ref`, `s` and `utm_*` carried; without it `/` is the prerendered landing.
+- **So it cannot come back unnoticed.** `npm run check:edge` (`web/scripts/check-no-edge.mjs`) fails when
+  the build wrote any Edge middleware or Edge route; it runs in CI's web job, `make web` and
+  `make check`. `docs/DEPLOYMENT.md` §3.3 says which changes need one preview deploy before merge and
+  how to read a preview.
+
 ## [0.0.140.5] - 2026-12-04
 
 ### Changed — ten rule modules move into `packages/core`, behind a guard that keeps it free of the browser (no reader-facing change)
