@@ -1,6 +1,6 @@
 # Stories
 
-How a record joins a persistent story, how stories are refreshed, merged and served, and what is breaking. Checked against the code at v0.0.137.7 (2026-12-04).
+How a record joins a persistent story, how stories are refreshed, merged and served, and what is breaking. Checked against the code at v0.0.138.0 (2026-12-04).
 
 ## 1. What a story is
 
@@ -70,7 +70,7 @@ A story can still split: a splinter founded before the main story was a candidat
 
 **Apply.** Judging runs without the lock; `apply_merges` takes `stories.assign` briefly and calls `stories.py::absorb`, which re-points the absorbed story's `story_events` rows to the target, merges the `member_event_ids` lists, and sets `merged_into` on the absorbed story (status `dormant`, or `shadow` if it was shadow). In `shadow` mode the plan is only logged (`story_merge_shadow`).
 
-**Redirect.** `GET /api/v1/trending/{slug}` follows `merged_into` up to 8 hops to the canonical story and returns `canonical_slug`, so an old link keeps resolving (`api/routes/trending.py::trending_story`). `common/share_links.py` follows one step for share links.
+**Redirect.** `GET /api/v1/trending/{slug}` follows `merged_into` up to 8 hops to the canonical story and returns `canonical_slug`, so an old link keeps resolving (`api/routes/trending.py::_resolve_story`). `common/share_links.py` follows one step for share links.
 
 **Backlog.** `tools/merge_stories.py` (`--hours` default 240, `--centroid`, `--max-pairs` default 5000) prints the merges it would make; `--apply` absorbs them.
 
@@ -109,7 +109,8 @@ Status values in use: `active` (listed), `dormant` (not listed, still resolvable
 
 API (`api/routes/`):
 - `GET /api/v1/trending` (`trending.py::trending`): stories with `status = 'active'`, or pinned and not shadow, and not merged. Order: pinned, then running, then `velocity`, `source_count`, `last_updated_at`. Filters `state`, `sector`, `subject`; `limit` up to 50.
-- `GET /api/v1/trending/{slug}` (`trending.py::trending_story`): follows `merged_into`, builds the timeline from the story's `member_event_ids`, photos (up to 8), outlets and related stories.
+- `GET /api/v1/trending/{slug}` (`trending.py::trending_story`): follows `merged_into`, then returns the story's header (whole-story counts of days, developments, outlets and languages from `story_counts`; facets; the latest and first records; outlets; up to 8 photos; related stories) and one page of developments, newest first (30 by default), read from the story's `member_event_ids`.
+- `GET /api/v1/trending/{slug}/developments` (`trending.py::trending_story_developments`): further pages of the same story by a `before` cursor, optionally one facet (since v0.0.138.0).
 - `GET /api/v1/events/{id}` (`events.py`): the record's story slug, only when the story holds two or more records.
 - Search (`search.py`) groups matches by story; story-wide Ask (`agent/rag.py::retrieve_grounding`, `story_wide=True`) reads the story's records from `story_events`, and still also the Leiden `event_story` partition.
 - `/api/v1/admin/stories` (`admin_stories.py`): listing, search, pin and unpin (1 to 30 days, audited).
@@ -145,7 +146,7 @@ Planned work is not built.
 - **Leiden code and tables remain** (audit S3): T-004 deletes the code; T-028 drops `partition_runs`, `event_story`, `story_veto` after a backup. The new layer still imports `_community_facts` and `_label` from `correlation/trending.py`, and the story page and story-wide Ask still read `event_story` through `correlation/threads.py`. `make sweep` and `make score` still score the Leiden layer. No `make` target scores the live story layer.
 - **The assignment lock is held across the judge call** (audit row 8). T-010 moves judges outside the lock; T-011 gives stories their own loop, stored centroids (today the centre is averaged from every member's gist per call) and a cheaper projection.
 - **Refresh relabels one story at a time** (audit row 11); covered by T-011.
-- **Story page**: T-007 (in progress) is the hotfix, newest first and one page of developments; T-052 is story page v2, catching up in 30 seconds, then the timeline.
+- **Story page**: since v0.0.138.0 (T-007) it opens on where the story stands and its latest development, one page of developments at a time. Search and related stories still count from the stored member list (T-008, T-031). T-052 is story page v2: catch up in 30 seconds, then the timeline.
 - **Breaking has no reader.** T-021 reads the shadow log and then either ships the strip or deletes the loop.
 - **Stories are never announced to IndexNow.** `common/indexnow.py::changed_urls` adds story URLs only when the module constant `common/stories.py::STORY_BOUNDARY_STATUS` is `verified`; it is `provisional`, the value for a Leiden grouping, so the judge-built stories that `boundary_status` calls verified are left out. The sitemap does list them. The same constant keeps the route map and the branch tree off in `api/routes/trending.py`.
 - **Splits remain possible.** The merge pass folds splinters after the fact, and a record the judge cannot read founds its own story first.

@@ -1,6 +1,6 @@
 # Prism — System Architecture
 
-Checked against `dev` at version 0.0.137.7 (2026-12-04). Task ids (T-nnn) are tasks in the
+Checked against `dev` at version 0.0.138.0 (2026-12-04). Task ids (T-nnn) are tasks in the
 re-architecture programme (`~/prism-program/`, board via `prog board`); the target and its decisions
 come from the programme's `PLAN.md` §3 and the audit in `evidence/01-backend-audit.md`.
 

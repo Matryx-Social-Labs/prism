@@ -3,6 +3,38 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.138.1] - 2026-12-04
+
+### Changed — the documents describe the system that runs
+- `docs/ARCHITECTURE.md` is rewritten. It says what runs today, lists what is retired but still in the
+  code, and then gives the target architecture with the programme task that builds each missing part.
+  Nothing planned is described as built.
+- `docs/STORIES.md` is new: how a record joins a story, running stories, the refresh and merge passes,
+  breaking, where membership is stored and which routes serve it. It replaces two design documents for
+  the Leiden story layer, which has not been served since 2026-10-02.
+- The Leiden sections of `docs/PIPELINE.md`, `docs/DB-SCHEMA.md` and `docs/ML-EVALUATION.md` are marked
+  retired and kept. The live story loops and the `story_events` and `story_verdicts` tables are added.
+- `docs/API.md` has the story page's paging (`limit`, `/developments`) from 0.0.138.0.
+- `docs/README.md` names one source of truth for each topic.
+
+### Moved — nothing deleted, nothing rewritten
+- To `docs/archive/`: `BLUEPRINT.md`, `todos.md`, the July 2026 product documents, `ROADMAP`,
+  `FEATURES`, `STORYLINE-DESIGN`, `STORY-GRAPH`, `desktop-design-brief`, `PLAN-LAUNCH`,
+  `REBUILD-ISSUES`, and seven finished plans from `.claude/plans/`. `docs/archive/README.md` says what
+  each was and what to read instead.
+- To `tools/archive/`: sixteen finished backfills, decided bake-offs and measurements of replaced
+  layers. Run one as `python -m tools.archive.<name>`. Thirteen more that the audit listed stay in
+  `tools/` because live code, a test or a `make` target still needs them; `tools/archive/README.md`
+  lists each with what holds it.
+
+### For developers
+- Comments, docstrings and links that named a moved file now give its new path (about twenty files
+  outside `docs/` and `tools/`; no behaviour changes). One log message in `correlation/clustering.py`
+  names the tool's new path. Migrations and the changelog's older entries are history and keep the old
+  paths.
+- Found while writing `STORIES.md`, not fixed here: `common/indexnow.py` never announces a story,
+  because it tests a module constant that is `provisional` rather than the story's own status.
+
 ## [0.0.138.0] - 2026-12-04
 
 ### Changed — a long story opens on its latest development, one page at a time
