@@ -8,6 +8,8 @@ the report counts must be exactly the ones verify_facts keeps.
 import asyncio
 import hashlib
 import json
+import math
+import os
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -225,7 +227,7 @@ async def test_the_budget_counts_what_earlier_runs_spent(tmp_path, fake):
     await bench.execute(again, [_article(1)], ["on"], concurrency=1)
 
     assert again.spent == pytest.approx(spent)
-    assert all(r["article"] == _article(0)["id"] for r in _rows(tmp_path))  # nothing new was bought
+    assert "a1" not in {r["article"] for r in _rows(tmp_path)}  # nothing new was bought
 
 
 @pytest.mark.asyncio
@@ -290,6 +292,7 @@ async def test_an_interrupted_call_is_written_and_counted_before_the_interruptio
     assert (row["ok"], row["error"]) == (False, "interrupted: CancelledError")
     assert [a["cost"] for a in row["attempts"]] == [0.002]
     assert runner.spent == pytest.approx(bench.CEILING_USD) and runner.in_flight == 0
+    assert _runner(tmp_path).spent == pytest.approx(bench.CEILING_USD), "a resumed run still counts it"
 
 
 @pytest.mark.asyncio
@@ -330,17 +333,55 @@ async def test_a_failing_first_on_call_aborts_the_run(tmp_path, fake):
 
 
 @pytest.mark.asyncio
-async def test_resume_skips_ok_and_failed_rows_but_not_warm_ups(tmp_path, fake):
+async def test_resume_skips_ok_and_failed_rows_but_not_warm_ups_or_interrupted_ones(tmp_path, fake):
+    # Y2 (round 3): an interrupted row used to count as done; now it is run again.
     bench._append(tmp_path / "calls.jsonl", [
         {"article": "a0", "arm": "on", "ok": True, "warmup": False, "attempts": []},
-        {"article": "a1", "arm": "on", "ok": False, "warmup": False, "attempts": []},
+        {"article": "a1", "arm": "on", "ok": False, "warmup": False, "attempts": [], "error": "ValueError: x"},
         {"article": "a2", "arm": "on", "ok": True, "warmup": True, "attempts": []},
+        {"article": "a3", "arm": "on", "ok": False, "warmup": False, "attempts": [], "error": "interrupted: KeyboardInterrupt"},
     ])
     llm = fake(lambda n, kw: _resp(cached=500))
 
-    await bench.execute(_runner(tmp_path), [_article(i) for i in range(3)], ["on"], concurrency=2)
+    await bench.execute(_runner(tmp_path), [_article(i) for i in range(4)], ["on"], concurrency=2)
 
-    assert [_text(kw).split("\n")[-1] for kw in llm.seen] == ["text-a2 body", "text-a2 body"]  # warm-up, then the call
+    assert sorted(_text(kw).split("\n")[-1] for kw in llm.seen[1:]) == ["text-a2 body", "text-a3 body"]
+
+
+@pytest.mark.asyncio
+async def test_warm_up_runs_on_its_own_article_never_on_a_measured_one(tmp_path, fake):
+    llm = fake(lambda n, kw: _resp(cached=500))
+
+    await bench.execute(_runner(tmp_path), [_article(0)], ["base", "on"], concurrency=1)
+
+    rows = _rows(tmp_path)
+    assert [(r["article"], r["warmup"]) for r in rows[:2]] == [("warmup", True), ("warmup", True)]
+    assert {r["article"] for r in rows if not r["warmup"]} == {"a0"}
+    assert all(bench.__doc__.strip() in _text(kw) for kw in llm.seen[:2])
+    assert not any("text-a0 body" in _text(kw) for kw in llm.seen[:2])
+
+
+@pytest.mark.asyncio
+async def test_base2_runs_in_its_own_pass_after_every_other_arm(tmp_path, fake):
+    fake(lambda n, kw: _resp(cached=500))
+
+    await bench.execute(_runner(tmp_path), [_article(i) for i in range(4)], ["base", "on", "base2"], concurrency=8)
+
+    rows = _rows(tmp_path)
+    measured = [r["arm"] for r in rows if not r["warmup"]]
+    assert measured == sorted(measured, key=lambda a: a == "base2") and measured.count("base2") == 4
+    assert {r["arm"] for r in rows if r["warmup"]} == {"base", "on"}, "warming base warms base2"
+
+
+@pytest.mark.asyncio
+async def test_base2_is_warmed_when_base_is_not_run(tmp_path, fake):
+    bench._append(tmp_path / "calls.jsonl", [{"article": "a0", "arm": "base", "ok": True, "warmup": False,
+                                             "attempts": []}])
+    fake(lambda n, kw: _resp(cached=500))
+
+    await bench.execute(_runner(tmp_path), [_article(0)], ["base", "base2"], concurrency=1)
+
+    assert [(r["arm"], r["warmup"]) for r in _rows(tmp_path)[1:]] == [("base2", True), ("base2", False)]
 
 
 def test_refuses_without_a_key(monkeypatch, tmp_path, fake):
@@ -416,6 +457,27 @@ async def test_sample_keeps_the_rest_when_a_fetch_raises_or_brings_no_text(monke
     out = capsys.readouterr().out
     assert "1 articles raised and are left out; first: RuntimeError: tls reset" in out
     assert "1 articles with no text (the fetch failed) are left out" in out
+
+
+@pytest.mark.asyncio
+async def test_sample_queues_a_link_once_even_when_repeated_or_given_by_a_feed(monkeypatch, tmp_path):
+    async def entries(client, url):
+        return [{"url": "https://a.test/1", "title": "t", "body": None, "published_at": None}]
+
+    async def row(url, source, language, title, body, published_at, stratum, group=None):
+        return {**_article(0, stratum=stratum), "id": bench.article_id(url), "words": 9}
+
+    monkeypatch.setattr(bench, "FEEDS", [SimpleNamespace(enabled=True, slug="thehindu", url="https://feed.test")])
+    monkeypatch.setattr(bench, "SOURCES", [{"slug": "thehindu", "language": "en"}])
+    monkeypatch.setattr(bench, "_feed_entries", entries)
+    monkeypatch.setattr(bench, "article_row", row)
+    urls = tmp_path / "urls.tsv"
+    urls.write_text("https://a.test/1\ten\nhttps://a.test/2\ten\nhttps://a.test/2\ten\n")
+
+    await bench.sample(5, None, urls, tmp_path)
+
+    assert [r["id"] for r in bench._read(tmp_path / "articles.jsonl")] == [
+        bench.article_id("https://a.test/1"), bench.article_id("https://a.test/2")]
 
 
 def test_a_urls_line_without_a_language_names_the_line(tmp_path):
@@ -506,7 +568,9 @@ def test_the_cost_table_prints_every_pair_per_call_cost_and_the_cached_share(tmp
     assert "all  on/base every paired article 2.500 [2.000, 3.000] (n=2 articles, ok or failed; " \
            "left out for an unpriced attempt 0)" in out
     assert "all  on/off 2.000" in out and "all  on/off every paired article 2.500" in out
-    assert "all  base2/base 0.500" in out and "all  off/base 1.000" in out
+    assert "all  off/base 1.000" in out
+    # C1 (round 3): base2 runs in its own pass, so no cost ratio is printed for it; the served fields keep it.
+    assert "base2/base 0." not in out and "base2/base every" not in out and "all  base2/base entities/article" in out
     get_settings.cache_clear()
 
 
@@ -556,7 +620,7 @@ def test_the_report_says_when_from_which_commit_and_warns_on_two_prefixes(tmp_pa
 def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys):
     bench._append(tmp_path / "articles.jsonl", [_article(0), _article(1)])
     bench._append(tmp_path / "calls.jsonl", [
-        _call("a0", "on", 9.0, warmup=True),
+        _call("a0", "on", 9.0, warmup=True), _call("warmup", "base", 9.0, warmup=True),
         _call("a0", "on", 0.002, cached=800), _call("a0", "base", 0.001, cached=600),
         _call("a1", "on", 0.002, cached=400), _call("a1", "base", 0.001),
     ])
@@ -564,7 +628,8 @@ def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys
     assert rep.report(tmp_path) == 0
 
     out = capsys.readouterr().out
-    assert "4 calls (1 warm-up calls left out)" in out
+    assert "4 calls (2 warm-up calls left out)" in out
+    assert "not in articles.jsonl" not in out, "the warm-up article is not an orphan"
     assert "all  on   modal 800  min prompt 100  full 1 of 2  partial 1 of 2  zero 0 of 2" in out
     assert "all  on/base 2.000" in out
     assert "articles by tier {'body': 2}" in out
@@ -585,6 +650,40 @@ def test_report_counts_unpriced_rows_and_calls_without_an_article(tmp_path, caps
     assert "1 calls whose article is not in articles.jsonl" in out
     assert "all  identifier proposed 0 in 2 articles" in out
     get_settings.cache_clear()
+
+
+def test_report_leaves_interrupted_calls_out_of_every_table_and_says_how_many(tmp_path, capsys):
+    bench._append(tmp_path / "articles.jsonl", [_article(0), _article(1)])
+    cut = {**_call("a1", "on", 0.5, ok=False), "error": "interrupted: CancelledError"}
+    bench._append(tmp_path / "calls.jsonl", [_call("a0", "on", 0.002), cut, _call("a1", "on", 0.004)])
+
+    rep.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert "2 calls (0 warm-up calls left out)" in out
+    assert "1 interrupted calls left out of every table" in out
+    assert "all  on   calls 2  failed 0 of 2 {}" in out and "per call 0.00300 (n=2)" in out
+
+
+def test_report_leaves_the_facts_flag_as_it_found_it(tmp_path, monkeypatch):
+    monkeypatch.delenv("PRISM_EXTRACT_FACTS", raising=False)
+    bench._append(tmp_path / "articles.jsonl", [_article(0)])
+    bench._append(tmp_path / "calls.jsonl", [_call("a0", "on", 0.002)])
+
+    rep.report(tmp_path)
+
+    assert "PRISM_EXTRACT_FACTS" not in os.environ
+
+
+def test_ratio_ci_drops_zero_denominator_resamples_and_counts_them():
+    ratio, lo, hi, dropped = rep.ratio_ci([(1.0, 1.0), (3.0, 1.0), (5.0, 0.0)])
+
+    assert ratio == 4.5 and 0 < dropped < rep.RESAMPLES / 2
+    assert not (math.isnan(lo) or math.isnan(hi)) and lo <= ratio <= hi
+    assert rep.ratio_ci([(1.0, 0.0)])[1:] == (None, None, rep.RESAMPLES), "fewer than half left: no interval"
+    assert rep.ratio_ci([]) == (None, None, None, 0)
+    assert "(1 resamples with a zero denominator dropped)" in rep._ci(
+        {"ratio": 1.0, "lo": 0.5, "hi": 2.0, "dropped": 1})
 
 
 # --- items ---------------------------------------------------------------------
@@ -633,6 +732,17 @@ CASES = {
         "place": {"name": "Goa"},
     },
 }
+
+
+def test_items_does_not_read_the_facts_flag(monkeypatch):
+    its = {}
+    for flag in ("off", "on"):
+        monkeypatch.setenv("PRISM_EXTRACT_FACTS", flag)
+        get_settings.cache_clear()
+        its[flag], _ = _items_and_verified(CASES["figures"])
+    get_settings.cache_clear()
+
+    assert its["off"] == its["on"] and any(i["kept"] for i in its["off"])
 
 
 @pytest.mark.parametrize("case", list(CASES))

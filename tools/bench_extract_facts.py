@@ -6,7 +6,16 @@ Three arms run the production extraction call on the same articles:
          snapshot in tools/bench_extract_facts_base/: CI clones shallow, so no `git show`)
   off    today's schema and prompt with the four fields pruned (PRISM_EXTRACT_FACTS=off)
   on     today's schema and prompt with them shown (PRISM_EXTRACT_FACTS=on)
-  base2  base again under another name: the noise floor every comparison with base is read against
+  base2  base again under another name: the noise floor of the served fields (entities, quotes,
+         dates). It sends base's request byte for byte, so it runs in its own pass after every other
+         arm has finished (back to back, the second call could read the whole article from cache)
+         and the report prints no cost ratio for it.
+
+Warm-up calls run on a fixed article outside the sample (its text is this docstring), so no measured
+call reads a cache its own warm-up filled. A call cut off (Ctrl-C, a cancelled task) is written as
+"interrupted": it counts against the budget, runs again on resume and is left out of the report. The
+budget reserves the ceiling per call in flight. After a hard kill (kill -9), read the provider's
+activity page before resuming, because calls in flight were paid and never written.
 
 Same model, provider pin, max_tokens, REASONING_OFF and text slice as enrichment/consumer.py.
 The model is prism_model_extract only: production sends sports, entertainment, health and science
@@ -72,6 +81,10 @@ SMALL_N = 30  # below this a share is printed as "k of n"
 RESAMPLES = 2000
 SEED = 7
 BIASES = "ungated (the relevance gate never saw these), one hour's news, blocked outlets absent"
+
+# Outside every sample: `run` never measures it, the report and the label sheet never see it.
+WARMUP_ARTICLE = {"id": "warmup", "url": "", "source": "bench", "language": "en", "title": "bench warm-up",
+                  "published_at": None, "text": __doc__, "stratum": "warmup"}
 
 _BASE_SCHEMA = json.loads((BASE_DIR / "schema.json").read_text(encoding="utf-8"))
 
@@ -229,8 +242,10 @@ async def sample(per_language: int, languages: list[str] | None, urls: Path | No
         fetched = await asyncio.gather(*(_feed_entries(client, f.url) for f in feeds))
     picked = pick(dict(zip([f.slug for f in feeds], fetched, strict=True)), language_of, per_language, have, seen, languages)
     jobs = [article_row(e["url"], slug, lang, e["title"], e["body"], e["published_at"], "feeds") for slug, lang, e in picked]
+    seen |= {article_id(e["url"]) for _, _, e in picked}
     for url, lang, group in _url_lines(urls) if urls else []:
         if article_id(url) not in seen:
+            seen.add(article_id(url))  # a link given twice, or one a feed gave, is one row and one call
             jobs.append(article_row(url, urlsplit(url).hostname or "", lang, None, None, None, "urls", group))
     results = await asyncio.gather(*jobs, return_exceptions=True)
     errors = [r for r in results if isinstance(r, BaseException)]
@@ -270,6 +285,11 @@ def captured_usage():
         yield
     finally:
         spend.record_response = real
+
+
+def interrupted(row: dict) -> bool:
+    """Cut off mid-call: counted against the budget, run again on resume, left out of the report."""
+    return (row.get("error") or "").startswith("interrupted:")
 
 
 def charged(row: dict, ceiling: float) -> float:
@@ -392,10 +412,13 @@ def plan(articles: list[dict], arms: list[str], done: set[tuple[str, str]]) -> l
 
 
 async def execute(runner: Runner, articles: list[dict], arms: list[str], concurrency: int) -> None:
-    done = {(r["article"], r["arm"]) for r in _read(runner.path) if not r.get("warmup")}
-    work = plan(articles, arms, done)
-    print(f"  {len(work)} articles to run; {len(done)} (article, arm) already in {runner.path.name} are skipped")
-    if not work:
+    """Every arm but base2 (an article's arms back to back, articles concurrent); then base2 alone."""
+    done = {(r["article"], r["arm"]) for r in _read(runner.path) if not r.get("warmup") and not interrupted(r)}
+    first = plan(articles, [x for x in arms if x != "base2"], done)
+    then = plan(articles, [x for x in arms if x == "base2"], done)
+    print(f"  {len(first)} articles to run, then {len(then)} for base2; {len(done)} (article, arm) already in "
+          f"{runner.path.name} are skipped")
+    if not (first or then):
         return
     gate = asyncio.Semaphore(concurrency)
 
@@ -404,9 +427,13 @@ async def execute(runner: Runner, articles: list[dict], arms: list[str], concurr
             for arm in todo:
                 await runner.call(arm, article)
 
+    warm = [x for x in arms if any(x in todo for _, todo in first + then)]
+    if "base" in warm:  # base2 shares base's prefix: warming base warms it
+        warm = [x for x in warm if x != "base2"]
     with captured_usage():
-        await runner.warm([x for x in arms if any(x in todo for _, todo in work)], work[0][0])
-        await asyncio.gather(*(one(a, todo) for a, todo in work))
+        await runner.warm(warm, WARMUP_ARTICLE)
+        await asyncio.gather(*(one(a, todo) for a, todo in first))
+        await asyncio.gather(*(one(a, todo) for a, todo in then))
 
 
 async def run(args: argparse.Namespace) -> int:
