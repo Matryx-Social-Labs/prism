@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Ago } from "@/components/Ago";
-import { CoverageBar } from "@/components/Coverage";
 import { ChevronDown } from "@/components/icons";
 import { StatusPill } from "@/components/StatusPill";
 import type { TrendingStory } from "@/lib/api";
@@ -108,7 +107,6 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
                 </span>
                 <span className="text-balance underline-offset-4 group-hover:underline" style={{ font: "var(--t-title)" }}>{s.hero_title ?? s.label}</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <CoverageBar outlets={[]} fallbackCount={s.source_count} width={120} className="p-covbar--mono" />
                   <span className="p-count whitespace-normal">{plural(s.developments, verified ? "development" : "record")} · {plural(s.source_count, "outlet")}</span>
                 </span>
               </Link>
@@ -129,7 +127,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
 export function SubtopicNav({ all, nodes }: { all: string; nodes: { path: string; label: string }[] }) {
   if (nodes.length === 0) return null;
   return (
-    <nav aria-label="Sub-topics" className="p-hide-scroll -mx-[var(--gutter)] -my-1 flex gap-1.5 overflow-x-auto px-[var(--gutter)] py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+    <nav aria-label="Sub-topics" className="p-hide-scroll p-scroll-cue -mx-[var(--gutter)] -my-1 flex gap-1.5 overflow-x-auto px-[var(--gutter)] py-1 lg:mx-0 lg:flex-wrap lg:px-0 lg:[mask-image:none] lg:[-webkit-mask-image:none]">
       <Link href={all} className="p-chip" aria-current="page">All</Link>
       {nodes.map((c) => (
         <Link key={c.path} href={subjectHref(c.path)} className="p-chip">{c.label}</Link>

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeaderNav } from "@/components/HeaderNav";
 
@@ -71,5 +71,39 @@ describe("HeaderNav — the phone bar", () => {
     mockPathname.mockReturnValue("/plus");
     render(<HeaderNav />);
     expect(screen.getByRole("button", { name: /theme/ }).parentElement).toHaveClass("hidden", "sm:flex");
+  });
+});
+
+describe("HeaderNav — Today on Today", () => {
+  // Next scrolls a same-URL navigation to the top only after the server round
+  // trip; the tap itself must answer at once.
+  it("tapping the current page's link jumps to the top", () => {
+    mockPathname.mockReturnValue("/feed");
+    render(<HeaderNav />);
+    window.scrollTo(0, 900);
+    fireEvent.click(screen.getByRole("link", { name: "Today" }));
+    expect(window.scrollY).toBe(0);
+  });
+
+  it("tapping another page's link leaves the scroll to the navigation", () => {
+    mockPathname.mockReturnValue("/feed");
+    render(<HeaderNav />);
+    window.scrollTo(0, 900);
+    fireEvent.click(screen.getByRole("link", { name: "Stories" }));
+    expect(window.scrollY).toBe(900);
+  });
+});
+
+describe("HeaderNav — search field focus", () => {
+  it("draws the standard focus ring on the field's box when the input has focus", () => {
+    mockPathname.mockReturnValue("/feed");
+    render(<HeaderNav />);
+    const box = screen.getByRole("search");
+    expect(box).toHaveClass(
+      "focus-within:outline",
+      "focus-within:outline-2",
+      "focus-within:outline-offset-2",
+      "focus-within:outline-[var(--focus-ring)]",
+    );
   });
 });

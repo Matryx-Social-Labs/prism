@@ -80,3 +80,14 @@ describe("Indic and Urdu typography", () => {
     expect(css).toMatch(/^:is\(:lang\(ur\), :lang\(ar\)\)\s*:is\(h1, h2, h3, \.p-row__title\)\s*\{[^}]*line-height:\s*1\.8/m);
   });
 });
+
+// A tapped row answered with nothing until the next page arrived (1.5–5 s).
+describe("pressed rows", () => {
+  const css = readFileSync(path.resolve(__dirname, "globals.css"), "utf8");
+  it("dims a row while pressed, as the tab bar does", () => {
+    expect(css).toMatch(/^\.p-row:active, \.p-pressable:active\s*\{\s*opacity:\s*\.65;\s*\}/m);
+  });
+  it("holds the route progress line still under reduced motion", () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.p-route-progress::before\s*\{[^}]*animation:\s*none/);
+  });
+});

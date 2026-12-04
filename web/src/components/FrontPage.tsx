@@ -9,6 +9,7 @@ import { Chart, LAST_OPENED, rememberOpened } from "@/components/Chart";
 import { lensMarkers } from "@/components/ChartRow";
 import { EmptyState } from "@/components/ui";
 import { SubtopicNav } from "@/components/reading/parts";
+import { ReadingKey } from "@/components/ReadingKey";
 import { Masthead } from "@/components/Masthead";
 import { SectionHead } from "@/components/SectionHead";
 import { SectorStrip } from "@/components/SectorStrip";
@@ -194,7 +195,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const pick = (s: Scope) => { setScope(s); saveScope(s); };
 
   const lensToggle = (
-    <button type="button" onClick={() => setLensOnly((v) => !v)} aria-pressed={lensOnly} className="p-chip min-h-8 px-3 text-[13px]">
+    <button type="button" onClick={() => setLensOnly((v) => !v)} aria-pressed={lensOnly} className="p-chip min-h-8 justify-self-start px-3 text-[13px]">
                   <i aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: lensOnly ? "var(--paper)" : "var(--lens-markets)" }} />
                   Has a professional read
                 </button>
@@ -221,6 +222,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
         if (id) rememberOpened(id);
       }}
     >
+      <ReadingKey className="pb-3" />
       <TodayDesk layout={layout} developing={developing} primaryLang={primaryLang} lastOpened={lastOpened} />
     </div>
   ) : (
@@ -268,7 +270,8 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
             {group && <SubtopicNav all={`/sector/${group.slug}`} nodes={subtopics} />}
             {!group && days && <DayStrip days={dayStrip(days, null, archiveToday ?? istToday())} />}
             {desk && (
-              <div className="flex min-w-0 items-center gap-2">
+              // Below xl the toggle takes its own row: beside the scrolling chips it covered them.
+              <div className="grid min-w-0 gap-2 xl:flex xl:items-center">
                 <div className="min-w-0 flex-1">
                   <SectorStrip active={null} counts={counts} />
                 </div>

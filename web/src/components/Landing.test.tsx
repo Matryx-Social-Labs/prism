@@ -27,7 +27,7 @@ vi.mock("@/lib/lenses", () => ({
   ],
 }));
 
-import { Landing } from "@/components/Landing";
+import { Landing, ratesTone } from "@/components/Landing";
 
 const outlet = (p: string) => ({ slug: p, publisher: p, name: p, code: p.toUpperCase(), origin: "national", language: "en", domain: null });
 const row = (id: string, over: Partial<FeedItem> = {}): FeedItem =>
@@ -194,4 +194,38 @@ describe("Landing", () => {
     render(await Landing());
     expect(screen.getByText("General reader")).toBeInTheDocument();
   });
+
+  // REGRESSION (T-008): the demo printed a live brief saying outlets were
+  // "uniformly positive and neutral in tone", on a page that promises Prism
+  // rates no report's tone.
+  it("never demonstrates the lens on a brief that rates tone, and takes a clean one instead", async () => {
+    const toned = (id: string) => ({ ...record(id), lens_briefs: { reader: "Coverage was uniformly positive and neutral in tone. The council met." } });
+    fetchFeed.mockResolvedValue([row("lead")]);
+    fetchEvent.mockImplementation(async (id: string) => toned(id));
+    const { container } = render(await Landing());
+    expect(within(container).queryByRole("tabpanel")).toBeNull();
+    expect(within(container).queryByText(/neutral in tone/)).toBeNull();
+    container.remove();
+
+    fetchFeed.mockResolvedValue([row("lead"), row("two")]);
+    fetchEvent.mockImplementation(async (id: string) => (id === "lead" ? toned(id) : record(id)));
+    render(await Landing());
+    expect(screen.getByText("The council voted to widen the road.")).toBeInTheDocument();
+    expect(screen.queryByText(/neutral in tone/)).toBeNull();
+  });
 });
+
+describe("ratesTone", () => {
+  it("catches a sentence about the tone of coverage, and passes plain reporting", () => {
+    expect(ratesTone("Coverage was uniformly positive and neutral in tone.")).toBe(true);
+    expect(ratesTone("Reports were largely negative about the plan.")).toBe(true);
+    expect(ratesTone("The council voted to widen the road.")).toBe(false);
+  });
+
+  // A naive word filter: a proper noun that is also a tone word is a false
+  // positive. It costs a demo candidate, never a wrong sentence on the page.
+  it("also drops a brief that merely names the Positive Party", () => {
+    expect(ratesTone("The Positive Party won the seat.")).toBe(true);
+  });
+});
+

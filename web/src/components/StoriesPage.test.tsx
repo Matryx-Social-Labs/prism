@@ -218,3 +218,14 @@ describe("Stories — the counted line is honest about the capped page", () => {
     expect(await screen.findByText(/2 developing stories · 1 moving now/)).toBeInTheDocument();
   });
 });
+
+// REGRESSION (T-008): with no origin split the bar was one full-width grey
+// segment on every row: no data, shaped like a chart. The counts say it.
+describe("Trending — a row's counts", () => {
+  it("prints the counts and draws no coverage bar", async () => {
+    const { container } = render(<TrendingPage />);
+    await screen.findByRole("list");
+    expect(screen.getByText("5 records · 4 outlets")).toBeInTheDocument();
+    expect(container.querySelector(".covbar")).toBeNull();
+  });
+});

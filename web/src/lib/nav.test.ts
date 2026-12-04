@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { cameFromInside, notePath } from "@/lib/nav";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cameFromInside, notePath, takeTraversal } from "@/lib/nav";
 
 describe("nav memory", () => {
   afterEach(() => window.sessionStorage.clear());
@@ -20,5 +20,50 @@ describe("nav memory", () => {
     notePath("/story/abc");
     notePath("/story/abc");
     expect(cameFromInside()).toBe(false);
+  });
+});
+
+// Scroll restore must only run on a history traversal (back/forward). A link,
+// a typed URL or a reload start at the top: restoring there was a 0.587 CLS jump.
+describe("history traversal", () => {
+  afterEach(() => {
+    takeTraversal(); // never leak a pending traversal into the next test
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("a plain load or link navigation is not a traversal", () => {
+    expect(takeTraversal()).toBe(false);
+  });
+
+  it("a popstate (client back/forward) is a traversal, consumed once", () => {
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(takeTraversal()).toBe(true);
+    expect(takeTraversal()).toBe(false);
+  });
+
+  it("a back that landed elsewhere does not carry to the next link navigation", () => {
+    window.history.replaceState(null, "", "/story/b");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.history.pushState(null, "", "/feed"); // then a link to /feed
+    expect(takeTraversal()).toBe(false);
+  });
+
+  it("a document loaded by back/forward is a traversal for its first page only", async () => {
+    vi.resetModules();
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { type: "back_forward" } as PerformanceNavigationTiming,
+    ]);
+    const fresh = await import("@/lib/nav");
+    expect(fresh.takeTraversal()).toBe(true);
+    expect(fresh.takeTraversal()).toBe(false);
+  });
+
+  it("a reload is not a traversal", async () => {
+    vi.resetModules();
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { type: "reload" } as PerformanceNavigationTiming,
+    ]);
+    const fresh = await import("@/lib/nav");
+    expect(fresh.takeTraversal()).toBe(false);
   });
 });

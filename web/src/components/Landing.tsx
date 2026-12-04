@@ -47,6 +47,17 @@ const CTA = "Read today’s record";
 /** The three refusals a first visitor needs most: counts, quotes, no ratings (the rest are on /about). */
 const LANDING_REFUSALS = [0, 2, 4].map((i) => REFUSALS[i]);
 
+/**
+ * True when the text talks about the tone or sentiment of coverage: the lens
+ * demo must not print a brief that rates tone on a page that promises Prism
+ * rates no report's tone.
+ */
+// ponytail: a naive word filter (it also drops "the Positive Party"); the source
+// fix is task T-008-b (briefs never rate tone), after which this can go.
+export function ratesTone(text: string): boolean {
+  return /\b(tone|tones|tonal|sentiment|positive|negative|neutral)\b/i.test(text);
+}
+
 type Evidence = {
   rows: FeedItem[];
   lead: EventDetail | null;
@@ -82,7 +93,7 @@ async function loadEvidence(): Promise<Evidence | null> {
       }
     }
     const quoted = (e: EventDetail) => (e.claims ?? []).length > 0;
-    const briefed = (e: EventDetail) => Boolean(e.lens_briefs?.reader);
+    const briefed = (e: EventDetail) => Boolean(e.lens_briefs?.reader) && !ratesTone(e.lens_briefs?.reader ?? "");
     // Counted from the window, never typed: distinct mastheads and languages
     // across every row that carries outlet facts.
     const outletRefs = all.flatMap((i) => i.outlets ?? []);

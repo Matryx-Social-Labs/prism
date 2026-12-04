@@ -70,8 +70,8 @@ export function SectorStrip({
       aria-label="Subjects"
       className={
         responsiveRail
-          ? "hide-scroll -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-2.5 lg:mx-0 lg:grid lg:gap-px lg:overflow-visible lg:px-0 lg:py-0"
-          : "hide-scroll -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-2.5"
+          ? "hide-scroll p-scroll-cue -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-2.5 lg:mx-0 lg:grid lg:[mask-image:none] lg:[-webkit-mask-image:none] lg:gap-px lg:overflow-visible lg:px-0 lg:py-0"
+          : "hide-scroll p-scroll-cue -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-2.5"
       }
     >
       {item(null, "ALL", allLabel, allHref)}

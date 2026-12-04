@@ -620,7 +620,6 @@ button:disabled { cursor: not-allowed; }
 .p-covbar { display: inline-flex; gap: 2px; height: 6px; flex: none; vertical-align: middle; }
 .p-covbar > i { display: block; height: 100%; border-radius: 0; transform-origin: left center; }
 .p-covbar--lg { height: 10px; gap: 3px; }
-.p-covbar--mono > i { background: var(--ink-2) !important; }
 .p-cov-national { background: var(--cov-national); } .p-cov-intl { background: var(--cov-intl); } .p-cov-regional { background: var(--cov-regional); } .p-cov-wire { background: var(--cov-wire) repeating-linear-gradient(135deg, transparent 0 2px, rgba(255,255,255,.45) 2px 3px); }
 .p-covbar--draw > i { animation: p-cov-draw var(--t-std) var(--ease) both; }
 .p-covbar--draw > i:nth-child(2) { animation-delay: 40ms; } .p-covbar--draw > i:nth-child(3) { animation-delay: 80ms; } .p-covbar--draw > i:nth-child(4) { animation-delay: 120ms; }
@@ -636,6 +635,8 @@ button:disabled { cursor: not-allowed; }
 .p-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; }
 .p-row { display: flex; flex-direction: column; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); color: inherit; text-decoration: none; transition: border-color var(--t-micro) var(--ease), box-shadow var(--t-micro) var(--ease); }
 .p-row:hover { border-color: var(--line-strong); color: inherit; }
+/* Pressed: the tab bar's feedback (opacity .65). .p-pressable carries it to rows that are not .p-row. */
+.p-row:active, .p-pressable:active { opacity: .65; }
 .p-row:hover .p-row__title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .p-row--single { border-style: dashed; border-color: var(--line-strong); }
 .p-row--stale { opacity: .62; }
@@ -1210,3 +1211,9 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px; 
 @keyframes rm-draw { to { stroke-dashoffset: 0; } }
 @keyframes rm-fade { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rm-halo { display: none; } .rm-main, .rm-bline { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; animation: none !important; } .rm-branch { opacity: 1 !important; animation: none !important; } }
+
+/* ── Route progress: a 2px line at the top while the next page is on its way (RouteProgress.tsx) ── */
+.p-route-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 60; pointer-events: none; overflow: hidden; }
+.p-route-progress::before { content: ""; position: absolute; inset: 0; width: 40%; background: var(--accent); animation: p-route-slide 1.1s ease-in-out infinite; }
+@keyframes p-route-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .p-route-progress::before { animation: none; width: 100%; } }

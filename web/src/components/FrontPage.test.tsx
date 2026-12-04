@@ -322,3 +322,37 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
     expect(screen.queryByText(/Back tomorrow/)).toBeNull();
   });
 });
+
+// REGRESSION (T-008): below 1280px the toggle shared a non-wrapping flex row
+// with the scrolling chips and covered them. It sits beside them only from xl.
+describe("FrontPage — the lens toggle on Today", () => {
+  it("is on its own row below xl, beside the subject chips only from xl", async () => {
+    render(<FrontPage />);
+    const toggle = await screen.findByRole("button", { name: "Has a professional read" });
+    const row = toggle.parentElement!;
+    expect(row).toContainElement(screen.getByRole("navigation", { name: "Subjects" }));
+    const classes = row.className.split(/\s+/);
+    expect(classes).toContain("xl:flex");
+    expect(classes).not.toContain("flex");
+  });
+});
+
+describe("FrontPage — how to read this", () => {
+  it("keys the rows on Today, once, above the record", async () => {
+    render(<FrontPage />);
+    await screen.findAllByText("A story on the chart");
+    expect(screen.getAllByText("How to read this")).toHaveLength(1);
+  });
+
+  it("is not printed over an empty day, nor on a subject page", async () => {
+    fetchFeed.mockResolvedValue([]);
+    render(<FrontPage />);
+    expect(await screen.findByText("Nothing on today's record yet")).toBeInTheDocument();
+    expect(screen.queryByText("How to read this")).toBeNull();
+    cleanup();
+    fetchFeed.mockResolvedValue([item()]);
+    render(<FrontPage sector="politics" />);
+    await screen.findAllByText("A story on the chart");
+    expect(screen.queryByText("How to read this")).toBeNull();
+  });
+});

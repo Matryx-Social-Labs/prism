@@ -23,3 +23,27 @@ export function cameFromInside(): boolean {
     return false;
   }
 }
+
+// Was this page reached by a history traversal (back/forward)? Only then may a
+// list restore its scroll; a link, a typed URL or a reload start at the top.
+// Holds the URL the traversal landed on, so a back that lands on a page with
+// nothing to restore cannot carry over to the next link navigation. Seeded by a
+// document loaded through back/forward (a cold back from a record page), then
+// by every client-side popstate. Module scope: this file loads on every page
+// (NavMemory in the root layout), so the listener is always registered.
+const here = () => window.location.pathname + window.location.search;
+let traversedTo: string | null = null;
+if (typeof window !== "undefined") {
+  const entry = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (entry?.type === "back_forward") traversedTo = here();
+  window.addEventListener("popstate", () => {
+    traversedTo = here();
+  });
+}
+
+/** True once if the current URL was reached by back/forward; consumes the flag. */
+export function takeTraversal(): boolean {
+  const hit = traversedTo !== null && traversedTo === here();
+  traversedTo = null;
+  return hit;
+}
