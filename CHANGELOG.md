@@ -3,6 +3,29 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.5] - 2026-12-04
+
+### Changed — ten rule modules move into `packages/core`, behind a guard that keeps it free of the browser (no reader-facing change)
+- **Moved from `web/src/lib/` to `packages/core/src/`, each with its tests:** `languages`, `regions`,
+  `sectors`, `sentences`, `reading`, `quoteLink`, `dateline`, `staleness`, `headline`, `arc`. Every old
+  path is a one-line re-export (`export * from "@prism/core/<name>"`), so no import changed and nothing
+  under `web/src` outside `lib/` was edited. Edit a rule in `packages/core/src`.
+- Where a module took one of the API's types it now declares the fields it reads (`OriginsOf` in
+  `dateline`, `BylineOf` in `headline`); core imports nothing from the web.
+- **The guard.** `npm run typecheck -w @prism/core` compiles the package with the ES2022 library only:
+  no DOM and no Node types, so `window`, `fetch`, `URL` and `process` do not compile (tests are checked in
+  a second pass, because importing vitest brings Node's types with it). `npm run lint -w @prism/core`
+  refuses an import of React, Next or `@/…`, a browser or Node global, a `"use client"` or `"use server"`
+  directive, and vitest outside a test file. CI runs both in the existing web job; `make web` and
+  `make check` run them too.
+- `@prism/core`'s `exports` is one pattern (`"./*": "./src/*.ts"`): a new module needs no entry.
+- CI and `scripts/workspace_setup.sh` install with plain `npm ci` (every workspace, as Vercel's build does).
+  The lockfile gained no package.
+- Core's tests run with `TZ=Asia/Kolkata` set by the package's test script: two `billingDay` tests print
+  an "IST" tag off Indian time. The web's setup file did the same for them before.
+- Counted: web 150 test files / 1,215 tests + core 11 / 58, against 160 / 1,269 + 1 / 4 before — 161 files
+  and 1,273 tests both times. Client JavaScript 3,017,543 → 3,017,547 bytes.
+
 ## [0.0.140.4] - 2026-12-04
 
 ### Added — the three design directions drawn on a record, a running story and search (static pages; no reader-facing change)
