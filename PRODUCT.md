@@ -132,7 +132,7 @@ convenience (whole-story Ask, allowance, later follow and alerts), never a model
 - English-first display for a reader with no language preference.
 
 **Decisions on the strategy report (founder, 2026-09-24)** — plan and verification
-ledger in `.claude/plans/trust-india-indic.plan.md`
+ledger in `docs/archive/plans/trust-india-indic.plan.md`
 - **D-a** The extraction's tone label (critical/neutral/supportive) is removed from
   report cards and from the payload; D4 already said an LLM's stance never reaches it.
 - **D-b** Plan renewal terms, decided 2026-09-28 (founder): every plan is charged

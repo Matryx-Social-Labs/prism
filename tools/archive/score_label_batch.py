@@ -1,8 +1,8 @@
 """Score the CURRENT story layer against the adjudicated gold set. Read-only.
 
-    uv run python -m tools.score_label_batch --as-of 2026-08-04              # committed gold
-    uv run python -m tools.score_label_batch --as-of 2026-08-04 --agreed-only
-    uv run python -m tools.score_label_batch --batch <key> --as-of ...      # a live batch
+    uv run python -m tools.archive.score_label_batch --as-of 2026-08-04              # committed gold
+    uv run python -m tools.archive.score_label_batch --as-of 2026-08-04 --agreed-only
+    uv run python -m tools.archive.score_label_batch --batch <key> --as-of ...      # a live batch
 
 The default reads tools/gold_story_pairs — the adjudicated, version-controlled set —
 so a number quoted from here is reproducible from the repo alone. `--batch` reads a

@@ -1,4 +1,4 @@
-"""Declarative role-lens registry (docs/PERSONAS.md).
+"""Declarative role-lens registry (docs/archive/PERSONAS.md).
 
 A lens = which extra fields are extracted, how the feed is ranked, and
 which questions the agent seeds. New roles are added here (and, for new

@@ -10,7 +10,7 @@ model scores every brief blind on two things: groundedness against the record
 rubric (clear, complete, neutral, 0-1). Prints per-model means, seconds per
 brief, and words per brief.
 
-  uv run python -m tools.bakeoff_brief --events 12 \
+  uv run python -m tools.archive.bakeoff_brief --events 12 \
       --models qwen/qwen3.7-plus z-ai/glm-5.3-flash deepseek/deepseek-v3.2 qwen/qwen3.7-flash
 
 Spend: events x models briefs + 2 judge calls each; ~$0.60 for 12 x 4.
@@ -20,7 +20,7 @@ reader, so for Markets/Cyber lean on `grounded`): --lens markets samples events
 that offer it. "model@think" runs the provider's default reasoning, "model@nothink"
 the smallest effort, whatever generate_briefs itself asks for:
 
-  uv run python -m tools.bakeoff_brief --lens markets --min-sources 1 --events 10 \
+  uv run python -m tools.archive.bakeoff_brief --lens markets --min-sources 1 --events 10 \
       --models z-ai/glm-5.3-flash@think z-ai/glm-5.3-flash@nothink
 """
 

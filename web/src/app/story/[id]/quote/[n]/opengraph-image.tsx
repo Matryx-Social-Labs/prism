@@ -1,6 +1,6 @@
 import { cardImage, quoteCard } from "@/lib/cards";
 
-// The quote card (PLAN-LAUNCH §6, share cards v3; lib/cards): the sentence as
+// The quote card (docs/archive/PLAN-LAUNCH.md §6, share cards v3; lib/cards): the sentence as
 // the article printed it, who said it, where and when, and what the check
 // proved. The most shared thing on WhatsApp is a sentence.
 export const size = { width: 1200, height: 630 };

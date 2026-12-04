@@ -1,4 +1,4 @@
-"""Ask groundedness — the gate for the redesign (PLAN-LAUNCH.md §2, ≥ 0.95).
+"""Ask groundedness — the gate for the redesign (docs/archive/PLAN-LAUNCH.md §2, ≥ 0.95).
 
 Samples live events with several reports, asks each two questions — one any
 reader asks, one an analyst asks — through the real `answer_stream` (the same

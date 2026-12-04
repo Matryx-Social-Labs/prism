@@ -27,7 +27,7 @@ warns these drift.
 | Gate (binary relevance, high volume) | `prism_model_gate` | `google/gemini-3.1-flash-lite` | OpenRouter chat | Cheap-reliable for high-volume structured output; free models (`tencent/hy3:free`) returned empty content. `common/config.py:39` | — |
 | Classify | `prism_model_classify` | `google/gemini-3.1-flash-lite` | OpenRouter chat | Same tier as gate. `common/config.py:40` | — |
 | Extract (entities/stance/cyber/finance) | `prism_model_extract`, `prism_model_extract_light` | `google/gemini-3.1-flash-lite` | OpenRouter chat | **Reversed a prior finding.** Measured 2026-09-04 on 10 production articles, same prompt, claims enabled: `qwen/qwen3.5-flash-02-23` failed 10/10 (bare-number responses, 0 claims/0 entities) vs `google/gemini-3.1-flash-lite` 0/10 failed, 16 claims/77 entities, vs `google/gemini-3.5-flash` 0/10 failed, 15 claims/73 entities. An earlier benchmark on 25 real India articles (recall vs `qwen3.7-plus`) had found gemini-3.1-flash-lite left 40% empty (recall 0.39) and picked qwen3.5-flash (0 empty, ~0.77 recall, ~4.7x cheaper than qwen3.7-plus). `common/config.py:41-66` | qwen3.5-flash $0.07/$0.26 per M vs qwen3.7-plus $0.32/$1.28 per M |
-| Correlate (briefs/analysis/thread-link/digest) | `prism_model_correlate` | `z-ai/glm-5.3-flash` | OpenRouter chat | Bake-off 2026-09-17, `tools/bakeoff_brief`, 30 live multi-source events, blind judging: glm-5.3-flash grounded 0.92 vs qwen3.7-plus 0.91; complete 0.99 vs 0.98; neutral 0.98 vs 0.96; 0 failures vs 3; 19.8s vs 40.1s a brief; ¼ the price. `common/config.py:67-72` | 19.8s/brief, ~4x cheaper |
+| Correlate (briefs/analysis/thread-link/digest) | `prism_model_correlate` | `z-ai/glm-5.3-flash` | OpenRouter chat | Bake-off 2026-09-17, `tools/archive/bakeoff_brief`, 30 live multi-source events, blind judging: glm-5.3-flash grounded 0.92 vs qwen3.7-plus 0.91; complete 0.99 vs 0.98; neutral 0.98 vs 0.96; 0 failures vs 3; 19.8s vs 40.1s a brief; ¼ the price. `common/config.py:67-72` | 19.8s/brief, ~4x cheaper |
 | Agent / Ask (user-facing, paid) | `prism_model_agent` | `qwen/qwen3.7-plus` | OpenRouter chat | `common/config.py:73` | — |
 | Agent / Ask (free/anonymous) | `prism_model_agent_free` | `z-ai/glm-5.3-flash` | OpenRouter chat | Same prompt, ~1/6 the cost of the Plus model. `common/config.py:74` | — |
 | Judge (evals, low volume) | `prism_model_judge` | `google/gemini-3.5-flash` | OpenRouter chat | Wants strong reasoning, low volume. `common/config.py:75` | — |
@@ -267,7 +267,7 @@ flowchart TD
     URL -- yes --> M2[attach: url_exact]
     URL -- no --> TT{title trigram sim >= 0.6, 4-day window?}
     TT -- yes --> M3[attach: title_time]
-    TT -- no --> HL{English headline cosine >= threshold — OFF}
+    TT -- no --> HL{English headline cosine >= threshold — OFF, retired}
     HL -- yes --> M4[attach: headline_xlang]
     HL -- no --> EMB{trusted script AND embedding dist <= 0.050?}
     EMB -- yes --> M5[attach: embedding]
@@ -294,7 +294,7 @@ became two events. Why each tier missed non-English soft news:
 | Tier | Why it could not match |
 |---|---|
 | `title_time` | compares the **outlet's** raw title with the event's **Prism** English headline — two voices; fires on ~1% of articles |
-| `headline_xlang` | exists, **off** (threshold 0) — no labels to set it from yet |
+| `headline_xlang` | exists, **off** (`prism_headline_tier_threshold` default 0.0 in `common/config.py`; superseded by the gist verifier, deleted by programme task T-004) — no labels to set it from yet |
 | `embedding` | founder's vector is its first 1200 raw characters, near-dup only (≤0.050 distance), and Odia/Assamese/Urdu/Marathi aren't trusted scripts |
 | `entity_overlap` | needs ≥2 shared person/org actors; soft news often extracts only one |
 
@@ -424,7 +424,7 @@ For scale: **extraction is the dominant LLM cost**, not matching or verification
 **Rollout sequence** (`docs/CANONICALIZATION.md:233-247`):
 1. Deploy with `PRISM_EVENT_VERIFY=off` (migration `e5a9c3b7d2f1` adds the column,
    index, and `event_match_verdicts` table).
-2. Backfill gists for the lookback window: `tools.backfill_gist --days 14 --apply`
+2. Backfill gists for the lookback window: `tools.archive.backfill_gist --days 14 --apply`
    (no LLM spend).
 3. Replay the cascade with the tier on
    (`tools.score_cascade --verify 0.85 --sets gold,batch3,silver`) — ship only if
@@ -458,11 +458,11 @@ retired if the verified tier subsumes it; site-furniture stripping in
 this tier); Wikidata QIDs would give identity-level matching but only 1.8% of
 entities carry one today.
 
-**Retrieval vector backfill:** `tools/backfill_gist.py` embeds
+**Retrieval vector backfill:** `tools/archive/backfill_gist.py` embeds
 `gist_text(shared_fields, title)` for existing articles with no LLM spend (the
 gist text is already-extracted headline+summary); measured throughput **~30
 articles/sec on a laptop (11,193 articles in 5.8 minutes, 10 threads)**
-(`tools/backfill_gist.py:1-17`).
+(`tools/archive/backfill_gist.py:1-17`).
 
 **Literature** (`docs/CANONICALIZATION.md:289-294` — the closest published work,
 and where this design agrees/disagrees with it):
@@ -496,7 +496,7 @@ and where this design agrees/disagrees with it):
 
 See §2 for the full `_SCALE` table (mpnet vs mE5). `TITLE_SIMILARITY_THRESHOLD =
 0.6` (trigram), `TIME_WINDOW_DAYS = 4`, `TITLE_COSINE_THRESHOLD = 0.39`
-(unshipped alternate title tier), `ENTITY_MATCH_MIN_SHARED = 2`,
+(unshipped alternate title tier; with the headline tier, superseded by the gist verifier and deleted by T-004), `ENTITY_MATCH_MIN_SHARED = 2`,
 `ENTITY_MATCH_MIN_IDF = 0.15`, `ENTITY_MATCH_MIN_TOP_IDF = 0.1`,
 `ENTITY_MATCH_BROAD_SHARED = 4`, `ENTITY_MATCH_MIN_ARTICLES = 2`
 (`correlation/clustering.py:30-192`) — each with a dated rationale in the source
@@ -509,6 +509,14 @@ narrative behind each constant, it is unusually well-commented.
 ## 4. Story layer, claims, classification/Jev, podcasts, X-posts, briefs
 
 ### 4.1 Story layer (`correlation/partition.py`, `correlation/trending.py`, `correlation/threads.py`)
+
+> **Retired layer.** These measurements are of the Leiden story layer, which stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). They are kept as the record of why it was replaced. The code they measure is still in the repository until programme task T-004 deletes it. How stories work today: [STORIES](./STORIES.md).
+
+**What is measured for the live story layer today** (stories are persistent and judge-built, `correlation/stories.py`, `correlation/story_merge.py`; see [STORIES](./STORIES.md)). Each figure is from a comment in `common/config.py` or `correlation/story_merge.py`, or from `CHANGELOG.md`:
+- Attach floor `prism_story_min = 0.70`: prototype 2026-10-01, precision 0.92-0.97 at 0.70 (`common/config.py`); the same prototype on 12,941 records took Flydubai from 13% to 92% in one story (`CHANGELOG.md [0.0.125.0]`).
+- Running-story floor `prism_story_running_min = 0.60`: of 105 running-story judgements at 0.45-0.90, 101 belonged, and none at 0.55-0.70 was wrong (2026-10-02, production; `common/config.py`, `CHANGELOG.md [0.0.131.0]`).
+- Merge margin `MERGE_MARGIN = 0.15` (`correlation/story_merge.py`): prototype on production, 2026-10-02, 1,563 pairs from the judge's own verdicts; at floor + 0.10, 35 of 40 read right, and the 5 doubtful merges all scored below +0.15, where 18 of 18 read right.
+- There is **no repeatable scorer for the live story layer yet**: these are one-off prototypes read by hand, `make sweep` still scores the retired Leiden layer, and `make score` scores the stored record clustering, not stories. Programme task T-019 adds one `make eval` for the live layers.
 
 Three layers: L2 Leiden story boundary over a mutual-kNN graph, an L2.5 content
 gate, an L3 branch tree. Leiden **guarantees** well-connected communities where
@@ -686,12 +694,12 @@ on 4 events → 0.25), so IDF alone doesn't always suppress it — "a flood link
 tunnel collapse" (`correlation/threads.py:295-296`).
 
 **Contradictions vs the design docs**, worth confirming before citing either:
-- `docs/STORYLINE-DESIGN.md` (2026-07-24, status "proposal") specifies
+- `docs/archive/STORYLINE-DESIGN.md` (2026-07-24, status "proposal") specifies
   `leidenalg.RBConfigurationVertexPartition`; the shipped `partition.py` uses
   `CPMVertexPartition` specifically to avoid the resolution limit the design doc
   doesn't address — an expected, self-declared supersession, but the doc's code
   sample is now wrong.
-- `docs/STORY-GRAPH.md:151-152` documents the trending same-story rule as "share
+- `docs/archive/STORY-GRAPH.md:151-152` documents the trending same-story rule as "share
   ≥3 cast members outright"; the shipped `trending.py` uses an IDF-weighted sum
   (`SPECIFIC_CAST_MIN = 0.12`) plus a separate hero-anchor short-circuit not
   mentioned in the doc at all — the doc is stale relative to the code.
@@ -699,7 +707,7 @@ tunnel collapse" (`correlation/threads.py:295-296`).
 ### 4.2 Classification / Jev decisions layer
 
 `classification/decide.py` — thresholds calibrated on 450 production items the
-LLM pair had already labelled (`tools/bakeoff_decide`, 2026-09-22):
+LLM pair had already labelled (`tools/archive/bakeoff_decide`, 2026-09-22):
 
 - `EVENT_MIN = 0.3`, `NOT_NEWS_MAX = 0.4`, `FAST_LANE_MIN = 0.7`,
   `LENS_MIN = {"cyber": 0.7, "markets": 0.5}` (`classification/decide.py:50-53`).
@@ -728,14 +736,14 @@ falls back to the LLM pair). **Smoke test, 2026-09-22**, en/kn/hi: 320–600ms,
 calls). Currently `off` in the default config.
 
 > **Cost figure discrepancy, same day:** `common/config.py:192-193`'s smoke test
-> says ~$0.00005/item; the full `tools/bakeoff_decide` production bake-off (below,
+> says ~$0.00005/item; the full `tools/archive/bakeoff_decide` production bake-off (below,
 > `CHANGELOG.md [0.0.85.0]` and `docs/OPTIMIZATION-LEDGER.md`, both 2026-09-22)
 > says ≈$0.00013/item. Both are dated identically; the smoke test likely probed a
 > handful of items across three languages while the bake-off ran 450 real
 > production items — treat **$0.00013/item as the more representative number**
 > for planning, and the $0.00005 figure as a lower-bound smoke-test result.
 
-**Full production bake-off, `tools/bakeoff_decide`, 450 prod items (150 each
+**Full production bake-off, `tools/archive/bakeoff_decide`, 450 prod items (150 each
 en/kn/hi), measured 2026-09-22** (`CHANGELOG.md [0.0.85.0]`,
 `docs/OPTIMIZATION-LEDGER.md` rows 1-5):
 
@@ -751,14 +759,14 @@ Fast-lane/route noul crossing points, before vs after moving off 0.5
 **93–98%** at calibrated crossing points; fast-lane false-positive rate 23% at
 0.5 → **4%** at 0.7 (fast-lane recall 4/4 prod, 6/6 gold at that rate).
 
-**Pair-judge (clip attachment and story veto) head-to-head, Jev vs LLM,
+**Pair-judge (clip attachment and story veto — the veto belongs to the retired Leiden layer, see §4.1) head-to-head, Jev vs LLM,
 measured 2026-09-22** (`docs/OPTIMIZATION-LEDGER.md` rows 4-5,
 `CHANGELOG.md [0.0.85.0]`):
 
 | Judge | Metric | LLM (`gemini-3.5-flash`, cached) | Jev |
 |---|---|---|---|
 | Clip judge, 42 gold pairs | precision / recall / 3-way accuracy | 1.00 / 0.56 / 0.71 (24 cached pairs) | **1.00 / 0.75 / 0.88** (all 42) |
-| Story veto, 1,147 ratified pairs | keep-recall / separation | 0.98 / 0.79 (162-pair subsample) | 0.86 / 0.87 (same 162) — **0.88 / 0.89** (all 1,147) |
+| Story veto (retired layer, see §4.1), 1,147 ratified pairs | keep-recall / separation | 0.98 / 0.79 (162-pair subsample) | 0.86 / 0.87 (same 162) — **0.88 / 0.89** (all 1,147) |
 
 On the 162-pair head-to-head subsample the LLM keeps more genuine stories intact
 (0.98 vs 0.86) while Jev separates contaminated stories better (0.87 vs 0.79) —
@@ -775,11 +783,11 @@ not an optimization, it is a hope" (`docs/OPTIMIZATION-LEDGER.md:1`).
 
 | # | Change | Before | After | Measured how |
 |---|---|---|---|---|
-| 1 | Gate+classifier → one Jev call | 2 chat calls, ≈$0.0008/item, 2–6s | 1 Jev call, ≈$0.00013/item, 0.32–0.6s | `tools/bakeoff_decide`, 450 prod items |
+| 1 | Gate+classifier → one Jev call | 2 chat calls, ≈$0.0008/item, 2–6s | 1 Jev call, ≈$0.00013/item, 0.32–0.6s | `tools/archive/bakeoff_decide`, 450 prod items |
 | 2 | Same, accuracy | LLM as silver standard | see agreement table above | same bake-off |
 | 3 | Noul crossing points from data, not 0.5 | route 65–80% agree; fast-lane FP 23% | route 93–98%; fast-lane FP 4% | same bake-off + gold sets |
 | 4 | Clip judge → Jev | P 1.00 R 0.56 acc 0.71 (24 cached) | P 1.00 R 0.75 acc 0.88 (42 gold) | `tools/gold_clips`-style scoring |
-| 5 | Story veto → Jev | keep 0.98 sep 0.79 (162-subsample) | keep 0.86 sep 0.87 (162); 0.88/0.89 (1,147) | `gold_story_pairs` |
+| 5 | Story veto → Jev (retired layer, see §4.1) | keep 0.98 sep 0.79 (162-subsample) | keep 0.86 sep 0.87 (162); 0.88/0.89 (1,147) | `gold_story_pairs` |
 | 6 | `pair_judge.py` unification | one-at-a-time, `TypeError` crash on failure | 4-in-flight, `executemany`, mutation-verified (`tests/test_pair_judge.py`) | code review |
 | 7 | Classification write → 1 UPDATE | 2 round trips, race risk | 1 round trip | `test_an_item_settled_by_another_worker_mid_call_is_not_overwritten` |
 | 8 | `structured_chat` deadline | worst case ≈13.5 min hung | ≤180s then redelivery | `test_a_hung_provider_costs_one_deadline_not_nine_attempts` |
@@ -800,7 +808,7 @@ feature that clears no useful bar.
 
 Three tracked datasets, run manually via `uv run python evals/run_all.py
 [target]` (targets: `relevance`, `classification`, `threads`, `groundedness`,
-`veto`; `--backend llm|decide` compares the LLM pair vs Jev side by side).
+`veto` (retired layer, see §4.1); `--backend llm|decide` compares the LLM pair vs Jev side by side).
 **Baseline run, 2026-07-15** (`evals/README.md`):
 
 | Eval | Metric | Score | n |
@@ -1106,7 +1114,7 @@ blind sheets and `--score-batch` scores the answers.
 | `gold_renderings` (quote-language same/translation judge) | `tools/gold_renderings.py` | `SAMPLE_PER_SIDE = 60` per stratum (stratified, not random) | live-scored against `label_batches`/`label_responses`, not a frozen set | gate ≥0.95 precision per kind (recall printed, not gated); required before `prism_quote_verdicts` goes live on the API | no number is hardcoded in the scoring file — run `--score KEY` for a current gate result | DB-backed label batches; scored via `tools/gold_renderings.py` |
 | `gold_clips` (podcast clip → event attachment) | `tools/gold_clips.py` + `tools/gold_clips.jsonl` | labels `y`/`t`/`n`/`s`, size not printed in the scorer itself | — | gate ≥0.9 precision on `y` required before `prism_podcasts_enabled`; not hardcoded — measured separately as ~0.83 pairwise judge precision on 23 clips, 2026-09-20 (`podcasts/judge.py:8-13`, a different measurement from the gate itself) | — | `tools/gold_clips.jsonl` |
 | `gold_xposts` (X-post → event attachment) | `tools/gold_xposts.py` + `tools/gold_xposts.jsonl` | same `y`/`t`/`n`/`s` labels; scored **separately by method** (`url` exact vs `judge` embedding+Jev) | — | gate ≥0.9 precision on `y`, required before `prism_x_enabled` | `prism_x_min_cos = 0.84` is explicitly flagged unmeasured for this domain (tuned on podcast-length windows) | `tools/gold_xposts.jsonl` |
-| Jev/LLM agreement bake-off | `tools/bakeoff_decide.py` | 450 production items, 150 each en/kn/hi | — | measured 2026-09-22 | see §4.2 for the full agreement table | — |
+| Jev/LLM agreement bake-off | `tools/archive/bakeoff_decide.py` | 450 production items, 150 each en/kn/hi | — | measured 2026-09-22 | see §4.2 for the full agreement table | — |
 | Langfuse eval datasets | `evals/datasets/*.jsonl` | `relevance.jsonl` (27 lines), `classification.jsonl` (32), `agent_groundedness.jsonl` (10), `event_links.jsonl` (8), `story_veto.jsonl` (9) | hand-authored | — | small, hand-authored, cyber/CVE and CJP-protest domain examples predominate; `evals/README.md` describes 20/16/10 items respectively for the first three, which does not match the raw line counts above — unreconciled, see [Open questions](#open-questions) | `evals/datasets/` |
 | `docs/evals/ask-groundedness-2026-09-20-free.jsonl` | — | ~106KB JSONL, likely hundreds of records | — | — | flagged by research but not opened in full — worth a targeted look if Ask-agent groundedness needs more than `evals/README.md`'s baseline table | `docs/evals/` |
 
@@ -1117,7 +1125,7 @@ than reading a number out of source.*
 
 ### 5.1 The evaluation loop this repo actually runs
 
-Every gated feature in this codebase (verified matching, headline tier, podcast
+Every gated feature in this codebase (verified matching, headline tier (off, superseded by the gist verifier), podcast
 clips, X-posts, quote renderings, Jev gate/classifier) goes through the same
 shape, whether or not it's written down as one diagram anywhere in the repo:
 
@@ -1209,7 +1217,7 @@ This is the literal sequence for the verified matching tier's rollout plan
     same-story pairs have no entity edge to merge along at all
     (`correlation/partition.py:66-69,432-434`).
 11. **A single edge-density parameter cannot fix both ends of the size
-    distribution.** Fortunato & Barthelemy (PNAS 2007) proved modularity cannot
+    distribution** (retired Leiden layer, see §4.1)**.** Fortunato & Barthelemy (PNAS 2007) proved modularity cannot
     resolve communities below a size that scales with the whole graph — about 200
     swept configurations of the v1 story layer plateau at F1 0.47 for exactly this
     reason (`tools/l2.py`, `correlation/partition.py:52-62`). CPM (not modularity)
@@ -1298,7 +1306,7 @@ uv run python -m tools.score_cascade
 uv run python -m tools.score_cascade --title-tier cosine
 uv run python -m tools.score_cascade --sets gold,batch3,silver --verify 0.85
 
-# Story-layer / general repair replay: find over-merged events, optionally score
+# Story-layer (Leiden, retired, see §4.1) / general repair replay: find over-merged events, optionally score
 # against tools/gold_labels, optionally write + apply a repair plan.
 uv run python -m tools.scratch                       # all over-merged events
 uv run python -m tools.scratch --event <uuid>
@@ -1313,8 +1321,8 @@ uv run python -m tools.audit_event_dups --judge --days 3 --tau 0.7 0.85
 
 # Backfill the verified tier's retrieval vector (no LLM spend — embeds text the
 # extractor already wrote).
-uv run python -m tools.backfill_gist                  # dry run: count only
-uv run python -m tools.backfill_gist --apply --days 14
+uv run python -m tools.archive.backfill_gist                  # dry run: count only
+uv run python -m tools.archive.backfill_gist --apply --days 14
 
 # Cross-language same-happening labels: propose candidates, push a label batch,
 # compile answers back into GOLD_PAIRS-shaped pairs.
@@ -1322,13 +1330,13 @@ uv run python -m tools.gold_crosslingual --propose [--days 3]
 uv run python -m tools.gold_crosslingual --push NAME
 uv run python -m tools.gold_crosslingual --compile KEY
 
-# Story layer (L2) rebuild + proof it beats v1, against the corpus gold set.
+# RETIRED layer (Leiden story layer, see §4.1; code deleted by T-004): L2 rebuild + proof it beats v1, against the corpus gold set.
 uv run python -m tools.l2 --baseline     # reproduce v1 exactly, on today's snapshot
 uv run python -m tools.l2 --sweep        # embedding + time-decay agglomerative sweep
 uv run python -m tools.l2 --cv           # cross-validated, both fold directions
 
 # Jev vs LLM production bake-off (gate/classifier agreement + gold accuracy).
-uv run python -m tools.bakeoff_decide
+uv run python -m tools.archive.bakeoff_decide
 
 # Podcast-clip and X-post attach gates: sweep candidate thresholds, report
 # precision on the "y" (about this event) label; ships only at >= 0.9.
@@ -1349,10 +1357,11 @@ uv run python evals/run_all.py veto --backend decide
 uv run python evals/brief_groundedness.py 20
 uv run python evals/sync_prompts.py
 
-# Story layer, scored against the CURRENT partition (not a replay):
+# RETIRED layer (Leiden, see §4.1): story layer scored against the last Leiden partition (not a replay).
+# No command scores the live story layer yet (T-019). tools.score_clustering below scores events, not stories.
 uv run python -m tools.score_stories                              # vs gold_stories (CJP slice)
-uv run python -m tools.score_label_batch --as-of 2026-08-04        # vs gold_story_pairs
-uv run python -m tools.score_label_batch --as-of 2026-08-04 --agreed-only
+uv run python -m tools.archive.score_label_batch --as-of 2026-08-04        # vs gold_story_pairs
+uv run python -m tools.archive.score_label_batch --as-of 2026-08-04 --agreed-only
 uv run python -m tools.score_clustering                            # vs gold_labels, production AS STORED
 
 # Embedding model selection: per-script AUC + FLORES-200 P@1 bake-off,
@@ -1366,12 +1375,12 @@ uv run python -m tools.tune_embed_threshold --snapshot
 uv run python -m tools.tune_embed_threshold --models <ids>
 
 # Compare a candidate entity-match rule against production's, on gold_labels-derived features.
-uv run python -m tools.tune_entity_rule
+uv run python -m tools.archive.tune_entity_rule
 
-# English-headline word-cosine vs mE5 embedding as the cross-language headline signal.
+# Headline tier (off, deleted by T-004): English-headline word-cosine vs mE5 embedding as the cross-language headline signal.
 uv run python -m tools.score_headline_signal
 
-# IDF word-cosine over titles (the "one validated L1 signal") — rebuild the IDF
+# Headline tier (off, deleted by T-004): IDF word-cosine over titles (the "one validated L1 signal") — rebuild the IDF
 # table and reproduce its threshold-sweep self-check.
 uv run python -m tools.title_cosine --build
 uv run python -m tools.title_cosine --reproduce
@@ -1383,9 +1392,9 @@ uv run python -m tools.link_entities            # report only
 uv run python -m tools.link_entities --fold --write
 
 # Model bake-offs for the brief-writing, extraction, and subject-taxonomy stages.
-uv run python -m tools.bakeoff_brief --events 12 --models <ids>
+uv run python -m tools.archive.bakeoff_brief --events 12 --models <ids>
 uv run python -m tools.bakeoff_extract --articles 40 --models <ids>
-uv run python -m tools.bakeoff_subject --n 400 --sample 40
+uv run python -m tools.archive.bakeoff_subject --n 400 --sample 40
 
 # Brief per-line citation gate (constructed-negative labels, GATE=0.995).
 uv run python -m tools.gold_brief_cites --rounds --apply
@@ -1426,25 +1435,25 @@ Still open:
   code default `off`), and from 0.0.118.0 runs in mode `confirm`: the title, embedding
   and entity tiers only propose and Jev decides every attach (`docs/CANONICALIZATION.md`,
   "Confirm mode"). Check the deployed value before assuming which mode attached a row.
-- **Two Leiden resolution constants coexist** (`LEIDEN_RESOLUTION = 0.020` for v1
+- **(Retired layer, see §4.1.) Two Leiden resolution constants coexist** (`LEIDEN_RESOLUTION = 0.020` for v1
   entity-only edges, `LEIDEN_RESOLUTION_V2 = 0.05`, the v2 default).
   `persist_veto_overlay` records the overlay run's `resolution` stats column with the v1
   constant although the base run it refines used v2 (`correlation/partition.py:1188`) —
   a mislabelled telemetry field, not a behaviour change.
-- **The veto's "validated" claim names `qwen2.5:3b`**, a local model; the shipped
+- **(Retired layer, see §4.1.) The veto's "validated" claim names `qwen2.5:3b`**, a local model; the shipped
   `veto_model()` resolves to `prism_model_decide` (Jev) or `prism_model_gate`. Re-validate
   on the production judge before re-enabling the veto.
-- **`docs/STORYLINE-DESIGN.md`'s code sample is stale** (it specifies
+- **(Retired layer, see §4.1.) `docs/archive/STORYLINE-DESIGN.md`'s code sample is stale** (it specifies
   `RBConfigurationVertexPartition`; `partition.py` ships `CPMVertexPartition` because CPM
   avoids the resolution limit). The doc is a proposal; prefer the code.
-- **`docs/STORY-GRAPH.md`'s trending same-story rule is stale**: the code uses an
+- **(Retired layer, see §4.1.) `docs/archive/STORY-GRAPH.md`'s trending same-story rule is stale**: the code uses an
   IDF-weighted cast sum (`SPECIFIC_CAST_MIN = 0.12`) and a hero-anchor short-circuit, not
   "≥ 3 shared cast members". Prefer §4.1 and `correlation/trending.py`.
 - **`prism_clip_min_cos` and `prism_x_min_cos` share the literal 0.84**; only the podcast
   value was measured.
 - **`evals/README.md`'s dataset sizes are stale**: `relevance.jsonl` has 27 lines (README:
   20) and `classification.jsonl` 32 (README: 16); `agent_groundedness.jsonl` matches (10).
-- **`tools/sweep_partition.py` was not read** for this document; read it before citing
+- **(Retired layer, see §4.1.) `tools/sweep_partition.py` was not read** for this document; read it before citing
   story-layer parameter sweeps.
 - **`gold_stories.py` holds two datasets** (the CJP-slice regression suite and the
   uniformly sampled `CORPUS_STORIES`, 123 tasks, κ 0.593) with similar docstrings — §4.1's

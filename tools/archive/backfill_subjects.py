@@ -2,11 +2,11 @@
 
 A tree that only applies to stories published after it shipped leaves every
 archive page and every subject-scoped analysis half empty. Placing all of them
-costs about $1.30 at the measured $0.00009 an event (tools/bakeoff_subject).
+costs about $1.30 at the measured $0.00009 an event (tools/archive/bakeoff_subject).
 
-    uv run python -m tools.backfill_subjects --limit 50          # a dry run, prints placements
-    uv run python -m tools.backfill_subjects --limit 500 --apply
-    uv run python -m tools.backfill_subjects --apply             # everything unplaced
+    uv run python -m tools.archive.backfill_subjects --limit 50          # a dry run, prints placements
+    uv run python -m tools.archive.backfill_subjects --limit 500 --apply
+    uv run python -m tools.archive.backfill_subjects --apply             # everything unplaced
 
 WRITES TO PRODUCTION when --apply is given, and to nothing otherwise. Only ever
 sets `subject_path`/`subject_confidence`, only on rows where the path is NULL,

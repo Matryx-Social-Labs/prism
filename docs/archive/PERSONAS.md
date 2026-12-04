@@ -55,4 +55,4 @@ Because the lens is a declarative add-on over shared extraction, the pipeline do
 role. The shared enrichment produces the common fields for every story, and each active lens
 contributes its extra fields and framing. This is what lets Prism start with one role and expand
 without a rewrite. The concrete field sets are defined in
-[ENRICHMENT-SCHEMA.md](./ENRICHMENT-SCHEMA.md).
+[ENRICHMENT-SCHEMA.md](../ENRICHMENT-SCHEMA.md).

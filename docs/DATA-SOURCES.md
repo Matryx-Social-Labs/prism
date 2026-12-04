@@ -1,5 +1,11 @@
 # Data Sources and Ingestion Strategy
 
+> **Status (checked 2026-12-04).** This is the sourcing strategy as it was first written. What runs
+> today is narrower: RSS collectors only (`ingestion/rss.py`). The NVD and CISA KEV collectors were
+> removed on 2026-09-27 and no news-event API, GDELT included, is wired in (`ingestion/runner.py`).
+> The live outlet list is `GET /api/v1/sources`. Moving sources into the database and adding outlets
+> are programme tasks T-015 and T-023.
+
 Ingestion is hybrid: buy breadth from news-event APIs, add domain feeds for the beachhead, and
 build a small number of own collectors where control matters. This avoids the multi-year cost of
 rebuilding global collection from scratch, while keeping a path to proprietary sources. Every

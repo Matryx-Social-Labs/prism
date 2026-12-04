@@ -1,7 +1,7 @@
 """Fill `speaker_role` on claims written before the extractor carried it.
 
-    uv run python -m tools.backfill_speaker_roles              # dry run: count
-    uv run python -m tools.backfill_speaker_roles --days 7 --run
+    uv run python -m tools.archive.backfill_speaker_roles              # dry run: count
+    uv run python -m tools.archive.backfill_speaker_roles --days 7 --run
 
 For each enrichment whose claims lack a role, one small structured call per
 article: the speakers as named, the article text, and the instruction to

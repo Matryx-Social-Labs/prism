@@ -2,7 +2,7 @@
 
 /**
  * The labeller workspace: apply, wait for approval, then see every batch you
- * can do and start one (plan: .claude/plans/labeller-workspace.plan.md).
+ * can do and start one (plan: docs/archive/plans/labeller-workspace.plan.md).
  *
  * Founder decisions 2026-09-23: anyone with a Prism account may APPLY; an admin
  * approves (tools/label_admin); a labeller is shown only tasks in languages

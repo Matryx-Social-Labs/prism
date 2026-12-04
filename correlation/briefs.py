@@ -29,7 +29,7 @@ from correlation.schemas import LensBriefs
 logger = get_logger(__name__)
 
 # The brief is written at the smallest reasoning effort. Bake-off 2026-09-27
-# (tools/bakeoff_brief, pinned to Together, 10 live briefs a lens, judged blind):
+# (tools/archive/bakeoff_brief, pinned to Together, 10 live briefs a lens, judged blind):
 #   Markets  minimal 4.9 s (max 6.8)  $0.00021  grounded 0.84 | default 26.2 s (max 43.3)  $0.00099  grounded 0.91
 #   Cyber    minimal 7.1 s (max 20.8) $0.00027  grounded 0.78 | default 22.8 s (max 35.3)  $0.00097  grounded 0.55
 # No steady grounding cost either way (the judge swings more than the
@@ -277,7 +277,7 @@ def available_lenses(projection: dict | None, sector: str | None = None) -> list
 
 
 # available_lenses' evidence clauses as SQL over `events`, for the sweep below
-# (and tools/bakeoff_brief) to find the events that offer a professional lens
+# (and tools/archive/bakeoff_brief) to find the events that offer a professional lens
 # without reading every projection in the window. Keep the two in step; the
 # sweep re-checks each row with available_lenses itself.
 OFFERS_SQL: dict[str, str] = {

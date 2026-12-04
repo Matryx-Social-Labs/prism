@@ -36,7 +36,7 @@ def _neutralise_tags(text: str) -> str:
 
 TOP_K = 8
 # Plus reads the whole story: every development's reports, not this event's
-# alone (PLAN-LAUNCH.md §2.3) — "every quote by X across this story", "what
+# alone (docs/archive/PLAN-LAUNCH.md §2.3) — "every quote by X across this story", "what
 # changed over the week". Twice the chunks, because the set is many times wider.
 TOP_K_STORY = 16
 

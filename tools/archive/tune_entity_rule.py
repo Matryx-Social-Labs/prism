@@ -1,6 +1,6 @@
 """Evaluate candidate entity-match rules against the gold labels. Read-only.
 
-    uv run python -m tools.tune_entity_rule
+    uv run python -m tools.archive.tune_entity_rule
 
 Builds every pair over the labelled articles, labels each pair same-event or not
 from tools/gold_labels, and scores candidate rules by detection cost. This is the

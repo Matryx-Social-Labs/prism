@@ -4,7 +4,7 @@
 **Last updated:** 2026-09-29
 
 > Every line here comes from `PRODUCT.md`, `DESIGN.md`, `CLAUDE.md`, `docs/BUSINESS-MODEL.md`,
-> `docs/PLAN-LAUNCH.md`, `docs/COMPLIANCE-INDIA.md`, the code, prior research in `.context/research/`
+> `docs/archive/PLAN-LAUNCH.md`, `docs/COMPLIANCE-INDIA.md`, the code, prior research in `.context/research/`
 > and `.context/research.txt` (the 2026-09-24 strategy report), or a live public endpoint read on
 > 2026-09-29. Anything not found there is marked **Unknown — founder to fill**. Competitor detail,
 > citations and the GTM plan live in `.context/marketing/05-gtm-competitors.md`.
@@ -34,14 +34,14 @@
 - The founder and a review team spot-check the live site against the pipeline (internal, not a marketing audience).
 
 ## Personas
-*B2C first. These are illustrative personas from `PRODUCT.md` and `docs/PERSONAS.md`, not interview-derived. Validate them before using them in copy.*
+*B2C first. These are illustrative personas from `PRODUCT.md` and `docs/archive/PERSONAS.md`, not interview-derived. Validate them before using them in copy.*
 
 | Persona | Cares about | Challenge | Value we promise |
 |---------|-------------|-----------|------------------|
 | General Indian reader (phone, signed out, English first; many also read Hindi, Kannada, Tamil or Marathi) | Knowing what happened; seeing a story has more than one side without the work | Repeated headlines, forwards with no source, not knowing what to trust | One record per story, counted coverage, exact words with their source, free |
 | Markets reader (traders, analysts, finance creators) | The companies named, what the company actually said, before acting | Hunting exact quotes and sources across outlets | The same record read for markets; companies in today's reporting, counted and sourced (no prices, no advice) |
 | Cyber/GRC reader | Whether a reported incident or vulnerability matters to them | Triage across many outlets | The same record read for security (sourced from news outlets, not vulnerability feeds, per founder 2026-09-27) |
-| Journalist / researcher / student (PERSONAS.md "Go deep") | Provenance, citing correctly, who reported first | Tracing a claim to its first printed source | Public outlet list, verbatim quotes with "Open at the quote", `NewsArticle` JSON-LD with `isBasedOn`, a citation format (`/llms.txt`) |
+| Journalist / researcher / student (docs/archive/PERSONAS.md "Go deep") | Provenance, citing correctly, who reported first | Tracing a claim to its first printed source | Public outlet list, verbatim quotes with "Open at the quote", `NewsArticle` JSON-LD with `isBasedOn`, a citation format (`/llms.txt`) |
 
 ## Problems & Pain Points
 **Core problem:** News reaches Indian readers repeated, fragmented and hard to verify. The same event arrives as many headlines, quotes travel without their source, and a reader cannot tell whether a story is widely reported or rests on one outlet.
@@ -149,7 +149,7 @@
 ## Goals
 **Business goal:** (1) Build a free Indian readership as distribution and as public proof of the record (share cards, search), then (2) convert professionals to Plus after the paid launch. Break-even is roughly 120 subscribers at ₹199 on about $210/month fixed cost (`docs/BUSINESS-MODEL.md` §6; a proposal with stated assumptions).
 **Conversion action:** Open a record → come back (D7) → free account (state, languages, interests) → lens sample → Plus once on sale. Before Plus is on sale: email opt-in (not built yet; see the GTM doc).
-**Current metrics:** Internal, never for marketing: 3 accounts and 9 Ask questions ever as of 2026-09-20 (`docs/PLAN-LAUNCH.md`). Traffic, indexed pages, returning readers: Unknown — founder to fill (Search Console and first-party analytics in `web/src/lib/analytics.ts`). Plus is not on sale. No Grievance Officer page is published (`docs/COMPLIANCE-INDIA.md` N1).
+**Current metrics:** Internal, never for marketing: 3 accounts and 9 Ask questions ever as of 2026-09-20 (`docs/archive/PLAN-LAUNCH.md`). Traffic, indexed pages, returning readers: Unknown — founder to fill (Search Console and first-party analytics in `web/src/lib/analytics.ts`). Plus is not on sale. No Grievance Officer page is published (`docs/COMPLIANCE-INDIA.md` N1).
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*

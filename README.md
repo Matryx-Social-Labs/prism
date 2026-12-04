@@ -44,7 +44,7 @@ The whole system on one page: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 | **Full-stack developer** | [ARCHITECTURE](./docs/ARCHITECTURE.md) → [API](./docs/API.md) → [FRONTEND](./docs/FRONTEND.md) → [DB-SCHEMA](./docs/DB-SCHEMA.md) → [`DESIGN.md`](./DESIGN.md) |
 | **AI / ML engineer** | [PIPELINE](./docs/PIPELINE.md) → [ML-EVALUATION](./docs/ML-EVALUATION.md) → [CANONICALIZATION](./docs/CANONICALIZATION.md) → the `tools/score_*` and `tools/gold_*` harnesses |
 | **Operator / on-call** | [DEPLOYMENT](./docs/DEPLOYMENT.md) → [HOWTO](./docs/HOWTO.md) → [PIPELINE §11 production configuration](./docs/PIPELINE.md#11-production-configuration-worker-2026-09-25) |
-| **Product** | [`PRODUCT.md`](./PRODUCT.md) → [PRODUCT-BRIEF](./docs/PRODUCT-BRIEF.md) → [ROADMAP](./docs/ROADMAP.md) |
+| **Product** | [`PRODUCT.md`](./PRODUCT.md) → [STORIES](./docs/STORIES.md) → [docs/README.md](./docs/README.md) for the source of truth on each topic |
 
 The full index is [docs/README.md](./docs/README.md).
 
@@ -70,11 +70,11 @@ How to reproduce each figure: [docs/ML-EVALUATION.md § How to run each measurem
 api/              FastAPI app: feed, events/story, search, trending, entity, subject,
                   auth, billing (Razorpay), watchlist, labelling, admin
 worker/           the pipeline process: collectors, stream consumers, reconcilers
-ingestion/        RSS + CVE collectors, URL canonicalisation, ingest-time dedup
+ingestion/        RSS collectors, URL canonicalisation, ingest-time dedup
 classification/   relevance gate + sector/subject classifier (LLM or Jev)
 enrichment/       full text, schema-constrained extraction, verbatim quotes, embeddings, gist
 correlation/      event matching (clustering.py, verify.py), analysis, threads,
-                  story layer (partition.py, trending.py), digest
+                  story layer (stories.py, story_merge.py), digest
 agent/            Ask: per-story grounded Q&A over the story's own reports
 podcasts/ xposts/ side channels: podcast clips and X posts matched to stories
 personalization/  feed ranking by lens and reader profile

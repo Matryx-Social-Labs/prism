@@ -1,6 +1,6 @@
 """How much of our entity vocabulary actually exists in Wikidata? Read-only.
 
-    uv run python -m tools.wikidata_coverage
+    uv run python -m tools.archive.wikidata_coverage
 
 The QID plan assumes Wikidata knows our entities. For Modi and the BJP that is
 obviously true; for a district collector, a ward councillor or a small regional

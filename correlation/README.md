@@ -11,8 +11,12 @@ and the stories they belong to.
   (Prism's English headline); entity upsert and fold; projection rebuild; the debounced
   analysis sweeper (perspectives, impacts, lens briefs)
 - `threads.py` — causal and follow-up links between events (`event_links`)
-- `partition.py` — the story layer: mutual-kNN graph, Leiden (CPM), the branch tree
-- `trending.py` — story reconciliation, `merged_into` + redirects, velocity
+- `stories.py`, `story_merge.py` — the story layer: every record joins one persistent story on
+  the judge's word or founds one; an hourly pass merges stories that are the same
+  ([docs/STORIES.md](../docs/STORIES.md))
+- `partition.py`, and `reconcile_stories` in `trending.py` — the retired Leiden story layer
+  (not served since 2026-10-02; its loops skip while `PRISM_STORIES=live`; deleted by programme
+  task T-004). `trending.py` also holds helpers the live layer still uses
 - `briefs.py`, `cites.py`, `digest.py` — lens briefs, brief citation checks, Market Pulse
 
 How events are decided and measured: [docs/CANONICALIZATION.md](../docs/CANONICALIZATION.md).

@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     # to a lost article. Vertex flex was 18 s median: not that one.
     prism_extract_providers: str = "google-ai-studio/flex"
     # analysis / briefs / thread-link / digest. Bake-off 2026-09-17 on 30 live
-    # multi-source events, judged blind (tools/bakeoff_brief): glm-5.3-flash
+    # multi-source events, judged blind (tools/archive/bakeoff_brief): glm-5.3-flash
     # grounded 0.92 vs qwen3.7-plus 0.91, complete 0.99 vs 0.98, neutral 0.98
     # vs 0.96, zero failures vs three, 19.8s vs 40.1s a brief, a quarter of
     # the price. Ask stays on prism_model_agent.

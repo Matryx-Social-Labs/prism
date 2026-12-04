@@ -6,9 +6,9 @@ sample to read. Nothing here scores itself: a taxonomy has no ground truth
 until a person reads the placements, so this prints what a person needs to read
 and `--sample N` gives them a numbered list to mark up.
 
-    uv run python -m tools.bakeoff_subject --n 400            # distribution + cost
-    uv run python -m tools.bakeoff_subject --n 400 --sample 40  # a list to read
-    uv run python -m tools.bakeoff_subject --n 400 --was other  # only today's "other"
+    uv run python -m tools.archive.bakeoff_subject --n 400            # distribution + cost
+    uv run python -m tools.archive.bakeoff_subject --n 400 --sample 40  # a list to read
+    uv run python -m tools.archive.bakeoff_subject --n 400 --was other  # only today's "other"
 
 Reads production (read-only). ~$0.00012 an item: 400 items is five cents.
 The question it exists to answer BEFORE anything reclassifies: does the tree

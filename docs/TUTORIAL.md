@@ -78,7 +78,7 @@ Click any story. The story view shows the header, the **sources** (each with its
 outlet and stance), **entities**, and the **story timeline** — every development of
 this story, chronological. For a CVE story you'll also see CVSS, exploitation
 status, and affected products. This is the canonical event assembled from every
-outlet that covered it (see [STORY-GRAPH.md](./STORY-GRAPH.md)).
+outlet that covered it (see [CANONICALIZATION.md](./CANONICALIZATION.md)).
 
 ## Step 6: Flip the lens
 
@@ -112,7 +112,7 @@ through multiple professional lenses.
 
 Next:
 - **Extend it** — [HOWTO.md](./HOWTO.md): add a source, a lens, or a language.
-- **Understand it** — [STORY-GRAPH.md](./STORY-GRAPH.md) (how stories form),
+- **Understand it** — [STORIES.md](./STORIES.md) (how stories form),
   [ARCHITECTURE.md](./ARCHITECTURE.md) (the streaming pipeline).
 - **Query it** — [API.md](./API.md): the full HTTP surface.
 - **Ship it** — [DEPLOYMENT.md](./DEPLOYMENT.md): Railway + Vercel.

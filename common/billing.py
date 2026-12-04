@@ -30,7 +30,7 @@ class Price:
     period: str  # month | year
 
 
-# The offer (PLAN-LAUNCH.md §1): ₹149/month until 90 days after the paid launch
+# The offer (docs/archive/PLAN-LAUNCH.md §1): ₹149/month until 90 days after the paid launch
 # or the first 1,000 Plus subscribers, whichever first; those who join keep the
 # price for as long as their plan renews (common/razorpay.TOTAL_COUNT: until they
 # cancel). Regular prices apply to subscriptions made after. The launch date is set the

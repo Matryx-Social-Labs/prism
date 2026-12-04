@@ -1,14 +1,14 @@
 # How stories form and stay coherent
 
-> **Historical (2026-07-30).** This describes the on-read story graph as it was built in July. The story layer now runs Leiden (CPM) over a mutual-kNN graph in `correlation/partition.py` and reconciles stories in `correlation/trending.py`; the trending same-story rule is an IDF-weighted cast sum, not "≥ 3 shared cast members". Current behaviour: [PIPELINE §7](./PIPELINE.md#7-story-layer). Measurements: [ML-EVALUATION §4.1](./ML-EVALUATION.md).
+> **Historical (2026-07-30).** This describes the on-read story graph as it was built in July. The story layer now runs Leiden (CPM) over a mutual-kNN graph in `correlation/partition.py` and reconciles stories in `correlation/trending.py`; the trending same-story rule is an IDF-weighted cast sum, not "≥ 3 shared cast members". Current behaviour: [PIPELINE §7](../PIPELINE.md#7-story-layer). Measurements: [ML-EVALUATION §4.1](../ML-EVALUATION.md).
 
 Prism's core claim is "one story, every perspective." That only works if the
 system reliably decides **what is one story** — collapsing fifty duplicate
 headlines about one real event into a single canonical event, then stitching the
 related events of a fast-moving story into one timeline, without dragging in
 unrelated news. This document explains how that happens and why the design is
-what it is. For the tables, see [DB-SCHEMA.md](./DB-SCHEMA.md); for the pipeline
-stages, see [ARCHITECTURE.md](./ARCHITECTURE.md).
+what it is. For the tables, see [DB-SCHEMA.md](../DB-SCHEMA.md); for the pipeline
+stages, see [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 There are four layers, each solving a different grouping problem:
 
@@ -195,6 +195,6 @@ backbone, never a new pipeline.
 | Lens brief generation | `correlation/briefs.py`, `api/routes/events.py` |
 
 ## Related
-- [ENRICHMENT-SCHEMA.md](./ENRICHMENT-SCHEMA.md) — what extraction produces per article.
-- [DB-SCHEMA.md](./DB-SCHEMA.md) — events, event_entities, stories, stream topics.
-- [API.md](./API.md) — how the timeline and trending are served.
+- [ENRICHMENT-SCHEMA.md](../ENRICHMENT-SCHEMA.md) — what extraction produces per article.
+- [DB-SCHEMA.md](../DB-SCHEMA.md) — events, event_entities, stories, stream topics.
+- [API.md](../API.md) — how the timeline and trending are served.
