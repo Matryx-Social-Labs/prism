@@ -26,11 +26,21 @@
   // that lands at a line's start is not seen and none is left at a line's end. The first one is never seen, so it is not read.
   function facts(parts, cls) {
     return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span class="facts-row">' + parts.map(function (p, i) {
-      return '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + p + '</bdi></span>';
+      return '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
     }).join('') + '</span></p>';
+  }
+  // Nastaliq closes the space after a figure: in a part that holds Urdu, a figure followed by a word keeps 4 px after it.
+  function clear(html) {
+    if (!/\p{Script=Arabic}/u.test(html)) return html;
+    return html.replace(/(^|>)([^<]+)/g, function (m, a, text) { return a + text.replace(/\d+(?= )/g, '<span class="num">$&</span>'); });
   }
   // Content drawn from DATA.stress is test content wherever it shows: marked `test` by the library, or one of its own records.
   function isTest(x) { return !!x.test || Object.keys(D.stress).some(function (k) { return D.stress[k] === x; }); }
+  // A row is one block with one edge: where its headline runs the other way from the page, the whole block takes the headline's
+  // direction, and each string keeps its own inside it.
+  function dirAttr(code, L) { var d = P.dirOf(code); return d !== P.dirOf(L || LANG) ? ' dir="' + d + '"' : ''; }
+  // The chevron that ends a sheet's first line: "this opens". It points the way the page reads, whatever the row's direction.
+  function opens(L) { return icon('chevron', 'icon-opens' + (P.dirOf(L || LANG) === 'rtl' ? ' is-rtl' : '')); }
 
   // ---------- small pieces ----------
   UI.wordmark = function () { return '<p class="wordmark"' + at('en') + '>' + esc(P.brand.address) + '</p>'; };
@@ -47,12 +57,12 @@
     return '<button type="button" class="btn lift' + (main ? ' btn--main' : '') + '"' + (state === 'busy' ? ' aria-busy="true" aria-disabled="true"' : '') + '>' + inner + '</button>';
   };
   UI.readMark = function (L) { return '<span class="read label">' + icon('check') + esc(t('read', {}, L)) + '</span>'; };
-  UI.testLabel = function (L) { return '<p class="label state-word">' + esc(t('testContent', {}, L)) + '</p>'; };
-  UI.stateWord = function (text) { return '<p class="label state-word">' + esc(text) + '</p>'; };
+  UI.testLabel = function (L) { return '<p class="label state-word"><bdi>' + esc(t('testContent', {}, L)) + '</bdi></p>'; };
+  UI.stateWord = function (text) { return '<p class="label state-word"><bdi>' + esc(text) + '</bdi></p>'; };
   // The whose-headline line; the outlet's name carries its own language.
   UI.whose = function (h) {
     var name = '<bdi' + (h.outletLang ? at(h.outletLang) : '') + '>' + esc(h.outlet) + '</bdi>';
-    return '<p class="facts-line soft">' + esc(h.line).replace(esc(h.outlet), function () { return name; }) + '</p>';
+    return '<p class="facts-line soft"><bdi>' + esc(h.line).replace(esc(h.outlet), function () { return name; }) + '</bdi></p>';
   };
   UI.countFacts = function (item, L) {
     return facts([esc(P.countLine(item, L || LANG).sentence), timeTag(item.latestPublishedAt, L)]);
@@ -64,44 +74,49 @@
   };
 
   // A quote with its line: speaker · role · language when not the interface's · outlet · time. Reported speech is never set as a quote.
-  UI.quote = function (q, L, before) {
+  // The language, the outlet and its time are one part, the line's last, so they never break apart; speaker and role wrap above.
+  // blockDir: the direction of the block the quote sits in; a quote that runs the other way is a block of its own.
+  UI.quote = function (q, L, before, blockDir) {
     L = L || LANG;
-    var other = q.lang !== L ? P.langName(q.lang) : null;
-    var line = facts(P.quoteLine(q, L).map(function (p) { return p === other ? '<span' + at(q.lang) + '>' + esc(p) + '</span>' : esc(p); }), 'soft');
+    var other = q.lang !== L ? P.langName(q.lang) : null, n = [q.speaker, q.role].filter(Boolean).length;
+    var parts = P.quoteLine(q, L).map(function (p) { return p === other ? '<span' + at(q.lang) + '>' + esc(p) + '</span>' : esc(p); });
+    var tail = parts.slice(n).map(function (p) { return '<bdi>' + p + '</bdi>'; }).join(' · ');
+    var line = facts(parts.slice(0, n).concat(tail ? [tail] : []), 'soft');
+    var d = P.dirOf(q.lang) !== (blockDir || P.dirOf(L)) ? ' dir="' + P.dirOf(q.lang) + '"' : '';
     var text = q.speech === 'reported'
-      ? '<p class="label">' + esc(t('reportedSpeech', {}, L)) + '</p><p class="reported"' + at(q.lang) + '>' + esc(q.text) + '</p>'
+      ? '<p class="label"><bdi>' + esc(t('reportedSpeech', {}, L)) + '</bdi></p><p class="reported"' + at(q.lang) + '>' + esc(q.text) + '</p>'
       : '<blockquote class="quote-text"' + at(q.lang) + '><p><q>' + esc(q.text) + '</q></p></blockquote>';
-    return '<div class="quote">' + (before || '') + text + line + '</div>';
+    return '<div class="quote"' + d + '>' + (before || '') + text + line + '</div>';
   };
   // `Part of` the story, its developments, and Follow: the sheet's last row.
   UI.belongs = function (story, L) {
     return '<div class="belongs"><p class="belongs-story facts-line"><span class="soft">' + esc(t('partOf', {}, L)) + '</span>' +
       '<a class="link lift story-link" href="story.html"' + at('en') + '>' + esc(story.label) + '</a>' +
-      '<span class="soft">' + esc(t('developments', { d: story.developments }, L)) + '</span></p>' + UI.follow(L) + '</div>';
+      '<span class="soft">' + clear(esc(t('developments', { d: story.developments }, L))) + '</span></p>' + UI.follow(L) + '</div>';
   };
 
   // ---------- an edition item and a row: sheets ----------
   UI.item = function (it, i, o) {
     o = o || {};
-    var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2';
-    return '<li class="sheet item"><p class="pos label">' + esc(P.count(i + 1)) + (o.read ? UI.readMark(L) : '') + '</p>' +
+    var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2', d = dirAttr(h.lang, L);
+    return '<li class="sheet item"' + d + '><p class="pos label">' + esc(P.count(i + 1)) + (o.read ? UI.readMark(L) : '') + '</p>' +
       (isTest(it) ? UI.testLabel(L) : '') +
       '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L) +
       (o.photo && it.photo ? UI.photo(it.photo, L) : '') +
-      (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L) : '') +
-      (it.story ? UI.belongs(it.story, L) : '') + '</li>';
+      (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L, '', P.dirOf(d ? h.lang : L)) : '') +
+      (it.story ? UI.belongs(it.story, L) : '') + opens(L) + '</li>';
   };
   // A row: its headline, one line of facts with two items at most, its state in words (README §4 Today 5).
   // o.before: a first line (a development's time) · o.whose: whose headline it is · o.noCount: no count line (a development)
   UI.row = function (it, o) {
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
-    return '<li class="sheet row"' + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
+    return '<li class="sheet row"' + dirAttr(h.lang, L) + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
       '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L)) +
-      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + '</li>';
+      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + opens(L) + '</li>';
   };
 
-  // ---------- the chip row: one line, a 44 px control reaches the rest ----------
+  // ---------- the chip row: the whole chips that fit, then `{n} more`, which opens the row ----------
   UI.subjectChips = function (rows, L) {
     var n = {};
     rows.forEach(function (r) { var k = top(r.subject); n[k] = (n[k] || 0) + 1; });
@@ -113,8 +128,23 @@
     return '<div class="chips"' + (by ? ' data-by="' + by + '"' : '') + '><div class="chip-list" role="group" aria-label="' + esc(t('filter', {}, L)) + '">' +
       list.map(function (c) {
         return '<button type="button" class="chip" aria-pressed="' + !!c.on + '" data-chip="' + esc(c.value) + '">' + chipInner(c.label, c.on) + '</button>';
-      }).join('') + '</div><button type="button" class="btn btn--icon" data-filter aria-label="' + esc(t('filter', {}, L)) + '">' + icon('filter') + '</button></div>';
+      }).join('') + '<button type="button" class="btn chip-more" data-more hidden><span></span></button></div></div>';
   };
+  // Shows the whole chips that fit on one line and counts the rest on `{n} more`; open (activated, 200% text, 320 px): every chip, wrapped.
+  function fitChips(row, open) {
+    var list = row.firstElementChild, more = list.lastElementChild, chips = [].slice.call(list.children, 0, -1);
+    var L = row.closest('[lang]').getAttribute('lang'), box = list.getBoundingClientRect();
+    var out = function (n) { var r = n.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; };
+    chips.forEach(function (c) { c.hidden = false; });
+    more.hidden = true;
+    row.classList.toggle('is-open', !!open);
+    if (open || !out(chips[chips.length - 1])) return;
+    more.hidden = false;
+    for (var i = chips.length - 1, n = 0; i > 0 && (n === 0 || out(more)); i--) {
+      chips[i].hidden = true;
+      more.firstChild.textContent = t('more', { n: ++n }, L);
+    }
+  }
 
   // ---------- navigation ----------
   var DESTS = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
@@ -150,9 +180,10 @@
 
   // ---------- held things ----------
   // dlg: drawn as a native <dialog> with that id (modal, focus held, Escape closes); without it, a drawing of the panel.
-  UI.panel = function (title, body, L, id, dlg) {
+  // scroll: the list holds nothing focusable, so the list itself takes focus and scrolls from the keyboard
+  UI.panel = function (title, body, L, id, dlg, scroll) {
     return (dlg ? '<dialog class="panel" id="' + dlg + '"' : '<div class="panel" role="dialog" aria-modal="true"') + ' aria-labelledby="' + id + '"><div class="panel-head"><h2 id="' + id + '" class="h-product">' +
-      esc(title) + '</h2>' + UI.button(t('close', {}, L)) + '</div><div class="panel-body">' + body + '</div>' + (dlg ? '</dialog>' : '</div>');
+      esc(title) + '</h2>' + UI.button(t('close', {}, L)) + '</div><div class="panel-body"' + (scroll ? ' tabindex="0" role="region" aria-labelledby="' + id + '"' : '') + '>' + body + '</div>' + (dlg ? '</dialog>' : '</div>');
   };
   // dlg: the page's panel, spec 06's contents in order: the count, the split, then each language with its count.
   UI.whoPanel = function (story, L, dlg) {
@@ -164,7 +195,7 @@
       }).join('') + '</ul></section>';
     }).join('');
     var head = dlg && story.outletsByLanguage ? '<section><p class="facts-line">' + esc(t('outletsLanguages', { k: story.outlets, l: story.outletsByLanguage.length }, L)) + '</p>' + splitList(story.split, L) + '</section>' : '';
-    return UI.panel(t('whoReported', {}, L), head + body, L, 'who-' + L, dlg);
+    return UI.panel(t('whoReported', {}, L), head + body, L, 'who-' + L, dlg, true);
   };
   UI.toast = function (text) { return '<p class="toast">' + esc(text) + '</p>'; }; // announced by the page's one live region
   // The search field: the label `Search` is visible; the clear control exists once there is text.
@@ -178,12 +209,17 @@
       '<button type="button" class="btn btn--icon clear" data-clear aria-label="' + esc(t('clear', {}, L)) + '"' + (o.value ? '' : ' hidden') + '>' + icon('close') + '</button>' +
       '</div>' + (err ? '<p id="' + err + '" class="field-error" role="alert">' + esc(o.error) + '</p>' : '') + '</form>';
   };
-  // A professional reading: one tinted block, its name on a capsule that opens it in place.
-  // open: drawn open, its points under its text (README: nothing is held back on a record)
-  UI.reading = function (r, id, open) {
-    var pts = open ? '<ul class="points">' + r.points.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '';
-    return '<section class="reading"' + at('en') + (open ? ' data-open' : '') + '><h3>' + UI.button(r.name, { cls: 'reading-btn', attrs: 'aria-expanded="' + !!open + '" aria-controls="' + id + '" data-reading' }).replace('</button>', icon('chevron', 'icon-chevron') + '</button>') +
-      '</h3><div id="' + id + '" class="reading-text" role="status"' + (open ? '' : ' hidden') + '>' + esc(r.text) + pts + '</div></section>';
+  // A professional reading: one tinted block. Its name is a heading at the block's start, a 44 px chevron at its end opens it in
+  // place; then who wrote it; then its text and its points, as a list.
+  // open: drawn open (README: nothing is held back on a record) · tag: the heading's level
+  UI.reading = function (r, id, open, tag) {
+    tag = tag || 'h2';
+    var pts = '<ul class="points">' + r.points.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    // the reading is in English: the block takes its direction; the note is the interface's
+    return '<section class="reading"' + dirAttr('en') + (open ? ' data-open' : '') + '><div class="reading-head"><' + tag + ' id="' + id + '-h" class="h-product"' + at('en') + '>' + esc(r.name) + '</' + tag + '>' +
+      '<button type="button" class="btn btn--icon" aria-labelledby="' + id + '-h" aria-expanded="' + !!open + '" aria-controls="' + id + '" data-reading>' + icon('chevron', 'icon-chevron') + '</button></div>' +
+      '<p class="facts-line soft"><bdi>' + esc(t('readingNote')) + '</bdi></p>' +
+      '<div id="' + id + '" class="reading-text" role="status"' + at('en') + (open ? '' : ' hidden') + '><p class="body">' + esc(r.text) + '</p>' + pts + '</div></section>';
   };
   // The story header's four figures, each a link over its label; a figure not counted is `—` with `Not counted yet`.
   // to: a link's address (default '#'), or 'who' for the button that opens Who reported it
@@ -214,9 +250,12 @@
 
   // ---------- states, footer, foot ----------
   // spec 01 States: five items' worth of loading state, no text, announced as loading.
-  UI.loading = function (L) {
-    var sk = '<li class="sheet item"><span class="skel skel--pos"></span><span class="skel skel--hl"></span><span class="skel skel--hl skel--short"></span><span class="skel"></span></li>';
-    return '<div class="state"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p><ol class="items" aria-hidden="true">' + sk.repeat(5) + '</ol></div>';
+  // rows: search's form, results' own shape (a headline, a facts line) under the space its chip row will take
+  UI.loading = function (L, rows) {
+    var sk = rows ? '<li class="sheet row"><span class="skel skel--hl"></span><span class="skel"></span></li>'
+      : '<li class="sheet item"><span class="skel skel--pos"></span><span class="skel skel--hl"></span><span class="skel skel--hl skel--short"></span><span class="skel"></span></li>';
+    return '<div class="state"><p class="sr" role="status">' + esc(t('loading', {}, L)) + '</p>' + (rows ? '<div class="chips" aria-hidden="true"></div>' : '') +
+      '<ol class="' + (rows ? 'rows' : 'items') + '" aria-hidden="true">' + sk.repeat(5) + '</ol></div>';
   };
   UI.empty = function (L) { return '<p class="state-msg">' + esc(t('noEdition', {}, L)) + '</p>'; };
   UI.error = function (L, key) {
@@ -252,7 +291,7 @@
   };
   // Everything reported today: its one filter, then the rows. Ready, empty and error all draw it.
   UI.chart = function (rows, L) {
-    return '<section class="section" aria-labelledby="all-h"><h2 id="all-h" class="h-product">' + esc(t('everythingToday', {}, L)) + '</h2>' +
+    return '<section class="section chart" aria-labelledby="all-h"><h2 id="all-h" class="h-product">' + esc(t('everythingToday', {}, L)) + '</h2>' +
       UI.chips(UI.subjectChips(rows, L), L) + '<ul class="rows">' + rows.map(function (r) { return UI.row(r, { L: L }); }).join('') + '</ul></section>';
   };
   // spec 01 States: loading is the head and five items' worth of loading; empty is the head, `No edition today.`, then the
@@ -271,7 +310,7 @@
 
   // ---------- a record: the sheet, opened (README §4, A record) ----------
   function reportRow(r) {
-    return '<li class="report">' + facts(['<span class="outlet">' + esc(r.outlet) + '</span>', timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
+    return '<li class="report"' + dirAttr(r.lang) + '>' + facts(['<span class="outlet">' + esc(r.outlet) + '</span>', timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
       safeUrl(r.url) + '">' + esc(r.title) + '</a> <bdi class="report-n soft" dir="ltr">[' + esc(P.count(r.n)) + ']</bdi></p></li>';
   }
   function summary(rec) {
@@ -285,7 +324,7 @@
   }
   // The story a record belongs to opens a page of its own, so it lies beneath on the ground, as a sheet.
   function belongsSheet(s) {
-    return storySheet(s, '<div class="belongs"><p class="facts-line soft">' + esc(t('developments', { d: s.developments })) + '</p>' + UI.follow(LANG) + '</div>',
+    return storySheet(s, '<div class="belongs"><p class="facts-line soft">' + clear(esc(t('developments', { d: s.developments }))) + '</p>' + UI.follow(LANG) + '</div>',
       LANG, false, '<p class="pos label soft">' + esc(t('partOf')) + '</p>');
   }
   function pageActions(main) { return '<div class="actions page-actions">' + main + UI.button(t('share'), { icon: 'share', attrs: 'data-share' }) + '</div>'; }
@@ -295,7 +334,7 @@
     var page = '<article class="opened-page">' + tl(rec) + '<h1 class="hl hl--1"' + at(h.lang) + '>' + esc(h.text) + '</h1>' + UI.whose(h) + UI.countFacts(rec) +
       (rec.summary ? summary(rec) : '') + (rec.photo ? UI.photo(rec.photo) : '') +
       '<section>' + UI.who(rec, LANG, 'h2') + '<ol class="reports">' + rec.reports.map(reportRow).join('') + '</ol></section>' + quotes(rec) +
-      (reading ? '<section>' + UI.reading(reading, 'reading-1', true) + '</section>' : '') + '</article>' +
+      (reading ? UI.reading(reading, 'reading-1', true) : '') + '</article>' +
       (rec.story ? belongsSheet(rec.story) : '') + pageActions(UI.button(t('ask'), { main: true }));
     el.innerHTML = shell('today', page, D.followingMoved, 'record-page', { back: ['backToday', 'today.html'] });
     wire(el);
@@ -305,9 +344,9 @@
   // Latest (or Last development, gone quiet) and Began: a label and its time, the headline as a link, whose it is.
   function devBlock(e, key) {
     var h = P.headline(e), when = key === 'latest' ? P.time(e.at) : P.day(e.at);
-    return '<section class="dev"><p class="pos"><span class="label">' + esc(t(key)) + '</span><time class="facts-line soft" datetime="' + esc(e.at) + '">' + esc(when) + '</time></p>' +
+    return '<section class="dev"' + dirAttr(h.lang) + '><p class="pos"><span class="label">' + esc(t(key)) + '</span><time class="facts-line soft" datetime="' + esc(e.at) + '">' + esc(when) + '</time></p>' +
       '<p class="hl hl--3"' + at(h.lang) + '><a class="hl-link" href="record.html">' + esc(h.text) + '</a></p>' + UI.whose(h) +
-      (key === 'began' ? '' : '<p class="facts-line">' + esc(t('outletsLanguages', { k: e.outlets, l: e.languages.length })) + '</p>' + (e.outlets === 1 ? UI.stateWord(t('oneSource')) : '')) + '</section>';
+      (key === 'began' ? '' : '<p class="facts-line"><bdi>' + esc(t('outletsLanguages', { k: e.outlets, l: e.languages.length })) + '</bdi></p>' + (e.outlets === 1 ? UI.stateWord(t('oneSource')) : '')) + '</section>';
   }
   // underDay: the entry sits under its date, so its time is the clock time alone
   function entry(e, tag, underDay) {
@@ -343,7 +382,7 @@
   // ---------- search results: an app page; the field holds the query that was run ----------
   function storyFound(s) {
     var d = daysSince(s.latest_published_at), dev = esc(t('developments', { d: s.developments }));
-    return storyRow(s, d >= QUIET_DAYS ? facts([dev]) + UI.stateWord(t('quiet', { d: d })) : facts([dev, timeTag(s.latest_published_at)]), LANG);
+    return storyRow(s, d >= QUIET_DAYS ? facts([dev]) + UI.stateWord(t('quiet', { d: d })) : facts([dev, esc(t('latest')) + ' ' + timeTag(s.latest_published_at)]), LANG);
   }
   function group(key, title, items) {
     // the count is the head row's far end, outside the heading, so the two are not read as one phrase
@@ -357,7 +396,7 @@
   }
   UI.search = function (el) {
     var st = P.params.state, q = st === 'empty' ? D.searchEmpty.query : D.search.query;
-    var body = st === 'empty' ? '<p class="state-msg">' + esc(t('searchEmpty', { q: q })) + '</p>' : st === 'loading' ? UI.loading()
+    var body = st === 'empty' ? '<p class="state-msg">' + esc(t('searchEmpty', { q: q })) + '</p>' : st === 'loading' ? UI.loading(LANG, true)
       : st === 'error' ? UI.error(LANG, 'searchError') : results(D.search);
     var main = '<h1 id="search-h" class="sr">' + esc(t('navSearch')) + '</h1><div class="search-head">' + UI.field({ id: 'q', value: q }) + '</div>' + body;
     el.innerHTML = shell('search', main, D.followingMoved, 'search-page', { query: q });
@@ -400,7 +439,7 @@
       if (b.closest('dialog') && b.closest('.panel-head')) { b.closest('dialog').close(); return; }
       if (b.hasAttribute('data-share')) share();
       else if (b.hasAttribute('data-chip')) pickChip(b);
-      else if (b.hasAttribute('data-filter')) { var l = b.previousElementSibling; l.scrollBy({ left: (getComputedStyle(l).direction === 'rtl' ? -1 : 1) * l.clientWidth * 0.8 }); }
+      else if (b.hasAttribute('data-more')) { var next = b.parentNode.querySelector('.chip[hidden]'); b.closest('.chips').dataset.open = ''; fitChips(b.closest('.chips'), true); if (next) next.focus(); }
       else if (b.hasAttribute('data-reading')) { var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); document.getElementById(b.getAttribute('aria-controls')).hidden = !open; b.closest('.reading').toggleAttribute('data-open', open); }
       else if (b.hasAttribute('data-clear')) { var i = b.parentNode.querySelector('input'); i.value = ''; b.hidden = true; i.focus(); }
     });
@@ -442,16 +481,29 @@
   // A name wider than its cell is never broken or shrunk: the five leave the bar for a wrapped list under the wordmark.
   function isCut(nav) { return [].some.call(nav.querySelectorAll('.dest-name'), function (n) { return n.scrollWidth > n.closest('.dest').clientWidth + 1; }); }
   function toList(nav, mast) { nav.classList.add('nav-list'); mast.after(nav); }
-  UI.finish = function (missing) {
+  // Text at 150% of its size or more (the reader's setting, or a page whose sizes were doubled): chip rows wrap, with no control.
+  function bigText() {
+    return parseFloat(getComputedStyle(document.body).fontSize) >= 1.5 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size-body'));
+  }
+  // Focus clears the pinned bars and the ring: the scroll padding is each pinned bar's height, plus the ring's width and offset.
+  function pins() {
+    var h = function (sel) { var n = document.querySelector(sel); return n && n.offsetHeight && /sticky|fixed/.test(getComputedStyle(n).position) && !n.classList.contains('nav-list') ? n.offsetHeight : 0; };
+    var ring = 4, top = Math.max(h('#app > .nav-top'), h('.bar-record')), bottom = h('#app > .nav-bottom');
+    document.documentElement.style.scrollPaddingBlock = (top + ring) + 'px ' + (bottom + ring) + 'px';
+  }
+  // The page re-decides on every resize (a text-size change fires one): the bar or the list, the chip rows, the scroll padding.
+  function settle() {
     var app = document.getElementById('app'), bottom = app.querySelector(':scope > .nav-bottom'), rail = app.querySelector(':scope > .nav-rail');
-    var shown = [bottom, rail].filter(function (n) { return n && getComputedStyle(n).display !== 'none'; })[0];
+    var shown = [bottom, rail].filter(function (n) { return n && !n.classList.contains('nav-list') && getComputedStyle(n).display !== 'none'; })[0];
     if (shown && isCut(shown)) { toList(bottom || rail, app.querySelector('.page > .mast')); document.documentElement.classList.add('nav-wrapped'); }
     app.querySelectorAll('.frame .nav-bottom, .frame .nav-rail').forEach(function (n) { var m = n.parentNode.querySelector('.mast'); if (m && isCut(n)) toList(n, m); });
-    // Filter reaches the chips past the row's end: where they all fit there is nothing to reach (the sheet keeps its specimen)
-    app.querySelectorAll('.chips').forEach(function (c) {
-      var l = c.firstElementChild;
-      if (!c.closest('.langs')) c.lastElementChild.hidden = l.scrollWidth <= l.clientWidth + 1;
-    });
+    var wrap = bigText() || matchMedia('(max-width: 22.4em)').matches;
+    app.querySelectorAll('.chips').forEach(function (c) { if (c.querySelector('[data-more]')) fitChips(c, wrap || 'open' in c.dataset); });
+    pins();
+  }
+  UI.finish = function (missing) {
+    settle();
+    addEventListener('resize', settle);
     var w = document.getElementById('warn');
     if (missing.length && w) { w.textContent = UI.fontWarning(missing); w.hidden = false; }
   };
@@ -478,7 +530,7 @@
   function ratio(a, b) { var x = lum(a), y = lum(b); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); }
   var TOKENS = [['--ground', 'The field', []], ['--sheet', 'A thing you can open', ['--ground']], ['--tint', "A reading's block", ['--sheet', '--ground']],
     ['--ink', 'Text to read', ['--ground', '--sheet', '--tint']], ['--ink-soft', 'Facts line, labels, credits, icons', ['--ground', '--sheet', '--tint']],
-    ['--accent', 'Actions: link, main fill, selected, current', ['--ground', '--sheet', '--tint']], ['--on-accent', 'Label on an accent fill', ['--accent']],
+    ['--accent', 'Actions: link, main fill, current', ['--ground', '--sheet', '--tint']], ['--on-accent', 'Label on an accent fill', ['--accent']],
     ['--edge', 'Outline of a control not filled', ['--ground', '--sheet', '--tint']], ['--focus', 'The focus ring', ['--ground', '--sheet', '--tint']],
     ['--press', 'Laid over a surface pressed, hovered, busy', []], ['--scrim', 'Behind a panel that blocks the page', []]];
   function palette() {
@@ -543,8 +595,8 @@
       UI.quote(pick(function (q) { return q.lang === 'te'; }), L) + cap('a line of five parts');
   }
   function storyRow(s, words, L, shown, before) {
-    return '<li class="sheet row">' + (before || '') + '<h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
-      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + '</li>';
+    return '<li class="sheet row"' + dirAttr('en', L) + '>' + (before || '') + '<h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
+      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + opens(L) + '</li>';
   }
   function storySheet(s, words, L, shown, before) { return '<ul class="rows">' + storyRow(s, words, L, shown, before) + '</ul>'; }
   // Whole days from a time to the pull (6.5 is 6): spec 06 calls a story quiet at seven.
@@ -579,7 +631,7 @@
   }
   function focusCell(L) {
     var it = D.chart[5], h = P.headline(it, L);
-    return '<ul class="rows"><li class="sheet row is-focus"><h3 class="hl hl--3"' + at(h.lang) + '><a class="sheet-link" href="record.html">' + esc(h.text) + '</a></h3></li></ul>' + cap('a sheet') +
+    return '<ul class="rows"><li class="sheet row is-focus"' + dirAttr(h.lang, L) + '><h3 class="hl hl--3"' + at(h.lang) + '><a class="sheet-link" href="record.html">' + esc(h.text) + '</a></h3>' + opens(L) + '</li></ul>' + cap('a sheet') +
       '<p><a class="link is-focus" href="#">' + esc(t('sources', {}, L)) + '</a></p>' + cap('a link') + UI.button(t('follow', {}, L), { cls: 'is-focus' }) + cap('a capsule') +
       '<div class="chips">' + '<button type="button" class="chip is-focus" aria-pressed="false"><span>' + esc(t('all', {}, L)) + '</span></button></div>' + cap('a chip') +
       UI.field({ L: L, id: 'ff-' + L, focus: true }) + cap('the field') + '<div class="lines"><div>' + UI.back('backToday', L).replace('class="back"', 'class="back is-focus"') +
@@ -594,15 +646,15 @@
         '</div><div>' + UI.button(t('share'), { icon: 'share' }) + cap('1 px closed outline in --edge: a control that acts in place') + '</div><div>' +
         UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + cap('2 px ring, 2 px out: keyboard focus') + '</div></div>' + cap('Counted kinds (a rule or border that divides or marks): none.')),
       spec('c5', 'Button', 'directions.md · Button: Matter, Booking.com, Fabric (iOS); secondary 14.2, G4', four(buttonCell)),
-      spec('c6', 'Chip row', 'directions.md · Filter chip row: 10.4, 10.1, A2, F5, 4.2', four(function (L) { return UI.chips(UI.subjectChips(D.chart, L), L) + cap('one line, one selected; the control reaches the rest'); })),
+      spec('c6', 'Chip row', 'directions.md · Filter chip row: 10.4, 10.1, A2, F5, 4.2', four(function (L) { return UI.chips(UI.subjectChips(D.chart, L), L) + cap('one line, one selected (outlined, a tick, 600); the whole chips that fit, then {n} more, which opens the row'); })),
       spec('c7', 'Row', 'directions.md · News list row: A1, 1.1, 1.2, 4.1, 8.1, A4', four(rowsCell)),
       spec('c8', 'How widely reported', 'directions.md · How widely reported: 8.1, 8.2, A4, 8.3, 8.4; split C5, 8.3', four(widelyCell)),
       spec('c9', 'The whose-headline line, five states', 'spec 01, headline states; no reference row', four(whoseCell)),
       spec('c10', 'Quote', 'directions.md · Pull quote: Tolan, Particle News, Medium (iOS)', four(quoteCell)),
       spec('c11', 'Status in words', 'directions.md · Long-running story page: story-timeline.md, C1, C2, C3', four(statusCell)),
       spec('c12', "The story header's four figures", 'directions.md · Long-running story page: story-header.md', four(function (L) { return tl(D.story, L) + UI.figures(D.story, L); })),
-      spec('c13', 'A professional reading', 'system.md §9; no reference row', '<div class="opened">' + UI.reading(D.recordReading.readings[0], 'rd-1') + '</div>' +
-        cap('present: one tinted block, its name on a capsule that opens it in place') + '<div class="opened"></div>' + cap('absent: nothing; no heading, no gap, no block')),
+      spec('c13', 'A professional reading', 'system.md §9; no reference row', '<div class="opened">' + UI.reading(D.recordReading.readings[0], 'rd-1', false, 'h3') + '</div>' +
+        cap('present: one tinted block; its name a heading, the chevron opens it in place; who wrote it; its text and points') + '<div class="opened"></div>' + cap('absent: nothing; no heading, no gap, no block')),
       spec('c14', 'Panel: Who reported it, open', 'directions.md · Bottom sheet: 10.2, 8.4, G5, Brainly (follow.md)', four(function (L) { return tl(D.story, L) + frame('frame--panel', '<div class="scrim">' + UI.whoPanel(D.story, L) + '</div>'); })),
       spec('c15', 'Toast', 'directions.md · Toast: D1, D2, D4, 14.4', four(function (L) { return UI.toast(t('linkCopied', {}, L)); })),
       spec('c16', 'Input: the search field', 'directions.md · Text input: Tabby, Whatnot, Roku (iOS); 4.1, F1, F2', four(fieldCell)),

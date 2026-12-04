@@ -1,6 +1,6 @@
 /* Direction C · Line. system.md §14 as custom properties, then every style of the direction. */
 :root {
-  --paper: #F7F6F2; --raised: #FFFFFF; --hold: #EEECE6;
+  --paper: #F2EDE3; --raised: #FFFFFF; --hold: #E7E1D4;
   --ink: #111317; --ink-2: #4A4E56; --line: #CFCCC3; --edge: #85827A;
   --action: #0B57D0; --action-press: #0842A0; --alert: #B42318; --scrim: rgba(12, 13, 16, .48);
   --reading-1: #117A48; --reading-2: #7A3FC4; --reading-3: #B8246B; --reading-4: #8A6100;
@@ -38,7 +38,9 @@
   --lh-head: var(--leading-urdu); --lh-quote: var(--leading-urdu); --lh-text: var(--leading-urdu); --lh-label: var(--leading-urdu);
   --w-head: var(--weight-regular); --fs-nav: var(--text-3); --fs-small: var(--text-3); --fs-body: var(--text-4);
 }
-:lang(ur) .fig { font-size: .875em; } /* 14 inside a 16 px sentence */
+/* A figure in an Urdu line is at the sentence's size (16), --space-1 clear of the word after it. A figure is set left
+   to right, so its own logical sides do not follow the line: the side is named from the line's direction. */
+:lang(ur) .fig:dir(rtl) { margin-left: var(--space-1); }
 
 :root { --gutter: var(--space-4); }
 @media (min-width: 600px) { :root { --gutter: var(--space-5); } }
@@ -62,15 +64,23 @@ a:active { color: var(--action-press); }
 
 /* Type roles (system.md §4) */
 .fig { font-family: var(--font-figure); font-weight: var(--weight-medium); color: var(--ink); direction: ltr; unicode-bidi: isolate; }
+.fig--r { font-weight: var(--weight-regular); } /* a time, a date's day: only a count is stressed */
 .h-page { font: var(--w-head) var(--text-6)/var(--lh-head) var(--font-headline); }
 .h-page.xl { font-size: var(--text-7); }
 .h-item { font: var(--w-head) var(--text-5)/var(--lh-head) var(--font-headline); margin-top: var(--space-2); }
 .h-row { font: var(--w-head) var(--text-4)/var(--lh-head) var(--font-headline); }
 .h-item a, .h-row a { color: var(--ink); text-decoration: none; }
-/* A 44 px target with nothing drawn (system.md §7): an inline link's block padding is hit area, not layout. */
-.h-item a, .partof a { padding-block: calc((var(--target) - 1em) / 2); }
+/* A 44 px target with nothing drawn (system.md §7): an inline link's block padding is hit area, not layout. A link of
+   its own (a story's name under Part of) is one box, so its focus ring is one box over no neighbour. */
+.h-row a { padding-block: calc(var(--target) / 2); }
+/* An item's headline link is a box 44 high or more whose margins give back its padding: the layout is the text's, and
+   its focus ring is one box. */
+.h-item a { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); margin-block: calc((1lh - var(--target)) / 2); }
+.partof a, .partof-name a { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); }
+.partof-name a { font: var(--w-head) var(--text-4)/var(--lh-head) var(--font-headline); }
 .body { font-size: var(--fs-body); line-height: var(--lh-text); }
 .facts { font-size: var(--fs-small); line-height: var(--lh-text); color: var(--ink-2); margin-top: var(--space-1); }
+.facts :lang(ur) { font-size: var(--text-3); } /* an Urdu word in another language's line: never under 16 */
 .label-l { font: var(--weight-strong) var(--text-4)/var(--lh-label) var(--font-text); }
 .state { font-size: var(--fs-small); line-height: var(--lh-text); font-weight: var(--weight-medium); color: var(--ink); margin-top: var(--space-1); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
 .read { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-regular); color: var(--ink-2); }
@@ -90,7 +100,9 @@ a:active { color: var(--action-press); }
 .wordmark { display: inline-flex; align-items: center; min-height: var(--target); font: var(--weight-regular) var(--text-4)/1.2 var(--font-headline); color: var(--ink-2); text-decoration: none; }
 .wordmark b { font-weight: var(--weight-strong); color: var(--ink); }
 
-/* Page frame */
+/* Page frame: a page is at least the screen's height, so the footer stays at its foot */
+.shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.shell > main { flex: 1 0 auto; }
 .col, .masthead, .wayback { width: 100%; max-width: calc(var(--measure) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .masthead { padding-block: var(--space-2) 0; }
 .head { padding-top: var(--space-2); }
@@ -103,7 +115,8 @@ a:active { color: var(--action-press); }
 .nav a[aria-current], .menu-rows a[aria-current] { color: var(--ink); font-weight: var(--weight-strong); }
 .nav a[aria-current] .icon, .menu-rows a[aria-current] .icon { stroke-width: 2.5; }
 .nav__w { display: block; max-width: 100%; overflow-wrap: normal; word-break: keep-all; }
-.nav .fig { color: inherit; }
+.nav .fig { color: inherit; margin-left: var(--space-1); }
+.nav .fig:dir(rtl) { margin-left: 0; margin-right: var(--space-1); }
 [data-nav="bar"] .nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(var(--target), 64px));
   justify-content: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--raised); border-top: var(--hairline) solid var(--line); }
 [data-nav="bar"] { padding-bottom: calc(var(--bar-h, 56px) + var(--space-5)); }
@@ -150,14 +163,11 @@ a:active { color: var(--action-press); }
 .why .state { margin: 0; }
 .stack { display: flex; flex-direction: column; gap: var(--space-2); max-width: 400px; margin-top: var(--space-4); }
 
-/* Chip row: one line showing the chips that fit whole, the filter control at its end; wraps at 320 px and when opened */
-.chips { display: flex; align-items: flex-start; gap: var(--space-2); }
-.chips__set { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1); margin: calc(-1 * var(--space-1));
-  font-size: var(--text-3); line-height: var(--lh-label); max-height: calc(max(var(--target), 1lh + 20px) + var(--space-2)); overflow: hidden; }
-.chips[data-open] .chips__set { max-height: none; }
-.chips > .btn[hidden] { display: none; }
-@media (max-width: 359px) { .chips__set { max-height: none; } }
-.chip { min-height: var(--target); padding: 10px var(--space-3); border: var(--hairline) solid var(--edge); border-radius: var(--radius-control);
+/* Chip row: the chips that fit whole on one line, then `{n} more` at the row's gap (ui.js fitChips); wraps when opened,
+   under 360 px and at enlarged text */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-3); line-height: var(--lh-label); }
+.chips .more[hidden] { display: none; }
+.chip { min-height: var(--target); min-width: var(--target); padding: 10px var(--space-3); border: var(--hairline) solid var(--edge); border-radius: var(--radius-control);
   background: transparent; color: var(--ink); font-weight: var(--weight-medium); cursor: pointer; transition: transform var(--press) var(--press-ease); }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
@@ -166,10 +176,20 @@ a:active { color: var(--action-press); }
 .pos { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
 .pos .fig { color: var(--ink-2); }
 .rows > li { position: relative; padding-block: var(--space-4); }
-.h-row a::after { content: ""; position: absolute; inset: 0; }
-.h-row a:focus-visible { outline: none; }
-.h-row a:focus-visible::after, .h-row a.is-focus::after { outline: var(--focus-ring) solid var(--action); outline-offset: 2px; }
-.h-row a.is-focus { outline: none; }
+.rows > li:has(> .opens) { padding-inline-end: var(--space-6); }
+.opens { position: absolute; inset-inline-end: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); }
+.opens:dir(rtl) { transform: translateY(-50%); }
+/* A block whose headline or quote runs the other way from the page: its lines start at the page's end, and each
+   part's separator moves to its end, where the line clips the one that lands at a line's end. */
+[data-edge="end"] > .facts, [data-edge="end"] > .act { text-align: end; }
+[data-edge="end"] > .state, [data-edge="end"] > .pos { justify-content: flex-end; }
+[data-edge="end"] > .facts .parts { margin-inline: 0 calc(-1 * var(--sep)); }
+[data-edge="end"] > .facts .part { padding-inline: 0 var(--sep); }
+[data-edge="end"] > .facts .part::before { inset-inline: auto 0; }
+li > .h-row a::after { content: ""; position: absolute; inset: 0; }
+li > .h-row a:focus-visible { outline: none; }
+li > .h-row a:focus-visible::after, li > .h-row a.is-focus::after { outline: var(--focus-ring) solid var(--action); outline-offset: 2px; }
+li > .h-row a.is-focus { outline: none; }
 .photo { margin-top: var(--space-4); }
 .photo img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius-record); background: var(--hold); }
 html[data-theme="dark"] .photo img { filter: brightness(.9); }
@@ -182,9 +202,12 @@ q { quotes: auto; }
 /* Who reported it, the story's four figures, a reading */
 .figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .figure { display: flex; flex-direction: column; font-size: var(--fs-small); line-height: var(--lh-text); }
-.figure .fig { align-self: flex-start; font-size: var(--text-6); line-height: 1.2; color: inherit; }
+.figure .fig { align-self: flex-start; font-size: var(--text-5); line-height: 1.2; }
+/* A story's figure is in ink; its label alone carries the link style, and the pair is one target */
+a.figure { text-decoration: none; }
 .reading > .label-l { display: flex; align-items: center; gap: var(--space-2); }
 .reading .body { margin-top: var(--space-3); }
+.reading > .label-l + .facts, .sect > .label-l + .facts + .body { margin-top: var(--space-2); }
 .mark { flex: none; }
 .groups { margin-top: var(--space-2); }
 .groups li { display: flex; justify-content: space-between; gap: var(--space-4); min-height: var(--target); align-items: center; }
@@ -198,13 +221,17 @@ q { quotes: auto; }
 .panel__title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 56px; padding-inline: var(--space-4); }
 .panel__body { overflow: auto; padding: 0 var(--space-4) var(--space-5); }
 .toast { display: flex; align-items: center; min-height: var(--target); padding-inline: var(--space-4); background: var(--raised);
-  font-size: var(--fs-small); font-weight: var(--weight-medium); }
+  border-top: var(--hairline) solid var(--line); font-size: var(--fs-small); font-weight: var(--weight-medium); }
+.toast--live { position: fixed; inset-inline: 0; bottom: 0; z-index: 15; }
+[data-kind="app"][data-nav="bar"] .toast--live { bottom: var(--bar-h, 56px); }
+[data-nav="rail"] .toast--live { inset-inline-start: 96px; }
 .field { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding-inline: var(--space-3) var(--space-1);
   border: var(--hairline) solid var(--edge); border-radius: var(--radius-control); background: var(--raised); color: var(--ink-2); }
 .field:focus-within { outline: var(--focus-ring) solid var(--action); outline-offset: 2px; }
 .field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: transparent; color: var(--ink); font-size: var(--text-3); outline: none; appearance: none; }
 .field input::placeholder { color: var(--ink-2); }
 .field input::-webkit-search-cancel-button { display: none; }
+.field .btn--icon { border: 0; }
 .field--error { border-color: var(--alert); }
 .field-error { color: var(--alert); font-size: var(--fs-small); margin-top: var(--space-1); }
 
@@ -219,7 +246,7 @@ q { quotes: auto; }
 /* Footer and foot lines */
 .footer { margin-top: var(--space-8); font-size: var(--fs-small); }
 .footer ul li + li { border-top: var(--hairline) solid var(--line); }
-.footer a { display: flex; align-items: center; min-height: var(--target); }
+.footer a { display: flex; align-items: center; min-height: var(--target); min-width: var(--target); }
 @media (min-width: 600px) {
   .footer ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
   .footer ul li + li { border: 0; }
@@ -249,18 +276,24 @@ q { quotes: auto; }
 .sample-rule { height: 0; border-top: var(--heavy-rule) solid var(--ink); margin-top: var(--space-3); }
 
 /* The record, the story and search (phase 2b). Scoped under main so the sheet's specimens keep their size. */
-@media (min-width: 1024px) { main .h-page { font-size: var(--text-7); } }
+@media (min-width: 1024px) {
+  main .h-page { font-size: var(--text-7); }
+  main .h-item { font-size: var(--text-6); }
+  main, main :lang(en) { --fs-body: var(--text-4); }
+}
+[data-nav="top"] .masthead + * { margin-top: var(--space-6); }
+[data-nav="top"] .head { padding-top: 0; }
 @media (min-width: 600px) { main .figures { grid-template-columns: repeat(4, 1fr); } }
 .rule + .sect, .rule + .results > .sect:first-child { margin-top: var(--space-5); }
 .rows > li > .facts:first-child { margin-top: 0; }
 .rows .facts + .h-row { margin-top: var(--space-1); }
-.h-row .n { font-size: var(--text-1); font-weight: var(--weight-medium); }
+.h-row .n { font-size: var(--fs-nav); font-weight: var(--weight-medium); } /* the script's least size: 12, 14 in the Indian scripts, 16 in Urdu */
 .quotes .quote { margin-top: 0; }
 .points { margin-top: var(--space-3); }
 .points li { font-size: var(--fs-body); line-height: var(--lh-text); }
-.points li + li { margin-top: var(--space-2); }
+.reports { margin-top: var(--space-6); }
 .acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.day { margin-top: var(--space-5); }
+.day { margin-top: var(--space-5); font-size: var(--text-3); font-weight: var(--weight-strong); }
 .head + .chips { margin-top: var(--space-4); }
 /* Nastaliq is drawn at 400 only: a heavier weight breaks its joins, so it is never synthesised either. */
 :lang(ur) { font-synthesis-weight: none; }
@@ -282,12 +315,13 @@ dialog.panel:not([open]) { display: none; }
 dialog.panel::backdrop { background: var(--scrim); }
 /* A figure that opens a panel looks as a figure that goes somewhere does: cobalt, underlined */
 button.figure { padding: 0; border: 0; background: none; color: var(--action); text-align: start; cursor: pointer; }
-button.figure > span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a.figure > span:not(.fig), button.figure > span:not(.fig) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 /* A heading with its count at the line's far end (search's groups, a panel's language groups) */
 .group-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); }
 .group-h .fig { font-size: var(--fs-small); }
 .group-h + * { margin-top: var(--space-3); }
+.sect > .group-h { justify-content: flex-start; gap: var(--space-3); }
 .lang-h { margin-top: var(--space-5); }
 .lang-h + .groups { margin-top: var(--space-2); }
 /* Nastaliq's descenders run deep: on Urdu text an underline sits clear of them */
-a:lang(ur), button.figure > span:lang(ur) { text-underline-offset: .6em; }
+a:lang(ur), .figure > span:lang(ur) { text-underline-offset: .6em; }
