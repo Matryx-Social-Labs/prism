@@ -141,6 +141,19 @@ async def test_a_raised_call_counts_at_the_ceiling_and_the_budget_stops_the_run(
 
 
 @pytest.mark.asyncio
+async def test_the_budget_counts_what_earlier_runs_spent(tmp_path, fake):
+    fake(lambda n, kw: _resp(cached=500))
+    await bench.execute(_runner(tmp_path, budget=1.0), [_article(0)], ["on"], concurrency=1)
+    spent = sum(bench.charged(r, bench.CEILING_USD) for r in _rows(tmp_path))
+
+    again = _runner(tmp_path, budget=spent)
+    await bench.execute(again, [_article(1)], ["on"], concurrency=1)
+
+    assert again.spent == pytest.approx(spent)
+    assert all(r["article"] == _article(0)["id"] for r in _rows(tmp_path))  # nothing new was bought
+
+
+@pytest.mark.asyncio
 async def test_calls_in_flight_count_against_the_budget(tmp_path, fake):
     fake(_warm_then_raise)
     runner = _runner(tmp_path, budget=0.015)
@@ -171,9 +184,9 @@ async def test_a_failing_first_on_call_aborts_the_run(tmp_path, fake):
 @pytest.mark.asyncio
 async def test_resume_skips_ok_and_failed_rows_but_not_warm_ups(tmp_path, fake):
     bench._append(tmp_path / "calls.jsonl", [
-        {"article": "a0", "arm": "on", "ok": True, "warmup": False},
-        {"article": "a1", "arm": "on", "ok": False, "warmup": False},
-        {"article": "a2", "arm": "on", "ok": True, "warmup": True},
+        {"article": "a0", "arm": "on", "ok": True, "warmup": False, "attempts": []},
+        {"article": "a1", "arm": "on", "ok": False, "warmup": False, "attempts": []},
+        {"article": "a2", "arm": "on", "ok": True, "warmup": True, "attempts": []},
     ])
     llm = fake(lambda n, kw: _resp(cached=500))
 

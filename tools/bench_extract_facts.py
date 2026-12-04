@@ -14,6 +14,7 @@ changes without paying again.
 
   uv run python -m tools.bench_extract_facts sample --per-language 5
   uv run python -m tools.bench_extract_facts run --arms base on --per-language 5 --budget 0.10
+        (--budget caps the whole folder: calls from earlier runs count against it)
   uv run python -m tools.bench_extract_facts report
 
 Files live in ~/prism-bench/extract-facts/ (outside the worktree: archiving a workspace deletes
@@ -254,6 +255,10 @@ class Runner:
     in_flight: int = 0
     stopped: bool = False
     skipped: Counter = field(default_factory=Counter)
+
+    def __post_init__(self) -> None:
+        # The budget is for the folder, not the invocation: every earlier run's calls count.
+        self.spent += sum(charged(r, self.ceiling) for r in _read(self.path))
 
     async def call(self, arm: str, article: dict, warmup: bool = False) -> dict | None:
         """One paid call, or None when the budget forbids starting it (and every one after)."""
@@ -650,7 +655,7 @@ def main() -> int:
     r.add_argument("--per-language", type=int)
     r.add_argument("--languages", nargs="+")
     r.add_argument("--stratum", nargs="+", choices=["feeds", "urls"])
-    r.add_argument("--budget", type=float, required=True, help="USD; a hard stop")
+    r.add_argument("--budget", type=float, required=True, help="USD for everything in --dir, earlier runs included; a hard stop")
     r.add_argument("--ceiling", type=float, default=CEILING_USD, help="USD a failed or unpriced call counts at")
     r.add_argument("--concurrency", type=int, default=4)
     rep = sub.add_parser("report")
