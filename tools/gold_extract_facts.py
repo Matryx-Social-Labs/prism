@@ -49,6 +49,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tools import bench_extract_facts as bench
+from tools import bench_extract_facts_report as rep
 from tools.gold_attaches import kappa
 
 LABELLED_KINDS = ("identifier", "figure", "place", "date")
@@ -89,7 +90,7 @@ def collect(out_dir: Path) -> tuple[dict[str, dict], list[tuple[dict, dict]]]:
     calls = [r for r in on if r["article"] in articles]
     if len(on) > len(calls):
         print(f"  {len(on) - len(calls)} `on` calls whose article is not in articles.jsonl are left out")
-    return articles, [(articles[c["article"]], i) for c in calls for i in bench.items(c, articles[c["article"]])]
+    return articles, [(articles[c["article"]], i) for c in calls for i in rep.items(c, articles[c["article"]])]
 
 
 def pick(pairs: list[tuple[dict, dict]], per_cell: int, rng: random.Random) -> list[tuple[dict, dict]]:
@@ -226,7 +227,7 @@ def precision(rows: list[dict]) -> dict:
 
 def _precision_text(p: dict) -> str:
     if p["lo"] is None:
-        return f"{bench.share(p['k'], p['n'])}  unsure: {p['unsure']}"
+        return f"{rep.share(p['k'], p['n'])}  unsure: {p['unsure']}"
     return (f"{p['k'] / p['n']:.3f} [{p['lo']:.3f}, {p['hi']:.3f}] (n={p['n']}, {p['articles']} articles)  "
             f"unsure: {p['unsure']}")
 
@@ -288,12 +289,12 @@ def _print_scores(rows: list[dict], population: dict[str, int]) -> None:
         k, n, est, pop, unlabelled = dropped_estimate(
             [r for r in rows if r["kind"] == kind and r["reason"] == reason], population, kind, reason)
         rest = f"  unlabelled population: {unlabelled}" if unlabelled else ""
-        print(f"  {kind:10} {reason:26} {bench.share(k, n)}  est. {est:.0f} of {pop}{rest}")
+        print(f"  {kind:10} {reason:26} {rep.share(k, n)}  est. {est:.0f} of {pop}{rest}")
     print("\n  SECONDARY aspects of kept items (y of y+n)")
     for kind, cols in SECONDARY.items():
         for col in cols:
             got = [r[col] for r in kept if r["kind"] == kind and r[col] in ("y", "n")]
-            print(f"  {kind:10} {col:10} {bench.share(got.count('y'), len(got))}")
+            print(f"  {kind:10} {col:10} {rep.share(got.count('y'), len(got))}")
 
 
 def _gold_line(r: dict, audited: set[str]) -> str:
