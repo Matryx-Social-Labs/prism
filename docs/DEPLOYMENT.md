@@ -252,6 +252,23 @@ gh secret set VERCEL_PROJECT_ID --repo Matryx-Social-Labs/prism   # projectId fr
   unknown, it deploys. The run summary says which happened.
   **A Vercel dashboard env change is invisible to the diff:** force a deploy
   with `gh workflow run ci.yml --ref main`.
+- **Nothing runs on the Edge runtime.** `vercel.json` declares the web as a
+  service, and Vercel refuses Edge output from a service: `vercel build`
+  passes and `vercel deploy --prebuilt` fails with "Edge Runtime is not
+  supported in services", so a promote would ship the API and the worker and
+  leave the web on the old release (it happened on `dev`, 2026-12-04, before
+  any promote). Middleware is Edge unless its config says `runtime: "nodejs"`;
+  a route is Edge when it exports `runtime = "edge"`. CI's web job fails on
+  either (`npm run check:edge`, which reads the build's
+  `middleware-manifest.json`).
+- **One preview deploy before merge** for a change to `web/src/middleware.ts`,
+  `vercel.json`, `web/next.config.ts`, a route's `runtime`, or the deploy
+  steps in `ci.yml` / `preview.yml`: CI builds with `next build` and never
+  runs the deploy step, so only a preview shows what Vercel will refuse.
+  `gh workflow run preview.yml -f ref=<full SHA>`, then read the preview
+  through the CLI, since an anonymous request is sent to sign-in:
+  `vercel curl / --deployment <preview URL> -- -sI` (add
+  `-H "cookie: prism.returning=1"` to see the 307 to `/feed`).
 - **Function region**: the Vercel project's default function region is the
   one next to the API (Railway `asia-southeast1` → Vercel `sin1`). Every
   server render calls the API, so a far region adds a round trip to each

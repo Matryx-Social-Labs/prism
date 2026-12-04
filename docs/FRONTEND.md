@@ -30,7 +30,7 @@ the product/design decisions this code implements, and `docs/API.md` for the bac
 
 There is no `test:coverage` script in `package.json` — coverage tooling is not currently wired into an npm script (flagged in Open Questions).
 
-`web/next.config.ts` (no `middleware.ts` exists anywhere in the app — all auth/redirect logic lives in page bodies or client-side shells):
+`web/next.config.ts` (the one middleware is `web/src/middleware.ts`, for `/` only and on the Node.js runtime, because a Vercel service refuses Edge output: `docs/DEPLOYMENT.md` §3.3; all other auth/redirect logic lives in page bodies or client-side shells):
 
 - `reactStrictMode: true`.
 - `images.unoptimized: true`, `remotePatterns: [{ protocol: "https", hostname: "**" }]` — deliberate: publisher thumbnail CDNs block Vercel's server-side image optimizer (datacenter IP / hotlink protection), so photos are fetched directly by the browser, never proxied.

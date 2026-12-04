@@ -172,6 +172,12 @@ jobs:
         # (scripts/check-cache-windows.mjs).
         run: npm run check:cache
 
+      - name: Nothing built for the Edge runtime
+        # Vercel deploys the web as a service and refuses Edge output from one:
+        # the build passes and the deploy fails, so the release ships no web
+        # (scripts/check-no-edge.mjs).
+        run: npm run check:edge
+
   vouched:
     # The commit on main must already carry green backend + web checks — the
     # ones its run on dev produced. The ruleset on main enforces the same
