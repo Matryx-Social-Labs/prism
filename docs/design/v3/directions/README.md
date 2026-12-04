@@ -79,6 +79,15 @@ one of them; each page carries its own fixes.
 9. **Downloads are stated the same way:** what the font host serves, for a Hindi, a Kannada and an Urdu
    reader. What a phone's own faces might save is unmeasured and is said once, under risks.
 10. **A page describes; it does not argue.** No comparison with the other two, no "passes on paper".
+11. **A and C must not be cousins either.** The look-alike gate (2026-12-04: a cold reader given the three
+    Today pages at 390, in English and in Hindi, and nothing else) found B different in kind from both, and
+    A "C without its rule, its serif and its blue" — most of all in Hindi, where both headlines are heavy
+    Devanagari of one size. C is today's identity and does not move. A's separator is space, so A is drawn
+    at a scale where space and size do the separating: an edition item's headline is 28 and the first
+    item's 34 at compact, one step up from expanded (34 and 44), with Indian scripts one step below Latin
+    at those roles; 64 between edition items at compact and 96 from medium, 96 between sections; an
+    item's position is a figure at its headline's size in weight 400, on a line of its own — the landmark
+    an item starts at, where C has a hairline. A's scale drops 20 and adds 44 and is still eight sizes.
 
 ## 2. What each direction's page contains
 
