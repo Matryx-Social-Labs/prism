@@ -221,6 +221,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
   border-radius: var(--radius-control); }
 .open { text-decoration: none; }
 .open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-control); }
+.block { position: relative; } /* Latest and Began: the headline's target is its own block, not the page */
 .item:has(.open:active), .row:has(.open:active) { background: var(--tone); }
 .item a:not(.open), .item button, .row a:not(.open) { position: relative; z-index: 1; }
 /* A line of parts (ui.js dots): the row starts one separator before the box, which clips that edge only, 2 + 2 px
