@@ -8,6 +8,7 @@ import math
 import os
 import random
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 from common.config import get_settings
@@ -117,7 +118,8 @@ def _cache_table(calls: list[dict]) -> None:
         for arm, rs in _by_arm(rows).items():
             c = cache_counts(rs, modal[arm])
             n = sum(c.values())
-            print(f"  {scope:4} {arm:4} modal {modal[arm]}  full {share(c['full'], n)}  "
+            least = min((r["attempts"][0]["prompt_tokens"] for r in rs if r["attempts"]), default="-")
+            print(f"  {scope:4} {arm:4} modal {modal[arm]}  min prompt {least}  full {share(c['full'], n)}  "
                   f"partial {share(c['partial'], n)}  zero {share(c['zero'], n)}")
 
 
@@ -132,22 +134,37 @@ def _pure(row: dict) -> bool:
     )
 
 
-def paired(calls: list[dict], arm: str, ref: str = "base") -> dict:
-    """sum(arm cost) / sum(ref cost) over articles that succeeded in both, leaving out any served
-    off the requested model or provider; bootstrap-by-article 95% interval."""
+def _clean(x: dict, y: dict) -> str | None:
+    """Why a pair is left out of the clean cost ratio, or None to keep it."""
+    if not (x["ok"] and y["ok"]):
+        return "failed_either"
+    return None if _pure(x) and _pure(y) else "left_out"
+
+
+def _every(x: dict, y: dict) -> str | None:
+    """Every paired article, ok or failed, as long as every attempt reported its cost."""
+    return "unpriced" if _unpriced(x) or _unpriced(y) else None
+
+
+def _both_ok(x: dict, y: dict) -> str | None:
+    return None if x["ok"] and y["ok"] else "failed_either"
+
+
+def paired(calls: list[dict], arm: str, ref: str = "base", metric: Callable[[dict], float] = _cost,
+           keep: Callable[[dict, dict], str | None] = _clean) -> dict:
+    """sum(metric of arm) / sum(metric of ref) over the articles both arms ran that `keep` does not
+    leave out (`out` counts why); bootstrap-by-article 95% interval. `rows` holds the kept pairs."""
     by = {(r["article"], r["arm"]): r for r in calls}
-    pairs, left_out, failed_either = [], 0, 0
+    rows, out = [], Counter()
     for article in sorted({r["article"] for r in calls if r["arm"] == arm}):
         x, y = by.get((article, arm)), by.get((article, ref))
         if not (x and y):
             continue
-        if not (x["ok"] and y["ok"]):
-            failed_either += 1
+        if reason := keep(x, y):
+            out[reason] += 1
             continue
-        if not (_pure(x) and _pure(y)):
-            left_out += 1
-            continue
-        pairs.append((_cost(x), _cost(y)))
+        rows.append((x, y))
+    pairs = [(metric(x), metric(y)) for x, y in rows]
 
     def ratio(ps: list[tuple[float, float]]) -> float:
         den = sum(b for _, b in ps)
@@ -156,28 +173,45 @@ def paired(calls: list[dict], arm: str, ref: str = "base") -> dict:
     rng = random.Random(SEED)
     boots = sorted(ratio([rng.choice(pairs) for _ in pairs]) for _ in range(RESAMPLES)) if pairs else []
     lo, hi = (boots[int(0.025 * RESAMPLES)], boots[int(0.975 * RESAMPLES) - 1]) if boots else (None, None)
-    return {"ratio": ratio(pairs) if pairs else None, "lo": lo, "hi": hi, "n": len(pairs), "left_out": left_out,
-            "failed_either": failed_either}
+    return {"ratio": ratio(pairs) if pairs else None, "lo": lo, "hi": hi, "n": len(pairs), "out": out, "rows": rows}
+
+
+def _ci(p: dict) -> str:
+    return f"{_f(p['ratio'])} [{_f(p['lo'])}, {_f(p['hi'])}]"
 
 
 def _f(v: float | None) -> str:
     return "-" if v is None or math.isnan(v) else f"{v:.3f}"
 
 
+COST_PAIRS = (("on", "base"), ("off", "base"), ("on", "off"), ("base2", "base"))
+SERVED_PAIRS = (("on", "base"), ("off", "base"), ("base2", "base"))
+
+
+def _mean(values: list[float]) -> str:
+    return f"{sum(values) / len(values):.5f}" if values else "-"
+
+
 def _cost_table(calls: list[dict]) -> None:
-    print("\n  COST (mean USD per article, ok calls; paired ratio = sum over sum, bootstrap 95%)")
+    print("\n  COST (USD: mean per ok call, per call ok or failed; cached/prompt = sum over sum of first attempts; "
+          "paired ratio = sum over sum, bootstrap 95%)")
     for scope, rows in _scopes(calls):
         for arm, rs in _by_arm(rows).items():
-            ok = [r for r in rs if r["ok"]]
-            priced = [_cost(r) for r in ok if not _unpriced(r)]
-            mean = f"{sum(priced) / len(priced):.5f}" if priced else "-"
-            print(f"  {scope:4} {arm:4} mean {mean} (n={len(priced)}){_unpriced_note(len(ok) - len(priced))}")
-        for arm in ("on", "off"):
-            p = paired(rows, arm)
-            if p["n"] or p["left_out"] or p["failed_either"]:
-                print(f"  {scope:4} {arm}/base {_f(p['ratio'])} [{_f(p['lo'])}, {_f(p['hi'])}] "
-                      f"(n={p['n']} articles; left out {p['left_out']}: another model or provider, or no cost; "
-                      f"failed in either arm {p['failed_either']})")
+            ok = [_cost(r) for r in rs if r["ok"] and not _unpriced(r)]
+            every = [_cost(r) for r in rs if not _unpriced(r)]
+            firsts = [r["attempts"][0] for r in rs if r["attempts"]]
+            prompt = sum(a["prompt_tokens"] for a in firsts)
+            cached = f"{sum(a['cached_tokens'] for a in firsts) / prompt:.3f}" if prompt else "-"
+            print(f"  {scope:4} {arm:4} mean {_mean(ok)} (n={len(ok)})  per call {_mean(every)} (n={len(every)})  "
+                  f"cached/prompt {cached} (n={len(firsts)}){_unpriced_note(len(rs) - len(every))}")
+        for arm, ref in COST_PAIRS:
+            p, e = paired(rows, arm, ref), paired(rows, arm, ref, keep=_every)
+            if p["n"] or p["out"]:
+                print(f"  {scope:4} {arm}/{ref} {_ci(p)} (n={p['n']} articles; left out {p['out']['left_out']}: "
+                      f"another model or provider, or no cost; failed in either arm {p['out']['failed_either']})")
+            if e["n"] or e["out"]:
+                print(f"  {scope:4} {arm}/{ref} every paired article {_ci(e)} (n={e['n']} articles, ok or failed; "
+                      f"left out for an unpriced attempt {e['out']['unpriced']})")
 
 
 # --- items ---------------------------------------------------------------------
@@ -251,23 +285,46 @@ def _items_table(calls: list[dict], articles: dict[str, dict]) -> None:
             print(f"  {scope:4} {kind:10} proposed {len(k)} in {len(rs)} articles  kept {share(kept, len(k))}  {dict(reasons)}")
 
 
+def _served(row: dict, article: dict) -> dict:
+    s = _shared_of(row)
+    return {"type": facts._token(s.event_type), "slugs": slugs(s.model_dump()["entities"]), "proposed": len(s.claims),
+            "quotes": len(verify_claims(s.claims, article["text"], row["language"])[0]), "occurred_at": s.occurred_at}
+
+
+def _served_pair(scope: str, rows: list[dict], served: dict, arm: str, ref: str) -> None:
+    def of(r: dict) -> dict:
+        return served[(r["article"], r["arm"])]
+
+    ents = paired(rows, arm, ref, lambda r: len(of(r)["slugs"]), _both_ok)
+    if not ents["n"]:
+        return
+    quotes = paired(rows, arm, ref, lambda r: of(r)["quotes"], _both_ok)
+    pairs = [(of(x), of(y)) for x, y in ents["rows"]]
+    jacc = [len(a["slugs"] & b["slugs"]) / len(a["slugs"] | b["slugs"]) for a, b in pairs if a["slugs"] | b["slugs"]]
+    dates = [(a["occurred_at"], b["occurred_at"]) for a, b in pairs]
+    both = [(a, b) for a, b in dates if a is not None and b is not None]
+    one = sum((a is None) != (b is None) for a, b in dates)
+    jtxt = f"{sum(jacc) / len(jacc):.2f} (n={len(jacc)})" if jacc else "-"
+    print(f"  {scope:4} {arm}/{ref} entities/article {_ci(ents)}  kept quotes/article {_ci(quotes)}  jaccard {jtxt}  "
+          f"occurred_at agree {share(sum(a == b for a, b in both), len(both))}, one null {one}  "
+          f"(n={ents['n']} articles both ok)")
+
+
 def _content_table(calls: list[dict], articles: dict[str, dict]) -> None:
-    print("\n  EVENT TYPE, ENTITIES, CLAIMS per arm (Jaccard of entity slugs against base; off is the noise floor)")
+    print("\n  EVENT TYPE, ENTITIES, CLAIMS per arm; then per pair, on the articles both ran ok: entities and kept "
+          "quotes per article (paired ratio, bootstrap 95%), entity-slug Jaccard, occurred_at agreement "
+          "(base2/base is the noise floor)")
     for scope, rows in _scopes([r for r in calls if r["ok"] and r["article"] in articles]):
-        shared = {(r["article"], r["arm"]): _shared_of(r) for r in rows}
-        base = {a: slugs(s.model_dump()["entities"]) for (a, arm), s in shared.items() if arm == "base"}
+        served = {(r["article"], r["arm"]): _served(r, articles[r["article"]]) for r in rows}
         for arm, rs in _by_arm(rows).items():
-            mine = [(r, shared[(r["article"], arm)]) for r in rs]
-            types = [facts._token(s.event_type) for _, s in mine]
-            other = sum(t == "other" or t not in EVENT_TYPES for t in types)
-            ents = {r["article"]: slugs(s.model_dump()["entities"]) for r, s in mine}
-            jacc = [len(e & base[a]) / len(e | base[a]) for a, e in ents.items() if a in base and (e or base[a])]
-            proposed = sum(len(s.claims) for _, s in mine)
-            kept = sum(len(verify_claims(s.claims, articles[r["article"]]["text"], r["language"])[0]) for r, s in mine)
-            jtxt = f"{sum(jacc) / len(jacc):.2f} (n={len(jacc)})" if jacc and arm != "base" else "-"
+            mine = [served[(r["article"], arm)] for r in rs]
+            other = sum(m["type"] == "other" or m["type"] not in EVENT_TYPES for m in mine)
+            ents = sum(len(m["slugs"]) for m in mine) / max(1, len(rs))
+            kept, proposed = sum(m["quotes"] for m in mine), sum(m["proposed"] for m in mine)
             print(f"  {scope:4} {arm:4} event_type off-list or other {share(other, len(rs))}  entities/article "
-                  f"{sum(map(len, ents.values())) / max(1, len(rs)):.1f} (n={len(rs)})  jaccard vs base {jtxt}  "
-                  f"claims kept {share(kept, proposed)}")
+                  f"{ents:.1f} (n={len(rs)})  claims kept {share(kept, proposed)}")
+        for arm, ref in SERVED_PAIRS:
+            _served_pair(scope, rows, served, arm, ref)
 
 
 def _agreement_table(calls: list[dict], articles: dict[str, dict]) -> None:
@@ -289,6 +346,20 @@ def _agreement_table(calls: list[dict], articles: dict[str, dict]) -> None:
           f"({len(groups)} groups)")
 
 
+def _provenance(rows: list[dict]) -> None:
+    """When, from which commit, and under which instructions + schema; rows from before M9 say "unknown"."""
+    ats = sorted(r["at"] for r in rows if r.get("at"))
+    span = f"{ats[0]} .. {ats[-1]}" if ats else "unknown"
+    undated = f" ({len(rows) - len(ats)} undated)" if ats and len(ats) < len(rows) else ""
+    revs = sorted({r.get("rev") or "unknown" for r in rows})
+    print(f"  ran {span}{undated}  calls per arm {dict(Counter(r['arm'] for r in rows))}  revs {revs}")
+    for arm, rs in _by_arm(rows).items():
+        shas = sorted({r.get("prefix_sha") or "unknown" for r in rs})
+        if len(shas) > 1:
+            print(f"  WARNING {arm}: {len(shas)} instruction+schema prefixes {[x[:8] for x in shas]}: outputs from "
+                  "before and after a description change are pooled")
+
+
 def report(out_dir: Path) -> int:
     os.environ["PRISM_EXTRACT_FACTS"] = "on"  # so verify_facts never blanks the four fields
     get_settings.cache_clear()
@@ -304,6 +375,7 @@ def report(out_dir: Path) -> int:
         rows = [r for r in calls if r["stratum"] == stratum]
         if rows:
             print(f"\n  ===== stratum: {stratum} =====")
+            _provenance(rows)
             tiers = Counter(a["tier"] for a in articles.values() if a["stratum"] == stratum)
             print(f"  articles by tier {dict(sorted(tiers.items()))}")
             _calls_table(rows)

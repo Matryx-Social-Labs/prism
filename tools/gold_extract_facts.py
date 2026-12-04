@@ -4,14 +4,19 @@ Reads a tools/bench_extract_facts run (its `on` arm's stored outputs); calls no 
 nothing, touches no database.
 
   uv run python -m tools.gold_extract_facts sheet                       # DIR/labels/sheet.csv, key.json, texts/
-  uv run python -m tools.gold_extract_facts sheet --audit DIR/labels/sheet.csv   # the founder's check
+  uv run python -m tools.gold_extract_facts sheet --audit DIR/labels/sheet.csv [--per-kind 100]  # the founder's check
   uv run python -m tools.gold_extract_facts score DIR/labels/sheet.csv --audit DIR/labels/audit.csv \\
       --freeze tools/gold_extract_facts.jsonl
 
 The sheet holds every kept identifier, figure, place and date, plus up to 15 dropped ones per
 (language, kind, reason), shuffled. It does not say which were kept. Read the article in
 texts/<article_id>.txt (exactly what the model saw) and answer y / n / u (unsure); leave blank what
-does not apply to the row's kind.
+does not apply to the row's kind. A deciding `u` counts as not correct; a blank deciding cell leaves
+the row unlabelled (left out, and counted).
+
+The audit sheet holds every answered row with an `n` in any column, plus, per kind, up to --per-kind
+rows drawn at random from the kept rows the labeller judged correct with no `n` anywhere (the rows
+with an `n` are all audited already). It is blind and in the sheet's order.
 
   identifier
     is_identifier  the article prints this exact code and it identifies a specific thing (a flight, train,
@@ -41,7 +46,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import math
 import random
 import sys
 from collections import Counter, defaultdict
@@ -50,7 +54,6 @@ from pathlib import Path
 
 from tools import bench_extract_facts as bench
 from tools import bench_extract_facts_report as rep
-from tools.gold_attaches import kappa
 
 LABELLED_KINDS = ("identifier", "figure", "place", "date")
 ITEM_FIELDS = ["value", "identifier_kind", "quantity", "unit", "counts", "bound", "span", "name", "level",
@@ -62,12 +65,12 @@ ANSWER_FIELDS = ["is_identifier", "kind_ok", "quantity_ok", "unit_ok", "counts_o
 COLUMNS = ["n", "article_id", "language", "url", "title", "kind", *ITEM_FIELDS, *ANSWER_FIELDS, "note"]
 ANSWERS = {"y", "n", "u"}
 # Fixed before any label exists: an item is correct when every one of these is y. A row with any of
-# them n is wrong (the rule needs all y); otherwise one u or blank leaves it out, counted as unsure.
+# them n or u is wrong; otherwise a blank one leaves it out, counted as unlabelled.
 CORRECT_WHEN_ALL_Y = {"identifier": ("is_identifier",), "figure": ("quantity_ok", "unit_ok", "counts_ok"),
                       "place": ("is_where",), "date": ("date_ok",)}
 SECONDARY = {"identifier": ("kind_ok",), "figure": ("bound_ok", "central"), "place": ("level_ok",)}
 DROPPED_PER_CELL = 15
-AUDIT_SHARE, AUDIT_MIN = 0.10, 50
+AUDIT_PER_KIND = 100
 NEVER_WRITTEN = "identifier_sensitive"
 
 
@@ -90,7 +93,8 @@ def collect(out_dir: Path) -> tuple[dict[str, dict], list[tuple[dict, dict]]]:
     calls = [r for r in on if r["article"] in articles]
     if len(on) > len(calls):
         print(f"  {len(on) - len(calls)} `on` calls whose article is not in articles.jsonl are left out")
-    return articles, [(articles[c["article"]], i) for c in calls for i in rep.items(c, articles[c["article"]])]
+    return articles, [(articles[c["article"]], {**i, "stratum": c["stratum"]})
+                      for c in calls for i in rep.items(c, articles[c["article"]])]
 
 
 def pick(pairs: list[tuple[dict, dict]], per_cell: int, rng: random.Random) -> list[tuple[dict, dict]]:
@@ -127,12 +131,12 @@ def sheet(out_dir: Path, per_cell: int, force: bool) -> int:
         rows.append({"n": n, "article_id": a["id"], "language": a["language"], "url": a["url"], "title": a["title"],
                      "kind": i["kind"], **{f: _cell(i.get(f)) for f in ITEM_FIELDS}})
         key_rows[str(n)] = {"article_id": a["id"], "text_sha256": a["text_sha256"], "language": a["language"],
-                            "kind": i["kind"], "kept": i["kept"], "reason": i["reason"]}
-        (labels / "texts" / f"{a['id']}.txt").write_text(f"{a['title']}\n\n{a['text']}")
+                            "kind": i["kind"], "kept": i["kept"], "reason": i["reason"], "stratum": i["stratum"]}
+        (labels / "texts" / f"{a['id']}.txt").write_text(f"{a['title']}\n\n{a['text']}", encoding="utf-8")
     population = Counter(f"{a['language']}|{i['kind']}|{_status(i)}" for a, i in pairs)
     key = {"seed": bench.SEED, "created": datetime.now(UTC).isoformat(), "rows": key_rows,
            "population": dict(sorted(population.items()))}
-    (labels / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False))  # first: no sheet without its key
+    (labels / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False), encoding="utf-8")  # first: no sheet without its key
     _write_csv(labels / "sheet.csv", rows)
     print(f"  {len(rows)} rows -> {labels / 'sheet.csv'}; key.json is kept from the labeller")
     print(f"  by kind: {dict(Counter(r['kind'] for r in rows))}")
@@ -159,49 +163,89 @@ def _answered(row: dict) -> bool:
     return any(row[c] for c in ANSWER_FIELDS)
 
 
-def audit(sheet_path: Path, out_dir: Path, force: bool) -> int:
+def _has_n(row: dict) -> bool:
+    return "n" in (row[c] for c in ANSWER_FIELDS)
+
+
+def read_key(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def key_of(rows: list[dict], key: dict, key_path: Path, sheet_name: str) -> dict[str, dict]:
+    """The key's entry for every sheet row, answered or not (a key without `stratum` says feeds);
+    raises naming the row when the key does not describe it."""
+    out = {}
+    for r in rows:
+        k = key["rows"].get(r["n"])
+        if not k or (k["article_id"], k["kind"]) != (r["article_id"], r["kind"]):
+            raise SystemExit(f"{sheet_name} row n={r['n']}: {key_path.name} does not describe this row "
+                             "(a key from another run?)")
+        out[r["n"]] = {"stratum": "feeds", **k}
+    return out
+
+
+def audit(sheet_path: Path, out_dir: Path, force: bool, per_kind: int = AUDIT_PER_KIND) -> int:
     path = out_dir / "labels" / "audit.csv"
     if path.exists() and not force:
         raise SystemExit(f"{path} exists (the audit's answers may be typed in it); --force to overwrite")
-    rows = [r for r in read_sheet(sheet_path) if _answered(r)]
-    flagged = [r for r in rows if "n" in (r[c] for c in ANSWER_FIELDS)]
-    rest = [r for r in rows if r not in flagged]  # ponytail: O(n²), fine at a few thousand rows
-    extra = min(len(rest), max(math.ceil(AUDIT_SHARE * len(rows)), AUDIT_MIN - len(flagged)))
-    chosen = {r["n"] for r in flagged + random.Random(bench.SEED).sample(rest, extra)}
+    every = read_sheet(sheet_path)
+    key_path = sheet_path.parent / "key.json"
+    key = key_of(every, read_key(key_path), key_path, sheet_path.name)
+    rows = [r for r in every if _answered(r)]
+    chosen = {r["n"] for r in rows if _has_n(r)}
+    rng = random.Random(bench.SEED)
+    for kind in LABELLED_KINDS:
+        pool = [r["n"] for r in rows if r["kind"] == kind and key[r["n"]]["kept"] and correct(r) and not _has_n(r)]
+        chosen |= set(rng.sample(pool, min(per_kind, len(pool))))
     out = [{**r, **dict.fromkeys(ANSWER_FIELDS, ""), "note": ""} for r in rows if r["n"] in chosen]  # sheet order
     path.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(path, out)
-    print(f"  {len(out)} rows ({len(flagged)} with an n) of {len(rows)} answered -> {path}")
+    print(f"  {len(out)} rows ({sum(map(_has_n, rows))} with an n, the rest drawn up to {per_kind} per kind from "
+          f"kept rows judged correct) of {len(rows)} answered -> {path}")
     return 0
 
 
-def merge(rows: list[dict], audit_rows: list[dict]) -> tuple[list[str], list[str], set[str]]:
-    """Audit answers override the sheet's in place; returns both sides of every cell both answered
-    and the rows the audit answered."""
+def merge(rows: list[dict], audit_rows: list[dict]) -> dict[str, dict]:
+    """Audit answers override the sheet's in place; returns a copy of the labeller's row, as it was,
+    for every row the audit answered."""
     by_n = {r["n"]: r for r in audit_rows}
-    mine, theirs, audited = [], [], set()
+    before = {}
     for row in rows:
         a = by_n.get(row["n"])
-        for col in ANSWER_FIELDS if a else ():
-            if a[col] is None:
-                continue
-            if row[col] is not None:
-                mine.append(row[col])
-                theirs.append(a[col])
-            row[col] = a[col]
-            audited.add(row["n"])
-    return mine, theirs, audited
+        if not a or not _answered(a):
+            continue
+        before[row["n"]] = dict(row)
+        for col in ANSWER_FIELDS:
+            if a[col] is not None:
+                row[col] = a[col]
+    return before
+
+
+def _print_audit(rows: list[dict], before: dict[str, dict]) -> None:
+    """Both directions: how many random labeller-correct rows the founder confirmed, and every flip."""
+    print(f"\n  AUDIT: {len(before)} rows answered by the founder")
+    by_n = {r["n"]: r for r in rows}
+    for kind in LABELLED_KINDS:
+        mine = [(b, by_n[n]) for n, b in before.items() if b["kind"] == kind]
+        drawn = [r for b, r in mine if b["kept"] and correct(b) and not _has_n(b)]
+        print(f"  {kind:10} random audited correct rows: founder confirmed "
+              f"{sum(correct(r) is True for r in drawn)} of {len(drawn)}")
+        for col in CORRECT_WHEN_ALL_Y[kind]:
+            flips = Counter(f"{b[col]}→{r[col]}" for b, r in mine if b[col] and r[col] and b[col] != r[col])
+            print(f"  {kind:10} {col:13} flips {dict(sorted(flips.items()))}")
 
 
 # --- score ---------------------------------------------------------------------
 
 
 def correct(row: dict) -> bool | None:
-    """True, False, or None (unsure: a deciding answer is u or blank, and none is n)."""
+    """True (every deciding answer y), False (any n or u), or None (unlabelled: a blank one, and no n)."""
     answers = [row[c] for c in CORRECT_WHEN_ALL_Y[row["kind"]]]
     if "n" in answers:
         return False
-    return True if all(a == "y" for a in answers) else None
+    if None in answers:
+        return None
+    return all(a == "y" for a in answers)
 
 
 def precision(rows: list[dict]) -> dict:
@@ -213,7 +257,7 @@ def precision(rows: list[dict]) -> dict:
             by_article[r["article_id"]][1] += 1
     cells = list(by_article.values())
     k, n = sum(c[0] for c in cells), sum(c[1] for c in cells)
-    out = {"k": k, "n": n, "articles": len(cells), "unsure": len(rows) - n, "lo": None, "hi": None}
+    out = {"k": k, "n": n, "articles": len(cells), "unlabelled": len(rows) - n, "lo": None, "hi": None}
     if n >= bench.SMALL_N:
         rng = random.Random(bench.SEED)
         boots = []
@@ -225,11 +269,10 @@ def precision(rows: list[dict]) -> dict:
     return out
 
 
-def _precision_text(p: dict) -> str:
-    if p["lo"] is None:
-        return f"{rep.share(p['k'], p['n'])}  unsure: {p['unsure']}"
-    return (f"{p['k'] / p['n']:.3f} [{p['lo']:.3f}, {p['hi']:.3f}] (n={p['n']}, {p['articles']} articles)  "
-            f"unsure: {p['unsure']}")
+def _precision_text(p: dict, distinct: int | None = None) -> str:
+    head = rep.share(p["k"], p["n"]) if p["lo"] is None else f"{p['k'] / p['n']:.3f} [{p['lo']:.3f}, {p['hi']:.3f}]"
+    values = f", {distinct} distinct values" if distinct is not None else ""
+    return f"{head} ({p['n']} items, {p['articles']} articles{values})  unlabelled: {p['unlabelled']}"
 
 
 def dropped_estimate(rows: list[dict], population: dict[str, int], kind: str,
@@ -253,25 +296,19 @@ def dropped_estimate(rows: list[dict], population: dict[str, int], kind: str,
 
 
 def score(sheet_path: Path, audit_path: Path | None, key_path: Path, freeze: Path | None) -> int:
-    key = json.loads(key_path.read_text())
-    rows = read_sheet(sheet_path)
-    audited: set[str] = set()
-    if audit_path:
-        mine, theirs, audited = merge(rows, read_sheet(audit_path))
-        agree = sum(x == y for x, y in zip(mine, theirs, strict=True))
-        print(f"  audit: {len(audited)} rows; agreement on {len(mine)} cells both answered: {agree} of {len(mine)}, "
-              f"kappa {kappa(mine, theirs)}")
-    rows = [r for r in rows if _answered(r)]
+    key, rows = read_key(key_path), read_sheet(sheet_path)
+    keys = key_of(rows, key, key_path, sheet_path.name)
     for r in rows:
-        k = key["rows"].get(r["n"])
-        if not k or (k["article_id"], k["kind"]) != (r["article_id"], r["kind"]):
-            raise SystemExit(f"{sheet_path.name} row n={r['n']}: {key_path.name} does not describe this row "
-                             "(a key from another run?)")
-        r.update(k)
+        r.update(keys[r["n"]])
+    before: dict[str, dict] = {}
+    if audit_path:
+        before = merge(rows, read_sheet(audit_path))
+        _print_audit(rows, before)
+    rows = [r for r in rows if _answered(r)]
     print(f"  {len(rows)} labelled rows")
     _print_scores(rows, key["population"])
     if freeze:
-        _freeze(rows, audited, freeze)
+        _freeze(rows, set(before), freeze)
     return 0
 
 
@@ -279,11 +316,15 @@ def _print_scores(rows: list[dict], population: dict[str, int]) -> None:
     print("\n  PRECISION of kept items (correct: " + "; ".join(
         f"{k} = {' and '.join(v)} all y" for k, v in CORRECT_WHEN_ALL_Y.items()) + ")")
     kept = [r for r in rows if r["kept"]]
-    for kind in LABELLED_KINDS:
-        mine = [r for r in kept if r["kind"] == kind]
-        for scope in ["all", *sorted({r["language"] for r in mine})]:
-            p = precision([r for r in mine if scope in ("all", r["language"])])
-            print(f"  {kind:10} {scope:4} {_precision_text(p)}")
+    for stratum in sorted({r["stratum"] for r in kept}):
+        print(f"  ===== stratum: {stratum} =====")
+        for kind in LABELLED_KINDS:
+            mine = [r for r in kept if r["kind"] == kind and r["stratum"] == stratum]
+            for scope in ["all", *sorted({r["language"] for r in mine})]:
+                these = [r for r in mine if scope in ("all", r["language"])]
+                distinct = (len({r["value"].casefold() for r in these if correct(r) is not None})
+                            if kind == "identifier" else None)
+                print(f"  {kind:10} {scope:4} {_precision_text(precision(these), distinct)}")
     print("\n  DROPPED items in fact correct (k of n labelled; estimated in the population)")
     for kind, reason in sorted({(r["kind"], r["reason"]) for r in rows if not r["kept"]}):
         k, n, est, pop, unlabelled = dropped_estimate(
@@ -313,7 +354,7 @@ def _freeze(rows: list[dict], audited: set[str], path: Path) -> None:
     fails leaves the old gold file as it was."""
     text = "".join(_gold_line(r, audited) for r in rows)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text)
+    tmp.write_text(text, encoding="utf-8")
     tmp.replace(path)
     print(f"\n  froze {len(rows)} rows -> {path}")
 
@@ -326,6 +367,8 @@ def main() -> int:
     s.add_argument("--dropped-per-cell", type=int, default=DROPPED_PER_CELL)
     s.add_argument("--force", action="store_true", help="overwrite an existing sheet.csv (or, with --audit, audit.csv)")
     s.add_argument("--audit", type=Path, metavar="SHEET.csv", help="write labels/audit.csv from a labelled sheet")
+    s.add_argument("--per-kind", type=int, default=AUDIT_PER_KIND,
+                   help="with --audit: random kept rows the labeller judged correct, per kind")
     sc = sub.add_parser("score")
     sc.add_argument("sheet", type=Path)
     sc.add_argument("--audit", type=Path)
@@ -333,7 +376,7 @@ def main() -> int:
     sc.add_argument("--freeze", type=Path)
     a = ap.parse_args()
     if a.cmd == "sheet":
-        return audit(a.audit, a.dir, a.force) if a.audit else sheet(a.dir, a.dropped_per_cell, a.force)
+        return audit(a.audit, a.dir, a.force, a.per_kind) if a.audit else sheet(a.dir, a.dropped_per_cell, a.force)
     return score(a.sheet, a.audit, a.key or a.sheet.parent / "key.json", a.freeze)
 
 

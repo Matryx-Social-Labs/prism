@@ -6,7 +6,9 @@ the report counts must be exactly the ones verify_facts keeps.
 """
 
 import asyncio
+import hashlib
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -101,6 +103,47 @@ async def test_each_arm_shows_the_model_its_own_schema_and_prefix(arm, tmp_path,
     assert kw["model"] == MODEL
     assert kw["extra_body"]["reasoning"] == reasoning_payload(MODEL, REASONING_OFF)
     assert kw["extra_body"]["provider"]["order"] == PIN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["base", "off", "on", "base2"])
+async def test_each_row_carries_when_which_commit_and_the_prefix_it_sent(arm, tmp_path, fake):
+    llm = fake(lambda n, kw: _resp())
+    runner = _runner(tmp_path)
+
+    with bench.captured_usage():
+        row = await runner.call(arm, _article(0))
+
+    kw = llm.seen[0]
+    system = kw["messages"][0]["content"]
+    text = system[0]["text"] if isinstance(system, list) else system
+    instructions = text.split("\n\nRespond with a single JSON object")[0]
+    schema = json.dumps(kw["response_format"]["json_schema"]["schema"])
+    assert row["prefix_sha"] == hashlib.sha1((instructions + schema).encode()).hexdigest()
+    assert row["rev"] == runner.rev == bench.git_rev() != "unknown"
+    assert abs((datetime.now(UTC) - datetime.fromisoformat(row["at"])).total_seconds()) < 60
+
+
+@pytest.mark.asyncio
+async def test_base2_is_the_base_call_under_another_name(tmp_path, fake):
+    llm = fake(lambda n, kw: _resp())
+
+    with bench.captured_usage():
+        base = await _runner(tmp_path).call("base", _article(0))
+        again = await _runner(tmp_path).call("base2", _article(0))
+
+    assert llm.seen[0] == llm.seen[1]
+    assert (base["arm"], again["arm"]) == ("base", "base2") and base["prefix_sha"] == again["prefix_sha"]
+    assert bench.prefix_sha("base") != bench.prefix_sha("on") != bench.prefix_sha("off")
+
+
+def test_the_rev_is_unknown_when_git_fails(monkeypatch):
+    def boom(*a, **kw):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(bench.subprocess, "run", boom)
+
+    assert bench.git_rev() == "unknown"
 
 
 def _settings(**kw) -> SimpleNamespace:
@@ -387,12 +430,14 @@ def test_a_urls_line_without_a_language_names_the_line(tmp_path):
 
 
 def _call(article: str, arm: str, cost: float | None, *, cached: int = 0, model: str = MODEL,
-          provider: str = "Google AI Studio", ok: bool = True, warmup: bool = False, language: str = "en") -> dict:
-    attempt = {"prompt_tokens": 100, "cached_tokens": cached, "output_tokens": 50, "cost": cost,
+          provider: str = "Google AI Studio", ok: bool = True, warmup: bool = False, language: str = "en",
+          prompt: int = 100, **shared) -> dict:
+    attempt = {"prompt_tokens": prompt, "cached_tokens": cached, "output_tokens": 50, "cost": cost,
                "provider": provider, "served_model": model, "finish_reason": "stop"}
     return {"article": article, "language": language, "stratum": "feeds", "arm": arm, "model": MODEL,
             "providers": PIN, "warmup": warmup, "ok": ok, "error": None if ok else "ValueError: x", "secs": 1.0,
-            "attempts": [attempt], "output": {"shared": {"headline_summary": "x", "entities": [{"name": "Kochi"}]}}}
+            "attempts": [attempt],
+            "output": {"shared": {"headline_summary": "x", "entities": [{"name": "Kochi"}], **shared}}}
 
 
 def test_percentiles_are_nearest_rank():
@@ -423,9 +468,89 @@ def test_paired_ratio_leaves_out_articles_served_elsewhere():
 
     p = rep.paired(calls, "on")
 
-    assert (p["ratio"], p["n"], p["left_out"], p["failed_either"]) == (2.0, 2, 3, 1)
+    assert (p["ratio"], p["n"], p["out"]) == (2.0, 2, {"left_out": 3, "failed_either": 1})
     assert p["lo"] < p["ratio"] < p["hi"]
     assert (p["lo"], p["hi"]) == (1.0, 3.0)  # seeded: two articles, so the draws are 1, 2 and 3
+
+
+def test_every_paired_article_keeps_failures_and_leaves_out_only_the_unpriced():
+    calls = [
+        _call("a", "on", 0.003), _call("a", "base", 0.001),
+        _call("b", "on", 0.005, ok=False), _call("b", "base", 0.001),  # failed: kept, its attempts paid for
+        _call("c", "on", 0.050, model="z-ai/glm-5.3-flash"), _call("c", "base", 0.001),  # another model: kept
+        _call("d", "on", None), _call("d", "base", 0.001),  # unpriced: left out, counted
+        _call("e", "on", 0.001),  # base not run
+    ]
+
+    e = rep.paired(calls, "on", keep=rep._every)
+
+    assert (e["ratio"], e["n"], e["out"]) == (pytest.approx(0.058 / 0.003), 3, {"unpriced": 1})
+    assert rep.paired(calls, "on")["n"] == 1
+
+
+def test_the_cost_table_prints_every_pair_per_call_cost_and_the_cached_share(tmp_path, capsys):
+    bench._append(tmp_path / "articles.jsonl", [_article(0), _article(1)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "on", 0.004, cached=50), _call("a0", "off", 0.002), _call("a0", "base", 0.002, cached=25),
+        _call("a0", "base2", 0.001),
+        _call("a1", "on", 0.006, ok=False, prompt=300), _call("a1", "off", 0.002), _call("a1", "base", 0.002),
+        _call("a1", "base2", 0.001),
+    ])
+
+    rep.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert "all  on   mean 0.00400 (n=1)  per call 0.00500 (n=2)  cached/prompt 0.125 (n=2)" in out
+    assert "all  base modal 25  min prompt 100" in out and "all  on   modal 50  min prompt 100" in out
+    assert "all  on/base 2.000 [2.000, 2.000] (n=1 articles;" in out
+    assert "all  on/base every paired article 2.500 [2.000, 3.000] (n=2 articles, ok or failed; " \
+           "left out for an unpriced attempt 0)" in out
+    assert "all  on/off 2.000" in out and "all  on/off every paired article 2.500" in out
+    assert "all  base2/base 0.500" in out and "all  off/base 1.000" in out
+    get_settings.cache_clear()
+
+
+def test_the_served_fields_compare_each_pair_on_the_articles_both_ran(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(rep, "verify_claims", lambda claims, text, lang: (claims[:1], {}))  # keeps one
+    quote = [{"speaker": "A", "quote_text": "we will rebuild the bridge"}]
+    ents = [{"name": "Kochi"}, {"name": "Goa"}]
+    bench._append(tmp_path / "articles.jsonl", [_article(i) for i in range(3)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "base", 0.001, entities=ents, claims=quote * 2, occurred_at="2026-12-01"),
+        _call("a0", "on", 0.001, entities=ents[:1], claims=quote, occurred_at="2026-12-01"),
+        _call("a1", "base", 0.001, entities=ents, claims=quote * 2, occurred_at="2026-12-02"),
+        _call("a1", "on", 0.001, entities=ents, claims=quote * 2),
+        _call("a2", "base", 0.001), _call("a2", "on", 0.001, ok=False),  # failed in on: not compared
+        _call("a0", "base2", 0.001, entities=ents, claims=quote, occurred_at="2026-12-01"),
+    ])
+
+    rep.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert ("all  on/base entities/article 0.750 [0.500, 1.000]  kept quotes/article 1.000 [1.000, 1.000]  "
+            "jaccard 0.75 (n=2)  occurred_at agree 1 of 1, one null 1  (n=2 articles both ok)") in out
+    assert ("all  base2/base entities/article 1.000 [1.000, 1.000]  kept quotes/article 1.000 [1.000, 1.000]  "
+            "jaccard 1.00 (n=1)  occurred_at agree 1 of 1, one null 0  (n=1 articles both ok)") in out
+    assert "off/base entities" not in out
+    get_settings.cache_clear()
+
+
+def test_the_report_says_when_from_which_commit_and_warns_on_two_prefixes(tmp_path, capsys):
+    bench._append(tmp_path / "articles.jsonl", [_article(i) for i in range(3)])
+    old = [_call("a0", "on", 0.001), _call("a0", "base", 0.001)]  # rows from before `at`, `rev`, `prefix_sha`
+    new = [{**_call(f"a{i}", "on", 0.001), "at": f"2026-12-0{i}T10:00:00+00:00", "rev": "abc1234",
+            "prefix_sha": f"{i}" * 40} for i in (1, 2)]
+    bench._append(tmp_path / "calls.jsonl", [*old, *new, {**_call("a1", "base", 0.001), "warmup": True,
+                                                         "prefix_sha": "f" * 40}])
+
+    rep.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert ("ran 2026-12-01T10:00:00+00:00 .. 2026-12-02T10:00:00+00:00 (2 undated)  calls per arm "
+            "{'on': 3, 'base': 1}  revs ['abc1234', 'unknown']") in out
+    assert "WARNING on: 3 instruction+schema prefixes ['11111111', '22222222', 'unknown']" in out
+    assert "WARNING base" not in out, "a warm-up's prefix is not counted"
+    get_settings.cache_clear()
 
 
 def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys):
@@ -440,7 +565,7 @@ def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys
 
     out = capsys.readouterr().out
     assert "4 calls (1 warm-up calls left out)" in out
-    assert "all  on   modal 800  full 1 of 2  partial 1 of 2  zero 0 of 2" in out
+    assert "all  on   modal 800  min prompt 100  full 1 of 2  partial 1 of 2  zero 0 of 2" in out
     assert "all  on/base 2.000" in out
     assert "articles by tier {'body': 2}" in out
     get_settings.cache_clear()
@@ -455,7 +580,7 @@ def test_report_counts_unpriced_rows_and_calls_without_an_article(tmp_path, caps
     rep.report(tmp_path)
 
     out = capsys.readouterr().out
-    assert "all  on   mean 0.00200 (n=1)  unpriced left out: 2" in out
+    assert "all  on   mean 0.00200 (n=1)  per call 0.00200 (n=1)  cached/prompt 0.000 (n=3)  unpriced left out: 2" in out
     assert "cost 0.002 / 0.002 / 0.002  unpriced left out: 2" in out  # counted as 0 the p50 would be 0.0
     assert "1 calls whose article is not in articles.jsonl" in out
     assert "all  identifier proposed 0 in 2 articles" in out
