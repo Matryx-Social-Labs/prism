@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.2] - 2026-12-04
+
+### Changed — npm workspaces at the repo root; `packages/*` can be imported by the web (no reader-facing change)
+- A root `package.json` declares the workspaces `web` and `packages/*`, with **one lockfile at the root**
+  (`web/package-lock.json` is gone; the 674 locked packages kept their versions). `web/` did not move.
+- **`packages/core`** (`@prism/core`) is the first package: the coverage counting ("k outlets", "k of n
+  monitored outlets", the split by kind of outlet), moved from `web/src/lib/coverage.ts` with its tests.
+  The old path re-exports it, so no import changed. It ships TypeScript source; Next compiles it
+  (`transpilePackages`) and traces files from the repo root (`outputFileTracingRoot`).
+- CI installs with `npm ci --workspace web --include-workspace-root` and runs `npm test` from the root
+  (the web's suite and every package's); `make web` and `make check` do the same. The production deploy's
+  "web unchanged" check also watches `packages/` and the root package files.
+- `scripts/workspace_setup.sh` installs from the root; a workspace set up earlier can delete its stale
+  `web/node_modules`.
+- The client bundle is unchanged: 3,020,800 → 3,020,585 bytes of JS.
+
 ## [0.0.140.1] - 2026-12-04
 
 ### Fixed — IndexNow announces a story, not only its records

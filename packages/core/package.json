@@ -1,0 +1,15 @@
+{
+  "name": "@prism/core",
+  "private": true,
+  "description": "Rules both apps must print identically. TypeScript source, compiled by the app that imports it (Next: transpilePackages).",
+  "type": "module",
+  "exports": {
+    "./coverage": "./src/coverage.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}

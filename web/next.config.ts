@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 // The Content-Security-Policy, REPORT-ONLY first (audit H4): a wrong allowance
@@ -31,6 +32,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Takumi's renderer (share cards, lib/cards) is a native addon: Node loads it, the bundler cannot.
   serverExternalPackages: ["@takumi-rs/core"],
+  // npm workspaces (root package.json): packages/* ship TypeScript source, so
+  // Next compiles them, and file tracing starts at the repo root, where the one
+  // lockfile and the hoisted node_modules live.
+  transpilePackages: ["@prism/core"],
+  outputFileTracingRoot: path.join(__dirname, ".."),
   // Metadata is never streamed: every user agent gets title, canonical and
   // robots in <head>, where Google accepts a canonical at all. A route-level
   // loading.tsx streamed them into <body> for Googlebot and every answer

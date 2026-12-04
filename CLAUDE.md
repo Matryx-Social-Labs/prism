@@ -24,10 +24,12 @@ on its own branch; pull requests go to `dev`. A new workspace is prepared by
 `prism_<workspace>_test`), its own Redis container, and no model keys.
 
 ## Web tests
-The Next.js app has a test suite as of v0.0.70.0: `cd web && npm test` (vitest + jsdom +
+The Next.js app has a test suite as of v0.0.70.0: `npm test` at the repo root runs it and every
+`packages/*` suite (npm workspaces since T-006; `cd web && npm test` runs the web's alone) (vitest + jsdom +
 Testing Library; `npm run test:watch` while iterating). Tests live beside the code as
 `web/src/**/*.test.ts(x)`, config in `web/vitest.config.ts`, jsdom shims in
-`web/vitest.setup.ts`. CI runs it in the `web` job, so a failing test blocks the PR.
+`web/vitest.setup.ts`. A package's tests sit beside its code in `packages/*/src`, run by vitest's
+node default (no jsdom, no DOM). CI runs them all in the `web` job, so a failing test blocks the PR.
 Backend tests: `uv run pytest -q`. The suite runs on `TEST_DATABASE_URL` when it is set (in
 the environment or `.env`) and hard-exits (code 2, not a skip) unless the database name ends
 in `_test`. The DB tests insert events and supersede partition runs, and this repo reaches prod
