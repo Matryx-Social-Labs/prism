@@ -5,13 +5,11 @@ from __future__ import annotations
 
 import itertools
 import math
-import os
 import random
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
-from common.config import get_settings
 from enrichment import facts
 from enrichment.claims import verify_claims
 from enrichment.schemas import (
@@ -23,7 +21,7 @@ from enrichment.schemas import (
     SharedExtraction,
 )
 from tools.bakeoff_extract import slugs
-from tools.bench_extract_facts import BIASES, RESAMPLES, SEED, SMALL_N, _read
+from tools.bench_extract_facts import BIASES, RESAMPLES, SEED, SMALL_N, _read, interrupted
 
 # --- report --------------------------------------------------------------------
 
@@ -165,26 +163,40 @@ def paired(calls: list[dict], arm: str, ref: str = "base", metric: Callable[[dic
             continue
         rows.append((x, y))
     pairs = [(metric(x), metric(y)) for x, y in rows]
+    ratio, lo, hi, dropped = ratio_ci(pairs)
+    return {"ratio": ratio, "lo": lo, "hi": hi, "dropped": dropped, "n": len(pairs), "out": out, "rows": rows}
+
+
+def ratio_ci(pairs: list[tuple[float, float]]) -> tuple[float | None, float | None, float | None, int]:
+    """(sum of numerators / sum of denominators, 95% lo, hi, resamples dropped) over per-article
+    (numerator, denominator) pairs; a seeded bootstrap that resamples articles. A resample whose
+    denominators sum to 0 is dropped and counted; with fewer than half left there is no interval."""
+    if not pairs:
+        return None, None, None, 0
 
     def ratio(ps: list[tuple[float, float]]) -> float:
         den = sum(b for _, b in ps)
         return sum(a for a, _ in ps) / den if den else math.nan
 
     rng = random.Random(SEED)
-    boots = sorted(ratio([rng.choice(pairs) for _ in pairs]) for _ in range(RESAMPLES)) if pairs else []
-    lo, hi = (boots[int(0.025 * RESAMPLES)], boots[int(0.975 * RESAMPLES) - 1]) if boots else (None, None)
-    return {"ratio": ratio(pairs) if pairs else None, "lo": lo, "hi": hi, "n": len(pairs), "out": out, "rows": rows}
+    draws = (ratio([rng.choice(pairs) for _ in pairs]) for _ in range(RESAMPLES))
+    boots = sorted(b for b in draws if not math.isnan(b))
+    if len(boots) < RESAMPLES / 2:
+        return ratio(pairs), None, None, RESAMPLES - len(boots)
+    return ratio(pairs), boots[int(0.025 * len(boots))], boots[int(0.975 * len(boots)) - 1], RESAMPLES - len(boots)
 
 
 def _ci(p: dict) -> str:
-    return f"{_f(p['ratio'])} [{_f(p['lo'])}, {_f(p['hi'])}]"
+    dropped = f" ({p['dropped']} resamples with a zero denominator dropped)" if p["dropped"] else ""
+    return f"{_f(p['ratio'])} [{_f(p['lo'])}, {_f(p['hi'])}]{dropped}"
 
 
 def _f(v: float | None) -> str:
     return "-" if v is None or math.isnan(v) else f"{v:.3f}"
 
 
-COST_PAIRS = (("on", "base"), ("off", "base"), ("on", "off"), ("base2", "base"))
+# No base2 here: it runs in its own pass after every other arm, so its cost is not base's conditions.
+COST_PAIRS = (("on", "base"), ("off", "base"), ("on", "off"))
 SERVED_PAIRS = (("on", "base"), ("off", "base"), ("base2", "base"))
 
 
@@ -361,12 +373,13 @@ def _provenance(rows: list[dict]) -> None:
 
 
 def report(out_dir: Path) -> int:
-    os.environ["PRISM_EXTRACT_FACTS"] = "on"  # so verify_facts never blanks the four fields
-    get_settings.cache_clear()
     articles = {r["id"]: r for r in _read(out_dir / "articles.jsonl")}
     every = _read(out_dir / "calls.jsonl")
-    calls = [r for r in every if not r.get("warmup")]
-    print(f"  {len(calls)} calls ({len(every) - len(calls)} warm-up calls left out) over {len(articles)} articles")
+    measured = [r for r in every if not r.get("warmup")]
+    calls = [r for r in measured if not interrupted(r)]
+    print(f"  {len(calls)} calls ({len(every) - len(measured)} warm-up calls left out) over {len(articles)} articles")
+    if cut := len(measured) - len(calls):
+        print(f"  {cut} interrupted calls left out of every table (counted against the budget; resume runs them again)")
     if orphans := sum(r["article"] not in articles for r in calls):
         print(f"  {orphans} calls whose article is not in articles.jsonl: counted in calls, tokens, cache and "
               "cost; left out of facts, content and URL groups")

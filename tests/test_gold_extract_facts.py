@@ -86,6 +86,18 @@ def test_the_sheet_is_blind_and_holds_every_kept_item_and_capped_drops(run_dir):
     assert "form" not in {r["kind"] for r in rows}
     assert {v["stratum"] for v in key["rows"].values()} == {"feeds"}
     assert next(r for r in rows if r["kind"] == "figure" and r["counts"] == "passengers")["quantity"] == "174"
+    by_n = {r["n"]: r for r in rows}
+    fig = next(v for n, v in key["rows"].items() if by_n[n]["counts"] == "passengers")
+    assert fig["item"] == {"quantity": 174.0, "unit": None, "counts": "passengers", "bound": None,
+                           "span": "174 passengers were held"}, "the item's own fields, as items() gave them"
+    assert all(set(v["item"]) == set(gx.KIND_FIELDS[v["kind"]]) for v in key["rows"].values())
+
+
+def test_the_columns_are_derived_in_the_sheets_order():
+    assert gx.COLUMNS == [
+        "n", "article_id", "language", "url", "title", "kind", "value", "identifier_kind", "quantity", "unit",
+        "counts", "bound", "span", "name", "level", "district", "state", "occurred_at", "is_identifier", "kind_ok",
+        "quantity_ok", "unit_ok", "counts_ok", "bound_ok", "central", "is_where", "level_ok", "date_ok", "note"]
 
 
 def test_a_sensitive_identifier_is_in_no_file_but_is_counted(run_dir):
@@ -191,14 +203,16 @@ def test_an_existing_audit_is_kept_unless_forced(tmp_path):
 
 
 def _labelled(tmp_path, specs: list[dict], population: dict | None = None, name: str = "sheet.csv"):
-    """specs: article_id, language, kind, kept, reason, plus any sheet column."""
+    """specs: article_id, language, kind, kept, reason, plus any sheet column; `item` overrides the
+    key's item fields (default: the sheet's, quantity as a number)."""
     rows, key = [], {}
     for n, s in enumerate(specs, 1):
         rows.append({"n": n, "url": f"https://x.test/{s['article_id']}", **{k: v for k, v in s.items()
                                                                             if k in gx.COLUMNS}})
+        item = {f: float(s[f]) if f == "quantity" and s.get(f) else s.get(f) for f in gx.KIND_FIELDS[s["kind"]]}
         key[str(n)] = {"article_id": s["article_id"], "text_sha256": "sha", "language": s["language"],
-                       "kind": s["kind"], "kept": s["kept"], "reason": s["reason"],
-                       **({"stratum": s["stratum"]} if "stratum" in s else {})}
+                       "kind": s["kind"], "kept": s["kept"], "reason": s["reason"], "stratum": s.get("stratum", "feeds"),
+                       "item": {**item, **s.get("item", {})}}
     _write(tmp_path / name, rows)
     (tmp_path / "key.json").write_text(json.dumps({"seed": 7, "rows": key, "population": population or {}}))
     return tmp_path / name
@@ -220,7 +234,8 @@ def test_correctness_rules():
     assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "n", "counts_ok": "y"}) is False
     assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "y", "counts_ok": "u"}) is False
     assert gx.correct({"kind": "figure", "quantity_ok": "y", "unit_ok": "y", "counts_ok": None}) is None
-    assert gx.correct({"kind": "figure", "quantity_ok": "u", "unit_ok": "y", "counts_ok": None}) is None
+    # Y1 (round 3): a u beside a blank deciding cell was unlabelled; any n or u now makes the row wrong.
+    assert gx.correct({"kind": "figure", "quantity_ok": "u", "unit_ok": "y", "counts_ok": None}) is False
     assert gx.correct({"kind": "figure", "quantity_ok": "n", "unit_ok": "y", "counts_ok": None}) is False
     assert gx.correct({"kind": "identifier", "is_identifier": "y"}) is True
     assert gx.correct({"kind": "place", "is_where": "n"}) is False
@@ -278,7 +293,7 @@ def test_a_bad_answer_raises_naming_row_and_column(tmp_path):
         gx.score(sheet, None, tmp_path / "key.json", None)
 
 
-def test_precision_is_printed_per_stratum_and_a_key_without_one_says_feeds(tmp_path, capsys):
+def test_precision_is_printed_per_stratum(tmp_path, capsys):
     sheet = _labelled(tmp_path, [_ident("y", stratum="urls"), _ident("n", stratum="urls"), _ident("y"),
                                  _ident("y", stratum="feeds")])
 
@@ -301,10 +316,19 @@ def test_a_key_that_does_not_describe_the_row_is_refused(tmp_path, field, second
         gx.score(sheet, None, tmp_path / "key.json", None)
 
 
-def test_a_failing_freeze_leaves_the_old_gold_file_whole(tmp_path):
-    sheet = _labelled(tmp_path, [_ident("y"), _fig(quantity_ok="y", unit_ok="y", counts_ok="y", quantity="lots")])
+def test_a_failing_freeze_leaves_the_old_gold_file_whole(tmp_path, monkeypatch):
+    # Y3 (round 3): the gold line no longer parses the sheet's quantity, so the failure is injected.
+    sheet = _labelled(tmp_path, [_ident("y"), _fig(quantity_ok="y", unit_ok="y", counts_ok="y")])
     frozen = tmp_path / "gold.jsonl"
     frozen.write_text("old\n")
+    real = gx._gold_line
+
+    def fail_second(r, audited):
+        if r["n"] == "2":
+            raise ValueError("row 2")
+        return real(r, audited)
+
+    monkeypatch.setattr(gx, "_gold_line", fail_second)
 
     with pytest.raises(ValueError):
         gx.score(sheet, None, tmp_path / "key.json", frozen)
@@ -318,12 +342,12 @@ def test_the_audit_reads_both_directions_and_freeze_round_trips_without_text(tmp
     specs = [_ident("y"), _ident("y", note="looks right"), _ident("y"), _ident("y"), _ident("n"), _fig(**y3),
              _ident("y", kept=False, reason="identifier_not_verbatim")]
     sheet = _labelled(tmp_path, specs)
-    _write(tmp_path / "audit.csv", [{"n": 1, "kind": "identifier", "is_identifier": "n"},
-                                    {"n": 2, "kind": "identifier", "is_identifier": "y"},
-                                    {"n": 3, "kind": "identifier", "is_identifier": "u"},
-                                    {"n": 5, "kind": "identifier", "is_identifier": "y"},
-                                    {"n": 6, "kind": "figure", "counts_ok": "n"},
-                                    {"n": 7, "kind": "identifier", "is_identifier": "n"}])
+    _write(tmp_path / "audit.csv", [{"n": 1, "article_id": "a0", "kind": "identifier", "is_identifier": "n"},
+                                    {"n": 2, "article_id": "a0", "kind": "identifier", "is_identifier": "y"},
+                                    {"n": 3, "article_id": "a0", "kind": "identifier", "is_identifier": "u"},
+                                    {"n": 5, "article_id": "a0", "kind": "identifier", "is_identifier": "y"},
+                                    {"n": 6, "article_id": "a0", "kind": "figure", "counts_ok": "n"},
+                                    {"n": 7, "article_id": "a0", "kind": "identifier", "is_identifier": "n"}])
     frozen = tmp_path / "gold.jsonl"
 
     gx.score(sheet, tmp_path / "audit.csv", tmp_path / "key.json", frozen)
@@ -341,3 +365,47 @@ def test_the_audit_reads_both_directions_and_freeze_round_trips_without_text(tmp
     assert lines[1]["note"] == "looks right" and lines[1]["value"] == "FZ1073" and lines[1]["kept"] is True
     assert lines[5]["source"] == "audit" and lines[5]["quantity"] == 174.0 and lines[5]["text_sha256"] == "sha"
     assert TEXT not in frozen.read_text() and "text" not in lines[0]
+
+
+def test_freeze_and_the_distinct_count_read_the_items_from_the_key_never_the_sheet(tmp_path, capsys):
+    specs = [_ident("y", value="2026-04-01", item={"value": "0042AB"}),  # a spreadsheet turned the code into a date
+             _ident("y", value="42AB", item={"value": "0042ab"}),  # and dropped a leading zero
+             _fig(quantity_ok="y", unit_ok="y", counts_ok="y", quantity="1.74E+02", item={"quantity": 174.0})]
+    sheet = _labelled(tmp_path, specs)
+    frozen = tmp_path / "gold.jsonl"
+
+    gx.score(sheet, None, tmp_path / "key.json", frozen)
+
+    assert "identifier all  2 of 2 (2 items, 1 articles, 1 distinct values)" in capsys.readouterr().out
+    lines = [json.loads(x) for x in frozen.read_text().splitlines()]
+    assert [x.get("value") or x.get("quantity") for x in lines] == ["0042AB", "0042ab", 174.0]
+
+
+def test_a_key_without_the_items_fields_says_to_regenerate_the_sheet(tmp_path):
+    sheet = _labelled(tmp_path, [_ident("y")])
+    key = json.loads((tmp_path / "key.json").read_text())
+    del key["rows"]["1"]["item"]
+    (tmp_path / "key.json").write_text(json.dumps(key))
+
+    with pytest.raises(SystemExit, match="regenerate the sheet"):
+        gx.score(sheet, None, tmp_path / "key.json", None)
+
+
+def test_score_counts_the_sheets_rows_and_the_blank_ones_per_kind(tmp_path, capsys):
+    sheet = _labelled(tmp_path, [_ident("y"), _ident(""), _fig(), _fig(), _fig(quantity_ok="y")])
+
+    gx.score(sheet, None, tmp_path / "key.json", None)
+
+    out = capsys.readouterr().out
+    assert "5 sheet rows; blank rows (left out) by kind {'figure': 2, 'identifier': 1}" in out
+    assert "2 labelled rows" in out
+
+
+@pytest.mark.parametrize("field", ["article_id", "kind"])
+def test_an_audit_row_that_is_not_the_sheets_row_is_refused(tmp_path, field):
+    sheet = _labelled(tmp_path, [_ident("y"), _ident("y")])
+    row = {"n": 2, "article_id": "a0", "kind": "identifier", "is_identifier": "n", field: "zz"}
+    _write(tmp_path / "audit.csv", [row])
+
+    with pytest.raises(SystemExit, match="audit row n=2: its article_id and kind are not the sheet's row n=2"):
+        gx.score(sheet, tmp_path / "audit.csv", tmp_path / "key.json", None)
