@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ArchiveDay, SETTLED_DAY_REVALIDATE, YOUNG_DAY_REVALIDATE, archiveMonths, bySubject, dayRevalidate, dayStrip, istToday, longDay, monthGrid, parseDay } from "./archive";
+import { type DayReading, SETTLED_DAY_REVALIDATE, YOUNG_DAY_REVALIDATE, archiveMonths, bySubject, dayRevalidate, dayStrip, istToday, longDay, monthGrid, parseDay } from "./archive";
 
 describe("parseDay", () => {
   it("takes a strict yyyy-mm-dd that names a real day", () => {
@@ -52,7 +52,7 @@ describe("bySubject", () => {
   });
 });
 
-const day = (date: string, read: boolean): ArchiveDay => ({ date, read, multi_outlet: read ? 2 : null });
+const day = (date: string, read: boolean): DayReading => ({ date, read, multi_outlet: read ? 2 : null });
 
 // There was no way from Today to yesterday's record: /feed/<date> and /archive
 // existed, linked only from the desktop footer, which a phone never shows.

@@ -66,7 +66,7 @@ const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 const plusDays = (day: string, n: number) => new Date(utc(day).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** The fields of a day in the archive that the strip and the calendar read. */
-export type ArchiveDay = { date: string; read: boolean; multi_outlet: number | null };
+export type DayReading = { date: string; read: boolean; multi_outlet: number | null };
 
 export type StripDay = { date: string; label: string; href: string | null; read: boolean; count: number | null; current: boolean };
 
@@ -76,7 +76,7 @@ export type StripDay = { date: string; label: string; href: string | null; read:
  * yesterday's record was reachable only from the desktop footer (2026-11-02).
  * A day Prism was not reading is listed but not linked and has no count.
  */
-export function dayStrip(days: readonly ArchiveDay[], current: string | null, today: string, size = 7): StripDay[] {
+export function dayStrip(days: readonly DayReading[], current: string | null, today: string, size = 7): StripDay[] {
   const yesterday = plusDays(today, -1);
   const all: StripDay[] = [
     { date: today, label: "Today", href: "/feed", read: true, count: null, current: current === null },
@@ -100,14 +100,14 @@ export function archiveMonths(firstDay: string, today: string): string[] {
   return out;
 }
 
-export type CalendarDay<R extends ArchiveDay = ArchiveDay> = { date: string; day: number; kind: "today" | "read" | "unread" | "outside"; reading: R | null };
+export type CalendarDay<R extends DayReading = DayReading> = { date: string; day: number; kind: "today" | "read" | "unread" | "outside"; reading: R | null };
 
 /**
  * One month of the archive as weeks of seven, Monday first, a blank (null)
  * before the 1st and after the last. A day in the archive's range the API did
  * not list is "unread": never assumed read, never counted.
  */
-export function monthGrid<R extends ArchiveDay>(month: string, byDate: ReadonlyMap<string, R>, today: string, firstDay: string): (CalendarDay<R> | null)[][] {
+export function monthGrid<R extends DayReading>(month: string, byDate: ReadonlyMap<string, R>, today: string, firstDay: string): (CalendarDay<R> | null)[][] {
   const first = utc(`${month}-01`);
   const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   const cells: (CalendarDay<R> | null)[] = Array((first.getUTCDay() + 6) % 7).fill(null);
