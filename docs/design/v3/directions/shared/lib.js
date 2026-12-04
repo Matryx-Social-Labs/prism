@@ -87,6 +87,7 @@
     // A record
     summary: ['Summary', 'सारांश', 'ಸಾರಾಂಶ', 'خلاصہ'],
     summaryNote: ['Written by software from the {k} {k:report|reports} below', 'नीचे दी गई {k} {k:रिपोर्ट|रिपोर्टों} से सॉफ़्टवेयर ने लिखा', 'ಕೆಳಗಿನ {k} {k:ವರದಿಯಿಂದ|ವರದಿಗಳಿಂದ} ಸಾಫ್ಟ್‌ವೇರ್ ಬರೆದಿದೆ', 'نیچے دی گئی {k} {k:رپورٹ|رپورٹوں} سے سافٹ ویئر نے لکھا'],
+    readingNote: ['Written by software from the reports above', 'ऊपर दी गई रिपोर्टों से सॉफ़्टवेयर ने लिखा', 'ಮೇಲಿನ ವರದಿಗಳಿಂದ ಸಾಫ್ಟ್‌ವೇರ್ ಬರೆದಿದೆ', 'اوپر دی گئی رپورٹوں سے سافٹ ویئر نے لکھا'],  // not from a spec: a professional reading says who wrote it, as the summary does (phase 3 review)
     exactWords: ['Exact words', 'हूबहू शब्द', 'ಯಥಾವತ್ ಮಾತುಗಳು', 'بعینہٖ الفاظ'],
     exactRule: ['Only words found exactly in the article are shown.', 'सिर्फ़ वही शब्द दिखाए जाते हैं जो लेख में हूबहू मिले।', 'ಲೇಖನದಲ್ಲಿ ಯಥಾವತ್ತಾಗಿ ಸಿಕ್ಕ ಮಾತುಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.', 'صرف وہی الفاظ دکھائے جاتے ہیں جو مضمون میں بعینہٖ ملے۔'],
     reportedSpeech: ['Reported, not a direct quote', 'बताया गया, सीधा उद्धरण नहीं', 'ವರದಿಯಾದದ್ದು, ನೇರ ಉಲ್ಲೇಖವಲ್ಲ', 'بیان کیا گیا، براہِ راست اقتباس نہیں'],
@@ -119,6 +120,7 @@
     // Chips, the search field, the photograph, test content
     all: ['All', 'सभी', 'ಎಲ್ಲವೂ', 'سب'],  // not from a spec: README §4 (the chips)
     filter: ['Filter', 'छाँटें', 'ಸೋಸಿ', 'چھانٹیں'],  // not from a spec: the filter control's name
+    more: ['{n} more', '{n} और', 'ಇನ್ನೂ {n}', '{n} مزید'],  // not from a spec: the control that ends a chip row, with how many chips it holds (phase 3: `Filter` was understood by 1 reader of 12)
     clear: ['Clear', 'मिटाएँ', 'ಅಳಿಸಿ', 'صاف کریں'],  // not from a spec: README §4 (the field's clear control)
     photoCredit: ['Photograph: {outlet}', 'तस्वीर: {outlet}', 'ಛಾಯಾಚಿತ್ರ: {outlet}', 'تصویر: {outlet}'],  // not from a spec: README §4 (photo=1)
     testContent: ['Test content, not news', 'जाँच के लिए सामग्री, ख़बर नहीं', 'ಪರೀಕ್ಷೆಗಾಗಿ ವಿಷಯ, ಸುದ್ದಿಯಲ್ಲ', 'جانچ کا مواد، خبر نہیں'],  // not from a spec: README §4
@@ -364,7 +366,7 @@
     assert.throws(function () { t('developments', { d: 1.5 }, 'en'); }, /plural slot d/);
     assert.throws(function () { time(null, NOW, 'en'); }, /Not a date/);
     assert.throws(function () { time('yesterday', NOW, 'en'); }, /Not a date/);
-    ['all', 'filter', 'clear', 'photoCredit', 'testContent', 'followingState', 'followBusy', 'unfollowBusy', 'navStories', 'reports', 'peopleNamed', 'stateShown']
+    ['all', 'filter', 'clear', 'photoCredit', 'testContent', 'followingState', 'followBusy', 'unfollowBusy', 'navStories', 'reports', 'peopleNamed', 'stateShown', 'readingNote']
       .forEach(function (k) { UI_LANGS.forEach(function (l) { assert.ok(t(k, { outlet: 'X' }, l)); }); });
     assert.strictEqual(t('followBusy', {}, 'en'), 'Following…');
     assert.strictEqual(t('unfollowBusy', {}, 'en'), 'Unfollowing…');

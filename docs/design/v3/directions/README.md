@@ -38,10 +38,12 @@ Rules that came out of the advisor check of this table:
   14). C has no dashed line: its two kinds of line are the hairline and the heavy rule.
 - **Urdu is set in Noto Nastaliq Urdu in every direction**, loaded only where there is Urdu text. Readers of
   Urdu expect Nastaliq; that outranks a direction's rule about families.
-- **No direction rests on the product's name.** The name is being changed (founder, 2026-12-01; no name is
-  chosen and nothing is renamed yet). The pages print today's name and address, from one place
-  (`shared/lib.js`). No direction uses a spectrum, split light, a gradient band or a mark drawn from a prism.
-  The wordmark in every direction is the address, set in the direction's own type.
+- **No direction rests on the product's name.** When these were drawn a rename was being considered; it is
+  closed (D-25, 2026-12-04: the name stays Prism and the wordmark stays `readPrism.news`). The pages print
+  the name and address from one place (`shared/lib.js`). No direction uses a spectrum, split light, a
+  gradient band or a mark drawn from a prism, and the wordmark in every direction is the address, set in
+  the direction's own type: the three are compared without a mark. The mark's drawing is open (audit §8)
+  and is T-082's, for whichever direction is chosen.
 - **The focus ring is not counted as a kind of line** (limit 7): it is an outline that exists only on focus,
   and accessibility constraint 7 requires it.
 - **How audit §5.1 is read:** what survives is that the headline dominates and exactly one colour marks
@@ -291,6 +293,44 @@ reports found.
   linked to is not one of the four, the link goes nowhere (`#`).
 - **`state` is for Today and Search only.** A record and a story have no loading or error drawing here.
 
+### Fixed after the tests (phase 3), the same in all three
+
+The cold read, the worst cases and the three design reviews found these in every direction, or found the
+three doing different things where the contract was silent. Each is now part of the contract.
+
+- **Who wrote it comes before what it says.** `Written by software from the {k} reports below` stands
+  directly under the `Summary` label, before the text. A professional reading is, in order: its name, as a
+  section heading of the direction; `Written by software from the reports above` (`P.t('readingNote')`);
+  its text; its points, as a list. No reader of twelve could say who wrote the reading without it.
+- **A row is one block, and its lines share one edge**: the edge its headline or its quote starts at. An
+  Urdu headline on an English page starts at the right and its line of facts sits under it at the right;
+  an English quote on an Urdu page starts at the left and so does its line. Each string keeps its own
+  `dir` for the order of its words. An arrow that says "this opens" points the way the page reads.
+- **In a quote's line, the outlet and its time stay together**, with the language when there is one, as
+  the line's last part; the speaker and the role wrap above them.
+- **`Test content, not news` stands before the headline it labels.**
+- **A chip row never draws a cut chip.** It shows the whole chips that fit, then one control, set after
+  the last chip at the row's own gap, that says how many it holds: `{n} more` (`P.t('more')`). Activating it
+  opens the row to show every chip, wrapped. At 200% text and at 320 px the row wraps and has no control.
+- **In search, a moving story's time carries its word**: `Latest` (`P.t('latest')`) before the time.
+- **Focus is never under a pinned bar** (the page's scroll padding is the bar and the ring); a panel's
+  list can be scrolled from the keyboard; closing a panel returns focus to what opened it.
+- **A page loaded at 200% text loses nothing**: a bar grows or its names wrap, and nothing is cut at 1440.
+- **One `h1` a page, and no level skipped.** A target is 44 px in both directions, the search field and
+  its clear control included. Urdu is never under 16 px, a figure inside an Urdu line included, and a
+  figure does not touch the word after it.
+
+What the tests found that is the contract's or the words', and that no direction can cure — the board
+says each: `developments`, `Stories` against `Reports`, and `outlets Prism reads` were not understood (12,
+11 and 10 readers of 12; T-046 owns the words). No reader could say where a story's four figures lead, or
+what a report's `[n]` is for. Three developments stand above a story's first date, so one day reads as
+two (T-052). A professional reading's record draws 6 reports under a count of 19 (the data as fetched).
+Today does not say that a quote is exact; a record does. Names of outlets and people carry no `lang`
+(proper names are exempt under WCAG 3.1.2; a role in English on a Hindi page is not, and the data has no
+language for it). `Follow`, `Ask about this story`, `Try again` and `Older developments` do nothing here.
+In the data: one English quote is tagged Kannada, its article's language; one quote is filed under the
+wrong speaker; one speaker is spelt two ways.
+
 ### The component sheet — `components.html`
 
 One page, both themes by parameter, every item in Latin, Devanagari, Kannada and Urdu where it holds text:
@@ -317,10 +357,11 @@ Each component names the reference it learns from: `~/prism-program/design-refs/
 |---|---|---|
 | The fixed shots | Per direction: the four screens at 390×844 and 1440×900, light and dark · the component sheet at 1440, light and dark · Today with `photo=1` at 390 and 1440 · Today in Hindi, a record in Kannada, Today in Urdu, at 390 · the four screens with `stress=1` at 390 · the four at 360×640 · Today and a record at 768×1024. Named `<dir>-<screen>-<width>-<theme>[-<variant>].png` | 2, 3 |
 | Scores | `../audit-data/measure.js` and `a11y.js`, run on the rendered page after `data-ready`, labelled by the page **and its parameters** (the scripts report the path without them). Limits 6.1 and scores 6.2 as the audit marks them, *script* or *by eye* | 3 |
+| Pieces of text, twice | `textElements` counts every element that holds text, so a sentence set in parts (a heavier figure, an isolated name) is several. `textBlocks` counts each line or paragraph once. The board prints both; the audit's baseline has only the first | 3 |
 | One counting rule | The count sentence is one piece of text. Where a direction sets its figures in another weight or face, the script counts the pieces; the board prints the script's number and, beside it, how many of those are one sentence in parts | 3 |
 | Font cost | What a Hindi, a Kannada and an Urdu reader downloads, per direction, printed on the board | 3 |
 | Worst cases | `stress=1`; reduced motion; 200% text; 320 px wide | 3 |
-| The cold read | Four fresh reviewers a direction, given screenshots and nothing else, write what each device and word means. A device passes when three of the four are sure, and right | 3 |
+| The cold read | Four fresh reviewers a direction (two on each of two models, so one reader's habits are not the result), given screenshots of the four screens scrolled at 390 and nothing else, write what each device and word means. A device passes when three of the four are sure, and right. One grader marks all twelve against each direction's own page | 3 |
 | Design review | `plan-design-review` on the drawn screens of each direction; `ecc:a11y-architect` on the recommended one | 3, 4 |
 | The survivors | A checklist on the board: where each of audit §5's eleven lives in each direction | 4 |
 
