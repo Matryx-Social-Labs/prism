@@ -54,7 +54,9 @@ const two = (n: number) => String(n).padStart(2, "0");
  *  timeZone, so the same article was dated two ways depending on the reader's
  *  machine, and disagreed with the ledger rail a few pixels away. */
 export function shortDate(iso: string): string {
-  const { day, month } = ist(new Date(iso));
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return ""; // as relativeTime: a time that cannot be read prints nothing
+  const { day, month } = ist(at);
   return `${day} ${MONTHS[month]}`;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingDay, istDate, istStamp, istTag, istTime, newsTime, origins, shortDate } from "./dateline";
+import { billingDay, istDate, istStamp, istTag, istTime, newsTime, origins, relativeTime, shortDate } from "./dateline";
 
 describe("the ledger rail", () => {
   it("orders origins by volume and caps them, because the rail is 104px", () => {
@@ -53,6 +53,13 @@ describe("shortDate", () => {
     // depending on the reader's machine. A 23:30Z probe would NOT catch a
     // missing pin on a European dev box; this one does.
     expect(shortDate("2026-07-27T20:00:00Z")).toBe("28 Jul");
+  });
+
+  it("prints nothing for a time it cannot read, as relativeTime does", () => {
+    // It threw RangeError, which takes the whole page down with it.
+    expect(shortDate("")).toBe("");
+    expect(shortDate("not a time")).toBe("");
+    expect(relativeTime("")).toBe("");
   });
 });
 
