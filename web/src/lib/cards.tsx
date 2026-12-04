@@ -210,8 +210,13 @@ export function cardForPath(segments: string[], format: CardFormat): Promise<Bui
   return none;
 }
 
-/** next/og's default: a card is cached for a year (in dev, not at all), or every scraper hit renders it again. */
-const CARD_CACHE = process.env.NODE_ENV === "development" ? "no-cache, no-store" : "public, immutable, no-transform, max-age=31536000";
+/**
+ * The count and the story's name on a card move, so the CDN (s-maxage) and a
+ * browser keep it this many seconds (in dev, not at all); a production deploy
+ * empties the CDN's copies anyway.
+ */
+const CARD_MAX_AGE = 3600;
+const CARD_CACHE = process.env.NODE_ENV === "development" ? "no-cache, no-store" : `public, max-age=${CARD_MAX_AGE}, s-maxage=${CARD_MAX_AGE}`;
 
 /**
  * Renders with Takumi, which shapes Indic conjuncts and Nastaliq and sets Urdu
@@ -232,7 +237,7 @@ async function render(el: ReactElement, format: CardFormat, fonts: OgFont[], giv
   } catch (error) {
     console.error("share card: Takumi failed to render, serving it with next/og", error);
     const kept = fonts.filter((f) => !URDU_FAMILIES.includes(f.name));
-    // Never cached, whatever the caller asked: a CDN would keep the unshaped card for a year.
+    // Never cached, whatever the caller asked: a CDN would keep the unshaped card.
     return new SatoriResponse(el, { width, height, fonts: kept.length ? kept : undefined, headers: { ...headers, "cache-control": "no-store" } });
   }
 }
@@ -246,8 +251,12 @@ async function render(el: ReactElement, format: CardFormat, fonts: OgFont[], giv
 export async function cardImage(build: Promise<Built>, format: CardFormat, headers?: Record<string, string>): Promise<Response> {
   const card = await build.catch(() => null);
   if (!card) {
-    const fonts = await ogFonts(SITE_HEADLINE, SITE_LINE, CARD_TEXT);
+    const { fonts } = await ogFonts(SITE_HEADLINE, SITE_LINE, CARD_TEXT);
     return render(<SiteCard headline={SITE_HEADLINE} line={SITE_LINE} format={format} />, format, fonts, { "cache-control": "no-store" });
   }
-  return render(card.el, format, await ogFonts(...card.text, CARD_TEXT), headers);
+  const { fonts, complete } = await ogFonts(...card.text, CARD_TEXT);
+  if (complete) return render(card.el, format, fonts, headers);
+  // A face that failed to download draws the card in the wrong one: served, never cached.
+  console.error("share card: drawn without every face it asked for, not cached", card.text[0]);
+  return render(card.el, format, fonts, { ...headers, "cache-control": "no-store" });
 }

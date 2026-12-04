@@ -11,6 +11,6 @@ export const contentType = "image/png";
 export const alt = SITE_ALT;
 
 export default async function Image() {
-  const fonts = await ogFonts(SITE_HEADLINE, SITE_LINE, CARD_TEXT);
+  const { fonts } = await ogFonts(SITE_HEADLINE, SITE_LINE, CARD_TEXT);
   return new ImageResponse(<SiteCard headline={SITE_HEADLINE} line={SITE_LINE} />, { ...size, fonts: fonts.length ? fonts : undefined });
 }
