@@ -84,10 +84,14 @@ one of them; each page carries its own fixes.
     A "C without its rule, its serif and its blue" — most of all in Hindi, where both headlines are heavy
     Devanagari of one size. C is today's identity and does not move. A's separator is space, so A is drawn
     at a scale where space and size do the separating: an edition item's headline is 28 and the first
-    item's 34 at compact, one step up from expanded (34 and 44), with Indian scripts one step below Latin
-    at those roles; 64 between edition items at compact and 96 from medium, 96 between sections; an
-    item's position is a figure at its headline's size in weight 400, on a line of its own — the landmark
-    an item starts at, where C has a hairline. A's scale drops 20 and adds 44 and is still eight sizes.
+    item's 34 at compact, one step up from expanded (34 and 44); 64 between edition items at compact and
+    96 from medium, 96 between sections; an item's position is a figure at its headline's size in weight
+    400, on a line of its own — the landmark an item starts at, where C has a hairline. A's scale drops 20
+    and adds 44 and is still eight sizes. **Indian scripts keep the Latin sizes at these roles.** Four
+    further cold readers of the redrawn pages all found the three different in kind in English, and A and
+    C still cousins in Hindi: in Devanagari a sans and a serif of the same weight read alike, so size and
+    space are what is left to tell them apart, and A does not give them up in the scripts most readers
+    use.
 
 ## 2. What each direction's page contains
 

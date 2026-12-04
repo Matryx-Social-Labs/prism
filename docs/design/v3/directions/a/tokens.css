@@ -37,8 +37,8 @@
 }
 [lang|="hi"], [lang|="mr"], [lang|="kn"], [lang|="ta"], [lang|="te"], [lang|="ml"], [lang|="bn"], [lang|="as"],
 [lang|="gu"], [lang|="pa"], [lang|="or"] {
-  --fs-head: var(--text-6); --fs-head-x: var(--text-7); --fs-lead: var(--text-6); --fs-lead-x: var(--text-7);
-  --fs-item: var(--text-5); --fs-item-x: var(--text-6); --fs-page: var(--text-4); --fs-row: var(--text-3);
+  --fs-head: var(--text-7); --fs-head-x: var(--text-8); --fs-lead: var(--text-7); --fs-lead-x: var(--text-8);
+  --fs-item: var(--text-6); --fs-item-x: var(--text-7); --fs-page: var(--text-4); --fs-row: var(--text-3);
   --fs-body: var(--text-3); --fs-body-x: var(--text-4); --fs-facts: var(--text-2); --fs-nav: var(--text-2);
   --lh-head: var(--leading-indic-head); --lh-item: var(--leading-indic-head);
   --lh-row: var(--leading-indic); --lh-body: var(--leading-indic); --lh-facts: var(--leading-indic);
@@ -206,7 +206,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .field:focus-within, .field.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
 
 /* ---- Reading surfaces: space separates (§5) ---- */
-.edhead { display: grid; gap: var(--space-1); margin-block-end: var(--space-6); }
+.edhead { display: grid; gap: var(--space-1); margin-block-end: var(--space-5); } /* the head belongs to the list */
 .items, .loading { display: grid; gap: var(--space-6); }
 @container app (min-width: 600px) { .items, .loading { gap: var(--space-7); } }
 /* The position: a figure at its headline's size, 400, --ink-2, on a line of its own; Read follows it */
@@ -229,7 +229,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .quote { display: grid; gap: var(--space-1); padding-inline-start: var(--space-5); max-width: var(--column); }
 .quote blockquote, .quote .said { font-size: var(--fs-body); line-height: var(--lh-body); }
 .part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.part p { flex: 1 1 16em; }
+.part p { flex: 1 1 16em; text-wrap: balance; }
 .end { display: grid; gap: var(--space-2); justify-items: start; margin-block-start: var(--space-7); }
 .end .btn-row { margin-block-start: var(--space-3); }
 .sec { display: grid; gap: var(--space-4); margin-block-start: var(--space-7); }
