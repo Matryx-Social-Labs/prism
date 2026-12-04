@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.140.7] - 2026-12-04
+
+### Changed — six more rule modules move into `packages/core` (no reader-facing change)
+- **Moved from `web/src/lib/` to `packages/core/src/`, with the tests they had:** `chart`, `archive`, `today`,
+  `sources`, `quotes`, `entities` (`chart` and `sources` had none of their own). Every old path re-exports the core module, so no import changed and
+  nothing under `web/src` outside `lib/` was edited. Core now holds seventeen modules; `thumb`, `photos` and `feedWindow` stay in the web until the app needs them.
+- These six took the API's types (`FeedItem`, `ClaimOut`, `SpeakerClaims`, `EntityOut`, `ArchiveReading`, `MonitoredFeed`, `SourceRef`).
+  Core declares the fields each rule reads (`ChartEntry`, `SubjectRow`, `TodayRow`, `DayReading`, `QuoteClaim`,
+  `SpeakerGroup`) and a function that hands its input back is generic, so a caller keeps its own type:
+  `chartOrder`, `bySubject`, `todaySections`, `monthGrid`, `findQuote`, `showcaseQuote`, `orderForReader`,
+  `unitsForReader`, `markEntities`, `markBlocks`. Where a component imports a type that became generic, the
+  web's shim binds it to the API's type after the re-export (`CalendarDay`, `TodaySection`, `TodayLayout`,
+  `Segment`).
+- New tests: `sources.test.ts` (an outlet's fallback code, the `[n]` index, the languages not yet read — a
+  broken `fallbackCode` passed every test before), and one in `entities.test.ts` for the whole-word rule
+  ("Indiana and India" marks only the second).
+
+### Removed
+- `web/src/lib/ticket.ts` and its three tests: nothing has called `ticketFacts` since the ticket page went
+  (2026-09-18). `byLanguage` in `sources`: no caller and no test.
+
 ## [0.0.140.6] - 2026-12-04
 
 ### Fixed — the web can be deployed again: the middleware runs on the Node.js runtime (no reader-facing change)

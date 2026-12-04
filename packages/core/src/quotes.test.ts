@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ClaimOut, SpeakerClaims } from "@/lib/api";
-import { findQuote, orderForReader, quoteId, quoteOutlets, saidCount, saidWords, showcaseQuote, unitsForReader } from "@/lib/quotes";
+import { type QuoteClaim, type SpeakerGroup, findQuote, orderForReader, quoteId, quoteOutlets, saidCount, saidWords, showcaseQuote, unitsForReader } from "./quotes";
 
-const q = (quote_text: string, lang: string | null): ClaimOut => ({
+const q = (quote_text: string, lang: string | null): QuoteClaim => ({
   quote_text,
-  quote_start: null,
-  quote_end: null,
   article_id: quote_text,
   source_name: "Outlet",
-  url: null,
   published_at: null,
   lang,
 });
@@ -33,7 +29,7 @@ describe("orderForReader", () => {
     expect(first.claim.quote_text).toBe("kannada");
     expect(first.index).toBe(1);
     expect(quoteId(0, first.index)).toBe("0-1");
-    expect(findQuote([{ speaker: "X", claims, languages: ["en", "kn"] }], "0-1")?.claim.quote_text)
+    expect(findQuote([{ speaker: "X", claims }], "0-1")?.claim.quote_text)
       .toBe("kannada");
   });
 
@@ -79,13 +75,13 @@ describe("unitsForReader", () => {
 // A quote's address is its words (the API's `id`), so a newer report can no
 // longer renumber a link someone shared. Links shared before 27 Sep 2026 named
 // a position; the API maps each to the quote now holding its words.
-const said = (id: string, text: string, extra: Partial<ClaimOut> = {}): ClaimOut => ({ ...q(text, "en"), id, ...extra });
-const groups: SpeakerClaims[] = [
+const said = (id: string, text: string, extra: Partial<QuoteClaim> = {}): QuoteClaim => ({ ...q(text, "en"), id, ...extra });
+const groups: SpeakerGroup[] = [
   { speaker: "Bikram Singh Majithia", role: "Akali Dal leader", claims: [said("m1", "The accused should face the strictest punishment")] },
   {
     speaker: "Gaurav Toora",
     role: null,
-    claims: [said("t1", "When we reached here, we came to know", { also_in: [{ id: "t1b", article_id: "x", source_name: "The Hindu", url: null, published_at: null }] })],
+    claims: [said("t1", "When we reached here, we came to know", { also_in: [{ id: "t1b", article_id: "x", source_name: "The Hindu" }] })],
   },
 ];
 
@@ -150,7 +146,7 @@ describe("reported speech", () => {
   });
 
   it("is never the showcase: the landing shows a quote", () => {
-    const only = [{ speaker: "Sangappa", role: "Deputy commissioner", claims: [{ ...reported, also_in: [{ id: "x", article_id: "x", source_name: "Vijay Karnataka", url: null, published_at: null }] }] }];
+    const only = [{ speaker: "Sangappa", role: "Deputy commissioner", claims: [{ ...reported, also_in: [{ id: "x", article_id: "x", source_name: "Vijay Karnataka" }] }] }];
     expect(showcaseQuote(only)).toBeNull();
     expect(showcaseQuote([...only, ...groups])?.claims[0].id).toBe("t1");
   });
