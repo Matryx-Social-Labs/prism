@@ -16,6 +16,7 @@ from common.llm import REASONING_OFF, reasoning_payload
 from enrichment.facts import verify_facts
 from enrichment.schemas import FACT_FIELDS, SharedExtraction
 from tools import bench_extract_facts as bench
+from tools import bench_extract_facts_report as rep
 
 MODEL = "google/gemini-3.1-flash-lite"
 PIN = ["google-ai-studio/flex"]
@@ -396,17 +397,17 @@ def _call(article: str, arm: str, cost: float | None, *, cached: int = 0, model:
 
 def test_percentiles_are_nearest_rank():
     values = list(range(1, 101))
-    assert [bench.pctl(values, q) for q in (0.5, 0.95, 0.99)] == [50, 95, 99]
-    assert bench.pctl([7], 0.99) == 7 and bench.pctl([], 0.5) is None
+    assert [rep.pctl(values, q) for q in (0.5, 0.95, 0.99)] == [50, 95, 99]
+    assert rep.pctl([7], 0.99) == 7 and rep.pctl([], 0.5) is None
 
 
 def test_cache_counts_full_partial_zero_against_the_modal_hit():
     rows = [_call(f"a{i}", "on", 0.001, cached=c) for i, c in enumerate([0, 800, 800, 400, 800])]
 
-    modal = bench.modal_cached(rows)
+    modal = rep.modal_cached(rows)
 
     assert modal == 800
-    assert bench.cache_counts(rows, modal) == {"full": 3, "partial": 1, "zero": 1}
+    assert rep.cache_counts(rows, modal) == {"full": 3, "partial": 1, "zero": 1}
 
 
 def test_paired_ratio_leaves_out_articles_served_elsewhere():
@@ -420,7 +421,7 @@ def test_paired_ratio_leaves_out_articles_served_elsewhere():
         _call("g", "on", 0.001),  # base not run yet: neither left out nor failed
     ]
 
-    p = bench.paired(calls, "on")
+    p = rep.paired(calls, "on")
 
     assert (p["ratio"], p["n"], p["left_out"], p["failed_either"]) == (2.0, 2, 3, 1)
     assert p["lo"] < p["ratio"] < p["hi"]
@@ -435,7 +436,7 @@ def test_report_runs_on_a_hand_made_run_and_leaves_out_warm_ups(tmp_path, capsys
         _call("a1", "on", 0.002, cached=400), _call("a1", "base", 0.001),
     ])
 
-    assert bench.report(tmp_path) == 0
+    assert rep.report(tmp_path) == 0
 
     out = capsys.readouterr().out
     assert "4 calls (1 warm-up calls left out)" in out
@@ -451,7 +452,7 @@ def test_report_counts_unpriced_rows_and_calls_without_an_article(tmp_path, caps
         _call("a0", "on", 0.002), _call("a1", "on", None), _call("a9", "on", None),
     ])
 
-    bench.report(tmp_path)
+    rep.report(tmp_path)
 
     out = capsys.readouterr().out
     assert "all  on   mean 0.00200 (n=1)  unpriced left out: 2" in out
@@ -482,7 +483,7 @@ TEXT = ("Flight FZ1073 landed in Kochi, Ernakulam district, after 174 passengers
 def _items_and_verified(shared: dict) -> tuple[list[dict], SharedExtraction]:
     s = SharedExtraction.model_validate({"headline_summary": "x", **shared})
     verified, _ = verify_facts(s, TITLE, TEXT)
-    its = bench.items({"output": {"shared": s.model_dump(mode="json")}}, {"title": TITLE, "text": TEXT})
+    its = rep.items({"output": {"shared": s.model_dump(mode="json")}}, {"title": TITLE, "text": TEXT})
     return its, verified
 
 
