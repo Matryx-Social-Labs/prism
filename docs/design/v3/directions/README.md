@@ -281,6 +281,10 @@ reports found.
   left off (no data). `state=empty` is the field holding the query that found nothing and the one sentence:
   no chips, no groups. `state=loading` and `state=error` keep the field and draw the direction's own
   loading and error forms.
+- **Inside a row the order is the direction's.** The contract lists what a row holds; a direction may lead
+  with the headline or with the outlet, as it does on Today.
+- `Older developments` is drawn only when the story has more developments than the page shows. A group's
+  count in search is set apart from its heading, so the two are not read as one phrase.
 - **Ways back**: a record's is `Back to Today`, a story's `Back to Stories`. Where a page that would be
   linked to is not one of the four, the link goes nowhere (`#`).
 - **`state` is for Today and Search only.** A record and a story have no loading or error drawing here.
