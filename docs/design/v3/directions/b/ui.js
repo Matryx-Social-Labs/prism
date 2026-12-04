@@ -447,6 +447,11 @@
     var shown = [bottom, rail].filter(function (n) { return n && getComputedStyle(n).display !== 'none'; })[0];
     if (shown && isCut(shown)) { toList(bottom || rail, app.querySelector('.page > .mast')); document.documentElement.classList.add('nav-wrapped'); }
     app.querySelectorAll('.frame .nav-bottom, .frame .nav-rail').forEach(function (n) { var m = n.parentNode.querySelector('.mast'); if (m && isCut(n)) toList(n, m); });
+    // Filter reaches the chips past the row's end: where they all fit there is nothing to reach (the sheet keeps its specimen)
+    app.querySelectorAll('.chips').forEach(function (c) {
+      var l = c.firstElementChild;
+      if (!c.closest('.langs')) c.lastElementChild.hidden = l.scrollWidth <= l.clientWidth + 1;
+    });
     var w = document.getElementById('warn');
     if (missing.length && w) { w.textContent = UI.fontWarning(missing); w.hidden = false; }
   };

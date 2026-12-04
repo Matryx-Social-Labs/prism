@@ -155,6 +155,7 @@ a:active { color: var(--action-press); }
 .chips__set { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1); margin: calc(-1 * var(--space-1));
   font-size: var(--text-3); line-height: var(--lh-label); max-height: calc(max(var(--target), 1lh + 20px) + var(--space-2)); overflow: hidden; }
 .chips[data-open] .chips__set { max-height: none; }
+.chips > .btn[hidden] { display: none; }
 @media (max-width: 359px) { .chips__set { max-height: none; } }
 .chip { min-height: var(--target); padding: 10px var(--space-3); border: var(--hairline) solid var(--edge); border-radius: var(--radius-control);
   background: transparent; color: var(--ink); font-weight: var(--weight-medium); cursor: pointer; transition: transform var(--press) var(--press-ease); }

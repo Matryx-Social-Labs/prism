@@ -225,7 +225,7 @@
     el.innerHTML = shell({ kind: 'app', current: 'today', moved: D.followingMoved, main: stateBody(D, P.params.state) });
     el.addEventListener('click', onChip);
     fit(el);
-    root.addEventListener('resize', function () { fit(el); });
+    root.addEventListener('resize', function () { fit(el); fitChips(); });
   }
 
   // ---- The three pages of phase 2b: one frame, the same listeners as Today, and Menu that opens ----
@@ -236,7 +236,7 @@
     el.addEventListener('click', onPanel);
     el.addEventListener('click', onClear);
     fit(el);
-    root.addEventListener('resize', function () { fit(el); });
+    root.addEventListener('resize', function () { fit(el); fitChips(); });
   }
   // Menu (a record page at compact) opens the panel with the wordmark and the five; a story's outlets and languages
   // figures open Who reported it, languages at its first language group.
@@ -382,8 +382,16 @@
     Object.keys(uiLangs).forEach(function (l) { var s = SCRIPT[l]; add(SERIF[s], headWeight(s), sample(s, l)); add(TEXT[s], 400, sample(s, l)); });
     return out;
   }
+  // Filter opens the chips past the first line: where they all fit there is nothing to open (the sheet keeps its specimen)
+  function fitChips() {
+    document.querySelectorAll('.shell .chips').forEach(function (c) {
+      var set = c.firstElementChild;
+      c.lastElementChild.hidden = !c.hasAttribute('data-open') && set.scrollHeight <= set.clientHeight + 1;
+    });
+  }
   function after(missing) {
     fit(document);
+    fitChips();
     if (!missing.length) return;
     var fams = missing.map(function (f) { return f.family; }).filter(function (f, i, a) { return a.indexOf(f) === i; }).join(', ');
     document.querySelectorAll('.warn').forEach(function (w) { w.textContent = T('fontWarning', { families: fams }); w.hidden = false; });

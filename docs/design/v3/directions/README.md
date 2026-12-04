@@ -174,7 +174,9 @@ as such wherever it appears.
   outlets, 70 days), the largest story (5,958 developments), one search (`Amarinder`) and one that found
   nothing.
 - `DATA.recordReading` is a real record with a real professional reading (Markets), read as an anonymous
-  reader's one free reading. The record page draws the reading from it.
+  reader's one free reading. The record page draws the reading from it. It is the record `DATA.recordKn`
+  holds in full (19 outlets, 32 reports, 18 quotes), as the reading's own address returned it: 6 of its
+  reports and 2 of its quotes. With `reading=1` the page draws those, under the count of 19.
 - **No story was provisional that day, and no quote was a translation.** Those two states appear on the
   component sheet only, on real items, labelled as README says above. **None of the ten running stories
   was quiet; one story the search found was** — its latest development was 68 days before the pull, and
