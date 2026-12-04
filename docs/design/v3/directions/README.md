@@ -31,8 +31,9 @@ Rules that came out of the advisor check of this table:
 
 - **B: a sheet means "you can open this", and nothing else.** An edition item, a story row, a search result.
   The page a reader lands on is the sheet, opened: it fills the width at compact and is a centred column on
-  the ground from medium up. Sections inside it are separated by space and a heading, never by more sheets
-  (audit limit 8: one shape, one meaning).
+  the ground from medium up. Sections inside it are separated by space and a heading, never by sheets
+  inside the sheet (audit limit 8: one shape, one meaning). What can be opened from that page — a story's
+  developments, the story a record belongs to — lies below it as sheets of its own on the ground.
 - **C: a reading's hue and shape are a category's colour, shown only beside the reading's name** (audit limit
   14). C has no dashed line: its two kinds of line are the hairline and the heavy rule.
 - **Urdu is set in Noto Nastaliq Urdu in every direction**, loaded only where there is Urdu text. Readers of
@@ -46,6 +47,35 @@ Rules that came out of the advisor check of this table:
 - **How audit §5.1 is read:** what survives is that the headline dominates and exactly one colour marks
   actions. The typefaces and the hue are open (audit §8, "Open"). That is why A may be all sans and may
   use ink as its action colour. The cold read tests whether A's headline still wins.
+
+### Rulings for all three, from the review of the pages
+
+A fresh critic read the three pages cold before anything was drawn. These settle what it found in more than
+one of them; each page carries its own fixes.
+
+1. **B and C must not be cousins.** B's headline is its serif at weight 400, one step larger than C's; C's
+   stays at 600. That difference survives in Hindi and Kannada, where the two share a headline face. B's
+   ground is a field a reader can see between and beside the sheets, not a hairline's worth of gap. C keeps
+   Anek for text and monospace for figures; its trimmed font set is a fallback, not what is drawn.
+2. **What counts as a line** (limits 7 and 8). Counted: a rule or a border that divides or marks. Not
+   counted: a link's underline, which is text decoration; a control's own closed outline, which is its
+   shape; the focus ring. Each page still says what each of those means, and none of them means two things.
+   A motion draws no line of a third width.
+3. **A shape or fill that marks a control marks nothing else.** A count on `Following`, a toast, a
+   photograph and a state do not borrow a button's fill, corners or capsule.
+4. **The wordmark is on every page** (spec 05), a compact `record` page included. Where is the direction's.
+5. **At 320 px wide and at 200% text** nothing scrolls sideways and nothing is cut: the five destinations
+   still fit (a target may narrow to 44 px), a bar grows for a name on two lines, and a chip row wraps.
+   Above that a chip row stays on one line; if it continues sideways, a control of 44 px reaches the rest.
+6. **An item's position is always shown** (spec 01). Read is said by a mark and the word `Read`, beside the
+   position, not in its place — and not by the same means that says "this can be tapped".
+7. **No direction adds content.** A page may say what it would do with something outside the four screens;
+   it marks it "not on these screens", and nothing beyond README §4 is drawn.
+8. **Icons come from one file**, `shared/icons.js`: the same drawings in every direction, so the icons are
+   not a variable. A direction chooses their size, their weight and whether the current one is filled.
+9. **Downloads are stated the same way:** what the font host serves, for a Hindi, a Kannada and an Urdu
+   reader. What a phone's own faces might save is unmeasured and is said once, under risks.
+10. **A page describes; it does not argue.** No comparison with the other two, no "passes on paper".
 
 ## 2. What each direction's page contains
 
@@ -67,6 +97,7 @@ directions/
   index.html                the comparison board (phase 4)
   shared/data.js            real records, pulled once, dated         window.DATA
   shared/lib.js             strings, counts, times, headline states   window.P    (no markup, no styles)
+  shared/icons.js           the one set of icon drawings              window.ICONS
   a/ b/ c/
     system.md               the direction on one page
     tokens.css              its custom properties, light and dark

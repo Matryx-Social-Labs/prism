@@ -1,48 +1,44 @@
 # Direction B · Surface — the system on one page
 
-Task T-081 · direction B of three ([`../README.md`](../README.md) §1) · 2026-12-04. Contrast figures were computed with a WCAG
-relative-luminance script (checked: `#767676` on white = 4.54), printed `light · dark`. Positions in px are arithmetic, not measured.
+Task T-081 · direction B of three ([`../README.md`](../README.md) §1 and its ten rulings) · 2026-12-04. Contrast figures were computed
+with a WCAG relative-luminance script (checked: `#767676` on white = 4.54), printed `light · dark`. Positions in px are arithmetic.
 
 ## 1. In five lines
 
-1. **Surface separates.** On a cool, tinted ground, each thing a reader can open is a lighter sheet. A sheet means only that.
-2. **The page is the sheet, opened:** full width at compact, a centred column from medium up. Inside: space, a heading, no rules.
-3. **Two voices.** A serif for the news's own words (headline, story name, quote); Noto Sans for the product's. No monospace.
-4. **One hue, plum, for actions only.** Every state is a word. There is no red, green or amber.
-5. **Three signs for a tap:** a sheet opens a page · an underline is a link inside a sheet · a capsule acts in place.
+1. **Surface separates.** The ground is a cool field a reader sees beside and between sheets; each thing that opens is a sheet.
+2. **A sheet means "this opens", only.** Its page is that sheet, opened; what opens from there lies on the ground beneath it.
+3. **Two voices.** A serif at weight 400, set large, for the news's own words; Noto Sans for the product's. No monospace.
+4. **One hue, plum, on actions only.** No fill is tinted with it. Every state is a word. No red, green or amber.
+5. **Three signs for a tap:** a sheet opens a page · an underline is a link · a capsule acts in place.
 
 ## 2. Palette, light and dark, with computed contrast
 
-Eleven colour tokens a theme, one job each, and one shadow. The neutrals share one hue (210–214°); the accent is hue 320°.
+Eleven colour tokens a theme, one job each, and one shadow. Neutrals: hue 210–214°. Plum, 320°: no party's colour in Indian news.
 
 | Token | Light | Dark | Its one job | Computed contrast, `light · dark` |
 |---|---|---|---|---|
-| `--ground` | `#D5DDE5` | `#1A212A` | The page behind everything; the fill of bars and the rail | — |
-| `--sheet` | `#FFFFFF` | `#323E4C` | A thing you can open, and that thing once open (a page, a panel) | against ground 1.37 · 1.49 (see below) |
-| `--ink` | `#15202B` | `#E8EDF2` | Text to read (inverted, it is the toast) | on ground 12.02 · 13.77 · on sheet 16.49 · 9.24 · on tint 13.38 · 7.45 · toast text 12.02 · 13.77 |
-| `--ink-soft` | `#4A5663` | `#BCC5CF` | The facts line, labels, credits, icons | on ground 5.46 · 9.29 · on sheet 7.49 · 6.23 · on tint 6.08 · 5.02 |
-| `--accent` | `#93206C` | `#EBB4DC` | Actions: a link, the primary fill, selected, current | as text, and as a fill against its surface: ground 5.74 · 9.34 · sheet 7.88 · 6.27 · tint 6.39 · 5.05 |
-| `--on-accent` | `#FFFFFF` | `#2B0F24` | The label on an accent fill | 7.88 · 10.11 |
-| `--tint` | `#F3E3EE` | `#5A4263` | The block of a professional reading | against sheet 1.23 · 1.24 (never the only sign: §9) |
-| `--edge` | `#667280` | `#9DA9B6` | The 1 px boundary of an outlined control | on ground 3.57 · 6.78 · on sheet 4.90 · 4.55 · on tint 3.98 · 3.67 |
-| `--focus` | `#15202B` | `#E8EDF2` | The focus ring | on ground 12.02 · 13.77 · on sheet 16.49 · 9.24 · on tint 13.38 · 7.45 |
-| `--press` | ink at 6% | ink at 6% | Laid over a surface while it is pressed or hovered | pressed sheet: soft 6.68 · 5.32, accent 7.03 · 5.35 · pressed ground: soft 4.89 · 7.96, accent 5.15 · 8.00 · pressed tint (ink labels only): 11.92 · 6.41, edge 3.54 · 3.16 |
+| `--ground` | `#CBD5DF` | `#1A212A` | The field: the page behind everything, bars and the rail | — |
+| `--sheet` | `#FFFFFF` | `#323E4C` | A thing you can open, and that thing once open (a page, a panel) | against ground 1.49 · 1.49 |
+| `--ink` | `#15202B` | `#E8EDF2` | Text to read; inverted, the toast | on ground 11.09 · 13.77 · on sheet 16.49 · 9.24 · on tint 13.85 · 11.03 · toast text 11.09 · 13.77 |
+| `--ink-soft` | `#44505D` | `#BCC5CF` | The facts line, labels, credits, icons | on ground 5.54 · 9.29 · on sheet 8.23 · 6.23 · on tint 6.91 · 7.44 |
+| `--accent` | `#93206C` | `#EBB4DC` | Actions: a link, the main action's fill, selected, current | as text, and as a fill against its surface: ground 5.30 · 9.34 · sheet 7.88 · 6.27 · tint 6.62 · 7.48 |
+| `--on-accent` | `#FFFFFF` | `#2B0F24` | The label on an accent fill | 7.88 · 10.11 · on the pressed fill 8.39 · 10.32 |
+| `--tint` | `#E6ECF1` | `#273240` | The block of a professional reading: a cool tone between page and ground | against sheet 1.19 · 1.19 · against ground 1.25 · 1.25 |
+| `--edge` | `#5F6B79` | `#9DA9B6` | The 1 px outline of a control that is not filled | on ground 3.65 · 6.78 · on sheet 5.43 · 4.55 · on tint 4.56 · 5.43 |
+| `--focus` | `#15202B` | `#E8EDF2` | The focus ring | on ground 11.09 · 13.77 · on sheet 16.49 · 9.24 · on tint 13.85 · 11.03 |
+| `--press` | ink at 6% | ink at 6% | Laid over a surface while it is pressed, hovered or busy | pressed sheet: soft 7.34 · 5.32, accent 7.03 · 5.35, edge 4.84 · 3.89 · pressed ground: soft 4.95 · 7.96, accent 4.75 · 8.00, edge 3.27 · 5.81 · pressed tint: soft 6.17 · 6.30, edge 4.07 · 4.60 |
 | `--scrim` | ink at 50% | black at 60% | Behind a panel that blocks the page | no text sits on it |
 
-**How a sheet is told from its ground.** By tone, 1.37:1 in light and 1.49:1 in dark, and in light by one small shadow
-(`0 1px 2px`, ink at 16%; its darkest possible pixel is 1.86:1 against the sheet). No border. Both steps are under 3:1, so the
-edge is never the only sign: every sheet begins with its headline, which is the link (16.49 · 9.24), takes `--press` while
-pressed, and shows the focus ring round its whole shape. A control whose boundary is its only sign (an input, an outlined
-button, an unselected chip) carries `--edge`, 3.57:1 or better. The ring sits 2 px outside, so it only touches a surface colour.
-
-**Why plum.** Cobalt is today's and direction C's. In Indian news saffron and green read as parties' colours; red is the left's
-and the usual error colour; a blue would sit too near the ground's hue. Plum is 110° from the ground, warm enough to advance,
-dark enough for a white label, and no national party's colour. Accent and ink are only 2.09 · 1.47 apart in lightness, so a
-link also has its underline, current a filled icon, a selected chip a tick. **The split by kind of outlet has no fills** (§6).
+**The sheet's edge.** Tone: 1.49:1 in both themes, and in light one small shadow (`0 1px 2px`, ink at 16%; its darkest possible
+pixel is 2.01:1 against the sheet). No border. The step is under 3:1, so the edge is never a sheet's only sign: each sheet begins
+with its headline, which is its link (16.49 · 9.24: at weight 400 it passes as normal text, not only as large), takes `--press`
+while pressed and the focus ring round its whole shape. A control whose outline is its only sign carries `--edge`, 3.27:1 at the
+least. The ring sits 2 px outside, on a surface colour. Accent and ink are 2.09 · 1.47 apart in lightness, so a link also has
+its underline, the current destination a filled icon, a selected chip a tick. The split by kind of outlet has no fills (§6).
 
 ## 3. Typefaces per script
 
-| Face | Used for | Licence · maker | woff2, one variable file, `wght` 400–700 |
+| Face | Used for | Licence · maker | woff2 the font host serves, one variable file, `wght` 400–700 |
 |---|---|---|---|
 | Literata | Latin headlines, quotes, the wordmark | SIL OFL 1.1 · TypeTogether | Latin 39.3 KB |
 | Noto Serif siblings | Headlines and quotes in the Indian scripts | SIL OFL 1.1 · Google | Devanagari 127.3 · Kannada 121.8 · Bengali 191.6 · Gujarati 117.9 · Gurmukhi 28.3 · Malayalam 57.6 · Odia 66.6 · Tamil 52.8 · Telugu 99.3 KB |
@@ -50,83 +46,88 @@ link also has its underline, current a filled icon, a selected chip a tick. **Th
 | Noto Nastaliq Urdu | All Urdu, both voices | SIL OFL 1.1 · Google | Arabic 239.2 KB |
 
 **What a reader downloads** (the wordmark is Latin, so everyone fetches Literata; a face loads only when a glyph needs it):
-English **75.2 KB** (39.3 + 35.9) · Hindi **301.8 KB** (39.3 + 127.3 + 35.9 + 99.3) · Kannada **287.6 KB** (39.3 + 121.8 + 35.9
-+ 90.6) · Urdu **314.4 KB** (39.3 + 35.9 + 239.2). From `.context/t081/font-facts.md` (2026-11-25), `wght` only: no optical-size
-axis, no italic file. AOSP lists these Noto faces as system fonts; the figures assume a phone lacks them (T-059 measures).
+Hindi **301.8 KB** (39.3 + 127.3 + 35.9 + 99.3) · Kannada **287.6 KB** (39.3 + 121.8 + 35.9 + 90.6) · Urdu **314.4 KB** (39.3 +
+35.9 + 239.2) · English 75.2 KB. From `.context/t081/font-facts.md` (2026-11-25), `wght` only: no other axis, no italic file.
 
 ## 4. The type scale and its per-script adjustments
 
-Seven sizes, whole px: **12 · 14 · 16 · 18 · 22 · 28 · 36**. Weights 400 and 600. Line height is a starting value, to confirm.
+Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is always 400, in every script; Noto Sans is 400 or 600.
 
 | Role | Latin | Indian scripts | Urdu |
 |---|---|---|---|
-| Headline (a record's headline, a story's name) | Literata 600 · 28/1.25 (36 from expanded up) | Noto Serif sibling 600 · 28/1.6 (36) | Noto Nastaliq Urdu 600 · 28/1.8 (36) |
-| Item headline (an edition item 22; a row, a timeline entry, `Latest`, `Began` 18) | Literata 600 · 22 or 18/1.25 | Noto Serif sibling 600 · 22 or 18/1.6 | Nastaliq 600 · 22 or 18/1.8 |
-| Quote | Literata 400 · 18/1.5 | Noto Serif sibling 400 · 18/1.6 | Nastaliq 400 · 18/1.8 |
-| Body (a summary, a sentence) | Noto Sans 400 · 16/1.5 | Noto Sans sibling 400 · 16/1.6 | Nastaliq 400 · 18/1.8 |
+| Headline (a record's, a story's name) | Literata 400 · 30/1.25 (38 from expanded up) | Noto Serif sibling 400 · 30/1.6 (38) | Noto Nastaliq Urdu 400 · 30/1.8 (38) |
+| Item headline: the edition's first item 30 · every other edition item 24 · a row, a development, `Latest`, `Began` 20 | Literata 400 · 30, 24 or 20/1.25 | Noto Serif sibling 400 · 30, 24 or 20/1.6 | Nastaliq 400 · 30, 24 or 20/1.8 |
+| Quote; a report's headline as printed | Literata 400 · 16/1.5 | Noto Serif sibling 400 · 16/1.6 | Nastaliq 400 · 20/1.8 |
+| Body (a summary, a sentence) | Noto Sans 400 · 16/1.5 | Noto Sans sibling 400 · 16/1.6 | Nastaliq 400 · 20/1.8 |
 | The facts line (whose headline, the count sentence, a quote's line) | Noto Sans 400 · 14/1.5 | Noto Sans sibling 400 · 14/1.6 | Nastaliq 400 · 16/1.8 |
-| Label (a button, a chip, `Latest`, a state in words 14; a navigation name and a photo credit 12) | Noto Sans 600 · 14 or 12/1.5 | Noto Sans sibling 600 · 14/1.6, never 12 | Nastaliq 600 · 16/1.8 |
-| Heading the product writes (`Today · {date}` 28; a section 18) | Noto Sans 600 · 28/1.25 or 18/1.5 | Noto Sans sibling 600 · 28 or 18/1.6 | Nastaliq 600 · 28 or 18/1.8 |
-| Figure (the story header's four) | Noto Sans 600 · 28/1.25, tabular figures | the same: digits stay Latin (D-01) | the same, isolated with `<bdi>` |
+| Label (a button, a chip, a state in words, a position, `Latest` 14; a navigation name and a photo credit 12) | Noto Sans 600 · 14 or 12/1.5 | Noto Sans sibling 600 · 14/1.6, never 12 | Nastaliq 600 · 16/1.8 |
+| Heading the product writes (`Today · {date}`, a section, a group of results) | Noto Sans 600 · 16/1.5 | Noto Sans sibling 600 · 16/1.6 | Nastaliq 600 · 20/1.8 |
+| Figure (the story header's four) | Noto Sans 600 · 30/1.25, tabular figures | the same: digits stay Latin (D-01) | the same, isolated with `<bdi>` |
 
-- Nothing is under 12 px; an Indian script never under 14 and Urdu never under 16, so 12 px is Latin only. No
-  letter-spacing, capitals or italics on any script, Latin included. Today's first screen in Latin: 5 sizes, 7 type styles.
-- A link's underline sits lower where marks hang below the base: 3 px in Latin, 0.3 em in an Indian script, 0.5 em in Urdu.
-- The wordmark is the address from `shared/lib.js`, in Literata at 18 px, ink, the name part 600 and the rest 400. No mark.
+- The page's own heading is 16 px, under a first headline of 30. Today's first screen in Latin: 5 sizes (12, 14, 16, 24, 30),
+  8 type styles. Nothing is under 12 px; an Indian script never under 14, Urdu never under 16. No letter-spacing, capitals or
+  italics on any script. Line heights and underline offsets (3 px Latin, 0.3 em Indian scripts, 0.5 em Urdu) are starting values.
+- The wordmark is the address from `shared/lib.js` in Literata 400 at 20 px, ink. No mark.
 
 ## 5. Space and shape, and the kinds of line
 
 - **Space:** seven steps, 4 · 8 · 12 · 16 · 24 · 32 · 48. Inside a page a section has 32 above its heading and 12 below.
-- **Three shapes, one meaning each:** the sheet, 12 px corners (opens a page) · the capsule (acts in place: button, chip,
-  input) · the inset, 8 px corners (a photograph, a professional reading: not a target).
-- **Why seven sheets at 390 are not cards on grey.** A sheet is 8 px from the screen edge and from the next sheet, so the
-  ground is a joint (16 of 390 px, 4.1% of the width), not a field. One sheet an item, 16 px inside, its position number in a
-  28 px gutter; never a sheet, fill, badge or boxed picture inside one; one radius, one shadow, one fill. What cannot be
-  opened is never a sheet: the edition head, the end block and every heading are text on the ground.
-- **From medium up:** one column, 720 px at most, centred; two sheets never sit side by side, so 1440 has no grid of tiles
-  and the extra width is ground. A page's padding is 16 at compact, 24 at medium, 48 from expanded up.
-- **One kind of line: solid, 1 px, meaning "this responds to you",** in two places: the boundary of an outlined control
-  (`--edge`) and the underline of a link (`--accent`). No rule, hairline, divider or timeline rail is on a reading surface;
-  the timeline is a time gutter and a headline. The focus ring is separate: 2 px solid `--focus`, 2 px out.
-- **Targets:** 44 × 44 px or more, 8 px apart at 360 × 640. The bottom bar is five cells of 64 × 56 with 8 between (352 px).
-  A sheet's last row holds the story link and `Follow`, each 44 high, 8 apart, 12 below the text above.
+- **The field at 390:** 16 px of ground on each side of a sheet and 16 px between sheets: 32 of 390 px across (8.2%), a sheet
+  358 wide, its text 326. Today at 390 × 844: wordmark row 48 · heading and facts line 57 · ground 16 · sheet padding 16 ·
+  position line 25, so the first headline starts at 162 px (19% of 844; 25% of 640). With a first headline of four lines and
+  a quote of three, sheet one ends at 543, sheet two starts at 559, and 229 px of it show above the bottom bar.
+- **A sheet:** 12 px corners, 16 px inside, one shadow in light. Its first line is a label: the position on an edition item,
+  with a tick and `Read` beside it once read; the time on a development. Nothing inside a sheet is a sheet, a fill, a badge or a
+  boxed picture. What cannot be opened is never a sheet: the edition head, the end block and headings are text on the ground.
+- **An opened page.** The sheet holds what is read. At compact it fills the width and ends in 12 px lower corners, where the
+  field returns. From medium up it is one sheet, 720 px at most, centred on the field: at 1440, 360 px of ground each side,
+  48 px inside, a measure of 624. Whatever opens another page from it lies on the field beneath, as sheets: on a story, every
+  development under `How it unfolded`; on a record, the story it belongs to. Actions and footer follow, on the ground.
+- **Three shapes, one meaning each:** the sheet, 12 px corners (opens a page; two never sit side by side) · the capsule (a
+  control that acts in place) · the inset, 8 px corners (a photograph, a reading's block, the toast: never a target).
+- **Lines (ruling 2).** Counted kinds, a rule or border that divides or marks: none. Not counted, one meaning each: the 1 px
+  underline in `--accent` is a link · the 1 px closed outline in `--edge` is a control that acts in place · the 2 px ring in
+  `--focus`, 2 px out, is keyboard focus. Neither motion draws a line.
+- **Targets and icons:** 44 × 44 px or more, 8 px apart at 360 × 640. Icons are `shared/icons.js`: 24 px in a bar or rail,
+  20 px beside text, 1.5 px stroke, `--ink-soft`; only the current destination's is filled.
 
 ## 6. A count, how widely reported, one source or many, moving or gone quiet
 
 | Thing | How B shows it |
 |---|---|
-| The count | The sentence `Reported by {k} outlets in {l} languages · {time}`, once an item, plain: facts-line type, one weight, in ink |
-| How widely, on a row | That sentence and nothing else: no bar, no logos, no language codes, no tiles |
-| How widely, inside a record | `Who reported it`: `{k} of the {N} outlets Prism reads`, then the split as labelled counts in words, one kind a line (a kind with no outlets is not printed), then one row a report (outlet · time, the headline as printed with its `lang`, `[n]`). No bar is drawn at any count |
+| The count; how widely, on a row | The sentence `Reported by {k} outlets in {l} languages · {time}`, once an item, plain: facts-line type, one weight, in ink. Nothing else says it: no bar, no logos, no language codes, no tiles |
+| How widely, inside a record | `Who reported it`: `{k} of the {N} outlets Prism reads`, then the split as labelled counts in words, one kind a line (a kind with no outlets is not printed), then one row a report: the outlet's name, underlined, and its time; the headline as printed, with its `lang`; `[n]`. No bar is drawn at any count |
 | One source or many | `One source so far`, a label in ink on its own line under the count. Many sources is the ordinary state and says nothing |
 | Moving or gone quiet | Every story row says which, in words: `Latest` and its time, or `Nothing new in {d} days.` as a label in ink. On the story: `Last development`. Nothing is faded |
-| Other states | `Provisional grouping` with its sentence · `Read` with a tick · `—` with `Not counted yet` · reported speech in Noto Sans, upright, labelled, never in the quote's serif |
-
-Survivors off these screens keep a place: onboarding is one question on one opened sheet; the ending is text on the ground.
+| Other states | `Provisional grouping` with its sentence · `—` with `Not counted yet` · reported speech in Noto Sans, labelled, never in the quote's serif |
+| Not on these screens | Onboarding would be one question on one opened sheet. Nothing of it is drawn |
 
 ## 7. What says "this can be tapped"
 
-| Sign | Means | Where |
+| Sign or state | Means | Where and how |
 |---|---|---|
-| A sheet | Opens a page. The whole sheet is its headline's target | On the ground only: an edition item, a row, a search result |
-| An underline (1 px, `--accent`) | A link | Inside a sheet or a page: the story link in an item, a name in a summary, a timeline entry's headline, a report's headline, each of the four figures |
-| A capsule | Acts in place and opens no page | `Follow`, `Share`, a chip, the filter control, the search field. Filled with `--accent`: the one main action of a page. Outlined, label in ink: every other |
-
-Inside an item only the underlined story link and the `Follow` capsule are their own targets; all else opens the item.
+| A sheet | Opens a page. The whole sheet is its headline's target | On the ground only: an edition item, a row, a search result, a development, the story a record belongs to |
+| An underline | A link | Inside a sheet: the story link in an item, a name in a summary, an outlet's name on a report, each of the four figures, `Latest` and `Began` |
+| A capsule | Acts in place. Filled `--accent`: the one main action of a page | Outlined, label in ink 600: `Follow` on an item, `Share`, a chip, the filter control, the search field. Filled: Today `Tell me when tomorrow's edition is ready` · a record `Ask about this story` · a story `Follow` · an error `Try again` |
+| `Follow` and `Share` | — | On an item: the sheet's last row, the story link at its start and `Follow` at its end, outlined, each 44 high. In the story header: `Follow` filled, then `Share` outlined, one row closing the header. Once followed it reads `Following` with a tick and is outlined |
+| Selected chip | One of a row is chosen | Filled `--accent`, a tick before its label. Unselected: outlined, label in ink 400 |
+| Busy · unavailable | The control is working · it cannot be used now | Busy: same size, same label, `--press` held on it until the answer; `aria-busy`; nothing spins. Unavailable: outlined, label 400 in `--ink-soft`, the reason as a facts line beside it; never filled, never faded |
+| Toast | A brief confirmation, not a control | An inset: 8 px corners, `--ink` fill, label in `--ground`, 16 px above the bottom bar; it leaves on a tap or after 4 s |
 
 ## 8. Navigation at each width, for both kinds of page
 
 | Width · page | Form | Pinned |
 |---|---|---|
-| Compact · `app` | Bottom bar: the five, an icon over its name. The wordmark is a 48 px row at the top that scrolls away | 56 px (8.8% of 640) |
-| Compact · `record` | Top bar: a back arrow with the named way back (`Back to Today`) at the start, `Menu` at the end. `Menu` opens a panel: the wordmark, then the five in order with their names | 48 px (7.5% of 640) |
-| Medium | A rail on the starting side, 88 px wide: the five, an icon over its name, in cells 64 high. The wordmark heads the column | the rail; no bar across |
-| Expanded and up | Top bar: the wordmark · `Today` · `Stories` · the search field · `Following` · `You`, each an icon beside its name | 64 px (7.1% of 900) |
+| Compact · `app` | The wordmark heads the page in a 48 px row that scrolls away. Bottom bar: the five, an icon over its name, in five equal cells with 8 px between (64 wide at 360, 56 at 320) | 56 px (8.8% of 640); one line taller when a name takes two |
+| Compact · `record` | The same wordmark row, then a top bar that stays: the back arrow and the named way back (`Back to Today`) at its start, `Menu` at its end. `Menu` opens a panel: the five in order, with their names and the count | 48 px (7.5% of 640), growing the same way |
+| Medium · both | A rail on the starting side, 88 px wide: the five, an icon over its name, cells 64 high or more. The wordmark heads the column. On a `record` page the named way back is an underlined link with the back arrow, on the ground above the page | the rail; no bar across |
+| Expanded and up · both | Top bar: the wordmark · `Today` · `Stories` · the search field · `Following` · `You`, each an icon beside its name. A `record` page adds the same way back above the page, and the destination the reader came through stays marked | 64 px (7.1% of 900) |
 
-- Bars and the rail are opaque `--ground`; one is pinned at a time, 64 px at most; under 480 px high nothing is pinned;
-  scroll padding keeps focus clear of the bar. The footer is the same links on the ground at every width.
-- **Current** is a filled icon and a 600 label in accent, the others outlined and 400 in `--ink-soft`. `Following` alone
-  carries a count: its number in a small accent capsule (12 px, 600, `9+` above nine).
+- Bars and the rail are opaque `--ground`; one is pinned at a time; under 480 px high nothing is pinned; scroll padding keeps
+  focus clear. At 320 px wide or 200% text a name wraps to a second line and its bar grows: no name is cut, nothing scrolls
+  sideways. The chip row is one line, and the 44 px filter control after it reaches the rest; at 320 px or 200% it wraps.
+- **Current** is a filled icon and a 600 label in accent; the others an outlined icon and a 400 label in `--ink-soft`. The
+  count on `Following` is plain digits, 12 px, 600, ink, at the icon's upper end: no fill, no shape. Footer: links on the ground.
 - **The search field is the Search destination.** Third in the fixed order: an outlined capsule 44 high, the search icon and
   the visible label `Search` at its start, then the input with `Search stories, people, places`. Sending a query, or none,
   opens Search. On Search the field holds the query and its clear control, its label is marked current, and the page draws
@@ -134,61 +135,60 @@ Inside an item only the underlined story link and the `Follow` capsule are their
 
 ## 9. A professional reading, present and absent
 
-**Present:** on a record, after the quotes, one block a reading: an inset filled with `--tint`, headed by the reading's name
-as the record gives it (a section heading) with one outlined capsule that opens it in place (`aria-expanded`). Open, it holds
-the reading in body type; a profession's terms appear only there; the change is announced as a status. **Told from a sheet**
-because it is the only tinted fill, has no shadow, is never on the ground, has a name where a sheet has a headline, and only
-its capsule responds: in greyscale, a named block with a button. **Absent:** nothing: no heading, no gap, no empty block.
+**Present:** on a record, after the quotes, one block a reading: an inset filled with `--tint`, a cool tone between the page
+and the ground in both themes, headed by the reading's name as the record gives it, with one outlined capsule that opens it in
+place (`aria-expanded`). Open, it holds the reading in body type; the change is announced as a status. It is unlike a sheet in
+each respect: darker than what it sits on, no shadow, 8 px corners, never on the ground, a name where a sheet has a headline,
+and only its capsule responds. **Absent:** nothing: no heading, no gap, no empty block; no row marks that a reading exists.
 
 ## 10. Motion: two, and what reduced motion does
 
 | Name | What moves | Timing |
 |---|---|---|
-| **Shared element transition** | A pressed sheet travels and grows into its page's column; its headline is the shared element. Going back reverses it. Transform and opacity only | 200 ms open, 160 ms back, ease-out `cubic-bezier(0.2, 0, 0, 1)` |
+| **Shared element transition** | A pressed sheet travels and grows into its opened page; its headline is the shared element. Going back reverses it. Transform and opacity only | 200 ms open, 160 ms back, ease-out `cubic-bezier(0.2, 0, 0, 1)` |
 | **Slide in** | At compact a panel (`Menu`, `Who reported it`, the filter) enters from the bottom edge and leaves the same way | 200 ms in, 160 ms out, the same ease-out |
 
-Nothing else moves: no hover lift, shimmer or counting figure; the reading's block, the toast and the scrim appear at once.
-The first motion runs only where the browser can do it, and is removed if it drops frames on the reference phone (T-059).
-**Reduced motion:** both durations are 0 and the transition is off: page and panel swap in place, and nothing moves.
+Nothing else moves: no hover lift, shimmer, spinner or counting figure. The first runs only where the browser can do it, and
+is removed if it drops frames on the reference phone (T-059). **Reduced motion:** durations 0, transition off: nothing moves.
 
 ## 11. Dark as its own design
 
-Dim, not black: the ground is a slate, `#1A212A` (hue 214°, 13% lightness), and sheets are lighter, `#323E4C`. No shadow
-reads on a dim ground, so there is none: tone alone carries the sheet, with a larger step than in light (1.49 against 1.37).
-Ink is an off-white, 13.77:1 at most; no fill is white. The accent lifts to a pale mauve and the main button inverts: a mauve
-fill under a dark label (10.11). The tint is lighter than its page, where in light it is darker. Photographs are not dimmed.
+Dim, not black: the field is a slate, `#1A212A` (hue 214°, 13% lightness), and sheets are lighter, `#323E4C`, by the same step
+as in light (1.49). There is no shadow in dark: tone alone carries a sheet. Ink is an off-white, 13.77:1 at most; no fill is
+white. The accent lifts to a pale mauve and the main action inverts: a mauve fill under a dark label (10.11). The reading's
+block stays between page and ground in tone, so in dark it is darker than its page too. Photographs are not dimmed.
 
 ## 12. What B deliberately does not have
 
-Monospace · rules, dividers, a timeline rail · dashed or dotted lines, hatching · a drawn split or coverage bar · outlet logos ·
-badges for state · red, green or amber · a sheet inside a sheet, or two side by side · thumbnails on rows · gradients, blur,
-see-through bars · capitals, letter-spacing, italics · a hue, shape or flip for a reading · shimmer · a pinned action bar.
+Monospace · a serif heavier than 400 · rules, dividers, a timeline rail · dashed or dotted lines, hatching · a drawn split or
+coverage bar · outlet logos · badges for state · red, green or amber · a fill tinted with the accent · a count in a capsule · a
+sheet inside a sheet, or two side by side · thumbnails on rows · gradients, blur, see-through bars · a pinned action bar.
 
 ## 13. The thirteen questions (audit §8)
 
 | Question | B's answer |
 |---|---|
-| The count sentence on a row, once | Third line of the sheet, under the headline and whose headline it is: plain Noto Sans 400, 14 px, ink, with its time. Printed nowhere else on the row |
+| The count sentence on a row, once | Under the headline and whose headline it is: plain Noto Sans 400, 14 px, ink, with its time. Printed nowhere else on the row |
 | One source or many, moving or quiet, in greyscale | Words in a 600 label in ink: `One source so far`; `Latest` and a time, or `Nothing new in {d} days.` No colour, fade or line form takes part |
-| Today's first screen; where the first headline starts | The wordmark row, `Today · {date}`, one facts line, then item 1 and the top of item 2, over the bottom bar. The headline starts about 144 px down: 17% of 844, 23% of 640 |
-| The lead item with and without a photograph | Without: the same sheet as items 2 to n. With: the photograph sits inside the sheet after the count sentence, full inner width, 8 px corners, its credit under it. The headline does not move |
-| A story's name, four figures, `Latest`, `Began` on a first screen | One opened sheet: subject, the name at 28, the figures as a 2 × 2 grid at compact (a row of four from medium), each an underlined figure over its label, then `Latest` and `Began` as underlined 18 px headlines. With a name of three lines all of it fits 390 × 844; at 360 × 640 it reaches `Latest`'s headline |
-| A record's first screen on a phone; what is pinned | The 48 px bar, then the headline at 64 px (8% of 844), whose it is, the count, `Summary`. Pinned: Today and Search 56 px; record and story 48 px. `Ask about this story` and `Share` are one row at the end of the page, not pinned |
-| A professional reading, present and absent | Present: one tinted, named block with one capsule that opens it in place. Absent: nothing (§9) |
-| What says "tap", and what a tap will do | A sheet opens a page · an underline is a link · a capsule acts in place (§7) |
-| What separates sections; the kinds of line | The ground between sheets; 32 px and a heading inside a page. One kind of line, solid 1 px, on controls and links only (§5) |
-| A facts line that does not fit; a row that continues sideways | The line wraps; each separator belongs to the fact after it and is clipped at a line start, so none is stranded. The chip row is one line that scrolls inside its own box; the filter control sits after the box, never over it, and opens every option in a panel, so no swipe is needed |
-| Loading, empty, error, not counted yet | Loading: sheets of an item's size holding bars in the ground's tone, still, with a hidden `Loading`. Empty: the spec's sentence as text on the ground. Error: the sentence and a filled capsule `Try again`. Not counted: `—` in the figure's place, `Not counted yet` under its label, no underline |
-| One whole screen in Urdu, mirrored | `dir="rtl"`: the rail, the position numbers, the back arrow and every chevron swap sides; Nastaliq at 16 px or more, line height 1.8; Latin names, digits and `[n]` isolated |
-| Dark as its own design | A dim slate, lighter sheets with no shadow, a mauve accent with a dark label (§11) |
+| Today's first screen; where the first headline starts | The wordmark row, `Today · {date}` at 16 px, one facts line, then sheet one whole and the top of sheet two, over the bottom bar. The first headline, 30 px, starts at 162 px: 19% of 844, 25% of 640 (§5) |
+| The lead item with and without a photograph | Without: sheet one differs from the rest only by its 30 px headline. With: the photograph sits inside the sheet after the count sentence, 326 px wide at 390, 8 px corners, its credit under it. The headline does not move |
+| A story's name, four figures, `Latest`, `Began` on a first screen | One opened sheet: subject, the name at 30, the figures as a 2 × 2 grid at compact (a row of four from medium), each an underlined figure over its label, then `Latest` and `Began` as underlined 20 px headlines, then `Follow` and `Share`. With a name of three lines it ends at 766 px of 844; at 360 × 640 the screen reaches `Latest`'s headline |
+| A record's first screen on a phone; what is pinned | The wordmark row, the 48 px bar, then the headline at 112 px (13% of 844; 18% of 640), whose it is, the count, `Summary`. Pinned: Today and Search 56 px; a record and a story 48 px. `Ask about this story` and `Share` are one row on the ground after the page, not pinned |
+| A professional reading, present and absent | Present: one named block in a cool tone with one capsule that opens it in place. Absent: nothing (§9) |
+| What says "tap", and what a tap will do | A sheet opens a page · an underline is a link · a capsule acts in place, filled when it is the page's main action (§7) |
+| What separates sections; the kinds of line | The field between sheets, 16 px; 32 px and a heading inside a page. No counted line. An underline is a link, an outline a control, the ring focus (§5) |
+| A facts line that does not fit; a row that continues sideways | The line wraps; each separator belongs to the fact after it and is clipped at a line start, so none is stranded. The chip row stays one line and its filter control reaches the rest; at 320 px or 200% text it wraps (§8) |
+| Loading, empty, error, not counted yet | Loading: sheets of an item's size holding still bars in the ground's tone, with a hidden `Loading`. Empty: the spec's sentence as text on the ground. Error: the sentence and the filled capsule `Try again`. Not counted: `—` in the figure's place, `Not counted yet` under its label, no underline |
+| One whole screen in Urdu, mirrored | `dir="rtl"`: the rail, the back arrow, every chevron and each sheet's last row swap sides; Nastaliq at 16 px or more, line height 1.8; Latin names, digits and `[n]` isolated |
+| Dark as its own design | A dim slate field, lighter sheets by the same 1.49 step, no shadow, a mauve accent under a dark label (§11) |
 
 ## 14. Tokens
 
 ```css
 :root {
   /* colour: one job each (§2) */
-  --ground: #D5DDE5; --sheet: #FFFFFF; --tint: #F3E3EE; --ink: #15202B; --ink-soft: #4A5663;
-  --accent: #93206C; --on-accent: #FFFFFF; --edge: #667280; --focus: #15202B;
+  --ground: #CBD5DF; --sheet: #FFFFFF; --tint: #E6ECF1; --ink: #15202B; --ink-soft: #44505D;
+  --accent: #93206C; --on-accent: #FFFFFF; --edge: #5F6B79; --focus: #15202B;
   --press: rgb(21 32 43 / 0.06); --scrim: rgb(21 32 43 / 0.5); --shadow-sheet: 0 1px 2px rgb(21 32 43 / 0.16);
   /* type: one stack a voice; a face downloads only when a glyph needs it */
   --font-head: "Literata", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Bengali", "Noto Serif Gujarati",
@@ -196,17 +196,18 @@ see-through bars · capitals, letter-spacing, italics · a hue, shape or flip fo
     "Noto Nastaliq Urdu", serif;
   --font-text: "Noto Sans", "Noto Sans Kannada", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Gurmukhi",
     "Noto Sans Malayalam", "Noto Sans Oriya", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Nastaliq Urdu", sans-serif;
-  --size-1: 12px; --size-2: 14px; --size-3: 16px; --size-4: 18px; --size-5: 22px; --size-6: 28px; --size-7: 36px;
+  --size-1: 12px; --size-2: 14px; --size-3: 16px; --size-4: 20px; --size-5: 24px; --size-6: 30px; --size-7: 38px;
   --size-label: var(--size-1); --size-facts: var(--size-2); --size-body: var(--size-3);
-  --weight-text: 400; --weight-strong: 600; --leading-head: 1.25; --leading-text: 1.5; --underline-offset: 3px;
+  --weight-head: 400; --weight-text: 400; --weight-strong: 600; --leading-head: 1.25; --leading-text: 1.5; --underline-offset: 3px;
   /* space, shape, line, motion */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
-  --radius-sheet: 12px; --radius-inset: 8px; --radius-control: 999px; --line: 1px; --focus-width: 2px; --focus-offset: 2px;
-  --target: 44px; --column: 720px; --bar-bottom: 56px; --bar-record: 48px; --bar-top: 64px; --rail: 88px;
+  --radius-sheet: 12px; --radius-inset: 8px; --radius-control: 999px; --outline: 1px; --focus-width: 2px; --focus-offset: 2px;
+  --field: 16px; /* ground beside a sheet and between two */ --target: 44px; --column: 720px; --icon: 24px; --icon-inline: 20px;
+  --icon-stroke: 1.5px; --bar-bottom: 56px; --bar-record: 48px; --bar-top: 64px; --rail: 88px; /* bars: least heights */
   --open: 200ms; --close: 160ms; --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 [data-theme="dark"] {
-  --ground: #1A212A; --sheet: #323E4C; --tint: #5A4263; --ink: #E8EDF2; --ink-soft: #BCC5CF;
+  --ground: #1A212A; --sheet: #323E4C; --tint: #273240; --ink: #E8EDF2; --ink-soft: #BCC5CF;
   --accent: #EBB4DC; --on-accent: #2B0F24; --edge: #9DA9B6; --focus: #E8EDF2;
   --press: rgb(232 237 242 / 0.06); --scrim: rgb(0 0 0 / 0.6); --shadow-sheet: none;
 }
@@ -222,8 +223,8 @@ see-through bars · capitals, letter-spacing, italics · a hue, shape or flip fo
 
 | Risk | What would show it in testing |
 |---|---|
-| **The sheet's edge is too faint.** 1.37:1 in light and 1.49:1 in dark are far under 3:1, and a cheap LCD in daylight flattens them further | The cold read: fewer than three of four say, sure, that a sheet can be opened. A greyscale shot of Today at reduced brightness in which the sheets cannot be counted |
-| **The surface idea fails at both ends.** At 390, thirteen or more sheets on Today read as the cards the audit removed; at 1440, one 720 px column on bare ground reads as unfinished | `things competing for attention` by eye on Today at 390 is not below the baseline's 14–17; the design review of the 1440 shots calls the page empty or a dialog |
-| **The download.** A Hindi reader fetches 301.8 KB of type, against 135.1 KB for a sans-only Noto set (font facts, set 1a), and an Urdu reader 314.4 KB against 275.1 KB, on the phone with the least to spare | T-059 on the reference phone: the time until the first headline is in its final face, and the layout shift when the serif arrives. The fallback is known: drop the serif in the Indian scripts, saving 127.3 KB in Hindi |
-| **The underline as the link's sign** may touch marks below the base in Devanagari and Kannada and cut the sloping strokes of Nastaliq | The Hindi, Kannada and Urdu shots at 390 and at 200% text: any underline touching a glyph fails accessibility 9. Fewer than three of four cold readers call an underlined headline a link |
+| **The sheet's edge is too faint.** A 1.49:1 step is under 3:1, and a cheap LCD in daylight flattens it further | The cold read: fewer than three of four say, sure, that a sheet can be opened. A greyscale shot of Today at reduced brightness in which the sheets cannot be counted |
+| **The field costs length and leaves width.** With 16 px of ground round every sheet, Today is thirteen or more separate objects and a longer page; at 1440 one 720 px column leaves 720 px of bare ground | Today's length in screens at 390 against the baseline's 12; `things competing for attention` by eye not below the baseline's 14–17; the design review of the 1440 shots calls the page empty or a dialog |
+| **The download.** A Hindi reader fetches 301.8 KB of type and an Urdu reader 314.4 KB, on the phone with the least to spare. What a phone's own Noto faces might save is unmeasured | T-059 on the reference phone: the time until the first headline is in its final face, and the layout shift when the serif arrives. If it is too slow, the serif is dropped in the Indian scripts, 127.3 KB less in Hindi |
+| **Thin type in the scripts.** A 400 serif may not win at 20 px, or may break its hairlines on a low-density screen; an underline may touch marks below the base in Devanagari and Kannada and cut Nastaliq's strokes | The cold read asks what is read first on a row. The Hindi, Kannada and Urdu shots at 390 and at 200% text: a broken stroke, or an underline touching a glyph, fails accessibility 9 |
 | **Plum read as a party's colour**, most likely its pale dark-theme form: one regional party's colour is a bright pink | The cold read asks what the colour means: any reviewer naming a party, in either theme. Then the hue moves; nothing else in the system depends on it |

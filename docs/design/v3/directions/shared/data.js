@@ -6,7 +6,7 @@
 //   as the web asks for an anonymous reader (without the session the API answers 401 "sign in to open this lens").
 //   The same record's `readings` in recordKn is [] because /events/{id} withholds lens text from anonymous readers.
 // search.entities is []: no public endpoint searches people, organisations or places by query.
-// Unedited: fields are selected and renamed, no value is changed or invented. Counted from the API's own fields:
+// Unedited: fields are selected and renamed, no value is changed or invented; tracking parameters removed from links (utm_*). Counted from the API's own fields:
 // languages (outlet languages), split (outlets by the API's `origin`), daysRunning (IST days from the first development),
 // lead (the outlet whose report was published first), outletsByLanguage (grouped and sorted per spec 06).
 // DATA.stress items marked "test": true are test content, not news.
@@ -1984,7 +1984,7 @@ root.DATA = {
     "lang": "en",
     "publishedAt": "2026-12-04T07:37:51+00:00",
     "title": "Punjab: Amarinder Singh rejoins Congress after five years",
-    "url": "https://scroll.in/latest/1097529/punjab-amarinder-singh-rejoins-congress-after-five-years?utm_source=rss&utm_medium=public",
+    "url": "https://scroll.in/latest/1097529/punjab-amarinder-singh-rejoins-congress-after-five-years",
     "kind": "national"
    },
    {
@@ -2526,7 +2526,7 @@ root.DATA = {
     "lang": "hi",
     "publishedAt": "2026-12-04T05:42:31+00:00",
     "title": "रेपो रेट बढ़ा... 20, 30 और 50 लाख के होम लोन पर कितनी कटेगी EMI?",
-    "url": "https://www.aajtak.in/business/utility/story/repo-rate-6-percent-hike-50-bps-rbi-decision-impact-loan-emi-calculation-on-20lakh-30lakh-or-50lakhs-loan-tutc-dskc-2713814-2026-12-04?utm_source=rssfeed",
+    "url": "https://www.aajtak.in/business/utility/story/repo-rate-6-percent-hike-50-bps-rbi-decision-impact-loan-emi-calculation-on-20lakh-30lakh-or-50lakhs-loan-tutc-dskc-2713814-2026-12-04",
     "kind": "regional"
    },
    {
@@ -2625,7 +2625,7 @@ root.DATA = {
     "lang": "en",
     "publishedAt": "2026-12-04T04:57:11+00:00",
     "title": "RBI raises repo rate by 50 basis points to 6%",
-    "url": "https://scroll.in/latest/1097527/rbi-raises-repo-rate-by-50-basis-points-to-6?utm_source=rss&utm_medium=public",
+    "url": "https://scroll.in/latest/1097527/rbi-raises-repo-rate-by-50-basis-points-to-6",
     "kind": "national"
    },
    {
@@ -2715,7 +2715,7 @@ root.DATA = {
     "lang": "hi",
     "publishedAt": "2026-12-04T04:34:51+00:00",
     "title": "RBI ने रेपो रेट बढ़ाया... अब बढ़ जाएगी आपके होम-कार लोन की EMI!",
-    "url": "https://www.aajtak.in/business/utility/story/repo-rate-hike-50-bps-rbi-governor-sanjay-malhotra-announce-home-car-loan-emi-may-increase-tutc-dskc-2713796-2026-12-04?utm_source=rssfeed",
+    "url": "https://www.aajtak.in/business/utility/story/repo-rate-hike-50-bps-rbi-governor-sanjay-malhotra-announce-home-car-loan-emi-may-increase-tutc-dskc-2713796-2026-12-04",
     "kind": "regional"
    },
    {
@@ -3162,7 +3162,7 @@ root.DATA = {
     "lang": "hi",
     "publishedAt": "2026-12-04T05:42:31+00:00",
     "title": "रेपो रेट बढ़ा... 20, 30 और 50 लाख के होम लोन पर कितनी कटेगी EMI?",
-    "url": "https://www.aajtak.in/business/utility/story/repo-rate-6-percent-hike-50-bps-rbi-decision-impact-loan-emi-calculation-on-20lakh-30lakh-or-50lakhs-loan-tutc-dskc-2713814-2026-12-04?utm_source=rssfeed",
+    "url": "https://www.aajtak.in/business/utility/story/repo-rate-6-percent-hike-50-bps-rbi-decision-impact-loan-emi-calculation-on-20lakh-30lakh-or-50lakhs-loan-tutc-dskc-2713814-2026-12-04",
     "kind": "regional"
    }
   ],
