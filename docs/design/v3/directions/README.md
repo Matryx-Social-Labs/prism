@@ -112,6 +112,28 @@ quiet, a provisional grouping), the component sheet shows the state on a real st
 **"state shown for the drawing; this story is not in it"**. `DATA.stress` is test content and is labelled
 as such wherever it appears.
 
+**What the pull of 2026-12-04 (14:21 IST) holds, and what it could not:**
+
+- Six edition items (21 to 12 outlets), fourteen more records of the day, one record in full (25 reports,
+  18 quotes), one with Kannada reports, twelve running stories, one story in full (98 developments, 27
+  outlets, 70 days), the largest story (5,958 developments), one search (`Amarinder`) and one that found
+  nothing.
+- `DATA.recordReading` is a real record with a real professional reading (Markets), read as an anonymous
+  reader's one free reading. The record page draws the reading from it.
+- **No story was quiet or provisional that day, and no quote was a translation.** Those three states appear
+  on the component sheet only, on real items, labelled as README says above.
+- **Search returns no people or organisations:** the public API has no such search. A direction draws that
+  group on the component sheet from the names a story lists, and leaves it off `search.html`.
+- **No record was in Urdu alone.** The Urdu row is a real Urdu headline from a record reported in several
+  languages.
+- The split by kind of outlet has two kinds that day (13 Indian-language, 8 English national). A kind with
+  no outlets is not printed.
+- Counted here from the API's own fields, because it does not return them yet: days running, the split,
+  the outlets grouped by language, and the lead outlet (the first to publish). T-007 makes these one query.
+- Four sentences come from no spec and are marked so in `lib.js`: search with no results, search that
+  could not load, the heading `Reports`, and the warning for a face that did not load. T-046 owns the
+  words.
+
 Every page ends with one line, after its footer: *Real records from the public API, pulled {date and time}.
 Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.* It sits
 at the foot so that it does not change what a first screen holds.

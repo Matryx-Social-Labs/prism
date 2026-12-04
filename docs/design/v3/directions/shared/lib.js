@@ -1,0 +1,358 @@
+// window.P — strings, counts, times and headline states for the T-081 direction pages.
+// No markup and no styles: every function returns a string or a plain object.
+// `node docs/design/v3/directions/shared/lib.js` runs the checks at the foot and prints `ok`.
+(function (root) {
+  'use strict';
+  var DATA = root.DATA || (typeof require !== 'undefined' ? require('./data.js') : null);
+
+  // The product's name is being changed: every string that names it reads it from here.
+  var brand = { name: 'Prism', address: 'readPrism.news' };
+  var UI_LANGS = ['en', 'hi', 'kn', 'ur'];
+
+  // key: [English (the specs' and the audit word list's, exactly), Hindi, Kannada, Urdu] — the last three are drafts.
+  // {x} is a slot; {x:one|other} picks a form by Intl.PluralRules for the value of x.
+  var STRINGS = {
+    editionHead: ['Today · {date}', 'आज · {date}', 'ಇಂದು · {date}', 'آج · {date}'],
+    editionLine: ['{n} {n:story|stories} · updated {time}', '{n} {n:ख़बर|ख़बरें} · अद्यतन {time}', '{n} {n:ಸುದ್ದಿ|ಸುದ್ದಿಗಳು} · ನವೀಕರಣ {time}', '{n} {n:خبر|خبریں} · تازہ کاری {time}'],
+    listName: ["Today's edition, {n} {n:story|stories}", 'आज का संस्करण, {n} {n:ख़बर|ख़बरें}', 'ಇಂದಿನ ಆವೃತ್ತಿ, {n} {n:ಸುದ್ದಿ|ಸುದ್ದಿಗಳು}', 'آج کا شمارہ، {n} {n:خبر|خبریں}'],
+    progress: ['{k} of {n} read', '{n} में से {k} पढ़ीं', '{n} ರಲ್ಲಿ {k} ಓದಿದ್ದೀರಿ', '{n} میں سے {k} پڑھی گئیں'],
+    read: ['Read', 'पढ़ा गया', 'ಓದಲಾಗಿದೆ', 'پڑھا گیا'],
+    countSentence: ['Reported by {k} {k:outlet|outlets} in {l} {l:language|languages}', '{k} {k:समाचार संस्थान|समाचार संस्थानों} ने {l} {l:भाषा|भाषाओं} में रिपोर्ट किया', '{k} {k:ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ|ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು} {l} {l:ಭಾಷೆಯಲ್ಲಿ|ಭಾಷೆಗಳಲ್ಲಿ} ವರದಿ {k:ಮಾಡಿದೆ|ಮಾಡಿವೆ}', '{k} {k:ادارے|اداروں} نے {l} {l:زبان|زبانوں} میں رپورٹ کیا'],
+    outletsLanguages: ['{k} {k:outlet|outlets} · {l} {l:language|languages}', '{k} {k:समाचार संस्थान|समाचार संस्थान} · {l} {l:भाषा|भाषाएँ}', '{k} {k:ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ|ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು} · {l} {l:ಭಾಷೆ|ಭಾಷೆಗಳು}', '{k} {k:ادارہ|ادارے} · {l} {l:زبان|زبانیں}'],
+    // The five whose-headline lines (spec 01, headline states)
+    headPrism: ["{brand}'s headline, from {k} {k:report|reports}", '{brand} की हेडलाइन, {k} {k:रिपोर्ट|रिपोर्टों} से', '{brand} ಶೀರ್ಷಿಕೆ, {k} {k:ವರದಿಯಿಂದ|ವರದಿಗಳಿಂದ}', '{brand} کی سرخی، {k} {k:رپورٹ|رپورٹوں} سے'],
+    headOutlet: ["{outlet}'s headline", '{outlet} की हेडलाइन', '{outlet} ಶೀರ್ಷಿಕೆ', '{outlet} کی سرخی'],
+    headTranslated: ["Translated from {language} · {outlet}'s headline · See the original", '{language} से अनूदित · {outlet} की हेडलाइन · मूल देखें', '{language} ಭಾಷೆಯಿಂದ ಅನುವಾದ · {outlet} ಶೀರ್ಷಿಕೆ · ಮೂಲ ನೋಡಿ', '{language} سے ترجمہ · {outlet} کی سرخی · اصل دیکھیں'],
+    headTranslatedOriginal: ["{outlet}'s headline in {language} · See the translation", '{language} में {outlet} की हेडलाइन · अनुवाद देखें', '{language} ಭಾಷೆಯಲ್ಲಿ {outlet} ಶೀರ್ಷಿಕೆ · ಅನುವಾದ ನೋಡಿ', '{language} میں {outlet} کی سرخی · ترجمہ دیکھیں'],
+    headAsPrinted: ["{outlet}'s headline in {language}", '{language} में {outlet} की हेडलाइन', '{language} ಭಾಷೆಯಲ್ಲಿ {outlet} ಶೀರ್ಷಿಕೆ', '{language} میں {outlet} کی سرخی'],
+    seeOriginal: ['See the original', 'मूल देखें', 'ಮೂಲ ನೋಡಿ', 'اصل دیکھیں'],
+    seeTranslation: ['See the translation', 'अनुवाद देखें', 'ಅನುವಾದ ನೋಡಿ', 'ترجمہ دیکھیں'],
+    partOf: ['Part of', 'इस ख़बर का हिस्सा', 'ಈ ಸುದ್ದಿಯ ಭಾಗ', 'اس خبر کا حصہ'],
+    developments: ['{d} {d:development|developments}', '{d} घटनाक्रम', '{d} {d:ಬೆಳವಣಿಗೆ|ಬೆಳವಣಿಗೆಗಳು}', '{d} {d:پیش رفت|پیش رفتیں}'],
+    follow: ['Follow', 'नज़र रखें', 'ಅನುಸರಿಸಿ', 'نظر رکھیں'],
+    // The end block
+    upToDate: ["You're up to date", 'आपने सब देख लिया', 'ನೀವು ಎಲ್ಲವನ್ನೂ ನೋಡಿದ್ದೀರಿ', 'آپ نے سب دیکھ لیا'],
+    endCount: ['{n} of {n} · updated {time}', '{n} में से {n} · अद्यतन {time}', '{n} ರಲ್ಲಿ {n} · ನವೀಕರಣ {time}', '{n} میں سے {n} · تازہ کاری {time}'],
+    followPrompt: ['Follow a story and its changes appear here.', 'किसी ख़बर पर नज़र रखें, उसके बदलाव यहाँ दिखेंगे।', 'ಒಂದು ಸುದ್ದಿಯನ್ನು ಅನುಸರಿಸಿ, ಅದರ ಬದಲಾವಣೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.', 'کسی خبر پر نظر رکھیں، اس کی تبدیلیاں یہاں نظر آئیں گی۔'],
+    tellMe: ["Tell me when tomorrow's edition is ready", 'कल का संस्करण तैयार होने पर मुझे बताएँ', 'ನಾಳೆಯ ಆವೃತ್ತಿ ಸಿದ್ಧವಾದಾಗ ನನಗೆ ತಿಳಿಸಿ', 'کل کا شمارہ تیار ہونے پر مجھے بتائیں'],
+    shareEdition: ["Share today's edition", 'आज का संस्करण साझा करें', 'ಇಂದಿನ ಆವೃತ್ತಿಯನ್ನು ಹಂಚಿಕೊಳ್ಳಿ', 'آج کا شمارہ دوسروں کو بھیجیں'],
+    everythingToday: ['Everything reported today', 'आज की सारी रिपोर्टें', 'ಇಂದು ವರದಿಯಾದ ಎಲ್ಲವೂ', 'آج رپورٹ ہونے والا سب کچھ'],
+    sortMost: ['Reported by the most outlets first', 'सबसे ज़्यादा संस्थानों की रिपोर्ट पहले', 'ಹೆಚ್ಚು ಮಾಧ್ಯಮಗಳು ವರದಿ ಮಾಡಿದ್ದು ಮೊದಲು', 'سب سے زیادہ اداروں کی رپورٹ پہلے'],
+    // Navigation (spec 05)
+    navToday: ['Today', 'आज', 'ಇಂದು', 'آج'],
+    navStories: ['Stories', 'ख़बरें', 'ಸುದ್ದಿಗಳು', 'خبریں'],
+    navSearch: ['Search', 'खोजें', 'ಹುಡುಕಿ', 'تلاش'],
+    navFollowing: ['Following', 'नज़र में', 'ಅನುಸರಿಸುತ್ತಿರುವುದು', 'زیرِ نظر'],
+    navYou: ['You', 'आप', 'ನೀವು', 'آپ'],
+    navLabel: ['Primary', 'मुख्य', 'ಮುಖ್ಯ', 'مرکزی'],
+    followingMoved: ['Following, {k} {k:story|stories} moved', 'नज़र में, {k} {k:ख़बर|ख़बरों} में बदलाव', 'ಅನುಸರಿಸುತ್ತಿರುವುದು, {k} {k:ಸುದ್ದಿಯಲ್ಲಿ|ಸುದ್ದಿಗಳಲ್ಲಿ} ಬದಲಾವಣೆ', 'زیرِ نظر، {k} {k:خبر|خبروں} میں تبدیلی'],
+    menu: ['Menu', 'सूची', 'ಪಟ್ಟಿ', 'فہرست'],
+    backToday: ['Back to Today', 'आज पर वापस', 'ಇಂದು ಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ', 'آج پر واپس'],
+    backStories: ['Back to Stories', 'ख़बरों पर वापस', 'ಸುದ್ದಿಗಳಿಗೆ ಹಿಂತಿರುಗಿ', 'خبروں پر واپس'],
+    backSearch: ['Back to Search', 'खोज पर वापस', 'ಹುಡುಕಾಟಕ್ಕೆ ಹಿಂತಿರುಗಿ', 'تلاش پر واپس'],
+    backFollowing: ['Back to Following', 'नज़र वाली ख़बरों पर वापस', 'ಅನುಸರಿಸುತ್ತಿರುವುದಕ್ಕೆ ಹಿಂತಿರುಗಿ', 'زیرِ نظر خبروں پر واپس'],
+    backStory: ['Back to the story', 'ख़बर पर वापस', 'ಸುದ್ದಿಗೆ ಹಿಂತಿರುಗಿ', 'خبر پر واپس'],
+    back: ['Back', 'वापस', 'ಹಿಂದೆ', 'واپس'],
+    skip: ['Skip to the content', 'सामग्री पर जाएँ', 'ವಿಷಯಕ್ಕೆ ಹೋಗಿ', 'مواد پر جائیں'],
+    searchPlaceholder: ['Search stories, people, places', 'ख़बरें, लोग, जगहें खोजें', 'ಸುದ್ದಿ, ವ್ಯಕ್ತಿ, ಸ್ಥಳಗಳನ್ನು ಹುಡುಕಿ', 'خبریں، لوگ، مقامات تلاش کریں'],
+    // The story header (spec 06)
+    whereItStands: ['Where it stands', 'अब तक की स्थिति', 'ಈಗಿನ ಸ್ಥಿತಿ', 'اب تک کی صورتحال'],
+    figDays: ['{n:day running|days running}', 'दिन से जारी', '{n:ದಿನದಿಂದ ನಡೆಯುತ್ತಿದೆ|ದಿನಗಳಿಂದ ನಡೆಯುತ್ತಿದೆ}', '{n:دن سے جاری|دنوں سے جاری}'],
+    figDevelopments: ['{n:development|developments}', 'घटनाक्रम', '{n:ಬೆಳವಣಿಗೆ|ಬೆಳವಣಿಗೆಗಳು}', '{n:پیش رفت|پیش رفتیں}'],
+    figReports: ['{n:report|reports}', '{n:रिपोर्ट|रिपोर्टें}', '{n:ವರದಿ|ವರದಿಗಳು}', '{n:رپورٹ|رپورٹیں}'],
+    figOutlets: ['{n:outlet|outlets}', 'समाचार संस्थान', '{n:ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ|ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು}', '{n:ادارہ|ادارے}'],
+    figLanguages: ['{n:language|languages}', '{n:भाषा|भाषाएँ}', '{n:ಭಾಷೆ|ಭಾಷೆಗಳು}', '{n:زبان|زبانیں}'],
+    latest: ['Latest', 'ताज़ा', 'ಇತ್ತೀಚಿನದು', 'تازہ ترین'],
+    began: ['Began', 'शुरुआत', 'ಆರಂಭ', 'آغاز'],
+    lastDevelopment: ['Last development', 'आख़िरी घटनाक्रम', 'ಕೊನೆಯ ಬೆಳವಣಿಗೆ', 'آخری پیش رفت'],
+    quiet: ['Nothing new in {d} {d:day|days}.', '{d} {d:दिन|दिनों} से कुछ नया नहीं।', '{d} {d:ದಿನದಿಂದ|ದಿನಗಳಿಂದ} ಹೊಸದೇನೂ ಇಲ್ಲ.', '{d} {d:دن|دنوں} سے کچھ نیا نہیں۔'],
+    provisional: ['Provisional grouping', 'अस्थायी समूह', 'ತಾತ್ಕಾಲಿಕ ಗುಂಪು', 'عارضی گروہ بندی'],
+    provisionalSentence: ['These reports may belong together. {brand} has not confirmed an order of events.', 'ये रिपोर्टें एक साथ हो सकती हैं। {brand} ने घटनाओं का क्रम पक्का नहीं किया है।', 'ಈ ವರದಿಗಳು ಒಂದಕ್ಕೊಂದು ಸಂಬಂಧಿಸಿರಬಹುದು. {brand} ಘಟನೆಗಳ ಕ್ರಮವನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ.', 'یہ رپورٹیں ایک ساتھ ہو سکتی ہیں۔ {brand} نے واقعات کی ترتیب کی تصدیق نہیں کی۔'],
+    oneSource: ['One source so far', 'अभी तक एक ही स्रोत', 'ಇದುವರೆಗೆ ಒಂದೇ ಮೂಲ', 'اب تک ایک ہی ذریعہ'],
+    notCounted: ['Not counted yet', 'अभी गिना नहीं गया', 'ಇನ್ನೂ ಎಣಿಸಿಲ್ಲ', 'ابھی گنا نہیں گیا'],
+    stateShown: ['state shown for the drawing; this story is not in it', 'यह स्थिति चित्र के लिए दिखाई गई है; यह ख़बर इसमें नहीं है', 'ಈ ಸ್ಥಿತಿಯನ್ನು ಚಿತ್ರಕ್ಕಾಗಿ ತೋರಿಸಲಾಗಿದೆ; ಈ ಸುದ್ದಿ ಇದರಲ್ಲಿಲ್ಲ', 'یہ حالت خاکے کے لیے دکھائی گئی ہے؛ یہ خبر اس میں نہیں'],
+    // Who reported it
+    whoReported: ['Who reported it', 'किसने रिपोर्ट किया', 'ಯಾರು ವರದಿ ಮಾಡಿದರು', 'کس نے رپورٹ کیا'],
+    outletsOfN: ['{k} of the {N} outlets {brand} reads', '{brand} जिन {N} समाचार संस्थानों को पढ़ता है, उनमें से {k}', '{brand} ಓದುವ {N} ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳಲ್ಲಿ {k}', '{brand} جن {N} اداروں کو پڑھتا ہے، ان میں سے {k}'],
+    kindNational: ['English national', 'राष्ट्रीय अंग्रेज़ी', 'ರಾಷ್ಟ್ರೀಯ ಇಂಗ್ಲಿಷ್', 'قومی انگریزی'],
+    kindIntl: ['International', 'अंतरराष्ट्रीय', 'ಅಂತರರಾಷ್ಟ್ರೀಯ', 'بین الاقوامی'],
+    kindRegional: ['Indian-language', 'भारतीय भाषाएँ', 'ಭಾರತೀಯ ಭಾಷೆ', 'ہندوستانی زبانیں'],
+    kindWire: ['Wire', 'समाचार एजेंसी', 'ಸುದ್ದಿ ಸಂಸ್ಥೆ', 'خبر رساں ایجنسی'],
+    carriedBy: ['{wire}, carried by {c} {c:outlet|outlets}', '{wire}, {c} {c:समाचार संस्थान|समाचार संस्थानों} ने छापा', '{wire}, {c} {c:ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ|ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು} ಪ್ರಕಟಿಸಿವೆ', '{wire}، {c} {c:ادارے|اداروں} نے شائع کیا'],
+    allK: ['All {k}', 'सभी {k}', 'ಎಲ್ಲಾ {k}', 'تمام {k}'],
+    // A record
+    summary: ['Summary', 'सारांश', 'ಸಾರಾಂಶ', 'خلاصہ'],
+    summaryNote: ['Written by software from the {k} {k:report|reports} below', 'नीचे दी गई {k} {k:रिपोर्ट|रिपोर्टों} से सॉफ़्टवेयर ने लिखा', 'ಕೆಳಗಿನ {k} {k:ವರದಿಯಿಂದ|ವರದಿಗಳಿಂದ} ಸಾಫ್ಟ್‌ವೇರ್ ಬರೆದಿದೆ', 'نیچے دی گئی {k} {k:رپورٹ|رپورٹوں} سے سافٹ ویئر نے لکھا'],
+    exactWords: ['Exact words', 'हूबहू शब्द', 'ಯಥಾವತ್ ಮಾತುಗಳು', 'بعینہٖ الفاظ'],
+    exactRule: ['Only words found exactly in the article are shown.', 'सिर्फ़ वही शब्द दिखाए जाते हैं जो लेख में हूबहू मिले।', 'ಲೇಖನದಲ್ಲಿ ಯಥಾವತ್ತಾಗಿ ಸಿಕ್ಕ ಮಾತುಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.', 'صرف وہی الفاظ دکھائے جاتے ہیں جو مضمون میں بعینہٖ ملے۔'],
+    reportedSpeech: ['Reported, not a direct quote', 'बताया गया, सीधा उद्धरण नहीं', 'ವರದಿಯಾದದ್ದು, ನೇರ ಉಲ್ಲೇಖವಲ್ಲ', 'بیان کیا گیا، براہِ راست اقتباس نہیں'],
+    translated: ['Translated', 'अनूदित', 'ಅನುವಾದಿತ', 'ترجمہ شدہ'],
+    ask: ['Ask about this story', 'इस ख़बर के बारे में पूछें', 'ಈ ಸುದ್ದಿಯ ಬಗ್ಗೆ ಕೇಳಿ', 'اس خبر کے بارے میں پوچھیں'],
+    share: ['Share', 'साझा करें', 'ಹಂಚಿಕೊಳ್ಳಿ', 'دوسروں کو بھیجیں'],
+    linkCopied: ['Link copied', 'लिंक कॉपी हो गया', 'ಲಿಂಕ್ ನಕಲಾಗಿದೆ', 'لنک کاپی ہو گیا'],
+    shareTextEdition: ['Today on {brand}: {n} {n:story|stories}. {headline} — {k} {k:outlet|outlets}, {l} {l:language|languages}.', 'आज {brand} पर: {n} {n:ख़बर|ख़बरें}। {headline} — {k} समाचार संस्थान, {l} {l:भाषा|भाषाएँ}।', 'ಇಂದು {brand}ನಲ್ಲಿ: {n} {n:ಸುದ್ದಿ|ಸುದ್ದಿಗಳು}. {headline} — {k} {k:ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ|ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು}, {l} {l:ಭಾಷೆ|ಭಾಷೆಗಳು}.', 'آج {brand} پر: {n} {n:خبر|خبریں}۔ {headline} — {k} {k:ادارہ|ادارے}، {l} {l:زبان|زبانیں}۔'],
+    shareTextStory: ['{name} — {n} {n:development|developments}, {k} {k:outlet|outlets}, {l} {l:language|languages}.', '{name} — {n} घटनाक्रम, {k} समाचार संस्थान, {l} {l:भाषा|भाषाएँ}।', '{name} — {n} {n:ಬೆಳವಣಿಗೆ|ಬೆಳವಣಿಗೆಗಳು}, {k} {k:ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ|ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು}, {l} {l:ಭಾಷೆ|ಭಾಷೆಗಳು}.', '{name} — {n} {n:پیش رفت|پیش رفتیں}، {k} {k:ادارہ|ادارے}، {l} {l:زبان|زبانیں}۔'],
+    // A running story
+    howUnfolded: ['How it unfolded', 'कैसे आगे बढ़ी', 'ಹೇಗೆ ತೆರೆದುಕೊಂಡಿತು', 'کیسے آگے بڑھی'],
+    olderDevelopments: ['Older developments', 'पुराने घटनाक्रम', 'ಹಳೆಯ ಬೆಳವಣಿಗೆಗಳು', 'پرانی پیش رفتیں'],
+    close: ['Close', 'बंद करें', 'ಮುಚ್ಚಿ', 'بند کریں'],
+    // Loading, empty, error
+    loading: ['Loading', 'लोड हो रहा है', 'ಲೋಡ್ ಆಗುತ್ತಿದೆ', 'لوڈ ہو رہا ہے'],
+    tryAgain: ['Try again', 'फिर कोशिश करें', 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ', 'دوبارہ کوشش کریں'],
+    noEdition: ['No edition today.', 'आज कोई संस्करण नहीं।', 'ಇಂದು ಆವೃತ್ತಿ ಇಲ್ಲ.', 'آج کوئی شمارہ نہیں۔'],
+    notReady: ["Today's edition is not ready yet.", 'आज का संस्करण अभी तैयार नहीं है।', 'ಇಂದಿನ ಆವೃತ್ತಿ ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ.', 'آج کا شمارہ ابھی تیار نہیں۔'],
+    writtenAt: ['It is written at {time}.', 'यह {time} बजे लिखा जाता है।', 'ಇದನ್ನು {time} ಕ್ಕೆ ಬರೆಯಲಾಗುತ್ತದೆ.', 'یہ {time} بجے لکھا جاتا ہے۔'],
+    editionError: ["Today's edition could not load.", 'आज का संस्करण लोड नहीं हो सका।', 'ಇಂದಿನ ಆವೃತ್ತಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ.', 'آج کا شمارہ لوڈ نہیں ہو سکا۔'],
+    storyError: ['This story could not load.', 'यह ख़बर लोड नहीं हो सकी।', 'ಈ ಸುದ್ದಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ.', 'یہ خبر لوڈ نہیں ہو سکی۔'],
+    allStories: ['All stories', 'सभी ख़बरें', 'ಎಲ್ಲಾ ಸುದ್ದಿಗಳು', 'تمام خبریں'],
+    // Search: no spec yet. Group headings from the audit word list; `reports`, `searchEmpty` and `searchError` are NOT spec strings.
+    storiesRunning: ['Stories that run for days', 'कई दिनों से चल रही ख़बरें', 'ಹಲವು ದಿನಗಳಿಂದ ನಡೆಯುತ್ತಿರುವ ಸುದ್ದಿಗಳು', 'کئی دنوں سے جاری خبریں'],
+    peopleNamed: ['People and organisations named', 'जिन लोगों और संगठनों का नाम आया', 'ಹೆಸರಿಸಲಾದ ವ್ಯಕ್ತಿಗಳು ಮತ್ತು ಸಂಸ್ಥೆಗಳು', 'جن لوگوں اور تنظیموں کا نام آیا'],
+    reports: ['Reports', 'रिपोर्टें', 'ವರದಿಗಳು', 'رپورٹیں'],
+    searchEmpty: ['Nothing found for “{q}”.', '“{q}” के लिए कुछ नहीं मिला।', '“{q}” ಗಾಗಿ ಏನೂ ಸಿಗಲಿಲ್ಲ.', '“{q}” کے لیے کچھ نہیں ملا۔'],
+    searchError: ['Search could not load.', 'खोज लोड नहीं हो सकी।', 'ಹುಡುಕಾಟ ಲೋಡ್ ಆಗಲಿಲ್ಲ.', 'تلاش لوڈ نہیں ہو سکی۔'],
+    // The footer, the same on every page
+    help: ['Help', 'मदद', 'ಸಹಾಯ', 'مدد'],
+    grievance: ['Grievance contact', 'शिकायत संपर्क', 'ದೂರು ಸಂಪರ್ಕ', 'شکایت کے لیے رابطہ'],
+    corrections: ['Corrections', 'सुधार', 'ತಿದ್ದುಪಡಿಗಳು', 'تصحیحات'],
+    sources: ['Sources', 'स्रोत', 'ಮೂಲಗಳು', 'ذرائع'],
+    privacy: ['Privacy', 'निजता', 'ಗೌಪ್ಯತೆ', 'رازداری'],
+    terms: ['Terms', 'शर्तें', 'ನಿಯಮಗಳು', 'شرائط'],
+    footLine: ['Real records from the public API, pulled {when}. Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.', 'सार्वजनिक API से असली रिकॉर्ड, {when} को लिए गए। हिन्दी, कन्नड़ और उर्दू में इंटरफ़ेस का पाठ टाइप जाँचने के लिए मसौदा है, समीक्षित अनुवाद नहीं।', 'ಸಾರ್ವಜನಿಕ API ಯಿಂದ ನಿಜವಾದ ದಾಖಲೆಗಳು, {when} ರಂದು ಪಡೆಯಲಾಗಿದೆ. ಹಿಂದಿ, ಕನ್ನಡ ಮತ್ತು ಉರ್ದುವಿನ ಇಂಟರ್ಫೇಸ್ ಪಠ್ಯವು ಅಕ್ಷರ ಪರೀಕ್ಷೆಗಾಗಿ ಕರಡು, ಪರಿಶೀಲಿತ ಅನುವಾದವಲ್ಲ.', 'عوامی API سے اصل ریکارڈ، {when} کو حاصل کیے گئے۔ ہندی، کنڑ اور اردو میں انٹرفیس کا متن ٹائپ جانچنے کے لیے مسودہ ہے، نظرثانی شدہ ترجمہ نہیں۔'],
+    // README §3 asks for a visible warning; it gives no wording.
+    fontWarning: ['Typefaces that did not load: {families}. This page is shown in a fallback face.', 'ये टाइपफ़ेस लोड नहीं हुए: {families}। यह पेज किसी दूसरे फ़ॉन्ट में दिख रहा है।', 'ಈ ಅಕ್ಷರಶೈಲಿಗಳು ಲೋಡ್ ಆಗಲಿಲ್ಲ: {families}. ಈ ಪುಟ ಬದಲಿ ಅಕ್ಷರಶೈಲಿಯಲ್ಲಿ ಕಾಣುತ್ತಿದೆ.', 'یہ ٹائپ فیس لوڈ نہیں ہوئے: {families}۔ یہ صفحہ متبادل فونٹ میں دکھایا جا رہا ہے۔']
+  };
+  var KIND_KEY = { national: 'kindNational', intl: 'kindIntl', regional: 'kindRegional', wire: 'kindWire' };
+
+  var ALLOWED = { theme: ['light', 'dark'], lang: UI_LANGS, photo: ['1'], stress: ['1'], state: ['loading', 'empty', 'error'] };
+  var DEFAULTS = { theme: 'light', lang: 'en', photo: null, stress: null, state: null };
+  function readParams(search) {
+    var q = new URLSearchParams(search || '');
+    var out = {};
+    Object.keys(DEFAULTS).forEach(function (k) {
+      out[k] = ALLOWED[k].indexOf(q.get(k)) >= 0 ? q.get(k) : DEFAULTS[k];
+    });
+    out.photo = out.photo === '1';
+    out.stress = out.stress === '1';
+    return out;
+  }
+  var params = readParams(root.location ? root.location.search : '');
+
+  function count(n) { return new Intl.NumberFormat('en-US').format(n); }
+
+  function t(key, vars, lang) {
+    lang = lang || params.lang;
+    var row = STRINGS[key];
+    if (!row) throw new Error('No string: ' + key);
+    var s = row[UI_LANGS.indexOf(lang)] || row[0];
+    var v = Object.assign({ brand: brand.name, address: brand.address }, vars);
+    var plural = new Intl.PluralRules(lang);
+    s = s.replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, function (_, name, one, other) {
+      return plural.select(Number(v[name])) === 'one' ? one : other;
+    });
+    return s.replace(/\{(\w+)\}/g, function (m, name) {
+      if (!(name in v)) return m;
+      return typeof v[name] === 'number' ? count(v[name]) : String(v[name]);
+    });
+  }
+
+  // Times in IST, names in the interface language, digits Latin (D-01).
+  function parts(iso, lang) {
+    var f = new Intl.DateTimeFormat((lang === 'en' ? 'en-US' : lang) + '-u-nu-latn', {
+      timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+    var o = {};
+    f.formatToParts(new Date(iso)).forEach(function (p) { o[p.type] = p.value; });
+    return o;
+  }
+  function istDayNumber(iso) {
+    var d = new Date(new Date(iso).getTime() + 330 * 60000);
+    return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86400000);
+  }
+  function time(iso, now, lang) {
+    var p = parts(iso, lang || params.lang);
+    var days = istDayNumber(now || DATA.pulledAt) - istDayNumber(iso);
+    var hm = p.hour + ':' + p.minute;
+    if (days === 0) return hm;
+    if (days > 0 && days <= 6) return p.weekday + ' ' + hm;
+    return p.day + ' ' + p.month;
+  }
+  function day(iso, lang) {
+    var p = parts(iso, lang || params.lang);
+    return p.weekday + ' ' + p.day + ' ' + p.month;
+  }
+
+  function langName(code) {
+    var hit = (DATA.languagesRead || []).filter(function (x) { return x[0] === code; })[0];
+    return hit ? hit[1] : code;
+  }
+  function dirOf(code) { return code === 'ur' ? 'rtl' : 'ltr'; }
+
+  // Spec 01's headline states while T-018 is not live: never Prism's own headline.
+  function headline(item, uiLang) {
+    uiLang = uiLang || params.lang;
+    var heads = item.outletHeadlines || [];
+    var leadName = item.lead || item.outlet;
+    var lead = heads.filter(function (h) { return h.outlet === leadName; })[0] || heads[0];
+    if (!lead) return null;
+    var pick = lead, state = 'asPrinted';
+    if (lead.lang === uiLang) state = 'outlet';
+    else {
+      var other = heads.filter(function (h) { return h.lang === uiLang; })[0];
+      if (other) { pick = other; state = 'outletOther'; }
+    }
+    var line = state === 'asPrinted'
+      ? t('headAsPrinted', { outlet: pick.outlet, language: langName(pick.lang) }, uiLang)
+      : t('headOutlet', { outlet: pick.outlet }, uiLang);
+    return { text: pick.title, lang: pick.lang, dir: dirOf(pick.lang), state: state, line: line, outlet: pick.outlet, outletLang: pick.outletLang || null, test: !!pick.test };
+  }
+
+  function countLine(item, uiLang) {
+    var k = item.outlets, l = Array.isArray(item.languages) ? item.languages.length : item.languages;
+    return { sentence: t('countSentence', { k: k, l: l }, uiLang), k: k, l: l };
+  }
+
+  function quoteLine(q, uiLang) {
+    uiLang = uiLang || params.lang;
+    return [q.speaker, q.role, q.lang !== uiLang ? langName(q.lang) : null, q.outlet, q.publishedAt ? time(q.publishedAt, null, uiLang) : null]
+      .filter(Boolean);
+  }
+
+  function kindLabel(origin, uiLang) { return KIND_KEY[origin] ? t(KIND_KEY[origin], {}, uiLang) : origin; }
+
+  // stress=1: README §5's worst cases in the places a page reads; a new object, DATA is never touched.
+  function data(p) {
+    p = p || params;
+    if (!p.stress) return DATA;
+    var S = DATA.stress;
+    var long = S.longHeadline || { text: S.longestRealHeadline.title, lang: S.longestRealHeadline.lang };
+    var lead = Object.assign({}, DATA.edition[0], {
+      test: true, lead: S.outletName.text, outlets: S.counts.outlets,
+      outletHeadlines: [{ outlet: S.outletName.text, outletLang: S.outletName.lang, lang: long.lang, title: long.text, publishedAt: DATA.edition[0].latestPublishedAt, test: true }],
+      quote: S.quote
+    });
+    var ur = S.urduRecord && S.urduRecord.outletHeadlines.filter(function (h) { return h.lang === 'ur'; })[0];
+    var urduRow = ur ? Object.assign({}, S.urduRecord, { lead: ur.outlet, outletHeadlines: [ur], test: true }) : null;
+    var chart = [S.oneOutletRecord].concat(urduRow ? [urduRow] : [], DATA.chart.filter(function (r) {
+      return r !== S.oneOutletRecord && (!S.oneOutletRecord || r.id !== S.oneOutletRecord.id);
+    }));
+    return Object.assign({}, DATA, {
+      edition: [lead, DATA.edition[1], DATA.edition[2]],
+      chart: chart,
+      record: Object.assign({}, DATA.record, { test: true, lead: lead.lead, outletHeadlines: lead.outletHeadlines.concat(DATA.record.outletHeadlines), quotes: [Object.assign({ speech: 'direct', translated: false }, S.quote)].concat(DATA.record.quotes) }),
+      story: DATA.storyBig,
+      followingMoved: S.navCount.count
+    });
+  }
+
+  function apply() {
+    var html = root.document.documentElement;
+    html.setAttribute('data-theme', params.theme);
+    html.setAttribute('lang', params.lang);
+    html.setAttribute('dir', dirOf(params.lang));
+  }
+
+  // Waits for the faces, marks the page ready, and returns the declared families that did not load.
+  async function ready() {
+    var doc = root.document;
+    await doc.fonts.ready;
+    var families = [];
+    doc.fonts.forEach(function (f) {
+      var name = f.family.replace(/^["']|["']$/g, '');
+      if (families.indexOf(name) < 0) families.push(name);
+    });
+    var missing = [];
+    for (var i = 0; i < families.length; i++) {
+      var spec = '16px "' + families[i] + '"';
+      try { await doc.fonts.load(spec); } catch (e) { /* reported below as missing */ }
+      if (!doc.fonts.check(spec)) missing.push(families[i]);
+    }
+    doc.documentElement.setAttribute('data-ready', '1');
+    return missing;
+  }
+
+  var P = {
+    brand: brand, dash: '—', langs: UI_LANGS, strings: STRINGS,
+    params: params, readParams: readParams, apply: apply, ready: ready, t: t, count: count,
+    time: time, day: day, langName: langName, dirOf: dirOf, headline: headline,
+    countLine: countLine, quoteLine: quoteLine, kindLabel: kindLabel, data: data
+  };
+  root.P = P;
+
+  function selfCheck() {
+    var assert = require('assert');
+    var NOW = '2026-12-04T08:51:51Z';
+    // plurals
+    assert.strictEqual(t('countSentence', { k: 1, l: 1 }, 'en'), 'Reported by 1 outlet in 1 language');
+    assert.strictEqual(t('countSentence', { k: 2, l: 3 }, 'en'), 'Reported by 2 outlets in 3 languages');
+    assert.strictEqual(t('developments', { d: 1 }, 'en'), '1 development');
+    assert.strictEqual(t('figDays', { n: 1 }, 'en'), 'day running');
+    assert.strictEqual(t('quiet', { d: 9 }, 'en'), 'Nothing new in 9 days.');
+    assert.strictEqual(t('followingMoved', { k: 1 }, 'en'), 'Following, 1 story moved');
+    assert.strictEqual(t('editionLine', { n: 6, time: '14:21' }, 'en'), '6 stories · updated 14:21');
+    assert.strictEqual(t('outletsOfN', { k: 21, N: 41 }, 'en'), '21 of the 41 outlets Prism reads');
+    assert.strictEqual(t('countSentence', { k: 5695, l: 2 }, 'hi'), '5,695 समाचार संस्थानों ने 2 भाषाओं में रिपोर्ट किया');
+    // counts
+    assert.strictEqual(count(5695), '5,695');
+    assert.strictEqual(count(1234567), '1,234,567');
+    // times, in IST: 00:30 IST on 4 Dec is the same day as the pull
+    assert.strictEqual(time('2026-12-03T19:00:00Z', NOW, 'en'), '00:30');
+    assert.strictEqual(time('2026-12-04T03:00:00Z', NOW, 'en'), '08:30');
+    assert.strictEqual(time('2026-12-03T18:00:00Z', NOW, 'en'), 'Thu 23:30');
+    assert.strictEqual(time('2026-11-28T06:00:00Z', NOW, 'en'), 'Sat 11:30');
+    assert.strictEqual(time('2026-11-27T06:00:00Z', NOW, 'en'), '27 Nov');
+    assert.strictEqual(day(NOW, 'en'), 'Fri 4 Dec');
+    assert.ok(/^\d{2}:\d{2}$/.test(time('2026-12-04T03:00:00Z', NOW, 'ur')), 'Latin digits in Urdu');
+    // headline states, on real items
+    var all = DATA.edition.concat(DATA.chart);
+    var states = {};
+    all.forEach(function (it) {
+      var h = headline(it, 'en');
+      assert.ok(h && h.text, 'headline for ' + it.id);
+      assert.ok(it.outletHeadlines.some(function (o) { return o.title === h.text; }), 'outlet headline, never Prism\'s');
+      states[h.state] = it;
+    });
+    ['outlet', 'outletOther', 'asPrinted'].forEach(function (s) { assert.ok(states[s], 'a real item in state ' + s); });
+    assert.strictEqual(states.outlet && headline(states.outlet, 'en').line, headline(states.outlet, 'en').outlet + "'s headline");
+    var asp = headline(states.asPrinted, 'en');
+    assert.strictEqual(asp.line, asp.outlet + "'s headline in " + langName(asp.lang));
+    var hiOnly = DATA.chart.filter(function (r) { return r.languages.join() === 'hi'; })[0];
+    assert.strictEqual(headline(hiOnly, 'hi').state, 'outlet');
+    assert.strictEqual(headline(DATA.stress.urduRecord, 'ur').dir, 'rtl');
+    // quote line: five parts when the language differs
+    assert.strictEqual(quoteLine(DATA.stress.quote, 'en').length, 5);
+    assert.strictEqual(quoteLine(Object.assign({}, DATA.stress.quote, { lang: 'en' }), 'en').length, 4);
+    // every key in all four languages; a translation uses English's slots, and every plain slot English prints
+    var names = function (s, re) { return (s.match(re) || []).map(function (x) { return x.replace(/[{:}]/g, ''); }); };
+    Object.keys(STRINGS).forEach(function (k) {
+      var row = STRINGS[k];
+      assert.strictEqual(row.length, 4, k + ' has four languages');
+      var all = names(row[0], /\{\w+[:}]/g), plain = names(row[0], /\{\w+\}/g);
+      row.forEach(function (s, i) {
+        assert.ok(s && s.trim(), k + ' empty in ' + UI_LANGS[i]);
+        names(s, /\{\w+[:}]/g).forEach(function (n) { assert.ok(all.indexOf(n) >= 0, k + ': unknown slot ' + n + ' in ' + UI_LANGS[i]); });
+        plain.forEach(function (n) { assert.ok(s.indexOf('{' + n + '}') >= 0, k + ': slot ' + n + ' missing in ' + UI_LANGS[i]); });
+      });
+    });
+    // the brand comes from one place
+    Object.keys(STRINGS).forEach(function (k) { STRINGS[k].forEach(function (s) { assert.ok(s.indexOf('Prism') < 0, k + ' names the product literally'); }); });
+    // params fall back to defaults
+    assert.deepStrictEqual(readParams('?theme=neon&lang=fr&stress=1&state=error'), { theme: 'light', lang: 'en', photo: false, stress: true, state: 'error' });
+    // stress never mutates DATA
+    var before = JSON.stringify(DATA);
+    var s = data({ stress: true });
+    assert.strictEqual(JSON.stringify(DATA), before);
+    assert.notStrictEqual(s, DATA);
+    assert.strictEqual(s.edition.length, 3);
+    assert.strictEqual(s.edition[0].outletHeadlines[0].title.length >= 129, true);
+    assert.strictEqual(s.story, DATA.storyBig);
+    assert.strictEqual(data({ stress: false }), DATA);
+    console.log('ok');
+  }
+
+  if (typeof module !== 'undefined') {
+    module.exports = P;
+    if (require.main === module) selfCheck();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
