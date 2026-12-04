@@ -101,9 +101,9 @@ def _since_label(since: date | None) -> str:
 # Why a view is not a reader's (api/routes/beacon.py), in words.
 AUTOMATED_WHY = {
     "declared": "declared crawler",
-    "stale": "desktop Chrome over a year old",
-    "unpaired": "no arrival from the same address",
-    "flood": f"more than {usage.ARRIVALS_PER_VISITOR_PER_DAY} fresh tabs from one address",
+    "stale": "Chrome on Windows or macOS over a year old",
+    "unpaired": "no arrival from the same address and browser",
+    "flood": f"more than {usage.ARRIVALS_PER_VISITOR_PER_DAY} arrivals with no referrer from one address and browser",
 }
 
 
@@ -139,13 +139,14 @@ async def visits(db: AsyncSession, w: dict[str, date], since: date | None,
             _row("automated_views", "Page views (automated)", auto["current"], auto["previous"],
                  f"usage_daily · {_since_label(automated_since)}", series=auto["series"],
                  prev_series=auto["prev_series"],
-                 note="Views a browser sent that are not counted as a reader's: a declared crawler, a desktop "
-                      "Chrome build more than a year old, a view with no arrival that day from the same address "
-                      f"and browser, or more than {usage.ARRIVALS_PER_VISITOR_PER_DAY} fresh tabs from one. "
+                 note="Views a browser sent that are not counted as a reader's: a declared crawler, a Chrome "
+                      "build on Windows or macOS more than a year old, a view with no arrival that day from the "
+                      f"same address and browser, or more than {usage.ARRIVALS_PER_VISITOR_PER_DAY} arrivals with no referrer from one. "
                       + (f"Counted apart since {automated_since:%-d %b}; before that they were inside page views."
                          if automated_since else "Not counted apart yet; they are inside page views.")),
             _row("arrivals", "Arrivals", arr["current"], arr["previous"], src, series=arr["series"],
-                 note="The first page of each visit." + readers),
+                 note="The first page of each tab, each day. Under \"tab\" in where visits came from: a tab opened "
+                      "from Prism's own pages, or one left open from an earlier day." + readers),
             _row("shares", "Shares", shares["current"], shares["previous"], src, series=shares["series"]),
         ],
         "breakdowns": [

@@ -14,8 +14,8 @@ pairing both live there, and an uncapped counter would let one script write the
 numbers investors are shown. An outage undercounts; it never overcounts.
 
 Counted apart as `automated` (views only; that browser's other events count
-nothing): a declared crawler, a desktop Chrome more than a year old that is not
-the last build an old system can run (usage.stale_browser).
+nothing): a declared crawler, a Chrome on Windows or macOS more than a year old
+that is not the last build an old system can run (usage.stale_browser).
 
 Held: an arrival or a view from a browser that has not yet sent the other kind
 today from this address. The view is counted as automated/unpaired meanwhile;

@@ -10,7 +10,7 @@ Readers vs automated traffic (T-005): a view or an arrival counts as a reader's
 only once the same browser on the same address has sent both that day, in
 either order and concurrently; a lone view is counted as automated/unpaired
 until its arrival comes; a declared crawler (whose other beacons are dropped
-before any work) and a desktop Chrome more than a year old, but not the last
+before any work) and a Chrome on Windows or macOS more than a year old, but not the last
 build an old system can run, are automated; past ARRIVALS_PER_VISITOR_PER_DAY
 arrivals with no referrer a browser's views are automated/flood; a completed
 pair writes its rows in one order; a signed-in account on an old browser is

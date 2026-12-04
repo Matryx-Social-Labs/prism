@@ -146,7 +146,7 @@ async def test_automated_views_are_their_own_row_and_counted_from_their_own_firs
     assert "30 Jan" in auto["note"] and "30 Jan" in _row(visits, "views")["note"]
     assert _row(visits, "views")["label"] == "Page views (readers)"
     why = next(b for b in visits["breakdowns"] if b["key"] == "automated")
-    assert {r["label"]: r["current"] for r in why["rows"]} == {"declared crawler": 2, "no arrival from the same address": 1}
+    assert {r["label"]: r["current"] for r in why["rows"]} == {"declared crawler": 2, "no arrival from the same address and browser": 1}
     assert _row(uncounted, "automated_views")["current"] is None and _row(uncounted, "views")["note"]
 
 

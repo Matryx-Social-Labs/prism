@@ -167,19 +167,20 @@ def is_bot(user_agent: str) -> bool:
 
 
 def stale_browser(user_agent: str, day: date) -> bool:
-    """A desktop Chrome older than the stable release of a year before `day`.
-    Desktop Chrome updates itself, so a build years old is a script wearing an
-    old browser string (the October fleet: Chrome 103–133 on Windows). Android
-    is exempt on purpose: Chrome 138 is the last build for Android 8 and 9, so
-    an old Android reader is a reader, and Samsung Internet, UC and Mi browsers
-    (all Android) ship an older Chromium. iOS Chrome says `CriOS/`, so it never
-    matches. The last build an old system can run is exempt (END_OF_LINE_CHROME)."""
+    """Chrome on Windows or macOS older than the stable release of a year
+    before `day`. There Chrome updates itself, so a build years old is a script
+    wearing an old browser string (the October fleet: Chrome 103–133 on
+    Windows). Only those two systems: an old Android, a Chromebook past its
+    last update, a television's browser or Samsung Internet's older Chromium
+    cannot update and is a reader; iOS Chrome says `CriOS/`, so it never
+    matches. The last build an old Windows or macOS can run is exempt
+    (END_OF_LINE_CHROME). A day from before the table flags nothing."""
     m = CHROME.search(user_agent)
-    if m is None or "Android" in user_agent:
+    if m is None or not ("Windows NT" in user_agent or "Macintosh" in user_agent):
         return False
     major = int(m.group(1))
     year_ago = day - timedelta(days=365)
-    floor = max((major for major, released in CHROME_STABLE if released <= year_ago), default=CHROME_STABLE[0][0])
+    floor = max((major for major, released in CHROME_STABLE if released <= year_ago), default=0)
     return major < floor and major not in END_OF_LINE_CHROME
 
 
@@ -348,6 +349,10 @@ def demo() -> None:
     assert not stale_browser("Mozilla/5.0 (Windows NT 10.0; rv:120.0) Gecko/20100101 Firefox/120.0", day)
     assert not stale_browser(chrome(109), day) and stale_browser(chrome(110), day), "109 is Windows 7's last"
     assert not any(stale_browser(chrome(n, "Macintosh; Intel Mac OS X 10_15_7"), day) for n in (116, 128, 138))
+    assert stale_browser(chrome(120, "Macintosh; Intel Mac OS X 10_15_7"), day)
+    assert not stale_browser(chrome(120, "X11; CrOS x86_64 14541.0.0"), day), "a Chromebook past its last update"
+    assert not stale_browser(chrome(87, "Web0S; Linux/SmartTV"), day) and not stale_browser(chrome(120, "X11; Linux x86_64"), day)
+    assert not stale_browser(chrome(100), date(2026, 10, 1)), "a day from before the table flags nothing"
     assert stale_browser(chrome(161), date(2030, 1, 1)) and not stale_browser(chrome(162), date(2030, 1, 1)), \
         "past the table the floor freezes at its last major"
 
