@@ -185,25 +185,6 @@
   }
 }
 @media (min-width: 1536px) { :root { --shell: 1600px; --rail: 240px; --evidence: 380px; } }
-
-/* Indic and Urdu text, by its `lang`. The Noto Serif Indic and Urdu faces have no
-   italic (the browser would slant them synthetically) and their matras and Nastaliq
-   need taller lines than the Latin tokens give. The quote and heading tokens are
-   applied as INLINE `font:` shorthands (Said, StoryView), which set font-style and
-   line-height with inline specificity; only !important beats an inline style. */
-:is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as), :lang(ur), :lang(ar)) {
-  font-style: normal !important;
-}
-:is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as)):is(h1, h2, h3, .p-row__title) {
-  line-height: 1.35 !important;
-}
-:is(:lang(ur), :lang(ar)) {
-  direction: rtl;
-  line-height: 2 !important;
-}
-:is(:lang(ur), :lang(ar)):is(h1, h2, h3, .p-row__title) {
-  line-height: 1.8 !important;
-}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
@@ -506,6 +487,25 @@
   --shadow-2: 0 18px 40px -16px rgba(17, 19, 23, 0.28), 0 2px 6px rgba(17, 19, 23, 0.08);
 }
 /* ── tokens:end ── */
+
+/* Indic and Urdu text, by its `lang`. The Noto Serif Indic and Urdu faces have no
+   italic (the browser would slant them synthetically) and their matras and Nastaliq
+   need taller lines than the Latin tokens give. The quote and heading tokens are
+   applied as INLINE `font:` shorthands (Said, StoryView), which set font-style and
+   line-height with inline specificity; only !important beats an inline style. */
+:is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as), :lang(ur), :lang(ar)) {
+  font-style: normal !important;
+}
+:is(:lang(hi), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as)):is(h1, h2, h3, .p-row__title) {
+  line-height: 1.35 !important;
+}
+:is(:lang(ur), :lang(ar)) {
+  direction: rtl;
+  line-height: 2 !important;
+}
+:is(:lang(ur), :lang(ar)):is(h1, h2, h3, .p-row__title) {
+  line-height: 1.8 !important;
+}
 
 /* ── Base: the browser surfaces we did not draw still carry the design ── */
 html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
