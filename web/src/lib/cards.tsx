@@ -38,8 +38,10 @@ const reportedBy = (t: Tally) => `Reported by ${counted(t.outlets, "outlet")} in
 export async function storyCard(id: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
   const t = tally(e.sources.map((s) => ({ publisher: s.publisher ?? s.source_name, origin: s.origin, language: s.language })));
-  // The page links its story whenever the record has one; the card can name it only once it loads.
-  const story = e.story_slug ? ((await fetchTrendingStory(e.story_slug).catch(() => null))?.label ?? null) : null;
+  // The page links its story whenever the record has one; the card can name it only once it
+  // loads, and does not when the story is named after this record: the same sentence twice.
+  const label = e.story_slug ? ((await fetchTrendingStory(e.story_slug).catch(() => null))?.label ?? null) : null;
+  const story = label && label.trim() !== e.title.trim() ? label : null;
   const byline = headlineByline(e);
   const count = reportedBy(t);
   const path = `/story/${id}`;

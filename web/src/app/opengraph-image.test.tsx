@@ -102,6 +102,13 @@ describe("the record's share card", () => {
     expect(await cardText(storyCard())).not.toContain("Story:");
   });
 
+  // A story is often named after its first record: the card would print one sentence twice.
+  it("prints no story line when the story's name is the headline", async () => {
+    fetchEvent.mockResolvedValue(record({ story_slug: "ring-road" }));
+    fetchTrendingStory.mockResolvedValue({ label: "The council widens the ring road" });
+    expect(await cardText(storyCard())).not.toContain("Story:");
+  });
+
   // Urdu reads right to left; an English headline on an Urdu outlet's record does not.
   it("sets an Urdu headline right to left, and an English one left to right", async () => {
     const urdu = "وزیر اعظم نے امدادی پیکیج منظور کر لیا";
