@@ -3,6 +3,29 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.138.2] - 2026-12-04
+
+### Added — three design directions, defined before anything is drawn (documents only; no reader-facing change)
+- `docs/design/v3/directions/README.md`: the brief and the screen contract for the three directions the
+  founder will choose between. They differ in what separates one thing from the next: **A · Space** (a
+  clean slate: one sans per script, no accent hue, no line on a reading surface), **B · Surface** (each
+  thing a reader can open is a lighter sheet on a cool ground; serif headlines) and **C · Line** (today's
+  identity with everything the audit condemned removed). The file fixes what must be identical across them:
+  what each of the four screens and the component sheet contains, the page parameters, the shot list, how
+  they are scored, and ten rulings from a cold review of the pages.
+- `a/system.md`, `b/system.md`, `c/system.md`: each direction on one page in the same fifteen sections —
+  palette for light and dark with computed contrast, typefaces per script with file sizes, the type scale,
+  the kinds of line and what each means, how a count and a state are shown, navigation at each width,
+  motion, tokens, risks. Fonts for a Hindi reader: A 135 KB, B 302 KB, C 511 KB.
+- `shared/data.js`: real records pulled from the public API on 2026-12-04 at 14:21 IST (six edition items,
+  fourteen more of the day, two records in full, one with a Markets reading, ten running stories, one
+  story in full, one search), unedited. `shared/lib.js`: every sentence the behaviour specs give, once, in
+  English and in draft Hindi, Kannada and Urdu, with the specs' plurals, times and headline states;
+  `node docs/design/v3/directions/shared/lib.js` runs its checks. `shared/icons.js`: one set of twelve
+  icons for all three. `font-facts.md`: measured sizes and licences of the candidate typefaces.
+- Nothing is recommended yet. The screens are built next, then measured and read cold; the comparison
+  board and the recommendation come last (decision D-24).
+
 ## [0.0.138.1] - 2026-12-04
 
 ### Changed — the documents describe the system that runs
