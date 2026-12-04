@@ -112,7 +112,7 @@ embeddings still come out, just weaker):
   sides for that; `passage:` is right for asymmetric search. Chosen on evidence
   the cascade itself can't see (gold_pairs is mostly monolingual English, but the
   reason to adopt mE5 at all is cross-lingual alignment) — measured over 163
-  cross-lingual news pairs (`tools/archive/score_crosslingual_news`), 2026-09-03:
+  cross-lingual news pairs (`tools/score_crosslingual_news`), 2026-09-03:
 
   | script | `passage:`/`passage:` P@1 | `query:`/`query:` P@1 |
   |---|---|---|
@@ -160,7 +160,7 @@ can never drift apart:
 | `gist_candidate` (verified-tier floor) | off (`None`) | 0.10 |
 
 Derived by matching **percentiles** of the pairwise distance distribution
-(`tools/archive/tune_embed_threshold`), not a constant ratio — the distributions differ in
+(`tools/tune_embed_threshold`), not a constant ratio — the distributions differ in
 shape as well as width (`correlation/clustering.py:47-49,61-63`). `story_edge_max`
 is the one exception: it's not a percentile match but each model's
 **different-event median** distance, used as a sanity floor under mutual-kNN
@@ -189,12 +189,12 @@ from what's actually been measured, not a deny-list on "not English"
 (`correlation/clustering.py:113-137`). Untrusted-script articles skip straight to
 the shared-actor path.
 
-### 2.1 The 4-model bake-off that picked mE5 (`tools/archive/score_embeddings.py`, 2026-08-27)
+### 2.1 The 4-model bake-off that picked mE5 (`tools/score_embeddings.py`, 2026-08-27)
 
 Before the cascade-replay decision in the main table above, four candidate
 embedding models were compared directly on two axes: same-story separation on
 real news (monolingual, per script) and FLORES-200 cross-lingual retrieval P@1
-(`tools/archive/score_embeddings.py:9-47`):
+(`tools/score_embeddings.py:9-47`):
 
 **Monolingual same-story AUC:**
 
@@ -218,17 +218,17 @@ real news (monolingual, per script) and FLORES-200 cross-lingual retrieval P@1
 `intfloat/multilingual-e5-base` was chosen over LaBSE (which wins on raw
 FLORES P@1) despite that — the decision was made on the news-domain AUC table
 and later confirmed on the cascade-replay Cdet table in §2's main text, not on
-FLORES alone (`tools/archive/score_embeddings.py:49`). **Caveats the file states about
+FLORES alone (`tools/score_embeddings.py:49`). **Caveats the file states about
 itself:** the Kannada monolingual AUC has label leakage, so "the true
 embedding-only signal is likely nearer AUC ~0.5" (consistent with the separate
 script-collapse finding above); Tamil had only 65 articles and 6 positive pairs
-in this sample — too few to trust (`tools/archive/score_embeddings.py:80-88`).
+in this sample — too few to trust (`tools/score_embeddings.py:80-88`).
 
-`tools/archive/score_crosslingual_news.py` (2026-09-03, 163 real production pairs, not
+`tools/score_crosslingual_news.py` (2026-09-03, 163 real production pairs, not
 FLORES) is the news-domain cross-check of the FLORES numbers and the source of
 the E5-prefix table in §2's main text — devanagari P@1 mpnet 0.483/mE5 0.531
 (n=143), kannada mpnet 0.444/mE5 0.778 (n=18), tamil too few (n=2)
-(`tools/archive/score_crosslingual_news.py:23`).
+(`tools/score_crosslingual_news.py:23`).
 
 ---
 
@@ -1366,13 +1366,13 @@ uv run python -m tools.score_clustering                            # vs gold_lab
 
 # Embedding model selection: per-script AUC + FLORES-200 P@1 bake-off,
 # and a real-production-news cross-lingual retrieval check.
-uv run python -m tools.archive.score_embeddings --snapshot && uv run python -m tools.archive.score_embeddings
-uv run python -m tools.archive.score_crosslingual --models <ids>            # FLORES-200
-uv run python -m tools.archive.score_crosslingual_news --snapshot && uv run python -m tools.archive.score_crosslingual_news
+uv run python -m tools.score_embeddings --snapshot && uv run python -m tools.score_embeddings
+uv run python -m tools.score_crosslingual --models <ids>            # FLORES-200
+uv run python -m tools.score_crosslingual_news --snapshot && uv run python -m tools.score_crosslingual_news
 
 # Recalibrate the embedding distance thresholds (_SCALE, §2) for a new model.
-uv run python -m tools.archive.tune_embed_threshold --snapshot
-uv run python -m tools.archive.tune_embed_threshold --models <ids>
+uv run python -m tools.tune_embed_threshold --snapshot
+uv run python -m tools.tune_embed_threshold --models <ids>
 
 # Compare a candidate entity-match rule against production's, on gold_labels-derived features.
 uv run python -m tools.archive.tune_entity_rule

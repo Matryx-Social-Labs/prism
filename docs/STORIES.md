@@ -70,7 +70,7 @@ A story can still split: a splinter founded before the main story was a candidat
 
 **Apply.** Judging runs without the lock; `apply_merges` takes `stories.assign` briefly and calls `stories.py::absorb`, which re-points the absorbed story's `story_events` rows to the target, merges the `member_event_ids` lists, and sets `merged_into` on the absorbed story (status `dormant`, or `shadow` if it was shadow). In `shadow` mode the plan is only logged (`story_merge_shadow`).
 
-**Redirect.** `GET /api/v1/trending/{slug}` follows `merged_into` up to 8 hops to the canonical story and returns `canonical_slug`, so an old link keeps resolving (`api/routes/trending.py::_resolve_story`). `common/share_links.py` follows one step for share links.
+**Redirect.** `GET /api/v1/trending/{slug}` follows `merged_into` up to 8 hops to the canonical story and returns `canonical_slug`, so an old link keeps resolving (`api/routes/trending.py::_resolve_story`). Share links (`common/share_links.py`) follow a story's merges the same way, up to 8 hops; for a record they follow its one `merged_into` step.
 
 **Backlog.** `tools/merge_stories.py` (`--hours` default 240, `--centroid`, `--max-pairs` default 5000) prints the merges it would make; `--apply` absorbs them.
 
@@ -82,13 +82,13 @@ A record first reported in the last 3 hours is a candidate when at least `prism_
 
 Each remaining candidate is judged once (`_sudden`) on whether it reports a sudden happening rather than a statement, pledge or launch, and breaks at 0.6 or more. On 2026-10-05, in three days of shadow, 4 of 11 firings had been speeches, pledges, launches and a candidate list. On 18 labelled candidates every happening read 0.83 or more and five of six statements 0.31 or less. The reading is stored, so a candidate is not judged twice; one the judge could not read is asked again next pass.
 
-`PRISM_BREAKING` is `off | shadow | live`. **Nothing reads the columns.** A search of `api/`, `web/src`, `common/` and `correlation/` finds `breaking_*` only in `common/models.py` and `correlation/heat.py`, so even `live` shows nothing to a reader today. The programme's backend audit (2026-11-24) says the same.
+`PRISM_BREAKING` is `off | shadow | live`. **Nothing reads the columns.** A search of `api/`, `web/src`, `common/` and `correlation/` finds the `breaking_*` columns only in `common/models.py` and `correlation/heat.py` (`common/config.py` holds the settings), so even `live` shows nothing to a reader today. The programme's backend audit (2026-11-24) says the same.
 
 ## 7. Storage
 
 | Table.column | Written by | Read by |
 |---|---|---|
-| `story_events (event_id PK, story_id, noul, facet, created_at)` | `_found`, `_join`, `absorb`; `correlation/merge.py` hands a merged record's place to the survivor | `_candidates`, `_story_block`, `story_merge.py`, `tools/stories_live.py`, record page (`api/routes/events.py`), story-wide Ask (`agent/rag.py`), `breaking` (`heat.py`) |
+| `story_events (event_id PK, story_id, noul, facet, created_at)` | `_found`, `_join`, `absorb`; `correlation/merge.py` hands a merged record's place to the survivor | `_candidates`, `_story_block`, `story_merge.py`, `tools/stories_live.py`, record page (`api/routes/events.py`), the story page's facets (`api/routes/trending.py`, `correlation/threads.py`), story-wide Ask (`agent/rag.py`), `breaking` (`heat.py`) |
 | `story_verdicts (event_id, story_id, noul, facet, distance, model, created_at)` | `assign_story` | merge pass (`_PAIRS`); replay evidence |
 | `stories.anchor_event_id` | `_found`, `create_running_story` | refresh, merge pass, `common/stories.py::boundary_status` |
 | `stories.scope` | `create_running_story` | `join_floor`, listing order, merge pass |
@@ -99,7 +99,7 @@ Each remaining candidate is judged once (`_sudden`) on whether it reports a sudd
 | `stories.pinned_until` | `/api/v1/admin/stories/{slug}/pin` | `/trending` order |
 | `events.breaking_*` | `mark_breaking` | nothing |
 
-**Membership is kept in two places.** The `story_events` table and the JSONB `stories.member_event_ids` are both written (`_found`, `_join`, `absorb`). Serving reads the JSONB column (`/trending`, `/trending/{slug}`, search, related stories, podcast and X matching); only the record page, the merge pass, the assignment code and story-wide Ask read `story_events`. In production the JSONB probe caused the 2026-10-16 outage (0.0.133.1). In `shadow`, the JSONB list is kept empty by design so that a shadow story is not found by search or the record page.
+**Membership is kept in two places.** The `story_events` table and the JSONB `stories.member_event_ids` are both written (`_found`, `_join`, `absorb`). Serving reads the member list from the JSONB column (`/trending`, `/trending/{slug}` and its `/developments` pages, search, related stories, podcast and X matching). `story_events` is read by the record page, the merge pass, the assignment code, story-wide Ask and, since v0.0.138.0, the story page for each development's facet: the facet counts (`api/routes/trending.py::_facet_counts`) and the facet filter on `/developments` (`correlation/threads.py::_timeline_page`). So a story whose two stores disagree can show facet counts that do not match its list. In production the JSONB probe caused the 2026-10-16 outage (0.0.133.1). In `shadow`, the JSONB list is kept empty by design so that a shadow story is not found by search or the record page.
 
 **`stories` holds two populations.** Judge-built stories have `anchor_event_id` set; Leiden-era stories have it NULL. Nothing else tells them apart (audit S3). Code that serves both branches on it: `boundary_status` returns `verified` for a story with an anchor, and the record page falls back to a Leiden owner only for a record with no `story_events` row.
 
@@ -143,7 +143,7 @@ All default to `off` in `common/config.py`. The programme's backend audit (2026-
 
 Planned work is not built.
 - **Two membership stores** (audit S4; programme decision A7): the target is one store, `story_events`. Serving moves first (T-031, API contract II: stories, search, entities typed), then podcasts and X matching; the JSON column is dropped a release later after a backup (T-028).
-- **Leiden code and tables remain** (audit S3): T-004 deletes the code; T-028 drops `partition_runs`, `event_story`, `story_veto` after a backup. The new layer still imports `_community_facts` and `_label` from `correlation/trending.py`, and the story page and story-wide Ask still read `event_story` through `correlation/threads.py`. `make sweep` and `make score` still score the Leiden layer. No `make` target scores the live story layer.
+- **Leiden code and tables remain** (audit S3): T-004 deletes the code; T-028 drops `partition_runs`, `event_story`, `story_veto` after a backup. The new layer still imports `_community_facts` and `_label` from `correlation/trending.py`, and story-wide Ask still reads `event_story` and `partition_runs` for a record with no judge-built story (`agent/rag.py`). `correlation/threads.py` still holds the partition readers (`story_timeline`, `branch_tree_for_members`), but no served route reaches them today: the first has no caller and the second is behind the `STORY_BOUNDARY_STATUS` gate described below. `make sweep` and `make score` still score the Leiden layer. No `make` target scores the live story layer.
 - **The assignment lock is held across the judge call** (audit row 8). T-010 moves judges outside the lock; T-011 gives stories their own loop, stored centroids (today the centre is averaged from every member's gist per call) and a cheaper projection.
 - **Refresh relabels one story at a time** (audit row 11); covered by T-011.
 - **Story page**: since v0.0.138.0 (T-007) it opens on where the story stands and its latest development, one page of developments at a time. Search and related stories still count from the stored member list (T-008, T-031). T-052 is story page v2: catch up in 30 seconds, then the timeline.

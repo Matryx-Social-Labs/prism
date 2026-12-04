@@ -39,7 +39,7 @@ dev = [
     "ruff>=0.6",
 ]
 
-# Embedding bake-off only (tools/archive/score_embeddings.py). NOT a runtime dependency:
+# Embedding bake-off only (tools/score_embeddings.py). NOT a runtime dependency:
 # production embeds through fastembed's ONNX path, which needs neither torch nor
 # sentence-transformers. This group exists so Indic-specific candidates
 # (Vyakyarth, MuRIL, LaBSE) can be evaluated before one is adopted — several are

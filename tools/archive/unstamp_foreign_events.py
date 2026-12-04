@@ -53,4 +53,5 @@ async def main():
             if run:
                 await s.execute(text("UPDATE events SET regions = :r WHERE id = :id"), {"r": [x for x in regions if not x.startswith("IN-")], "id": eid})
     print(f"kept {keep} local · cleared {clear}{' (dry run)' if not run else ''}")
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

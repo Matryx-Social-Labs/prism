@@ -1,8 +1,8 @@
 # Archive
 
 Documents that describe a system, a plan or a product that no longer exists. They were moved here
-unchanged on 2026-12-04 (v0.0.137.8): nothing in them was rewritten, so links inside them may point at
-paths that have since moved. They are kept because the reasoning and the measurements still matter.
+on 2026-12-04 (v0.0.138.1). Nothing in them was rewritten; only the targets of relative links were
+re-pointed so they still open. They are kept because the reasoning and the measurements still matter.
 **Nothing here describes what runs today.** For that, start at [`../README.md`](../README.md).
 
 | Document | What it was | Read instead |

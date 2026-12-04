@@ -7,7 +7,7 @@ and the model gets blamed), too loose and the graph goes dense and stories merge
 Three constants were scaled and four were not. The four survived a model swap as
 raw mpnet numbers, and the worst of them —
 partition.STORY_EMBED_EDGE_MAX_DIST — was added with the v2 story layer AFTER
-tools/archive/tune_embed_threshold was written, so it was not even on that tool's list of
+tools/tune_embed_threshold was written, so it was not even on that tool's list of
 what a swap invalidates. That is the gap this file closes.
 """
 
@@ -52,7 +52,7 @@ def test_the_two_models_disagree_about_every_distance():
 
 def test_e5_distances_sit_inside_its_measured_range():
     """mE5's same-event median is 0.063 and its different-event median 0.145
-    (tools/archive/tune_embed_threshold). A threshold outside that band is not a
+    (tools/tune_embed_threshold). A threshold outside that band is not a
     threshold — above it everything matches, below it nothing does."""
     e5 = clustering._SCALE[E5]
     assert e5["embedding"] <= 0.063, "the near-dup tier must be tighter than the same-event median"

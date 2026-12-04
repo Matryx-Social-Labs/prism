@@ -1371,7 +1371,7 @@ defaults above are not the whole story:
 3. **Leiden readers not yet moved.** Until T-004, live code still reads the retired tables:
    `agent/rag.py` (joins `event_story` and `partition_runs` for a record with no judge-built story),
    `correlation/threads.py` (`_partitioned_members`, `branch_tree_for_members`; the latter is called
-   by `api/routes/trending.py` for the route glyph) and `common/freshness.py` (reads
+   by `api/routes/trending.py` for the route glyph, only when `STORY_BOUNDARY_STATUS` is `verified`; it is `provisional`) and `common/freshness.py` (reads
    `events.story_visible_at`). Only `correlation/partition.py` inserts rows (its loops skip while
    `PRISM_STORIES=live`); `correlation/merge.py` moves `event_story` rows when two records merge. Details: `docs/DB-SCHEMA.md`.
 

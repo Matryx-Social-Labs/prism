@@ -1,7 +1,7 @@
 """Per-script embedding quality for an arbitrary model. Offline, zero LLM cost.
 
-    uv run python -m tools.archive.score_embeddings --snapshot     # pull titles from prod, read-only
-    uv run python -m tools.archive.score_embeddings               # score the cached titles
+    uv run python -m tools.score_embeddings --snapshot     # pull titles from prod, read-only
+    uv run python -m tools.score_embeddings               # score the cached titles
 
 Reproduces the measurement recorded in correlation/clustering.py:28-52, which is
 what established that Kannada and Tamil carry no same-story signal at all:
@@ -37,7 +37,7 @@ NEWS-DOMAIN monolingual same-story AUC (production titles, entity-formed labels)
     LaBSE             0.9906     0.7949     0.7564
     Vyakyarth         0.9896     0.8355     0.7181
 
-CROSS-LINGUAL alignment, FLORES-200 P@1 (see tools/archive/score_crosslingual.py):
+CROSS-LINGUAL alignment, FLORES-200 P@1 (see tools/score_crosslingual.py):
 
     model              kannada   tamil   malayalam   assamese
     mpnet                0.875   0.935       0.925      0.715
@@ -212,7 +212,7 @@ def _loaded(model_name: str):
     This used to construct the model inside `_embed`, so every call paid for it
     again — and for a model outside fastembed's registry that means
     SentenceTransformer re-fetching ~1.1GB of torch weights. Twelve calls into
-    tools/archive/score_crosslingual_news it had produced a header and nothing else, and
+    tools/score_crosslingual_news it had produced a header and nothing else, and
     it read as a hang rather than as repeated downloads, because the progress bars
     go to stderr and the table only prints once a script finishes.
     """

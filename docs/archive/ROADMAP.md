@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Historical phasing (2026-07-27).** Milestones below predate the India-only reset, the removal of GDELT and the paid launch plan. For what shipped, read [`../CHANGELOG.md`](../CHANGELOG.md).
+> **Historical phasing (2026-07-27).** Milestones below predate the India-only reset, the removal of GDELT and the paid launch plan. For what shipped, read [`../CHANGELOG.md`](../../CHANGELOG.md).
 
 The strategy is a vertical beachhead first, then horizontal expansion by adding role lenses on the
 same backbone. This keeps scope tight (the lesson from Artifact's failure) while building toward the
@@ -8,7 +8,7 @@ full multi-role vision.
 
 ## Phase 0 — Blueprint (done)
 Research report, competitive analysis, personas, architecture, schema, and this directory. See the
-top-level [BLUEPRINT.md](../BLUEPRINT.md) and [docs/MARKET-RESEARCH.md](./MARKET-RESEARCH.md).
+top-level [BLUEPRINT.md](./BLUEPRINT.md) and [docs/MARKET-RESEARCH.md](./MARKET-RESEARCH.md).
 
 ## Phase 1 — Cybersecurity and GRC beachhead
 Ship the full experience for one role.

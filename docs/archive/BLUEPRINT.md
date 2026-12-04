@@ -1,7 +1,7 @@
 # Prism — Blueprint
 
 A one-page strategic summary. The full research report lives in
-[docs/MARKET-RESEARCH.md](./docs/MARKET-RESEARCH.md); the build detail lives in the other docs.
+[docs/MARKET-RESEARCH.md](./MARKET-RESEARCH.md); the build detail lives in the other docs.
 
 ## The concept
 A role-aware AI news intelligence platform for everyone — not a niche professional tool.

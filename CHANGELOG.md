@@ -22,16 +22,16 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   `FEATURES`, `STORYLINE-DESIGN`, `STORY-GRAPH`, `desktop-design-brief`, `PLAN-LAUNCH`,
   `REBUILD-ISSUES`, and seven finished plans from `.claude/plans/`. `docs/archive/README.md` says what
   each was and what to read instead.
-- To `tools/archive/`: sixteen finished backfills, decided bake-offs and measurements of replaced
-  layers. Run one as `python -m tools.archive.<name>`. Thirteen more that the audit listed stay in
-  `tools/` because live code, a test or a `make` target still needs them; `tools/archive/README.md`
-  lists each with what holds it.
+- To `tools/archive/`: twelve finished backfills, decided bake-offs and measurements of what was
+  replaced. Run one as `python -m tools.archive.<name>`. The other tools the audit listed stay in
+  `tools/`, because live code, a test or a `make` target still needs them or because they are not
+  finished; `tools/archive/README.md` lists each with what holds it.
 
 ### For developers
 - Comments, docstrings and links that named a moved file now give its new path (about twenty files
-  outside `docs/` and `tools/`; no behaviour changes). One log message in `correlation/clustering.py`
-  names the tool's new path. Migrations and the changelog's older entries are history and keep the old
-  paths.
+  outside `docs/` and `tools/`; no behaviour changes). Migrations and the changelog's older entries
+  are history and keep the old paths. `tools/archive/unstamp_foreign_events.py` no longer runs when
+  imported.
 - Found while writing `STORIES.md`, not fixed here: `common/indexnow.py` never announces a story,
   because it tests a module constant that is `provisional` rather than the story's own status.
 

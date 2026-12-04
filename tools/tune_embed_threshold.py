@@ -1,7 +1,7 @@
 """Recalibrate the embedding distance thresholds for a candidate model. Offline.
 
-    uv run python -m tools.archive.tune_embed_threshold --snapshot   # titles for gold_pairs, read-only
-    uv run python -m tools.archive.tune_embed_threshold
+    uv run python -m tools.tune_embed_threshold --snapshot   # titles for gold_pairs, read-only
+    uv run python -m tools.tune_embed_threshold
 
 WHY THIS MUST RUN BEFORE ANY MODEL SWAP (issue B0).
 
@@ -62,8 +62,8 @@ DEPENDENTS = {
 async def build_snapshot() -> None:
     import asyncpg
 
-    from tools.archive.score_embeddings import _db_url
     from tools.gold_pairs import GOLD_PAIRS
+    from tools.score_embeddings import _db_url
 
     ids = sorted({a for pair in GOLD_PAIRS for a in pair})
     c = await asyncpg.connect(_db_url(), timeout=120)
@@ -97,7 +97,7 @@ def _cdet(pos: list[float], neg: list[float], thr: float) -> tuple[float, float,
 def _distances(model: str, titles: dict, usable: list):
     import numpy as np
 
-    from tools.archive.score_embeddings import _embed
+    from tools.score_embeddings import _embed
 
     ids = sorted({x for a, b, _ in usable for x in (a, b)})
     pre = "passage: " if "e5" in model.lower() else ""

@@ -110,7 +110,7 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 | `db` | Alembic environment; one migration head (CI fails on two) | `versions/` |
 | `worker` | The worker entry point | `__main__.py` |
 | `evals`, `design` | Offline eval harness; design-token CSS generation checked in CI | `evals/run_all.py`, `design/gen_css.py` |
-| `tools` | Offline and operations scripts, gold label sets; sixteen finished scripts are in `tools/archive/` | `tools/` |
+| `tools` | Offline and operations scripts, gold label sets; twelve finished scripts are in `tools/archive/` | `tools/` |
 | `web` | Next.js app | `src/app/**`, `src/components/**`, `src/lib/api.ts`, `src/middleware.ts` |
 
 `common/models.py` is not the whole schema: some tables are reached only through raw SQL (for example
@@ -232,7 +232,7 @@ change needs a `vector(...)` migration.
 - **CI** (`.github/workflows/ci.yml`). Job `backend · lint + import + migrate + tests`: ruff, design-token
   check, import check, single migration head, `alembic upgrade head` and downgrade, then
   `PRISM_REQUIRE_DB=1` pytest. Job `web · test + typecheck + build`: vitest, eslint, `tsc --noEmit`,
-  `next build`, `check:guides`, `check:charts`. Both skip on `main`. On a push to `main` a `vouched` job
+  `next build`, `check:guides`, `check:charts`, `check:cache`. Both skip on `main`. On a push to `main` a `vouched` job
   re-reads those two check results for the same SHA and does not re-run tests; `deploy-web` then deploys
   to Vercel. `preview.yml` is manual only.
 - **Migrations** run at API boot (section 2.2). Moving them to a release step is T-026.
@@ -264,13 +264,13 @@ change needs a `vector(...)` migration.
   `PRISM_REQUIRE_DB=1` turns a skipped database test into a failure; CI sets it. `make check` is the
   full local gate.
 - **Web:** `cd web && npm test` (vitest, jsdom, Testing Library); tests sit beside code as
-  `web/src/**/*.test.ts(x)`. `make web` adds lint, typecheck, build and the two custom checks.
+  `web/src/**/*.test.ts(x)`. `make web` adds lint, typecheck, build and two of CI's three custom checks (`check:guides`, `check:charts`); CI also runs `check:cache`.
 
 ## 3. Retired but still in the code
 
 | What | Where it lives | What replaced it | Removed by |
 |---|---|---|---|
-| Leiden global partition and branch tree | `correlation/partition.py`; `partition_runs` and `event_story` tables; `threads.story_timeline` and `branch_tree_for_members` still read them | Persistent stories: `correlation/stories.py`, `story_merge.py`; tables `stories`, `story_events` | Code: T-004. Tables: T-028, after a backup (T-026) |
+| Leiden global partition and branch tree | `correlation/partition.py`; `partition_runs` and `event_story` tables. Still read by story-wide Ask (`agent/rag.py`) for a record with no judge-built story; the readers in `correlation/threads.py` (`story_timeline`, `branch_tree_for_members`) are not reached by a served route today | Persistent stories: `correlation/stories.py`, `story_merge.py`; tables `stories`, `story_events` | Code: T-004. Tables: T-028, after a backup (T-026) |
 | `reconcile_stories` and the community detection it uses | `correlation/trending.py`; `correlation/stories.py` still imports its private helpers `_community_facts` and `_label` | `stories.refresh_stories` | T-004 |
 | Hourly LLM veto over the partition | `correlation.partition.persist_veto_overlay`, `story_veto` table, `prism_veto_enabled` (default `True`) | none needed | T-004; tables T-028 |
 | Partition and veto worker loops | `worker/__main__.py` (`_partition_reconciler`, `_veto_reconciler`); skip each cycle while `prism_stories == "live"` | none | T-004 |

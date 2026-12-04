@@ -94,7 +94,7 @@ export async function trendingCard(slug: string, format: CardFormat): Promise<Bu
 }
 
 /**
- * The quote card (PLAN-LAUNCH §6): the sentence as the article printed it, who
+ * The quote card (docs/archive/PLAN-LAUNCH.md §6): the sentence as the article printed it, who
  * said it, and OUTLET · [n] · DATE · LANGUAGE — the language it was PRINTED in,
  * because the verbatim check is against the article, not the speaker. The
  * language is printed by its English name: Satori does not shape Indic scripts.

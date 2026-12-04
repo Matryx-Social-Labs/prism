@@ -2,7 +2,7 @@
 
     uv run python -m tools.score_cascade
 
-WHY THIS AND NOT tools/archive/tune_embed_threshold. That tool scores the embedding tier
+WHY THIS AND NOT tools/tune_embed_threshold. That tool scores the embedding tier
 ALONE — it asks "if cosine distance were the only signal, how good is it?". The
 production matcher is a five-tier cascade (CVE id, canonical URL, title trigram,
 embedding, entity overlap) with greedy first-match, and an article is matched to
@@ -120,7 +120,7 @@ MODELS = [
 # 0.145, so the live 0.12 sits BETWEEN them and sweeps in roughly a third of
 # unrelated pairs: measured 76 false merges against mpnet's 3.
 #
-# Values below come from the percentile mapping in tools/archive/tune_embed_threshold.
+# Values below come from the percentile mapping in tools/tune_embed_threshold.
 THRESHOLDS = {
     "intfloat/multilingual-e5-base": {
         "EMBEDDING_DISTANCE_THRESHOLD": 0.050,

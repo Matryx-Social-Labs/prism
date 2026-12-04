@@ -87,7 +87,7 @@ the status first.
 
 [`archive/`](./archive/README.md) holds the first blueprint and roadmap, the July 2026 product
 documents, the two designs of the Leiden story layer, the first desktop design brief, the launch
-plan, the rebuild's defect log, the old `todos.md` and the finished plans. Each was moved unchanged.
+plan, the rebuild's defect log, the old `todos.md` and the finished plans. Each was moved as it was.
 Finished scripts are in [`../tools/archive/`](../tools/archive/README.md).
 
 ## Keeping these true

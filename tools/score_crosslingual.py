@@ -1,9 +1,9 @@
 """Cross-lingual alignment per Indian language, for candidate embedding models.
 
     uv sync --group bench
-    uv run python -m tools.archive.score_crosslingual
+    uv run python -m tools.score_crosslingual
 
-WHY THIS AND NOT THE MONOLINGUAL TEST. tools/archive/score_embeddings measures whether
+WHY THIS AND NOT THE MONOLINGUAL TEST. tools/score_embeddings measures whether
 two same-language articles about one event land close. This measures whether a
 Kannada article and its English counterpart land close — which is what decides
 if multilingual ingestion actually pays for itself. A Hindi and an English report
