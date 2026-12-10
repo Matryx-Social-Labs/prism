@@ -5,8 +5,9 @@ import { ChartRow } from "@/components/ChartRow";
 import { EntityQuotes } from "@/components/reading/EntityQuotes";
 import { MetaLine, PageTitle, ReadingColumns } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
+import { ArrowLeft, ArrowRight } from "@/components/icons";
 import { BackBar, EmptyState } from "@/components/ui";
-import { ENTITY_PAGE, fetchEntity, type EntityPage as EntityPayload } from "@/lib/api";
+import { fetchEntity, type EntityPage as EntityPayload } from "@/lib/api";
 import { SCHEMA_KIND } from "@/lib/entities";
 import { stateBySlug } from "@/lib/regions";
 import { breadcrumbLd, entityLd, jsonLd, quotationsLd, robotsUnless, social } from "@/lib/seo";
@@ -24,17 +25,27 @@ import { SITE_URL } from "@/lib/site";
 // Rendered per request by decision: no route `revalidate`, no generateStaticParams.
 // scripts/check-cache-windows.mjs says why, and fails the build if that changes.
 
-// null only for a page that does not exist; an outage throws (a 5xx, not a 404).
-const load = (slug: string, page: number): Promise<EntityPayload | null> => fetchEntity(slug, page);
+// null only for a page that does not exist (or a malformed cursor); an outage throws (a 5xx, not a 404).
+const load = (slug: string, before?: string): Promise<EntityPayload | null> => fetchEntity(slug, before);
 
-type Params = { params: Promise<{ slug: string }>; searchParams?: Promise<{ page?: string }> };
+type Params = { params: Promise<{ slug: string }>; searchParams?: Promise<{ page?: string | string[]; before?: string | string[] }> };
 
-/** ?page=N, a whole number from 1; anything else reads as the first page. */
-const pageOf = async (searchParams: Params["searchParams"]) => {
-  const n = Number((await searchParams)?.page);
-  return Number.isInteger(n) && n > 1 ? n : 1;
+/**
+ * Older records are read by the API's cursor (`?before=`, T-032-b). The offset
+ * pages they replaced (`?page=N`, indexed until 2026-12) 308 to the first page
+ * before anything is fetched; a cursor cannot say which page N was.
+ */
+const cursorOf = async (slug: string, searchParams: Params["searchParams"]): Promise<string | undefined> => {
+  const q = await searchParams;
+  if (q?.page !== undefined) permanentRedirect(entityPath(slug));
+  if (Array.isArray(q?.before)) notFound(); // a repeated ?before= names no one page
+  return q?.before || undefined;
 };
-const pageHref = (slug: string, n: number) => (n > 1 ? `/entity/${slug}?page=${n}` : `/entity/${slug}`);
+/** Encoded once: a slug can be in an Indian script and Node refuses a raw non-ASCII Location,
+ *  but Next 15 hands the segment over already percent-encoded. The URL parser encodes the
+ *  raw characters and leaves an existing %XX alone. */
+const entityPath = (slug: string) => new URL(`/entity/${slug}`, SITE_URL).pathname;
+const olderHref = (slug: string, cursor: string) => `${entityPath(slug)}?before=${encodeURIComponent(cursor)}`;
 
 /**
  * A state's own name has one page, its hub: /entity/karnataka and
@@ -50,25 +61,25 @@ function deferToStateHub(slug: string): void {
 export async function generateMetadata({ params, searchParams }: Params): Promise<Metadata> {
   const { slug } = await params;
   deferToStateHub(slug);
-  const n = await pageOf(searchParams);
-  const page = await load(slug, n);
+  const before = await cursorOf(slug, searchParams);
+  const page = await load(slug, before);
   if (!page) return { title: "Not found", robots: { index: false, follow: true } };
   const { entity, record_count, indexable } = page;
   const said = (page.quotes?.length ?? 0) >= SAID_IN_TITLE;
   const base = said ? `${entity.name} — what was said, and every record` : `${entity.name} — every record`;
-  const title = n > 1 ? `${base}, page ${n}` : base;
+  const title = before ? `${base}, older records` : base;
   const description = said
     ? saidDescription(entity.name, page.quote_count ?? 0, page.reported_count ?? 0, page.quoted_records ?? 0)
     : `Every Prism record naming ${entity.name}: ${record_count} ${record_count === 1 ? "story" : "stories"} from monitored Indian outlets, each with its reports, what changed and who said what.`;
   return {
     title,
     description,
-    // Each page of older records is its own address, never folded into page one.
-    alternates: { canonical: pageHref(entity.slug, n) },
-    ...social(title, description, pageHref(entity.slug, n)),
-    // A stub still resolves for the reader and still passes its links on; it
-    // simply does not ask for the crawl budget the records need.
-    ...robotsUnless(indexable),
+    // Canonical on the first page (T-032-b default; a self canonical is the alternative — it also changes the social URL below).
+    alternates: { canonical: entityPath(entity.slug) },
+    ...social(title, description, entityPath(entity.slug)),
+    // A stub, or a page of older records, still resolves for the reader and still
+    // passes its links on; it simply does not ask for the crawl budget the records need.
+    ...robotsUnless(indexable && !before),
   };
 }
 
@@ -90,9 +101,9 @@ function saidDescription(name: string, quotes: number, reported: number, records
 export default async function EntityHubPage({ params, searchParams }: Params) {
   const { slug } = await params;
   deferToStateHub(slug);
-  const n = await pageOf(searchParams);
-  const page = await load(slug, n);
-  if (!page || (n > 1 && page.records.length === 0)) notFound();
+  const before = await cursorOf(slug, searchParams);
+  const page = await load(slug, before);
+  if (!page || (before && page.records.length === 0)) notFound();
   const { entity, record_count, records } = page;
   const url = `${SITE_URL}/entity/${entity.slug}`;
   const kind = SCHEMA_KIND[entity.schema_type];
@@ -108,7 +119,8 @@ export default async function EntityHubPage({ params, searchParams }: Params) {
   // tickers and sectors only).
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(entityLd(entity, url, record_count, records, quotesLd)) }} />
+      {/* The CollectionPage's url is the first page's: a page of older records lists nothing under it. */}
+      {!before && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(entityLd(entity, url, record_count, records, quotesLd)) }} />}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbLd([{ name: "Prism", url: `${SITE_URL}/` }, { name: entity.name, url }])) }} />
       <div className="contents lg:hidden">
         <BackBar label="Today" href="/feed" />
@@ -131,7 +143,7 @@ export default async function EntityHubPage({ params, searchParams }: Params) {
                 id="entity-stories"
                 title="Stories"
                 count={record_count}
-                sub={n > 1 ? `newest first · page ${n} of ${Math.ceil(record_count / ENTITY_PAGE)}` : records.length < record_count ? `newest first · the latest ${records.length}` : records.length > 1 ? "newest first" : undefined}
+                sub={before ? "older records · newest first" : records.length < record_count ? `newest first · the latest ${records.length}` : records.length > 1 ? "newest first" : undefined}
               />
               {records.length === 0 ? (
                 <EmptyState title="No stories name this actor yet">A story joins this page when a report on it names {entity.name}.</EmptyState>
@@ -142,15 +154,25 @@ export default async function EntityHubPage({ params, searchParams }: Params) {
                   ))}
                 </ol>
               )}
-              {(n > 1 || n * ENTITY_PAGE < record_count) && (
+              {(before || page.next_before) && (
                 <nav aria-label="More records" className="flex flex-wrap justify-between gap-3 pt-2">
-                  {n > 1 ? <Link href={pageHref(entity.slug, n - 1)} className="p-link">← Newer records</Link> : <span />}
-                  {n * ENTITY_PAGE < record_count && <Link href={pageHref(entity.slug, n + 1)} className="p-link">Older records →</Link>}
+                  {before ? (
+                    <Link href={entityPath(entity.slug)} className="p-link inline-flex min-h-11 items-center gap-1">
+                      <ArrowLeft size={14} /> Newest records
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                  {page.next_before && (
+                    <Link href={olderHref(entity.slug, page.next_before)} className="p-link inline-flex min-h-11 items-center gap-1">
+                      Older records <ArrowRight size={14} />
+                    </Link>
+                  )}
                 </nav>
               )}
             </section>
             {/* The quotes are read from the newest records: page one only, never repeated. */}
-            {n === 1 && <EntityQuotes page={page} />}
+            {!before && <EntityQuotes page={page} />}
           </>
         }
       />

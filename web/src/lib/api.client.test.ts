@@ -293,7 +293,8 @@ describe("phase 4 URLs and clocks", () => {
     ["fetchArchiveDay", () => fetchArchiveDay("2026-10-01", 77), "/api/v1/archive/2026-10-01", 77],
     ["fetchStorySitemap", () => fetchStorySitemap(1800), "/api/v1/sitemap/stories", 1800],
     ["fetchEntity page 1", () => fetchEntity("dk-shivakumar"), "/api/v1/entity/dk-shivakumar", 300],
-    ["fetchEntity page 2", () => fetchEntity("x", 2), "/api/v1/entity/x?limit=30&offset=30", 300],
+    // The cursor's "+" (its UTC offset) must reach the API as %2B, never read back as a space.
+    ["fetchEntity older", () => fetchEntity("x", "2026-10-27T10:00:00+00:00~e1"), "/api/v1/entity/x?before=2026-10-27T10%3A00%3A00%2B00%3A00~e1", 300],
     ["fetchEntity encoded slug", () => fetchEntity("a b"), "/api/v1/entity/a%20b", 300],
     ["fetchSources", () => fetchSources(), "/api/v1/sources", 300],
     ["fetchRegions", () => fetchRegions(), "/api/v1/regions", 3600],
@@ -336,6 +337,13 @@ describe("fetchEntity errors", () => {
     await expect(fetchEntity("x")).rejects.toThrow("entity failed: 500");
     empty200();
     await expect(fetchEntity("x")).rejects.toThrow("entity failed: 200");
+  });
+
+  it("a malformed cursor's 422 is null (the page's 404); without a cursor a 422 still throws", async () => {
+    serve({ detail: "malformed cursor" }, 422);
+    await expect(fetchEntity("x", "junk")).resolves.toBeNull();
+    serve({ detail: "nope" }, 422);
+    await expect(fetchEntity("x")).rejects.toThrow("entity failed: 422");
   });
 });
 

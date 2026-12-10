@@ -604,6 +604,8 @@ export interface EntityPage {
   /** False for a stub: the page renders, but asks not to be indexed. */
   indexable: boolean;
   records: FeedItem[];
+  /** Cursor for the next (older) page, `?before=`; null or absent at the end. */
+  next_before?: Schema<"EntityPage">["next_before"];
   /** Who they are, as the articles put it: the role their quoted records repeat most; null when none. */
   role?: string | null;
   /** "What <name> said": every quote (direct) and report (reported) that passed the
@@ -619,15 +621,14 @@ export interface EntityPage {
 /** A quote on an actor's page: the story page's row for it, the record it is on, and its [n] there. */
 export type EntityQuote = Schema<"EntityQuote">;
 
-/** Records per page of an actor's list (api/routes/entity: limit, offset). */
-export const ENTITY_PAGE = 30;
-
-export async function fetchEntity(slug: string, page = 1): Promise<EntityPage | null> {
-  const older = page > 1 ? { limit: ENTITY_PAGE, offset: (page - 1) * ENTITY_PAGE } : undefined;
+/** An actor's page; `before` (a `next_before`) reads the older records after it.
+ *  A malformed cursor is the API's 422: null, as a page that does not exist. */
+export async function fetchEntity(slug: string, before?: string): Promise<EntityPage | null> {
   const reply = await api.GET("/api/v1/entity/{slug}", {
-    params: { path: { slug }, query: older },
+    params: { path: { slug }, query: before ? { before } : undefined },
     next: { revalidate: 300 },
   });
+  if (before && reply.response.status === 422) return null;
   // T-032-c: EntityPage carries FeedItem, which drifts from the schema.
   return orMissing(reply, "entity") as EntityPage | null;
 }

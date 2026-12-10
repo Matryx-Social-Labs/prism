@@ -5,7 +5,10 @@ import { SITE_URL } from "@/lib/site";
 
 const fetchEntity = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), fetchEntity }));
-vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
+vi.mock("next/navigation", () => ({
+  notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  permanentRedirect: (to: string) => { throw new Error(`NEXT_REDIRECT ${to}`); },
+}));
 
 import EntityHubPage, { generateMetadata } from "@/app/entity/[slug]/page";
 
@@ -159,6 +162,7 @@ describe("/entity/[slug] — title and description", () => {
 
 // "4630 stories · the latest 30" with no way to the rest (2026-11-02): older
 // records are pages a reader and a crawler can follow, NYT's author page "Show more".
+// T-032-b: read by the API's cursor (?before=), not an offset; the old ?page=N addresses 308 home.
 describe("older records", () => {
   const rec = (id: string) =>
     ({
@@ -167,31 +171,82 @@ describe("older records", () => {
       cve_ids: [], tickers: [], catalyst: null, price_impact_direction: null, headline_lang: null, available_languages: ["en"],
       last_updated_at: "2026-10-27T10:00:00Z", latest_published_at: "2026-10-27T10:00:00Z", score: 0, outlets: [],
     }) as unknown as EntityPage["records"][number];
-  const at = (n: number | undefined) => ({ params: Promise.resolve({ slug: "dk-shivakumar" }), searchParams: Promise.resolve(n ? { page: String(n) } : {}) });
+  const CURSOR = "2026-10-27T10:00:00+00:00~e1";
+  const at = (q: Record<string, string | string[]> = {}, slug = "dk-shivakumar") => ({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(q) });
 
-  it("links the next page of older records from the first", async () => {
-    fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("a")] }));
-    render(await EntityHubPage(at(undefined)));
-    expect(fetchEntity).toHaveBeenCalledWith("dk-shivakumar", 1);
-    expect(screen.getByRole("link", { name: /Older records/ })).toHaveAttribute("href", "/entity/dk-shivakumar?page=2");
-    expect(screen.queryByRole("link", { name: /Newer records/ })).toBeNull();
+  it("links older records by the cursor from the first page, encoded and followable", async () => {
+    fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("a")], next_before: CURSOR }));
+    render(await EntityHubPage(at()));
+    expect(fetchEntity).toHaveBeenCalledWith("dk-shivakumar", undefined);
+    const older = screen.getByRole("link", { name: /Older records/ });
+    expect(older).toHaveAttribute("href", "/entity/dk-shivakumar?before=2026-10-27T10%3A00%3A00%2B00%3A00~e1");
+    expect(older).not.toHaveAttribute("rel");
+    expect(older.className).toMatch(/\bmin-h-11\b/); // a 44 px tap target
+    expect(screen.queryByRole("link", { name: /Newest records/ })).toBeNull();
+    expect(screen.queryByText(/page \d+ of/)).toBeNull();
   });
 
-  it("reads a later page, links both ways, and names itself as the canonical address", async () => {
-    fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("b")] }));
-    render(await EntityHubPage(at(2)));
-    expect(fetchEntity).toHaveBeenCalledWith("dk-shivakumar", 2);
-    expect(screen.getByRole("link", { name: /Newer records/ })).toHaveAttribute("href", "/entity/dk-shivakumar");
-    expect(screen.getByRole("link", { name: /Older records/ })).toHaveAttribute("href", "/entity/dk-shivakumar?page=3");
-    const meta = await generateMetadata(at(2));
-    expect(meta.alternates?.canonical).toBe("/entity/dk-shivakumar?page=2");
-  });
-
-  it("has no older link on the last page, and a page past the end is not found", async () => {
-    fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("c")] }));
-    render(await EntityHubPage(at(3)));
+  it("has no older link when the API has no cursor", async () => {
+    fetchEntity.mockResolvedValue(page([], { record_count: 1, records: [rec("a")], next_before: null }));
+    render(await EntityHubPage(at()));
     expect(screen.queryByRole("link", { name: /Older records/ })).toBeNull();
+  });
+
+  it("reads a cursor page, links back to the newest, and lists only the breadcrumb", async () => {
+    fetchEntity.mockResolvedValue(page(THREE, { record_count: 75, records: [rec("b")], next_before: null }));
+    const { container } = render(await EntityHubPage(at({ before: CURSOR })));
+    expect(fetchEntity).toHaveBeenCalledWith("dk-shivakumar", CURSOR);
+    expect(screen.getByRole("link", { name: /Newest records/ })).toHaveAttribute("href", "/entity/dk-shivakumar");
+    expect(screen.getByRole("link", { name: /Newest records/ }).className).toMatch(/\bmin-h-11\b/);
+    expect(screen.queryByRole("heading", { name: /said/ })).toBeNull();
+    expect(blocks(container).map((b) => b["@type"])).toEqual(["BreadcrumbList"]);
+  });
+
+  it("a cursor page is noindex, follow with the canonical on the first page", async () => {
+    fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("b")] }));
+    const meta = await generateMetadata(at({ before: CURSOR }));
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates?.canonical).toBe("/entity/dk-shivakumar");
+    expect(meta.title).toBe("DK Shivakumar — every record, older records");
+  });
+
+  it("a cursor page of a thin entity is noindex too", async () => {
+    fetchEntity.mockResolvedValue(page([], { indexable: false, records: [rec("b")] }));
+    expect((await generateMetadata(at({ before: CURSOR }))).robots).toEqual({ index: false, follow: true });
+  });
+
+  it("the first page stays indexable and its own canonical", async () => {
+    fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("a")] }));
+    const meta = await generateMetadata(at());
+    expect("robots" in meta).toBe(false);
+    expect(meta.alternates?.canonical).toBe("/entity/dk-shivakumar");
+  });
+
+  it.each(["3", "1"])("an old ?page=%s address 308s to the first page before anything is fetched", async (n) => {
+    await expect(EntityHubPage(at({ page: n }))).rejects.toThrow("NEXT_REDIRECT /entity/dk-shivakumar");
+    await expect(generateMetadata(at({ page: n }))).rejects.toThrow("NEXT_REDIRECT /entity/dk-shivakumar");
+    expect(fetchEntity).not.toHaveBeenCalled();
+  });
+
+  it("an old ?page= address of a non-Latin slug 308s to an encoded Location (Node refuses a raw one)", async () => {
+    const kn = "ಸಿದ್ದರಾಮಯ್ಯ";
+    const to = `NEXT_REDIRECT /entity/${encodeURIComponent(kn)}`;
+    await expect(EntityHubPage(at({ page: "3" }, kn))).rejects.toThrow(to);
+    await expect(generateMetadata(at({ page: "3" }, kn))).rejects.toThrow(to);
+    // Next 15 hands the segment over still percent-encoded: encoded once, never %25-encoded again.
+    await expect(EntityHubPage(at({ page: "3" }, encodeURIComponent(kn)))).rejects.toThrow(new RegExp(`${to}$`));
+  });
+
+  it("a repeated ?before= is not found, never fetched", async () => {
+    await expect(EntityHubPage(at({ before: [CURSOR, CURSOR] }))).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(generateMetadata(at({ before: [CURSOR, CURSOR] }))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(fetchEntity).not.toHaveBeenCalled();
+  });
+
+  it("an exhausted cursor (no records) and a malformed one (null) are not found", async () => {
     fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [] }));
-    await expect(EntityHubPage(at(9))).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(EntityHubPage(at({ before: CURSOR }))).rejects.toThrow("NEXT_NOT_FOUND");
+    fetchEntity.mockResolvedValue(null);
+    await expect(EntityHubPage(at({ before: "junk" }))).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });
