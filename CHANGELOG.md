@@ -3,6 +3,26 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.53] - 2026-12-11
+
+### Added — sessions know their device, and a phone app can sign in and manage them (T-034 phase 1)
+- **A session remembers the device it was issued to.** A phone app's session stays alive while it is used:
+  each use moves its expiry 30 days on, checked at most once an hour. The web's session keeps its fixed
+  30 days, as before.
+- **A phone app receives its session in the sign-in reply.** A sign-in that names a device and comes from
+  the app gets a `token` key in the reply and no cookie. A browser never does: anything that sends Origin or
+  Sec-Fetch-Site gets the HttpOnly cookie and no token, as before. Signing in again on the same device
+  replaces that device's earlier session.
+- **A signed-in reader can see and sign out their devices.** `GET /api/v1/me/sessions` lists them, newest
+  first, with the one asking marked; `DELETE /api/v1/me/sessions/{id}` signs one out (404 alike for none
+  and for another reader's); `DELETE /api/v1/me/sessions` signs out everywhere else and says how many.
+  None of these replies is stored by a shared cache.
+- **Google sign-in accepts several client ids** (web, iOS, Android), comma-separated in the one existing
+  `GOOGLE_CLIENT_ID` setting.
+- Nothing changes for a reader on the web.
+- Migration `a5467f2955ed` adds four nullable columns to `sessions`: the device id, platform, app version
+  and when it was last used.
+
 ## [0.0.141.51] - 2026-12-11
 
 ### Fixed — the backend suite gives the same result on a reused test database (T-032-d)

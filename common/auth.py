@@ -259,7 +259,10 @@ async def resolve_session(session: AsyncSession, bearer: str) -> UUID | None:
     is locked, so an expired or concurrently deleted session is never revived, and
     a row another request is touching is skipped rather than waited on. That lock
     and write are held until the caller's transaction commits (get_db commits on
-    success), so a request takes them at most once an hour per session."""
+    success), so a request takes them at most once an hour per session. A revoke
+    from another device can therefore wait behind one slow request (a streaming
+    answer, say) at most once an hour per session; the touch is not committed early
+    because get_db sets per-transaction settings."""
     return (
         await session.execute(
             text(

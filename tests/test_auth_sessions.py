@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from common import auth
+from common.config import get_settings
 from common.db import session_scope
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -83,7 +84,7 @@ async def test_resolve_slides_a_device_sessions_expiry_once_the_touch_interval_h
     assert await _resolve(token) == users[0]
 
     row = await _row(token)
-    assert row.expires_at > row.now + timedelta(days=29)
+    assert row.expires_at > row.now + timedelta(days=get_settings().prism_session_ttl_days, minutes=-1)
     assert row.now - row.last_seen_at < timedelta(minutes=1)
 
 
@@ -109,18 +110,46 @@ async def test_resolve_does_not_write_inside_the_touch_interval(users):
     assert (after.expires_at, after.last_seen_at) == (before.expires_at, before.last_seen_at)
 
 
+async def _tuple(token: str):
+    """xmax keeps a FOR UPDATE locker's id after it commits; ctid moves on any write."""
+    async with session_scope() as s:
+        return (
+            await s.execute(text("SELECT xmax::text, ctid::text FROM sessions WHERE token_hash = :h"),
+                            {"h": auth._hash(token)})
+        ).one()
+
+
 async def test_resolve_inside_the_touch_interval_takes_no_row_lock(users):
     token = await _create(users[0], PHONE)
     await _set(token, expires_at=timedelta(days=1), last_seen_at=timedelta(minutes=-10))
+    # The plan a full table gets (token_hash index first): on a near-empty table the planner
+    # filters the outer scan first, finds nothing stale, and never reaches the lock at all.
+    async with session_scope() as s:
+        await s.execute(
+            text("INSERT INTO sessions (id, user_id, token_hash, expires_at) SELECT gen_random_uuid(), :u, "
+                 "md5(random()::text || g), now() + interval '1 day' FROM generate_series(1, 1000) g"),
+            {"u": str(users[1])},
+        )
+        await s.execute(text("ANALYZE sessions"))
+    before = await _tuple(token)
 
     async with session_scope() as s:
-        # The plan a full table gets (token_hash index first): on a near-empty table the
-        # planner scans and hashes instead, and an empty hash side never runs the lock.
-        await s.execute(text("SET LOCAL enable_seqscan = off"))
-        await s.execute(text("SET LOCAL enable_hashjoin = off"))
         assert await auth.resolve_session(s, token) == users[0]
         # A row lock (or any write) assigns this transaction an id; a plain read does not.
         assert (await s.execute(text("SELECT pg_current_xact_id_if_assigned()"))).scalar_one() is None
+
+    assert await _tuple(token) == before
+
+
+async def test_a_session_another_transaction_has_locked_still_resolves(users):
+    token = await _create(users[0], PHONE)
+    await _set(token, expires_at=timedelta(days=1), last_seen_at=timedelta(hours=-2))
+
+    async with session_scope() as holder:
+        await holder.execute(text("SELECT 1 FROM sessions WHERE token_hash = :h FOR UPDATE"), {"h": auth._hash(token)})
+        async with session_scope() as s:
+            await s.execute(text("SET LOCAL lock_timeout = '2s'"))  # a wait fails here rather than hangs
+            assert await auth.resolve_session(s, token) == users[0]
 
 
 async def test_an_expired_session_is_not_revived_by_the_sliding_update(users):
@@ -150,10 +179,10 @@ async def test_sign_in_with_a_device_id_another_user_holds_leaves_their_session_
     assert await _resolve(theirs) == users[1]
 
 
-async def test_signing_in_again_on_the_same_device_replaces_that_users_earlier_row(users):
+async def test_signing_in_again_on_the_same_device_id_replaces_that_users_earlier_row_whatever_the_platform(users):
     first = await _create(users[0], PHONE)
 
-    second = await _create(users[0], PHONE)
+    second = await _create(users[0], auth.Device(id=PHONE.id, platform="android", app_version="2.0"))
 
     assert await _resolve(first) is None
     assert await _resolve(second) == users[0]

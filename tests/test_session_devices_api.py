@@ -22,6 +22,7 @@ from tests.test_projection_summary import _db_reachable
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 OURS = "http://localhost:3000"  # in cors_origin_list by default
+THEIRS = "https://evil.example"
 IOS = {"id": "ios-install.1_A", "platform": "ios", "app_version": "1.4.0+12"}
 ANDROID = {"id": "android-install-2", "platform": "android"}
 GOOGLE_APP = "prism-ios.apps.googleusercontent.com"
@@ -85,7 +86,7 @@ async def _cleanup(*emails: str):
 async def db(monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
-    # One reader signs in on several devices here, faster than the link cooldown allows.
+    # One reader signs in on several devices here, faster than the per-email link cooldown allows.
     monkeypatch.setattr(get_settings(), "prism_magic_request_cooldown_s", 0)
 
 
@@ -137,6 +138,18 @@ async def test_a_device_request_with_sec_fetch_site_and_no_origin_is_treated_as_
         async with _client() as c:
             r = await _verify(c, email, IOS, headers={"Sec-Fetch-Site": "same-site"})
         # Assert
+        assert r.status_code == 200, r.text
+        assert "token" not in r.json()
+        assert "httponly" in r.headers["set-cookie"].lower()
+    finally:
+        await _cleanup(email)
+
+
+async def test_a_device_request_with_origin_null_is_treated_as_the_web(db):
+    email = _email()
+    try:
+        async with _client() as c:
+            r = await _verify(c, email, IOS, headers={"Origin": "null"})
         assert r.status_code == 200, r.text
         assert "token" not in r.json()
         assert "httponly" in r.headers["set-cookie"].lower()
@@ -235,7 +248,7 @@ async def test_revoking_my_other_session_is_204_and_its_token_is_refused_at_once
                 f"/api/v1/me/sessions/{tablet_session['id']}", headers=_bearer(phone)
             )
         # Assert
-        assert r.status_code == 204
+        assert r.status_code == 204 and r.headers["cache-control"] == "private, no-store"
         assert await _me_status(tablet) == 401
         assert await _me_status(phone) == 200
     finally:
@@ -255,7 +268,7 @@ async def test_revoke_all_keeps_the_current_session_and_reports_the_count(db):
             r = await c.delete("/api/v1/me/sessions", headers=_bearer(phone))
         # Assert
         assert r.status_code == 200, r.text
-        assert r.json() == {"revoked": 2}
+        assert r.json() == {"revoked": 2} and r.headers["cache-control"] == "private, no-store"
         assert await _me_status(tablet) == 401
         assert [s["current"] for s in await _sessions(phone)] == [True]
     finally:
@@ -284,19 +297,56 @@ async def test_a_native_sign_in_reply_carrying_the_token_is_never_stored(db):
         await _cleanup(email)
 
 
-@pytest.mark.parametrize(
-    "method, path",
-    [
-        ("GET", "/api/v1/me/sessions"),
-        ("DELETE", f"/api/v1/me/sessions/{uuid.uuid4()}"),
-        ("DELETE", "/api/v1/me/sessions"),
-    ],
-)
+SESSION_ROUTES = [
+    ("GET", "/api/v1/me/sessions"),
+    ("DELETE", f"/api/v1/me/sessions/{uuid.uuid4()}"),
+    ("DELETE", "/api/v1/me/sessions"),
+]
+
+
+@pytest.mark.parametrize("method, path", SESSION_ROUTES)
 async def test_the_session_routes_are_401_signed_out(db, method, path):
     async with _client() as c:
         r = await c.request(method, path)
     assert r.status_code == 401
     assert r.json()["error"]["code"] == "unauthorized"
+
+
+@pytest.mark.parametrize("method, path", SESSION_ROUTES)
+async def test_the_session_routes_are_401_to_a_signed_out_bearer(db, method, path):
+    email = _email()
+    try:
+        token = await _native_token(email, IOS)
+        async with _client() as c:
+            assert (await c.delete("/api/v1/auth/session", headers=_bearer(token))).status_code == 204
+            r = await c.request(method, path, headers=_bearer(token))
+        assert r.status_code == 401
+    finally:
+        await _cleanup(email)
+
+
+async def test_the_web_lists_and_revokes_with_its_cookie_and_another_sites_page_cannot(db):
+    email = _email()
+    try:
+        # Arrange: a phone session, and the web signed in as it is, holding only the cookie.
+        phone = await _native_token(email, IOS)
+        [phone_session] = await _sessions(phone)
+        async with _client() as c:
+            assert (await _verify(c, email, headers={"Origin": OURS})).status_code == 200
+            # Act
+            listed = await c.get("/api/v1/me/sessions", headers={"Origin": OURS})
+            forged = await c.delete(f"/api/v1/me/sessions/{phone_session['id']}", headers={"Origin": THEIRS})
+            phone_after_forged = await _me_status(phone)
+            revoked = await c.delete("/api/v1/me/sessions", headers={"Origin": OURS})
+            me_after = await c.get("/api/v1/auth/me")
+        # Assert
+        assert listed.status_code == 200, listed.text
+        assert [s["platform"] for s in listed.json()["sessions"] if s["current"]] == [None]
+        assert forged.status_code == 401 and phone_after_forged == 200
+        assert revoked.json() == {"revoked": 1}
+        assert await _me_status(phone) == 401 and me_after.status_code == 200
+    finally:
+        await _cleanup(email)
 
 
 # ── The device field is bounded at the boundary ────────────────────────────

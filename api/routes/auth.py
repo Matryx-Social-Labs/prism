@@ -96,7 +96,9 @@ class SessionResponse(BaseModel):
 def _native_device(request: Request, device: DeviceIn | None) -> auth.Device | None:
     """The device to bind the session to, only for the native app. A browser
     always sends Origin or Sec-Fetch-Site on a fetch POST, so a web page that
-    sends `device` still gets the cookie and is never handed a token to store."""
+    sends `device` still gets the cookie and is never handed a token to store.
+    So a native client must send neither Origin nor Sec-Fetch-Site, or it is
+    treated as a browser: it gets the cookie and no token."""
     if device is None or "origin" in request.headers or "sec-fetch-site" in request.headers:
         return None
     return auth.Device(id=device.id, platform=device.platform, app_version=device.app_version)
@@ -335,10 +337,12 @@ async def revoke_session(session_id: UUID, me: tuple[UUID, str] = Depends(_prese
     session and for none, so an id never reveals whether it exists."""
     if not await auth.revoke_session_id(db, me[0], session_id):
         raise HTTPException(status_code=404, detail="no such session")
-    return Response(status_code=204)
+    return Response(status_code=204, headers={"Cache-Control": PRIVATE})
 
 
 @router.delete("/api/v1/me/sessions", response_model=RevokedResponse)
-async def revoke_other_sessions(me: tuple[UUID, str] = Depends(_presented), db: AsyncSession = Depends(get_db)):
+async def revoke_other_sessions(response: Response, me: tuple[UUID, str] = Depends(_presented),
+                                db: AsyncSession = Depends(get_db)):
     """Sign out everywhere but here: every other session of the reader's is revoked."""
+    response.headers["Cache-Control"] = PRIVATE
     return {"revoked": await auth.revoke_other_sessions(db, *me)}
