@@ -1,7 +1,7 @@
 """Outlet identity: where a source sits on the coverage bar and what its
 monogram says. Facts of the source (country, language), never a rating."""
 
-from api.routes.serialization import outlet_refs
+from api.serialization import outlet_refs
 from common.outlets import Outlet, classify, code_for
 
 

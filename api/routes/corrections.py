@@ -13,20 +13,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.queries.records import corrections_for
 from api.schemas import CorrectionOut, CorrectionsResponse, RecordVersion, VersionsResponse
 from common.db import get_db
 
 router = APIRouter()
-
-_CORRECTIONS = text(
-    "SELECT created_at, reason, note FROM event_corrections WHERE event_id = :e ORDER BY created_at DESC"
-)
-
-
-async def corrections_for(db: AsyncSession, event_id: uuid.UUID) -> list[CorrectionOut]:
-    rows = (await db.execute(_CORRECTIONS, {"e": str(event_id)})).mappings().all()
-    return [CorrectionOut(created_at=r["created_at"].isoformat(), reason=r["reason"], note=r["note"]) for r in rows]
-
 
 @router.get("/api/v1/events/{event_id}/versions", response_model=VersionsResponse)
 async def versions(event_id: uuid.UUID, db: AsyncSession = Depends(get_db)):

@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
-from api.routes.entity import INDEXABLE_MIN_RECORDS
+from api.queries.entities import INDEXABLE_MIN_RECORDS
 from api.routes.hubs import (
     DAY_FLOOR,
     HUB_FLOOR,

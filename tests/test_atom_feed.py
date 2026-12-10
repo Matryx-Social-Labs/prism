@@ -83,7 +83,7 @@ def test_the_publishers_page_states_the_quote_context_the_api_serves():
     beside a quote; that number is api/routes/events.CONTEXT_CHARS."""
     from pathlib import Path
 
-    from api.routes.events import CONTEXT_CHARS
+    from api.queries.records import CONTEXT_CHARS
 
     page = (Path(__file__).parents[1] / "web/src/app/for-publishers/page.tsx").read_text()
     assert f"at most {CONTEXT_CHARS} characters of the article either side" in page

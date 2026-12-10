@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
-from api.routes.serialization import build_feed_item
+from api.serialization import build_feed_item
 from common import indexnow, outlets
 from common.config import get_settings
 from common.db import session_scope

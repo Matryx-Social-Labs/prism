@@ -275,7 +275,7 @@ class EntityOut(BaseModel):
     # is Unicode-aware precisely so an Indic name does not fold to nothing — so
     # the slug travels with the name instead of being re-derived in the browser.
     slug: str | None = None
-    # Whether that page asks to be indexed (api/routes/entity.indexable_sql); a
+    # Whether that page asks to be indexed (api/queries/entities.indexable_sql); a
     # link to a stub is nofollow, so crawlers stop spending on noindex pages.
     indexable: bool
 

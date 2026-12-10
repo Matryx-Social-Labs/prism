@@ -12,11 +12,11 @@ only serves them. Scope filters (state, sector) mirror the feed's axes.
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.stories import (
     _blank_placeholders,
+    _cast_refs,
     _facet_counts,
     _list_counts_and_photos,
     _next_before,
@@ -29,7 +29,6 @@ from api.queries.stories import (
     story_members,
     story_photos,
 )
-from api.routes.entity import indexable_sql
 from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDetail
 from common.db import get_db
 from common.stories import boundary_status, story_indexable
@@ -87,24 +86,6 @@ async def trending(
             for r, pics, c in zip(rows, photos, counts, strict=True)
         ]
     }
-
-
-async def _cast_refs(db: AsyncSession, names: list[str]) -> list[dict]:
-    """[{name, slug, indexable}] for the cast, slug omitted where no entity row matches."""
-    if not names:
-        return []
-    rows = (
-        await db.execute(
-            text(f"SELECT en.name, en.slug, {indexable_sql('en.id')} FROM entities en WHERE en.name = ANY(CAST(:names AS text[]))"),
-            {"names": names},
-        )
-    ).all()
-    by_name = {r[0]: (r[1], r[2]) for r in rows}
-    refs = []
-    for n in names:
-        slug, indexable = by_name.get(n, (None, False))
-        refs.append({"name": n, "slug": slug, "indexable": indexable})
-    return refs
 
 
 def _check_facet(facet: str | None) -> None:

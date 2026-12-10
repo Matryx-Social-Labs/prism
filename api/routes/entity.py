@@ -7,12 +7,11 @@ would keep, and no topical authority accrued anywhere (audit H29).
 
 Thin pages are a liability, not an asset: 55,214 entities existed but only ~6,000
 appeared in three or more records (the floor is four since 2026-09-27, see
-below). The threshold lives here (`INDEXABLE_MIN_RECORDS`)
+below). The threshold lives in `api/queries/entities.py` (`INDEXABLE_MIN_RECORDS`)
 and rides in the response, so the page can render for every entity the chips point
 at while asking to be indexed only when there is a story to index.
 """
 
-import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -22,52 +21,25 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.serialization import build_feed_item
+from api.queries.entities import INDEXABLE_MIN_RECORDS, speaker_fold, speaker_keys
+from api.queries.records import event_claim_verdicts, group_claims
 from api.schemas import EntityPage, EntityQuote, EntityRef
+from api.serialization import build_feed_item
 from common import outlets
 from common.db import get_db
 from common.images import placeholders, report_photo_join
 from common.lenses import get_lens
 from common.outlets import record_indexable_sql
 from common.regions import HUB_SLUGS
-from enrichment.claims import dedupe_sources, speaker_key
+from enrichment.claims import dedupe_sources
 
 router = APIRouter()
 
-# Below this an entity page exists but asks not to be indexed: a stub would
-# spend the crawl budget the records need. Measured on prod 2026-09-22: 55,214
-# entities, 5,995 with >= 3. Raised 3 -> 4 on 2026-09-27: 29 of 100 indexable
-# pages had under 150 words and 28 of them were three-record actors, the kind
-# Google files as "crawled - currently not indexed"; at four, 1 of 71 was thin.
-# Since 2026-11-02 the four are INDEXED records (two outlets or more): 11,120 of
-# 27,824 indexable actors listed fewer than two of those, a page of one-outlet
-# rewrites, and Search Console held 7,953 pages discovered but never crawled.
-# Indexable actors 27,824 -> 9,200. The page still lists every served record.
-INDEXABLE_MIN_RECORDS = 4
 MAX_RECORDS = 60
 ENTITY_CACHE = "public, s-maxage=300, stale-while-revalidate=900"
 # "What <name> said": at most this many quotes, read from the newest MAX_RECORDS
 # records. Every quote is re-checked against its article's text on the way out.
 MAX_QUOTES = 20
-
-
-def speaker_fold(name: str) -> str:
-    """speaker_key with the spaces taken out: "D.K. Shivakumar", "D K Shivakumar"
-    and "DK Shivakumar" are one string."""
-    return speaker_key(name).replace(" ", "")
-
-
-def speaker_keys(name: str, aliases: Sequence[str] | None) -> set[str]:
-    """The folded strings a speaker must equal IN FULL to be this entity: its name
-    and its aliases. A one-word alias of a longer name is a surname or a first
-    name ("Reddy", "Modi"), which names nobody in particular (two different
-    Reddys: enrichment/claims.speaker_key), so it never counts."""
-    one_word = len(speaker_key(name).split()) == 1
-    keys = {speaker_fold(name)} | {
-        speaker_fold(a) for a in aliases or []
-        if isinstance(a, str) and (one_word or len(speaker_key(a).split()) > 1)
-    }
-    return keys - {""}
 
 
 def entity_quotes(
@@ -84,8 +56,6 @@ def entity_quotes(
     "D.K. Shivakumar", across the whole record. The checks are group_claims's,
     the story page's own, so this page cannot print a quote its record would not.
     """
-    from api.routes.events import group_claims  # events imports indexable_sql from here
-
     out: list[EntityQuote] = []
     seen: set[str] = set()
     roles: Counter[str] = Counter()
@@ -155,22 +125,6 @@ async def _quoted_records(db: AsyncSession, entity_id: Any, keys: set[str]) -> l
     for r in rows:
         records.setdefault(str(r["event_id"]), (r["event_title"], []))[1].append(r)
     return [(eid, title, rs) for eid, (title, rs) in records.items()]
-
-
-def indexable_sql(id_column: str) -> str:
-    """SQL: does this entity's page ask to be indexed? The rule get_entity and the
-    sitemap apply, for the chips that link to it: 85% of crawled entity pages were
-    stubs (2026-09-27), found through links that could have said nofollow. Stops
-    at the floor, so a national magnet costs three index probes, not a count.
-
-    `id_column` is a column reference ("en.id"), pasted into the SQL — never a
-    value, so anything but an identifier is refused."""
-    if not re.fullmatch(r"[a-z_]+(\.[a-z_]+)?", id_column):
-        raise ValueError(f"not a column reference: {id_column!r}")
-    return f"""(SELECT count(*) FROM (
-        SELECT 1 FROM event_entities ee_i JOIN events e_i ON e_i.id = ee_i.event_id
-        WHERE ee_i.entity_id = {id_column} AND {record_indexable_sql("e_i")}
-        LIMIT {INDEXABLE_MIN_RECORDS}) indexed) >= {INDEXABLE_MIN_RECORDS}"""
 
 
 # The extractor's type vocabulary is open, and production carries typos and
@@ -254,8 +208,6 @@ async def get_entity(
             {"eid": entity["id"], "limit": limit, "offset": offset, "placeholders": list(await placeholders(db))},
         )
     ).mappings().all()
-
-    from api.routes.events import event_claim_verdicts  # events imports indexable_sql from here
 
     keys = speaker_keys(entity["name"], entity["aliases"])
     # ponytail: verified per request, linear in the quoted records' articles

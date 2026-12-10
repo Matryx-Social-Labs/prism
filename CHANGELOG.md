@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.31] - 2026-12-10
+
+### Changed — record, feed, search and subject queries leave the route handlers (T-031 phase 3a)
+- **Moved, word for word:** the SQL of `api/routes/events.py`, `feed.py`, `search.py` and `subject.py` now lives in
+  `api/queries/records.py` and `api/queries/search.py`; `indexable_sql` and the speaker helpers in
+  `api/queries/entities.py`; `_cast_refs` in `api/queries/stories.py`. `api/routes/serialization.py` is now
+  `api/serialization.py`.
+- **No route module imports another route module**, except `label.py` from `labeller.py` (next phase).
+- No reply, status, header or query changed; `api/openapi.json` is untouched.
+
 ## [0.0.141.30] - 2026-12-10
 
 ### Fixed — a passing web test run prints no stack trace (T-009-e)

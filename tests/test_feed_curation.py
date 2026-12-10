@@ -20,7 +20,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from api.main import app
-from api.routes.feed import CVE_ONLY_SOURCES
+from api.queries.records import CVE_ONLY_SOURCES
 from common.db import get_db
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")

@@ -16,7 +16,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
-from api.routes.entity import _quoted_records, entity_quotes, speaker_keys
+from api.queries.entities import speaker_keys
+from api.routes.entity import _quoted_records, entity_quotes
 from common.db import session_scope
 
 QUOTE = "We will complete the metro line to the airport by next year."
