@@ -231,7 +231,9 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
   border-radius: var(--radius-control); }
 .open { text-decoration: none; padding-block: max(0px, (var(--target) - 1em) / 2); } /* a one-line headline's target is 44 high */
 .open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-control); }
-.facts > .open { display: block; padding-block: 0; color: inherit; } /* an edition item's count line: the item is its target */
+.facts > .open { display: block; margin-block: calc(-1 * max(0px, (var(--target) - 1em) / 2)); color: inherit; } /* an edition item's count line: the item is its target; the link is 44 high, its padding drawn over the lines beside it */
+.facts > .open:focus-visible { outline: 0; } /* the ring round the line's words, not the target's padding */
+.facts > .open:focus-visible > .dots { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
 .facts .arrow { color: var(--ink); }
 .block { position: relative; } /* Latest and Began: the headline's target is its own block, not the page */
 .item:has(.open:active), .row:has(.open:active) { background: var(--tone); }

@@ -15,7 +15,7 @@ Nothing here changes the app. These are documents and static pages.
 They differ in what separates one thing from the next — **space, surface or line** — and each choice carries
 a voice, a ground and a way of setting a number with it. Each is designed to meet every limit in audit §6.1,
 every fixed rule and every accessibility constraint in audit §8; phase 3 measures whether it does. It does not,
-everywhere: as measured (`shared/scores.js`), Today's first screen holds 38, 38 and 42 pieces of text against an aim
+everywhere: as measured (`shared/scores.js`), Today's first screen holds 38, 40 and 44 pieces of text against an aim
 of 24; A's Today (11) and all four of C's first screens (10, 9, 13, 11) have more type styles than the aim of 8; and
 on B's search at 360×640 the first headline starts at 40.2%, over the limit of 40%. Each direction's page lists its own.
 

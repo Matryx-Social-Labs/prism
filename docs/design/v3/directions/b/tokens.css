@@ -283,6 +283,7 @@ html.nav-wrapped .nav-list { display: flex; }
   /* the page's panel: at the end edge, full height, so the page it was opened from stays in view */
   dialog.panel { height: 100dvh; max-height: none; margin-block: 0; margin-inline: auto 0; border-radius: 0;
     border-start-start-radius: var(--radius-sheet); border-end-start-radius: var(--radius-sheet); } }
+html:has(dialog[open]) { overflow: hidden; } /* the page behind an open panel does not scroll */
 @media (max-width: 37.49em) and (prefers-reduced-motion: no-preference) {
   .panel { transition: transform var(--open) var(--ease-out); @starting-style { transform: translateY(100%); } }
 }

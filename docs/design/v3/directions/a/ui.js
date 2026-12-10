@@ -52,11 +52,12 @@
   function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
   UI.test = function (it, h) { return it.test || (h && h.test) || fromStress(it) ? UI.state(t('testContent')) : ''; };
   UI.whose = function (h) { return '<p class="facts">' + esc(h.line) + '</p>'; };
-  // The count sentence, then `Latest` and its time. o: {href, desc}: the sentence ends in the arrow and the line
-  // opens the event's page, described by its headline (an edition item)
+  // The count sentence, then `Latest` and its time. o: {href, head}: the line ends in the arrow and opens the event's
+  // page, named by its headline (id `head`) and then the line itself (an edition item)
   UI.countFacts = function (it, at, o) {
-    var s = P.countLine(it).sentence, line = dots([o ? arrowed(s, figs) : figs(s)].concat(at ? [esc(t('latest')) + ' ' + esc(P.time(at))] : []));
-    return '<p class="facts">' + (o ? '<a class="open" href="' + o.href + '" aria-describedby="' + o.desc + '">' + line + '</a>' : line) + '</p>';
+    var s = P.countLine(it).sentence, last = at ? t('latest') + ' ' + P.time(at) : '', lid = o ? id('il') : '';
+    var line = dots([o && !last ? arrowed(s, figs) : figs(s)].concat(last ? [o ? arrowed(last) : esc(last)] : []));
+    return '<p class="facts">' + (o ? '<a class="open" id="' + lid + '" href="' + o.href + '" aria-labelledby="' + o.head + ' ' + lid + '">' + line + '</a>' : line) + '</p>';
   };
   // Text that opens: the arrow rides on the last word's line. fmt: how each part is escaped; tail: HTML after the
   // last word, before the arrow (a report's [n])
@@ -118,7 +119,7 @@
     // the outlet's headline does not open: the count sentence does, so the tap is not taken for that outlet's article
     return '<li class="item' + (pos === 1 ? ' item--lead' : '') + '"' + edge(h.lang) + '><p class="pos"><span>' + P.count(pos) + '</span>' + (o.read ? UI.readMark() : '') + '</p>' +
       UI.test(it, h) + '<h2 class="item-h' + (pos === 1 ? ' item-h--lead' : '') + '" id="' + hid + '"' + la(h.lang) + '>' + esc(h.text) + '</h2>' + UI.whose(h) +
-      UI.countFacts(it, it.latestPublishedAt, { href: 'record.html', desc: hid }) + (o.photo && it.photo ? UI.photo(it.photo) : '') +
+      UI.countFacts(it, it.latestPublishedAt, { href: 'record.html', head: hid }) + (o.photo && it.photo ? UI.photo(it.photo) : '') +
       (it.quote ? UI.quote(it.quote) : '') + (it.story ? UI.partOf(it.story) : '') + '</li>';
   };
   UI.row = function (it, o) { // o: {read}

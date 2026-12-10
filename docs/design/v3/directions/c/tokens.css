@@ -322,11 +322,11 @@ a.figure { text-decoration: none; }
 .acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .day { margin-top: var(--space-5); font-size: var(--text-3); font-weight: var(--weight-strong); }
 /* From expanded up a timeline entry's time stands in a gutter at the edge its headline starts at, the headline beside it */
-@media (min-width: 1024px) {
-  #timeline .rows > li { display: grid; grid-template-columns: var(--space-8) 1fr; column-gap: var(--space-4); align-items: baseline; }
+@media (min-width: 1024px) { /* the gutter is 88 (64 + 24): a weekday and its time on one line */
+  #timeline .rows > li { display: grid; grid-template-columns: calc(var(--space-8) + var(--space-5)) 1fr; column-gap: var(--space-4); align-items: baseline; }
   #timeline .rows > li > :not(.opens) { grid-column: 2; }
   #timeline .rows > li > .facts:first-child { grid-column: 1; grid-row: 1; }
-  #timeline .rows > li[data-edge="end"] { grid-template-columns: 1fr var(--space-8); }
+  #timeline .rows > li[data-edge="end"] { grid-template-columns: 1fr calc(var(--space-8) + var(--space-5)); }
   #timeline .rows > li[data-edge="end"] > :not(.opens) { grid-column: 1; }
   #timeline .rows > li[data-edge="end"] > .facts:first-child { grid-column: 2; }
 }
