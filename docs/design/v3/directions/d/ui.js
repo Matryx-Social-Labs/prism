@@ -10,17 +10,6 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
   // lang and dir on text whose language is not the page's
   function la(code) { return code && code !== P.params.lang ? ' lang="' + esc(code) + '" dir="' + P.dirOf(code) + '"' : ''; }
-  // a block whose text runs the other way from the page takes that text's edge (README "Fixed after the tests")
-  function edge(code) { return code && P.dirOf(code) !== P.dirOf(P.params.lang) ? ' dir="' + P.dirOf(code) + '" data-edge' : ''; }
-  // its lines in the page's language keep the page's direction for the order of their parts, at that edge
-  function edgeIn(root, sel, cls) {
-    root.querySelectorAll('[data-edge] :is(' + sel + '):not([dir])').forEach(function (el) {
-      el.dir = el.closest('[dir]:not([data-edge])').dir;
-      el.classList.add(cls);
-    });
-  }
-  function edgeBlocks(root) { edgeIn(root, '.strip, .fig-c, .ri-m', 'to-edge-block'); }
-  function edges(root) { edgeIn(root, '.facts, .state, .label, .whose, .pos', 'to-edge'); edgeBlocks(root); }
   // digits in a sentence, set as figures (not a time's)
   function figs(s) { return esc(s).replace(/(^|[^\d:])(\d[\d,]*)(?![\d:])/g, '$1<b class="fig" dir="ltr">$2</b>'); }
   // the kit's icons, and the one the locked lens needs that the kit lacks: Lock, copied from web/src/components/icons.tsx
@@ -43,8 +32,7 @@
     var s = out.toString();
     return s ? '?' + s : '';
   };
-  UI.util = { esc: esc, la: la, edge: edge, edges: edges, figs: figs, icon: icon, id: id, url: url, dots: dots };
-  UI.edgeBlocks = edgeBlocks;
+  UI.util = { esc: esc, la: la, figs: figs, icon: icon, id: id, url: url, dots: dots };
   var QUIET_DAYS = 7; // spec 06
   UI.quietDays = function (iso) { // days since the last development when the story has gone quiet, else 0
     var d = Math.floor((Date.parse(P.data().pulledAt) - Date.parse(iso)) / 864e5);
@@ -113,7 +101,6 @@
   }
 
   // ---- Controls ----
-  UI.icon = icon;
   UI.button = function (label, o) { // o: {main, icon, flip, busy, disabled, attrs, cls, href}
     o = o || {};
     var tag = o.href ? 'a' : 'button';
@@ -153,9 +140,6 @@
   function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
   UI.test = function (it, h) { return it.test || (h && h.test) || fromStress(it) ? UI.state(t('testContent')) : ''; };
   UI.whose = function (h) { return '<p class="whose">' + esc(h.line) + '</p>'; };
-  UI.countFacts = function (it, at) { // the count sentence, once, and the time
-    return '<p class="facts">' + dots([figs(P.countLine(it).sentence)].concat(at ? ['<span class="mono">' + esc(P.time(at)) + '</span>'] : [])) + '</p>';
-  };
   UI.readMark = function () { return '<span class="read">' + icon('check', 'i--s') + esc(t('read')) + '</span>'; };
   // A headline; the whole block is the link when href is given (null: no link)
   UI.headline = function (h, tag, cls, href) {
@@ -164,10 +148,6 @@
   };
   // the outlet isolated (first-strong isolate), so a right-to-left line keeps the colon where it belongs
   UI.credit = function (ph) { return esc(t('photoCredit', { outlet: '\u2068' + ph.creditOutlet + '\u2069' })); };
-  UI.photo = function (ph) { // a credited photograph in the page (a record's, after its summary)
-    return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" width="1200" height="800" style="width:100%;height:auto;display:block;filter:var(--img)" onerror="this.parentNode.remove()">' +
-      '<figcaption class="facts">' + UI.credit(ph) + '</figcaption></figure>';
-  };
 
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
   // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
@@ -221,7 +201,6 @@
     return [it, D.recordReading, D.record, window.DATA_READINGS && DATA_READINGS.record].filter(function (r) { return r && r.id === it.id && r.readings; })[0] || it;
   }
   function readingOf(it, slug) { return (recordOf(it).readings || []).filter(function (r) { return r.lens === slug; })[0]; }
-  UI.readingOf = readingOf;
   UI.readsOf = function (it) { // the professional lenses that read this happening
     return UI.lensSet().slice(1).map(function (l) { return l.slug; }).filter(function (s) { return readingOf(it, s); });
   };
@@ -296,11 +275,11 @@
     return who + '<bdi>' + src + '</bdi>' + (q.publishedAt ? ' <span class="mono" dir="ltr">' + esc(P.time(q.publishedAt)) + '</span>' : '');
   }
   UI.quote = function (q, label) { // direct speech, verbatim, italic record voice, the opening mark hung; then its attribution
-    return '<figure class="qt"' + edge(q.lang) + '>' + (label ? '<p class="label">' + esc(label) + '</p>' : '') + '<blockquote' + la(q.lang) + '>“' + esc(q.text) + '”</blockquote>' +
+    return '<figure class="qt">' + (label ? '<p class="label">' + esc(label) + '</p>' : '') + '<blockquote' + la(q.lang) + '>“' + esc(q.text) + '”</blockquote>' +
       '<figcaption>' + attribution(q) + '</figcaption></figure>';
   };
   UI.said = function (q) { // reported speech: body text, its label, no marks; the same attribution as a quote
-    return '<div class="said"' + edge(q.lang) + '><p' + la(q.lang) + '>' + esc(q.text) + '</p><p class="label">' + esc(t('reportedSpeech')) + '</p><p class="cap">' +
+    return '<div class="said"><p' + la(q.lang) + '>' + esc(q.text) + '</p><p class="label">' + esc(t('reportedSpeech')) + '</p><p class="cap">' +
       attribution(q) + '</p></div>';
   };
   UI.progress = function (k, n, o) { // where the reader is: "k of n", End past the last
@@ -312,7 +291,7 @@
   UI.cover = function (it, o) {
     o = o || {};
     var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? UI.credit(ph) : '', q = o.quote === true ? it.quote : o.quote;
-    return '<article class="cv' + (ph ? '' : ' cv--bare') + '"' + edge(h.lang) + '>' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="" width="1200" height="675" ' +
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="" width="1200" height="675" ' +
       'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
       '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
       UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +
@@ -326,13 +305,13 @@
     o = o || {};
     var h = P.headline(it), tag = o.tag || 'li', l = Array.isArray(it.languages) ? it.languages.length : null;
     var meta = [l === null ? null : esc(t('outletsLanguages', { k: it.outlets, l: l }).split(' · ')[1]), '<span class="mono">' + esc(P.time(it.latestPublishedAt)) + '</span>'];
-    return '<' + tag + ' class="ri row" data-subject="' + esc(it.subject.split('.')[0]) + '" data-reads="' + UI.readsOf(it).join(' ') + '"' + edge(h.lang) + '>' + UI.test(it, h) +
+    return '<' + tag + ' class="ri row" data-subject="' + esc(it.subject.split('.')[0]) + '" data-reads="' + UI.readsOf(it).join(' ') + '">' + UI.test(it, h) +
       '<span class="ri-c" role="img" aria-label="' + esc(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '"><span class="ri-n" dir="ltr">' + esc(P.count(it.outlets)) +
       '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span><div>' + UI.headline(h, 'h3', 'row-h', o.href || 'record.html') + UI.whose(h) +
       '<div class="ri-m">' + dots(meta.filter(Boolean)) + UI.lensRead(it) + '</div>' + (it.outlets === 1 ? UI.oneSource() : '') + (o.read ? UI.readMark() : '') + '</div></' + tag + '>';
   };
   UI.reportRow = function (r) { // one report: its time in the gutter, the outlet and [n], the headline as printed, linking to it
-    return '<li' + edge(r.lang) + '><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + esc(r.outlet) +
+    return '<li><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + esc(r.outlet) +
       (r.n ? ' <span class="mono" dir="ltr">[' + r.n + ']</span>' : '') + '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + '>' + esc(r.title) + '</a></div></li>';
   };
   UI.reports = function (list) { return '<ol class="reps">' + list.map(UI.reportRow).join('') + '</ol>'; };
@@ -411,7 +390,7 @@
   UI.node = function (e, o) { // a timeline entry: ring for one source, filled for many, always with the words
     o = o || {};
     var h = P.headline(e);
-    return '<li class="tl-e"' + edge(h.lang) + '><span class="node' + (e.outlets === 1 ? ' node--one' : '') + '" aria-hidden="true"></span>' +
+    return '<li class="tl-e"><span class="node' + (e.outlets === 1 ? ' node--one' : '') + '" aria-hidden="true"></span>' +
       '<p class="facts mono">' + esc(o.clock ? P.time(e.at).slice(-5) : P.time(e.at)) + '</p>' + UI.headline(h, 'h3', 'row-h', 'record.html') + UI.whose(h) +
       (e.outlets === 1 ? UI.oneSource() : '<p class="facts">' + figs(e.languages && e.languages.length ? t('countSentence', { k: e.outlets, l: e.languages.length })
         : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) + '</p>') + '</li>'; // no language data: the outlets alone
@@ -661,15 +640,15 @@
     lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
     requestAnimationFrame(function () {
       root.querySelectorAll('.bar').forEach(function (b) { seat(b, true); fade(b.querySelector('.track')); b.classList.add('placed'); });
+      root.querySelectorAll('.dests-nav .dests').forEach(fade);
     });
   };
   UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
     var keep = !o || o.keep !== false;
     defs();
-    edges(root);
     root.addEventListener('click', function (e) { onClick(root, e, keep); });
     root.addEventListener('keydown', function (e) { onKey(e, keep); });
-    root.addEventListener('scroll', function (e) { if (e.target.classList && e.target.classList.contains('track')) fade(e.target); }, true);
+    root.addEventListener('scroll', function (e) { if (e.target.classList && e.target.matches('.track, .dests-nav .dests')) fade(e.target); }, true);
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
   };

@@ -1,5 +1,8 @@
 /* Direction D · a record: screen layout only. Tokens from tokens.css; the brief with no data and the story come from today.css. */
 .shell[data-kind="record"] .tbar .kn { text-align: center; }
+/* "k of n": in the top bar on a phone; from 1024 that bar spans the page, so it stands above the headline, as on the cover */
+.rc-pos { display: none; }
+@container page (min-width: 1024px) { .rc-pos { display: flex; } [data-page="record"] .tbar .kn { visibility: hidden; } }
 .rc-top { padding-top: var(--s-6); }
 .rc-top .head:lang(en) { font-size: var(--fs-head-rec); }
 .rc-at { margin-top: var(--s-2); }

@@ -18,7 +18,8 @@ outlet rating. Next the reader follows the story it belongs to, asks, shares, or
 **Masthead and top bar.** The wordmark and **Menu** (the five destinations in a sheet) on a phone; the full
 masthead with the five from 1024. No scope line on a record (it counts a day's list, which is not on screen); a lens
 says what it does here by the count ("Markets read") and in the brief. Under it: "← Back to Today · k of n · Share"
-(k of n only for a happening in the edition; the one-source record is from the chart, so the middle is empty). The
+(k of n only for a happening in the edition; the one-source record is from the chart, so the middle is empty; from
+1024, where that bar spans the page, k of n stands above the headline instead, as on the cover). The
 back link keeps theme, language and lens.
 
 **Header (`header.rc-top`).** Headline (`h1`), whose headline it is (outlet; "in Hindi" when the headline is not in

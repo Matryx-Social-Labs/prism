@@ -2,7 +2,7 @@
 
 T-081-d · 2026-12-10 · by a critic who built none of it.
 
-**What I read:** the four screens, the comp (`concepts/v2/4-night-glass.html`, `.context/t081d/v2/4-*.png`), the
+**What I read:** the four screens, the comp (`concepts/v2/4-night-glass.html` and its screenshots), the
 droplet study, `system.md`, `../../pages/*.md`, the task's rulings, README §4–§5 and the audit's §6.1 and §8.
 
 **What I ran:** I looked at every final shot the brief lists and drove the pages in Playwright with SwiftShader (as
@@ -149,7 +149,7 @@ ratified (M11).
 - **L2.** The drop's specular reads as a stray white dash at 390 in every bar shot. Make it smaller or fainter.
 - **L3.** The story rail's Geist Mono comma reads "1 , 452". Use Newsreader figures there.
 - **L4.** Story: the subject line is an `h2` before the `h1`.
-- **L5.** `system.md` §13 cites `.context/t081d/base-for-screens.md`, which is not in the repo. §7 lacks the
+- **L5.** `system.md` §13 cites a working note on the base, which is not in the repo. §7 lacks the
   sequence slide (240 ms), recorded only under the skills.
 - **L6.** The `-full` shots have the chip row open and wrapped; at 390 the page is right (three chips and
   "3 more"). Reshoot before the board.

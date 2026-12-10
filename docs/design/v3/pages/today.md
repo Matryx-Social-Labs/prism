@@ -82,7 +82,8 @@ again, and nothing else (the chart comes from the same load, so it is not drawn 
 Urdu sets `dir=rtl`: the photograph's dissolve, the foot, the arrows and the swipe mirror; figures stay LTR
 (`dir=ltr` on the count). Headlines in Hindi, Kannada, Urdu and the other scripts take their own Noto serif at the
 script's line height; English strings in a translated page stay `lang=en`. Shot in Hindi, Kannada and Urdu at 390.
-The scope line may wrap to two lines at 320 ("reads 1 of 6" never splits). No sideways scroll from 320 to 1920
+The scope line may wrap to two lines at 320 ("reads 1 of 6" never splits). The five destinations never wrap: where a language's words
+are longer than the row (Kannada at 390), the row scrolls inside itself with the bar's 20 px edge fade, each 44 px tall. No sideways scroll from 320 to 1920
 under `stress=1` in English, Hindi, Kannada and Urdu (measured on the cover, the sequence and the End).
 
 ## Loading, empty, error, offline

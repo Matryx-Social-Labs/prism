@@ -10,7 +10,7 @@
 // Nothing here names a hue: a lens is data-lens and data-reads.
 (function () {
   'use strict';
-  var t = P.t, U = UI.util, esc = U.esc, la = U.la, edge = U.edge, figs = U.figs, dots = U.dots;
+  var t = P.t, U = UI.util, esc = U.esc, la = U.la, figs = U.figs, dots = U.dots;
   var NEWEST = 3, DAYS = 3; // README: the three newest, then what remains of the three most recent days
 
   // Ruling 3: no "k of n" on a story. Under a lens that reads nothing drawn here, the page says so; when it reads
@@ -50,7 +50,7 @@
   function dev(when, e, cls, hcls) {
     var h = P.headline(e), n = e.languages ? e.languages.length : null;
     var facts = n === null ? P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets }) : t('outletsLanguages', { k: e.outlets, l: n });
-    return '<div class="st-dev ' + cls + '" data-reads="' + UI.readsOf(e).join(' ') + '"' + edge(h.lang) + '>' + when + UI.headline(h, 'h3', hcls + ' st-dh', 'record.html') +
+    return '<div class="st-dev ' + cls + '" data-reads="' + UI.readsOf(e).join(' ') + '">' + when + UI.headline(h, 'h3', hcls + ' st-dh', 'record.html') +
       UI.whose(h) + '<p class="facts">' + dots(figs(facts).split(' · ')) + '</p>' + (e.outlets === 1 ? UI.oneSource() : '') + UI.lensRead(e) + '</div>';
   }
   function when(key, at) { return '<p class="label st-when">' + dots([esc(t(key)), '<span class="mono">' + esc(at) + '</span>']) + '</p>'; }
@@ -109,6 +109,5 @@
     var D = P.data(), S = D.story, tl = byNewest(S);
     root.innerHTML = UI.page({ kind: 'record', current: 'stories', back: 'backStories', rail: rail(D, S), main: head(S) + unfolded(S, tl) + whoPanel(S) });
     UI.wire(root);
-    UI.edgeBlocks(root);
   };
 })();

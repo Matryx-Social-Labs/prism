@@ -21,7 +21,6 @@
 .sp-nc { color: var(--ink-3); }
 .st-line .btn { min-width: 132px; }
 .st-id > .state:last-child { margin-top: var(--s-3); }
-.state.to-edge { justify-content: flex-end; } /* the base sets the edge by text-align, which a flex line ignores */
 
 /* Where it stands now, the hero: under the section rule, Latest loud (headline scale) and Began quiet (row scale) */
 .st-now { margin-top: var(--s-7); }

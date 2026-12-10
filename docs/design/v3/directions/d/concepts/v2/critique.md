@@ -2,7 +2,7 @@
 
 Critic who made none of this, 2026-12-10. Method: single-context (run as a delegated agent; impeccable's
 two-sub-agent split was not used). Assessment A (visual review of every shot plus live pages) was recorded
-before the impeccable detector ran. Evidence comes from the shots in `.context/t081d/v2/`, the live pages driven with
+before the impeccable detector ran. Evidence comes from the shots of the three comps (a working folder, not in the repository), the live pages driven with
 gstack's Playwright (lens clicks with and without reduced motion, worst-pixel contrast, target boxes,
 computed fonts), the `impeccable detect` scan, and the brief's references (`dark-glass.md`,
 `glass-and-motion.md`, the `d-dark-*` images, BAD ones included).
@@ -114,7 +114,7 @@ look like a 2008 toolbar, which is the fastest way to hear "AI slop" again.
 
 ## Shots that best represent the recommendation
 
-`.context/t081d/v2/3-today-reader.png` (cover and ground) · `3-desktop.png` (desktop composition) ·
+`3-today-reader.png` (cover and ground) · `3-desktop.png` (desktop composition) ·
 `3-record.png` (record rows and time gutter) · `2-1-today-reader.png` (the type manners to borrow).
 
 Questions skipped: run as a non-interactive delegated critique; recommended options taken. No snapshot was

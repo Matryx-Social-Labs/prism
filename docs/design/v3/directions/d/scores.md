@@ -4,9 +4,9 @@ Task T-081-d · 2026-12-10. D's counts in the terms of [`../shared/scores.js`](.
 C as that file records them (it is not edited here).
 
 **How D was measured.** The same three scripts as `scores.js`: `docs/design/v3/audit-data/measure.js` and `a11y.js`
-(unedited) and `.context/t081/p3/extra.js`, run after `html[data-ready="1"]` at the same sizes: the first screen at
+(unedited) and the P3 run's `extra.js` (a working script, not in the repository), run after `html[data-ready="1"]` at the same sizes: the first screen at
 390 × 844 not scrolled, wide at 1440 × 900, small at 360 × 640, Reader chosen. `scores.js` ran them in the gstack
-browse binary; D's run used Playwright's Chromium with SwiftShader (`.context/t081d/fix/dcounts.mjs`). Every D figure
+browse binary; D's run used Playwright's Chromium with SwiftShader (a working script, not in the repository). Every D figure
 was taken in light and in dark, and the two agreed every time, so **n = 2 page loads behind each D figure** (one
 light, one dark). A, B and C are one light load each (n = 1), as `scores.js` records them.
 

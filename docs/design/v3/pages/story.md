@@ -88,8 +88,9 @@ their height from 11 px padding with an equal negative margin (10 px left a one-
 
 ## Right to left and scripts
 
-An entry whose headline runs the other way carries `dir` and `data-edge`; its time, state and meta lines move
-to that edge (`.to-edge`, flex lines aligned with `justify-content`). Urdu: headlines at line-height 2 and
+An entry, `Latest` or `Began` whose headline runs the other way carries that direction on the headline alone; its
+time, label, whose line, counts and state keep the page's direction and edge (an Urdu `Latest` that took the whole
+block right left a hole at the left and met `Began` at 1440). Urdu: headlines at line-height 2 and
 weight 400; mono falls back to Noto Nastaliq Urdu so weekdays keep their joins; a figure inside an Urdu line
 has a third of an em either side. Tested in Hindi, Kannada and Urdu at 390 dark, Urdu at 1440.
 

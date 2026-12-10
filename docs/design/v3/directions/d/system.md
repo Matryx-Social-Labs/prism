@@ -5,9 +5,9 @@ Task T-081-d · 2026-12-10 · fills in [`../README.md`](../README.md) §2 for th
 Every value below is a custom property in [`tokens.css`](tokens.css); every piece of markup is a function in
 [`ui.js`](ui.js); every component, in every state, in dark and light and in Latin, Devanagari, Kannada and Urdu, is on
 [`components.html`](components.html). Contrast is WCAG 2.x relative luminance: solid pairs computed from the tokens
-(the sheet prints them), text over glass and over the photograph measured from pixels (`.context/t081d/shots2/contrast.mjs`:
+(the sheet prints them), text over glass and over the photograph measured from pixels (a working script, not in the repository:
 hide the text, shoot what is behind it, take the worst pixel). Colour-blind distance is simulated (Machado 2009,
-severity 1.0; OKLab ΔE × 100) by `.context/t081d/cvd-final.mjs`.
+severity 1.0; OKLab ΔE × 100) by a working script, not in the repository.
 
 ## 1. The idea, in the founder's terms
 
@@ -103,12 +103,12 @@ more vivid (rims only, never text).
 glass); the photograph's credit 6.68. Light, solid 4.94 (the Markets hue on the ground, used for the count and names: 4.5
 holds); the chosen name over the drop 5.17 (Markets, over the photograph, glass); the credit 5.39 (Today's cover, phone,
 where the photograph dissolves). Every text pair passes AA. The credit figures are the worst pixel under the credit with
-the text hidden, re-measured in the fix round (2026-12-10, `.context/t081d/fix/cr.mjs`, every Today view and the record
+the text hidden, re-measured in the fix round (2026-12-10, a working script not in the repository, every Today view and the record
 at 390 and 1440, dark and light, 32 page loads). That run flagged one item, and it is the method, not the page: the
 desktop record's 176 px Markets figure read 1.48 because a 176 px Newsreader text box is 440 px tall and takes in the
 green "Markets read" mark below the glyphs; the earlier table printed 6.61 / 5.39 for the phone
 and 8.32 / 6.49 for a desktop credit that has since moved. The drop figures are the worst pixel behind the name with the name hidden (2026-12-10,
-`.context/t081d/final/lensbar-shoot.mjs contrast`, the sheet's drop section). The light names keep the base's darker
+the lens bar's working shoot script in its contrast mode, the sheet's drop section). The light names keep the base's darker
 `--on-lens-*` step, not the study's hue-coloured ones (the study measured 4.70 for Markets on its own caustic in
 daylight). Two fixes came from measuring: the light chosen
 names were the hue itself on a hue flood (4.07 Markets, 4.72 Cyber) and now take the darker `--on-lens-*` step; the
@@ -238,6 +238,7 @@ Transitions (not keyframes), so a second input retargets the first. Every durati
 | a press on the chosen segment | the drop squashes to scale(1.04, .90) and springs back on release (the magnify spring) | 90 ms · `cubic-bezier(.23,1,.32,1)` | `--t-squash` |
 | a press on another segment | its pane to scale .9 | 90 ms | `--t-squash` |
 | a press on a button, a chip | press feedback, scale .97 | 120 ms · `cubic-bezier(.23,1,.32,1)` | `--t-press`, `--press-scale` |
+| a press on a link, a destination, a row | the buttons' tone over the target (a row's whole area), on the press | instant | — |
 | the scope line (the day → "Markets reads 1 of 6") | crossfade of words in one place | 260 ms · ease-out | `--t-scope` |
 | the count re-inks in the lens hue | colour tween | 420 ms · ease-out | `--t-ink` |
 | "Markets read" appears | fade in | 300 ms · ease-out | `--t-lread` |
@@ -318,15 +319,15 @@ radii `--r-*`, the pane sizes, motion `--t-*` and `--ease-*`. Every piece of mar
   the masthead on Today, and behind **Menu** on a record, the sequence and the End), `tbar`, `back` (keeps theme,
   language and lens), `keep` (the page's own parameters, for any address), `footLine`, `footer`.
 - **The day and a lens:** `scope` (the day, or "Markets reads k of n"; Today, the End and search only), `scopeK`,
-  `lensSet`, `lensMark`, `lensBar`, `lensNow`, `lensRead`, `readingOf`, `readsOf`, `slotOf`, `setLens`.
-- **A happening:** `cover`, `photo`, `credit` (the "Photograph: outlet" line, the outlet isolated), `headline`,
-  `whose`, `count` (the figure and its sentence as one image with one label), `countFacts`, `langs`, `quote`, `said`,
+  `lensSet`, `lensMark`, `lensBar`, `lensNow`, `lensRead`, `readsOf`, `slotOf`, `setLens`.
+- **A happening:** `cover`, `credit` (the "Photograph: outlet" line, the outlet isolated), `headline`,
+  `whose`, `count` (the figure and its sentence as one image with one label), `langs`, `quote`, `said`,
   `progress`, `row` (the figure, "outlets" under it, the headline, whose, one line of facts), `reportRow`, `reports`,
   `outlets`, `brief`, `readingsOf`, `node`, `figures`, `seqFoot`, `endBlock`, `oneSource`, `readMark`.
 - **Sections and controls:** `section`, `sectionHead`, `sectionsOf`, `strip`, `moreLink` (a quiet link with its
   arrow), `button`, `follow`, `chips`, `subjects`, `field`, `panel`, `whoBody`, `toast`.
 - **States:** `state`, `loading`, `empty`, `error`, `test`.
-- **Plumbing:** `util`, `dt`, `mark`, `icon`, `edgeBlocks`, `quietDays`, `fitChips`, `fit`, `wire`, `faces`, `done`.
+- **Plumbing:** `util`, `dt`, `mark`, `quietDays`, `fitChips`, `fit`, `wire`, `faces`, `done`.
 
 A page file adds one entry point: `UI.today` (ui-today.js), `UI.record` (ui-record.js), `UI.components`
 (ui-sheet.js); story and search add theirs. The chips filter rows, or `[data-group]` blocks where a page has them.
@@ -358,8 +359,13 @@ Round two (this rebuild):
   reveal, press feedback); the brief is named a mask reveal, not a crossfade. It flagged one cost: the brief's mask
   animates a registered custom property, which repaints (not composited); held by its 560 ms length and confinement
   to one block.
-- **design-consultation** was not run in this rebuild (it set the product context in round one; the look was chosen
-  by the round-two critique and the orchestrator).
+- **design-consultation** was not run in this rebuild. Its round-one output (the four faces) was discarded with round
+  one; what replaced it is the round-two comps (`concepts/v2/`), their critique ([`concepts/v2/critique.md`](concepts/v2/critique.md))
+  and the orchestrator's choice of comp 4 with glass lenses. Only its product context stands.
+- **design-html** was not run in this rebuild. Its round-one screens were discarded with round one; the round-two pages
+  were written directly on the base (`ui.js`, `tokens.css`, one script and one sheet a page) from the chosen comp
+  [`concepts/v2/4-night-glass.html`](concepts/v2/4-night-glass.html) and the droplet study
+  [`concepts/v2/5-lens-drop.html`](concepts/v2/5-lens-drop.html), and checked by the skills under the two reskins below.
 
 Round one, kept where still true:
 
@@ -407,5 +413,27 @@ Round one, kept where still true:
   the Urdu mono face, the chips' group filter, the photograph in a detail pane, the field's placeholder, the sequence
   foot), and the type tokens became twelve steps with the old role names kept as aliases, not renamed.
 - No other skill was run in this round. Every figure it changed was measured with the repo's own scripts
-  (`docs/design/v3/audit-data/measure.js`, `a11y.js`) and the QA harness in `.context/t081d/qa/`; the counts are in
+  (`docs/design/v3/audit-data/measure.js`, `a11y.js`) and the QA harness described in [`qa.md`](qa.md); the counts are in
   [`scores.md`](scores.md).
+
+### Final fixes (the final review's short list)
+
+- **apple-design** (touch targets, press feedback, the bar and the sheet): targets were already 44 px (QA measured
+  them). It changed one thing: the back and Share controls, the five destinations, the story's figures and every row
+  or entry whose stretched link opens it had no pressed state, so a tap showed only the browser's grey flash or
+  nothing; they now take the buttons' tone on the press, at once, and the grey flash is off. The bar (one glass, a
+  solid form under reduced transparency and more contrast) and the sheet (in and out along the same path from the
+  foot, a scrim behind) already did what it asks; nothing else changed.
+- **improve-animations** (audit only; it writes plans, never code, and no plan was needed): the drop's travel is a
+  transition on a critically damped `linear()` spring, so a second tap retargets from where it is (346 ms, no
+  overshoot); the brief's reveal animates a registered `--r` with WAAPI and a new choice cancels the running one; the
+  step is a 240 ms ease-out entrance that a key skips; the sheet is a 320 ms drawer curve with `@starting-style`, the
+  same path out. All under reduced motion are 0 ms. Nothing plainly wrong, so nothing changed.
+- **break-ui** (recommended options): QA already ran it with worst-case data through the data boundary (`?stress=1`
+  and patched headlines; see [`qa.md`](qa.md), its method list and findings, which went to the fix round). Re-run on today's
+  changes (a headline alone takes its own direction, the five scroll in their row, the record's position above its
+  headline) in en, hi, kn and ur, 320 to 1920, normal and stress: one new break. With the cover now in the page's
+  direction, an Urdu page with a three-digit count and no photograph at 320 put the 184 px figure 6 px past the left
+  edge (in left to right it had hidden in the gutter). The bare figure is now `min(step, 52cqi)`: the step from about
+  354 px up, 166 px below it. Held: Kannada's five in one row with the fade, the stress counts and "9+", one-source
+  records, a long Urdu headline in an English page's Latest and rows.

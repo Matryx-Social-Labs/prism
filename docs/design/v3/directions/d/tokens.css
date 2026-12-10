@@ -23,7 +23,7 @@
   --w-light: 300; --w-text: 400; --w-mid: 500; --w-strong: 600;
   /* space: the comp's steps */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
-  --gutter: 20px; --page-x: 72px; --mast-h: 92px; --mast-h-d: 88px;
+  --gutter: 20px; --page-x: 72px; --mast-h-d: 88px;
   --column: 680px; --rail: 264px; --detail: 400px; --cover-t: 620px;
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px;
@@ -38,7 +38,7 @@
   /* the drop: travel and magnify are springs (k 420 / 760, c 36, mass 1) as linear() below; these beziers are the fallback */
   --t-seat: 380ms; --ease-seat: cubic-bezier(0.3, 1.1, 0.4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
   --t-hue: 200ms; --t-squash: 90ms;
-  --t-press: 120ms; --t-tint: 240ms; --t-scope: 260ms; --t-lread: 300ms; --t-ink: 420ms; --t-diffuse: 560ms;
+  --t-press: 120ms; --t-scope: 260ms; --t-lread: 300ms; --t-ink: 420ms; --t-diffuse: 560ms;
   --t-sheet: 320ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms; --t-step: 240ms;
   --press-scale: 0.97; --sheet-shift: 100%; --toast-shift: 12px; --diffuse-edge: 72px;
 }
@@ -96,7 +96,7 @@
 @media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); } }
 /* Reduced motion: every change is instant */
 @media (prefers-reduced-motion: reduce) {
-  :root { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-tint: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms; --t-diffuse: 0ms;
+  :root { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms; --t-diffuse: 0ms;
     --t-sheet: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-step: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; }
 }
 
@@ -158,7 +158,6 @@ svg { flex: none; }
 /* whose headline it is: tight under the headline, so it reads as the headline's and not as the count's */
 .whose { margin-top: var(--s-1); font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
 .state { display: flex; align-items: center; gap: var(--s-2); font: var(--w-strong) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); color: var(--ink); }
-.state.to-edge { justify-content: flex-end; } /* a flex line ignores text-align */
 .state .ring { width: 10px; height: 10px; border: var(--outline) solid currentColor; border-radius: 50%; flex: none; }
 .read { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
 /* a link to the rest of the evidence: words and a chevron, never a heading with nothing under it */
@@ -192,6 +191,12 @@ svg { flex: none; }
 .mast { position: relative; z-index: 2; padding: 0 var(--gutter); }
 .mast-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: 48px; }
 .dests { display: flex; flex-wrap: wrap; column-gap: 2px; margin-inline-start: -10px; }
+/* the five keep one line in every language: a longer set scrolls inside its row with the bar's edge fade (ui.js fade);
+   the padding keeps a focus ring inside the scroll box */
+.dests-nav .dests { --rr: calc(var(--ring) + var(--ring-offset)); flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  padding: var(--rr); margin-block: calc(-1 * var(--rr)); margin-inline: calc(-10px - var(--rr)) calc(-1 * var(--rr)); }
+.dests-nav .dests::-webkit-scrollbar { display: none; }
+.dests-nav .dests > li { flex: none; }
 .dest { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); min-width: var(--target); padding: 0 10px;
   color: var(--ink-2); font: var(--w-text) var(--fs-ui)/1.2 var(--f-text); }
 .dest[aria-current] { color: var(--ink); font-weight: var(--w-strong); }
@@ -234,6 +239,7 @@ svg { flex: none; }
 /* under 375 px wide the five sit closer and the bar's segments narrow, so the five and three lenses fit at 320 */
 @container page (max-width: 374px) {
   .dests { column-gap: 0; margin-inline-start: -4px; }
+  .dests-nav .dests { margin-inline-start: calc(-4px - var(--rr)); }
   .dest { padding: 0 4px; }
   .bar { --lk-w: 80px; }
   .lk { gap: 6px; padding: 0 var(--s-2); }
@@ -291,10 +297,10 @@ svg { flex: none; }
 .track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); border-radius: var(--r-seat);
   overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
-.bar[data-fade] .track { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent);
+:is(.bar[data-fade] .track, .dests-nav[data-fade] .dests) { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent); }
-.bar[data-fade~="l"] .track { --fl: var(--fade-edge); }
-.bar[data-fade~="r"] .track { --fr: var(--fade-edge); }
+:is(.bar[data-fade~="l"] .track, .dests-nav[data-fade~="l"] .dests) { --fl: var(--fade-edge); }
+:is(.bar[data-fade~="r"] .track, .dests-nav[data-fade~="r"] .dests) { --fr: var(--fade-edge); }
 .lk { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: var(--lk-h); min-width: var(--target);
   padding: 0 var(--s-3) 0 11px; border: 0; border-radius: var(--r-seat); background: none; color: var(--on-glass-2); white-space: nowrap;
   font: var(--w-text) var(--fs-ui)/1 var(--f-text); cursor: pointer; scroll-snap-align: center; -webkit-tap-highlight-color: transparent;
@@ -366,14 +372,15 @@ svg { flex: none; }
 .cv--bare .cv-t { margin-top: 0; padding-top: 36px; }
 .cv--bare .head:lang(en) { font-size: var(--fs-head-bare); }
 .cv--bare .fig-c { margin-top: var(--s-6); }
-.cv--bare .fig-n { font-size: var(--fs-fig-bare); }
+.cv--bare .fig-n { font-size: min(var(--fs-fig-bare), 52cqi); } /* the step, except under ~354 px where a three-digit count would pass the edge (break-ui) */
 @container page (min-width: 1024px) {
   .cv { min-height: 540px; }
+  /* the photograph is gone by 74% (400 px: today.css --td-side-top + the masthead), so the rows under it sit on the ground */
   .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: 540px; margin: 0; }
-  .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent);
-    -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent); mask-composite: intersect; }
-  .cv-img img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent);
-    mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent); }
+  .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+    -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%); mask-composite: intersect; }
+  .cv-img img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+    mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%); }
   .cv-t { width: var(--cover-t); max-width: 100%; margin-top: 0; padding-top: 44px; }
   /* the credit stays beside "1 of 6", on the ground, as on a phone: over the photograph it fell under AA in daylight */
   .pos { justify-content: flex-start; gap: var(--s-6); }
@@ -520,6 +527,11 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .btn.is-pressed { transform: none; } /* the sheet's frozen pressed state shows the colour; the 3% give is live only, so no frame holds a target under 44 */
 .btn--main:active, .btn--main.is-pressed { background: var(--ink-2); border-color: var(--ink-2); }
 .btn[aria-busy="true"] { cursor: progress; }
+/* every other target answers on the press too (apple-design: feedback on pointer-down): the same tone over the
+   target, a row's over the whole row its stretched link covers; the platform's grey tap flash is off */
+:is(.tb, .dest, a.open, .sp-i, .chip) { -webkit-tap-highlight-color: transparent; }
+:is(.tb, .dest, .sp-i):active { background: color-mix(in oklab, var(--ink) 11%, transparent); border-radius: var(--r-control); }
+.ri:has(a.open:active), :is(.tl-e, .st-dev, .sf):has(> a.open:active) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .btn[aria-disabled="true"] { border-color: var(--ink-3); color: var(--ink-2); background: none; cursor: not-allowed; transform: none; }
 .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
@@ -579,11 +591,6 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .loading { display: grid; gap: var(--s-5); }
 .skel { display: block; height: 1em; border-radius: var(--r-record); background: var(--raised-2); }
 .msg { display: grid; gap: var(--s-3); justify-items: start; }
-
-/* ---- A block set to the far edge (a line in another script's direction) keeps the page's order at that edge ---- */
-.to-edge { text-align: end; }
-.to-edge .dp:first-child::before { content: none; }
-.to-edge-block:is(.strip, .fig-c, .ri-m) { justify-content: flex-end; }
 
 /* ---- Footer ---- */
 .foot { padding: var(--s-6) var(--gutter); border-top: var(--hairline) solid var(--hair); }

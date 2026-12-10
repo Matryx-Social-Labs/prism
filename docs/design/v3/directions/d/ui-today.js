@@ -140,7 +140,6 @@
       } else {
         root.querySelector('main').innerHTML = main;
         root.querySelector('.seqfoot').outerHTML = f;
-        U.edges(root);
       }
       root.querySelector('.tbar').outerHTML = tbar(D, at);
       root.querySelector('.shell').dataset.kind = at.view === 'cover' ? 'app' : 'record';

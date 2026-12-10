@@ -21,9 +21,9 @@
   }
 
   // ---- The happening: headline, whose it is, the count (the hero), the time, the languages ----
-  function top(R) {
+  function top(R, pos) { // pos: "k of n" when the record is one of the edition's; from 1024 it stands above the headline, as on the cover
     var h = P.headline(R);
-    return '<header class="rc-top"' + U.edge(h.lang) + '>' + UI.test(R, h) + '<h1 class="head"' + la(h.lang) + '>' + esc(h.text) + '</h1>' + UI.whose(h) + UI.count(R) +
+    return '<header class="rc-top">' + (pos ? '<p class="pos rc-pos">' + pos + '</p>' : '') + UI.test(R, h) + '<h1 class="head"' + la(h.lang) + '>' + esc(h.text) + '</h1>' + UI.whose(h) + UI.count(R) +
       UI.langs(R) + '<p class="facts rc-at">' + esc(t('latest')) + ' <span class="mono" dir="ltr">' + esc(P.time(R.latestPublishedAt)) + '</span></p>' +
       (R.outlets === 1 ? UI.oneSource() : '') + '</header>';
   }
@@ -50,12 +50,13 @@
 
   UI.record = function (root) {
     var D = P.data(), R = pick(D), k = D.edition.map(function (x) { return x.id; }).indexOf(R.id) + 1;
-    var main = '<article class="rc">' + top(R) + UI.briefOf(R) + photo(R) +
+    var pos = k ? UI.progress(k, D.edition.length, { tag: 'span' }) : '';
+    var main = '<article class="rc">' + top(R, pos) + UI.briefOf(R) + photo(R) +
       section('who', t('whoReported'), R.reports.length, t('figReports', { n: R.reports.length }), who(R)) +
       (R.quotes.length ? section('words', t('exactWords'), R.quotes.length, null, words(R)) : '') +
       (R.story ? section('story', t('partOf'), null, null, UI.storyBody(R.story, { label: false })) : '') +
       '<div class="btn-row rc-acts">' + UI.button(t('ask'), { main: true }) + UI.button(t('share'), { icon: 'share', attrs: ' data-share' }) + '</div></article>';
-    root.innerHTML = UI.page({ kind: 'record', current: 'today', back: 'backToday', pos: k ? UI.progress(k, D.edition.length, { tag: 'span' }) : '<span></span>', main: main });
+    root.innerHTML = UI.page({ kind: 'record', current: 'today', back: 'backToday', pos: pos || '<span></span>', main: main });
     root.querySelector('.shell-grid').classList.add('no-detail');
     root.dataset.page = 'record';
     UI.wire(root);

@@ -38,7 +38,7 @@
     return '<p class="facts sf-d">' + dots([n, d ? figs(t('quiet', { d: d })) : esc(t('latest')) + ' <span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>';
   }
   function storyFound(s, i) { // a story reads as a story: its name, then how much has happened and when it last moved
-    return '<li class="found sf" data-sel="s' + i + '"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') + latestOf(s) + '</li>';
+    return '<li class="found sf" data-sel="s' + i + '">' + UI.headline({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') + latestOf(s) + '</li>';
   }
   function group(key, name, n, body) { // a heading over the 2 px rule, its count set apart at the far end
     return '<section class="sg" data-group="' + key + '" aria-labelledby="g-' + key + '">' +
@@ -54,7 +54,7 @@
   // ---- The pane from 1280: the selected result, more than its row says ----
   function storyPane(s, R) {
     var mine = R.records.filter(function (r) { return r.story && r.story.slug === s.slug; });
-    return '<article class="sp"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h2', 'head', 'story.html') +
+    return '<article class="sp">' + UI.headline({ text: s.label, lang: 'en' }, 'h2', 'head', 'story.html') +
       latestOf(s) + (mine.length ? '<h3 class="sh sp-h">' + esc(t('reports')) + '<span class="sh-n"><b class="fig" dir="ltr">' + esc(P.count(mine.length)) + '</b></span></h3>' +
         '<ol class="sp-l">' + mine.map(function (r) { return UI.row(r, { href: 'record.html' }); }).join('') + '</ol>' : '') + '</article>';
   }
@@ -72,7 +72,6 @@
       if (sel && on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
     });
     pane.innerHTML = '<div class="pane-in' + (instant ? ' is-instant' : '') + '">' + paneOf(R, key) + '</div>';
-    U.edges(pane);
     var shell = root.querySelector('[data-lens-root]');
     UI.setLens(shell, shell.dataset.cur, null, true); // the new markup takes the chosen lens at once
   }
@@ -96,7 +95,6 @@
     root.innerHTML = UI.page({ kind: 'app', current: 'search', detailLabel: t('navSearch'), detail: results ? ' ' : '', main: field(q) + body(D, s, blank) });
     if (!results) root.querySelector('.shell-grid').classList.add('no-detail');
     UI.wire(root);
-    UI.edgeBlocks(root);
     if (results) select(root, D.search, 's0', true);
     root.addEventListener('click', function (e) {
       var a = e.target.closest('.found a.open');

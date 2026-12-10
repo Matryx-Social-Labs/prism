@@ -79,7 +79,8 @@ left a one-line headline at 43.9).
 
 ## Right to left and scripts
 
-A result whose headline runs the other way carries `dir` and `data-edge`, and its meta moves to that edge.
+A result whose headline runs the other way carries that direction on the headline alone; its meta keeps the page's
+direction and edge (a moved meta left a hole beside the page's own lines).
 The selected row's flood mirrors (`inset` on both sides). Urdu: the input at 23 px (step 5) with
 line-height 1.9; mono falls back to Noto Nastaliq Urdu. Tested in Hindi, Kannada and Urdu at 390 dark.
 

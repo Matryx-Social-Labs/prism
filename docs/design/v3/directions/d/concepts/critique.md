@@ -3,7 +3,7 @@
 A critic who drew none of them, 2026-12-10. Read against the task (T-081-d, "The prism idea", "Study
 Particle"), audit §6.1 and §8, the directions README (rulings, §4, §5) and the four `design-refs/directions-d`
 files plus `products/particle.md`. Judged from the frames, not from the statements: every frame was cut into
-pieces under `.context/t081d/concepts/crops/` and looked at (Today, record, story, search, the states, at
+pieces (working crops, not in the repository) and looked at (Today, record, story, search, the states, at
 390 and 1440). **Concept 2's committed shots (`2-390.png`, `2-1440.png`) are broken**: 28×2000 and 89×2000, a
 full page squashed by a resize. They were re-shot (`crops/2-390-reshot.png`, `2-1440-reshot.png`, 28,216 and
 32,519 px) and the frames cut from those.

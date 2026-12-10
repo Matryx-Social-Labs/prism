@@ -2,8 +2,8 @@
 
 Method: ONE model playing four readers in sequence, from screenshots only (not four people).
 No source, design doc or task file was read. Each reader's images were viewed in order and
-their answers noted before the next reader's images were opened. Images are in
-`.context/t081d/final/`. All files existed; `today-390-light.png` and `record-390-light.png` were used for Reader 4.
+their answers noted before the next reader's images were opened. Images are the
+final screenshots of the four pages (a working folder, not in the repository). All files existed; `today-390-light.png` and `record-390-light.png` were used for Reader 4.
 
 ## Reader 1: phone, plain (today / record / story / search, 390 dark)
 1. A news reader that shows how widely a story is covered, across Indian languages. Not just a feed of headlines.

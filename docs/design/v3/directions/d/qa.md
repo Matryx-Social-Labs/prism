@@ -1,7 +1,7 @@
 # Direction D · QA: worst cases, accessibility, counts
 
-T-081-d · 2026-12-10 · tested, not fixed; no file but this one was edited. Scripts and screenshots: `.context/t081d/qa/`
-(paths below are relative to it). Pages: `today`, `record`, `story`, `search` (+ `components` for target sizes only).
+T-081-d · 2026-12-10 · tested, not fixed; no file but this one was edited. Scripts and screenshots were kept
+in a working folder outside the repository (the file names below are its own). Pages: `today`, `record`, `story`, `search` (+ `components` for target sizes only).
 Browser: gstack Playwright 1.58.2 launched as `v2/shoot4.mjs` (SwiftShader), Chromium only. No screen reader, no real phone.
 
 ## 1. Method
@@ -18,7 +18,7 @@ Browser: gstack Playwright 1.58.2 launched as `v2/shoot4.mjs` (SwiftShader), Chr
   `states.mjs`, `layout-lib.mjs`: sideways scroll (`scrollWidth`), elements past the viewport edge, clipped boxes, content
   under the bar at the very end of the page, controls whose centre the bar covers at rest. Raw: `layout.json`, `states.json`.
 - **Counts** (`counts.mjs`): `audit-data/measure.js` and `a11y.js` unedited plus `extra.js` from the P3 run
-  (`tripoli/.context/t081/p3/extra.js`), run after `data-ready`, first screen, not scrolled. Raw: `counts.json`.
+  (a working script, not in the repository), run after `data-ready`, first screen, not scrolled. Raw: `counts.json`.
 - **Contrast** (`contrast-lib.mjs`, `contrast.mjs`): for every text line of the page, scrolled in 0.7-viewport steps: hide all
   text, screenshot, take the worst pixel under the line's rect, composite the text colour (alpha and ancestor opacity) over it,
   WCAG 2.x ratio. Bar text is measured with only the bar's text hidden (page text still behind the glass). Lines the bar overlaps

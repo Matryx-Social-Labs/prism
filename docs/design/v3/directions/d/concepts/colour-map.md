@@ -96,7 +96,7 @@ Everything else is a number, a word, a script or a line.
   tellable); a seventh lens takes ink and its shape until the set is revisited.
 - **Colour-blind and AA:** fewer hues meet on one screen (Reader ink + at most two). Each lens: `-text` ≥ 4.5:1
   on ground and raised, the ray and edge ≥ 3:1, in both themes; any two lenses that can share a picker ≥ 10 ΔE
-  under protan, deutan and tritan (rerun `.context/t081d/verify.mjs`). Removes two recorded risks: the light
+  under protan, deutan and tritan (rerun the colour check, a working script not in the repository). Removes two recorded risks: the light
   amber band at 2.02:1 and dark cyan vs red at ΔL 4.6.
 
 ### Option 2 — Hue is the face, and the reading face takes its lens's hue
@@ -172,7 +172,7 @@ face table); §5 (a hued 4 px line = that lens speaking); §9 (a reading's picke
 (refraction = the flip); §12 (add "no hue on who, words, story"); §15 (risk: a colourless cover).
 
 **`d/concepts/README.md`**: amend "The concept chosen" (hue = lens), and point here. (The task file's decision
-bullet lives in `~/prism-program/tasks/T-081-d-direction-d-bold.md`; the orchestrator amends it.)
+bullet lives in the programme's task file for T-081-d, outside this repository; the orchestrator amends it.)
 
 **Screens in flight** (`today.html`, `record.html`, `story.html`, `search.html` and their `ui-*.js`): Today's
 cover — the lead's split only when it has readings; record — the picker and brief open the split, desktop
