@@ -7,7 +7,7 @@
 # There was no task runner before this; every command was a hand-typed
 # `uv run ...`, which is how the CI job and the local habit drifted apart.
 
-.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote
+.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote env-prodlike
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -105,6 +105,25 @@ promote:  ## Ship dev to main (prod) by FAST-FORWARD — main can never lead dev
 	@gh run list --branch dev --limit 1 --json conclusion,headSha 		--jq 'if .[0].conclusion == "success" and .[0].headSha == "'"$$(git rev-parse origin/dev)"'" 			then "" else "  refusing: dev CI is not green for this exact commit" | halt_error(1) end'
 	@echo "  promoting $$(git rev-list --count origin/main..origin/dev) commit(s) to main"
 	git push origin origin/dev:main
+
+# Production's pipeline settings over the local .env (ops/README.md). Only
+# PRISM_* lines whose value is not SECRET are copied, each verbatim; a name the
+# .env already has is replaced at its first line (later duplicates dropped, so
+# the manifest wins), a new one is appended. Database, Redis and Railway's own
+# names never cross. The old file is kept as .env.bak.
+PROD_MANIFEST = ops/prod.worker.env.manifest
+env-prodlike:  ## Write .env with production's non-secret PRISM_* settings (old one kept as .env.bak)
+	@test -f $(PROD_MANIFEST) || { echo "  refusing: $(PROD_MANIFEST) is missing; the founder's export provides it (see ops/README.md)."; exit 1; }
+	@base=.env; if test -f .env; then cp .env .env.bak; else base=.env.example; fi; \
+	awk -F= 'NR == FNR { sub(/\r$$/, ""); sub(/[ \t]+$$/, ""); \
+		if ($$0 !~ /^PRISM_[A-Za-z0-9_]*=/) next; \
+		if (substr($$0, length($$1) + 2) == "SECRET") { secret++; next } \
+		if (!($$1 in line)) order[++n] = $$1; line[$$1] = $$0; next } \
+	($$1 in line) { if (!($$1 in done)) print line[$$1]; done[$$1] = 1; next } \
+	{ print } \
+	END { for (i = 1; i <= n; i++) if (!(order[i] in done)) print line[order[i]]; \
+		printf "  env-prodlike: %d PRISM_ settings set from the manifest, %d secrets skipped\n", n, secret + 0 > "/dev/stderr" }' \
+		$(PROD_MANIFEST) $$base > .env.tmp && mv .env.tmp .env
 
 seed:  ## Load the offline fixture corpus into the DEV db (no API keys, no LLM spend)
 	uv run python -m tools.load_fixtures
