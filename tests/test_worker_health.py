@@ -41,10 +41,10 @@ async def _ignore(payload):
     pass
 
 
-def _start(monkeypatch, fake, handler=_ignore, concurrency=1) -> asyncio.Task:
+def _start(monkeypatch, fake, handler=_ignore, batch_size=10) -> asyncio.Task:
     monkeypatch.setattr(stream, "get_redis", lambda: fake)
     return asyncio.create_task(
-        stream.consume("topic", "g", handler, consumer_name="clf-w", concurrency=concurrency, block_ms=1)
+        stream.consume("topic", "g", handler, consumer_name="clf-w", batch_size=batch_size, block_ms=1)
     )
 
 
@@ -137,6 +137,56 @@ async def test_a_slow_handler_is_alive_only_while_redis_takes_its_claim_renewal(
     try:
         await asyncio.sleep(HB * 6)
         assert _stale_names(_health_reply()) == ([KEY] if claim_fails else None)
+    finally:
+        release.set()
+        await _kill(task)
+
+
+async def test_short_handlers_back_to_back_keep_it_fresh(monkeypatch):
+    """One read of 40 messages parks the reader on the full queue, and each handler
+    ends before its first claim renewal: only the beat after each message is left."""
+
+    async def handler(payload):
+        await asyncio.sleep(HB * 0.4)
+
+    task = _start(monkeypatch, FakeRedis(_msgs(40)), handler, batch_size=40)
+    try:
+        await asyncio.sleep(HB * 6)  # still handling: 40 x 0.4 HB
+        assert _stale_names(_health_reply()) is None
+    finally:
+        await _kill(task)
+
+
+async def test_a_read_that_returns_entries_is_a_beat(monkeypatch):
+    """Reclaims fail after the first; the read returns a message late in the stale window
+    and its handler's first renewal comes a HEARTBEAT_S later. The read itself is the proof
+    of life in between."""
+    monkeypatch.setattr(stream, "HEARTBEAT_S", 0.2)  # stale after 0.4 s
+    release = asyncio.Event()
+
+    class LateMessage(ClaimRenews):
+        reads = 0
+
+        async def xautoclaim(self, *a, **kw):
+            self.paused, was = True, getattr(self, "paused", False)
+            if was:
+                raise aioredis.TimeoutError("Timeout reading from localhost")
+            return ("0-0", [])
+
+        async def xreadgroup(self, *a, **kw):
+            self.reads += 1
+            await asyncio.sleep(0.3 if self.reads == 1 else 0.01)
+            if self.reads == 1:
+                return [("topic", _msgs(1))]
+            raise aioredis.TimeoutError("Timeout reading from localhost")
+
+    async def handler(payload):
+        await release.wait()
+
+    task = _start(monkeypatch, LateMessage([]), handler)
+    try:
+        await asyncio.sleep(0.46)  # 0.46 s since the start beat, 0.16 s since the read
+        assert _stale_names(_health_reply()) is None
     finally:
         release.set()
         await _kill(task)

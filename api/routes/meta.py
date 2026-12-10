@@ -80,8 +80,8 @@ async def healthz(
     API out of rotation for a condition the API cannot cause or fix.
 
     503 when the database cannot serve: `SELECT 1` fails, or the freshness query
-    failed with a connection error or a full disk (DB_DOWN_SQLSTATES; cached 60 s
-    like the rest). A slow freshness query (statement timeout) stays 200. Railway
+    failed with a connection error or a full disk (DB_DOWN_SQLSTATES; that answer is
+    cached DB_DOWN_CACHE_S = 10 s, the rest 60 s). A slow freshness query (statement timeout) stays 200. Railway
     calls this only while a deployment starts, so red fails that deploy.
     """
     if db is None:

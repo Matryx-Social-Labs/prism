@@ -250,6 +250,9 @@ def _clamped(window_hours: int) -> int:
 # /healthz reads freshness from here: the query scans whole tables, and a probe
 # every few seconds must not be able to pile copies onto a struggling database.
 CACHE_TTL_S = 60
+# A database-down answer (database_failed) is kept only this long: probes must not hammer a
+# down database, and a recovered one must not read as down for a minute.
+DB_DOWN_CACHE_S = 10
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
 _cache_lock = asyncio.Lock()
 
@@ -263,17 +266,19 @@ def reset_cache() -> None:
 
 async def cached(db: AsyncSession, *, window_hours: int = WINDOW_HOURS) -> dict[str, Any]:
     """`pipeline_freshness`, at most once a minute per window in this process.
-    The "unavailable" answer is cached too: that is when a re-run hurts most."""
+    The "unavailable" answer is cached too: that is when a re-run hurts most. One that says
+    the database is down (database_failed) is cached for DB_DOWN_CACHE_S only."""
     window_hours = _clamped(window_hours)
     # ponytail: one lock for all windows; probes ask for one window in practice.
     async with _cache_lock:
         hit = _cache.get(window_hours)
-        if hit is not None and time.monotonic() - hit[0] < CACHE_TTL_S:
-            return hit[1]
+        if hit is not None:
+            ttl = DB_DOWN_CACHE_S if hit[1].get("database_failed") else CACHE_TTL_S
+            if time.monotonic() - hit[0] < ttl:
+                return hit[1]
         # as_of: when the query ran, so a cached answer is not read as now.
         result = {**await pipeline_freshness(db, window_hours=window_hours), "as_of": datetime.now(UTC).isoformat()}
-        if not result.get("database_failed"):  # a recovered database is seen on the next probe
-            _cache[window_hours] = (time.monotonic(), result)
+        _cache[window_hours] = (time.monotonic(), result)
         return result
 
 

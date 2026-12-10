@@ -251,11 +251,16 @@ async def test_healthz_is_503_only_when_freshness_fails_because_the_database_is_
     assert out["freshness"] == {"ok": None, "window_hours": WINDOW_HOURS, "error": "unavailable", "as_of": ANY}
 
 
-async def test_a_database_down_freshness_answer_is_not_cached(monkeypatch):
-    """Once the database is back, the next probe must see it, not a minute-old 503."""
+async def test_a_database_down_freshness_answer_is_cached_only_briefly(monkeypatch):
+    """Probes must not hammer a down database, nor read a recovered one as down for a minute."""
+    import asyncio
+
     from common import freshness
 
+    monkeypatch.setattr(freshness, "DB_DOWN_CACHE_S", 0.05)
     db = FakeSession(_PgError("53100"))
     assert (await freshness.cached(db))["database_failed"] is True
     db.row = {"observed_count": 0}
-    assert "database_failed" not in await freshness.cached(db)
+    assert (await freshness.cached(db))["database_failed"] is True  # cached: not re-run at once
+    await asyncio.sleep(0.06)
+    assert "database_failed" not in await freshness.cached(db)  # re-read after the short TTL

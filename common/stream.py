@@ -368,6 +368,7 @@ async def consume(
 
             if not entries:
                 continue
+            beat(topic, group, consumer_name)  # Redis handed us work: alive (an idle read times out)
 
             for _stream, messages in entries:
                 for message in messages:

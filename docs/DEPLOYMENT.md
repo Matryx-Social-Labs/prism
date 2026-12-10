@@ -181,6 +181,11 @@ its age, when one has not beaten for 2 × `HEARTBEAT_S` (120 s).
 - A backlog threshold is deferred until a week of `streams.*.waiting` readings exists.
 - A handler that outlives `HEARTBEAT_MAX_S` (1800 s, the code's own "hung") reads stale.
 - After Redis returns, green takes up to one reclaim interval (`HEARTBEAT_S`, 60 s).
+- A database-down freshness answer is cached 10 s (`DB_DOWN_CACHE_S`), any other 60 s.
+- False green: the worker stays 200 while Postgres is down (its messages are held, it keeps beating).
+- False green: the worker is 200 before any consumer has started.
+- False green: a connection drop with no SQLSTATE during the freshness query stays 200 (the ping
+  catches a database that is fully down).
 
 ---
 
