@@ -1,13 +1,19 @@
 # Prism — agent instructions
 
 ## Design System
-Always read DESIGN.md before making any visual or UI decisions.
+Two systems hold until T-084 switches the live site to v3:
+- New design work (the design lane, new screens) follows DESIGN.md, which is Design System v3 (direction D,
+  "Night edition with glass lenses", D-24), with `docs/design/v3/`.
+- Fixes to the live site follow `docs/archive/DESIGN-v2.md` and `design/tokens.json`, and add nothing decorative.
+
+Always read the system that applies before making any visual or UI decisions.
 All font choices, colors, spacing, and aesthetic direction are defined there.
 Do not deviate without explicit user approval.
-In QA mode, flag any code that doesn't match DESIGN.md.
+In QA mode, flag any live-site code that doesn't match `docs/archive/DESIGN-v2.md`.
 
-Core rules worth restating (the system is Design System v2, 2026-09-24, from the Claude Design project
-"Prism Design System"; PRODUCT.md holds the product truth and the founder decisions D1–D6):
+Core rules worth restating — the v2 rules of the live site (Design System v2, 2026-09-24, from the Claude
+Design project "Prism Design System"; PRODUCT.md holds the product truth and the founder decisions D1–D6;
+the wordmark, routing and no-invented-numbers rules hold in v3 too):
 - The wordmark is the address: the mark + **readPrism.news** ("read" and ".news" quiet, Prism heavy; `Brand`, share cards, email). prism.news is not ours, so never render "Prism" alone or "Prism.news" as the lockup; in running text the name stays Prism (DESIGN.md · The wordmark).
 - Product promise is "Follow the story, not the headlines." Never enumerate lens names in generic/marketing copy — the lens set grows (pickers render whatever /api/v1/lenses returns).
 - Chrome is neutral warm paper and carbon ink with ONE interactive accent (cobalt). Other colour appears only where the prism splits light: the coverage bar (navy · blue-green · orange · hatched grey, fixed slot order, always with its count) and a lens (one discrete hue and one shape each — Markets circle, Cyber square, Health diamond, Policy triangle; Reader has none). The mark's band is the only gradient.

@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+// Checks design/tokens.v3.json against direction D's tokens.css, and prints the WCAG 2.x contrast of every
+// text-on-ground pair system.md §3 says is used, in both themes. Zero dependencies.
+//   node docs/design/v3/tokens-check.mjs     exit 0 clean · 1 drift, an unmirrored property, or a failing ratio
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CSS_SRC = readFileSync(join(HERE, 'directions/d/tokens.css'), 'utf8');
+const UI_SRC = readFileSync(join(HERE, 'directions/d/ui.js'), 'utf8'); // lens shapes are drawn there, not in tokens.css
+const TOKENS = JSON.parse(readFileSync(join(HERE, '../../../design/tokens.v3.json'), 'utf8'));
+
+// Deliberate differences: founder rulings the JSON carries and D's base (ui.js SHAPE) does not draw yet.
+const ALLOW = {
+  'shape:policy': "founder ruling: Policy is a hexagon; ui.js still draws the triangle, the logo's own shape",
+  'shape:slot-5': "founder ruling: the hexagon is Policy's and slot 5 has no shape yet; ui.js still draws it a hexagon",
+  'shape:reader': 'founder ruling: Reader has no lens shape; ui.js draws its clear sheet as a tall rectangle',
+};
+const TEXT = 4.5, NON_TEXT = 3;
+
+// ---- 1. tokens.css: custom properties per block ----
+const SCOPES = [
+  ['root', (c) => c === ':root'],
+  ['dark', (c) => c === ':root, [data-theme="dark"]'],
+  ['light', (c) => c === '[data-theme="light"]'],
+  ['linear', (c) => c.startsWith('@supports (transition-timing-function')],
+  ['p3', (c) => c.includes('color-gamut: p3')],
+  ['contrast-more', (c) => c.includes('prefers-contrast: more')],
+  ['reduced-motion', (c) => c.includes('prefers-reduced-motion')],
+  ['indic', (c) => c.startsWith(':lang(hi)')],
+  ['urdu', (c) => c === ':lang(ur)'],
+  ['narrow', (c) => c.includes('max-width: 374px')],
+];
+const scopeOf = (ctx) => (SCOPES.find(([, test]) => test(ctx)) ?? [ctx])[0];
+
+function parseCss(src) {
+  const vars = {}, stack = [];
+  let buf = '';
+  for (const ch of src.replace(/\/\*[\s\S]*?\*\//g, '')) {
+    if (ch === '{') { stack.push(buf.trim()); buf = ''; }
+    else if (ch === '}') {
+      const scope = scopeOf(stack.join(' > '));
+      for (const [, name, value] of buf.matchAll(/(?:^|[;\s])(--[\w-]+)\s*:\s*([^;]+)/g)) (vars[scope] ??= {})[name] = value.trim();
+      stack.pop(); buf = '';
+    } else buf += ch;
+  }
+  return vars;
+}
+const css = parseCss(CSS_SRC);
+const cssValue = (name, chain) => {
+  const scope = chain.find((s) => css[s]?.[name] != null);
+  return scope && css[scope][name].replace(/var\((--[\w-]+)\)/g, (m, n) => cssValue(n, chain) ?? m);
+};
+
+// ---- 2. the JSON: tokens, inherited $type, aliases ----
+const tokens = [];
+(function walk(node, path, type) {
+  type = node.$type ?? type;
+  if ('$value' in node || node.$extensions?.prism?.css !== undefined) return tokens.push({ path: path.join('.'), node, type });
+  for (const [k, v] of Object.entries(node)) if (!k.startsWith('$') && v && typeof v === 'object') walk(v, [...path, k], type);
+})(TOKENS, [], undefined);
+const byPath = new Map(tokens.map((t) => [t.path, t.node]));
+
+function resolve(v) {
+  if (typeof v === 'string') {
+    const alias = v.match(/^\{(.+)\}$/);
+    if (!alias) return v;
+    const target = byPath.get(alias[1]);
+    if (!target) throw new Error(`unresolved alias ${v}`);
+    return resolve(target.$value ?? target.$extensions.prism.css);
+  }
+  if (Array.isArray(v)) return v.map(resolve);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]));
+  return v;
+}
+function toCss(v, type) {
+  if (type === 'cubicBezier' && Array.isArray(v)) return `cubic-bezier(${v.join(', ')})`;
+  if (type === 'fontFamily') return [].concat(v).join(', ');
+  if (type === 'shadow') return [v.offsetX, v.offsetY, v.blur, ...(v.spread.value ? [v.spread] : []), v.color].map((x) => toCss(x)).join(' ');
+  if (v && typeof v === 'object' && 'unit' in v) return `${v.value}${v.unit}`;
+  return String(v);
+}
+
+// ---- 3. drift: px<->rem at 16, hex case and length, rgb()<->8-digit hex, number formatting, quotes, spacing ----
+const byte = (n) => Math.round(n).toString(16).padStart(2, '0');
+const expand = (h) => (h.length <= 4 ? [...h].map((c) => c + c).join('') : h).padEnd(8, 'f');
+function norm(s) {
+  return String(s).toLowerCase()
+    .replace(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[/,]\s*([\d.]+)\s*)?\)/g,
+      (m, r, g, b, a = '1') => '#' + [r, g, b].map(byte).join('') + byte(a * 255))
+    .replace(/#([0-9a-f]{3,8})\b/g, (m, h) => '#' + expand(h))
+    .replace(/(\d*\.?\d+)rem\b/g, (m, n) => `${n * 16}px`)
+    .replace(/(?<![#\w.-])(-?\d*\.?\d+)/g, (m, n) => String(parseFloat(n)))
+    .replace(/(?<![\w.])0px\b/g, '0')
+    .replace(/["']/g, '').replace(/\s*([,()/])\s*/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+const drift = [], allowed = [], mirrored = new Set();
+for (const { path, node, type } of tokens) {
+  const p = node.$extensions?.prism;
+  if (!p?.['css-var']) continue;
+  const name = p['css-var'], base = p.scope ?? 'root', theme = base === 'light' ? 'light' : 'dark';
+  mirrored.add(name);
+  for (const [scope, raw] of [[base, node.$value ?? p.css], ...Object.entries(p.overrides ?? {})]) {
+    if (css[scope]?.[name] == null) { drift.push(`${path}: ${name} is not declared in ${scope}`); continue; }
+    const got = norm(toCss(resolve(raw), type));
+    const chain = [...new Set([scope, base, theme, 'root'])];
+    if (got !== norm(css[scope][name]) && got !== norm(cssValue(name, chain))) drift.push(`${path} [${scope}] ${name}: json ${got} | css ${norm(cssValue(name, chain))}`);
+  }
+}
+const LITERAL = /#[0-9a-f]{3,8}\b|rgba?\(|color\(|\d(px|rem|ms|s)\b/i;
+const unmirrored = Object.entries(css).flatMap(([scope, decls]) =>
+  Object.entries(decls).filter(([n, v]) => !mirrored.has(n) && LITERAL.test(v)).map(([n]) => `${n} (${scope})`));
+
+// lens shapes: the JSON's rulings against what ui.js draws
+function shapeOf(el, attrs) {
+  if (el === 'circle') return 'circle';
+  if (el === 'rect') {
+    const [w, h] = ['width', 'height'].map((k) => +attrs.match(new RegExp(`${k}="([\\d.]+)"`))[1]);
+    return w === h ? 'square' : w > h ? 'wide-bar' : 'tall-rect';
+  }
+  const n = (attrs.match(/[MLH]/g) ?? []).length;
+  return { 3: 'triangle', 4: 'diamond', 6: 'hexagon' }[n] ?? `${n}-gon`;
+}
+const shapeSrc = UI_SRC.slice(UI_SRC.indexOf('var SHAPE'), UI_SRC.indexOf('var KNOWN'));
+for (const [, lens, el, attrs] of shapeSrc.matchAll(/'?([\w-]+)'?:\s*\['<(\w+)([^>]*)>'/g)) {
+  const key = `shape:${lens}`, drawn = shapeOf(el, attrs);
+  const ruled = byPath.get(`primitive.lens.shape.${lens}`)?.$value ?? '(no shape)';
+  if (drawn === ruled) { if (ALLOW[key]) drift.push(`${key}: in ALLOW but no longer differs; drop it`); }
+  else if (ALLOW[key]) allowed.push(`${key}: ui.js ${drawn}, json ${ruled} (${ALLOW[key]})`);
+  else drift.push(`${key}: ui.js draws ${drawn}, json says ${ruled}`);
+}
+
+// ---- 4. contrast (WCAG 2.x relative luminance; an alpha colour is composited over the ground stated after >) ----
+const rgba = (hex) => { const h = norm(hex).slice(1); return [0, 2, 4, 6].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); };
+const over = (fg, bg) => fg.slice(0, 3).map((c, i) => c * fg[3] + bg[i] * (1 - fg[3])).concat(1);
+const lum = (c) => c.slice(0, 3).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const colour = (theme, key) => rgba(resolve(`{semantic.${theme}.${key}}`));
+const layered = (theme, keys) => keys.split('>').map((k) => colour(theme, k.trim())).reduceRight((bg, fg) => over(fg, bg));
+
+const LENSES = ['health', 'policy', 'markets', 'slot-5', 'slot-6', 'cyber'];
+const PAIRS = [ // [what, foreground, background (a > b: a over b), required]
+  ...['ink', 'ink-2', 'ink-3'].flatMap((fg) => ['ground', 'raised', 'raised-2'].map((bg) => [`${fg} on ${bg}`, fg, bg, TEXT])),
+  ['main button: ground on ink', 'ground', 'ink', TEXT],
+  ['main button pressed: ground on ink-2', 'ground', 'ink-2', TEXT],
+  ['chosen name (Reader): on-glass on glass-solid', 'on-glass', 'glass.solid', TEXT],
+  ['resting name: on-glass-2 on glass-solid', 'on-glass-2', 'glass.solid', TEXT],
+  ['chosen name (Reader): on-glass on glass over ground', 'on-glass', 'glass.fill > ground', TEXT],
+  ['resting name: on-glass-2 on glass over ground', 'on-glass-2', 'glass.fill > ground', TEXT],
+  ...LENSES.flatMap((l) => ['ground', 'raised'].map((bg) => [`${l} hue on ${bg}`, `lens.${l}.hue`, bg, TEXT])),
+  ...LENSES.map((l) => [`${l} chosen name on the drop, solid bar`, `lens.${l}.on`, 'seat.base > glass.solid', TEXT]),
+  ...LENSES.map((l) => [`${l} chosen name on the drop, glass over ground`, `lens.${l}.on`, 'seat.base > glass.fill > ground', TEXT]),
+  ...LENSES.map((l) => [`${l} rim on ground (non-text)`, `lens.${l}.rim`, 'ground', NON_TEXT]),
+  ['Reader clear rim on ground (non-text)', 'clear.rim', 'ground', NON_TEXT],
+  ['focus ring on ground (non-text)', 'focus', 'ground', NON_TEXT],
+];
+const failing = [];
+const rows = PAIRS.map(([what, fg, bg, need]) => {
+  const [d, l] = ['dark', 'light'].map((t) => { const b = layered(t, bg); return ratio(over(colour(t, fg), b), b); });
+  const ok = d >= need && l >= need;
+  if (!ok) failing.push(`${what}: dark ${d.toFixed(2)}, light ${l.toFixed(2)}, needs ${need}`);
+  return `| ${what} | ${d.toFixed(2)} | ${l.toFixed(2)} | ${need} | ${ok ? 'yes' : '**no**'} |`;
+});
+
+// ---- 5. report ----
+const lightGaps = [...Object.keys(css.dark).filter((n) => !(n in css.light)), ...Object.keys(css.p3 ?? {}).map((n) => `${n} (p3, dark only)`)];
+const list = (title, xs) => console.log(`\n${title}: ${xs.length}${xs.map((x) => `\n- ${x}`).join('')}`);
+console.log(`# tokens.v3.json against d/tokens.css\n\n${tokens.length} tokens · ${mirrored.size} custom properties mirrored`);
+list('Drift', drift);
+list('Unmirrored colour/size/duration properties', unmirrored);
+list('Allowed differences', allowed);
+list('Light lacks (information)', lightGaps);
+console.log(`\n## Contrast (WCAG 2.x)\n\n| pair | dark | light | required | pass |\n|---|---|---|---|---|\n${rows.join('\n')}`);
+list('\nFailing ratios', failing);
+process.exit(drift.length || unmirrored.length || failing.length ? 1 : 0);

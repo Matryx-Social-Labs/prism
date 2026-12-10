@@ -38,6 +38,7 @@ sends a returning reader to `/feed`. The explanation of spec 03 is opened from t
       in; never reported speech and never an outlet's translation: the words inside quotation marks, in the
       language they were printed in; then one provenance line — speaker · role · the language's own name when
       it is not the interface language · outlet · time. No quote in the document: nothing is shown.
+      *Superseded for the lead on a phone, 2026-12-10 (D-24): see Decided here #2.*
    5. **The story it belongs to**, when it belongs to one: `Part of` · the story's name as a link ·
       `{d} developments`, and the Follow control (spec 02). No story: nothing is shown.
 5. **The end block:**
@@ -140,6 +141,9 @@ Every string is given where it appears above. The rest:
 15. Sharing uses the system share sheet where there is one; otherwise it copies the link to `/feed` and says
     so in a brief confirmation message.
 16. The chart below keeps its own loading, empty and error states.
+17. A lens, once chosen, stays chosen for the day's visit. It marks the items it reads (`Markets read` on an
+    item; `Markets reads {k} of {n}` for the edition, printed as counts). It never reorders, filters or hides
+    an item: the edition's order is identical with or without a lens. (D-24, 2026-12-10.)
 
 ## Accessibility behaviour
 
@@ -180,6 +184,10 @@ Every string is given where it appears above. The rest:
    finished, its document has a 150KB ceiling, and the reference phone is a low-end Android. This departs from
    the 2026-09-20 decision (a thumbnail on every story row) for this one list; if the lead should carry its
    credited photograph, that is one optional field in T-038's document and one line here.
+   **Superseded for the lead, 2026-12-10 (D-24):** the lead item may carry its credited photograph (the cover of
+   direction D, `docs/design/v3/pages/today.md`). On a phone, when the lead has a photograph, the cover drops the
+   lead's quote so the second story stays on the first screen; the quote remains one tap away in the sequence,
+   and shows on desktop. The other items still carry no photograph.
 3. **The reading time is the document's, the time taken is measured**, and either is left out rather than
    guessed.
 4. **The followed-stories slot is in the end block and outside the count**, so "6 of 6" means the same six
