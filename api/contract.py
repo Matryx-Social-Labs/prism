@@ -25,13 +25,14 @@ REGENERATE = "uv run python -m api.contract --write"
 # --check fails on a name here that is gone or typed, and on any other untyped reply.
 UNTYPED: tuple[str, ...] = ()
 
-# Routes on a public, reader or metered router kept out of the schema, by operation id. Hiding is no
-# way round typing: --check fails on any other hidden route there, and on a name here that is gone.
+# Routes on a public, reader or metered router kept out of the schema, by method and path (a second
+# path stacked on a named function is caught). Hiding is no way round typing: --check fails on any
+# other hidden route there, and on an entry here that is gone.
 HIDDEN = (
-    "billing_razorpay_webhook",  # Razorpay's callback, checked by its signature; no client of ours calls it
-    "grievances_decide",  # founders' grievance queue, admin-only on the public grievances router
-    "grievances_queue",
-    "meta_healthz",  # the deploy's liveness probe
+    "GET /api/v1/admin/grievances",  # founders' grievance queue, admin-only on the public grievances router
+    "GET /healthz",  # the deploy's liveness probe
+    "PATCH /api/v1/admin/grievances/{ref}",  # a founder's decision on a grievance, admin-only as above
+    "POST /api/v1/billing/razorpay/webhook",  # Razorpay's callback, checked by its signature; no client of ours calls it
 )
 PUBLISHED_TAGS = ("public", "reader", "metered")
 
@@ -104,12 +105,19 @@ def problems(schema: dict, committed: str | None) -> list[str]:
 
 
 def hidden_problems(routers: dict) -> list[str]:
-    """A published router's route hidden from the schema without its name in HIDDEN, and a HIDDEN name that is gone."""
-    from api.main import unique_id
+    """A published router's route hidden from the schema without its method and path in HIDDEN, and a HIDDEN entry that is gone."""
+    from fastapi.routing import APIRoute
 
-    hidden = {unique_id(r) for tag in PUBLISHED_TAGS for router in routers[tag] for r in router.routes if not r.include_in_schema}
-    found = [f"{op_id}: hidden from the schema on a published router; type it or name it in HIDDEN" for op_id in sorted(hidden - set(HIDDEN))]
-    found += [f"{op_id} is not a hidden published route; delete it from HIDDEN in api/contract.py" for op_id in HIDDEN if op_id not in hidden]
+    hidden = {
+        f"{method} {r.path}"
+        for tag in PUBLISHED_TAGS
+        for router in routers[tag]
+        for r in router.routes
+        if isinstance(r, APIRoute) and not r.include_in_schema
+        for method in sorted(r.methods)
+    }
+    found = [f"{key}: hidden from the schema on a published router; type it or name it in HIDDEN" for key in sorted(hidden - set(HIDDEN))]
+    found += [f"{key} is not a hidden published route; delete it from HIDDEN in api/contract.py" for key in HIDDEN if key not in hidden]
     return found
 
 

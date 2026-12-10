@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -73,7 +74,7 @@ class PlanPrice(_Reply):
     plan: str
     label: str
     amount_paise: int
-    period: str  # month | year
+    period: Literal["month", "year"]
 
 
 class PlansOut(_Reply):
@@ -91,7 +92,7 @@ class CheckoutOut(_Reply):
     plan: str
     label: str
     amount_paise: int
-    period: str
+    period: Literal["month", "year"]
     starts_at: str | None
 
 
@@ -132,8 +133,7 @@ class NextPlan(_Reply):
 
 
 class BillingMe(_Reply):
-    """A free reader gets `plan` alone; a subscriber every key, nulls included
-    (the route excludes what the handler did not set)."""
+    """A free reader gets only `plan`; a subscriber gets every key (the route excludes what the handler did not set)."""
 
     plan: str
     status: str | None = None
@@ -146,18 +146,18 @@ class BillingMe(_Reply):
     next: NextPlan | None = None
 
 
-class Payment(_Reply):
+class BillingPayment(_Reply):
     paid_at: str | None
     plan: str
     amount_paise: int
-    status: str  # paid | refunded
+    status: Literal["paid", "refunded"]
     invoice_url: str | None
     invoice_id: str | None
     payment_id: str | None
 
 
 class HistoryOut(_Reply):
-    payments: list[Payment]
+    payments: list[BillingPayment]
 
 
 @router.get("/api/v1/billing/plans", response_model=PlansOut)
@@ -228,6 +228,7 @@ async def checkout(body: CheckoutIn, db: AsyncSession = Depends(get_db), user_id
             "starts_at": datetime.fromtimestamp(start_at, tz=UTC) if start_at else None,
         },
     )
+    await db.commit()
     return {
         "subscription_id": sub["id"],
         "key_id": get_settings().razorpay_key_id,
@@ -278,6 +279,7 @@ async def verify(body: VerifyIn, db: AsyncSession = Depends(get_db), user_id: UU
             {"sid": body.razorpay_subscription_id},
         )
         status = "active"
+    await db.commit()
     return {"ok": True, "plan": owned, "status": status, "entitled": status in ("active", "past_due")}
 
 

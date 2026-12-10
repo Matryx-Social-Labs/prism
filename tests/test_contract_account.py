@@ -6,6 +6,7 @@ free reader's one-key plan row kept to one key. The webhook gets no model; it
 leaves the published schema instead.
 """
 
+import datetime as dt
 import hashlib
 import hmac
 import json
@@ -145,6 +146,30 @@ async def test_plans(monkeypatch, key_id, ready):
     }
 
 
+async def test_plans_with_the_offer_open(monkeypatch):
+    if not await _db():
+        pytest.skip("no local database")
+    launch = (dt.datetime.now(dt.UTC) - dt.timedelta(days=1)).date()
+    monkeypatch.setattr(get_settings(), "razorpay_key_id", "")
+    monkeypatch.setattr(get_settings(), "prism_paid_launch_date", launch.isoformat())
+    async with session_scope() as s:
+        taken = (await s.execute(text("SELECT count(*) FROM subscriptions WHERE plan = 'founding' AND status IN ('active','past_due')"))).scalar()
+    async with _client() as c:
+        body = (await c.get("/api/v1/billing/plans")).json()
+    assert body == {
+        "offer": True,
+        "offer_ends": f"{launch + dt.timedelta(days=90)}T00:00:00+00:00",
+        "founding_left": FOUNDING_CAP - taken,
+        "plans": [
+            {"plan": "plus_monthly", "label": "Plus · monthly", "amount_paise": 14900, "period": "month"},
+            {"plan": "plus_yearly", "label": "Plus · yearly", "amount_paise": 119900, "period": "year"},
+            {"plan": "founding", "label": "Founding member · yearly", "amount_paise": 99900, "period": "year"},
+        ],
+        "checkout_ready": False,
+        "key_id": None,
+    }
+
+
 async def test_a_free_reader_has_a_one_key_plan_row(reader):
     _, auth = reader
     async with _client() as c:
@@ -171,22 +196,48 @@ async def test_the_subscription_life(razorpay_mock, reader):
         }
         r = await c.post("/api/v1/billing/pause", json={"months": 2}, headers=auth)
         assert r.json() == {"ok": True, "paused_until": "2100-03-02T00:00:00+00:00", "paid_until": "2100-01-01T00:00:00+00:00"}
+        assert (await c.get("/api/v1/billing/me", headers=auth)).json() == {
+            "plan": "plus_monthly", "status": "paused", "current_period_end": "2100-01-01T00:00:00+00:00", "cancel_at": None,
+            "price_paise": 14900, "refundable_until": None, "refund_id": None, "paused_until": "2100-03-02T00:00:00+00:00", "next": None,
+        }
         assert (await c.post("/api/v1/billing/resume", headers=auth)).json() == {"ok": True, "status": "active"}
         SUB_STATE["current_end"] = END
         r = await c.post("/api/v1/billing/cancel", json={"reason": "other"}, headers=auth)
         assert r.json() == {"ok": True, "access_until": "2100-01-01T00:00:00+00:00"}
+        assert (await c.get("/api/v1/billing/me", headers=auth)).json() == {
+            "plan": "plus_monthly", "status": "active", "current_period_end": "2100-01-01T00:00:00+00:00",
+            "cancel_at": "2100-01-01T00:00:00+00:00", "price_paise": 14900, "refundable_until": None, "refund_id": None,
+            "paused_until": None, "next": None,
+        }
 
 
-async def test_a_paid_reader_with_a_plan_to_come_gets_every_key(reader):
+async def test_a_yearly_checkout_that_starts_when_the_month_ends(razorpay_mock, reader):
+    uid, auth = reader
+    SUB_STATE.update({"status": "created", "paid_count": 0, "current_end": None, "user_id": str(uid)})
+    async with _client() as c:
+        assert (await c.post("/api/v1/billing/checkout", json={"plan": "plus_monthly"}, headers=auth)).status_code == 200
+        SUB_STATE.update({"status": "active", "paid_count": 1, "current_start": START, "current_end": END, "remaining_count": 11})
+        sig = hmac.new(b"s3cret", b"pay_1|sub_1", hashlib.sha256).hexdigest()
+        await c.post("/api/v1/billing/verify", json={"razorpay_payment_id": "pay_1", "razorpay_subscription_id": "sub_1", "razorpay_signature": sig}, headers=auth)
+        SUB_STATE["next_id"] = "sub_2"
+        r = await c.post("/api/v1/billing/checkout", json={"plan": "plus_yearly", "start_after_current": True}, headers=auth)
+    assert r.json() == {
+        "subscription_id": "sub_2", "key_id": "rzp_test_x", "plan": "plus_yearly", "label": "Plus · yearly",
+        "amount_paise": 149900, "period": "year", "starts_at": "2100-01-01T00:00:00+00:00",
+    }
+
+
+@pytest.mark.parametrize("next_price", [None, 149900])
+async def test_a_paid_reader_with_a_plan_to_come_gets_every_key(reader, next_price):
     uid, auth = reader
     async with session_scope() as s:
         await s.execute(
             text(
                 "INSERT INTO subscriptions (id, user_id, provider, provider_sub_id, plan, status, current_period_start, current_period_end, price_paise) VALUES "
                 "(gen_random_uuid(), :u, 'razorpay', :a, 'plus_yearly', 'active', '2099-12-25T00:00:00Z', '2100-12-25T00:00:00Z', 149900), "
-                "(gen_random_uuid(), :u, 'razorpay', :b, 'plus_monthly', 'active', NULL, NULL, NULL)"
+                "(gen_random_uuid(), :u, 'razorpay', :b, 'plus_monthly', 'active', NULL, NULL, :p)"
             ),
-            {"u": str(uid), "a": f"sub_a_{uid}", "b": f"sub_b_{uid}"},
+            {"u": str(uid), "a": f"sub_a_{uid}", "b": f"sub_b_{uid}", "p": next_price},
         )
         await s.execute(text("UPDATE subscriptions SET starts_at = '2101-01-01T00:00:00Z' WHERE provider_sub_id = :b"), {"b": f"sub_b_{uid}"})
     async with _client() as c:
@@ -194,8 +245,38 @@ async def test_a_paid_reader_with_a_plan_to_come_gets_every_key(reader):
     assert body == {
         "plan": "plus_yearly", "status": "active", "current_period_end": "2100-12-25T00:00:00+00:00", "cancel_at": None,
         "price_paise": 149900, "refundable_until": "2100-01-01T00:00:00+00:00", "refund_id": None, "paused_until": None,
-        "next": {"plan": "plus_monthly", "starts_at": "2101-01-01T00:00:00+00:00", "price_paise": None},
+        "next": {"plan": "plus_monthly", "starts_at": "2101-01-01T00:00:00+00:00", "price_paise": next_price},
     }
+
+
+async def _sub_status(uid) -> str | None:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT status FROM subscriptions WHERE user_id = :u AND provider_sub_id = 'sub_1'"), {"u": str(uid)})).scalar()
+
+
+async def test_a_reply_the_model_rejects_keeps_the_checkout_and_the_verify_rows(razorpay_mock, reader, monkeypatch):
+    """The reply is validated after the handler returns and get_db commits only after
+    that, so a handler that does not commit itself would lose the row of a payment
+    Razorpay already took. A non-str status (verify) and label (checkout) are refused
+    by the strict models; the rows must be written all the same."""
+    uid, auth = reader
+    SUB_STATE.update({"status": "created", "paid_count": 0, "current_end": None, "user_id": str(uid)})
+    monkeypatch.setitem(billing_routes.REGULAR, "plus_monthly", billing_routes.REGULAR["plus_monthly"].__class__("plus_monthly", 7, 19900, "month"))
+    real_apply = razorpay.apply_subscription
+
+    async def _bad_status(db, sub, *, note):
+        user_id, before, _ = await real_apply(db, sub, note=note)
+        return user_id, before, 1
+
+    monkeypatch.setattr(razorpay, "apply_subscription", _bad_status)
+    async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://t") as c:
+        assert (await c.post("/api/v1/billing/checkout", json={"plan": "plus_monthly"}, headers=auth)).status_code == 500
+        assert await _sub_status(uid) == "created", "the checkout row survives a rejected reply"
+        SUB_STATE.update({"status": "active", "paid_count": 1, "current_start": START, "current_end": END, "remaining_count": 11})
+        sig = hmac.new(b"s3cret", b"pay_1|sub_1", hashlib.sha256).hexdigest()
+        r = await c.post("/api/v1/billing/verify", json={"razorpay_payment_id": "pay_1", "razorpay_subscription_id": "sub_1", "razorpay_signature": sig}, headers=auth)
+    assert r.status_code == 500
+    assert await _sub_status(uid) == "active", "the verified row survives a rejected reply"
 
 
 async def test_refund(razorpay_mock, reader):

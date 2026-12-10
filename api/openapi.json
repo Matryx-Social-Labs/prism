@@ -393,7 +393,7 @@
         "type": "object"
       },
       "BillingMe": {
-        "description": "A free reader gets `plan` alone; a subscriber every key, nulls included\n(the route excludes what the handler did not set).",
+        "description": "A free reader gets only `plan`; a subscriber gets every key (the route excludes what the handler did not set).",
         "properties": {
           "cancel_at": {
             "anyOf": [
@@ -491,6 +491,81 @@
           "plan"
         ],
         "title": "BillingMe",
+        "type": "object"
+      },
+      "BillingPayment": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "invoice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Url"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "refunded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paid_at",
+          "plan",
+          "amount_paise",
+          "status",
+          "invoice_url",
+          "invoice_id",
+          "payment_id"
+        ],
+        "title": "BillingPayment",
         "type": "object"
       },
       "BranchNodeOut": {
@@ -754,6 +829,10 @@
             "type": "string"
           },
           "period": {
+            "enum": [
+              "month",
+              "year"
+            ],
             "title": "Period",
             "type": "string"
           },
@@ -3178,7 +3257,7 @@
         "properties": {
           "payments": {
             "items": {
-              "$ref": "#/components/schemas/Payment"
+              "$ref": "#/components/schemas/BillingPayment"
             },
             "title": "Payments",
             "type": "array"
@@ -3715,77 +3794,6 @@
         "title": "PauseOut",
         "type": "object"
       },
-      "Payment": {
-        "properties": {
-          "amount_paise": {
-            "title": "Amount Paise",
-            "type": "integer"
-          },
-          "invoice_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invoice Id"
-          },
-          "invoice_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invoice Url"
-          },
-          "paid_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paid At"
-          },
-          "payment_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payment Id"
-          },
-          "plan": {
-            "title": "Plan",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "paid_at",
-          "plan",
-          "amount_paise",
-          "status",
-          "invoice_url",
-          "invoice_id",
-          "payment_id"
-        ],
-        "title": "Payment",
-        "type": "object"
-      },
       "PerspectiveOut": {
         "properties": {
           "article_ids": {
@@ -3842,6 +3850,10 @@
             "type": "string"
           },
           "period": {
+            "enum": [
+              "month",
+              "year"
+            ],
             "title": "Period",
             "type": "string"
           },

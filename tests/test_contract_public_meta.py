@@ -21,7 +21,6 @@ from api.main import app
 from api.routes import grievances as gr
 from api.routes import meta
 from common.db import get_db
-from common.email_templates import IST
 
 WHEN = dt.datetime(2026, 12, 1, 10, 0, tzinfo=dt.UTC)
 LATER = dt.datetime(2026, 12, 2, 4, 30, 15, 123456, tzinfo=dt.UTC)
@@ -43,13 +42,15 @@ class _Rows:
 
 
 class _Db:
-    """Answers each `execute` with the next canned rows, in order."""
+    """Answers each `execute` with the next canned rows, in order; one query more than
+    was canned is an error, not an empty answer."""
 
     def __init__(self, results):
         self.results = list(results)
 
     async def execute(self, *_args, **_kwargs):
-        return _Rows(self.results.pop(0) if self.results else [])
+        assert self.results, "the handler ran a query no canned result was given for"
+        return _Rows(self.results.pop(0))
 
     async def commit(self):
         pass
@@ -57,12 +58,16 @@ class _Db:
 
 @pytest.fixture
 def rows():
+    fakes: list[_Db] = []
+
     def serve(*results):
         fake = _Db(results)
+        fakes.append(fake)
         app.dependency_overrides[get_db] = lambda: fake
 
     yield serve
     app.dependency_overrides.pop(get_db, None)
+    assert [f.results for f in fakes] == [[] for _ in fakes], "every canned result is read by the handler"
 
 
 async def _get(path: str, method: str = "GET", **kwargs):
@@ -76,11 +81,12 @@ def _served_exactly(response, golden) -> None:
 
 
 async def test_regions(rows):
-    from common.regions import states_payload
-
     r = await _get("/api/v1/regions")
-    _served_exactly(r, {"country": "IN", "states": states_payload()})
-    assert r.json()["states"][0] == {"code": "IN-AP", "name": "Andhra Pradesh", "covered": True}
+    assert r.text.startswith(
+        '{"country":"IN","states":[{"code":"IN-AP","name":"Andhra Pradesh","covered":true},'
+        '{"code":"IN-AR","name":"Arunachal Pradesh","covered":false},'
+    ), r.text[:200]
+    assert len(r.json()["states"]) == 36
 
 
 async def test_sitemap_record_months(rows):
@@ -171,14 +177,15 @@ async def test_a_grievance_filed(rows, monkeypatch):
     monkeypatch.setattr(gr, "_over_limit", no)
     monkeypatch.setattr(gr, "_may_email", yes)
     monkeypatch.setattr(gr, "_send", yes)
-    filed = {"ref": "PG-20261201-7K3Q", "created_at": dt.datetime(2026, 12, 1, 15, 30, tzinfo=IST), "name": None,
+    # asyncpg hands back timestamptz in UTC, whatever the session's zone.
+    filed = {"ref": "PG-20261201-7K3Q", "created_at": dt.datetime(2026, 12, 1, 10, 0, tzinfo=dt.UTC), "name": None,
              "email": "a@example.test", "category": "Something else", "subject_url": None,
              "body": "Something is wrong.", "status": "open", "acknowledged_at": None, "resolved_at": None, "outcome": None}
     rows([filed], [])
     r = await _get("/api/v1/grievances", "POST",
                    json={"email": "a@example.test", "category": "Something else", "body": "Something is wrong."})
     assert r.status_code == 201
-    _served_exactly(r, {"ref": "PG-20261201-7K3Q", "acknowledged": True, "decide_by": "2026-12-16T15:30:00+05:30"})
+    _served_exactly(r, {"ref": "PG-20261201-7K3Q", "acknowledged": True, "decide_by": "2026-12-16T10:00:00+00:00"})
 
 
 async def test_the_grievance_report_with_and_without_a_median(rows, monkeypatch):

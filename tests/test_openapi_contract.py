@@ -92,7 +92,7 @@ def _hidden_route() -> APIRouter:
 def test_a_published_route_hidden_from_the_schema_without_a_name_fails(tag):
     routers = {**ROUTERS, tag: [*ROUTERS[tag], _hidden_route()]}
     found = contract.hidden_problems(routers)
-    assert found == ["test_openapi_contract_sneaky: hidden from the schema on a published router; type it or name it in HIDDEN"], found
+    assert found == ["GET /sneaky: hidden from the schema on a published router; type it or name it in HIDDEN"], found
 
 
 def test_a_hidden_internal_route_needs_no_name():
@@ -100,14 +100,29 @@ def test_a_hidden_internal_route_needs_no_name():
 
 
 def test_a_named_hidden_route_passes(monkeypatch):
-    monkeypatch.setattr(contract, "HIDDEN", (*contract.HIDDEN, "test_openapi_contract_sneaky"))
+    monkeypatch.setattr(contract, "HIDDEN", (*contract.HIDDEN, "GET /sneaky"))
     assert contract.hidden_problems({**ROUTERS, "public": [*ROUTERS["public"], _hidden_route()]}) == []
 
 
+def test_a_second_path_on_a_named_function_fails(monkeypatch):
+    """The name is the path, not the function: stacking a new path on an allowed one is caught."""
+    router = _hidden_route()
+    router.add_api_route("/sneakier", router.routes[0].endpoint, methods=["GET"], include_in_schema=False)
+    monkeypatch.setattr(contract, "HIDDEN", (*contract.HIDDEN, "GET /sneaky"))
+    found = contract.hidden_problems({**ROUTERS, "public": [*ROUTERS["public"], router]})
+    assert found == ["GET /sneakier: hidden from the schema on a published router; type it or name it in HIDDEN"], found
+
+
+def test_a_route_that_is_not_an_api_route_is_skipped():
+    router = APIRouter()
+    router.add_route("/plain", lambda request: None, include_in_schema=False)
+    assert contract.hidden_problems({**ROUTERS, "public": [*ROUTERS["public"], router]}) == []
+
+
 def test_a_hidden_name_that_is_gone_fails(monkeypatch):
-    monkeypatch.setattr(contract, "HIDDEN", (*contract.HIDDEN, "meta_gone"))
+    monkeypatch.setattr(contract, "HIDDEN", (*contract.HIDDEN, "GET /gone"))
     found = contract.hidden_problems(ROUTERS)
-    assert found == ["meta_gone is not a hidden published route; delete it from HIDDEN in api/contract.py"], found
+    assert found == ["GET /gone is not a hidden published route; delete it from HIDDEN in api/contract.py"], found
 
 
 def test_a_reply_without_a_json_body_needs_no_allowlist_entry(schema):

@@ -10,12 +10,14 @@ FastAPI 0.139's `app.routes` no longer lists single routes.
 """
 
 from annotated_types import Ge, Le
+from fastapi.testclient import TestClient
 
 from api.deps import docs_urls, is_local
 from api.main import ROUTERS, app, unique_id
 from api.routes import meta
 from api.routes.weekly_digest import HTML_ERROR
 from common.config import get_settings
+from common.db import get_db
 
 EXPECTED = {
     ("GET", "/healthz"),
@@ -174,6 +176,13 @@ def test_healthz_exposes_a_bounded_freshness_window():
     assert window.field_info.default == 24
     assert window.field_info.metadata == [Ge(1), Le(168)]
     assert window.field_info.description == "Recent observation window used for stage-latency telemetry."
+    # And the bounds hold on the wire: one hour below and one above are refused before any query.
+    app.dependency_overrides[get_db] = lambda: None
+    try:
+        with TestClient(app) as c:
+            assert [c.get(f"/healthz?freshness_window_hours={h}").status_code for h in (0, 169)] == [422, 422]
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 PUBLISHED_TAGS = {"public", "reader", "metered"}
