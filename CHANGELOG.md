@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.17] - 2026-12-10
+
+### Changed — the three design directions checked against collected references (static pages; no reader-facing change)
+- **Every component (9), screen (4) and flow (5) the directions draw now has at least three phone and three
+  desktop references from at least two products.** The references are kept outside the repo.
+- **A reviewer read the three directions against them** and found no place where a reader would stumble, six
+  medium and five small gaps. All of them are fixed except two, below.
+- **A:** report rows lead with the outlet and the time; the desktop toast is a small card.
+- **B:** the desktop story timeline has a time gutter, on the side where each headline starts; "Who reported it"
+  is a side panel from 600 px.
+- **C:** the time gutter its own text described is now drawn; the desktop toast is a centred card.
+- **All three:** Today items and search rows open from the count sentence, so an outlet's headline is not taken
+  for that outlet's article; the time carries the word "Latest".
+- **Left open:** result counts in the filter chips, and a section index on the desktop record. Both need a
+  ruling in the README before they are drawn.
+- **Scores were measured again.** The fault counts are unchanged from before.
+
 ## [0.0.141.16] - 2026-12-10
 
 ### Changed — the record, the brief, the state hubs and the day archive are typed in the API document; the feed reads faster (T-030 phase 2)
