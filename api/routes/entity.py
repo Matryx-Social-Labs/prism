@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -288,7 +289,17 @@ async def get_entity(
     )
 
 
-@router.get("/api/v1/sitemap/entities")
+class SitemapEntity(BaseModel):
+    slug: str
+    last_updated_at: str | None  # already isoformat(): a datetime field would re-print it with "Z"
+    record_count: int
+
+
+class SitemapEntities(BaseModel):
+    entities: list[SitemapEntity]
+
+
+@router.get("/api/v1/sitemap/entities", response_model=SitemapEntities)
 async def sitemap_entities(db: AsyncSession = Depends(get_db)):
     """The actors worth a crawl: slug and last change for every entity in at
     least INDEXABLE_MIN_RECORDS indexed records. Not a state's own name: that

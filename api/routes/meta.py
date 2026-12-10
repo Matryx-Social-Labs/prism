@@ -5,6 +5,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +34,7 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
-@router.get("/healthz")
+@router.get("/healthz", include_in_schema=False)
 async def healthz(
     db: AsyncSession = Depends(get_db),
     freshness_window_hours: int = Query(
@@ -124,7 +125,18 @@ async def csp_report(request: Request):
     return Response(status_code=204)
 
 
-@router.get("/api/v1/regions")
+class RegionOut(BaseModel):
+    code: str
+    name: str
+    covered: bool
+
+
+class RegionsResponse(BaseModel):
+    country: str
+    states: list[RegionOut]
+
+
+@router.get("/api/v1/regions", response_model=RegionsResponse)
 async def get_regions():
     """Indian states/UTs for onboarding (with a `covered` flag per state)."""
     from common.regions import states_payload
@@ -140,7 +152,59 @@ _RECORD_MONTH = "to_char(e.first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM')"
 SITEMAP_MAX_URLS = 50000  # the sitemap protocol's ceiling per file
 
 
-@router.get("/api/v1/sitemap/records/months")
+# The sitemap replies' times are already ISO strings (isoformat(), "+00:00"), so
+# they are typed str: a datetime field would re-print them with "Z". Validating
+# 50,000 rows costs ~45 ms and serves faster than the untyped path (T-031).
+class SitemapMonth(BaseModel):
+    month: str
+    records: int
+    lastmod: str | None
+
+
+class SitemapMonths(BaseModel):
+    months: list[SitemapMonth]
+
+
+class SitemapRecord(BaseModel):
+    id: str
+    lastmod: str | None
+
+
+class SitemapRecords(BaseModel):
+    records: list[SitemapRecord]
+
+
+class SitemapStory(BaseModel):
+    slug: str
+    lastmod: str | None
+
+
+class SitemapStories(BaseModel):
+    stories: list[SitemapStory]
+
+
+class NewsRecord(BaseModel):
+    id: str
+    title: str
+    published_at: str
+
+
+class NewsRecords(BaseModel):
+    records: list[NewsRecord]
+
+
+class AtomRecord(BaseModel):
+    id: str
+    title: str
+    summary: str | None
+    updated: str
+
+
+class AtomRecords(BaseModel):
+    records: list[AtomRecord]
+
+
+@router.get("/api/v1/sitemap/records/months", response_model=SitemapMonths)
 async def sitemap_record_months(db: AsyncSession = Depends(get_db)):
     """The files of the records sitemap index: one per month with an indexed
     record, newest first, with how many it lists and its newest lastmod. One file
@@ -161,7 +225,7 @@ async def sitemap_record_months(db: AsyncSession = Depends(get_db)):
     return {"months": [{"month": r[0], "records": r[1], "lastmod": r[2].isoformat() if r[2] else None} for r in rows]}
 
 
-@router.get("/api/v1/sitemap/records")
+@router.get("/api/v1/sitemap/records", response_model=SitemapRecords)
 async def sitemap_records(
     month: Annotated[str | None, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")] = None,
     db: AsyncSession = Depends(get_db),
@@ -195,7 +259,7 @@ async def sitemap_records(
     return {"records": [{"id": str(r[0]), "lastmod": r[1].isoformat() if r[1] else None} for r in rows]}
 
 
-@router.get("/api/v1/sitemap/stories")
+@router.get("/api/v1/sitemap/stories", response_model=SitemapStories)
 async def sitemap_stories(db: AsyncSession = Depends(get_db)):
     """Every story whose page asks to be indexed (common/stories.story_indexable:
     judge-built, two developments, two outlets), newest change first, up to the
@@ -221,7 +285,7 @@ async def sitemap_stories(db: AsyncSession = Depends(get_db)):
 NEWS_SITEMAP_CAP = 1000  # Google News reads at most 1,000 URLs per sitemap
 
 
-@router.get("/api/v1/sitemap/news")
+@router.get("/api/v1/sitemap/news", response_model=NewsRecords)
 async def sitemap_news(db: AsyncSession = Depends(get_db)):
     """The news sitemap's records: every served record that asks to be indexed
     (the records sitemap's rule) and was FIRST reported in the last 48 hours,
@@ -262,7 +326,7 @@ ATOM_ENTRIES = 50
 _ATOM_SCAN = 200  # two sources in SQL can be one publisher (two feeds of one masthead)
 
 
-@router.get("/api/v1/sitemap/atom")
+@router.get("/api/v1/sitemap/atom", response_model=AtomRecords)
 async def sitemap_atom(db: AsyncSession = Depends(get_db)):
     """The Atom feed's records (web /feed.xml): the newest records that ask to
     be indexed (the records sitemap's rule), newest report first. `updated` is

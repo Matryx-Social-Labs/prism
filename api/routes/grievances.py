@@ -99,6 +99,27 @@ class Decision(BaseModel):
     outcome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=5000)]
 
 
+class GrievanceFiled(BaseModel):
+    ref: str
+    acknowledged: bool
+    decide_by: str  # isoformat() in IST ("+05:30"), as it was served before it was typed
+
+
+class GrievanceMonth(BaseModel):
+    month: str
+    received: int
+    resolved: int
+    rejected: int
+    open: int
+    median_days: float | None
+
+
+class GrievanceReport(BaseModel):
+    since: str
+    decide_within_days: int
+    months: list[GrievanceMonth]
+
+
 def new_ref(now: datetime) -> str:
     """PG-20260929-7K3Q: the IST day it arrived and four random characters."""
     return f"PG-{now.astimezone(IST):%Y%m%d}-{''.join(secrets.choice(_REF_ALPHABET) for _ in range(4))}"
@@ -250,7 +271,7 @@ async def _over_limit(ip: str | None) -> bool:
 _COLUMNS = "ref, created_at, name, email, category, subject_url, body, status, acknowledged_at, resolved_at, outcome"
 
 
-@router.post("/api/v1/grievances", status_code=201)
+@router.post("/api/v1/grievances", status_code=201, response_model=GrievanceFiled)
 async def file_grievance(body: GrievanceIn, request: Request, db: AsyncSession = Depends(get_db)):
     refused = f"This complaint could not be sent from here. Write to {GRIEVANCE_EMAIL} instead."
     if body.website:
@@ -296,7 +317,7 @@ def monthly(counted: dict[str, dict], today: date) -> list[dict]:
     return [{"month": m, **counted.get(m, zero)} for m in reversed(months(REPORT_FROM, today))]
 
 
-@router.get("/api/v1/grievances/report")
+@router.get("/api/v1/grievances/report", response_model=GrievanceReport)
 async def report(db: AsyncSession = Depends(get_db)):
     """Counts only, by the IST month a complaint was received: how many, how
     many resolved, rejected and still open, and the median days to a decision
