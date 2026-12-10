@@ -1,19 +1,28 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SITE_URL } from "@/lib/site";
 
-const fetchStorySitemap = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api", () => ({
-  fetchSubjects: vi.fn(async () => ({ nodes: [] })),
-  fetchFeed: vi.fn(async () => []),
-  fetchStateHubs: vi.fn(async () => null),
-  fetchArchive: vi.fn(async () => null),
-  fetchStorySitemap,
+const api = vi.hoisted(() => ({
+  fetchSubjects: vi.fn(),
+  fetchFeed: vi.fn(),
+  fetchStateHubs: vi.fn(),
+  fetchArchive: vi.fn(),
+  fetchStorySitemap: vi.fn(),
 }));
+const { fetchStorySitemap } = api;
+vi.mock("@/lib/api", () => api);
 
 import sitemap from "./sitemap";
 
+beforeEach(() => {
+  api.fetchSubjects.mockResolvedValue({ nodes: [] });
+  api.fetchFeed.mockResolvedValue([]);
+  api.fetchStateHubs.mockResolvedValue({ states: [] });
+  api.fetchArchive.mockResolvedValue({ days: [] });
+  fetchStorySitemap.mockResolvedValue({ stories: [] });
+});
+
 afterEach(() => {
-  fetchStorySitemap.mockReset();
+  for (const fn of Object.values(api)) fn.mockReset();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -31,17 +40,31 @@ describe("sitemap.xml stories", () => {
     }
   });
 
-  it("still serves the static pages when the story list fails, and says so with the error", async () => {
-    vi.stubEnv("NEXT_PHASE", "");
-    const down = new Error("/api/v1/sitemap/stories failed: 500");
-    fetchStorySitemap.mockRejectedValue(down);
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  // A sitemap answered without the API's part is cached for the hour (revalidate):
+  // at request time every fetch failure throws instead, so Next keeps the last good copy.
+  it.each(Object.keys(api) as (keyof typeof api)[])("throws at request time when %s fails", async (name) => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-server");
+    const down = new Error("/api/v1/feed failed: 500");
+    api[name].mockRejectedValue(down);
+    await expect(sitemap()).rejects.toBe(down);
+  });
+
+  // Each of these lists always exists: a null (a 404 or a failed reply) is a failure too.
+  it.each(["fetchSubjects", "fetchStateHubs", "fetchArchive", "fetchStorySitemap"] as const)("throws at request time when %s answers null", async (name) => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-server");
+    api[name].mockResolvedValue(null);
+    await expect(sitemap()).rejects.toThrow(/failed$/);
+  });
+
+  it("serves the static pages at build when every fetch fails", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    for (const fn of Object.values(api)) fn.mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toContain(`${SITE_URL}/`);
     expect(urls).toContain(`${SITE_URL}/about`);
-    expect(urls.some((u) => u.includes("/trending/"))).toBe(false);
-    // At request time it is a real outage: the error object (and its stack) is kept.
-    expect(error).toHaveBeenCalledWith("sitemap: the story list failed", down);
+    expect(urls.some((u) => u.includes("/trending/") || u.includes("/story/"))).toBe(false);
+    expect(log).toHaveBeenCalledOnce();
   });
 
   // CI builds with no API, so the build-time fetch is refused on every passing build:
