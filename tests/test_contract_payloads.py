@@ -55,7 +55,10 @@ PROJECTION = {
     ],
     "languages": ["en", "hi"],
     "latest_published_at": "2026-12-01T10:00:00+00:00",
-    "lens_cites": {"reader": [{"text": "The reader read.", "cites": [str(uuid.UUID(int=1))], "method": "single", "supported": True}]},
+    "lens_cites": {
+        "reader": [{"text": "The reader read.", "cites": [str(uuid.UUID(int=1))], "method": "single", "supported": True}],
+        "cyber": [{"text": "The cyber read.", "cites": [str(uuid.UUID(int=2))], "method": "single", "supported": False}],
+    },
 }
 # A projection the writers left half-built: most keys absent, and absent inside
 # the lens facts too.

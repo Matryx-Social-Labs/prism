@@ -642,6 +642,9 @@ async def get_event(
         safe_projection["lens_briefs"] = briefs
     if "lens_points" in safe_projection:
         safe_projection["lens_points"] = points
+    # A lens's cited lines are its brief again, line by line (correlation/cites.py).
+    if "lens_cites" in safe_projection:
+        safe_projection["lens_cites"] = {k: v for k, v in (projection.get("lens_cites") or {}).items() if k in allowed}
     # THE FACTS, NOT JUST THE PROSE. projection.cyber / projection.finance hold
     # CVSS, KEV status, tickers and the catalyst — what the desktop rail renders
     # when a lens is selected. The flip to a LOCKED lens is allowed (it is the

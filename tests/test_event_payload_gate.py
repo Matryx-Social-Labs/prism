@@ -21,6 +21,10 @@ T0 = datetime(2026, 7, 27, 10, 0, tzinfo=UTC)
 PROJECTION = {
     "lens_briefs": {"reader": "free prose", "cyber": "PAID cyber prose", "markets": "PAID markets prose"},
     "lens_points": {"cyber": ["paid point"]},
+    "lens_cites": {
+        "reader": [{"text": "free prose", "cites": ["a1"], "method": "single", "supported": True}],
+        "cyber": [{"text": "PAID cyber prose", "cites": ["a2"], "method": "single", "supported": True}],
+    },
     "cyber": {"cve_ids": ["CVE-2026-1"], "cvss": {"score": 9.8}, "exploitation": {"kev_listed": True}},
     "finance": {"tickers": ["INFY"], "catalyst": "regulatory_action"},
     "coverage": {"single_origin": False, "origins": {"IN": 2}},
@@ -83,6 +87,7 @@ async def test_anonymous_gets_no_paid_prose_and_no_paid_facts(monkeypatch):
     assert body["lens_points"] == {}
     assert set(body["projection"]["lens_briefs"]) == {"reader"}
     assert body["projection"]["lens_points"] == {}
+    assert body["projection"]["lens_cites"] == {"reader": PROJECTION["lens_cites"]["reader"]}, "a paid lens's cited lines left with the payload"
     # the FACTS gate: the rail must have nothing to render for a locked lens
     assert body["projection"]["cyber"] is None, "KEV/CVSS left with the payload for a locked lens"
     assert body["projection"]["finance"] is None, "tickers/catalyst left with the payload for a locked lens"
@@ -100,3 +105,4 @@ async def test_one_unlock_opens_exactly_that_lens(monkeypatch):
     assert body["projection"]["cyber"] == PROJECTION["cyber"], "the lens they paid for lost its facts"
     assert body["projection"]["finance"] is None, "an unlock of cyber must not open markets"
     assert body["lens_points"] == {"cyber": ["paid point"]}
+    assert body["projection"]["lens_cites"] == PROJECTION["lens_cites"]
