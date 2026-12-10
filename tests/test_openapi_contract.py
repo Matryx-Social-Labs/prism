@@ -6,6 +6,7 @@ published route hidden from the schema without its name in HIDDEN.
 """
 
 import copy
+import json
 
 import pytest
 from fastapi import APIRouter
@@ -193,3 +194,30 @@ def test_the_walker_finds_what_openapi_typescript_prints_as_unknown(node):
 )
 def test_the_walker_passes_a_fully_typed_schema(node):
     assert contract.loose(node, COMPONENTS) is None
+
+
+# Every reply carries these keys (T-032-c), so the web's types can be aliases of the generated ones.
+ALWAYS_SENT = {
+    "OutletRef": ("language",),
+    "SourceRef": ("funding",),
+    "ClipShow": ("art_url", "site_url"),
+    "FollowUpRef": ("source_count",),
+    "CyberControl": ("framework", "control", "relevance"),
+}
+# Stored keys stay optional (a key the writer left out stays out), but none is ever a stored null.
+NEVER_NULL = {
+    "EventProjection": ("source_count",),
+    "CyberFacts": ("cve_ids", "cvss", "affected", "exploitation", "weakness", "remediation", "control_mapping"),
+    "FinanceFacts": ("tickers", "sector", "catalyst", "price_impact"),
+}
+
+
+def test_the_keys_every_reply_carries_are_required_and_never_null_where_never_stored_null():
+    schemas = json.loads(contract.PATH.read_text(encoding="utf-8"))["components"]["schemas"]
+    for name, fields in ALWAYS_SENT.items():
+        assert set(fields) <= set(schemas[name].get("required", [])), name
+    for name, fields in NEVER_NULL.items():
+        for field in fields:
+            prop = schemas[name]["properties"][field]
+            assert {"type": "null"} not in prop.get("anyOf", []), f"{name}.{field}"
+    assert schemas["CorrectionOut"]["properties"]["reason"]["enum"] == ["source_correction", "prism_error"]

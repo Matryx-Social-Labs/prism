@@ -1501,13 +1501,13 @@ export interface components {
         /** ClipShow */
         ClipShow: {
             /** Art Url */
-            art_url?: string | null;
+            art_url: string | null;
             /** Name */
             name: string;
             /** Publisher */
             publisher: string;
             /** Site Url */
-            site_url?: string | null;
+            site_url: string | null;
             /** Slug */
             slug: string;
         };
@@ -1519,8 +1519,11 @@ export interface components {
             event_id?: string | null;
             /** Note */
             note: string;
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "source_correction" | "prism_error";
             /** Title */
             title?: string | null;
         };
@@ -1558,11 +1561,11 @@ export interface components {
         /** CyberControl */
         CyberControl: {
             /** Control */
-            control?: string | null;
+            control: string;
             /** Framework */
-            framework?: string | null;
+            framework: string;
             /** Relevance */
-            relevance?: string | null;
+            relevance: string;
         };
         /** CyberCvss */
         CyberCvss: {
@@ -1589,16 +1592,19 @@ export interface components {
          */
         CyberFacts: {
             /** Affected */
-            affected?: components["schemas"]["CyberAffected"][] | null;
+            affected?: components["schemas"]["CyberAffected"][];
             /** Control Mapping */
-            control_mapping?: components["schemas"]["CyberControl"][] | null;
+            control_mapping?: components["schemas"]["CyberControl"][];
             /** Cve Ids */
-            cve_ids?: string[] | null;
-            cvss?: components["schemas"]["CyberCvss"] | null;
-            exploitation?: components["schemas"]["CyberExploitation"] | null;
-            remediation?: components["schemas"]["CyberRemediation"] | null;
+            cve_ids?: string[];
+            /** Cvss */
+            cvss?: components["schemas"]["CyberCvss"];
+            /** Exploitation */
+            exploitation?: components["schemas"]["CyberExploitation"];
+            /** Remediation */
+            remediation?: components["schemas"]["CyberRemediation"];
             /** Weakness */
-            weakness?: string[] | null;
+            weakness?: string[];
         };
         /** CyberRemediation */
         CyberRemediation: {
@@ -1913,7 +1919,7 @@ export interface components {
             /** Role Interests */
             role_interests?: string[] | null;
             /** Source Count */
-            source_count?: number | null;
+            source_count?: number;
             /** Source Slugs */
             source_slugs?: string[] | null;
         };
@@ -2040,12 +2046,13 @@ export interface components {
          */
         FinanceFacts: {
             /** Catalyst */
-            catalyst?: string | null;
-            price_impact?: components["schemas"]["FinancePriceImpact"] | null;
+            catalyst?: string;
+            /** Price Impact */
+            price_impact?: components["schemas"]["FinancePriceImpact"];
             /** Sector */
-            sector?: string | null;
+            sector?: string;
             /** Tickers */
-            tickers?: string[] | null;
+            tickers?: string[];
         };
         /** FinancePriceImpact */
         FinancePriceImpact: {
@@ -2072,7 +2079,7 @@ export interface components {
             /** Id */
             id: string;
             /** Source Count */
-            source_count?: number | null;
+            source_count: number | null;
             /** Title */
             title: string;
         };
@@ -2326,7 +2333,7 @@ export interface components {
             /** Domain */
             domain?: string | null;
             /** Language */
-            language?: string | null;
+            language: string | null;
             /** Name */
             name: string;
             /** Origin */
@@ -2755,7 +2762,7 @@ export interface components {
             /** Domain */
             domain?: string | null;
             /** Funding */
-            funding?: string | null;
+            funding: string | null;
             /** Image Phash */
             image_phash?: string | null;
             /** Image Url */

@@ -1132,7 +1132,9 @@
         "required": [
           "slug",
           "name",
-          "publisher"
+          "publisher",
+          "art_url",
+          "site_url"
         ],
         "title": "ClipShow",
         "type": "object"
@@ -1159,6 +1161,10 @@
             "type": "string"
           },
           "reason": {
+            "enum": [
+              "source_correction",
+              "prism_error"
+            ],
             "title": "Reason",
             "type": "string"
           },
@@ -1266,39 +1272,23 @@
       "CyberControl": {
         "properties": {
           "control": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Control"
+            "title": "Control",
+            "type": "string"
           },
           "framework": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Framework"
+            "title": "Framework",
+            "type": "string"
           },
           "relevance": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relevance"
+            "title": "Relevance",
+            "type": "string"
           }
         },
+        "required": [
+          "framework",
+          "control",
+          "relevance"
+        ],
         "title": "CyberControl",
         "type": "object"
       },
@@ -1384,90 +1374,44 @@
         "description": "projection.cyber: the cyber lens's extracted facts, folded over the\nmembers (correlation/consumer.py; enrichment/schemas.CyberLens).",
         "properties": {
           "affected": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/CyberAffected"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Affected"
+            "items": {
+              "$ref": "#/components/schemas/CyberAffected"
+            },
+            "title": "Affected",
+            "type": "array"
           },
           "control_mapping": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/CyberControl"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Control Mapping"
+            "items": {
+              "$ref": "#/components/schemas/CyberControl"
+            },
+            "title": "Control Mapping",
+            "type": "array"
           },
           "cve_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cve Ids"
+            "items": {
+              "type": "string"
+            },
+            "title": "Cve Ids",
+            "type": "array"
           },
           "cvss": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CyberCvss"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/CyberCvss",
+            "title": "Cvss"
           },
           "exploitation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CyberExploitation"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/CyberExploitation",
+            "title": "Exploitation"
           },
           "remediation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CyberRemediation"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/CyberRemediation",
+            "title": "Remediation"
           },
           "weakness": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weakness"
+            "items": {
+              "type": "string"
+            },
+            "title": "Weakness",
+            "type": "array"
           }
         },
         "title": "CyberFacts",
@@ -2397,15 +2341,8 @@
             "title": "Role Interests"
           },
           "source_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Count"
+            "title": "Source Count",
+            "type": "integer"
           },
           "source_slugs": {
             "anyOf": [
@@ -2852,50 +2789,23 @@
         "description": "projection.finance: the markets lens's extracted facts (enrichment/schemas.FinanceLens).",
         "properties": {
           "catalyst": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Catalyst"
+            "title": "Catalyst",
+            "type": "string"
           },
           "price_impact": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FinancePriceImpact"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/FinancePriceImpact",
+            "title": "Price Impact"
           },
           "sector": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sector"
+            "title": "Sector",
+            "type": "string"
           },
           "tickers": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tickers"
+            "items": {
+              "type": "string"
+            },
+            "title": "Tickers",
+            "type": "array"
           }
         },
         "title": "FinanceFacts",
@@ -2998,7 +2908,8 @@
         "required": [
           "id",
           "title",
-          "first_seen_at"
+          "first_seen_at",
+          "source_count"
         ],
         "title": "FollowUpRef",
         "type": "object"
@@ -3759,7 +3670,8 @@
           "publisher",
           "name",
           "code",
-          "origin"
+          "origin",
+          "language"
         ],
         "title": "OutletRef",
         "type": "object"
@@ -5082,7 +4994,8 @@
           "source_slug",
           "url",
           "title",
-          "published_at"
+          "published_at",
+          "funding"
         ],
         "title": "SourceRef",
         "type": "object"
