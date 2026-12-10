@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.43] - 2026-12-10
+
+### Changed — stories, subjects and search are read through the generated API client (T-032 phase 3)
+- **Six more reads go through the typed client:** the trending list, a story, its older developments, a
+  subject page, the subject tree, and search. Paths, parameters and replies are checked against the API's
+  schema at compile time; eleven story and subject types are now aliases of the generated ones.
+- Caching and errors are unchanged: stories and subjects are cached for 2 minutes, the subject tree for 15,
+  search never; a missing story or subject is still a 404.
+- Removed two fallbacks for an API older than the web (`counts` and `indexable` on a story): production has
+  served both fields since T-007.
+- The trending list's address to the API loses a trailing `?`, so its cache refills once after release.
+
 ## [0.0.141.42] - 2026-12-10
 
 ### Added — a fourth design direction, D, "Night edition with glass lenses" (T-081-d)

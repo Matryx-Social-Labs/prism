@@ -29,27 +29,9 @@ const url = async (call: () => Promise<unknown>) => {
   const f = vi.fn(async () => new Response("{}", { status: 200 }));
   vi.stubGlobal("fetch", f);
   await call();
-  return new URL((f.mock.calls[0] as unknown as [string])[0]);
+  const i = (f.mock.calls[0] as unknown as [string | Request])[0];
+  return new URL(typeof i === "string" ? i : i.url);
 };
-
-// The web can go live minutes before the API in a promote: a story from an API
-// older than `indexable` gets the rule as it stood, never a noindex by default.
-describe("fetchTrendingStory indexable", () => {
-  const counted = { slug: "s", boundary_status: "verified", source_count: 2, counts: { days: 1, developments: 2, outlets: 0, languages: 1 } };
-  const serve = (body: object) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(body)));
-
-  it("falls back to the old rule when the API does not send it", async () => {
-    serve(counted);
-    expect((await fetchTrendingStory("s"))?.indexable).toBe(true);
-    serve({ ...counted, boundary_status: "provisional" });
-    expect((await fetchTrendingStory("s"))?.indexable).toBe(false);
-  });
-
-  it("keeps the API's false even when the counts would pass", async () => {
-    serve({ ...counted, indexable: false });
-    expect((await fetchTrendingStory("s"))?.indexable).toBe(false);
-  });
-});
 
 describe("fetchTrendingStory paging", () => {
   it("sends no query by default, so the cached URL is the one it always was", async () => {
