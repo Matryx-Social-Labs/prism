@@ -817,12 +817,19 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         event_sector = event.sector if event else None
         event_regions = list(event.regions or []) if event else []
         event_projection = dict(event.projection or {}) if event else {}
-        has_perspectives = (
-            await session.execute(
-                text("SELECT 1 FROM perspectives WHERE event_id = :eid LIMIT 1"),
-                {"eid": str(event_id)},
-            )
-        ).first() is not None
+        # The marker the analysis writes, or rows an analysis wrote before it existed.
+        analysed = bool(
+            (
+                await session.execute(
+                    text(
+                        "SELECT COALESCE(projection ? 'analysed_members', false) "
+                        "OR EXISTS (SELECT 1 FROM perspectives WHERE event_id = :eid) "  # perspectives: dropped in T-028
+                        "FROM events WHERE id = :eid"
+                    ),
+                    {"eid": str(event_id)},
+                )
+            ).scalar()
+        )
     if not members:
         return False, False
 
@@ -834,7 +841,7 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
     if has_news and len(members) < MIN_SOURCES_FOR_ANALYSIS:
         return has_news, False
 
-    if len(members) not in REGEN_TIERS and has_perspectives:
+    if len(members) not in REGEN_TIERS and analysed:
         return has_news, False  # between tiers: keep the existing analysis
 
     briefs: dict = {}
@@ -926,6 +933,17 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
                 )
             )
             impact_ids.append(impact_id)
+
+        # An analysis that wrote nothing is not marked: the next member retries it,
+        # as it did when "analysed" meant "has perspectives rows".
+        if result.perspectives or result.impacts or briefs:
+            await session.execute(
+                text(
+                    "UPDATE events SET projection = COALESCE(projection, '{}'::jsonb) "
+                    "|| jsonb_build_object('analysed_members', CAST(:n AS int)) WHERE id = :eid"
+                ),
+                {"n": len(members), "eid": str(event_id)},
+            )
 
     try:
         await persist_briefs(event_id, briefs)
