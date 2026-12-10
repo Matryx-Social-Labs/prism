@@ -88,10 +88,11 @@ describe("the sitemap offers a hub or a day only when it asks to be indexed", ()
   // At request time the sitemap throws instead, so the last good copy stays (sitemap.test.ts).
   it("at build, still serves both indexes when the API cannot answer, and no hub or day it cannot vouch for", async () => {
     vi.stubEnv("NEXT_PHASE", "phase-production-build");
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("api down"); }));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    // As CI's test build sees it: nothing listening. An API that answers badly fails the build instead (sitemap.test.ts).
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }); }));
     const urls = (await sitemap()).map((e) => new URL(e.url).pathname);
-    expect(consoleError).toHaveBeenCalledWith("sitemap: the story list failed", expect.objectContaining({ message: "api down" }));
+    expect(log).toHaveBeenCalledOnce();
     expect(urls).toEqual(expect.arrayContaining(["/state", "/archive"]));
     expect(urls.filter((u) => u.startsWith("/state/") || /^\/feed\/\d/.test(u))).toEqual([]);
   });

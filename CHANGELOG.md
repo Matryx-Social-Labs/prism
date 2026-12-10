@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.36] - 2026-12-10
+
+### Fixed — a production build that meets an erroring API fails instead of shipping a sitemap with no stories (T-009-h)
+- **The deploy keeps the last good sitemap.** At build time an API that answers with an error, answers nothing, or
+  cannot be reached in time now fails the build. Before, the build shipped `/sitemap.xml` without its subjects,
+  stories, state pages or days, that copy was served for an hour, and the deploy threw away the previous good one.
+  A failed build skips the deploy, so the previous deployment and its sitemap stay live.
+- **Only a refused connection counts as "no API".** CI's test build points at `localhost:8000` with nothing
+  listening; it still passes and ships the static pages, with the same one-line log as before.
+- **The production deploy retries once.** Railway redeploys the API from the same push, so the web deploy on `main`
+  retries a sitemap failure once, a minute later. If it fails again, the job's summary says the previous deployment
+  is still live and to re-run the job when `https://api.readprism.news/healthz` is healthy. Previews are unchanged.
+
 ## [0.0.141.35] - 2026-12-10
 
 ### Changed — the API reads a story's members from `story_events` (T-031 phase 4)
