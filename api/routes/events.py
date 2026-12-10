@@ -90,6 +90,8 @@ async def _on_plus(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
     so a reader on an active yearly plan read "0 left" (2026-09-27)."""
     return user_id is not None and await plan_for(db, user_id) == PLUS
 router = APIRouter()
+# The reads a lens quota or the Ask cap meters: their own router, tagged `metered` (api/main.ROUTERS).
+metered = APIRouter()
 
 
 CONTEXT_CHARS = 220
@@ -782,7 +784,7 @@ BRIEF_WAIT_S = BRIEF_DEADLINE_S + 5
 # breach. Generated once, cached on the event projection. A Redis single-flight
 # per (event, lens) holds across API replicas so a burst of viewers costs
 # exactly one LLM call.
-@router.get("/api/v1/events/{event_id}/brief", response_model=BriefResponse, dependencies=[Depends(follow_merge)])
+@metered.get("/api/v1/events/{event_id}/brief", response_model=BriefResponse, dependencies=[Depends(follow_merge)])
 async def get_brief(
     event_id: uuid.UUID,
     lens: str,
@@ -843,7 +845,7 @@ async def get_brief(
         )
 
 
-@router.get("/api/v1/events/{event_id}/questions", response_model=QuestionsResponse)
+@metered.get("/api/v1/events/{event_id}/questions", response_model=QuestionsResponse)
 async def get_questions(
     event_id: uuid.UUID,
     lens: str | None = None,
@@ -869,7 +871,7 @@ async def get_questions(
     )
 
 
-@router.post("/api/v1/events/{event_id}/ask")
+@metered.post("/api/v1/events/{event_id}/ask")
 async def ask(
     event_id: uuid.UUID,
     body: AskRequest,

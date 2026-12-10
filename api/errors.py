@@ -21,6 +21,19 @@ from starlette.responses import JSONResponse, Response
 
 Scalar = str | int | float | bool | None
 
+# Python 3.13 renamed these four to RFC 9110's names; production runs 3.12 (Dockerfile).
+# Pinned, so the contract does not change with the interpreter.
+RFC9110_PHRASES = {413: "Content Too Large", 414: "URI Too Long", 416: "Range Not Satisfiable", 422: "Unprocessable Content"}
+
+
+def _phrase(status: int) -> str:
+    return RFC9110_PHRASES.get(status) or HTTPStatus(status).phrase
+
+
+def _code(status: int) -> str:
+    renamed = RFC9110_PHRASES.get(status)
+    return renamed.lower().replace(" ", "_") if renamed else HTTPStatus(status).name.lower()
+
 
 class ErrorBody(BaseModel):
     code: str
@@ -34,7 +47,7 @@ class ErrorResponse(BaseModel):
 
 def envelope(status: int, detail: Any, details: dict[str, Scalar] | None = None) -> dict:
     """The body for an error with this status and today's `detail`."""
-    phrase = HTTPStatus(status).phrase
+    phrase = _phrase(status)
     if isinstance(detail, str):
         message = detail
     elif isinstance(detail, dict):
@@ -42,7 +55,7 @@ def envelope(status: int, detail: Any, details: dict[str, Scalar] | None = None)
         details = {k: v for k, v in detail.items() if v is None or isinstance(v, (str, int, float, bool))}
     else:
         message = phrase
-    error = {"code": HTTPStatus(status).name.lower(), "message": message, "details": details or {}}
+    error = {"code": _code(status), "message": message, "details": details or {}}
     return {"detail": detail, "error": error}
 
 

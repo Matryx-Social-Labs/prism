@@ -11,6 +11,7 @@ import pytest
 from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 
+from api import errors
 from api.main import app
 from api.routes import events, meta
 from common.config import get_settings
@@ -104,3 +105,31 @@ async def test_an_unhandled_error_is_a_500_envelope_that_leaks_nothing(monkeypat
         "error": {"code": "internal_server_error", "message": "Internal Server Error", "details": {}},
     }
     assert r.headers["access-control-allow-origin"] == origin
+
+
+class _Py312Status:
+    """http.HTTPStatus as Python 3.12 (production's Dockerfile) names the four statuses 3.13 renamed."""
+
+    NAMES = {
+        413: ("REQUEST_ENTITY_TOO_LARGE", "Request Entity Too Large"),
+        414: ("REQUEST_URI_TOO_LONG", "Request-URI Too Long"),
+        416: ("REQUESTED_RANGE_NOT_SATISFIABLE", "Requested Range Not Satisfiable"),
+        422: ("UNPROCESSABLE_ENTITY", "Unprocessable Entity"),
+    }
+
+    def __init__(self, status: int):
+        self.name, self.phrase = self.NAMES[status]
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "message"),
+    [
+        (413, "content_too_large", "Content Too Large"),
+        (414, "uri_too_long", "URI Too Long"),
+        (416, "range_not_satisfiable", "Range Not Satisfiable"),
+        (422, "unprocessable_content", "Unprocessable Content"),
+    ],
+)
+async def test_a_renamed_status_reads_the_same_on_every_python(monkeypatch, status, code, message):
+    monkeypatch.setattr(errors, "HTTPStatus", _Py312Status)
+    assert errors.envelope(status, [])["error"] == {"code": code, "message": message, "details": {}}
