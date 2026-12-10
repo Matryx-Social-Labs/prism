@@ -329,7 +329,7 @@ class Story(TimestampMixin, Base):
     scope: Mapped[str | None] = mapped_column(Text)
     # A founder's pin on /trending (api/routes/admin_stories.py): leads the list until then.
     pinned_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The list's count inputs and picked photos (api/routes/trending.refresh_summaries); NULL = counted live.
+    # The list's count inputs and picked photos (api/queries/stories.refresh_summaries); NULL = counted live.
     summary: Mapped[dict | None] = mapped_column(JSONB)
 
 

@@ -5,7 +5,7 @@ calls and 10s on a 3,699-record story, every /trending request (2026-10-16)."""
 import random
 
 import common.imagehash
-from api.routes.trending import _pick_photos
+from api.queries.stories import _pick_photos
 from common.imagehash import hamming
 
 

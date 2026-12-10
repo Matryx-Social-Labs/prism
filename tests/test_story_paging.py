@@ -1,5 +1,5 @@
 """A story page is paged, newest first, and its header counts come from the one
-function the list uses too (api/routes/trending.story_counts).
+function the list uses too (api/queries/stories.story_counts).
 
 One production story had 5,690 developments and served all of them, oldest
 first, in a 7.5 MB page. And the list and the page disagreed: the list printed
@@ -370,7 +370,7 @@ async def test_the_routes_read_on_the_requests_own_session(world, monkeypatch):
 async def test_a_placeholder_picture_is_blanked_on_the_story_and_on_its_pages(world, monkeypatch):
     """A record whose picture is an outlet's placeholder (its report's hash is a known one)
     is served without it, by both routes; a real picture stays."""
-    from api.routes import trending as route
+    from api.queries import stories as route
 
     async def known(_db):
         return frozenset({"hash-of-a-logo"})

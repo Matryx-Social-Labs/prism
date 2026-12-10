@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.trending import indexable_stories
+from api.queries.stories import indexable_stories
 from api.schemas import (
     FeedOut,
     LensesResponse,
