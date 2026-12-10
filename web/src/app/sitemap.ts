@@ -14,19 +14,28 @@ export const revalidate = 3600;
 // the news sitemap (news-sitemap.xml) carries the last two days for Google
 // News.
 //
-// At build the API may be unreachable (CI has none): the static pages ship and the
-// rest is added at the first hourly refresh. At request time an outage throws, so
-// Next keeps serving the last good sitemap instead of caching a story-less one for
-// the hour, as the state hubs do.
+// At request time an outage throws, so Next keeps serving the last good sitemap
+// instead of caching a story-less one for the hour, as the state hubs do.
+// At build only a refused connection is "no API" (CI's test build points at
+// localhost:8000 with nothing there): the static pages ship and the rest is added
+// at the first hourly refresh. Any other failure at build is the production build
+// meeting a live API that answered badly or not at all: it fails the build, so the
+// previous deployment and its good sitemap stay, since a deploy would discard them.
+// A slow API is not a failure: these fetches have no timeout of their own, and a
+// hung one fails the build at Next's 60 s page limit.
 const building = () => process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD;
+const refused = (e: unknown) => {
+  const cause = e instanceof Error ? e.cause : undefined;
+  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ECONNREFUSED";
+};
 const nullAtBuild = (e: unknown) => {
-  if (building()) return null;
+  if (building() && refused(e)) return null;
   throw e;
 };
 // Every list below is one the API always has: a null (a 404, or the subject
 // tree's failed reply) is a failure too, never an empty list.
-const listAtBuild = async <T>(reply: Promise<T | null>, path: string): Promise<T | null> =>
-  (await reply.catch(nullAtBuild)) ?? nullAtBuild(new Error(`${path} failed`));
+const listAtBuild = <T>(reply: Promise<T | null>, path: string): Promise<T | null> =>
+  reply.then((list) => list ?? Promise.reject(new Error(`${path} failed`))).catch(nullAtBuild);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const tree = await listAtBuild(fetchSubjects(revalidate), "/api/v1/subjects");
@@ -84,18 +93,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: s.lastmod ?? undefined,
     }));
   } catch (e) {
-    if (!building()) throw e;
-    // At build, said out loud: the built sitemap offers no story at all.
-    // A refused connection (CI has no API) is one line with the reason, not
-    // a stack that reads as a failure. Anything else is a real error.
-    const cause = e instanceof Error ? e.cause : undefined;
-    const code = typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
-    if (typeof code === "string") {
-      const reason = `${e instanceof Error ? e.message : e}: ${code}`.replace(/\s+/g, " ");
-      console.log(`sitemap: no API at build time (${reason}) — stories are added at the first hourly refresh`);
-    } else {
-      console.error("sitemap: the story list failed", e);
-    }
+    nullAtBuild(e); // rethrows anything but a build with no API
+    // Said out loud: the built sitemap offers no story at all. One line with
+    // the reason, not a stack that reads as a failure.
+    const reason = `${e instanceof Error ? e.message : e}: ECONNREFUSED`.replace(/\s+/g, " ");
+    console.log(`sitemap: no API at build time (${reason}) — stories are added at the first hourly refresh`);
   }
 
   // The state hubs and the day archive (audit 02, P1): their indexes always,
