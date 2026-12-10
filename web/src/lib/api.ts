@@ -203,7 +203,7 @@ export interface StoryDevelopment {
   image_url: string | null;
   is_current: boolean;
   why: string | null;
-  source_count?: number; // the station's weight on the route map; older payloads omit it
+  source_count?: number; // how many outlets filed it; older payloads omit it
   /** What kind of development it is in its story (event, investigation, …); null until the record joins one. */
   facet?: string | null;
 }
@@ -563,7 +563,7 @@ export interface TrendingStory {
   last_updated_at: string | null; // LAST MOVED
   /** SPAN: calendar days the story covers, inclusive (a one-day story is 1); null when not counted. Same query as the detail's counts.days. */
   days: number | null;
-  route: RouteData | null; // the route glyph's data; null when the story predates the partition
+  route: RouteData | null; // always null: no route is served
   boundary_status?: "provisional" | "verified";
   /** The story's page asks to be indexed (the API's rule, common/stories.story_indexable). */
   indexable?: boolean;
@@ -596,8 +596,7 @@ export async function fetchTrending(
   return ((await res.json()) as { stories: TrendingStory[] }).stories;
 }
 
-/** One node of the L3 branch tree. partition.py has written these columns every
- *  run since the storyline partitioner shipped. */
+/** One node of a branch tree. The API serves `branches` as null, so none is drawn. */
 export interface BranchNode {
   id: string;
   parent_id: string | null;
@@ -662,7 +661,7 @@ export interface TrendingStoryDetail {
   latest: StoryEdge | null;
   first: StoryEdge | null;
   timeline_cast: string[];
-  /** Null for a storyline that predates the current partition run. */
+  /** Always null: no branch tree is served. */
   branches: BranchTreeData | null;
   /** Different stories that touch this one; never drawn on the route. */
   related: RelatedStory[];

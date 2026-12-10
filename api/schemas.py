@@ -460,7 +460,7 @@ class EventDetail(BaseModel):
     entities: list[EntityOut]
     # No story timeline here. GET /trending/{slug} owns the arc and builds it from
     # the story's FROZEN member_event_ids; this route would have built the same arc
-    # from the LIVE partition, so the two could disagree about which developments
+    # from a second member set, so the two could disagree about which developments
     # exist. One owner, no divergence. thread/related went with it — the timeline
     # superseded them and nothing ever read them.
     #
@@ -624,7 +624,7 @@ class TrendingStoryOut(BaseModel):
     hero_event_id: str | None = None
     first_seen_at: str | None = None
     last_updated_at: str | None = None
-    # The route glyph's data; None when the story predates the current partition.
+    # Always None: no route is served; kept in the contract.
     route: RouteOut | None = None
     # Story boundaries remain provisional until the recent two-labeller set
     # passes its precision gate. Clients must not render chronology otherwise.
@@ -764,8 +764,8 @@ class TrendingStoryDetail(BaseModel):
     latest: StoryEndOut | None = None
     first: StoryEndOut | None = None
     timeline_cast: list[str] = []
-    # None for a storyline that predates the current partition run — the client
-    # falls back to the flat timeline, so null is a real value, not an error.
+    # Always None: no branch tree is served. The client prints the flat
+    # timeline, so null is a real value, not an error.
     branches: BranchTreeOut | None = None
     related: list[RelatedStoryOut] = []
     boundary_status: str = "provisional"

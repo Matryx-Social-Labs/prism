@@ -58,9 +58,7 @@ flowchart TD
     URL -- yes --> M2[attach: url_exact]
     URL -- no --> TT{title trigram >= 0.6<br/>within 4 days?}
     TT -- yes --> M3[attach: title_time]
-    TT -- no --> HL{English headline cosine<br/>>= threshold? — OFF}
-    HL -- yes --> M4[attach: headline_xlang]
-    HL -- no --> EMB{trusted script AND body<br/>embedding distance <= 0.050?}
+    TT -- no --> EMB{trusted script AND body<br/>embedding distance <= 0.050?}
     EMB -- yes --> M5[attach: embedding]
     EMB -- no --> ENT{shared IDF-weighted actors<br/>inside the loose band?}
     ENT -- yes --> M6[attach: entity_overlap]
@@ -89,7 +87,7 @@ Why each article missed every tier:
 | Tier | Why it could not match |
 |---|---|
 | title_time | compares the **outlet's** raw title with the event's **Prism** English headline — two voices; a Hindi, Odia or Urdu title can never match. Fires on ~1% of articles |
-| headline_xlang | exists, **off** (threshold 0) — no labels to set it from |
+| headline_xlang | was **off** (threshold 0, no labels to set it from); deleted in T-004 |
 | embedding | the event's vector is its founder's first 1200 raw characters, near-duplicates only (≤ 0.050), and Odia/Assamese/Urdu/Marathi are not trusted scripts |
 | entity_overlap | needs ≥ 2 shared person/organisation actors; soft news extracts one ("Mushtaq Khan") |
 

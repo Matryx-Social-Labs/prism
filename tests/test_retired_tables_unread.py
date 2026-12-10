@@ -1,8 +1,9 @@
-"""Nothing live reads the retired Leiden objects (T-004; the tables go in T-028).
+"""Nothing live reads the retired story-partition objects (T-004; the tables go in T-028).
 
 One session renames them away inside a transaction that is rolled back at the
 end, seeds a story, and runs whole-story Ask retrieval and the /healthz
-freshness query on it. A reader left on an old name fails here.
+freshness query on it, and an enrichment write. A reader or writer left on an
+old name fails here.
 """
 
 import uuid
@@ -14,13 +15,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 import agent.rag as rag
+import enrichment.consumer as ec
 from common.config import get_settings
 from common.db import get_session_factory
 from common.freshness import pipeline_freshness
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
-RETIRED = ("partition_runs", "event_story", "story_veto", "events.story_visible_at")  # dropped in T-028
+RETIRED = ("partition_runs", "event_story", "story_veto", "events.story_visible_at", "field_provenance")  # dropped in T-028
 
 
 async def _event(s, src: str, vec: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -111,3 +113,41 @@ async def test_freshness_counts_a_story_events_row_as_story_visible(renamed):
     assert "error" not in after
     assert after["story_visibility"]["completed"] == before["story_visibility"]["completed"] + 1
     assert after["story_visibility"]["pending"] == before["story_visibility"]["pending"] - 1
+
+
+async def test_an_enrichment_write_touches_no_retired_table(renamed, monkeypatch):
+    session, [(_, art_a), _] = renamed
+    url = f"https://example.org/rt/{art_a}/twice"
+    src, first, second = (await session.execute(text("SELECT source_id FROM raw_items r JOIN articles a "
+                                                     "ON a.raw_item_id = r.id WHERE a.id = :a"),
+                                                {"a": str(art_a)})).scalar_one(), uuid.uuid4(), uuid.uuid4()
+    await session.execute(text("UPDATE raw_items SET url_canonical = :u FROM articles a "
+                               "WHERE a.raw_item_id = raw_items.id AND a.id = :a"), {"u": url, "a": str(art_a)})
+    await session.execute(text("INSERT INTO enrichments (id, article_id, model, raw_model_output) VALUES "
+                               "(:i, :a, 'test', CAST(:p AS jsonb))"),
+                          {"i": str(first), "a": str(art_a), "p": '{"shared": {"headline_summary": "once"}}'})
+    await session.execute(text("INSERT INTO raw_items (id, source_id, external_id, url, url_canonical, title, raw, "
+                               "relevance, classification) VALUES (:r, :s, :x, :u, :u, 't', '{}', 'relevant', '{}')"),
+                          {"r": str(second), "s": str(src), "x": f"rt-{second}", "u": url})
+
+    @asynccontextmanager
+    async def _same_session(*_a, **_k):
+        yield session
+        await session.flush()  # where session_scope would commit
+
+    async def _embed(texts):
+        return [[0.01] * get_settings().prism_embed_dim for _ in texts]
+
+    async def _publish(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(ec, "session_scope", _same_session)
+    monkeypatch.setattr(ec, "embed_texts", _embed)
+    monkeypatch.setattr(ec.stream, "publish", _publish)
+
+    await ec.handle_classified_item({"raw_item_id": str(second)})
+
+    assert (await session.execute(text("SELECT count(*) FROM enrichments e JOIN articles a ON a.id = e.article_id "
+                                       "WHERE a.raw_item_id = :r"), {"r": str(second)})).scalar_one() == 1
+    assert (await session.execute(text("SELECT a.retrieval_tier FROM articles a WHERE a.raw_item_id = :r"),
+                                  {"r": str(second)})).scalar_one() == "duplicate_url"

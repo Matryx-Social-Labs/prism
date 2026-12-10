@@ -3,8 +3,8 @@
 Drafted 2026-09-25 against branch `feat/verified-event-match`. Source of truth is
 `common/models.py` (570 lines, SQLAlchemy ORM, read in full) plus the 52 files under
 `db/versions/` (Alembic migrations, read directly for every table below). `docs/DB-SCHEMA.md`
-(July 2026) describes an earlier design (OpenSearch as the search store, a `field_provenance`
-table shaped differently, no freemium/labelling/podcast/X tables) and is background only.
+(July 2026) described an earlier design (OpenSearch as the search store, a provenance table shaped
+differently, no freemium/labelling/podcast/X tables) and is background only.
 
 **Alembic head: `e5a9c3b7d2f1`** (`db/versions/e5a9c3b7d2f1_article_gist_and_match_verdicts.py`,
 2026-09-25). Found by building the revision → `down_revision` graph across all 52 files and taking
@@ -20,15 +20,17 @@ the one revision id that no other file lists as its `down_revision`; the chain i
   `corpus_meta` singleton).
 - JSONB is used where the shape is flexible or lens-specific (`shared_fields`, `lens_fields`,
   `projection`, `provenance`, etc.).
-- **Not every table is an ORM model.** `common/models.py` defines exactly 27 `__tablename__`s.
+- **Not every table is an ORM model.** `common/models.py` defines exactly 23 `__tablename__`s.
   Everything else that exists in the database — labelling, billing, podcasts, X-posts, securities,
   admin audit, the new `event_match_verdicts` — was created **only** by an Alembic migration and is
   read/written via raw `sqlalchemy.text()` SQL scattered across `api/routes/`, `common/`, `worker/`,
-  `podcasts/`, `xposts/`, `tools/`. The 27 ORM-backed tables are: `sources`, `raw_items`, `articles`,
-  `article_chunks`, `enrichments`, `field_provenance`, `events`, `event_memberships`,
-  `event_links`, `entities`, `article_entities`, `event_entities`, `stories`, `partition_runs`,
-  `event_story`, `story_veto`, `perspectives`, `impacts`, `agent_sessions`, `agent_messages`,
+  `podcasts/`, `xposts/`, `tools/`. The 23 ORM-backed tables are: `sources`, `raw_items`, `articles`,
+  `article_chunks`, `enrichments`, `events`, `event_memberships`,
+  `event_links`, `entities`, `article_entities`, `event_entities`, `stories`,
+  `perspectives`, `impacts`, `agent_sessions`, `agent_messages`,
   `users`, `usage_quota`, `auth_tokens`, `sessions`, `lens_unlocks`, `corpus_meta`, `watchlist`.
+- Four tables and one column are still in the database with no reader and no writer; each is named
+  below with "dropped in T-028" on its line.
   (The file's own header docstring — "Deferred tables (users, plans, alerts, subscriptions...) bolt
   on later" — is stale: `users` etc. are already modeled, but the newer product-layer tables never
   got ORM classes at all; this is worth fixing or removing, see Open Questions.)
@@ -37,8 +39,7 @@ the one revision id that no other file lists as its `down_revision`; the chain i
   (a column, not a `label_skipped` table), `label_tasks.payload` (a column, not
   `label_task_payload`), `usage_daily`+`user_days` (not `usage_counts` — that's the migration
   filename), `podcast_shows`/`podcast_episodes`/`podcast_windows`/`event_clips` (not
-  `podcast_clips` — again the migration filename), `partition_runs`/`event_story`/`story_veto`
-  (not `storyline_partition`; all three are retired, see the story section below).
+  `podcast_clips` — again the migration filename).
 - Tables with no ORM class that the live story layer uses: `story_events` and `story_verdicts`
   (migration `e2b7c4d9a613`, raw SQL only; see the story section below).
 
@@ -50,8 +51,6 @@ erDiagram
     RAW_ITEMS ||--o| ARTICLES : "cleaned into"
     ARTICLES ||--o{ ARTICLE_CHUNKS : "chunked into"
     ARTICLES ||--o{ ENRICHMENTS : extracted
-    ENRICHMENTS ||--o{ FIELD_PROVENANCE : cites
-    FIELD_PROVENANCE }o--|| SOURCES : "attributes to"
     ARTICLES ||--o{ EVENT_MEMBERSHIPS : "attached via"
     EVENTS ||--o{ EVENT_MEMBERSHIPS : has
     ARTICLES ||--o{ EVENT_MATCH_VERDICTS : judged
@@ -66,9 +65,6 @@ erDiagram
     EVENTS ||--o{ PERSPECTIVES : groups
     EVENTS ||--o{ IMPACTS : causes
     ENTITIES ||--o{ IMPACTS : affects
-    EVENTS ||--o{ EVENT_STORY : "RETIRED: member of (per run)"
-    PARTITION_RUNS ||--o{ EVENT_STORY : "RETIRED: contains"
-    PARTITION_RUNS ||--o{ STORY_VETO : "RETIRED: veto cache"
     STORIES }o--o{ EVENTS : "member_event_ids (JSONB, no FK; what serving reads)"
     EVENTS ||--o| STORY_EVENTS : "joins one story (live)"
     STORIES ||--o{ STORY_EVENTS : holds
@@ -135,19 +131,16 @@ RAG retrieval** — distinct from `gist_embedding`, which serves event-matching,
 because HNSW's parallel build overflows Railway's managed Postgres `/dev/shm`. Written by
 `enrichment/consumer.py`; read by `agent/rag.py`.
 
-### `enrichments` + `field_provenance`
-ORM `common/models.py:128-150`. `enrichments`: one row per article's LLM extraction — `id` PK,
+### `enrichments`
+ORM `common/models.py`. `enrichments`: one row per article's LLM extraction — `id` PK,
 `article_id` FK→articles, `event_type` nullable (a general happening type since T-012; older rows hold
 cyber incident kinds), `summary`, `occurred_at` date, `sentiment` float (no longer written since T-012),
 `shared_fields` JSONB (claims/entities/regions, and — when `PRISM_EXTRACT_FACTS=on` — the verified
 `identifiers`, `figures`, `place` and `form`; `enrichment/facts.py`), `lens_fields` JSONB (keyed by lens),
 `raw_model_output` JSONB (reproducibility), `model` (provider+model id, for audit).
-`field_provenance`: which source attributed each extracted field — `id` PK, `enrichment_id`
-FK→enrichments, `field_path` (e.g. `impacts[0].effect`), `source_id` FK→sources, `confidence`
-nullable. Both from baseline `c0bcace5aca1`. Written by `enrichment/consumer.py`; read via join in
-`correlation/consumer.py` and `api/routes/events.py`.
+From baseline `c0bcace5aca1`. Written by `enrichment/consumer.py`.
 
-> **Annotation (checked 2026-12-04).** `field_provenance` is still written, one row per populated field, by `enrichment/consumer.py`. A search of `api/`, `agent/`, `correlation/`, `common/` and `personalization/` found no reader: the "read via join" sentence above does not match the code. The only other code touching it is `tools/repair.py` and `tools/backfill_classification.py` (deleting rows when an enrichment is redone). Programme task T-004 stops the writes and leaves the table.
+`field_provenance` (dropped in T-028): which source attributed each extracted field (`enrichment_id` FK→enrichments, `field_path`, `source_id` FK→sources, `confidence`). Nothing writes or reads it.
 
 ### `events`
 ORM `common/models.py:156-184`. The canonical, deduplicated "happening" — the unit the feed/API/agent
@@ -155,13 +148,13 @@ serve. Columns: `id` PK, `title`, `headline_by` nullable (NULL = first report's 
 `'prism'` = Prism-written, founder decision 2026-09-17), `summary`, `sector`/`subsector`,
 `subject_path` (dotted taxonomy path, e.g. `civic.crime.violent`; `sector`/`subsector` are now
 derived from it), `subject_confidence`, `regions` text[], `image_url`, `occurred_at` date,
-`first_seen_at`/`last_updated_at`, `story_visible_at` nullable (first instant a published partition
-made this event addressable, NULL = not yet published; **retired**: only `correlation/partition.py` (`COALESCE(story_visible_at, now())` on publish) writes it, so it stops advancing while `PRISM_STORIES=live`; `common/freshness.py` still reads it for the story-stage freshness figures behind `/healthz`; T-004 rebuilds that from `story_events` and stops the write), `projection` JSONB (promoted serving
+`first_seen_at`/`last_updated_at`, `projection` JSONB (promoted serving
 fields — also what `event_revisions`/`event_corrections` diff against), `embedding vector(768)`,
 `merged_into` nullable FK → `events.id` (`ON DELETE SET NULL`; set when `correlation/merge.py` folded
 this record into the one it duplicates — the row stays, its URL 308s to the survivor, every list and
 matcher skips it; always names a record that is not itself merged). Added by
 `db/versions/f6b2d8e4a915_events_merged_into.py`, partial index `ix_events_merged_into`.
+The column `story_visible_at` (dropped in T-028) is still on the table; nothing writes or reads it.
 
 Indexes worth knowing: `ix_events_sector_last_updated (sector, last_updated_at DESC)` — the feed
 candidate window; `ix_events_embedding_hnsw` (cosine); `ix_events_subject_path` /
@@ -246,9 +239,8 @@ baseline) by `db/versions/c4d18e60a927_article_entities.py`, backfilled once fro
 key was unique `(event_id, entity_id, role)`, letting one actor attach under multiple roles and
 double-count its IDF weight in the actor graph — collapsed to unique `(event_id, entity_id)`
 (preferring `'affected'`) by `db/versions/e7c94a2b1f08_dedupe_event_entities.py`.
-`ix_event_entities_entity (entity_id)` added by `db/versions/d7f4a9c02b18_storyline_partition.py`
-because the partitioner's actor-graph self-join needs an entity-id-first lookup the composite
-unique can't serve.
+`ix_event_entities_entity (entity_id)` (added by migration `d7f4a9c02b18`) is the entity-id-first
+lookup the composite unique can't serve.
 
 `entity_alias` — **raw-SQL-only**, the local Wikidata alias index used at entity-link time and kept
 as the audit trail for why a fold happened. Composite PK `(alias_norm, qid)`; columns `alias_norm`
@@ -257,56 +249,29 @@ as the audit trail for why a fold happened. Composite PK `(alias_norm, qid)`; co
 always identity-preserving), `prior` int (sitelink-count tie-break), `surface` (unnormalized form,
 for audit). Created alongside `entities.qid` in `a4d1e9c7b330`.
 
-### `stories`, `partition_runs`, `event_story`, `story_veto`
+### `stories`, `story_events`, `story_verdicts`
 
-`stories`, `story_events` and `story_verdicts` are live. `partition_runs`, `event_story` and `story_veto` are retired (banners below).
-
-ORM `common/models.py:290-374`. `stories`: a trending community promoted to a durable, shareable
-identity (the `/trending/<slug>` surface) — distinct from `event_story` below, which is scoped to a
-single partition run. Columns: `id` PK, `slug` unique (frozen at creation), `label` (extractive
+ORM `common/models.py` (`stories` only). `stories`: a durable, shareable story identity (the
+`/trending/<slug>` surface). Columns: `id` PK, `slug` unique (frozen at creation), `label` (extractive
 cast, refines over time), `cast_` JSONB (column `cast`), `member_event_ids` JSONB (**not a
 foreign-keyed join table** — membership is a JSON array of event ids), `hero_event_id` nullable,
-`sector`, `regions` text[], `source_count`, `velocity`, `status` (active\|dormant),
+`sector`, `regions` text[], `source_count`, `velocity`, `status` (active\|dormant\|shadow),
 `merged_into` (self-referential redirect, **no FK constraint** — same pattern `entities.merged_into`
-later reused). Created by `db/versions/c4e7a2f18b60_trending_stories.py`. Reconciled via raw SQL in
-`correlation/trending.py` (retired; see the live paragraph below).
+later reused). Created by `db/versions/c4e7a2f18b60_trending_stories.py`.
 
-**Live today (checked against `common/models.py` and `db/versions/`, 2026-12-04).** `stories` holds two kinds of row.
-Leiden-era rows were made by `reconcile_stories()` and have `anchor_event_id` NULL; judge-built rows (`correlation/stories.py`, `create_running_story()`) have `anchor_event_id` set (the founding record, FK→`events.id`). `correlation/trending.py` selects its own rows with `anchor_event_id IS NULL`; the persistent passes select `anchor_event_id IS NOT NULL`.
-Extra columns from `e2b7c4d9a613` and `b8e4d2f7a915`: `anchor_event_id`, `scope` text nullable (a founder-written scope for a running story, which is judged against it instead of its founding report), `pinned_until` timestamptz nullable (a founder's pin on `/trending`, `api/routes/admin_stories.py`). `status` values seen in code: `active`, `dormant`, and `shadow` (judge-built, written while `PRISM_STORIES=shadow`, never served; `member_event_ids` stays `[]` for them). `merged_into` is set by `absorb()` (story merge) as well as by the retired reconcile; an absorbed story keeps `shadow` or becomes `dormant`. For judge-built stories membership is written to BOTH `story_events` and `member_event_ids` (`correlation/stories.py` `_found`, `_join`, `absorb`), and serving reads the member list from `member_event_ids` (`/trending`, `/trending/{slug}`, search, related stories, podcast and X matching). Do not treat the column as unused: moving serving to `story_events` is programme task T-031 and the column is dropped only by T-028 ([STORIES §7](./STORIES.md#7-storage)). Index `ix_stories_status_velocity (status, velocity)`. Written by `correlation/stories.py` and `correlation/story_merge.py` (live) and `correlation/trending.py` (retired); read by `api/routes/trending.py`, `api/routes/events.py`, `agent/rag.py`.
+**Checked against `common/models.py` and `db/versions/`, 2026-12-04.** `stories` holds two kinds of row.
+Rows grouped before the judge have `anchor_event_id` NULL and are no longer written; `api/routes/events.py` still falls back to one for a record no judge-built story holds, and `tools/stories_live.py` redirects or rests them at go-live. Judge-built rows (`correlation/stories.py`, `create_running_story()`) have `anchor_event_id` set (the founding record, FK→`events.id`); the persistent passes select `anchor_event_id IS NOT NULL`.
+Extra columns from `e2b7c4d9a613` and `b8e4d2f7a915`: `anchor_event_id`, `scope` text nullable (a founder-written scope for a running story, which is judged against it instead of its founding report), `pinned_until` timestamptz nullable (a founder's pin on `/trending`, `api/routes/admin_stories.py`). `status` values seen in code: `active`, `dormant`, and `shadow` (judge-built, written while `PRISM_STORIES=shadow`, never served; `member_event_ids` stays `[]` for them). `merged_into` is set by `absorb()` (story merge) and by `tools/stories_live.py`; an absorbed story keeps `shadow` or becomes `dormant`. For judge-built stories membership is written to BOTH `story_events` and `member_event_ids` (`correlation/stories.py` `_found`, `_join`, `absorb`), and serving reads the member list from `member_event_ids` (`/trending`, `/trending/{slug}`, search, related stories, podcast and X matching). Do not treat the column as unused: moving serving to `story_events` is programme task T-031 and the column is dropped only by T-028 ([STORIES §7](./STORIES.md#7-storage)). Index `ix_stories_status_velocity (status, velocity)`. Written by `correlation/stories.py` and `correlation/story_merge.py`; read by `api/routes/trending.py`, `api/routes/events.py`, `agent/rag.py`.
 
 `story_events` (raw-SQL only, no ORM class; migration `e2b7c4d9a613`): PK `event_id` (FK→`events.id` `ON DELETE CASCADE`, so a record is in at most one story); `story_id` FK→`stories.id` `ON DELETE CASCADE` not null; `noul` float nullable (the judge's part-of-story answer, NULL for the anchor); `facet` text nullable (what kind of development; `'event'` for a founder); `created_at`. Index `ix_story_events_story (story_id)`. Written by `correlation/stories.py` (`_found`, `_join`, `absorb`) and moved by `correlation/merge.py` when two records merge; read by `correlation/stories.py`, `correlation/story_merge.py`, `correlation/heat.py`, `correlation/threads.py`, `api/routes/trending.py` (`_facet_counts`), `api/routes/events.py`, `agent/rag.py`.
 
 `story_verdicts` (raw-SQL only; `e2b7c4d9a613`): composite PK `(event_id, story_id)`, both FK `ON DELETE CASCADE`; `noul` float not null; `facet` text nullable; `distance` float nullable (nearest member's gist distance, NULL when a follow-up link proposed the story); `model` text not null; `created_at`. Every answer the judge gave is kept, the replay record. Written by `correlation/stories.py`; read by `correlation/story_merge.py`; keyed rows moved by `correlation/merge.py` (`KEYED`).
 
+Three tables from the earlier story grouping (migration `d7f4a9c02b18`) are still in the database. Nothing writes or reads them; how stories work today is in [STORIES](./STORIES.md).
 
-> **Retired.** Only `correlation/partition.py` writes `partition_runs`; the readers are listed below. The Leiden story layer stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). Programme task T-004 deletes the code and stops the writes; task T-028 drops the table one release later, after a backup. How stories work today: [STORIES](./STORIES.md).
-Writes: `correlation/partition.py` (`persist_base_run()`, `persist_veto_overlay()`; its loops skip while `PRISM_STORIES=live`). Reads: `agent/rag.py` (whole-story Ask, for a record with no judge-built story), `correlation/threads.py` (`_current_run_id`, `_partitioned_members`, `branch_tree_for_members`; the last is called by `api/routes/trending.py` only when `STORY_BOUNDARY_STATUS` is `verified`, and it is `provisional`), `tools/score_stories.py`, `tools/entity_variants.py`.
-
-`partition_runs`: one global storyline-partition pass. `base_run_id` self-FK (NULL = base Leiden
-run, set = grounded-veto overlay refinement); `status` (building\|current\|superseded) with a
-**partial unique index** enforcing exactly one `status='current'` row at a time (compare-and-swap
-publish); `veto_state` (pending\|applied); `resolution` float; `stats` JSONB.
-
-
-> **Retired.** Only `correlation/partition.py` inserts rows; `correlation/merge.py` moves a copy's rows to the survivor (`KEYED`, by `run_id`). The Leiden story layer stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). Programme task T-004 deletes the code and stops the writes; task T-028 drops the table one release later, after a backup. How stories work today: [STORIES](./STORIES.md).
-Reads: the same files as `partition_runs` above, plus `db/versions/e3f4a5b6c7d8` (the `story_visible_at` backfill).
-
-`event_story`: an event's story membership **within one run** — composite PK `(run_id, event_id)`,
-both `ON DELETE CASCADE`; `story_label` int (an ephemeral per-run Leiden label, never a cross-run
-identity, unlike `stories.slug`); `branch_parent_id`/`off_spine` (the L3 branch tree).
-`ix_event_story_run_label (run_id, story_label)`.
-
-
-> **Retired.** Only `correlation/partition.py` (`_vet_with_reuse`) reads and writes it; nothing else touches it (`correlation/merge.py` leaves it on purpose). The Leiden story layer stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). Programme task T-004 deletes the code and stops the writes; task T-028 drops the table one release later, after a backup. How stories work today: [STORIES](./STORIES.md).
-
-`story_veto`: cached grounded-veto verdicts, reused across runs while a story's identity is
-unchanged (skips re-calling the LLM). Unique key `(signature, candidate_event_id)`, where
-`signature` is a versioned, label-independent story identity (root + recurring cast + config).
-`base_run_id` FK `ON DELETE SET NULL`.
-
-All three plus `ix_event_entities_entity` created together by
-`db/versions/d7f4a9c02b18_storyline_partition.py`. Algorithm in `correlation/partition.py`.
+- `partition_runs` (dropped in T-028): one global grouping pass, with `base_run_id`, `status`, `veto_state`, `resolution`, `stats`.
+- `event_story` (dropped in T-028): an event's group within one run, PK `(run_id, event_id)`; `correlation/merge.py` lists it in `LEFT` (its rows cascade).
+- `story_veto` (dropped in T-028): cached veto verdicts, unique `(signature, candidate_event_id)`.
 
 ### `perspectives`, `impacts`
 ORM `common/models.py:377-400`. `perspectives`: a framing/stance grouping of an event's articles

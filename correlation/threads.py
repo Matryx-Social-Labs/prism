@@ -255,7 +255,7 @@ def _development(e, seed: uuid.UUID, why: dict) -> dict:
         "image_url": e["image_url"],
         "is_current": str(e["id"]) == str(seed),
         "why": why.get(str(e["id"])),
-        # The route map weighs a station by how many outlets filed it.
+        # How many outlets filed this development.
         "source_count": e["source_count"],
         # What kind of development it is in its story (correlation/verify.FACETS);
         # None until the record joins a persistent story.
@@ -341,7 +341,7 @@ async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limi
                                       session=None) -> dict:
     """Assemble a timeline for a GIVEN frozen member set rather than recomputing the
     boundary — keeps a /trending/<slug> share link pinned to the identity it EARNED
-    even as the global partition shifts (codex #4). The caller decides the member set
+    as coverage and boundaries shift (codex #4). The caller decides the member set
     (the trending routes: api/routes/trending.story_members, the hero included). The
     share route asks for its first page (`limit`: see _assemble_timeline) on its own
     request `session`, which is only read; without one, a scope of its own."""

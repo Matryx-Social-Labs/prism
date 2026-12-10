@@ -77,7 +77,6 @@ Inside the worker (`worker/__main__.py`):
 | Analysis sweeper | `correlation.consumer.run_due_analyses` | one loop, serial |
 | Story refresh and breaking marker | `correlation.stories.refresh_stories`, `correlation.heat.mark_breaking` | scheduled loop |
 | Story merge | `correlation.story_merge` | scheduled loop |
-| Partition and veto loops | `correlation.partition` (Leiden); skip every cycle while `prism_stories == "live"` | see section 3 |
 | Quote reconciler, lens-brief sweeper, budget watch | `_quote_reconciler` (only when `PRISM_QUOTE_VERDICTS` is on for the service), `_lens_brief_sweeper`, `_budget_watch` (records the LLM balance every fifteen minutes) | one loop each |
 | Podcasts, X posts, billing reconcile, IndexNow, weekly digest | scheduled jobs | one instance each |
 | Health server | answers 200 on any path, whatever the consumers are doing | n/a |
@@ -114,7 +113,7 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 |---|---|---|---|
 | 1 | Ingest | `ingestion/rss.py`, `ingestion/base.py` | Conditional GET; dedupe on `(source_id, external_id)` and canonical URL; insert `raw_items`; publish `raw.items`. Budget floor (`PRISM_LLM_BUDGET_FLOOR_USD`), `PRISM_INGESTION_ENABLED` and `PRISM_INGEST_MAX_ARTICLES` gate collection |
 | 2 | Gate and classify | `classification/consumer.py` | Single-topic feeds are decided by rule. Otherwise `PRISM_DECISIONS_MODE` chooses the typed Jev call or the LLM pair. Publishes `classified.items` |
-| 3 | Fetch, extract, embed | `enrichment/consumer.py` | trafilatura full text, one structured extraction call, verbatim quote check, fastembed of chunks and the English gist; inserts article, enrichment, `field_provenance`. Publishes `enriched.items` |
+| 3 | Fetch, extract, embed | `enrichment/consumer.py` | trafilatura full text, one structured extraction call, verbatim quote check, fastembed of chunks and the English gist; inserts article and enrichment. Publishes `enriched.items` |
 | 4 | Record match | `correlation/consumer.py` `_attach`, `correlation/clustering.py` | Under the global lock `correlation.match_or_create`: CVE id, URL, fuzzy tiers, then the verified tier (`correlation/verify.py`, a Jev judge over gist-embedding candidates). `PRISM_EVENT_VERIFY` and `PRISM_EVENT_ESCALATE` set the mode. Attach to a record or found one |
 | 5 | Projection and spelling fold | `correlation/consumer.py`, `correlation/variants.py` | The record's projection is rebuilt from all members; `PRISM_ENTITY_VARIANTS` gates the entity spelling fold |
 | 6 | Story assignment | `correlation/stories.py` `assign_story` | Called from the analysis sweeper after a 90-second debounce. Candidate stories, one Jev call (part of, and facet). Held under the advisory lock `stories.assign`. `PRISM_STORIES` gates it |
@@ -192,18 +191,17 @@ values of one flag. Flags and modes in `common/config.py`:
 | Setting | Code default | Gates |
 |---|---|---|
 | `prism_decisions_mode` | `off` | Jev typed decisions in place of the gate and classify LLM calls |
-| `prism_judge_backend` | `llm` | `llm` or `decide` for clip, X-post and veto judges |
+| `prism_judge_backend` | `llm` | `llm` or `decide` for the clip and X-post judges |
 | `prism_event_verify`, `prism_event_escalate` | `off` | Verified record-match tier and its escalation |
 | `prism_entity_variants` | `off` | Entity spelling fold |
 | `prism_stories`, `prism_story_merge` | `off` | Persistent stories; story merge pass |
 | `prism_breaking` | `off` | Breaking marker (not served) |
 | `prism_quote_verdicts` | `False` | Quote-rendering judge |
-| `prism_veto_enabled` | `True` | Leiden veto (section 3) |
 | `prism_ingestion_enabled` | `True` | Master switch for collection |
 | `prism_podcasts_enabled`, `prism_x_enabled`, `prism_digest_enabled` | `False` | Podcast clips, X posts, weekly digest |
 | `prism_langfuse_enabled` | `False` | Tracing; also needs both Langfuse keys |
 
-Every pipeline mode flag defaults to `off` except `prism_veto_enabled`, so a fresh environment runs a
+Every pipeline mode flag defaults to `off`, so a fresh environment runs a
 different pipeline from production. **Production's values live in the Railway dashboard, per service.**
 There is no checked-in manifest yet (T-003). What this document can say about production comes from the programme's audit (2026-11-24) and the
 changelog, and was not re-read from Railway: stories and the story merge pass are live (stories since
@@ -262,19 +260,12 @@ change needs a `vector(...)` migration.
 - **Web:** `cd web && npm test` (vitest, jsdom, Testing Library); tests sit beside code as
   `web/src/**/*.test.ts(x)`. `make web` adds lint, typecheck, build and three of CI's four custom checks (`check:guides`, `check:charts`, `check:edge`); CI also runs `check:cache`.
 
-## 3. Retired but still in the code
+## 3. Retired but still in the database
 
 | What | Where it lives | What replaced it | Removed by |
 |---|---|---|---|
-| Leiden global partition and branch tree | `correlation/partition.py`; `partition_runs` and `event_story` tables. Still read by story-wide Ask (`agent/rag.py`) for a record with no judge-built story; the readers in `correlation/threads.py` (`story_timeline`, `branch_tree_for_members`) are not reached by a served route today | Persistent stories: `correlation/stories.py`, `story_merge.py`; tables `stories`, `story_events` | Code: T-004. Tables: T-028, after a backup (T-026) |
-| `reconcile_stories` and the community detection it uses | `correlation/trending.py`; `correlation/stories.py` still imports its private helpers `_community_facts` and `_label` | `stories.refresh_stories` | T-004 |
-| Hourly LLM veto over the partition | `correlation.partition.persist_veto_overlay`, `story_veto` table, `prism_veto_enabled` (default `True`) | none needed | T-004; tables T-028 |
-| Partition and veto worker loops | `worker/__main__.py` (`_partition_reconciler`, `_veto_reconciler`); skip each cycle while `prism_stories == "live"` | none | T-004 |
-| Leiden scoring target | `make sweep` (the partition sweep). `make score` is not Leiden: it scores the stored record clustering against the hand labels | the programme's quality loop (`make eval`) | T-004 removes `make sweep`; T-019 adds `make eval` |
-| Thread-linker model call | `correlation/threads.py` `link_event_threads`, still called from `correlation/consumer.py` | the verified follow-up link | T-004, under programme decision D-07 |
-| Perspectives and stance | `perspectives` table and writer in `correlation/consumer.py`; stance in extraction | impacts and briefs are rendered; perspectives are served by the API but not drawn by the web | T-004 stops the writes, under programme decision D-07; tables T-028 |
-| `field_provenance` | table `FieldProvenance`; written in `enrichment/consumer.py` | none; nothing reads it | T-004; table T-028 |
-| Orphaned 3D assets | `web/public/prism3d/` (nothing references it) | none | T-004. The 3D libraries in `web/package.json` stay: the admin coverage graph (`web/src/components/admin/coverage/CoverageGraph.tsx`) uses them |
+| The earlier story grouping (a global partition with a branch tree and an LLM veto, not served since 2026-10-02; code deleted in T-004) | tables `partition_runs`, `event_story`, `story_veto` and the column `events.story_visible_at`, all dropped in T-028; nothing reads or writes them | Persistent stories: `correlation/stories.py`, `story_merge.py`; tables `stories`, `story_events` | T-028, after a backup (T-026) |
+| Per-field provenance | table `field_provenance`, dropped in T-028; nothing reads or writes it | none | T-028 |
 | Early design with Kafka and OpenSearch | nothing in the code uses either (the only mention is a sentence in the `common/stream.py` docstring) | Redis Streams and Postgres | n/a; the old documents are in `docs/archive/` |
 
 `stories.member_event_ids` (JSON) is dual-written beside `story_events`; serving reads the JSON.
@@ -386,14 +377,14 @@ which task addresses it where the board shows one.
 
 - **S1** LLM calls run inside the global match lock and the consumer runs at concurrency 1, so a slow judge throttles ingestion. T-010.
 - **S2** The analysis sweeper is one serial loop mixing story placement, record analysis and thread links; failed analyses requeue without a cap. T-011.
-- **S3** The Leiden layer is not deleted, so two story systems share one table and the new layer imports the old module's private helpers. T-004, then T-028.
-- **S4** The same decision is made by duplicate mechanisms: follow-up links written twice, story membership stored twice, record merge not scheduled. T-004, T-010, T-031.
+- **S3** The earlier story layer's tables are still in the database. T-004 deleted its code; T-028 drops the tables.
+- **S4** The same decision is made by duplicate mechanisms: follow-up links written twice, story membership stored twice, record merge not scheduled. T-010, T-031 (T-004 kept the thread linker).
 - **S5** Raw-chunk embedding proposer tiers still run on every article, and nobody has measured what recall they add over the gist. T-020, A4.
 - **S6** Worker operability: the worker health answer ignores consumer state, and all stages share one event loop. T-026. (The worker statement timeout and the pipeline timing page now exist; section 2.9.)
 - **S7** Flags and config sprawl: defaults differ from production, the feed list is hardcoded, some settings bypass `Settings`. T-003, T-015.
 - **S8** Layering: `common` imports upward, the API runs pipeline code in-process, and `common` mixes billing, labelling, growth and markets with shared infrastructure. T-024.
-- **S9** Schema: write-only `field_provenance`, a projection rebuilt per attach, perspectives and impacts re-inserted so ids change, no change feed for a mobile client, some tables outside the ORM, missing indexes, centroids recomputed per record. T-004, T-011, T-028, T-030. Whether each missing index is still absent was not re-checked for this document.
-- **S10** Paid output nobody reads: perspectives are generated on each analysis pass but the web does not draw them. T-004.
+- **S9** Schema: a write-only provenance table (T-004 stopped the writes), a projection rebuilt per attach, perspectives and impacts re-inserted so ids change, no change feed for a mobile client, some tables outside the ORM, missing indexes, centroids recomputed per record. T-004, T-011, T-028, T-030. Whether each missing index is still absent was not re-checked for this document.
+- **S10** Paid output nobody reads: perspectives are generated on each analysis pass but the web does not draw them. T-004 kept them; no task addresses it now.
 
 ## 6. Where to read more
 

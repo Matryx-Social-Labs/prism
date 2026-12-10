@@ -254,7 +254,6 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
         published_at=published_at,
         embedding=embedding,
         entity_slugs=entity_slugs or None,
-        english_title=english_headline(shared),
         gist=[float(v) for v in gist] if gist is not None else None,
         verify_block=article_block(
             source=source.slug if source else "unknown",
@@ -545,7 +544,7 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
                     -- is then arbitrary. summaries[0] is the founder's summary,
                     -- so an unstable sort silently swaps the event's summary for
                     -- a later member's, reintroducing the exact headline/summary
-                    -- mismatch #135 fixed. Same family as the Leiden ordering bug.
+                    -- mismatch #135 fixed.
                     -- The founder is the earliest member, and the tie is REAL:
                     -- created_at defaults to now(), which Postgres evaluates as
                     -- the TRANSACTION start time, so members written in one
@@ -796,7 +795,7 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
                     -- is then arbitrary. summaries[0] is the founder's summary,
                     -- so an unstable sort silently swaps the event's summary for
                     -- a later member's, reintroducing the exact headline/summary
-                    -- mismatch #135 fixed. Same family as the Leiden ordering bug.
+                    -- mismatch #135 fixed.
                     -- The founder is the earliest member, and the tie is REAL:
                     -- created_at defaults to now(), which Postgres evaluates as
                     -- the TRANSACTION start time, so members written in one

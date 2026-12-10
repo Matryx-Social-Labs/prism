@@ -30,7 +30,7 @@ files.
 4. [Classification](#4-classification)
 5. [Enrichment](#5-enrichment)
 6. [Correlation — the event match cascade](#6-correlation--the-event-match-cascade)
-7. [Story layer](#7-story-layer) (the Leiden partition, branch tree and veto in it are retired)
+7. [Story layer](#7-story-layer)
 8. [Side channels](#8-side-channels)
 9. [Observability and cost](#9-observability-and-cost)
 10. [Sequence: one article's life](#10-sequence-one-articles-life)
@@ -44,8 +44,7 @@ files.
 Four ordered stages run as independent, idempotent consumer groups over a Redis Streams spine
 (`worker/__main__.py:1-16`); each stage reads one topic and writes the next. A fifth layer
 (stories) runs off the ingest path, not on the stream: story assignment in the analysis sweeper, and the
-refresh, merge and breaking passes on scheduled loops. The Leiden partition and trending reconcile drawn
-below are retired (they skip while `PRISM_STORIES=live`; see §7). Two more layers (side channels, Ask) read the same tables but do not sit on the
+refresh, merge and breaking passes on scheduled loops. Two more layers (side channels, Ask) read the same tables but do not sit on the
 ingest critical path.
 
 ```mermaid
@@ -64,7 +63,7 @@ flowchart TD
     CLS -->|"publish if relevant"| S2[["classified.items"]]
 
     S2 --> ENR["enrichment consumer<br/>handle_classified_item()"]
-    ENR -->|"INSERT articles, article_chunks,<br/>enrichments, field_provenance"| ART[("articles / enrichments")]
+    ENR -->|"INSERT articles, article_chunks,<br/>enrichments"| ART[("articles / enrichments")]
     ENR -->|publish| S3[["enriched.items"]]
 
     S3 --> COR["correlation consumer<br/>handle_enriched_item()"]
@@ -75,11 +74,7 @@ flowchart TD
     DIRTY --> SWEEP["analysis sweeper<br/>run_due_analyses() every 5s"]
     SWEEP -->|"perspectives, impacts,<br/>lens briefs, thread links"| EV
 
-    EV --> PART["RETIRED: partition reconciler<br/>persist_base_run() every 15 min<br/>(skips while PRISM_STORIES=live)"]
-    PART -->|"Leiden L2 + branch tree"| STORYRUN[("partition_runs / event_story")]
-    STORYRUN --> TREND["RETIRED: reconcile_stories() every 10 min<br/>(runs only while PRISM_STORIES is not live)"]
-    TREND -->|"stable slugs, merges, dormancy"| STORIES[("stories")]
-    SWEEP -->|"assign_story() per record<br/>(PRISM_STORIES)"| STORIES
+    SWEEP -->|"assign_story() per record<br/>(PRISM_STORIES)"| STORIES[("stories / story_events")]
     REFRESH["refresh_stories() + mark_breaking()<br/>every 10 min (live)"] --> STORIES
     MERGE["story merge pass, hourly<br/>(PRISM_STORY_MERGE)"] --> STORIES
 
@@ -125,13 +120,10 @@ scaling with a unique `PRISM_CONSUMER_NAME` per replica (`worker/__main__.py:1-1
 | IndexNow ping | `_indexnow()`, job `"indexnow"` | fixed 60 min | `worker/__main__.py:250-263` |
 | LLM balance watch | `_budget_watch()` | `PRISM_BUDGET_INTERVAL_S=900` (15 min) | `worker/__main__.py:63,70-79`; only under the `correlation` stage (`worker/__main__.py:354`) |
 | Debounced event analysis | `_analysis_sweeper()` → `run_due_analyses()` | `SWEEP_INTERVAL_S=5` (hardcoded) | `worker/__main__.py:60,82-89` |
-| Trending reconcile | `_trending_reconciler()` → `reconcile_stories()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | `worker/__main__.py:92-108`. Retired (runs only while `PRISM_STORIES` is not `live`; with it `live` the same loop runs `refresh_stories()`, next row) — see §7 |
-| Story refresh | `_trending_reconciler()` → `correlation.stories.refresh_stories()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Only when `PRISM_STORIES=live`; the loop's other branch is the retired reconcile above |
-| Breaking | `_trending_reconciler()` → `correlation.heat.mark_breaking()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Same loop, after the refresh/reconcile branch; flag `PRISM_BREAKING` (off \| shadow \| live) |
+| Story refresh | `_trending_reconciler()` → `correlation.stories.refresh_stories()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Only when `PRISM_STORIES=live` |
+| Breaking | `_trending_reconciler()` → `correlation.heat.mark_breaking()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Same loop, after the refresh; flag `PRISM_BREAKING` (off \| shadow \| live) |
 | Story merge | `_story_merger()` → `plan_merges()` / `apply_merges()` (`correlation/story_merge.py`) | `PRISM_STORY_MERGE_INTERVAL_S=3600` (1 hr) | Skips unless `PRISM_STORY_MERGE` is `shadow` (logs) or `live` (applies) |
 | Story assignment | `assign_story()` (`correlation/stories.py`), called from the deferred analysis in `correlation/consumer.py`, i.e. the analysis sweeper's work | per record, as the sweeper runs it | `PRISM_STORIES` off \| shadow \| live; attach floor `PRISM_STORY_MIN` |
-| Partition base run | `_partition_reconciler()` → `persist_base_run()` | `PRISM_PARTITION_INTERVAL_S=900` (15 min) | `worker/__main__.py:110,114-125`. Retired: skips every cycle while `PRISM_STORIES=live` — see §7 |
-| Story veto overlay | `_veto_reconciler()` → `persist_veto_overlay()` | `PRISM_VETO_INTERVAL_S=3600` (1 hr) | `worker/__main__.py:111,128-139`. Retired: skips every cycle while `PRISM_STORIES=live` — see §7 |
 | Quote/rendering verdicts | `_quote_reconciler()` → `enrichment.renderings.sweep()` | `PRISM_QUOTES_INTERVAL_S=900` (15 min) | `worker/__main__.py:142-161`; only when `PRISM_QUOTE_VERDICTS` is on |
 | Stream consumers (classification/enrichment/correlation) | `stream.consume(...)` | continuous (`XREADGROUP`, block 5s) | `worker/__main__.py:289-350` |
 
@@ -226,7 +218,7 @@ yet) is let through with a warning, not refused (`common/embeddings.py:175-182`)
   it starts (`worker/__main__.py`, `common/db.py`): `PRISM_WORKER_STATEMENT_TIMEOUT`, default
   `120s`, `0` = off. A unit is required (`ms|s|min|h`); a bare number is milliseconds to Postgres,
   so anything else is refused at boot. The API's 30 s per request is unchanged. The periodic
-  reconcilers (trending, story merge, partition, veto; the partition and veto are retired, see §7) run under `RECONCILER_STATEMENT_TIMEOUT`
+  reconcilers (trending, story merge) run under `RECONCILER_STATEMENT_TIMEOUT`
   (`600s`) through `session_scope(statement_timeout=...)`. A statement cancelled by the timeout
   (SQLSTATE `57014`) counts `db.statement_timeout`; the stream message is left pending and
   retried, and on the third timeout of the same stream entry it is dead-lettered with cause
@@ -257,7 +249,7 @@ Two distinct locking mechanisms, for two distinct problems:
 - Advisory-lock waits go through `common/db.wait_for_xact_lock()`. It switches `statement_timeout`
   off for the lock statement only and restores the previous value after it, because waiting for a
   lock (a repair tool can hold one for minutes) is not a runaway query. The same holds for
-  `stories.assign` (story assignment and story merge) and the partition lock (retired with the partition; see §7); the entity-variant
+  `stories.assign` (story assignment and story merge); the entity-variant
   fold takes the match lock with the same switch-off written inline (`correlation/variants.py`).
 - `common/locks.single_flight()` (`common/locks.py:1-66`) — a **Redis**-backed single-flight lock
   for on-demand, cross-replica-shared work (e.g. the digest, on-demand lens briefs): exactly one
@@ -310,7 +302,7 @@ Migrations run with a 5 s `lock_timeout`; see `db/README.md` for the rule on
 | **Inputs** | Redis Streams (`raw.items`, `classified.items`, `enriched.items`, `admin.triggers`); wall-clock schedule |
 | **Outputs** | Downstream stream publishes; scheduled side effects (billing reconcile, IndexNow) |
 | **Tables written** | None directly — the worker orchestrates; each consumer writes its own tables (see §3–§7) |
-| **Models/flags** | `PRISM_STAGES`, `PRISM_CONSUMER_NAME`, `PRISM_INGEST_INTERVAL_MINUTES`, `PRISM_REQUEUE_INTERVAL_MINUTES`, `PRISM_ENRICH_CONCURRENCY`, `PRISM_BUDGET_INTERVAL_S`, `PRISM_TRENDING_INTERVAL_S`, `PRISM_PARTITION_INTERVAL_S`, `PRISM_VETO_INTERVAL_S`, `PRISM_QUOTES_INTERVAL_S`, `PRISM_STREAM_MAXLEN`, `PRISM_WORKER_STATEMENT_TIMEOUT`, `PRISM_MIGRATION_LOCK_TIMEOUT` (migrations; see `db/README.md`) |
+| **Models/flags** | `PRISM_STAGES`, `PRISM_CONSUMER_NAME`, `PRISM_INGEST_INTERVAL_MINUTES`, `PRISM_REQUEUE_INTERVAL_MINUTES`, `PRISM_ENRICH_CONCURRENCY`, `PRISM_BUDGET_INTERVAL_S`, `PRISM_TRENDING_INTERVAL_S`, `PRISM_QUOTES_INTERVAL_S`, `PRISM_STREAM_MAXLEN`, `PRISM_WORKER_STATEMENT_TIMEOUT`, `PRISM_MIGRATION_LOCK_TIMEOUT` (migrations; see `db/README.md`) |
 | **Failure behaviour** | Per-handler exceptions: dead-letter (permanent) vs. pending+redeliver (transient) per `_is_transient()`; reconciler loops catch-and-log every exception so one bad tick never kills the loop (`except Exception: logger.exception(...)` pattern throughout `worker/__main__.py`); worker exits with `SystemExit("no stages selected")` if `--stages` resolves to nothing (`worker/__main__.py:360-361`) |
 
 ---
@@ -547,9 +539,8 @@ call)"* (`enrichment/consumer.py:1-8`).
 per-source field provenance dicts inside the shared schema itself (`{"src_1": "critical_of_A"}`
 stance maps, `provenance: ["src_1"]` on every entity/claim/impact) and a preprocessing pass of
 "grounded NER... and retrieval augmentation" ahead of extraction. **Neither is what ships**: the
-current design does one LLM call per article (no separate NER pass), stores provenance at the
-**field-path** level per enrichment row (`field_provenance` table, one source per enrichment since
-extraction is single-source in the prototype — see below), and claims/stance are per-article
+current design does one LLM call per article (no separate NER pass), stores no per-field
+provenance (extraction is single-source: one enrichment call, one article), and claims/stance are per-article
 fields on `SharedExtraction`, not multi-source maps. Treat that doc as the original design sketch,
 not current behavior.
 
@@ -701,13 +692,7 @@ goes through the same SSRF guard (`refuse_non_public`, `public_http_url()`,
 URL is attacker-controlled and the fetch happens from inside the deployment, so loopback/private/
 link-local addresses are refused on the first request **and every redirect hop**.
 
-### Field provenance and lens fields
-
-Every populated top-level field of `shared` and any active lens gets one `field_provenance` row
-pointing at the source that produced it (`enrichment/consumer.py:219-240`) — single-source in the
-prototype (one enrichment call, one source), so this is currently a 1:1 map, not yet a
-disagreement-resolution mechanism (that's what `docs/ENRICHMENT-SCHEMA.md`'s multi-source design
-anticipated but isn't built).
+### Lens fields
 
 **Finance lens ticker validation**: `fin["tickers"] = await validated(session, ...)`
 (`enrichment/consumer.py:203`, `common/securities.py`) — *"The one place a ticker enters the
@@ -727,7 +712,7 @@ removed with those collectors on 2026-09-27.
 |---|---|
 | **Inputs** | `classified.items` messages (`raw_item_id`) |
 | **Outputs** | `enriched.items` messages (`raw_item_id`, `article_id`, `enrichment_id`) |
-| **Tables written** | `articles` (incl. `gist_embedding`), `article_chunks`, `enrichments`, `field_provenance`; may update `raw_items.image_url`/`image_phash` |
+| **Tables written** | `articles` (incl. `gist_embedding`), `article_chunks`, `enrichments`; may update `raw_items.image_url`/`image_phash` |
 | **Models/flags** | `prism_model_extract`/`prism_model_extract_light` (`google/gemini-3.1-flash-lite`); embed model `intfloat/multilingual-e5-base` (`prism_embed_model`), `prism_embed_dim=768` |
 | **Failure behaviour** | Reused extraction for a duplicate canonical URL (no re-spend); claims failing verbatim check are dropped and counted, never stored; fulltext fetch failure falls back through tiers to `title`/`none`; image hash failure returns `None` silently ("a photo without a hash is simply shown as before") |
 
@@ -751,9 +736,7 @@ flowchart TD
     URLQ -->|yes| A2(["attach: url_exact (score 1.0)"])
     URLQ -->|no| TITLEQ{"pg_trgm title similarity\n>= 0.6, event updated\nwithin 4 days?"}
     TITLEQ -->|yes| A3(["attach: title_time"])
-    TITLEQ -->|no| XLANGQ{"PRISM_HEADLINE_TIER_THRESHOLD > 0\n(off by default) and English\nheadline extracted?"}
-    XLANGQ -->|"yes, and cosine >= threshold"| A4(["attach: headline_xlang"])
-    XLANGQ -->|"off, or no match"| SCRIPTQ{"title script trusted?\n(latin or devanagari only)"}
+    TITLEQ -->|no| SCRIPTQ{"title script trusted?\n(latin or devanagari only)"}
     SCRIPTQ -->|yes| EMBEDQ{"cosine distance to nearest\nrecent event <= model threshold?\n(0.050 for mE5)"}
     EMBEDQ -->|yes| A5(["attach: embedding"])
     EMBEDQ -->|no| ENTITYQ
@@ -777,19 +760,19 @@ it never rewrites entities or inflates impact ("EduThreat canonicalization rules
 ### Distance thresholds — keyed by embedding model, never a bare constant
 
 Every cosine distance in this stage lives in one table, `_SCALE`
-(`correlation/clustering.py:74-91`), keyed by `prism_embed_model` — *"these MOVE WITH THE
+(`correlation/clustering.py`), keyed by `prism_embed_model` — *"these MOVE WITH THE
 MODEL... Swapping the model while keeping these numbers was measured through the full cascade
-against gold_pairs"* (`correlation/clustering.py:33-45`):
+against gold_pairs"* (`correlation/clustering.py`):
 
-| model | embedding | entity_near | entity_loose | embed_far | story_max | story_edge_max | gist_candidate |
+| model | embedding | entity_near | entity_loose | embed_far | gist_candidate |
 |---|---|---|---|---|---|---|---|
-| `paraphrase-multilingual-mpnet-base-v2` | 0.12 | 0.25 | 0.45 | 0.45 | 0.55 | 0.656 | *off* |
-| `intfloat/multilingual-e5-base` (current) | 0.050 | 0.079 | 0.106 | 0.106 | 0.127 | 0.145 | 0.10 |
+| `paraphrase-multilingual-mpnet-base-v2` | 0.12 | 0.25 | 0.45 | 0.45 | *off* |
+| `intfloat/multilingual-e5-base` (current) | 0.050 | 0.079 | 0.106 | 0.106 | 0.10 |
 
 The consequence of a mismatch was measured directly: applying mpnet's thresholds to mE5's much
 more compressed distance space gave **tp 47 / fp 76** (P 0.38) against mE5's own thresholds' **tp
 31 / fp 8** (P 0.79) — **"25x the false merges"** on the same gold set
-(`correlation/clustering.py:36-45`). An unrecognized model logs a loud warning and falls back to
+(`correlation/clustering.py`). An unrecognized model logs a loud warning and falls back to
 the incumbent's numbers rather than guessing (`correlation/clustering.py:94-108`).
 
 ### Script-trusted embedding tier
@@ -928,182 +911,24 @@ cache.
 | **Inputs** | `enriched.items` messages (`article_id`, `enrichment_id`) |
 | **Outputs** | Updated `events`/`event_memberships`/`event_entities`/`event_links`/`perspectives`/`impacts`; Redis `dirty:events` zset for the sweeper |
 | **Tables written** | `events`, `event_memberships`, `entities`, `article_entities`, `event_entities`, `perspectives`, `impacts`, `event_links`, `event_match_verdicts` |
-| **Models/flags** | `prism_model_correlate` (`z-ai/glm-5.3-flash`, event-analysis + thread-link); `prism_event_verify` (off\|shadow\|live, default off), `prism_event_verify_min` (0.85); `prism_headline_tier_threshold` (0.0 = off) |
+| **Models/flags** | `prism_model_correlate` (`z-ai/glm-5.3-flash`, event-analysis + thread-link); `prism_event_verify` (off\|shadow\|live, default off), `prism_event_verify_min` (0.85) |
 | **Failure behaviour** | Verify timeout/exception ⇒ treated as "no match," article founds its own event; thread-linking failure logged and swallowed (additive, never fails the analysis pass); brief-persist failure logged and swallowed |
 
 ---
 
 ## 7. Story layer
 
-**What runs today.** Stories are persistent and judge-built. `correlation/stories.py` places each new
+Stories are persistent and judge-built, computed off the stream. `correlation/stories.py` places each new
 record in a story (`assign_story()`, called from the deferred analysis in `correlation/consumer.py`) and
 `refresh_stories()` keeps the list current; `correlation/story_merge.py` folds split stories together.
-Tables: `stories`, `story_events`, `story_verdicts`. They serve while `PRISM_STORIES=live`
-(`PRISM_STORY_MERGE`, `PRISM_BREAKING` gate the merge and breaking passes). Everything below this lead
-that is about the Leiden partition, the branch tree, the veto or `reconcile_stories()` is a record of
-code that is still in the repository, not of how stories are made. Current description: [STORIES](./STORIES.md).
-
-Above individual events sits a **story** layer: a persistent, slug-stable grouping of related
-events (an unfolding political controversy, a disaster and its aftermath). This is computed by
-two loosely-coupled, scheduled passes — **not** by the stream at all.
-
-### `correlation/partition.py` — the global Leiden partitioner (L2) and branch tree (L3)
-
-> **Retired.** This describes the Leiden story layer, which stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). The code is still in the repository until programme task T-004 deletes it; its tables stay until T-028. How stories work today: [STORIES](./STORIES.md).
-
-Module docstring: *"Global storyline partitioner: events → stories (Leiden) → branch tree
-(coherence). Computed GLOBALLY and ONCE (not per-read)"* (`correlation/partition.py:4-8`).
-
-- **Graph construction**: mutual-kNN embedding edges (`STORY_EMBED_KNN = 4`,
-  `correlation/partition.py:88`) computed in numpy (not a pgvector lateral join — the HNSW index
-  lives on `article_chunks.embedding`, not `events.embedding`), **plus** IDF-weighted shared-actor
-  edges (roundup-excluded, embedding-gated). The two edge sets are **unioned**, not intersected —
-  entity edges *add* weight on top of embedding edges as secondary evidence, never gate them
-  (`merge_edges()`, `correlation/partition.py:900-920`); an earlier version made the entity rule a
-  gate and it rejected 96.5% of real pairs.
-- **Community detection**: `leidenalg` + `igraph`, `CPMVertexPartition` (not modularity — CPM has
-  no resolution limit; modularity's does), `resolution=0.05` (`LEIDEN_RESOLUTION_V2`,
-  `correlation/partition.py:91`), fixed `seed=42`. Nodes and edges are explicitly sorted before
-  building the graph, because Leiden's local optimum depends on vertex feed order even with a fixed
-  seed — measured **32 of 3,655 gold pairs** landed in different groups between an offline run and
-  production on the identical 19,337-event graph before this fix (`correlation/partition.py:
-  395-406`).
-- **Branch tree (L3)**: a max-coherence arborescence rooted at the most-corroborated event,
-  normalizing each candidate parent's "pull" by its mean affinity to all its potential children so
-  a hub event doesn't collect everyone (measured: the root's fan-out dropped from 19 to 4,
-  depth grew from 2 to 5, once normalized).
-- **Story veto (grounded LLM pass)**: over Leiden communities of size ≥ `VETO_MIN_STORY_SIZE = 4`,
-  a grounded LLM (or Jev, per `prism_judge_backend`) pass separates entangled-but-distinct
-  developments Leiden's modularity-free objective still over-merges (a protest blob absorbing an
-  unrelated NEET-protest or SIR/electoral thread because they share national-magnet actors). It
-  **fails open** on any LLM exception (`# noqa: BLE001 — a failed veto keeps the member (fail-
-  open)`, `correlation/partition.py:824-826`) and caches verdicts keyed on a **label-independent**
-  story signature (`story_signature()`) so re-running Leiden doesn't re-ask a question already
-  answered for the same member set.
-- **`persist_base_run()`** (`correlation/partition.py:1095-1139`) is the frequent (15-min), cheap,
-  no-LLM path — a fresh Leiden partition published as a new immutable `partition_runs` row
-  (`veto_state='pending'`). It explicitly refuses to publish an **empty** partition, because
-  production once silently promoted an empty `event_story` to `current` for 9 runs straight and
-  logged success the whole time (`correlation/partition.py:1101-1111`).
-- **`persist_veto_overlay()`** (`correlation/partition.py:1142-1195`) is the slower (hourly)
-  refinement: runs the LLM veto outside the advisory lock, then re-acquires the lock and
-  compare-and-swaps a new overlay run in **only if the base it refined is still `current`**;
-  otherwise the base moved on and the overlay is discarded.
-
-**Why the veto is effectively invisible in production today** — two independent reasons, both
-confirmed in code, not just asserted:
-
-1. **The race.** `common/config.py:169-184` states the veto was *"Turned OFF in production
-   2026-07-30 because the pass pays for itself roughly never"*: with a 15-minute base cadence and
-   a multi-minute veto wall-clock run, the overlay's compare-and-swap loses the race about half
-   the time, and even when it wins, the *next* base tick unconditionally republishes with
-   `veto_state='pending'` — discarding the refinement within 15 minutes. Measured: of 10 retained
-   runs, exactly one carried an applied veto, and it survived **4m33s**. — **One nuance worth
-   stating precisely, since the comment's "15-minute... ~13-minute" phrasing can be misread as the
-   scheduler intervals**: the actual scheduler constants are `PARTITION_INTERVAL_S = 900` (15
-   min) and `VETO_INTERVAL_S = 3600` (1 hour) (`worker/__main__.py:110-111`) — the "~13-minute
-   veto" in the config comment is describing the LLM pass's own **wall-clock runtime**, not its
-   trigger interval.
-2. **A second, separate gate, not mentioned in the config comment at all**: `api/routes/
-   trending.py`'s `STORY_BOUNDARY_STATUS = "provisional"` is a hardcoded module constant, not
-   wired to `partition_runs.veto_state` — *"Promotion is a deliberate code/config change after
-   the time-held-out, two-labeller story evaluation passes. Until then, do not even serve a route
-   tree that a client could mistake for verified chronology."* Even if a veto overlay *did*
-   survive, the API still serves the branch tree as unpromoted and `branches: None`
-   (confirmed by `tests/test_trending_contract.py::test_a_served_story_carries_every_declared_key`,
-   which asserts exactly `boundary_status == "provisional"` and `branches is None` on a live served
-   story). `prism_veto_enabled` defaults to `True` in `common/config.py:184` and `.env.example`,
-   but production runs with **`PRISM_VETO_ENABLED=false`** on the worker (Railway, checked
-   2026-09-25) — the comment's "off since 2026-07-30" holds.
-
-### `correlation/trending.py` — story reconciliation (separate from the Leiden pass)
-
-> **Retired.** This describes the Leiden story layer, which stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). The code (`reconcile_stories()`, `detect_trending_communities()`) is still in the repository until programme task T-004 deletes it; its tables stay until T-028. How stories work today: [STORIES](./STORIES.md). The loop that ran it now runs `refresh_stories()` while `PRISM_STORIES=live`, and `correlation/stories.py` still imports `_community_facts`, `_label` and `story_slug` from `trending.py`.
-
-*"No LLM. Labels are extractive — the hero event's own headline."* (`correlation/trending.py:21`).
-Runs every 10 minutes (`PRISM_TRENDING_INTERVAL_S`), consuming the **current** Leiden partition's
-member sets where available (falling back to an older BFS-based grouping only for an event not
-yet partitioned).
-
-State machine, verbatim from the module docstring (`correlation/trending.py:9-19`):
-
-```
-community C (member event-ids)                       existing stories (member sets)
-    │  overlap = |C ∩ S| / min(|C|,|S|)
-    ▼
-┌── 0 matches ≥0.6 ──▶ CREATE  (new id + FROZEN slug from cast; status=active)
-├── 1 match   ≥0.6 ──▶ UPDATE  (merge members, refresh label/velocity; id + slug PERSIST)
-└── ≥2 matches≥0.6 ──▶ MERGE   (keep the OLDEST story; others → merged_into + dormant → URL 301s)
-
-A story not refreshed by any community this pass, older than DORMANT_AFTER → status='dormant'
-(never deleted, so shared links keep resolving).
-```
-
-Matching combines member-set overlap (`OVERLAP_THRESHOLD = 0.6`), cast Jaccard
-(`CAST_SAME_STORY = 0.5`), and IDF-weighted cast overlap (`SPECIFIC_CAST_MIN = 0.12` — re-merges a
-Leiden-over-split story sharing *specific* protagonists while refusing to re-merge veto-separated
-stories sharing only national magnets), plus a **hero-anchor short-circuit**: two stories anchored
-on the same event are the same story unconditionally, regardless of what the other three signals
-say — added after two active stories anchored on one event ("Karnataka cabinet expansion: DKS
-inducts 19") scored member overlap 0.33, cast Jaccard 0.20, and IDF cast overlap 0.003, all under
-their floors, sharing only Dharmendra Pradhan (df 339) as an actor. A separate self-healing pass
-(`_converge_existing()`) union-finds the **existing active stories** against each other, since the
-main reconcile loop only ever compares a fresh community to existing stories, never two existing
-stories to each other — without it, two stories created in separate passes never collapse and
-linger as near-duplicate cards until the 24-hour dormant timer.
-
-### Docs vs. code — explicitly flagged as current vs. historical
-
-> **Retired.** This compares the old design documents with the Leiden story layer, which stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). The code is still in the repository until programme task T-004 deletes it; its tables stay until T-028. How stories work today: [STORIES](./STORIES.md).
-
-- **`docs/archive/STORY-GRAPH.md`** describes the **pre-partitioner, on-read** story graph
-  (`correlation/threads.py`'s BFS + connected-components + greedy-modularity approach) as if it
-  were still the primary path. It is now the **fallback** path only, used when an event hasn't
-  been placed by the global Leiden partition yet — the doc was not updated when
-  `correlation/partition.py` shipped. Its trending section (§4) still matches current
-  `correlation/trending.py` closely, with one drifted number: the doc's third dedup signal is "≥3
-  cast members shared outright" where the current code is an IDF-weighted sum
-  (`SPECIFIC_CAST_MIN = 0.12`) — the doc predates the IDF-weighting fix.
-- **`docs/archive/STORYLINE-DESIGN.md`** is explicitly headed *"Status: proposal. Supersedes the on-read
-  story graph in STORY-GRAPH.md once staged in"* (2026-07-24) and **is** what
-  `correlation/partition.py` implements — but with real deviations from what actually shipped:
-  its illustrative code sample uses `RBConfigurationVertexPartition`, while shipped code uses
-  `CPMVertexPartition` (a deliberate choice, explained in `partition.py`'s own comments); its
-  proposed L3 "causal confirmation" step via `event_links` (`leads_to`/`related`) is **not** the
-  mechanism that shipped — the actual L3 semantic-separation tool is the grounded LLM veto
-  (`StoryVeto`/Jev), a different kind of judgment (same-story binary, not causal linking); its
-  proposed data model (`events.story_id`, `events.branch_parent_id`) was **not** built — instead a
-  separate per-run join table `event_story` was, specifically because Leiden's `story_label` is
-  **ephemeral per run**, never a stable cross-run id (contradicting the doc's claim that "story_id
-  is stable across runs"); and its proposed stages 5–6 (HDBSCAN/MinHash-LSH for L1, LLM causal
-  confirmation) show no evidence of having been implemented in the files read for this doc.
-
-### Tables
-
-> **Retired.** The `partition_runs`, `event_story` and `story_veto` rows below describe the Leiden story layer, which stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). The code is still in the repository until programme task T-004 deletes it; its tables stay until T-028. How stories work today: [STORIES](./STORIES.md).
-
-`stories` is live and holds both Leiden-era and judge-built rows (told apart by `anchor_event_id`; see `docs/DB-SCHEMA.md`). `story_events` and `story_verdicts` are the live membership and verdict tables.
+They serve while `PRISM_STORIES=live` (`PRISM_STORY_MERGE`, `PRISM_BREAKING` gate the merge and breaking
+passes). Full description: [STORIES](./STORIES.md).
 
 | Table | Written by | Notes |
 |---|---|---|
-| `partition_runs` | `persist_base_run()` / `persist_veto_overlay()` | `base_run_id` NULL = base, set = overlay; `status` building\|current\|superseded; `veto_state` pending\|applied; exactly one `current` row enforced by a partial unique index |
-| `event_story` | same | per-run event→story-label membership; `story_label` is **ephemeral**, never a cross-run identity; carries `branch_parent_id`/`off_spine` for the L3 tree |
-| `story_veto` | `_vet_with_reuse()` | cached verdicts keyed on `(signature, candidate_event_id)`, `signature` label-independent |
-| `stories` | `correlation/trending.py::reconcile_stories()` (retired); `correlation/stories.py`, `correlation/story_merge.py` (live) | the durable, slug-stable, reader-facing story; `merged_into` + `status` (`active`\|`dormant`; judge-built rows also `shadow`) |
-| `story_events` | `correlation/stories.py` (`_found`, `_join`, `absorb`); `correlation/merge.py` moves rows when records merge | live: one row per record, the story it belongs to (`story_id`), `noul`, `facet` |
-| `story_verdicts` | `correlation/stories.py` (the judge's answers) | live: every `(event_id, story_id)` answer with `noul`, `facet`, `distance`, `model`; read by `correlation/story_merge.py` |
-
-### Table: story layer
-
-> **Retired.** This table describes the Leiden story layer (the live layer is in [STORIES](./STORIES.md)), which stopped being served on 2026-10-02 (v0.0.130.0, `PRISM_STORIES=live`). The code is still in the repository until programme task T-004 deletes it; its tables stay until T-028. 
-
-| | |
-|---|---|
-| **Inputs** | current `events`/`event_entities`/embeddings; the current `partition_runs` run |
-| **Outputs** | `partition_runs`/`event_story` (Leiden pass); `stories` rows (trending reconcile) |
-| **Tables written** | `partition_runs`, `event_story`, `story_veto`, `stories` |
-| **Models/flags** | `prism_veto_enabled` (default true in repo; **false in production**, checked 2026-09-25); `prism_judge_backend` (llm\|decide) for the veto's model choice; `PRISM_PARTITION_INTERVAL_S=900`, `PRISM_VETO_INTERVAL_S=3600`, `PRISM_TRENDING_INTERVAL_S=600` |
-| **Failure behaviour** | Empty-partition publish refused outright; veto LLM failure fails open (member kept, not dropped); veto overlay discarded on a stale-base race, logged `veto_overlay_discarded_stale_base` |
+| `stories` | `correlation/stories.py`, `correlation/story_merge.py` | the durable, slug-stable, reader-facing story; `merged_into` + `status` (`active`\|`dormant`\|`shadow`); rows with `anchor_event_id` NULL were grouped before the judge and are no longer written |
+| `story_events` | `correlation/stories.py` (`_found`, `_join`, `absorb`); `correlation/merge.py` moves rows when records merge | one row per record, the story it belongs to (`story_id`), `noul`, `facet` |
+| `story_verdicts` | `correlation/stories.py` (the judge's answers) | every `(event_id, story_id)` answer with `noul`, `facet`, `distance`, `model`; read by `correlation/story_merge.py` |
 
 ---
 
@@ -1170,9 +995,7 @@ when the answer is not in the grounding set."* (`agent/README.md`). `answer_stre
   `common/embeddings.embed_query()` (the same `"query:"` E5 prefix used elsewhere — see §5) and
   does a plain pgvector nearest-neighbour scan over `article_chunks`, scoped to one event
   (`TOP_K = 8`) or, for Plus subscribers asking "story-wide," every event sharing its story: the judge-built
-  story it belongs to (`story_events`), or, for a record with no judge-built story, the current partition
-  run's story label (`TOP_K_STORY = 16`; this second, retired path is why `agent/rag.py` still joins
-  `event_story` and `partition_runs`).
+  story it belongs to (`story_events`, `TOP_K_STORY = 16`).
 - **Model**: `prism_model_agent` (`qwen/qwen3.7-plus`) for paying/Plus users,
   `prism_model_agent_free` (`z-ai/glm-5.3-flash`, "~1/6 the cost") for free/anonymous readers —
   same prompt either way. Reasoning is off/minimal per model, since a reasoning burn was observed
@@ -1317,11 +1140,11 @@ sequenceDiagram
     Enr->>LLM: structured_chat(extract-shared) → ArticleExtraction
     Enr->>Enr: verify_claims() against clean_text (verbatim or dropped)
     Enr->>Enr: embed_texts(chunks + gist) — mE5, "query:" prefix
-    Enr->>DB: INSERT articles, article_chunks, enrichments, field_provenance
+    Enr->>DB: INSERT articles, article_chunks, enrichments
     Enr->>RQ: XADD enriched.items
     RQ->>Cor: XREADGROUP enriched.items (concurrency 1)
     Cor->>DB: pg_advisory_xact_lock('correlation.match_or_create')
-    Cor->>DB: find_event() — cve_id → url_exact → title_time → headline_xlang → embedding → entity_overlap → verified
+    Cor->>DB: find_event() — cve_id → url_exact → title_time → embedding → entity_overlap → verified
     Note over Cor,LLM: verified tier only: Jev judges up to 5 gist candidates, 6s timeout, under the lock
     Cor->>DB: INSERT event_memberships, upsert entities, UPDATE events.projection
     Cor->>RQ: ZADD dirty:events (debounce 90s, NX)
@@ -1330,14 +1153,14 @@ sequenceDiagram
     Sweep->>LLM: event-analysis (perspectives/impacts/briefs), if >=2 news sources
     Sweep->>DB: UPSERT perspectives, impacts, persist lens briefs
     Sweep->>LLM: thread-link candidates (optional, cross-event)
-    API->>DB: SELECT events / story_events / stories (feed, trending, story pages; event_story is the retired Leiden table)
+    API->>DB: SELECT events / story_events / stories (feed, trending, story pages)
 ```
 
 ---
 
 ## 11. Production configuration (worker, 2026-09-25)
 
-This table is a snapshot of that date. The story flags (`PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_BREAKING`) were added after it and are not in it. The `PRISM_VETO_ENABLED` row and the veto judge in the `PRISM_JUDGE_BACKEND` row concern the retired veto (§7).
+This table is a snapshot of that date. The story flags (`PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_BREAKING`) were added after it and are not in it. `PRISM_VETO_ENABLED` has since been deleted, with the story veto it switched.
 
 What production actually runs, read from the Railway worker's environment — the code
 defaults above are not the whole story:
@@ -1367,13 +1190,6 @@ defaults above are not the whole story:
    described. Treat both as historical background; this document and the code are current.
 2. **`personalization/`'s README describes a `feed.updates` stream and `user_event_scores`/
    `feed_items` tables that do not exist in code today** — confirmed absent.
-
-3. **Leiden readers not yet moved.** Until T-004, live code still reads the retired tables:
-   `agent/rag.py` (joins `event_story` and `partition_runs` for a record with no judge-built story),
-   `correlation/threads.py` (`_partitioned_members`, `branch_tree_for_members`; the latter is called
-   by `api/routes/trending.py` for the route glyph, only when `STORY_BOUNDARY_STATUS` is `verified`; it is `provisional`) and `common/freshness.py` (reads
-   `events.story_visible_at`). Only `correlation/partition.py` inserts rows (its loops skip while
-   `PRISM_STORIES=live`); `correlation/merge.py` moves `event_story` rows when two records merge. Details: `docs/DB-SCHEMA.md`.
 
 `correlation/threads.py::link_event_threads` is current: it runs after every analysis pass
 (`correlation/consumer.py:283`) and writes `event_links`, which `/trending/{slug}` reads for

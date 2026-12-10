@@ -139,11 +139,6 @@ class Settings(BaseSettings):
     # and briefs, which no article count predicts exactly. But it is the one
     # quantity that cannot drift, and it fails safe: the check runs before
     # collection, so exceeding it costs nothing further.
-    # The cross-language headline tier (correlation/clustering._match_by_headline):
-    # IDF word-cosine between an article's EXTRACTED ENGLISH headline and the
-    # in-window events' Prism headlines. 0 = off. The threshold is a labelled
-    # decision — tools/gold_crosslingual, batch MGDmtLPZOdjy — not an eyeballed one.
-    prism_headline_tier_threshold: float = 0.0
     # The verified tier (correlation/verify.py): gist-embedding candidates, one
     # Jev call, attach at >= the floor. off | shadow (ask, record, never attach) |
     # live. 0.85 held precision 1.00 on the hard same-language labels and 20/20
@@ -179,9 +174,8 @@ class Settings(BaseSettings):
     # Stories that persist (correlation/stories.py): every new record joins one
     # story at birth on Jev's word, or founds one. off | shadow (stories written
     # with status 'shadow', never served) | live (they are what /trending and the
-    # story pages serve; refresh_stories replaces the Leiden pass, which rests with
-    # its partition and veto; turn on with tools/stories_live). prism_story_min is
-    # the attach floor (prototype 2026-10-01: precision 0.92-0.97 at 0.70).
+    # story pages serve). prism_story_min is the attach floor (prototype
+    # 2026-10-01: precision 0.92-0.97 at 0.70).
     prism_stories: str = "off"
     prism_story_min: float = 0.70
     # A running story's floor (correlation/stories.join_floor): 101 of 105 running-
@@ -238,23 +232,6 @@ class Settings(BaseSettings):
     # tuned on 100–150-word windows; a post is 30–60 words — re-measure with
     # tools/gold_xposts before trusting it.
     prism_x_min_cos: float = 0.84
-
-    # Grounded storyline veto master switch. Set PRISM_VETO_ENABLED=false to stop
-    # the hourly LLM overlay pass.
-    #
-    # Turned OFF in production 2026-07-30 because the pass pays for itself roughly
-    # never. Two independent losses: persist_veto_overlay does its LLM work, then
-    # publishes only if its base run is STILL current (the partition, retired in T-004)
-    # — with a 15-minute base cadence and a ~13-minute veto it loses that race about
-    # half the time. And when it DOES win, persist_base_run unconditionally
-    # republishes with veto_state='pending' on the next tick, so the refinement is
-    # discarded within 15 minutes. Measured: of 10 retained runs exactly one carried
-    # an applied veto, and it survived 4m33s.
-    #
-    # Re-enable once the base pass carries a previous run's veto decisions forward
-    # instead of dropping them; until then this is an hourly LLM bill for a
-    # refinement almost nobody is served.
-    prism_veto_enabled: bool = True
 
     # Typed decisions on TypeSafe Jev through OpenRouter's Decisions API
     # (common/decisions.py). `off`: the LLM gate and classifier as before.

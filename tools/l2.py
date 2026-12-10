@@ -17,8 +17,8 @@ THE BASELINE IS RE-MEASURED HERE, NOT QUOTED. v1's published numbers
 entity graph. This corpus is neither: the window is gone (it had slid past 38 of
 86 gold events) and 106 entity splits have since been folded. Comparing a new
 algorithm against a number from a different corpus would be measuring the corpus.
-So `--baseline` reproduces v1's pipeline exactly — same edge rule, same floors,
-same CPM resolution, same content gate — on the same snapshot the new one sees.
+So v1's numbers below come from its own pipeline run again — same edge rule, same
+floors, same CPM resolution, same content gate — on the same snapshot the new one saw.
 
 WHAT IS DELIBERATELY NOT REPEATED FROM v1'S MISTAKES:
 
@@ -75,7 +75,7 @@ MEASURED 2026-09-03 AGAINST THE CORPUS SAMPLE — the first representative
 numbers this project has had, and they change the picture the CJP slice gave:
 
                                 CJP slice      corpus sample
-    v1 (entity graph + Leiden)   F1 0.4541       F1 0.0508
+    v1 (entity graph + CPM)      F1 0.4541       F1 0.0508
     embedding distance ALONE     F1 0.3564       F1 0.6324
     embedding ROC-AUC               0.7994          0.9564
 
@@ -90,7 +90,7 @@ human-judged same-story pairs in the corpus sample, the v1 edge rule admits FOUR
 
 That is the whole thing. In a dense topic cluster a same-story pair shares four
 actors; across the corpus it shares ONE, and `min_shared=2` is the foundation the
-entire story graph is built on. Leiden never gets a chance — 96.5% of real pairs
+entire story graph is built on. CPM never gets a chance — 96.5% of real pairs
 have no edge to merge along, and no resolution or threshold reaches them.
 
 Meanwhile the embedding is TIGHTER on exactly those pairs (median distance 0.377
@@ -108,7 +108,7 @@ THE L2 REPLACEMENT, MEASURED 2026-09-03. Gate 1's condition is met on the corpus
 sample, on both cross-validation folds:
 
     config: embedding kNN (k=5, d<=0.50) UNIONED with v1's entity edges at weight
-            2.0, then the SAME Leiden CPM at resolution 0.20
+            2.0, then the SAME CPM at resolution 0.20
 
                           corpus F1   corpus Cdet   CJP F1   max group
     v1 (entity edges)        0.0508        0.9739   0.4541          23
@@ -119,7 +119,7 @@ sample, on both cross-validation folds:
       fold B (15 stories)    0.0606 -> 0.5116      Cdet 0.9688 -> 0.6562
 
 WHAT CHANGED IS THE EDGES, NOT THE ALGORITHM, and that is the finding. The plan
-proposed replacing Leiden/CPM with agglomerative RAC. Measured, that is wrong:
+proposed replacing CPM with agglomerative RAC. Measured, that is wrong:
 every agglomerative configuration tried — average and complete linkage, union and
 mutual kNN, k in 3..10 — blobbed catastrophically, max group 316 to 5,214 out of
 5,413 events. The embedding space is a dense continuum and linkage chains through

@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.13] - 2026-12-10
+
+### Removed — the Leiden-era leftovers: field provenance, the headline tier and a dead switch (T-004 phase 2)
+- **Enrichment no longer writes `field_provenance`, and its model is gone.** The table stays until T-028;
+  `tools/repair.py` and `tools/backfill_classification.py` still clear it.
+- **The cross-language headline tier is deleted, with `PRISM_HEADLINE_TIER_THRESHOLD`.** The gist verifier
+  superseded it. Production holds no `headline_xlang` membership, so nothing is orphaned.
+- **The dead switch `PRISM_VETO_ENABLED` is gone** from settings and the admin controls page, and
+  `.env.example` no longer lists either variable.
+- **The docs describe the live story layer.** PIPELINE, STORIES, ARCHITECTURE, ML-EVALUATION, DB-SCHEMA, API
+  and correlation/README no longer describe the Leiden layer, and mark the five retired database objects
+  "dropped in T-028". `docs/AUDIT-2026-09.md` moved to `docs/archive`; `web/public/prism3d` is deleted.
+- **The `tools/stories_live` journal key is renamed.** A journal written before today can no longer be reverted
+  by the tool, because the layer it would restore is deleted.
+
+### Kept, on evidence
+- **The thread linker:** 377 of 1,090 recent stories with related stories would show none without it.
+- **The perspectives writes:** the lens briefs read them. Follow-up: T-004-b.
+
 ## [0.0.141.12] - 2026-12-10
 
 ### Fixed — a full disk or a server that cannot serve no longer dead-letters every message at once (T-025-c)

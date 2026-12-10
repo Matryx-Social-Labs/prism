@@ -35,13 +35,13 @@ If two documents answer the same question, the one in this table wins and the ot
 
 | Document | Covers | Last checked |
 |---|---|---|
-| [ARCHITECTURE](./ARCHITECTURE.md) | processes and hosting, module map, one article's path, serving, auth and security, flags, delivery, observability; what is retired but still in the code; the target architecture and which task builds each part | 2026-12-04 |
+| [ARCHITECTURE](./ARCHITECTURE.md) | processes and hosting, module map, one article's path, serving, auth and security, flags, delivery, observability; what is retired but still in the database; the target architecture and which task builds each part | 2026-12-04 |
 | [STORIES](./STORIES.md) | how a record joins a story, running stories, refresh, the merge pass, breaking, storage, serving, flags and tools | 2026-12-04 |
-| [PIPELINE](./PIPELINE.md) | worker loops and Redis Streams; ingestion, classification, enrichment, the record match cascade, analysis, podcasts, X posts, Ask; production configuration as of its date | 2026-09-25; the Leiden story layer in §7 marked retired 2026-12-04 |
+| [PIPELINE](./PIPELINE.md) | worker loops and Redis Streams; ingestion, classification, enrichment, the record match cascade, analysis, podcasts, X posts, Ask; production configuration as of its date | 2026-09-25; §7 (stories) rewritten for the live layer in T-004 |
 | [API](./API.md) | every route: method, params, auth tier, response, caching; error conventions; how to add a route | 2026-09-25, with later routes added as they shipped |
 | [FRONTEND](./FRONTEND.md) | every route in `web/`, the API client, state and cookies, key components, tests and the jsdom traps | 2026-09-25, with later changes added as they shipped |
-| [DB-SCHEMA](./DB-SCHEMA.md) | every table, keys, indexes, who reads and writes it; ER diagrams | 2026-09-25; story tables brought up to date and the Leiden tables marked retired 2026-12-04 |
-| [ML-EVALUATION](./ML-EVALUATION.md) | model inventory, embeddings and distance scales, every measured AUC, precision and recall with its date and dataset, gold sets, methodology rules, how to run each measurement | 2026-09-25; the Leiden measurements marked retired 2026-12-04 |
+| [DB-SCHEMA](./DB-SCHEMA.md) | every table, keys, indexes, who reads and writes it; ER diagrams | 2026-09-25; story tables brought up to date in T-004, retired tables marked "dropped in T-028" |
+| [ML-EVALUATION](./ML-EVALUATION.md) | model inventory, embeddings and distance scales, every measured AUC, precision and recall with its date and dataset, gold sets, methodology rules, how to run each measurement | 2026-09-25; §4.1 (stories) rewritten for the live layer in T-004 |
 | [CANONICALIZATION](./CANONICALIZATION.md) | the record match cascade, the 2026-09-25 duplication audit, every per-article signal scored, the verified tier, cost, rollout | 2026-09-25 |
 | [ENRICHMENT-SCHEMA](./ENRICHMENT-SCHEMA.md) | the extraction schema's intent; for the live field list read `enrichment/schemas.py` and [PIPELINE §5](./PIPELINE.md#5-enrichment) | |
 
@@ -66,13 +66,12 @@ the status first.
 | [DATA-SOURCES](./DATA-SOURCES.md) | the first sourcing strategy; what runs today is narrower and is stated at its top. The live outlet list is `GET /api/v1/sources` and `/sources` |
 | [AGENT](./AGENT.md) | the design of the per-story Ask; current wiring in [PIPELINE §8](./PIPELINE.md#8-side-channels) |
 | [OPTIMIZATION-LEDGER](./OPTIMIZATION-LEDGER.md) | model-call optimisations and what each saved |
-| [AUDIT-2026-09](./AUDIT-2026-09.md) | the September hardening audit and what shipped; history |
 | [BUSINESS-MODEL](./BUSINESS-MODEL.md) | the business reasoning; for prices read `common/billing.py` |
 
 ## Archive
 
 [`archive/`](./archive/README.md) holds the first blueprint and roadmap, the July 2026 product
-documents, the two designs of the Leiden story layer, the first desktop design brief, the launch
+documents, the two designs of the earlier story layer, the first desktop design brief, the launch
 plan, the rebuild's defect log, the old `todos.md` and the finished plans. Each was moved as it was.
 Finished scripts are in [`../tools/archive/`](../tools/archive/README.md).
 

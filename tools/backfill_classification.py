@@ -138,7 +138,7 @@ async def _strip_cyber(enrichment_ids: list) -> None:
     async with session_scope() as s:
         await s.execute(text("UPDATE enrichments SET lens_fields = NULLIF(lens_fields - 'cyber', '{}'::jsonb) "
                              "WHERE id = ANY(:ids)"), {"ids": enrichment_ids})
-        await s.execute(text("DELETE FROM field_provenance WHERE enrichment_id = ANY(:ids) "
+        await s.execute(text("DELETE FROM field_provenance WHERE enrichment_id = ANY(:ids) "  # dropped in T-028
                              "AND field_path LIKE 'cyber.%'"), {"ids": enrichment_ids})
 
 

@@ -1,4 +1,4 @@
-"""The September audit's security batch (docs/AUDIT-2026-09.md C2, H1, H3, H5, H6,
+"""The September audit's security batch (docs/archive/AUDIT-2026-09.md C2, H1, H3, H5, H6,
 H7, H16, H17): each fix has the one check that fails if it is undone."""
 
 import asyncio
