@@ -43,6 +43,7 @@ from common.wikidata import (
     search,
 )
 from correlation import entity_fold
+from tools._tls import require_tls
 
 
 def _db_url() -> str:
@@ -51,7 +52,7 @@ def _db_url() -> str:
         env = os.path.join(os.path.dirname(__file__), "..", ".env")
         m = re.search(r"DATABASE_URL=(\S+)", open(env).read())
         url = m.group(1) if m else ""
-    return url.replace("postgresql+asyncpg://", "postgresql://").strip()
+    return require_tls(url.replace("postgresql+asyncpg://", "postgresql://").strip())
 
 
 async def load_entities(c, min_df: int) -> list[dict]:
@@ -643,7 +644,7 @@ async def main() -> None:
     ap.add_argument("--limit", type=int, default=400, help="max names to look up per --fetch run")
     ap.add_argument("--repoint", action="store_true",
                     help="move mentions off folded rows onto the survivor (dry-run)")
-    ap.add_argument("--index-url", default=None,
+    ap.add_argument("--index-url", default=None, type=require_tls,
                     help="hold the alias index in a DIFFERENT database from the corpus")
     a = ap.parse_args()
 

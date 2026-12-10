@@ -23,6 +23,8 @@ import uuid
 
 import asyncpg
 
+from tools._tls import require_tls
+
 REASONS = ("source_correction", "prism_error")
 
 
@@ -36,7 +38,7 @@ async def main() -> int:
     ap.add_argument("--note", help="what was wrong and what is right, 10-600 characters, shown to readers")
     ap.add_argument("--by", help="who is making the correction (recorded)")
     ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     a = ap.parse_args()
     c = await asyncpg.connect(a.db or _prod_url(), timeout=60)
     try:

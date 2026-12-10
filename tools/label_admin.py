@@ -44,6 +44,7 @@ import sys
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from common import label_ops
+from tools._tls import engine_tls, require_tls
 from tools.snapshot_l2 import _prod_url
 
 
@@ -124,10 +125,10 @@ async def main() -> int:
     ap.add_argument("--qualify", nargs=2, metavar=("EMAIL", "KIND"))
     ap.add_argument("--revoke", nargs=2, metavar=("EMAIL", "KIND"))
     ap.add_argument("--by", default="founder", help="recorded as approved_by / granted_by and in admin_audit")
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     a = ap.parse_args()
-    url = (a.db or _prod_url()).replace("postgresql://", "postgresql+asyncpg://", 1)
-    engine = create_async_engine(url, connect_args={"timeout": 60})
+    url, tls = engine_tls(a.db or _prod_url())
+    engine = create_async_engine(url, connect_args={"timeout": 60, **tls})
     try:
         async with engine.connect() as conn:
             if await _read(conn, a):

@@ -105,6 +105,8 @@ import subprocess
 from functools import lru_cache
 from pathlib import Path
 
+from tools._tls import require_tls
+
 SNAPSHOT = Path(".cache/script_titles.json.gz")
 SCRIPTS = ("latin", "devanagari", "kannada", "tamil")
 PER_SCRIPT = 600
@@ -118,7 +120,7 @@ def _db_url() -> str:
             capture_output=True, text=True, timeout=120,
         ).stdout
         raw = next(ln.split("=", 1)[1].strip() for ln in out.splitlines() if ln.startswith("DATABASE_URL="))
-    return re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw))
 
 
 async def build_snapshot() -> None:

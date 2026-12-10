@@ -44,6 +44,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from tools._tls import require_tls
+
 SNAPSHOT = Path(".cache/l2_snapshot.json.gz")
 VECTORS = Path(".cache/l2_snapshot.npz")
 
@@ -58,7 +60,7 @@ def _prod_url() -> str:
         raw = next(
             ln.split("=", 1)[1].strip() for ln in out.splitlines() if ln.startswith("DATABASE_URL=")
         )
-    return re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw))
 
 
 async def build() -> None:

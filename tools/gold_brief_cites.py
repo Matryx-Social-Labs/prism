@@ -51,6 +51,7 @@ import uuid
 import asyncpg
 
 from correlation.cites import _words, cite_lines, figures, split_lines
+from tools._tls import require_tls
 
 KIND = "brief_support"
 GATE = 0.995
@@ -326,7 +327,7 @@ async def main() -> int:
     ap.add_argument("--score", metavar="KEY", help="score a labelled batch against the gate")
     ap.add_argument("--apply", action="store_true", help="write; without it nothing is")
     ap.add_argument("--seed", type=int, default=2026)
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     a = ap.parse_args()
     if not (a.rounds or a.push or a.score):
         ap.print_help()
