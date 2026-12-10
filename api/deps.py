@@ -3,6 +3,7 @@
 import hmac
 import re
 from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request, Response
@@ -16,14 +17,24 @@ from common.db import get_db
 ADMIN_TOKEN_PLACEHOLDER = "change-me"
 
 
+def is_local(settings: Settings) -> bool:
+    """A laptop, not a deploy: the web it serves is on localhost (the host, not a substring of the URL)."""
+    return urlparse(settings.prism_web_url).hostname in {"localhost", "127.0.0.1"}
+
+
+def docs_urls(settings: Settings) -> dict[str, str | None]:
+    """The interactive docs are served on a laptop only; /api/openapi.json is served everywhere."""
+    local = is_local(settings)
+    return {"docs_url": "/api/docs" if local else None, "redoc_url": "/redoc" if local else None}
+
+
 def assert_admin_token_configured(settings: Settings) -> None:
     """Refuse to serve outside a laptop with the placeholder admin token.
 
     The default exists so `make up` works with no secrets; a deploy that forgot
     PRISM_ADMIN_TOKEN would otherwise accept the string from .env.example on
     /admin/pipeline/run and the gold-set export."""
-    local = "localhost" in settings.prism_web_url or "127.0.0.1" in settings.prism_web_url
-    if settings.prism_admin_token == ADMIN_TOKEN_PLACEHOLDER and not local:
+    if settings.prism_admin_token == ADMIN_TOKEN_PLACEHOLDER and not is_local(settings):
         raise RuntimeError("PRISM_ADMIN_TOKEN is the placeholder; set it before serving")
 
 

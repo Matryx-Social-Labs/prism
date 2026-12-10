@@ -71,6 +71,8 @@ jobs:
         run: uv run ruff check .
       - name: Design tokens → globals.css is current
         run: uv run python design/gen_css.py --check
+      - name: OpenAPI schema is current and typed (api/openapi.json)
+        run: uv run python -m api.contract --check
 
       - name: Import check (catches wiring errors without infra)
         run: |

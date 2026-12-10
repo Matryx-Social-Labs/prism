@@ -3,6 +3,41 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.12] - 2026-12-10
+
+### Fixed — a full disk or a server that cannot serve no longer dead-letters every message at once (T-025-c)
+- **A server-wide fault is held as an outage.** When Postgres ran out of disk or shared memory, every stream
+  message failed and each was dead-lettered on its first failure, draining the queue. A full disk, running out
+  of memory, too many connections, or a server shutting down, recovering from a crash or starting up is now
+  treated like a lost connection: the messages stay pending and are retried, and only the existing outage rule
+  applies.
+- **The outage error names its cause.** The one error-level line per topic per 10 minutes now carries the
+  failing exception's class (for a full disk, `DiskFullError`), so error tracking says what the outage is.
+- **A statement timeout is unchanged.** It is still the query's own fault and is dead-lettered at the third.
+
+## [0.0.141.11] - 2026-12-10
+
+### Changed — one error shape, a published schema and its check, for every reader of `/api/v1` (T-030)
+- **Every error body carries `error {code, message, details}` beside `detail`.** `code` is the status
+  name (`not_found`, `payment_required`, `unprocessable_content`), `message` is for a person, `details` is
+  a flat map of scalars: a 422 keys each field location to its message (two at one location joined with
+  `; `), and a dict `detail` (the lens meter's 402, Ask's 429) has its fields lifted into it. An unknown
+  path, a wrong method and an unhandled 500 answer the same way. `detail` is unchanged and deprecated: it
+  stays until the generated client reads `error`. The headers an error carried (a merge's `Location`,
+  `Retry-After`, `WWW-Authenticate`, CORS) are kept.
+- **Routes are tagged by who may call them** (`public`, `reader`, `metered`, `internal`). Internal routes
+  (labelling, the labeller workspace, `/admin`) are still served but are out of the published schema, so
+  61 operations are published. Each has an operation id named by its code (`events_get_event`,
+  `feed_get_feed`), stable when a path moves.
+- **`/api/docs` and `/redoc` are closed outside local** (the web URL's host is `localhost` or
+  `127.0.0.1`). `/api/openapi.json` is served everywhere.
+- **`api/openapi.json` is committed and checked in CI** (`uv run python -m api.contract --check`): the build
+  fails when the app's schema drifts from the file or when a published reply, success or error, is untyped.
+  29 operations whose success replies are still untyped sit on an allowlist that can only shrink: an entry
+  that is typed or gone fails the check until it is deleted.
+- **`docs/API-CONVENTIONS.md`** writes down what holds across routes: resource names, errors, pagination
+  and cursors, timestamps, operation ids, tags, compatibility and the schema check.
+
 ## [0.0.141.10] - 2026-12-10
 
 ### Removed — the retired story layer's code (T-004)
