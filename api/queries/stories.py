@@ -104,9 +104,33 @@ def _counts_for(span: tuple | None, per_feed: dict[str, int], reg: dict) -> dict
     }
 
 
+def story_members_sql(where: str) -> str:
+    """SQL, a relation (story_id, event_id, ord): the members of the stories `a` for which
+    `where` holds, the one place serving reads membership from. A judge-built story (an anchor,
+    as membership_drift counts them) is read from its story_events rows, in join order; an
+    anchorless one has none by design and is read from its frozen member_event_ids, in list
+    order, repeats kept. A shadow story keeps that list empty and is never served: the list
+    too. `where` is applied inside both branches so the planner can drive either from its index."""
+    return f"""(
+        SELECT se.story_id, se.event_id, se.created_at AS ord
+        FROM story_events se JOIN stories a ON a.id = se.story_id
+        WHERE a.anchor_event_id IS NOT NULL AND a.status <> 'shadow' AND ({where})
+        UNION ALL
+        SELECT a.id, CAST(x.id AS uuid), timestamptz 'epoch' + x.n * interval '1 microsecond'
+        FROM stories a CROSS JOIN LATERAL jsonb_array_elements_text(a.member_event_ids) WITH ORDINALITY AS x(id, n)
+        WHERE (a.anchor_event_id IS NULL OR a.status = 'shadow') AND ({where})
+    )"""
+
+
+def members_sql(alias: str) -> str:
+    """SQL, a jsonb array: the members of the story row `alias` (story_members_sql), in order."""
+    return (f"(SELECT coalesce(jsonb_agg(m.event_id ORDER BY m.ord, m.event_id), '[]'::jsonb) "
+            f"FROM {story_members_sql(f'a.id = {alias}.id')} m)")
+
+
 def story_members(story) -> list[str]:
     """A story row's member ids as the timeline, the counts and the facets all read them:
-    `member_event_ids`, plus the hero when the list misses it."""
+    `member_event_ids` (selected as members_sql), plus the hero when the list misses it."""
     ids = [str(m) for m in (story["member_event_ids"] or [])]
     hero = story["hero_event_id"]
     return ids if hero is None or str(hero) in ids else [*ids, str(hero)]
@@ -274,7 +298,7 @@ async def refresh_summaries(db: AsyncSession) -> int:
     Accepted bound: stored values lag membership by at most one tick; a newly listed story
     is computed live until the next tick. Returns the rows rewritten (unchanged ones are not)."""
     rows = (await db.execute(text(
-        f"SELECT id, member_event_ids, hero_event_id FROM stories st WHERE {listed_sql('st')}"
+        f"SELECT id, {members_sql('st')} AS member_event_ids, hero_event_id FROM stories st WHERE {listed_sql('st')}"
     ))).mappings().all()
     out = []
     for i in range(0, len(rows), SUMMARY_CHUNK):
@@ -326,20 +350,19 @@ async def _related_stories(db: AsyncSession, story_id, member_ids: list, cast: l
     rows = (
         await db.execute(
             text(
-                """
+                f"""
                 WITH linked AS (
                     SELECT (CASE WHEN el.from_event_id = ANY(CAST(:members AS uuid[]))
-                                 THEN el.to_event_id ELSE el.from_event_id END)::text AS event_id
+                                 THEN el.to_event_id ELSE el.from_event_id END) AS event_id
                     FROM event_links el
                     WHERE el.relation <> 'none'
                       AND (el.from_event_id = ANY(CAST(:members AS uuid[]))
                            OR el.to_event_id = ANY(CAST(:members AS uuid[])))
                 ),
                 causal AS (
-                    SELECT DISTINCT st.id
-                    FROM stories st, jsonb_array_elements_text(st.member_event_ids) AS m(event_id)
-                    WHERE st.status = 'active' AND st.merged_into IS NULL
-                      AND m.event_id IN (SELECT event_id FROM linked)
+                    SELECT DISTINCT m.story_id AS id
+                    FROM {story_members_sql("a.status = 'active' AND a.merged_into IS NULL")} m
+                    WHERE m.event_id = ANY(ARRAY(SELECT event_id FROM linked))  -- once: story_events' primary key
                 ),
                 df AS (
                     SELECT c.name, count(*) AS df
@@ -357,7 +380,7 @@ async def _related_stories(db: AsyncSession, story_id, member_ids: list, cast: l
                     GROUP BY st.id
                 )
                 SELECT st.slug, st.label, st.source_count, st.velocity, st.last_updated_at,
-                       jsonb_array_length(st.member_event_ids) AS developments,
+                       jsonb_array_length({members_sql("st")}) AS developments,
                        COALESCE(sh.names, ARRAY[]::text[]) AS shared_cast,
                        (ca.id IS NOT NULL) AS causal
                 FROM stories st
@@ -486,8 +509,8 @@ def _next_before(devs: list[dict], more: bool) -> str | None:
     return f"{devs[-1]['first_published_at']}~{devs[-1]['id']}" if more and devs else None
 
 
-_STORY_SQL = ('SELECT id, slug, label, "cast" AS cast, member_event_ids, hero_event_id, anchor_event_id, '
-              "sector, source_count, velocity, status, merged_into, summary FROM stories ")
+_STORY_SQL = (f'SELECT id, slug, label, "cast" AS cast, {members_sql("st")} AS member_event_ids, hero_event_id, '
+              "anchor_event_id, sector, source_count, velocity, status, merged_into, summary FROM stories st ")
 
 
 async def _resolve_story(db: AsyncSession, slug: str):
@@ -533,7 +556,7 @@ async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str]
                        st.sector, st.regions, st.hero_event_id, st.summary,
                        -- the members only where they are counted live: 13k ids are not detoasted
                        CASE WHEN st.summary ?& CAST(:summary_keys AS text[]) THEN NULL
-                            ELSE st.member_event_ids END AS member_event_ids,
+                            ELSE {members_sql("st")} END AS member_event_ids,
                        st.first_seen_at, st.last_updated_at, st.anchor_event_id,
                        coalesce(st.pinned_until > now(), false) AS pinned,
                        e.title AS hero_title, e.image_url AS hero_image
@@ -560,7 +583,7 @@ async def membership_drift(db: AsyncSession) -> tuple[int, int]:
     """(drifted, compared): the listed stories with an anchor, and how many of them have a
     `story_events` set that is not their `member_event_ids` set (order and repeats ignored).
     Anchorless stories have no story_events rows by design and are not compared. Serving
-    reads member_event_ids until T-031 phase 4 moves it to story_events: this is the gap."""
+    reads story_events for these (members_sql) while the JSON is still written: this is the gap."""
     drifted, compared = (await db.execute(text(
         f"""
         SELECT count(*) FILTER (WHERE listed IS DISTINCT FROM joined), count(*)

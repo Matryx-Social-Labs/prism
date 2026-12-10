@@ -137,7 +137,7 @@ async def world(monkeypatch):
                             {"i": str(story), "sl": names["story"], "c": json.dumps([person]), "m": json.dumps([str(event), str(sibling)]),
                              "a": str(event), "r": str(related), "rsl": f"cr-{related.hex[:12]}"})
             await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
-                            {"e": str(event), "s": str(story)})
+                            [{"e": str(e), "s": str(story)} for e in (event, sibling)])
             # An article read yesterday makes yesterday an archive day; it quotes the person word for word.
             await s.execute(text("INSERT INTO sources (id, slug, name, source_type, publisher, country, language) "
                                  "VALUES (:i, :s, 'Contract outlet', 'rss', :s, 'IN', 'en')"), [{"i": o, "s": f"cr-{o.hex[:10]}"} for o, *_ in reports])

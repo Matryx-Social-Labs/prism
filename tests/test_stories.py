@@ -343,17 +343,17 @@ async def test_a_judge_built_story_is_served_verified_running_first_and_owns_its
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
-    ev, run, older = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    ev, sib, run, older = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     try:
         async with session_scope() as s:
             await s.execute(text("INSERT INTO events (id, title, sector) VALUES (:i, 'Strikes on Isfahan', 'other')"),
-                            {"i": str(ev)})
+                            [{"i": str(ev)}, {"i": str(sib)}])
             await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id, "
                                  "anchor_event_id, scope, source_count, velocity, status) VALUES (:i, :sl, 'Iran war', "
                                  "'[]'::jsonb, CAST(:m AS jsonb), :e, :e, 'The 2026 Iran war', 2, 0, 'active')"),
-                            {"i": str(run), "sl": f"run-{tag}", "e": str(ev), "m": f'["{ev}", "{uuid.uuid4()}"]'})
+                            {"i": str(run), "sl": f"run-{tag}", "e": str(ev), "m": f'["{ev}", "{sib}"]'})
             await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
-                            {"e": str(ev), "s": str(run)})
+                            [{"e": str(ev), "s": str(run)}, {"e": str(sib), "s": str(run)}])
             # An anchorless story holding the same record, refreshed later: the old lookup's pick.
             await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, source_count, "
                                  "velocity, status, last_updated_at) VALUES (:i, :sl, 'Older', '[]'::jsonb, "
@@ -373,15 +373,17 @@ async def test_a_judge_built_story_is_served_verified_running_first_and_owns_its
             assert (await ac.get(f"/api/v1/events/{ev}")).json()["story_slug"] is None
     finally:
         async with session_scope() as s:
-            await s.execute(text("DELETE FROM story_events WHERE event_id = :e"), {"e": str(ev)})
+            await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(run)})
             await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [str(run), str(older)]})
-            await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(ev)})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"), {"e": [str(ev), str(sib)]})
 
 
 async def _drop_to_one(ev: uuid.UUID, sid: uuid.UUID) -> None:
     async with session_scope() as s:
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :i"),
                         {"m": f'["{ev}"]', "i": str(sid)})
+        await s.execute(text("DELETE FROM story_events WHERE story_id = :i AND event_id <> :e"),
+                        {"i": str(sid), "e": str(ev)})
 
 
 async def test_a_story_an_outlet_joins_after_two_hours_is_still_reread(jev):
