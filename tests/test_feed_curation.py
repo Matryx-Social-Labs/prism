@@ -70,6 +70,8 @@ class _FakeSession:
             return _Rows([])
         if "GROUP BY image_phash" in str(_stmt):  # placeholder photographs: none in this corpus
             return _Rows([])
+        if "event_memberships" in str(_stmt):  # the page's photographs: none in this corpus
+            return _Rows([])
         self.params = params or {}
         self.queries.append(self.params)
         wanted = self.params.get("sectors")
@@ -219,3 +221,170 @@ async def test_the_scope_is_a_server_slice_not_a_filter_over_the_state_first_pag
     with _corpus(rows):
         legacy = await _feed(state="IN-KA", limit=45)
     assert all(t["title"].startswith("KA") for t in legacy[:40])
+
+
+# --- the window's bounds, on a real Postgres -------------------------------------
+# B7 (T-030): `SELECT DISTINCT sector` cost 112 ms of a 357 ms feed on prod, and the
+# photo lateral ran once per candidate (1,200 loops) for a page of at most 100. The
+# sector list is TAXONOMY now and the photo is fetched for the page alone.
+
+
+async def _db_reachable() -> bool:
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from common.db import session_scope
+
+    try:
+        async with session_scope() as s:
+            await s.execute(text("SELECT 1"))
+        return True
+    except (SQLAlchemyError, OSError):
+        return False
+
+
+async def _seed_event(sector: str, region: str, age_min: int) -> uuid.UUID:
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    eid = uuid.uuid4()
+    async with session_scope() as s:
+        await s.execute(
+            text("INSERT INTO events (id, title, summary, sector, regions, last_updated_at, projection) "
+                 "VALUES (:i, :t, 's', :sec, CAST(:r AS text[]), now() - make_interval(mins => :age), '{}'::jsonb)"),
+            {"i": str(eid), "t": f"event {age_min}", "sec": sector, "r": [region], "age": age_min},
+        )
+    return eid
+
+
+async def _seed_source() -> str:
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    slug = f"t-{uuid.uuid4().hex[:8]}"
+    async with session_scope() as s:
+        await s.execute(
+            text("INSERT INTO sources (id, slug, name, source_type, country) VALUES (:i, :s, :s, 'rss', 'IN')"),
+            {"i": str(uuid.uuid4()), "s": slug},
+        )
+    return slug
+
+
+async def _seed_report(event_id: uuid.UUID, slug: str, image_url: str | None, *, age_min: int, first: bool = False) -> None:
+    """One outlet's report on the event; `first` makes its photo the event's own."""
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    async with session_scope() as s:
+        raw_id = (await s.execute(
+            text("INSERT INTO raw_items (id, source_id, external_id, url, title, body, observed_at, published_at, raw, relevance, image_url) "
+                 "SELECT :i, id, :x, :u, 't', 'b', now(), now() - make_interval(mins => :age), '{}', 'relevant', :img "
+                 "FROM sources WHERE slug = :slug RETURNING id"),
+            {"i": str(uuid.uuid4()), "x": uuid.uuid4().hex, "u": f"https://news.example/{uuid.uuid4().hex}",
+             "age": age_min, "img": image_url, "slug": slug},
+        )).scalar_one()
+        art_id = (await s.execute(
+            text("INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count) VALUES (:i, :r, 'x', 'direct', 1) RETURNING id"),
+            {"i": str(uuid.uuid4()), "r": str(raw_id)},
+        )).scalar_one()
+        await s.execute(
+            text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) VALUES (:i, :e, :a, 'new_event', :f)"),
+            {"i": str(uuid.uuid4()), "e": str(event_id), "a": str(art_id), "f": first},
+        )
+        if first:
+            await s.execute(text("UPDATE events SET image_url = :img WHERE id = :e"), {"img": image_url, "e": str(event_id)})
+
+
+async def _drop_seeded(region: str, slugs: list[str]) -> None:
+    """The seeded rows go: fresh events left behind crowd other tests' feeds."""
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    async with session_scope() as s:
+        for stmt in (
+            "DELETE FROM event_memberships m USING events e WHERE m.event_id = e.id AND :r = ANY(e.regions)",
+            "DELETE FROM articles a USING raw_items ri, sources s WHERE a.raw_item_id = ri.id AND ri.source_id = s.id AND s.slug = ANY(:s)",
+            "DELETE FROM raw_items ri USING sources s WHERE ri.source_id = s.id AND s.slug = ANY(:s)",
+            "DELETE FROM sources WHERE slug = ANY(:s)",
+            "DELETE FROM events WHERE :r = ANY(regions)",
+        ):
+            await s.execute(text(stmt), {"r": region, "s": slugs})
+
+
+@contextlib.contextmanager
+def _captured_sql():
+    """Every (statement, parameters) the engine sends while the block runs."""
+    from sqlalchemy import event
+
+    from common.db import get_engine
+
+    sent: list[tuple[str, object]] = []
+
+    def listen(_conn, _cursor, statement, parameters, _context, _many):
+        sent.append((statement, parameters))
+
+    engine = get_engine().sync_engine
+    event.listen(engine, "before_cursor_execute", listen)
+    try:
+        yield sent
+    finally:
+        event.remove(engine, "before_cursor_execute", listen)
+
+
+async def test_the_photo_is_fetched_for_the_page_not_every_candidate():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from common import images, outlets
+
+    tag = uuid.uuid4().hex[:8]
+    region = f"XT-{tag}"  # a region no other test writes: the window holds only these rows
+    a, b = await _seed_source(), await _seed_source()
+    tag_url = f"https://media.example/{tag}"
+    # newest: its own photo wins over an earlier report's from another outlet
+    own = await _seed_event("sports", region, age_min=1)
+    await _seed_report(own, a, f"{tag_url}/own.jpg", age_min=5, first=True)
+    await _seed_report(own, b, f"{tag_url}/earlier.jpg", age_min=50)
+    bare = await _seed_event("politics", region, age_min=2)  # no report carries a photo
+    # the first report has no photo, so the picture and its credit are the second outlet's
+    second = await _seed_event("sports", region, age_min=3)
+    await _seed_report(second, a, None, age_min=10, first=True)
+    await _seed_report(second, b, f"{tag_url}/second.jpg", age_min=8)
+    # older candidates with photos: in the window, below the page
+    for age in (4, 5, 6):
+        older = await _seed_event("business", region, age_min=age)
+        await _seed_report(older, a, f"{tag_url}/older-{age}.jpg", age_min=age, first=True)
+    images._placeholders = (0.0, frozenset())  # cached for five minutes
+    outlets.reset_cache()  # the two sources above are new
+
+    try:
+        with _captured_sql() as sent:
+            items = await _feed(state=region, scope="region", limit=3)
+    finally:
+        await _drop_seeded(region, [a, b])
+
+    page = [str(own), str(bare), str(second)]
+    assert [i["id"] for i in items] == page
+    got = {i["id"]: (i["image_url"], (i["image_outlet"] or {}).get("slug")) for i in items}
+    assert got == {
+        str(own): (f"{tag_url}/own.jpg", a),
+        str(bare): (None, None),
+        str(second): (f"{tag_url}/second.jpg", b),
+    }
+    assert not [s for s, _ in sent if "DISTINCT sector" in s], "the sector list is read off the table again"
+    photo = [p for s, p in sent if "event_memberships" in s]
+    assert len(photo) == 1, "one photo query per page"
+    id_lists = [sorted(map(str, x)) for x in photo[0] if isinstance(x, list | tuple) and len(x) and str(x[0]) in page]
+    assert id_lists == [sorted(page)], f"the photo query must receive the page's ids alone, got {photo[0]!r}"
+
+
+async def test_a_repeated_sector_is_one_window_not_two():
+    """The old DISTINCT folded `politics,politics` into one window; unnest would
+    walk it twice and serve every row twice."""
+    with _corpus([_row("Poll result", "politics")]) as db:
+        titles = [i["title"] for i in await _feed(sector="politics,politics", limit=30)]
+    assert db.params["sectors"] == ["politics"]
+    assert titles == ["Poll result"]

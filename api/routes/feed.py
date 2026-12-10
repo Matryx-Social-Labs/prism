@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.serialization import build_feed_item
+from api.routes.serialization import build_feed_item, outlet_refs
 from api.schemas import FeedItem, FeedResponse
 from common import outlets
 from common.config import get_settings
@@ -125,40 +125,35 @@ async def get_feed(
     # stops at 120 per sector: 48 ms, the same rows (checked on production
     # across default, two sectors, national, world and one state).
     # NULL-sector events keep their own group of 120, as PARTITION BY gave them.
+    #
+    # The sectors are TAXONOMY (sorted, as the DISTINCT that read them off the
+    # table returned them), not `SELECT DISTINCT sector`: that cost 112 ms of a
+    # 357 ms feed on prod, and every writer's sector is a TAXONOMY key
+    # (classification/schemas.ClassificationResult is a Literal of them).
     reg = await outlets.registry(db)
     rows = (
         await db.execute(
             text(
                 f"""
-                SELECT id, title, summary, sector, subsector, regions,
-                       img.image_url AS image_url,
-                       projection, last_updated_at, occurred_at, img.slug AS image_source_slug
-                FROM (
-                    SELECT top.* FROM (
-                        SELECT DISTINCT sector FROM events
-                        WHERE sector IS NOT NULL
-                          AND (CAST(:sectors AS text[]) IS NULL OR sector = ANY(CAST(:sectors AS text[])))
-                    ) s
-                    CROSS JOIN LATERAL (
-                        SELECT {_WINDOW_COLS} FROM events e
-                        WHERE e.sector = s.sector {_WINDOW_FILTERS}
-                        ORDER BY e.last_updated_at DESC LIMIT {_PER_SECTOR}
-                    ) top
-                    UNION ALL
-                    (SELECT {_WINDOW_COLS} FROM events e
-                     WHERE e.sector IS NULL AND CAST(:sectors AS text[]) IS NULL {_WINDOW_FILTERS}
-                     ORDER BY e.last_updated_at DESC LIMIT {_PER_SECTOR})
-                ) windowed
-                {report_photo_join("windowed")}
+                SELECT top.* FROM unnest(COALESCE(CAST(:sectors AS text[]), CAST(:taxonomy AS text[]))) AS s(sector)
+                CROSS JOIN LATERAL (
+                    SELECT {_WINDOW_COLS} FROM events e
+                    WHERE e.sector = s.sector {_WINDOW_FILTERS}
+                    ORDER BY e.last_updated_at DESC LIMIT {_PER_SECTOR}
+                ) top
+                UNION ALL
+                (SELECT {_WINDOW_COLS} FROM events e
+                 WHERE e.sector IS NULL AND CAST(:sectors AS text[]) IS NULL {_WINDOW_FILTERS}
+                 ORDER BY e.last_updated_at DESC LIMIT {_PER_SECTOR})
                 """
             ),
             {
-                "sectors": sectors or None,
+                "sectors": sorted(set(sectors)) if sectors else None,
+                "taxonomy": sorted(TAXONOMY),
                 "cve_only": CVE_ONLY_JSON,
                 "state_only": state if scope == "region" and state else None,
                 "national": scope == "national",
                 "world": scope == "world",
-                "placeholders": list(await placeholders(db)),
             },
         )
     ).mappings().all()
@@ -183,9 +178,34 @@ async def get_feed(
     # keeps the score/recency order within each band.
     if state and scope is None:
         items.sort(key=lambda i: not i.is_regional)
-    page = items[:limit]
+    page = await with_photos(db, items[:limit], reg)
     await attach_clip_shows(db, page)
     return FeedResponse(items=page, lens=active_lens.slug)
+
+
+async def with_photos(db: AsyncSession, page: list[FeedItem], reg: dict[str, outlets.Outlet]) -> list[FeedItem]:
+    """The page's pictures, one query for the page: the photo is chosen after
+    ranking (the score never reads it), so the lateral runs per row served, not
+    per candidate (1,200 loops on prod for a page of 30)."""
+    if not page:
+        return page
+    rows = (
+        await db.execute(
+            text(f"SELECT e.id, img.image_url, img.slug FROM events e {report_photo_join('e')} "
+                 "WHERE e.id = ANY(CAST(:ids AS uuid[]))"),
+            {"ids": [i.id for i in page], "placeholders": list(await placeholders(db))},
+        )
+    ).mappings().all()
+    photos = {str(r["id"]): r for r in rows}
+    out = []
+    for item in page:
+        photo = photos.get(item.id) or {}
+        slug = photo.get("slug")
+        out.append(item.model_copy(update={
+            "image_url": photo.get("image_url"),
+            "image_outlet": next(iter(outlet_refs([slug], reg)), None) if slug else None,
+        }))
+    return out
 
 
 async def attach_clip_shows(db: AsyncSession, page: list[FeedItem]) -> None:
