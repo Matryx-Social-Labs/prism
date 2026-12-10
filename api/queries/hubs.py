@@ -12,6 +12,7 @@ from common.images import placeholders, report_photo_join
 
 # A served record, as the feed serves it: not merged away, from at least one
 # report, and not wholly a raw-record feed (api/queries/records._WINDOW_FILTERS).
+# first_seen_days carries an inlined copy (its CTE): change it with this.
 _SERVED = """e.merged_into IS NULL
     AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
     AND NOT ((e.projection->'source_slugs') <@ CAST(:cve_only AS jsonb))"""

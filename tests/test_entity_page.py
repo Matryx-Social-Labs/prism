@@ -154,9 +154,9 @@ _PAGE_KEYS = {"entity", "record_count", "indexable", "records", "role", "quote_c
               "quoted_records", "quotes_window", "quotes"}
 
 
-async def _seed_tied() -> tuple[str, list[str]]:
-    """Seven records with tied times, and their ids in the list's order by an independent query."""
-    slug = await _seed(len(_TIED_HOURS), times=[_LONG_AGO + timedelta(hours=h) for h in _TIED_HOURS])
+async def _seed_tied(hours: list[int] = _TIED_HOURS) -> tuple[str, list[str]]:
+    """Records with tied times, and their ids in the list's order by an independent query."""
+    slug = await _seed(len(hours), times=[_LONG_AGO + timedelta(hours=h) for h in hours])
     async with session_scope() as s:
         ref = (await s.execute(text(
             "SELECT e.id::text FROM events e JOIN event_entities ee ON ee.event_id = e.id "
@@ -193,6 +193,43 @@ async def test_paging_by_before_yields_the_offset_list_exactly():
             break
         path = f"/api/v1/entity/{slug}?limit=2&before={quote(body['next_before'])}"
     assert by_cursor == by_offset == ref
+
+
+async def test_a_cursor_and_an_offset_together_skip_from_the_cursor():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug, ref = await _seed_tied()
+    cursor = (await _get(f"/api/v1/entity/{slug}?limit=2")).json()["next_before"]
+    body = (await _get(f"/api/v1/entity/{slug}?limit=2&before={quote(cursor)}&offset=1")).json()
+    assert [r["id"] for r in body["records"]] == ref[3:5]
+
+
+async def test_a_last_page_of_exactly_limit_rows_has_no_cursor():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug, ref = await _seed_tied([0, 1, 1, 1, 2, 2])
+    by_offset = (await _get(f"/api/v1/entity/{slug}?limit=2&offset=4")).json()
+    assert [r["id"] for r in by_offset["records"]] == ref[4:6] and by_offset["next_before"] is None
+    body, pages = (await _get(f"/api/v1/entity/{slug}?limit=2")).json(), 1
+    while body["next_before"] is not None and pages < len(ref):
+        body = (await _get(f"/api/v1/entity/{slug}?limit=2&before={quote(body['next_before'])}")).json()
+        pages += 1
+    assert pages == 3 and [r["id"] for r in body["records"]] == ref[4:6]
+
+
+async def test_entity_records_always_plan_for_their_own_cursor():
+    """asyncpg prepares statements, so from the 6th run on a pooled connection Postgres may
+    switch to a generic plan that ignores the `<= :t` bound (prod BJP: 10-20 ms → 1.6 s)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.entities import entity_records
+
+    slug = await _seed(1)
+    async with session_scope() as s:
+        eid = (await s.execute(text("SELECT id FROM entities WHERE slug = :s"), {"s": slug})).scalar_one()
+        await entity_records(s, eid, 2, 0)
+        mode = (await s.execute(text("SELECT current_setting('plan_cache_mode')"))).scalar_one()
+    assert mode == "force_custom_plan"
 
 
 @pytest.mark.parametrize("before", [

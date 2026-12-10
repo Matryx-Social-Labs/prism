@@ -115,7 +115,9 @@ async def get_entity(
     # Older records, newest first: the page printed "the latest 30" of thousands
     # with no way to the rest (2026-11-02). The quotes stay on the newest records.
     offset: int = Query(default=0, ge=0, le=100_000),
-    before: str | None = None,  # `next_before` of the previous page; applies before `offset`
+    before: str | None = Query(
+        default=None, max_length=100, description="`next_before` of the previous page; applies before `offset`"
+    ),
     lens: str | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> EntityPage:

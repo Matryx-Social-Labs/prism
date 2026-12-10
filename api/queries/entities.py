@@ -148,6 +148,8 @@ async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: i
     if before is not None:
         keyset = "AND e.last_updated_at <= :t AND (e.last_updated_at < :t OR e.id > CAST(:bid AS uuid))"
         params = {"t": before[0], "bid": str(before[1])}
+    # asyncpg prepares statements; from a connection's 6th run the generic plan ignores `<= :t` (prod BJP 10-20 ms → 1.6-1.7 s).
+    await db.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
     return (
         await db.execute(
             text(

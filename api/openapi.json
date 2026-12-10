@@ -7543,18 +7543,21 @@
             }
           },
           {
+            "description": "`next_before` of the previous page; applies before `offset`",
             "in": "query",
             "name": "before",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "maxLength": 100,
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "`next_before` of the previous page; applies before `offset`",
               "title": "Before"
             }
           },

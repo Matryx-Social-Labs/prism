@@ -65,7 +65,7 @@ NON_EMPTY = {
     "trending_trending_story_developments": ("developments",),
     "hubs_state_hub": ("items", "subjects", "languages"),
     "hubs_archive_day": ("items",),
-    "entity_get_entity": ("records", "quotes"),
+    "entity_get_entity": ("records", "quotes", "next_before"),
     "corrections_corrections": ("corrections",),
     "corrections_versions": ("versions", "corrections"),
     "search_search": ("items", "stories"),
