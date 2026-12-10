@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.46] - 2026-12-10
+
+### Changed — briefs, sign-in, billing, watchlist and grievance calls are read through the generated API client (T-032 phase 5a)
+- **The reader's own calls go through the typed client:** the lens brief; sign-in (magic link, Google, the
+  session cookie, sign-out, `/auth/me`, the weekly digest, the profile); billing (plans, the subscription,
+  cancel, pause, resume, refund, payment history, checkout and verify); the watchlist; the grievance report
+  and form. Each request is unchanged on the wire: same address, method, cookie handling, headers and body.
+- **Their types come from the API's schema** instead of hand-written copies (plans, subscription, payments,
+  watchlist items, grievance report, session and digest replies, the brief except its lens facts).
+- **A garbled reply to payment verification still names the payment reference**, and so does a network
+  failure at that step (it used to surface the raw error).
+- An empty 2xx reply now gives each call its ordinary error message instead of a JSON parse error.
+- Ask stays on a plain streamed fetch; the analytics beacon and the internal admin and labelling calls are
+  unchanged. Removed two unused fetchers from `lib/session.ts` (professions, languages).
+
 ## [0.0.141.44] - 2026-12-10
 
 ### Changed — hubs, archive, entities, meta and the feed and sitemap handlers are read through the generated API client (T-032 phase 4)
