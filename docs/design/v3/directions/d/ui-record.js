@@ -29,7 +29,7 @@
   }
   function photo(R) { // the outlet's photograph, credited; it dissolves into the ground like the cover's
     var on = R.photo && new URLSearchParams(location.search).get('photo') !== '0'; // ?photo=0: the no-photograph record, as Today's
-    return on ? '<figure class="rc-ph"><img src="' + U.url(R.photo.url) + '" alt="" width="1200" height="800" onerror="this.parentNode.remove()">' +
+    return on ? '<figure class="rc-ph"><img src="' + U.url(R.photo.url) + '" alt="' + UI.credit(R.photo) + '" width="1200" height="800" onerror="this.parentNode.remove()">' +
       '<figcaption class="facts">' + UI.credit(R.photo) + '</figcaption></figure>' : '';
   }
 

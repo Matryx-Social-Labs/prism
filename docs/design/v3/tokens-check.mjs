@@ -12,11 +12,7 @@ const UI_SRC = readFileSync(join(HERE, 'directions/d/ui.js'), 'utf8'); // lens s
 const TOKENS = JSON.parse(readFileSync(join(HERE, '../../../design/tokens.v3.json'), 'utf8'));
 
 // Deliberate differences: founder rulings the JSON carries and D's base (ui.js SHAPE) does not draw yet.
-const ALLOW = {
-  'shape:policy': "founder ruling: Policy is a hexagon; ui.js still draws the triangle, the logo's own shape",
-  'shape:slot-5': "founder ruling: the hexagon is Policy's and slot 5 has no shape yet; ui.js still draws it a hexagon",
-  'shape:reader': 'founder ruling: Reader has no lens shape; ui.js draws its clear sheet as a tall rectangle',
-};
+const ALLOW = {};
 // Custom properties no token claims, on purpose: runtime or local plumbing, not design values.
 const EXEMPT = {
   '--lh': 'short name for the current lens hue, set per [data-lens] from the --lens-* tokens',
@@ -141,6 +137,8 @@ function shapeOf(el, attrs) {
     const [w, h] = ['width', 'height'].map((k) => +attrs.match(new RegExp(`${k}="([\\d.]+)"`))[1]);
     return w === h ? 'square' : w > h ? 'wide-bar' : 'tall-rect';
   }
+  const arcs = (attrs.match(/A/g) ?? []).length; // a path of arcs: one is a half disc, two a vesica
+  if (arcs) return { 1: 'half-disc', 2: 'vesica' }[arcs] ?? `${arcs}-arc`;
   const n = (attrs.match(/[MLH]/g) ?? []).length;
   return { 3: 'triangle', 4: 'diamond', 6: 'hexagon' }[n] ?? `${n}-gon`;
 }

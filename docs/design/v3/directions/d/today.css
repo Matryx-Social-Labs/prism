@@ -4,7 +4,7 @@
   --td-side: 556px;     /* the right part of the desktop page: the rest of the day, or the open happening's brief */
   --td-side-top: 312px; /* where that part starts under the lead's photograph: where the photograph has gone dark */
   --td-tbar: 48px;      /* the edition's top bar (tokens.css .tbar) */
-  --td-photo-h: 540px;  /* the desktop cover photograph (tokens.css .cv-img) */
+  --td-photo-h: var(--cv-h-d);  /* the desktop cover photograph (tokens.css .cv-img) */
 }
 .shell[data-kind="app"] .tbar { display: none; }
 .td-h { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); margin: var(--s-6) 0 var(--s-5); }

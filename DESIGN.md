@@ -336,8 +336,8 @@ the scope line, the "{Lens} read" marker and the brief's label.
 **Markets a circle · Cyber a square · Health a diamond · Policy a hexagon · Reader none.** The triangle is
 retired so that no lens echoes the mark (founder, D-24). Reader's segment carries its name and no shape.
 
-- A fifth lens's shape is not drawn until that lens exists. Slot 5 has none (the hexagon it had is Policy's);
-  slot 6's wide bar is D's placeholder, not a decided shape.
+- **Slot 5 a half disc (flat side down) · slot 6 a vesica (two arcs, pointed top and bottom)**: proposed in
+  phase 2a, open for the founder; `primitive.lens.shape.slot-5`, `.slot-6`.
 - Shapes are never mirrored. Sizes: 22 in the bar, `component.pane.size-small` (14) inline,
   `component.pane.size-brief` (18) beside a brief's label.
 

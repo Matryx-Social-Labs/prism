@@ -46,7 +46,7 @@
   .qbox { padding-top: var(--s-7); }
   .qf { min-height: 76px; border-radius: 38px; padding-inline-start: var(--s-6); }
   .qf input { font-size: var(--fs-7); }
-  .page > :is(.qbox, .chips, .pscope, .sg, .nothing, .loading, .msg) { max-width: 760px; }
+  .page > :is(.qbox, .chips, .pscope, .sg, .nothing, .loading, .msg) { max-width: var(--col-search); }
   .sg { margin-top: var(--s-8); }
 }
 

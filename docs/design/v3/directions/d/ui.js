@@ -53,7 +53,7 @@
     next: ['Next', 'अगली', 'ಮುಂದಿನದು', 'اگلی'],
     end: ['End', 'अंत', 'ಕೊನೆ', 'اختتام'],
     kOfN: ['{k} of {n}', '{n} में से {k}', '{n} ರಲ್ಲಿ {k}', '{n} میں سے {k}'],
-    readDayAs: ['Read the day as', 'आज को इस तरह पढ़ें', 'ಇಂದಿನದನ್ನು ಹೀಗೆ ಓದಿ', 'آج کو اس طرح پڑھیں'],     // the bar; open for the founder
+    lens: ['Lens', 'लेंस', 'ಲೆನ್ಸ್', 'لینس'],                                                       // the bar's name (DESIGN.md Open items 5); the word lensSpent drafts
     readsKofN: ['reads {k} of {n}', '{n} में से {k} पढ़ता है', '{n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{n} میں سے {k} پڑھتا ہے'],  // the scope
     noneToday: ['No {lens} reading today', 'आज कोई {lens} पढ़ाई नहीं', 'ಇಂದು {lens} ಓದು ಇಲ್ಲ', 'آج کوئی {lens} مطالعہ نہیں'],
     noneHere: ['No {lens} reading for this happening. The Reader brief:', 'इस ख़बर की {lens} पढ़ाई नहीं। Reader संक्षेप:',
@@ -151,15 +151,15 @@
 
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
   // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
-  // (slot-5, slot-6); a seventh is a clear pane and its name until the set is revisited.
+  // (slot-5, slot-6); a seventh has its name and no pane until the set is revisited. Reader has no shape (DESIGN.md).
   var SHAPE = { // [the pane, its highlight inset 1.5 px] on a 22 px grid; strokes on half pixels so the 1 px rim lands crisp at 2x
-    reader: ['<rect x="4.5" y="2.5" width="13" height="17" rx="1.5"/>', '<rect x="6" y="4" width="10" height="14" rx="0.5"/>'],
     markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'],
     cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'],
     health: ['<path d="M11 1.5 L20.5 11 L11 20.5 L1.5 11 Z"/>', '<path d="M11 3.6 L18.4 11 L11 18.4 L3.6 11 Z"/>'],
-    policy: ['<path d="M11 2.5 L20.5 19.5 L1.5 19.5 Z"/>', '<path d="M11 5.6 L18 18 L4 18 Z"/>'], // open for the founder: the mark's own shape
-    'slot-5': ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'],
-    'slot-6': ['<rect x="1.5" y="6.5" width="19" height="9" rx="1.5"/>', '<rect x="3" y="8" width="16" height="6" rx="0.5"/>']
+    policy: ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'], // founder: a hexagon
+    // slots 5 and 6: proposals, open for the founder (a half disc; a vesica, pointed top and bottom)
+    'slot-5': ['<path d="M1.5 15.75 A9.5 9.5 0 0 1 20.5 15.75 Z"/>', '<path d="M3 14.25 A8 8 0 0 1 19 14.25 Z"/>'],
+    'slot-6': ['<path d="M11 1.5 A10.52 10.52 0 0 1 11 20.5 A10.52 10.52 0 0 1 11 1.5 Z"/>', '<path d="M11 3.4 A8.67 8.67 0 0 1 11 18.6 A8.67 8.67 0 0 1 11 3.4 Z"/>']
   };
   var KNOWN = { // short names and plain lines are the product's (lenses.ts); names and taglines come from the API when it gives them
     reader: { short: 'Reader', name: 'General reader', plain: 'what happened, and why it matters' },
@@ -188,10 +188,11 @@
     var L = apiLenses(), rest = L.filter(function (l) { return l.slug !== 'reader'; }).map(function (l) { return lensOf(l.slug, l.name, o); });
     return [lensOf('reader', null, o)].concat(rest);
   };
-  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader a clear sheet.
+  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader none (its name alone).
   // o: {s: 14 px, no highlight}. Swap this function (and tokens.css's pane and chosen-state blocks) to change the object.
   UI.lensMark = function (slug, o) {
-    var slot = slotOf(slug), sh = SHAPE[slot] || SHAPE.reader;
+    var slot = slotOf(slug), sh = SHAPE[slot];
+    if (!sh) return '';
     return '<svg class="pane' + (o && o.s ? ' s' : '') + '" data-lens="' + slot + '" viewBox="0 0 22 22" aria-hidden="true" focusable="false">' +
       sh[0].replace('/>', ' class="pb"/>') + sh[1].replace('/>', ' class="ph"/>') + '</svg>';
   };
@@ -229,18 +230,20 @@
     history.replaceState(history.state, '', u);
   }
 
-  // ---- The lens bar: the one glass object. A radio group: Reader, then each lens; a drop sits over the chosen one ----
-  UI.lensBar = function (o) { // o: {lens, locked, solid}
+  // ---- The lens bar: the one glass object. A radio group named Lens: Reader, then each lens; a drop sits over the chosen one.
+  // Each radio is named by its visible name (the pane is hidden); locked is its description, busy aria-busy ----
+  UI.lensBar = function (o) { // o: {lens, locked, busy, solid}
     o = o || {};
-    var set = UI.lensSet(o), cur = o.lens || 'reader';
+    var set = UI.lensSet(o), cur = o.lens || 'reader', said = '';
     if (set.length < 2) return '';
-    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('readDayAs')) + '" data-lens="' + slotOf(cur) + '"><div class="track">' +
+    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('lens')) + '" data-lens="' + slotOf(cur) + '"><div class="track">' +
       '<span class="seat" aria-hidden="true"></span>' + set.map(function (l) {
-        var on = l.slug === cur;
+        var on = l.slug === cur, did = l.locked ? id('lkd') : '';
+        if (did) said += '<span class="vh" id="' + did + '">' + esc(dt('lensSpent', { lens: l.short })) + '</span>';
         return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
-          (l.locked ? ' aria-label="' + esc(dt('lensSpent', { lens: l.short })) + '"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
+          (did ? ' aria-describedby="' + did + '"' : '') + (l.busy ? ' aria-busy="true"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
           (l.locked ? icon('lock', 'i--s') : '') + '</button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>' + said + '</div>';
   };
   // the day at rest; under a lens, its scope, computed from the edition; a lens with nothing today says so
   UI.scope = function () {
@@ -291,7 +294,7 @@
   UI.cover = function (it, o) {
     o = o || {};
     var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? UI.credit(ph) : '', q = o.quote === true ? it.quote : o.quote;
-    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="" width="1200" height="675" ' +
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" ' +
       'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
       '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
       UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +

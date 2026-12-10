@@ -23,10 +23,11 @@
   --w-light: 300; --w-text: 400; --w-mid: 500; --w-strong: 600;
   /* space: the comp's steps */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
-  --gutter: 20px; --page-x: 72px; --mast-h-d: 88px;
-  --column: 680px; --rail: 264px; --detail: 400px; --cover-t: 620px;
+  --gutter: 20px; --page-x: 72px; --mast-h: 48px; --mast-h-d: 88px;
+  --column: 680px; --col-search: 760px; --rail: 264px; --detail: 400px; --cover-t: 620px; --cv-h: 248px; --cv-h-d: 540px;
+  --sheet-w: 520px; --toast-w: 420px; --rep-gutter: 52px; --node: 11px;
   /* shape */
-  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px;
+  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
   --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --target: 44px;
   --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 112px; --lk-h: 46px; --bar-pad: 5px; --fade-edge: 20px;
   --ri-col: 64px; /* a row's count column: three digits and the word outlets */
@@ -137,7 +138,7 @@ svg { flex: none; }
 .i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .i--s { width: 16px; height: 16px; }
 .i--flip:dir(rtl) { transform: scaleX(-1); }
-:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: 6px; }
+:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font: var(--w-text) var(--fs-1)/1 var(--f-text); }
 .skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 9; padding: var(--s-3); background: var(--raised-2); transform: translateY(-200%); }
 .skip:focus { transform: none; }
@@ -189,7 +190,7 @@ svg { flex: none; }
 /* ---- The shell: masthead (wordmark, the day or the lens's scope, the five as words), then rail · page · detail ---- */
 .shell { container: page / inline-size; min-height: 100vh; }
 .mast { position: relative; z-index: 2; padding: 0 var(--gutter); }
-.mast-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: 48px; }
+.mast-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: var(--mast-h); }
 .dests { display: flex; flex-wrap: wrap; column-gap: 2px; margin-inline-start: -10px; }
 /* the five keep one line in every language: a longer set scrolls inside its row with the bar's edge fade (ui.js fade);
    the padding keeps a focus ring inside the scroll box */
@@ -362,7 +363,7 @@ svg { flex: none; }
 
 /* ---- The cover: the photograph dissolves into the ground; the record's voice over it ---- */
 .cv { position: relative; }
-.cv-img { position: relative; height: 248px; margin: -10px calc(-1 * var(--gutter)) 0; }
+.cv-img { position: relative; height: var(--cv-h); margin: -10px calc(-1 * var(--gutter)) 0; }
 .cv-img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; filter: var(--img);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
           mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
@@ -374,9 +375,9 @@ svg { flex: none; }
 .cv--bare .fig-c { margin-top: var(--s-6); }
 .cv--bare .fig-n { font-size: min(var(--fs-fig-bare), 52cqi); } /* the step, except under ~354 px where a three-digit count would pass the edge (break-ui) */
 @container page (min-width: 1024px) {
-  .cv { min-height: 540px; }
+  .cv { min-height: var(--cv-h-d); }
   /* the photograph is gone by 74% (400 px: today.css --td-side-top + the masthead), so the rows under it sit on the ground */
-  .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: 540px; margin: 0; }
+  .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: var(--cv-h-d); margin: 0; }
   .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
     -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%); mask-composite: intersect; }
   .cv-img img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
@@ -462,7 +463,7 @@ svg { flex: none; }
 .ri .read, .ri > div > .state { margin-top: 6px; }
 a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 /* a record's reports: the time in a gutter, the outlet, the headline as printed */
-.reps > li { display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
+.reps > li { display: grid; grid-template-columns: var(--rep-gutter) minmax(0, 1fr); padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
 .reps .mono { justify-self: start; color: var(--ink-3); padding-top: 3px; }
 .reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .reps .t { margin-top: -8px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
@@ -496,7 +497,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .tl { position: relative; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
 .tl-e { position: relative; padding: var(--s-3) 0; }
 .tl-e > * + * { margin-top: var(--s-1); }
-.node { --off: calc(-1 * var(--s-5) - 6px); position: absolute; top: calc(var(--s-3) + 3px); width: 11px; height: 11px; border-radius: 50%;
+.node { --off: calc(-1 * var(--s-5) - 6px); position: absolute; top: calc(var(--s-3) + 3px); width: var(--node); height: var(--node); border-radius: 50%;
   background: var(--ink); border: var(--outline) solid var(--ink); }
 .node--one { background: var(--ground); }
 .tl:dir(ltr) .node { left: var(--off); }
@@ -542,7 +543,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .chip[aria-pressed="true"] { border: var(--outline) solid var(--ink); color: var(--ink); font-weight: var(--w-strong); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
 .chip:active { transform: scale(var(--press-scale)); }
 .chip[hidden] { display: none; }
-.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: 24px;
+.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-field);
   background: var(--raised); transition: border-color var(--t-fade) var(--ease-out); }
 .field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--fs-src); outline: none; }
 .field input::placeholder { color: var(--ink-3); }
@@ -567,7 +568,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---- Sheet (a panel rises from the foot, solid: no glass), toast (solid, above the bar), loading, empty, error ---- */
-.panel { width: min(100%, 520px); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+.panel { width: min(100%, var(--sheet-w)); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--raised-2); color: var(--ink); opacity: 0; transform: translateY(var(--sheet-shift));
   transition: transform var(--t-sheet) var(--ease-drawer), opacity var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
 .panel[open] { opacity: 1; transform: none; }
@@ -583,7 +584,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .group + .group { margin-top: var(--s-5); }
 .group li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
 .toast { position: fixed; inset-inline: var(--s-3); bottom: calc(16px + var(--lk-h) + 2 * var(--bar-pad) + var(--s-3)); z-index: 6; display: flex; align-items: center; gap: var(--s-2);
-  width: fit-content; max-width: 420px; margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised-2);
+  width: fit-content; max-width: var(--toast-w); margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised-2);
   border: var(--hairline) solid var(--hair); border-radius: var(--r-toast); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text);
   opacity: 0; pointer-events: none; transform: translateY(var(--toast-shift)); transition: opacity var(--t-toast-out) var(--ease-out), transform var(--t-toast-out) var(--ease-out); }
 .toast.is-on { opacity: 1; transform: none; transition-duration: var(--t-toast-in); }

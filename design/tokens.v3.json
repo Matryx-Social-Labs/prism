@@ -41,13 +41,14 @@
         "cyber": { "hue": { "$value": "#7444B8" }, "rim": { "$value": "#7D4DBE" }, "on": { "$value": "#643A9E" } }
       },
       "shape": {
-        "$description": "Each lens's one shape, drawn by ui.js (UI.lensMark), not tokens.css. Founder rulings: Markets circle, Cyber square, Health diamond, Policy hexagon (not the triangle: no lens echoes the logo's triangle), Reader none. Slot 5 has no shape yet: the hexagon it had is Policy's now, and no token is given until one is chosen. Slot 6 is ui.js's wide bar, not covered by a ruling.",
+        "$description": "Each lens's one shape, drawn by ui.js (UI.lensMark), not tokens.css. Founder rulings: Markets circle, Cyber square, Health diamond, Policy hexagon (not the triangle: no lens echoes the logo's triangle), Reader none. Slots 5 and 6 are proposals (T-082 phase 2a), open for the founder: a half disc and a vesica.",
         "markets": { "$value": "circle" },
         "cyber": { "$value": "square" },
         "health": { "$value": "diamond" },
         "policy": { "$value": "hexagon" },
-        "reader": { "$value": "none", "$description": "Reader is clear glass and ink: no hue and no lens shape (ui.js draws its clear sheet as a tall rectangle)." },
-        "slot-6": { "$value": "wide-bar" }
+        "reader": { "$value": "none", "$description": "Reader is clear glass and ink: no hue and no lens shape: its segment carries its name alone." },
+        "slot-5": { "$value": "half-disc" },
+        "slot-6": { "$value": "vesica" }
       }
     },
     "fontSize": {
@@ -109,7 +110,9 @@
       "sheet": { "$value": { "value": 16, "unit": "px" }, "$extensions": { "prism": { "css-var": "--r-sheet" } } },
       "control": { "$value": { "value": 22, "unit": "px" }, "$extensions": { "prism": { "css-var": "--r-control" } } },
       "seat": { "$value": { "value": 23, "unit": "px" }, "$description": "A segment of the lens bar, and the drop over it.", "$extensions": { "prism": { "css-var": "--r-seat" } } },
-      "bar": { "$value": { "value": 28, "unit": "px" }, "$extensions": { "prism": { "css-var": "--r-bar" } } }
+      "bar": { "$value": { "value": 28, "unit": "px" }, "$extensions": { "prism": { "css-var": "--r-bar" } } },
+      "field": { "$value": { "value": 24, "unit": "px" }, "$description": "The search field.", "$extensions": { "prism": { "css-var": "--r-field" } } },
+      "ring": { "$value": { "value": 6, "unit": "px" }, "$description": "The focus ring's corners.", "$extensions": { "prism": { "css-var": "--r-ring" } } }
     },
     "stroke": {
       "$type": "dimension",
@@ -350,8 +353,10 @@
       "$type": "dimension",
       "gutter": { "$value": { "value": 20, "unit": "px" }, "$description": "The page's side margin on a phone.", "$extensions": { "prism": { "css-var": "--gutter" } } },
       "page-x": { "$value": { "value": 72, "unit": "px" }, "$description": "The page's side margin from 1024.", "$extensions": { "prism": { "css-var": "--page-x" } } },
+      "masthead-height": { "$value": { "value": 48, "unit": "px" }, "$description": "The masthead row up to 1023.", "$extensions": { "prism": { "css-var": "--mast-h" } } },
       "masthead-height-desktop": { "$value": { "value": 88, "unit": "px" }, "$extensions": { "prism": { "css-var": "--mast-h-d" } } },
       "column": { "$value": { "value": 680, "unit": "px" }, "$description": "The reading measure.", "$extensions": { "prism": { "css-var": "--column" } } },
+      "search-column": { "$value": { "value": 760, "unit": "px" }, "$description": "Search's column from 1024.", "$extensions": { "prism": { "css-var": "--col-search" } } },
       "rail": { "$value": { "value": 264, "unit": "px" }, "$extensions": { "prism": { "css-var": "--rail" } } },
       "detail": { "$value": { "value": 400, "unit": "px" }, "$description": "The detail pane from 1280.", "$extensions": { "prism": { "css-var": "--detail" } } }
     },
@@ -395,22 +400,30 @@
     },
     "cover": {
       "text-width": { "$type": "dimension", "$value": { "value": 620, "unit": "px" }, "$description": "The cover's text column from 1024.", "$extensions": { "prism": { "css-var": "--cover-t" } } },
+      "photo-height": { "$type": "dimension", "$value": { "value": 248, "unit": "px" }, "$description": "The cover photograph on a phone.", "$extensions": { "prism": { "css-var": "--cv-h" } } },
+      "photo-height-desktop": { "$type": "dimension", "$value": { "value": 540, "unit": "px" }, "$description": "The cover photograph from 1024, and the cover's least height.", "$extensions": { "prism": { "css-var": "--cv-h-d" } } },
       "dissolve": { "$description": "Phone: the photograph's mask, dissolving into the ground. A gradient has no DTCG type.", "$value": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)", "$extensions": { "prism": { "css": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)" } } },
       "dissolve-desktop": { "$description": "From 1024: two masks intersected (mirrored right to left), gone by 74% so the rows under it sit on the ground.", "$value": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)", "$extensions": { "prism": { "css": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)" } } }
     },
     "brief": {
       "diffuse-edge": { "$type": "dimension", "$value": { "value": 72, "unit": "px" }, "$description": "The soft edge of the brief's spreading reveal.", "$extensions": { "prism": { "css-var": "--diffuse-edge" } } }
     },
+    "reports": {
+      "time-gutter": { "$type": "dimension", "$value": { "value": 52, "unit": "px" }, "$description": "A report's time column.", "$extensions": { "prism": { "css-var": "--rep-gutter" } } }
+    },
     "timeline": {
+      "node-size": { "$type": "dimension", "$value": { "value": 11, "unit": "px" }, "$description": "A timeline node: a ring for one source, filled for many.", "$extensions": { "prism": { "css-var": "--node" } } },
       "node-offset": { "$description": "A timeline node's offset from the line: a calc() on space.5.", "$value": "calc(-1 * var(--s-5) - 6px)", "$extensions": { "prism": { "css": "calc(-1 * var(--s-5) - 6px)", "css-var": "--off", "scope": ".node" } } }
     },
     "press": {
       "scale": { "$type": "number", "$value": 0.97, "$description": "A held button or chip; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--press-scale", "overrides": { "reduced-motion": "1" } } } }
     },
     "sheet": {
+      "width": { "$type": "dimension", "$value": { "value": 520, "unit": "px" }, "$description": "A sheet's most width.", "$extensions": { "prism": { "css-var": "--sheet-w" } } },
       "shift": { "$description": "Where a sheet rises from: a percentage of its own height, which DTCG cannot type.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--sheet-shift", "overrides": { "reduced-motion": "0px" } } } }
     },
     "toast": {
+      "width": { "$type": "dimension", "$value": { "value": 420, "unit": "px" }, "$description": "A toast's most width.", "$extensions": { "prism": { "css-var": "--toast-w" } } },
       "shift": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "prism": { "css-var": "--toast-shift", "overrides": { "reduced-motion": "0px" } } } }
     }
   }
