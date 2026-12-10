@@ -50,6 +50,28 @@ async def _db_reachable() -> bool:
         return False
 
 
+# Every actor this module seeds: "Test Actor" (_seed) and "Fat <tag>" / "Thin <tag>" (_seed_actor).
+_SEEDED_ACTORS = "en.slug ~ '^t-[0-9a-f]{10}$' AND en.name ~ '^(Test Actor|(Fat|Thin) [0-9a-f]{8})$'"
+
+
+@pytest.fixture(autouse=True)
+async def _remove_seeded_records():
+    """Records dated now, left behind, crowd the feed tests out of their first 100
+    items on a reused database (test_geo, T-032-d). Every record seeded here hangs
+    off a seeded actor, so the actors find them — an earlier run's leftovers too."""
+    yield
+    if not await _db_reachable():
+        return
+    async with session_scope() as s:
+        actors = f"SELECT en.id FROM entities en WHERE {_SEEDED_ACTORS}"
+        events = (await s.execute(text(
+            f"SELECT DISTINCT event_id FROM event_entities WHERE entity_id IN ({actors})"
+        ))).scalars().all()
+        await s.execute(text("DELETE FROM event_entities WHERE event_id = ANY(:e)"), {"e": events})
+        await s.execute(text("DELETE FROM events WHERE id = ANY(:e)"), {"e": events})
+        await s.execute(text(f"DELETE FROM entities en WHERE {_SEEDED_ACTORS}"))
+
+
 # Two outlets: a record of one outlet is not indexed (common/outlets.record_indexable),
 # so it does not count toward its actors' pages either.
 CORROBORATED = ["the_hindu", "ndtv"]
