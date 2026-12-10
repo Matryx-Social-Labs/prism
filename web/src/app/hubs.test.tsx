@@ -69,6 +69,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -84,7 +85,9 @@ describe("the sitemap offers a hub or a day only when it asks to be indexed", ()
     expect(urls).not.toContain("/feed/2026-09-25"); // not read
   });
 
-  it("still serves both indexes when the API cannot answer, and no hub or day it cannot vouch for", async () => {
+  // At request time the sitemap throws instead, so the last good copy stays (sitemap.test.ts).
+  it("at build, still serves both indexes when the API cannot answer, and no hub or day it cannot vouch for", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("api down"); }));
     const urls = (await sitemap()).map((e) => new URL(e.url).pathname);
