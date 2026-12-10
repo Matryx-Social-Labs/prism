@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { ImageResponse as SatoriResponse } from "next/og";
 import { ImageResponse } from "takumi-js/response";
 
-import { fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
+import { EVENT_ID, fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
 import { dayRevalidate, istToday, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
 import { SCHEMA_KIND } from "@/lib/entities";
@@ -185,7 +185,6 @@ export async function siteCard(format: CardFormat): Promise<Built> {
 
 // The shapes of what a card path may name, checked before anything is fetched:
 // an event id, a slug (any script's letters: common/text.slugify), a quote's id.
-const EVENT_ID = /^[0-9a-f-]{8,64}$/i;
 const SLUG = /^[\p{L}\p{M}\p{N}-]{1,120}$/u;
 const QUOTE_ID = /^[A-Za-z0-9-]{1,64}$/;
 

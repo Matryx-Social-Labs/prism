@@ -22,6 +22,9 @@ const record = (id: string, indexable: boolean) => ({
   last_updated_at: new Date().toISOString(), latest_published_at: new Date().toISOString(),
   claims: [{ speaker: "A Speaker", role: null, claims: [{ quote_text: "We will cooperate.", source_name: "The Hindu" }] }],
 });
+// Record addresses are uuids (fetchEvent refuses anything else before asking the API).
+const SINGLE = "00000000-0000-4000-8000-000000000001";
+const MULTI = "00000000-0000-4000-8000-000000000002";
 const dev = (id: string) => ({ id, title: `Development ${id}`, first_published_at: new Date().toISOString() });
 // Two developments from two outlets unless it is the thin one: a one-record story is a thin page, verified or not.
 const story = (slug: string, boundary_status: string) => ({
@@ -46,7 +49,7 @@ function stubApi() {
       return json({ entity: { slug: "indexable-actor", name: "An Actor", entity_type: "person", schema_type: "Person", qid: null, aliases: [] }, record_count: 9, indexable: true, records: [] });
     }
     const one = url.match(/\/api\/v1\/events\/([^/?]+)$/);
-    if (one) return json(record(one[1], one[1] === "multi"));
+    if (one) return json(record(one[1], one[1] === MULTI));
     const arc = url.match(/\/api\/v1\/trending\/([^/?]+)$/);
     if (arc) return json(story(arc[1], arc[1] === "provisional" ? "provisional" : "verified"));
     // The list carries counts where the story page carries the developments themselves.
@@ -112,8 +115,8 @@ const NOINDEX = { index: false, follow: true };
 describe("records and stories that should not be indexed say so", () => {
   it("a one-outlet record, and a quote from it, ask not to be indexed", async () => {
     stubApi();
-    expect((await storyMetadata({ params: Promise.resolve({ id: "single" }) })).robots).toEqual(NOINDEX);
-    expect((await quoteMetadata({ params: Promise.resolve({ id: "single", n: "0-0" }) })).robots).toEqual(NOINDEX);
+    expect((await storyMetadata({ params: Promise.resolve({ id: SINGLE }) })).robots).toEqual(NOINDEX);
+    expect((await quoteMetadata({ params: Promise.resolve({ id: SINGLE, n: "0-0" }) })).robots).toEqual(NOINDEX);
   });
 
   // The KEY must be absent, not undefined: Next does not fall back to the
@@ -122,8 +125,10 @@ describe("records and stories that should not be indexed say so", () => {
   // entity and subject page until 2026-09-27).
   it("a record from two outlets keeps the site's default robots", async () => {
     stubApi();
-    expect("robots" in (await storyMetadata({ params: Promise.resolve({ id: "multi" }) }))).toBe(false);
-    expect("robots" in (await quoteMetadata({ params: Promise.resolve({ id: "multi", n: "0-0" }) }))).toBe(false);
+    const meta = await storyMetadata({ params: Promise.resolve({ id: MULTI }) });
+    expect(meta.title).toBe(`Record ${MULTI}`); // the record was read, not "Story not found"
+    expect("robots" in meta).toBe(false);
+    expect("robots" in (await quoteMetadata({ params: Promise.resolve({ id: MULTI, n: "0-0" }) }))).toBe(false);
   });
 
   it("an actor page worth indexing and a subject with stories keep the site's default robots", async () => {
