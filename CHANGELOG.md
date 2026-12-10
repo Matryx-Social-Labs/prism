@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.50] - 2026-12-11
+
+### Changed — the API's schema says which record and feed keys every reply carries (T-032-c)
+- **Required keys are now written in `api/openapi.json`.** `OutletRef.language`, `SourceRef.funding`,
+  `ClipShow.art_url` and `site_url`, and `FollowUpRef.source_count` are required (still nullable);
+  `CyberControl`'s three fields are required strings (a stored item missing one is sent as ""), and
+  `CorrectionOut.reason` is the literal `source_correction | prism_error`.
+- **The top-level cyber and finance facts and `EventProjection.source_count` are no longer `| null`.** Their
+  keys stay optional, because a key the writer never set is omitted. Lens leaves (CVSS vector and severity,
+  affected items, exploitation, remediation, price impact parts) stay nullable; the web's types were wrong
+  there and now match.
+- **Checked in production before tightening** (read-only role, all 227,363 events): 0 stored null
+  `source_count`, 0 of 6,731 control-mapping items with a null or missing field, 0 null top-level lens values.
+- **The web uses the generated types.** `FeedItem`, `EventDetail`, `OutletRef`, `SourceRef`, `CyberLens`,
+  `FinanceLens`, `FollowUpRef`, `ClipShow`, `ClipOut` and `RecordCorrection` are aliases of them; nine casts
+  are gone and `fetchEvent` casts only `clips`. No reply changes shape and no page renders differently.
+- A contract test in `tests/test_openapi_contract.py` pins the required keys.
+
 ## [0.0.141.49] - 2026-12-10
 
 ### Changed — the entity page reads older records by cursor, not by page number (T-032-b)
