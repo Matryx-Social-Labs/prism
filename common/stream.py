@@ -198,10 +198,12 @@ TRANSIENT_FAILURES_BEFORE_DEAD = 6
 # Three redelivery cycles: a message that is still failing is always in the window.
 TRANSIENT_WINDOW_S = 900
 # More distinct messages failing in the window than this is an outage: never dead-lettered.
-# Accepted: on a topic with at most 3 in flight, an outage over ~30 min dead-letters
-# those (at most 3, to <topic>.dead, with the email): bounded and reported, unlike a drain.
+# Accepted: on a topic with at most 3 in flight, an outage over ~30 min dead-letters those
+# (at most 3, with the email), and each dead letter counts against its raw item, so an
+# outage of roughly 1.5-2 h can mark those items failed for good (requeue_stalled).
 TRANSIENT_POISON_MAX_MESSAGES = 3
 # An outage is reported from a message's third failed delivery (~10 min in): a restart blip never is.
+# A message's count is held here during an outage, so it leaves three failures short of the limit.
 TRANSIENT_OUTAGE_ALERT_AFTER = 3
 # One outage line per topic per 10 min, across messages, replicas and restarts.
 TRANSIENT_OUTAGE_ALERT_S = 600
@@ -364,7 +366,8 @@ async def _heartbeat(r, topic: str, group: str, consumer_name: str, entry_id) ->
 # Dead letters per raw item, for ingestion/runner.requeue_stalled: a payload
 # that keeps failing permanently is given up rather than re-sent (and paid for)
 # every ten minutes. An outage across many messages never dead-letters (see
-# _transient_poisoned), so it never counts against an item.
+# _transient_poisoned), so it never counts against an item; one on a topic with at
+# most TRANSIENT_POISON_MAX_MESSAGES in flight can (see there).
 FAILURES_TTL_S = 14 * 86400
 
 
@@ -524,6 +527,8 @@ async def _transient_poisoned(r, topic: str, entry_id) -> bool:
                 r.set(f"transient_alert:{topic}", 1, nx=True, ex=TRANSIENT_OUTAGE_ALERT_S), COUNT_TIMEOUT_S
             ):
                 logger.error("handler_transient_outage", topic=topic, failing=failing)
+            if failures > TRANSIENT_OUTAGE_ALERT_AFTER:
+                await asyncio.wait_for(r.set(key, TRANSIENT_OUTAGE_ALERT_AFTER, keepttl=True), COUNT_TIMEOUT_S)
             return False
         if failures < TRANSIENT_FAILURES_BEFORE_DEAD:
             return False

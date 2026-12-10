@@ -238,6 +238,32 @@ async def _record(target, value):
     target.append(value)
 
 
+async def test_a_long_handler_renews_its_claim(monkeypatch):
+    """While a handler runs past the idle threshold its message must not look
+    abandoned: the heartbeat XCLAIMs it (JUSTID) on an interval."""
+    class Fake(FakeRedis):
+        def __init__(self, messages):
+            super().__init__(messages)
+            self.claims = []
+        async def xpending_range(self, *a, **kw):
+            return [{"times_delivered": 1}]
+        async def xclaim(self, topic, group, consumer, min_idle_time, message_ids, justid):
+            self.claims.append((message_ids, justid))
+    monkeypatch.setattr(stream, "HEARTBEAT_S", 0.02)
+    async def slow(p):
+        await asyncio.sleep(0.1)
+    fake = Fake(_msgs(1))
+    monkeypatch.setattr(stream, "get_redis", lambda: fake)
+    task = asyncio.create_task(stream.consume("topic", "g", slow, consumer_name="w1", concurrency=1, batch_size=1, block_ms=1))
+    try:
+        await asyncio.wait_for(asyncio.shield(_drain(fake, 1)), 2.0)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert len(fake.claims) >= 2 and all(j is True for _, j in fake.claims)
+
+
 # A message misread as a passing fault (T-025-b): a TimeoutError raised by the
 # handler itself was retried for ever at warning level, never dead-lettered, never
 # reported. An outage must still never drain the queue. The verdict lives in Redis,
@@ -305,10 +331,12 @@ class _Redis(FakeRedis):
     async def zcard(self, k):
         return len(self.z.get(k, {}))
 
-    async def set(self, k, v, nx=False, ex=None):
+    async def set(self, k, v, nx=False, ex=None, keepttl=False):
         if nx and self.until.get(k, 0) > self.clock[0]:
             return None
-        self.until[k] = self.clock[0] + ex
+        self.kv[k] = v
+        if ex:
+            self.until[k] = self.clock[0] + ex
         return True
 
     async def xpending_range(self, *a, **kw):
@@ -385,6 +413,8 @@ async def test_a_message_that_keeps_failing_while_others_succeed(harness, exc, f
         assert delivery == 6 and [t for t, _ in fake.dead] == ["topic.dead"]
         assert "TimeoutError" in fake.dead[0][1]["error"]
         assert len(log.errors) == 1, log.errors
+        assert "transient:topic:p-0" not in fake.kv, "its counter outlived the dead letter"
+        assert "p-0" not in fake.z["transient_ids:topic"], "it still counts as failing"
     else:
         assert fake.dead == [] and log.errors == []
     assert fake.acked.count("p-0") == 1
@@ -418,6 +448,20 @@ async def test_an_outage_loses_nothing_and_is_reported_once_per_window(harness):
     clock[0] += 600
     await _deliver(fake, _fail, _MANY[:1])
     assert log.errors == ["handler_transient_outage"] * 2
+
+
+async def test_a_message_leaves_an_outage_short_of_the_limit(harness):
+    """Ten outage failures must not make its next ordinary blip a dead letter."""
+    clock, _, fake = harness
+    for _ in range(10):
+        await _deliver(fake, _fail, _MANY)
+        clock[0] += 30
+    clock[0] += stream.TRANSIENT_WINDOW_S  # the outage is over; the window is quiet
+    for lone in range(1, 4):
+        assert fake.dead == [], f"dead-lettered after {lone - 1} lone failures"
+        await _deliver(fake, _fail, _MANY[:1])
+        clock[0] += 330
+    assert len(fake.dead) == 1 and fake.acked == [_MANY[0]]
 
 
 async def test_a_flapping_outage_dead_letters_nothing(harness):
