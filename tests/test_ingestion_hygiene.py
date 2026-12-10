@@ -71,8 +71,8 @@ def test_regional_editions_fold_into_one_masthead():
     """REGRESSION: The Times of India counted as three publishers.
 
     `sources.publisher` exists so corroboration counts MASTHEADS, not feeds —
-    correlation/trending.py and correlation/consumer.py both read
-    `COALESCE(s.publisher, s.slug)`. bbc_* and thehindu_* were seeded with one;
+    correlation/stories.py and correlation/consumer.py both count the publisher,
+    falling back to the slug. bbc_* and thehindu_* were seeded with one;
     toi_delhi and toi_mumbai were not, so they coalesced to their own slugs and
     one newsroom republishing itself across its city feeds read as independent
     corroboration. 800 production URLs arrived under more than one source.

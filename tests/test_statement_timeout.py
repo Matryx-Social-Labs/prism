@@ -267,7 +267,7 @@ async def test_worker_startup_sets_the_statement_timeout(monkeypatch, env, expec
     # a changed key would silently stop the two excluding each other.
     ("correlation.match_or_create", "SELECT pg_advisory_xact_lock(hashtext('correlation.match_or_create'))"),
     ("stories.assign", "SELECT pg_advisory_xact_lock(hashtext('stories.assign'))"),
-    (0x50415254, "SELECT pg_advisory_xact_lock(1346458196)"),  # correlation/partition._PARTITION_LOCK_KEY
+    (0x50415254, "SELECT pg_advisory_xact_lock(1346458196)"),  # an int key is the key itself (the retired partition's)
 ])
 async def test_waiting_for_a_lock_outlives_the_statement_timeout_and_restores_it(key, tool_sql, fresh_engine,
                                                                                   monkeypatch):
@@ -373,10 +373,11 @@ async def test_the_trending_pass_runs_under_the_reconciler_timeout(monkeypatch):
 
     seen: list = []
     monkeypatch.setattr(db, "session_scope", _scope_recorder(seen, stop_after=2))
+    monkeypatch.setattr(get_settings(), "prism_stories", "live")  # else only the breaking scope opens
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
     with pytest.raises(asyncio.CancelledError):
         await worker_main._trending_reconciler()
-    assert seen == [db.RECONCILER_STATEMENT_TIMEOUT] * 2
+    assert seen == [db.RECONCILER_STATEMENT_TIMEOUT] * 2  # refresh_stories, then mark_breaking
 
 
 async def _one_trending_tick(monkeypatch, mode: str) -> list[str]:
@@ -419,8 +420,14 @@ async def test_a_live_trending_tick_refreshes_the_stories(monkeypatch):
     assert await _one_trending_tick(monkeypatch, "live") == ["refresh_stories"]
 
 
-async def test_a_trending_tick_with_stories_off_touches_nothing(monkeypatch):
-    assert await _one_trending_tick(monkeypatch, "off") == []
+@pytest.mark.parametrize("mode", ["off", "shadow"])
+async def test_a_trending_tick_not_live_touches_nothing_and_says_so(monkeypatch, mode):
+    from structlog.testing import capture_logs
+
+    with capture_logs() as logs:
+        assert await _one_trending_tick(monkeypatch, mode) == []
+    said = [(x["log_level"], x["mode"]) for x in logs if x["event"] == "trending_not_live"]
+    assert said == [("warning", mode)]
 
 
 async def test_a_worker_timeout_switched_off_is_not_capped_by_an_override(monkeypatch):

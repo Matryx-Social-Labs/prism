@@ -202,7 +202,7 @@ _SCRIPT_RANGES = (
     # Arabic script — Urdu, and Kashmiri/Sindhi in the Perso-Arabic orthography.
     # Its absence was NOT harmless. Urdu fell through to "latin", which put it
     # inside EMBEDDING_TRUSTED_SCRIPTS with nothing having validated the embedding
-    # there, and — worse — made correlation/partition.py's cross-script guard read
+    # there, and — worse — made the (since retired) partition's cross-script guard read
     # an Urdu/English pair as SAME script. content_similarity then compared them,
     # found zero shared words (different alphabets share none) and CUT the edge.
     # That is precisely the absence-of-evidence failure the guard exists to stop,

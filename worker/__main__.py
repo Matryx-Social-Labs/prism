@@ -103,6 +103,8 @@ async def _trending_reconciler() -> None:
     from correlation.heat import mark_breaking
     from correlation.stories import refresh_stories
 
+    if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
+        logger.warning("trending_not_live", mode=mode)
     while True:
         await asyncio.sleep(TRENDING_INTERVAL_S)
         try:

@@ -22,8 +22,7 @@ WHAT THIS CORPUS CAN AND CANNOT MEASURE — read before trusting a number from i
   small for a global, corpus-relative statistic.
 
   For L2 use the full-corpus snapshot instead:
-      uv run python -m tools.sweep_partition --snapshot   # read-only from prod
-      uv run python -m tools.sweep_partition --cv
+      uv run python -m tools.snapshot_l2   # read-only from prod
 
 REFUSES TO RUN AGAINST ANYTHING BUT A LOCAL DATABASE. It writes, and the same
 reasoning as tests/conftest.py applies: this repo genuinely reaches production
@@ -105,15 +104,15 @@ def _refuse_non_local() -> None:
 def _time_shift(data: dict) -> timedelta:
     """How far forward to move the whole corpus so its newest event is ~now.
 
-    Without this the fixture rots. correlation/partition.py only considers events
-    with `last_updated_at > now() - 30 days`, so a corpus captured in August is
-    partly invisible by September and entirely invisible by October — and the
-    failure is quiet: the partition just sees fewer events and the scores drift,
-    which looks like a code regression. Measured on the first attempt: 32 of 86
-    gold events had already aged out.
+    Without this the fixture rots. correlation/stories.py only looks WINDOW_DAYS
+    back for a record's story, so a corpus captured in August is partly invisible
+    by September and entirely invisible by October — and the failure is quiet:
+    the story layer just sees fewer events and the scores drift, which looks like
+    a code regression. Measured on the first attempt (under the old 30-day
+    window): 32 of 86 gold events had already aged out.
 
     The shift is a single offset applied to every timestamp, so RELATIVE timing —
-    which the spine, the branch tree and any time-decay term all depend on — is
+    which the spine and any time-decay term depend on — is
     preserved exactly. Only the absolute epoch moves.
     """
     newest = max(

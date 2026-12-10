@@ -5,7 +5,7 @@ GET /api/v1/trending/{slug}     — a shareable story (follows merges): whole-st
                                   first page of its developments, newest first (?limit=)
 GET /api/v1/trending/{slug}/developments — the next pages, rows only (?limit=&before=&facet=)
 
-Stories are produced by the reconciliation pass (correlation/trending.py); this route
+Stories are made in correlation/stories.py (a record joins one at birth); this route
 only serves them. Scope filters (state, sector) mirror the feed's axes.
 """
 

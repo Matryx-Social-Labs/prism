@@ -52,6 +52,7 @@ CENTROID_CANDIDATES = 2
 WINDOW_DAYS = 14
 NEAR_MEMBERS = 2
 ANN = 200  # nearest in-window founder gists the index scan returns before grouping by story
+HEAT_H = 6  # velocity: distinct outlets reporting on the story within six hours
 
 
 def _vec(v) -> str:
@@ -511,7 +512,6 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
 # Live serving (prism_stories=live): what /trending lists and in what order.
 LISTED_FOR_H = 24  # a story is listed while its newest record was first reported within a day
 RUNNING_LISTED_FOR_H = 72  # a running story, three days
-HEAT_H = 6  # velocity: distinct outlets reporting on the story within six hours
 RELABEL_MIN = 20  # stories joined since: label, cast and hero re-read (the pass runs every 10 minutes)
 
 _REFRESH = f"""

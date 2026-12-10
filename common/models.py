@@ -309,10 +309,9 @@ class EventEntity(TimestampMixin, Base):
 
 
 class Story(TimestampMixin, Base):
-    """A trending community promoted to a durable, shareable identity. See
-    correlation/trending.py for how the reconciliation pass keeps `slug` stable
-    across coverage growth (match by overlap; merges point `merged_into` at the
-    oldest; stops-trending → status='dormant', never deleted)."""
+    """A durable, shareable story; `slug` is frozen at creation. Records join one
+    at birth in correlation/stories.py; a merge points `merged_into` at the
+    survivor (correlation/story_merge.py); a story is never deleted."""
 
     __tablename__ = "stories"
 

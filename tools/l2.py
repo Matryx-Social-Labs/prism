@@ -140,8 +140,8 @@ construction. Its own docstring says never to quote it as story accuracy.
 The winner sits on a shelf, not a spike: F1 stays 0.54-0.61 across resolution
 0.15-0.25 and entity weight 1.5-3.0.
 
-NOT SHIPPED. This is a measured recommendation for correlation/partition.py's
-edge builder, not a change to it.
+NOT SHIPPED. This was a measured recommendation for the partition's edge
+builder, which T-004 retired; stories are now joined in correlation/stories.py.
 """
 
 from __future__ import annotations

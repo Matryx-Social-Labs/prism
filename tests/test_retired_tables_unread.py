@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 import agent.rag as rag
 from common.config import get_settings
@@ -48,9 +49,9 @@ async def renamed():
         try:
             # One snapshot: rows other tests commit meanwhile cannot move the counts.
             await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
-        except Exception:
+        except (OperationalError, OSError):  # unreachable only; PRISM_REQUIRE_DB fails "no database"
             await session.close()
-            pytest.skip("no local database")
+            pytest.skip("no database")
         await session.execute(text("SET LOCAL lock_timeout = '10s'"))
         for name in RETIRED:
             table, _, column = name.partition(".")

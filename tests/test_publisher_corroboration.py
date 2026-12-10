@@ -111,6 +111,52 @@ async def test_genuinely_independent_outlets_still_each_count():
         await _teardown(eid, made)
 
 
+async def test_a_storys_cast_hero_and_regions():
+    """Cast: person/organization entities on two or more members (a place or a
+    one-member name is not cast). Hero: most memberships, then newest. Regions:
+    the members' union, sorted."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:6]
+    newer, covered = uuid.uuid4(), uuid.uuid4()
+    person, place, org = f"Shared Person {tag}", f"Shared Place {tag}", f"Lone Org {tag}"
+    ents = {person: (uuid.uuid4(), "person"), place: (uuid.uuid4(), "place"), org: (uuid.uuid4(), "organization")}
+    links = [(newer, person), (covered, person), (newer, place), (covered, place), (newer, org)]
+    made = {newer: [], covered: []}
+    try:
+        async with session_scope() as s:
+            for eid, regions, age in ((newer, ["IN-KA"], 0), (covered, ["IN-TN", "IN-KA"], 5)):
+                await s.execute(
+                    text("INSERT INTO events (id,title,sector,regions,last_updated_at) "
+                         "VALUES (:i,'a story',NULL,:r,now() - make_interval(hours => :a))"),
+                    {"i": str(eid), "r": regions, "a": age},
+                )
+            for name, (xid, kind) in ents.items():
+                await s.execute(text("INSERT INTO entities (id,slug,name,entity_type) VALUES (:i,:s,:n,:k)"),
+                                {"i": str(xid), "s": f"t-{xid}", "n": name, "k": kind})
+            for eid, name in links:
+                await s.execute(text("INSERT INTO event_entities (id,event_id,entity_id,role) "
+                                     "VALUES (:i,:e,:x,'subject')"),
+                                {"i": str(uuid.uuid4()), "e": str(eid), "x": str(ents[name][0])})
+            made[newer].append(await _article_from(s, newer, "ndtv", "ndtv", tag))
+            for outlet in ("thehindu", "timesofindia"):
+                made[covered].append(await _article_from(s, covered, outlet, outlet, tag))
+
+        async with session_scope() as s:
+            facts = await _community_facts(s, [str(newer), str(covered)])
+        assert facts["cast"] == [person]
+        assert facts["hero_event_id"] == str(covered), "two memberships outrank the newer one"
+        assert facts["regions"] == ["IN-KA", "IN-TN"]
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM event_entities WHERE event_id = ANY(CAST(:e AS uuid[]))"),
+                            {"e": [str(newer), str(covered)]})
+            await s.execute(text("DELETE FROM entities WHERE id = ANY(CAST(:i AS uuid[]))"),
+                            {"i": [str(xid) for xid, _ in ents.values()]})
+        for eid, rows in made.items():
+            await _teardown(eid, rows)
+
+
 async def _teardown(eid, made):
     async with session_scope() as s:
         await s.execute(text("DELETE FROM event_memberships WHERE event_id = :e"), {"e": str(eid)})
