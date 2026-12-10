@@ -84,19 +84,48 @@ class MeResponse(BaseModel):
     plan: str = "free"  # free | plus (common/billing.plan_for)
 
 
-@router.get("/api/v1/professions")
+class ProfessionOption(BaseModel):
+    slug: str
+    label: str
+
+
+class ProfessionGroup(BaseModel):
+    group: str
+    options: list[ProfessionOption]
+
+
+class ProfessionsResponse(BaseModel):
+    groups: list[ProfessionGroup]
+
+
+class LanguageOption(BaseModel):
+    code: str
+    name: str
+    native: str
+
+
+class LanguagesResponse(BaseModel):
+    languages: list[LanguageOption]
+    default: list[str]
+
+
+class OkResponse(BaseModel):
+    ok: bool
+
+
+@router.get("/api/v1/professions", response_model=ProfessionsResponse)
 async def professions():
     """Sign-up dropdown vocabulary (grouped by domain)."""
     return {"groups": grouped()}
 
 
-@router.get("/api/v1/languages")
+@router.get("/api/v1/languages", response_model=LanguagesResponse)
 async def languages():
     """Onboarding language picker vocabulary (native-script labels)."""
     return {"languages": offered(), "default": DEFAULT_LANGUAGES}
 
 
-@router.post("/api/v1/auth/request")
+@router.post("/api/v1/auth/request", response_model=OkResponse)
 async def request_link(body: MagicLinkRequest, db: AsyncSession = Depends(get_db)):
     if "@" not in body.email or len(body.email) > 320:
         raise HTTPException(status_code=422, detail="invalid email")

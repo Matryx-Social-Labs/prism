@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.25] - 2026-12-10
+
+### Changed — every public and reader reply in the API is typed (T-031 phase 1)
+- **The last 21 operations without a reply model have one**: the sign-in helpers, billing, the sitemaps,
+  regions and grievances. Each serves the same JSON as before. The contract check now runs with no
+  exemptions, so a new untyped reply fails CI.
+- **Four routes stay out of the published schema, named in one list** (`HIDDEN` in `api/contract.py`): the
+  Razorpay webhook, the health probe and the founders' two grievance routes. The check fails if any other
+  public, reader or metered route is hidden, including one added outside FastAPI's own routing.
+- **Confirming a payment and starting a checkout save their row before the reply is checked**, so a
+  malformed reply can no longer undo the record of a payment Razorpay has taken.
+- **Every public, reader and metered GET route is requested once in the tests and its body checked against
+  its model**, served with real rows, the sitemaps included.
+- No route, URL or reply body changes.
+
 ## [0.0.141.24] - 2026-12-10
 
 ### Added — record matching can run its judge outside the match lock; it is off (T-010 phase 2)

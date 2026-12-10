@@ -292,6 +292,57 @@
         "title": "AskRequest",
         "type": "object"
       },
+      "AtomRecord": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "updated"
+        ],
+        "title": "AtomRecord",
+        "type": "object"
+      },
+      "AtomRecords": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/AtomRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "AtomRecords",
+        "type": "object"
+      },
       "Beacon": {
         "properties": {
           "d": {
@@ -339,6 +390,182 @@
           "e"
         ],
         "title": "Beacon",
+        "type": "object"
+      },
+      "BillingMe": {
+        "description": "A free reader gets only `plan`; a subscriber gets every key (the route excludes what the handler did not set).",
+        "properties": {
+          "cancel_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel At"
+          },
+          "current_period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Paise"
+          },
+          "refund_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Id"
+          },
+          "refundable_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refundable Until"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "BillingMe",
+        "type": "object"
+      },
+      "BillingPayment": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "invoice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Url"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "refunded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paid_at",
+          "plan",
+          "amount_paise",
+          "status",
+          "invoice_url",
+          "invoice_id",
+          "payment_id"
+        ],
+        "title": "BillingPayment",
         "type": "object"
       },
       "BranchNodeOut": {
@@ -515,6 +742,31 @@
         "title": "CancelIn",
         "type": "object"
       },
+      "CancelOut": {
+        "properties": {
+          "access_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Until"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "access_until"
+        ],
+        "title": "CancelOut",
+        "type": "object"
+      },
       "CastRef": {
         "properties": {
           "indexable": {
@@ -560,6 +812,60 @@
           "plan"
         ],
         "title": "CheckoutIn",
+        "type": "object"
+      },
+      "CheckoutOut": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "subscription_id": {
+            "title": "Subscription Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subscription_id",
+          "key_id",
+          "plan",
+          "label",
+          "amount_paise",
+          "period",
+          "starts_at"
+        ],
+        "title": "CheckoutOut",
         "type": "object"
       },
       "ClaimOut": {
@@ -2748,6 +3054,29 @@
         "title": "GoogleSignIn",
         "type": "object"
       },
+      "GrievanceFiled": {
+        "properties": {
+          "acknowledged": {
+            "title": "Acknowledged",
+            "type": "boolean"
+          },
+          "decide_by": {
+            "title": "Decide By",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "acknowledged",
+          "decide_by"
+        ],
+        "title": "GrievanceFiled",
+        "type": "object"
+      },
       "GrievanceIn": {
         "properties": {
           "body": {
@@ -2802,6 +3131,77 @@
         "title": "GrievanceIn",
         "type": "object"
       },
+      "GrievanceMonth": {
+        "properties": {
+          "median_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Days"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "received",
+          "resolved",
+          "rejected",
+          "open",
+          "median_days"
+        ],
+        "title": "GrievanceMonth",
+        "type": "object"
+      },
+      "GrievanceReport": {
+        "properties": {
+          "decide_within_days": {
+            "title": "Decide Within Days",
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/GrievanceMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "since": {
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "decide_within_days",
+          "months"
+        ],
+        "title": "GrievanceReport",
+        "type": "object"
+      },
       "Headline": {
         "description": "The newest member's headline in one language.",
         "properties": {
@@ -2851,6 +3251,22 @@
           }
         },
         "title": "Headline",
+        "type": "object"
+      },
+      "HistoryOut": {
+        "properties": {
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/BillingPayment"
+            },
+            "title": "Payments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "payments"
+        ],
+        "title": "HistoryOut",
         "type": "object"
       },
       "HubDesk": {
@@ -2987,6 +3403,53 @@
           "parent_impact_id"
         ],
         "title": "ImpactOut",
+        "type": "object"
+      },
+      "LanguageOption": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "native": {
+            "title": "Native",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "native"
+        ],
+        "title": "LanguageOption",
+        "type": "object"
+      },
+      "LanguagesResponse": {
+        "properties": {
+          "default": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Default",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageOption"
+            },
+            "title": "Languages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "languages",
+          "default"
+        ],
+        "title": "LanguagesResponse",
         "type": "object"
       },
       "LensCite": {
@@ -3145,6 +3608,95 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "NewsRecord": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "published_at"
+        ],
+        "title": "NewsRecord",
+        "type": "object"
+      },
+      "NewsRecords": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/NewsRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "NewsRecords",
+        "type": "object"
+      },
+      "NextPlan": {
+        "properties": {
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Paise"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "plan",
+          "starts_at",
+          "price_paise"
+        ],
+        "title": "NextPlan",
+        "type": "object"
+      },
+      "OkResponse": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "OkResponse",
+        "type": "object"
+      },
       "OutletRef": {
         "description": "One registered source behind a story, as the reader sees it: a short code\nfor the monogram and its place on the coverage bar (common/outlets.py).",
         "properties": {
@@ -3212,6 +3764,36 @@
         "title": "PauseIn",
         "type": "object"
       },
+      "PauseOut": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "paid_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Until"
+          },
+          "paused_until": {
+            "title": "Paused Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "paused_until",
+          "paid_until"
+        ],
+        "title": "PauseOut",
+        "type": "object"
+      },
       "PerspectiveOut": {
         "properties": {
           "article_ids": {
@@ -3255,6 +3837,148 @@
           "article_ids"
         ],
         "title": "PerspectiveOut",
+        "type": "object"
+      },
+      "PlanPrice": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "label",
+          "amount_paise",
+          "period"
+        ],
+        "title": "PlanPrice",
+        "type": "object"
+      },
+      "PlansOut": {
+        "properties": {
+          "checkout_ready": {
+            "title": "Checkout Ready",
+            "type": "boolean"
+          },
+          "founding_left": {
+            "title": "Founding Left",
+            "type": "integer"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "offer": {
+            "title": "Offer",
+            "type": "boolean"
+          },
+          "offer_ends": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Ends"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanPrice"
+            },
+            "title": "Plans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "offer",
+          "offer_ends",
+          "founding_left",
+          "plans",
+          "checkout_ready",
+          "key_id"
+        ],
+        "title": "PlansOut",
+        "type": "object"
+      },
+      "ProfessionGroup": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ProfessionOption"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group",
+          "options"
+        ],
+        "title": "ProfessionGroup",
+        "type": "object"
+      },
+      "ProfessionOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "label"
+        ],
+        "title": "ProfessionOption",
+        "type": "object"
+      },
+      "ProfessionsResponse": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ProfessionGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "ProfessionsResponse",
         "type": "object"
       },
       "ProfileRequest": {
@@ -3677,6 +4401,78 @@
         "title": "RecordVersion",
         "type": "object"
       },
+      "RefundOut": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "ended_at": {
+            "title": "Ended At",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "refund_id": {
+            "title": "Refund Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "refund_id",
+          "amount_paise",
+          "ended_at"
+        ],
+        "title": "RefundOut",
+        "type": "object"
+      },
+      "RegionOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "covered": {
+            "title": "Covered",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "covered"
+        ],
+        "title": "RegionOut",
+        "type": "object"
+      },
+      "RegionsResponse": {
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "title": "States",
+            "type": "array"
+          }
+        },
+        "required": [
+          "country",
+          "states"
+        ],
+        "title": "RegionsResponse",
+        "type": "object"
+      },
       "RelatedStoryOut": {
         "description": "A different story that touches this one: by a causal note the thread\nlinker wrote across the boundary, or by cast the two share. Never drawn on\nthe route; said beside it.",
         "properties": {
@@ -3734,6 +4530,24 @@
           "last_updated_at"
         ],
         "title": "RelatedStoryOut",
+        "type": "object"
+      },
+      "ResumeOut": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "status"
+        ],
+        "title": "ResumeOut",
         "type": "object"
       },
       "RouteNodeOut": {
@@ -3924,6 +4738,180 @@
           "needs_profile"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "SitemapEntities": {
+        "properties": {
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/SitemapEntity"
+            },
+            "title": "Entities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entities"
+        ],
+        "title": "SitemapEntities",
+        "type": "object"
+      },
+      "SitemapEntity": {
+        "properties": {
+          "last_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Updated At"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "last_updated_at",
+          "record_count"
+        ],
+        "title": "SitemapEntity",
+        "type": "object"
+      },
+      "SitemapMonth": {
+        "properties": {
+          "lastmod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastmod"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "records",
+          "lastmod"
+        ],
+        "title": "SitemapMonth",
+        "type": "object"
+      },
+      "SitemapMonths": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/SitemapMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "SitemapMonths",
+        "type": "object"
+      },
+      "SitemapRecord": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lastmod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastmod"
+          }
+        },
+        "required": [
+          "id",
+          "lastmod"
+        ],
+        "title": "SitemapRecord",
+        "type": "object"
+      },
+      "SitemapRecords": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/SitemapRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "SitemapRecords",
+        "type": "object"
+      },
+      "SitemapStories": {
+        "properties": {
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/SitemapStory"
+            },
+            "title": "Stories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stories"
+        ],
+        "title": "SitemapStories",
+        "type": "object"
+      },
+      "SitemapStory": {
+        "properties": {
+          "lastmod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastmod"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "lastmod"
+        ],
+        "title": "SitemapStory",
         "type": "object"
       },
       "SourceRef": {
@@ -5181,6 +6169,34 @@
         "title": "VerifyIn",
         "type": "object"
       },
+      "VerifyOut": {
+        "properties": {
+          "entitled": {
+            "title": "Entitled",
+            "type": "boolean"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "plan",
+          "status",
+          "entitled"
+        ],
+        "title": "VerifyOut",
+        "type": "object"
+      },
       "VerifyRequest": {
         "properties": {
           "link": {
@@ -5693,7 +6709,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -5876,7 +6894,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -5928,7 +6948,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -5970,7 +6992,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -6012,7 +7036,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/BillingMe"
+                }
               }
             },
             "description": "Successful Response"
@@ -6064,7 +7090,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PauseOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -6093,7 +7121,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PlansOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -6110,35 +7140,6 @@
           }
         },
         "summary": "Plans",
-        "tags": [
-          "reader"
-        ]
-      }
-    },
-    "/api/v1/billing/razorpay/webhook": {
-      "post": {
-        "operationId": "billing_razorpay_webhook",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Client Error"
-          }
-        },
-        "summary": "Razorpay Webhook",
         "tags": [
           "reader"
         ]
@@ -6164,7 +7165,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -6206,7 +7209,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -6258,7 +7263,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -7042,7 +8049,9 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/GrievanceFiled"
+                }
               }
             },
             "description": "Successful Response"
@@ -7072,7 +8081,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/GrievanceReport"
+                }
               }
             },
             "description": "Successful Response"
@@ -7102,7 +8113,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/LanguagesResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -7257,7 +8270,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProfessionsResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -7287,7 +8302,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/RegionsResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -7446,7 +8463,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AtomRecords"
+                }
               }
             },
             "description": "Successful Response"
@@ -7476,7 +8495,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SitemapEntities"
+                }
               }
             },
             "description": "Successful Response"
@@ -7506,7 +8527,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/NewsRecords"
+                }
               }
             },
             "description": "Successful Response"
@@ -7555,7 +8578,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SitemapRecords"
+                }
               }
             },
             "description": "Successful Response"
@@ -7585,7 +8610,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SitemapMonths"
+                }
               }
             },
             "description": "Successful Response"
@@ -7615,7 +8642,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SitemapStories"
+                }
               }
             },
             "description": "Successful Response"
@@ -8229,52 +9258,6 @@
         "summary": "Watchlist Events",
         "tags": [
           "reader"
-        ]
-      }
-    },
-    "/healthz": {
-      "get": {
-        "description": "Liveness, plus the queue depth behind each stage.\n\n`SELECT 1` alone was the whole check, and it is exactly the wrong thing to\nmeasure: the pipeline's characteristic failure is not a database that stopped\nanswering, it is a stage that keeps answering while its backlog grows. On\n2026-09-03 the gate approved items ~35x faster than enrichment consumed them,\n1,023 relevant articles were collected and never enriched, and nothing\nanywhere reported it. The only stream-size code in the repo was STREAM_MAXLEN,\nwhich silently DISCARDS old entries at 100k.\n\nNever fails the check on a backlog. A deep queue is a capacity problem, not a\nliveness problem, and a health endpoint that goes red on one would take the\nAPI out of rotation for a condition the API cannot cause or fix.",
-        "operationId": "meta_healthz",
-        "parameters": [
-          {
-            "description": "Recent observation window used for stage-latency telemetry.",
-            "in": "query",
-            "name": "freshness_window_hours",
-            "required": false,
-            "schema": {
-              "default": 24,
-              "description": "Recent observation window used for stage-latency telemetry.",
-              "maximum": 168,
-              "minimum": 1,
-              "title": "Freshness Window Hours",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "4XX": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Client Error"
-          }
-        },
-        "summary": "Healthz",
-        "tags": [
-          "public"
         ]
       }
     }
