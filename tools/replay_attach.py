@@ -91,6 +91,7 @@ EXTRA = (
     f"CREATE UNIQUE INDEX ON {S}.entities (slug)",
     f"CREATE UNIQUE INDEX ON {S}.event_entities (event_id, entity_id)",
     *(f"CREATE UNIQUE INDEX ON {S}.{t} (id)" for t in ("events", "entities", "articles", "raw_items", "sources")),
+    f"CREATE INDEX ON {S}.raw_items ((coalesce(url_canonical, url)))",  # the URL tier's lookup
     f"CREATE INDEX ON {S}.enrichments (article_id)",
     f"CREATE INDEX ON {S}.article_chunks (article_id)",
 )
