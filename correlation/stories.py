@@ -27,8 +27,9 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from typing import NamedTuple
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common import timings
@@ -397,33 +398,54 @@ def _placeable(rec) -> bool:
     return rec is not None and rec.merged_into is None and not rec.placed
 
 
-async def _decide(session: AsyncSession, rec) -> tuple[uuid.UUID | None, float | None, str | None, list[dict]]:
-    """The story the record joins (None: it founds one), the judge's score and
-    facet for it, and the verdict rows to keep. Reads and the judge; no writes."""
+class JudgeFailed(Exception):
+    """The story judge failed or timed out: nothing was decided."""
+
+
+class Decision(NamedTuple):
+    story_id: uuid.UUID | None  # None: the record founds a story
+    noul: float | None
+    facet: str | None
+    verdicts: list[dict]  # story_verdicts rows to keep
+
+
+async def _decide(session: AsyncSession, rec: Row) -> Decision:
+    """The story the record joins, from its candidates and one judge call. Reads
+    and the judge only, no writes. Raises JudgeFailed when the judge does."""
     candidates = await _candidates(session, rec)
     if not candidates:
-        return None, None, None, []
+        return Decision(None, None, None, [])
     blocks = [await _story_block(session, sid, rec) for sid, _ in candidates]
     try:
         answers, model = await _judge(rec, blocks)
-    except Exception as exc:  # noqa: BLE001 — an unjudged record founds its own story; the merge pass folds it later
-        logger.warning("story_assign_failed", event_id=str(rec.id), error=str(exc)[:160])
-        return None, None, None, []
+    except Exception as exc:
+        raise JudgeFailed(str(exc)[:160]) from exc
     verdicts = [{"e": str(rec.id), "s": str(sid), "n": n, "f": f, "d": d, "m": model}
                 for (sid, d), (n, f) in zip(candidates, answers, strict=True)]
     meta = await _meta(session, [sid for sid, _ in candidates])
     passing = [(sid, n, f) for (sid, _), (n, f) in zip(candidates, answers, strict=True)
                if sid in meta and n >= join_floor(meta[sid].scope)]
     if not passing:
-        return None, None, None, verdicts
-    sid, noul, facet = _established(meta, passing)
-    return sid, noul, facet, verdicts
+        return Decision(None, None, None, verdicts)
+    return Decision(*_established(meta, passing), verdicts)
 
 
-async def assign_story(session: AsyncSession, event_id: uuid.UUID) -> uuid.UUID | None:
+async def _keep_verdicts(session: AsyncSession, verdicts: list[dict]) -> None:
+    if verdicts:
+        await session.execute(
+            text("INSERT INTO story_verdicts (event_id, story_id, noul, facet, distance, model) "
+                 "VALUES (:e, :s, :n, :f, :d, :m) ON CONFLICT (event_id, story_id) DO UPDATE "
+                 "SET noul = EXCLUDED.noul, facet = EXCLUDED.facet, model = EXCLUDED.model"),
+            verdicts,
+        )
+
+
+async def assign_story(session: AsyncSession, event_id: uuid.UUID, *, strict: bool = False) -> uuid.UUID | None:
     """Place one record in exactly one story (prism_stories shadow|live). Returns
     the story, or None when off, merged away or already placed. Serialised: two
-    records of one new story arriving together must not found two stories."""
+    records of one new story arriving together must not found two stories.
+    A failed judge founds a story (the merge pass folds it later), unless
+    `strict` (the story loop), where JudgeFailed goes to the loop's retry."""
     mode = get_settings().prism_stories
     if mode not in ("shadow", "live"):
         return None
@@ -437,55 +459,59 @@ async def assign_story(session: AsyncSession, event_id: uuid.UUID) -> uuid.UUID 
     rec = await _record(session, event_id)
     if not _placeable(rec):
         return None
-    sid, noul, facet, verdicts = await _decide(session, rec)
+    try:
+        d = await _decide(session, rec)
+    except JudgeFailed as exc:
+        if strict:
+            raise
+        logger.warning("story_assign_failed", event_id=str(event_id), error=str(exc))
+        d = None
     if get_settings().prism_story_loop == "shadow":
-        await _compare_with_early(event_id, sid)
-    if verdicts:
-        await session.execute(
-            text("INSERT INTO story_verdicts (event_id, story_id, noul, facet, distance, model) "
-                 "VALUES (:e, :s, :n, :f, :d, :m) ON CONFLICT (event_id, story_id) DO UPDATE "
-                 "SET noul = EXCLUDED.noul, facet = EXCLUDED.facet, model = EXCLUDED.model"),
-            verdicts,
-        )
-    if sid is not None:
-        await _join(session, rec, sid, noul, facet)
-        return sid
+        await _compare_with_early(event_id, d.story_id if d else None, judged=d is not None)
+    if d is not None:
+        await _keep_verdicts(session, d.verdicts)
+        if d.story_id is not None:
+            await _join(session, rec, d.story_id, d.noul, d.facet)
+            return d.story_id
     # Live, a new story waits unlisted until refresh_stories finds it earned (two records, two outlets).
     return await _found(session, rec, "shadow" if mode == "shadow" else "dormant")
 
 
-# PRISM_STORY_LOOP=shadow: the loop's early decision, kept for the debounced assign to compare.
-SHADOW_KEY = "stories:shadow"
+# PRISM_STORY_LOOP=shadow: the loop's early decision, one key per record, kept a
+# day for the debounced assign to compare.
+SHADOW_PREFIX = "stories:shadow:"
 SHADOW_TTL_S = 86_400
 FOUNDS = "found"
 
 
 async def decide_in_shadow(session: AsyncSession, event_id: uuid.UUID) -> None:
-    """Decide the record's story now, with no lock and no writes, and remember it."""
+    """Decide the record's story now, with no lock and no writes, and remember it.
+    A failed judge remembers nothing: the late line then reads early="none"."""
     if get_settings().prism_stories not in ("shadow", "live"):
         return
     rec = await _record(session, event_id)
     if not _placeable(rec):
         return
-    sid, *_ = await _decide(session, rec)
-    redis = get_redis()
-    await redis.hset(SHADOW_KEY, str(event_id), str(sid) if sid else FOUNDS)
-    await redis.expire(SHADOW_KEY, SHADOW_TTL_S)
-
-
-async def _compare_with_early(event_id: uuid.UUID, late: uuid.UUID | None) -> None:
-    """One story_loop_shadow line: did the early decision match this one?"""
     try:
-        redis = get_redis()
-        early = await redis.hget(SHADOW_KEY, str(event_id))
-        if early is None:
-            return  # the loop has not decided it (behind, or abandoned)
-        await redis.hdel(SHADOW_KEY, str(event_id))
+        d = await _decide(session, rec)
+    except JudgeFailed as exc:
+        logger.warning("story_shadow_judge_failed", event_id=str(event_id), error=str(exc))
+        return
+    await get_redis().set(f"{SHADOW_PREFIX}{event_id}", str(d.story_id) if d.story_id else FOUNDS,
+                          ex=SHADOW_TTL_S)
+
+
+async def _compare_with_early(event_id: uuid.UUID, late: uuid.UUID | None, *, judged: bool) -> None:
+    """One story_loop_shadow line per late placement. `same` is None, counted as
+    neither agreement nor disagreement, when either side has no decision."""
+    try:
+        early = await get_redis().getdel(f"{SHADOW_PREFIX}{event_id}") or "none"
     except Exception:  # noqa: BLE001 — a comparison is never worth a placement
         logger.exception("story_loop_shadow_unreadable", event_id=str(event_id))
         return
-    late_s = str(late) if late else FOUNDS
-    logger.info("story_loop_shadow", event_id=str(event_id), early=early, late=late_s, same=early == late_s)
+    late_s = (str(late) if late else FOUNDS) if judged else "judge_failed"
+    same = early == late_s if judged and early != "none" else None
+    logger.info("story_loop_shadow", event_id=str(event_id), early=early, late=late_s, same=same)
 
 
 def join_floor(scope: str | None) -> float:

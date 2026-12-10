@@ -6,12 +6,14 @@ creates a new one. Upserts entities, rebuilds the event projection, then
 runs perspective grouping + impact propagation and emits event.updates.
 """
 
+import asyncio
 import json
 import time
 import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
+from typing import NamedTuple
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -577,11 +579,25 @@ async def _link_follow_up(session, article_id: uuid.UUID, event_id: uuid.UUID) -
 DIRTY_KEY = "dirty:events"
 STORY_KEY = "dirty:stories"  # new records for the story loop (PRISM_STORY_LOOP), due at once
 ANALYSIS_DEBOUNCE_S = 90  # coalesce a burst of coverage for one story into one pass
-# A failed item is retried this far out, doubling each time (self-heals credit stalls);
-# MAX_RETRIES of them span ~21 h, then the item is dropped and logged at error.
-RETRY_BACKOFF_S = 300
+RETRY_BACKOFF_S = 300  # _requeue: the first retry's delay, doubling
 MAX_RETRIES = 8
 SWEEP_BATCH = 20
+
+
+class _QueueLogs(NamedTuple):
+    """A queue's log and timing names, spelled out so each can be grepped."""
+
+    claimed: str
+    queue_age: str
+    failed: str
+    requeue_failed: str
+    abandoned: str
+
+
+ANALYSIS_LOGS = _QueueLogs("analysis_claimed", "analysis.queue_age", "deferred_analysis_failed",
+                           "analysis_requeue_failed", "analysis_abandoned")
+STORY_LOGS = _QueueLogs("story_claimed", "story.queue_age", "deferred_story_failed",
+                        "story_requeue_failed", "story_abandoned")
 
 
 async def mark_event_dirty(event_id: uuid.UUID) -> None:
@@ -605,15 +621,15 @@ async def mark_story_due(event_id: uuid.UUID) -> None:
 
 async def run_due_analyses() -> int:
     """Drain events whose debounce has elapsed and analyze each once."""
-    return await _drain(DIRTY_KEY, "analysis", analyze_event_now)
+    return await _drain(DIRTY_KEY, ANALYSIS_LOGS, analyze_event_now)
 
 
 async def run_due_stories() -> int:
     """Place the records the story loop has queued (PRISM_STORY_LOOP)."""
-    return await _drain(STORY_KEY, "story", _place_early)
+    return await _drain(STORY_KEY, STORY_LOGS, _place_early)
 
 
-async def _drain(key: str, name: str, work: Callable[[uuid.UUID], Awaitable[object]]) -> int:
+async def _drain(key: str, logs: _QueueLogs, work: Callable[[uuid.UUID], Awaitable[object]]) -> int:
     """Claim each due item of the `key` queue and run `work` on it, one at a time."""
     redis = get_redis()
     due = await redis.zrangebyscore(key, 0, time.time(), start=0, num=SWEEP_BATCH, withscores=True)
@@ -623,46 +639,54 @@ async def _drain(key: str, name: str, work: Callable[[uuid.UUID], Awaitable[obje
         if not await redis.zrem(key, eid):
             continue  # another sweeper claimed it
         queue_age_ms = (time.time() - due_at) * 1000
-        logger.info(f"{name}_claimed", event_id=eid, queue_age_ms=round(queue_age_ms, 1))
-        await timings.observe(f"{name}.queue_age", queue_age_ms)
+        logger.info(logs.claimed, event_id=eid, queue_age_ms=round(queue_age_ms, 1))
+        await timings.observe(logs.queue_age, queue_age_ms)
         try:
             await work(uuid.UUID(eid))
+        except asyncio.CancelledError:  # shutdown: the claimed item goes back, due now
+            await redis.zadd(key, {eid: time.time()}, nx=True)
+            raise
         except Exception:
-            logger.exception(f"deferred_{name}_failed", event_id=eid)
-            await _requeue(key, name, eid)
+            logger.exception(logs.failed, event_id=eid)
+            await _requeue(key, logs, eid)
             continue
         done += 1
-        await redis.hdel(f"{key}:attempts", eid)
+        try:
+            await redis.hdel(f"{key}:attempts", eid)
+        except Exception:  # noqa: BLE001 — a stale count only shortens a later retry run
+            logger.exception(logs.requeue_failed, event_id=eid, step="clear_attempts")
     return done
 
 
-async def _requeue(key: str, name: str, eid: str) -> None:
+async def _requeue(key: str, logs: _QueueLogs, eid: str) -> None:
     """The item was claimed (zrem), so a transient failure (an LLM timeout, credits
-    exhausted mid-run) would leave it undone for good: retry it, the backoff
-    doubling, and after MAX_RETRIES drop it, loudly. A dropped analysis heals when
-    the next member's mark_event_dirty schedules it again (the record carries no
-    analysed_members marker); a dropped placement, in the analysis' assign_story."""
+    exhausted mid-run) would leave it undone for good: retry it after
+    RETRY_BACKOFF_S, doubling, and after MAX_RETRIES (~21 h) drop it. A dropped
+    analysis runs again only if another member joins the record (mark_event_dirty);
+    with none, the error line is its only trace. A dropped placement was already
+    made by the analysis' assign_story."""
     attempts_key = f"{key}:attempts"
     try:
         redis = get_redis()
         attempts = await redis.hincrby(attempts_key, eid, 1)
         if attempts > MAX_RETRIES:
             await redis.hdel(attempts_key, eid)
-            logger.error(f"{name}_abandoned", event_id=eid, attempts=attempts)
+            logger.error(logs.abandoned, event_id=eid, attempts=attempts)
             return
         await redis.zadd(key, {eid: time.time() + RETRY_BACKOFF_S * 2 ** (attempts - 1)}, nx=True)
     except Exception:
-        logger.exception(f"{name}_requeue_failed", event_id=eid)
+        logger.exception(logs.requeue_failed, event_id=eid)
 
 
 async def _place_early(event_id: uuid.UUID) -> None:
-    """The story loop: on, place the record now; shadow, only decide and remember."""
+    """The story loop: on, place the record now (a failed judge is retried, not
+    founded); shadow, only decide and remember."""
     loop = get_settings().prism_story_loop
     if loop == "off":
         return  # queued before the flag went off; the analysis places it
     async with session_scope() as session:
         if loop == "on":
-            await assign_story(session, event_id)
+            await assign_story(session, event_id, strict=True)
         else:
             await decide_in_shadow(session, event_id)
 

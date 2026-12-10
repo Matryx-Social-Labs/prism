@@ -417,6 +417,9 @@ class _Dirty:
     async def hdel(self, *_a):  # a success clears its retry count
         return 0
 
+    async def hincrby(self, *_a):  # a failure counts its retries
+        return 1
+
 
 async def test_queue_age_is_observed_only_for_what_this_sweeper_claimed(monkeypatch, recorded, log):
     import time

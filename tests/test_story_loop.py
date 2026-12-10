@@ -46,20 +46,22 @@ async def _redis_ok() -> bool:
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def keys(monkeypatch):
-    """This test's own queues and shadow hash."""
+    """This test's own queues and shadow keys."""
     if not await _redis_ok():
         pytest.skip("no redis")
     tag = uuid.uuid4().hex[:8]
     monkeypatch.setattr(consumer, "STORY_KEY", f"test.stories.{tag}")
     monkeypatch.setattr(consumer, "DIRTY_KEY", f"test.events.{tag}")
-    monkeypatch.setattr(stories, "SHADOW_KEY", f"test.shadow.{tag}")
+    monkeypatch.setattr(stories, "SHADOW_PREFIX", f"test.shadow.{tag}:")
     yield
-    await get_redis().delete(
+    r = get_redis()
+    shadows = [k async for k in r.scan_iter(match=f"{stories.SHADOW_PREFIX}*")]
+    await r.delete(
         consumer.STORY_KEY,
         f"{consumer.STORY_KEY}:attempts",
         consumer.DIRTY_KEY,
         f"{consumer.DIRTY_KEY}:attempts",
-        stories.SHADOW_KEY,
+        *shadows,
     )
 
 
@@ -126,16 +128,21 @@ async def test_the_fallback_does_not_queue_behind_the_lock_for_a_placed_record(
             assert await asyncio.wait_for(stories.assign_story(s, eid), 2) is None
 
 
-async def _until_waiting(session, n: int) -> None:
-    """Until n sessions wait on an advisory lock."""
+async def _until_waiting(session, pids: list[int], n: int) -> None:
+    """Until n of this test's racers (their backend pids) wait on an advisory lock:
+    on a shared Postgres, a stranger's waiting lock must not count."""
     deadline = time.monotonic() + LOCK_WAIT_S
     while time.monotonic() < deadline:
         waiting = (
             await session.execute(
-                text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")
+                text(
+                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
+                    "AND pid = ANY(CAST(:pids AS int[]))"
+                ),
+                {"pids": pids},
             )
         ).scalar_one()
-        if waiting >= n:
+        if len(pids) >= n and waiting >= n:
             return
         await asyncio.sleep(0.05)
     raise AssertionError(f"fewer than {n} sessions reached the lock")
@@ -152,10 +159,21 @@ async def test_the_loop_and_the_fallback_place_a_record_once(monkeypatch, jev, k
         async with session_scope() as s:
             return await stories.assign_story(s, eid)
 
+    pids: list[int] = []
+    take_lock = stories.wait_for_xact_lock
+
+    async def recording(session, key):
+        pids.append((await session.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+        await take_lock(session, key)
+
+    monkeypatch.setattr(stories, "wait_for_xact_lock", recording)
+
     async with session_scope() as holder:
         await wait_for_xact_lock(holder, "stories.assign")
         racers = asyncio.gather(consumer.run_due_stories(), fallback(), return_exceptions=True)
-        await _until_waiting(holder, 2)  # both read the record unplaced before either took the lock
+        await _until_waiting(
+            holder, pids, 2
+        )  # both read the record unplaced before either took the lock
     loop_done, fallback_sid = await asyncio.wait_for(racers, LOCK_WAIT_S)
 
     assert loop_done == 1 and not isinstance(fallback_sid, BaseException)
@@ -206,7 +224,17 @@ async def test_the_mark_sees_its_record_committed(monkeypatch, jev, keys, match)
 # ── T4: retries back off, then give up loudly ────────────────────────────────
 
 
-async def test_a_failing_placement_backs_off_then_is_abandoned(monkeypatch, keys):
+@pytest.mark.parametrize(
+    "queue, sweep, work, abandoned",
+    [
+        ("STORY_KEY", "run_due_stories", "_place_early", "story_abandoned"),
+        # the analysis queue retried every 300 s for ever before T-011
+        ("DIRTY_KEY", "run_due_analyses", "analyze_event_now", "analysis_abandoned"),
+    ],
+)
+async def test_a_failing_item_backs_off_then_is_abandoned(
+    monkeypatch, keys, queue, sweep, work, abandoned
+):
     monkeypatch.setattr(
         consumer, "logger", structlog.get_logger()
     )  # a pinned module logger escapes capture_logs
@@ -214,26 +242,46 @@ async def test_a_failing_placement_backs_off_then_is_abandoned(monkeypatch, keys
     async def boom(_event_id):
         raise RuntimeError("judge down")
 
-    monkeypatch.setattr(consumer, "_place_early", boom)
+    monkeypatch.setattr(consumer, work, boom)
+    key, run = getattr(consumer, queue), getattr(consumer, sweep)
     r, eid = get_redis(), str(uuid.uuid4())
-    attempts = f"{consumer.STORY_KEY}:attempts"
-    await r.zadd(consumer.STORY_KEY, {eid: time.time() - 1})
+    attempts = f"{key}:attempts"
+    await r.zadd(key, {eid: time.time() - 1})
     for n in range(1, consumer.MAX_RETRIES + 1):
         before = time.time()
-        assert await consumer.run_due_stories() == 0
+        assert await run() == 0
         assert int(await r.hget(attempts, eid)) == n
         backoff = consumer.RETRY_BACKOFF_S * 2 ** (n - 1)
-        assert before + backoff <= await r.zscore(consumer.STORY_KEY, eid) <= time.time() + backoff
-        await r.zadd(consumer.STORY_KEY, {eid: time.time() - 1}, xx=True)  # due again
+        assert before + backoff <= await r.zscore(key, eid) <= time.time() + backoff
+        await r.zadd(key, {eid: time.time() - 1}, xx=True)  # due again
 
     with capture_logs() as logs:
-        await consumer.run_due_stories()
+        await run()
 
-    assert await r.zscore(consumer.STORY_KEY, eid) is None
+    assert await r.zscore(key, eid) is None
     assert await r.hget(attempts, eid) is None
-    assert [
-        e["log_level"] for e in logs if e["event"] == "story_abandoned" and e["event_id"] == eid
-    ] == ["error"]
+    assert [e["log_level"] for e in logs if e["event"] == abandoned and e["event_id"] == eid] == [
+        "error"
+    ]
+
+
+async def test_a_sweep_cancelled_mid_work_puts_its_item_back(monkeypatch, keys):
+    started = asyncio.Event()
+
+    async def hang(_event_id):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(consumer, "_place_early", hang)
+    r, eid = get_redis(), str(uuid.uuid4())
+    await r.zadd(consumer.STORY_KEY, {eid: time.time() - 60})
+    sweep = asyncio.create_task(consumer.run_due_stories())
+    await asyncio.wait_for(started.wait(), LOCK_WAIT_S)
+    assert await r.zscore(consumer.STORY_KEY, eid) is None, "claimed"
+    sweep.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sweep
+    assert await r.zscore(consumer.STORY_KEY, eid) <= time.time(), "back, and due"
 
 
 # ── T5: shadow decides, writes nothing, and is compared ──────────────────────
@@ -252,6 +300,9 @@ async def test_shadow_writes_nothing_and_the_later_assign_reports_agreement(monk
         await stories.assign_story(s, anchor)
     agrees = await _committed_record(f"Rescue teams reach the dam {tag}", _at(g, 0.05))
     differs = await _committed_record(f"Dam inquiry ordered {tag}", _at(g, 0.05))
+    unseen = await _committed_record(
+        f"Dam toll rises {tag}", _at(g, 0.05)
+    )  # the loop never got to it
     answers[anchor_title] = 0.9
 
     for eid in (agrees, differs):
@@ -275,10 +326,19 @@ async def test_shadow_writes_nothing_and_the_later_assign_reports_agreement(monk
         answers[anchor_title] = 0.0  # the judge changes its mind: the late assign founds a story
         async with session_scope() as s:
             await stories.assign_story(s, differs)
+            await stories.assign_story(s, unseen)
 
-    lines = [(e["event_id"], e["same"]) for e in logs if e["event"] == "story_loop_shadow"]
-    assert lines == [(str(agrees), True), (str(differs), False)]
-    assert await get_redis().hlen(stories.SHADOW_KEY) == 0
+    lines = [
+        (e["event_id"], e["early"] == "none", e["same"])
+        for e in logs
+        if e["event"] == "story_loop_shadow"
+    ]
+    assert lines == [
+        (str(agrees), False, True),
+        (str(differs), False, False),
+        (str(unseen), True, None),  # the denominator: placed late, never decided early
+    ]
+    assert [k async for k in get_redis().scan_iter(match=f"{stories.SHADOW_PREFIX}*")] == []
 
 
 # ── T6: a placement is stamped when it is written ────────────────────────────
@@ -319,3 +379,96 @@ async def test_a_placement_is_stamped_after_the_judge_not_at_transaction_start(m
         for row in rows:
             assert (row.created_at - began).total_seconds() >= JUDGE_S, row.event_id
         await s.rollback()
+
+
+# ── a failed judge ───────────────────────────────────────────────────────────
+
+
+async def _judge_down(*_a, **_k):
+    raise TimeoutError("judge down")
+
+
+async def _story_and_neighbour(tag: str) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, str]:
+    """A placed record (its story) and an unplaced one near it: (story, anchor, near, title)."""
+    g, title = _direction(), f"Flood warning issued {tag}"
+    anchor = await _committed_record(title, g)
+    async with session_scope() as s:
+        sid = await stories.assign_story(s, anchor)
+    return sid, anchor, await _committed_record(f"Flood waters rise {tag}", _at(g, 0.05)), title
+
+
+async def test_with_the_loop_on_a_failed_judge_is_retried_and_the_fallback_still_places(
+    monkeypatch,
+    jev,  # noqa: F811
+    keys,
+):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    _loop(monkeypatch, "on")
+    _, _, near, _ = await _story_and_neighbour(uuid.uuid4().hex[:6])
+    monkeypatch.setattr(stories, "decide", _judge_down)
+    await get_redis().zadd(consumer.STORY_KEY, {str(near): time.time() - 1})
+
+    assert await consumer.run_due_stories() == 0
+    assert await get_redis().hget(f"{consumer.STORY_KEY}:attempts", str(near)) == "1"
+    async with session_scope() as s:
+        assert await _story_of(s, near) is None, "the loop does not found on a failed judge"
+    async with session_scope() as s:  # the analysis' assign: today's behaviour, it founds
+        assert await stories.assign_story(s, near) is not None
+
+
+async def test_in_shadow_a_failed_judge_is_neither_agreement_nor_disagreement(
+    monkeypatch,
+    jev,  # noqa: F811
+    keys,
+):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    _loop(monkeypatch, "shadow")
+    monkeypatch.setattr(stories, "logger", structlog.get_logger())
+    _, answers = jev
+    tag = uuid.uuid4().hex[:6]
+    sid, _, decided, title = await _story_and_neighbour(tag)
+    _, _, undecided, _ = await _story_and_neighbour(tag + "b")
+    answers[title] = 0.9
+    await consumer._place_early(decided)
+    judge = stories.decide
+    monkeypatch.setattr(stories, "decide", _judge_down)
+    await consumer._place_early(undecided)
+    assert await get_redis().get(f"{stories.SHADOW_PREFIX}{undecided}") is None
+
+    with capture_logs() as logs:  # the late judge is down too
+        for eid in (decided, undecided):
+            async with session_scope() as s:
+                await stories.assign_story(s, eid)
+    monkeypatch.setattr(stories, "decide", judge)
+
+    lines = {
+        e["event_id"]: (e["early"], e["late"], e["same"])
+        for e in logs
+        if e["event"] == "story_loop_shadow"
+    }
+    assert lines == {
+        str(decided): (str(sid), "judge_failed", None),
+        str(undecided): ("none", "judge_failed", None),
+    }
+
+
+async def test_an_article_joining_an_existing_record_is_not_queued(
+    monkeypatch,
+    jev,  # noqa: F811
+    keys,
+):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    _loop(monkeypatch, "on")
+    url = f"https://example.test/{uuid.uuid4().hex}"
+    first, payload = await _seeded(gist=_direction(), url=url)
+    await consumer.handle_enriched_item(payload)
+    await get_redis().delete(consumer.STORY_KEY)
+    second, payload = await _seeded(gist=_direction(), url=url)
+    await consumer.handle_enriched_item(payload)
+
+    [(founded, _)], [(joined, how)] = await _records_of(first), await _records_of(second)
+    assert joined == founded and how == "url_exact"
+    assert await get_redis().zcard(consumer.STORY_KEY) == 0
