@@ -696,6 +696,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description The reader's signed-in devices and browsers, newest first.
+         */
+        get: operations["auth_list_sessions"];
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Other Sessions
+         * @description Sign out everywhere but here: every other session of the reader's is revoked.
+         */
+        delete: operations["auth_revoke_other_sessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Session
+         * @description Sign one of the reader's sessions out. 404 alike for another reader's
+         *     session and for none, so an id never reveals whether it exists.
+         */
+        delete: operations["auth_revoke_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/professions": {
         parameters: {
             query?: never;
@@ -1629,6 +1674,21 @@ export interface components {
             workaround?: string | null;
         };
         /**
+         * DeviceIn
+         * @description The native app install signing in (common/auth.Device).
+         */
+        DeviceIn: {
+            /** App Version */
+            app_version?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "ios" | "android";
+        };
+        /**
          * DigestResponse
          * @description Market Pulse: the last 24 hours of business and finance reporting as a
          *     ticker board, most-corroborated first, and at most three lines read from it.
@@ -2121,6 +2181,7 @@ export interface components {
             access_token?: string | null;
             /** Credential */
             credential?: string | null;
+            device?: components["schemas"]["DeviceIn"] | null;
             /** Link */
             link?: string | null;
         };
@@ -2626,6 +2687,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** RevokedResponse */
+        RevokedResponse: {
+            /** Revoked */
+            revoked: number;
+        };
         /**
          * RouteNodeOut
          * @description One member of a story's route, enough to draw its glyph: the branch tree's
@@ -2693,14 +2759,42 @@ export interface components {
             /** Subsectors */
             subsectors: components["schemas"]["SubsectorOut"][];
         };
+        /** SessionOut */
+        SessionOut: {
+            /** App Version */
+            app_version: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Platform */
+            platform: string | null;
+        };
         /** SessionResponse */
         SessionResponse: {
             /** Email */
             email: string;
             /** Needs Profile */
             needs_profile: boolean;
+            /** Token */
+            token?: string;
             /** User Id */
             user_id: string;
+        };
+        /** SessionsResponse */
+        SessionsResponse: {
+            /** Sessions */
+            sessions: components["schemas"]["SessionOut"][];
         };
         /**
          * ShortLink
@@ -3191,6 +3285,7 @@ export interface components {
         };
         /** VerifyRequest */
         VerifyRequest: {
+            device?: components["schemas"]["DeviceIn"] | null;
             /** Link */
             link?: string | null;
             /** Token */
@@ -4489,6 +4584,99 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DigestState"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_list_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_other_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {

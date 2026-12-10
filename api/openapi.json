@@ -1460,6 +1460,45 @@
         "title": "CyberRemediation",
         "type": "object"
       },
+      "DeviceIn": {
+        "description": "The native app install signing in (common/auth.Device).",
+        "properties": {
+          "app_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9.+-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform"
+        ],
+        "title": "DeviceIn",
+        "type": "object"
+      },
       "DigestResponse": {
         "description": "Market Pulse: the last 24 hours of business and finance reporting as a\nticker board, most-corroborated first, and at most three lines read from it.",
         "properties": {
@@ -2964,6 +3003,16 @@
               }
             ],
             "title": "Credential"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "link": {
             "anyOf": [
@@ -4477,6 +4526,19 @@
         "title": "ResumeOut",
         "type": "object"
       },
+      "RevokedResponse": {
+        "properties": {
+          "revoked": {
+            "title": "Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "title": "RevokedResponse",
+        "type": "object"
+      },
       "RouteNodeOut": {
         "description": "One member of a story's route, enough to draw its glyph: the branch tree's\nnode plus the day it happened, so the client reads it with the same routeShape\nthe route page uses and the glyph is the map in miniature.",
         "properties": {
@@ -4644,6 +4706,68 @@
         "title": "SectorOut",
         "type": "object"
       },
+      "SessionOut": {
+        "properties": {
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "app_version",
+          "last_seen_at",
+          "created_at",
+          "current"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
       "SessionResponse": {
         "properties": {
           "email": {
@@ -4653,6 +4777,10 @@
           "needs_profile": {
             "title": "Needs Profile",
             "type": "boolean"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
           },
           "user_id": {
             "title": "User Id",
@@ -4665,6 +4793,22 @@
           "needs_profile"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "SessionsResponse": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionOut"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "SessionsResponse",
         "type": "object"
       },
       "ShortLink": {
@@ -6149,6 +6293,16 @@
       },
       "VerifyRequest": {
         "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "link": {
             "anyOf": [
               {
@@ -8269,6 +8423,139 @@
           }
         },
         "summary": "Put Digest",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/sessions": {
+      "delete": {
+        "description": "Sign out everywhere but here: every other session of the reader's is revoked.",
+        "operationId": "auth_revoke_other_sessions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Revoke Other Sessions",
+        "tags": [
+          "reader"
+        ]
+      },
+      "get": {
+        "description": "The reader's signed-in devices and browsers, newest first.",
+        "operationId": "auth_list_sessions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/sessions/{session_id}": {
+      "delete": {
+        "description": "Sign one of the reader's sessions out. 404 alike for another reader's\nsession and for none, so an id never reveals whether it exists.",
+        "operationId": "auth_revoke_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Revoke Session",
         "tags": [
           "reader"
         ]
