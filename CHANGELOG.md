@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.49] - 2026-12-10
+
+### Changed — the entity page reads older records by cursor, not by page number (T-032-b)
+- **"Older records" replaces the numbered pager.** `/entity/<slug>?before=<cursor>` reads the next older
+  records through the API's keyset cursor (`next_before`); "page n of N" is gone and a cursor page links
+  back to "Newest records". Measured in T-031 on a 15.6k-record entity: offset 3,000 = 507 ms, cursor = 7.8 ms.
+- **Old `?page=N` addresses answer a permanent redirect** to the entity's first page (any N, slugs in any
+  script).
+- **A cursor page is `noindex, follow`** with its canonical on the first page, and its structured data is the
+  breadcrumb only. A malformed, repeated or exhausted cursor is a 404.
+- The web no longer sends `offset` to the entity route (the API keeps it).
+
 ## [0.0.141.48] - 2026-12-10
 
 ### Changed — Design System v3 is written down: a new DESIGN.md and its token file (T-082 phase 1)
