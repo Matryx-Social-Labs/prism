@@ -262,13 +262,24 @@ async def test_revoke_all_keeps_the_current_session_and_reports_the_count(db):
         await _cleanup(email)
 
 
-async def test_the_session_list_is_never_marked_cacheable(db):
+async def test_the_session_list_is_never_stored_by_a_shared_cache(db):
     email = _email()
     try:
         token = await _native_token(email, IOS)
         async with _client() as c:
             r = await c.get("/api/v1/me/sessions", headers=_bearer(token))
-        assert r.status_code == 200 and "cache-control" not in r.headers
+        assert r.status_code == 200 and r.headers["cache-control"] == "private, no-store"
+    finally:
+        await _cleanup(email)
+
+
+async def test_a_native_sign_in_reply_carrying_the_token_is_never_stored(db):
+    email = _email()
+    try:
+        async with _client() as c:
+            r = await _verify(c, email, IOS)
+        assert r.status_code == 200 and r.json()["token"]
+        assert r.headers["cache-control"] == "private, no-store"
     finally:
         await _cleanup(email)
 

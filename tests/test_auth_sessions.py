@@ -109,6 +109,20 @@ async def test_resolve_does_not_write_inside_the_touch_interval(users):
     assert (after.expires_at, after.last_seen_at) == (before.expires_at, before.last_seen_at)
 
 
+async def test_resolve_inside_the_touch_interval_takes_no_row_lock(users):
+    token = await _create(users[0], PHONE)
+    await _set(token, expires_at=timedelta(days=1), last_seen_at=timedelta(minutes=-10))
+
+    async with session_scope() as s:
+        # The plan a full table gets (token_hash index first): on a near-empty table the
+        # planner scans and hashes instead, and an empty hash side never runs the lock.
+        await s.execute(text("SET LOCAL enable_seqscan = off"))
+        await s.execute(text("SET LOCAL enable_hashjoin = off"))
+        assert await auth.resolve_session(s, token) == users[0]
+        # A row lock (or any write) assigns this transaction an id; a plain read does not.
+        assert (await s.execute(text("SELECT pg_current_xact_id_if_assigned()"))).scalar_one() is None
+
+
 async def test_an_expired_session_is_not_revived_by_the_sliding_update(users):
     token = await _create(users[0], PHONE)
     await _set(token, expires_at=timedelta(seconds=-1), last_seen_at=None)

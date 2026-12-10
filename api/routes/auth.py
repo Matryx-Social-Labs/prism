@@ -29,6 +29,7 @@ from common.professions import grouped, is_valid_profession
 
 router = APIRouter()
 logger = get_logger(__name__)
+PRIVATE = "private, no-store"
 
 
 async def _welcome(email: str) -> None:
@@ -104,6 +105,7 @@ def _native_device(request: Request, device: DeviceIn | None) -> auth.Device | N
 async def _start_session(db: AsyncSession, request: Request, response: Response, user_id: UUID,
                          device: DeviceIn | None) -> str | None:
     """Issue the session: a native device's token for the body, else the web cookie (None)."""
+    response.headers["Cache-Control"] = PRIVATE  # a credential: never a shared cache's to keep
     native = _native_device(request, device)
     token = await auth.create_session(db, user_id, native)
     if native is not None:
@@ -319,8 +321,10 @@ def _presented(request: Request, authorization: str = Header(default=""),
 
 
 @router.get("/api/v1/me/sessions", response_model=SessionsResponse)
-async def list_sessions(me: tuple[UUID, str] = Depends(_presented), db: AsyncSession = Depends(get_db)):
+async def list_sessions(response: Response, me: tuple[UUID, str] = Depends(_presented),
+                        db: AsyncSession = Depends(get_db)):
     """The reader's signed-in devices and browsers, newest first."""
+    response.headers["Cache-Control"] = PRIVATE
     return {"sessions": await auth.list_sessions(db, *me)}
 
 

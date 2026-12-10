@@ -252,12 +252,14 @@ async def revoke_session(session: AsyncSession, bearer: str) -> bool:
 async def resolve_session(session: AsyncSession, bearer: str) -> UUID | None:
     """Return the user id for a valid, unexpired session token, else None.
 
-    The same statement touches the row once per SESSION_TOUCH_S: last_seen_at for
-    every session, and a device session's expiry slides to now + ttl (a web cookie
-    session keeps its fixed expiry). The update only reaches a row that is still
-    live, so an expired or concurrently deleted session is never revived, and it
-    skips a row another request is touching rather than wait on its transaction.
-    The caller's transaction commits it (get_db commits on success)."""
+    Within SESSION_TOUCH_S of the last touch this is a plain read: no row lock, no
+    write. Once the interval has passed, the same statement locks and touches the
+    row: last_seen_at for every session, and a device session's expiry slides to
+    now + ttl (a web cookie session keeps its fixed expiry). Only a still-live row
+    is locked, so an expired or concurrently deleted session is never revived, and
+    a row another request is touching is skipped rather than waited on. That lock
+    and write are held until the caller's transaction commits (get_db commits on
+    success), so a request takes them at most once an hour per session."""
     return (
         await session.execute(
             text(
@@ -265,9 +267,9 @@ async def resolve_session(session: AsyncSession, bearer: str) -> UUID | None:
                 " UPDATE sessions SET last_seen_at = now(),"
                 " expires_at = CASE WHEN device_id IS NOT NULL"
                 " THEN now() + make_interval(days => :ttl) ELSE expires_at END"
-                " WHERE id IN (SELECT id FROM sessions WHERE token_hash = :h FOR UPDATE SKIP LOCKED)"
-                " AND expires_at > now()"
+                " WHERE id IN (SELECT id FROM sessions WHERE token_hash = :h AND expires_at > now()"
                 " AND (last_seen_at IS NULL OR last_seen_at < now() - make_interval(secs => :touch))"
+                " FOR UPDATE SKIP LOCKED)"
                 ") SELECT user_id FROM sessions WHERE token_hash = :h AND expires_at > now()"
             ),
             {"h": _hash(bearer), "ttl": get_settings().prism_session_ttl_days, "touch": SESSION_TOUCH_S},
