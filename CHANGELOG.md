@@ -3,6 +3,26 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.15] - 2026-12-10
+
+### Changed — every setting is read in one place, and what the API serves has its own switches (T-003)
+- **The sixteen raw `PRISM_` environment reads are `Settings` fields.** The worker's intervals and
+  concurrency, the stream cap, the embedding threads, the transcription model and the two database timeouts
+  keep their names, types and defaults. A test fails on any new raw read.
+- **`PRISM_QUOTE_VERDICTS_SERVE`, `PRISM_X_SERVE` and `PRISM_PODCASTS_SERVE` decide what the API serves.**
+  Unset, each takes its pipeline flag's value in that service, so nothing changes until one is set. The admin
+  controls page lists them.
+- **Every service now validates every setting at startup.** A blank or malformed number or on/off value stops
+  the service even if only the other service uses it.
+- **No default changed and no flag was deleted.** Production's values are not in the repo yet: the manifests
+  in `ops/` wait for the founder's export.
+
+### Added
+- **`docs/FLAGS.md`:** one row per setting, with its default, kind and reader.
+- **`make env-prodlike`:** writes a local `.env` from `ops/prod.worker.env.manifest`; it refuses when the
+  manifest is missing or sets nothing, and keeps the first `.env.bak`.
+- **`.dockerignore`:** a local image build no longer copies `.env` into the image.
+
 ## [0.0.141.13] - 2026-12-10
 
 ### Removed — the Leiden-era leftovers: field provenance, the headline tier and a dead switch (T-004 phase 2)
