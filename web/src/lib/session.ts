@@ -10,7 +10,8 @@
 import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
+import type { Schema } from "@prism/api-client";
 
 export interface Session {
   userId: string;
@@ -47,14 +48,14 @@ let adopting: Promise<void> | null = null;
 export function adoptCookie(): Promise<void> {
   const s = loadSession();
   if (!s?.token || typeof window === "undefined") return Promise.resolve();
-  adopting ??= fetch(`${API_URL}/api/v1/auth/cookie`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${s.token}` },
-    credentials: "include",
-  })
-    .then((res) => {
-      if (res.ok) saveSession(s);
-      else if (res.status === 401) {
+  adopting ??= api
+    .POST("/api/v1/auth/cookie", {
+      headers: { Authorization: `Bearer ${s.token}` },
+      credentials: "include",
+    })
+    .then(({ response }) => {
+      if (response.ok) saveSession(s);
+      else if (response.status === 401) {
         window.localStorage.removeItem(KEY);
         window.dispatchEvent(new Event(EVENT));
       }
@@ -69,8 +70,7 @@ export function clearSession(): void {
   window.dispatchEvent(new Event(EVENT));
   // Revoke server-side too: the row is gone, so the token is dead now rather
   // than at its 30-day expiry. Fire-and-forget — the local sign-out is the UX.
-  void fetch(`${API_URL}/api/v1/auth/session`, {
-    method: "DELETE",
+  void api.DELETE("/api/v1/auth/session", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: "include",
     keepalive: true,
@@ -83,13 +83,11 @@ export function authHeader(session: Session | null): Record<string, string> {
   return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 }
 
-async function detail(res: Response, fallback: string): Promise<string> {
-  try {
-    const d = (await res.json()) as { detail?: string };
-    return d.detail ?? fallback;
-  } catch {
-    return fallback;
-  }
+/** The API's `detail` from an error reply the client already parsed (a JSON
+ *  object, the raw text of a non-JSON body, or undefined), else the fallback. */
+function detailOf(error: unknown, fallback: string): string {
+  const detail = (error as { detail?: unknown } | null | undefined)?.detail;
+  return typeof detail === "string" ? detail : fallback;
 }
 
 /** Email-first: we always send a link (same response for new + returning readers,
@@ -97,35 +95,10 @@ async function detail(res: Response, fallback: string): Promise<string> {
  * collected after verify, so this call needs nothing but an email. */
 /** `link`: the founder link this visit came by (lib/attribution.arrivedByLink); the email link carries it. */
 export async function requestMagicLink(email: string, next?: string | null, link?: string | null): Promise<void> {
-  const res = await fetch(`${API_URL}/api/v1/auth/request`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, next: next ?? undefined, link: link ?? undefined }),
+  const { error, response } = await api.POST("/api/v1/auth/request", {
+    body: { email, next: next ?? undefined, link: link ?? undefined },
   });
-  if (!res.ok) throw new Error(await detail(res, "Could not send the sign-in link"));
-}
-
-export interface ProfessionGroup {
-  group: string;
-  options: { slug: string; label: string }[];
-}
-
-export async function fetchProfessions(): Promise<ProfessionGroup[]> {
-  const res = await fetch(`${API_URL}/api/v1/professions`);
-  if (!res.ok) return [];
-  return ((await res.json()) as { groups: ProfessionGroup[] }).groups;
-}
-
-export interface LanguageOption {
-  code: string;
-  name: string;
-  native: string;
-}
-
-export async function fetchLanguages(): Promise<{ languages: LanguageOption[]; default: string[] }> {
-  const res = await fetch(`${API_URL}/api/v1/languages`);
-  if (!res.ok) return { languages: [], default: [] };
-  return (await res.json()) as { languages: LanguageOption[]; default: string[] };
+  if (!response.ok) throw new Error(detailOf(error, "Could not send the sign-in link"));
 }
 
 export interface VerifyResult {
@@ -135,15 +108,12 @@ export interface VerifyResult {
 
 /** `link`: the founder link's code the email link carried (`&l=`), counted if this makes an account. */
 export async function verifyMagicLink(token: string, link?: string | null): Promise<VerifyResult> {
-  const res = await fetch(`${API_URL}/api/v1/auth/verify`, {
-    method: "POST",
+  const { data: d, error, response } = await api.POST("/api/v1/auth/verify", {
     // Without it the browser drops the Set-Cookie on a cross-origin response.
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, link: link ?? undefined }),
+    body: { token, link: link ?? undefined },
   });
-  if (!res.ok) throw new Error(await detail(res, "This sign-in link is invalid or expired"));
-  const d = (await res.json()) as { user_id: string; email: string; needs_profile: boolean };
+  if (!response.ok || !d) throw new Error(detailOf(error, "This sign-in link is invalid or expired"));
   track("Sign in", { method: "link" });
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }
@@ -151,42 +121,38 @@ export async function verifyMagicLink(token: string, link?: string | null): Prom
 /** A Google OAuth access token (from our button's token flow) → the same session a magic link gives.
  *  `link` as requestMagicLink's. */
 export async function signInWithGoogle(accessToken: string, link?: string | null): Promise<VerifyResult> {
-  const res = await fetch(`${API_URL}/api/v1/auth/google`, {
-    method: "POST",
+  const { data: d, error, response } = await api.POST("/api/v1/auth/google", {
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ access_token: accessToken, link: link ?? undefined }),
+    body: { access_token: accessToken, link: link ?? undefined },
   });
-  if (!res.ok) throw new Error(await detail(res, "Google sign-in failed"));
-  const d = (await res.json()) as { user_id: string; email: string; needs_profile: boolean };
+  if (!response.ok || !d) throw new Error(detailOf(error, "Google sign-in failed"));
   track("Sign in", { method: "google" });
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }
 
 /** Who the session belongs to and the plan it is on (`plan`: free | plus). */
-export async function fetchMe(session: Session): Promise<{ user_id: string; email: string; plan: "free" | "plus" | string }> {
-  const res = await fetch(`${API_URL}/api/v1/auth/me`, { headers: authHeader(session), credentials: "include", cache: "no-store" });
-  if (!res.ok) throw new Error(`me ${res.status}`);
-  return res.json();
+export async function fetchMe(session: Session): Promise<Schema<"MeResponse">> {
+  const { data, response } = await api.GET("/api/v1/auth/me", { headers: authHeader(session), credentials: "include", cache: "no-store" });
+  if (!response.ok || !data) throw new Error(`me ${response.status}`);
+  return data;
 }
 
 /** The week's record by email: whether this account turned it on (off until it does). */
 export async function fetchWeeklyDigest(session: Session): Promise<boolean> {
-  const res = await fetch(`${API_URL}/api/v1/me/digest`, { headers: authHeader(session), credentials: "include", cache: "no-store" });
-  if (!res.ok) throw new Error(`digest ${res.status}`);
-  return ((await res.json()) as { on: boolean }).on;
+  const { data, response } = await api.GET("/api/v1/me/digest", { headers: authHeader(session), credentials: "include", cache: "no-store" });
+  if (!response.ok || !data) throw new Error(`digest ${response.status}`);
+  return data.on;
 }
 
 /** Turn it on (the consent, recorded with its time) or off (the withdrawal). Returns the saved state. */
 export async function setWeeklyDigest(session: Session, on: boolean): Promise<boolean> {
-  const res = await fetch(`${API_URL}/api/v1/me/digest`, {
-    method: "PUT",
+  const { data, error, response } = await api.PUT("/api/v1/me/digest", {
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...authHeader(session) },
-    body: JSON.stringify({ on }),
+    headers: authHeader(session),
+    body: { on },
   });
-  if (!res.ok) throw new Error(await detail(res, "Could not save the email setting"));
-  return ((await res.json()) as { on: boolean }).on;
+  if (!response.ok || !data) throw new Error(detailOf(error, "Could not save the email setting"));
+  return data.on;
 }
 
 /** The session's plan, "free" until known; anonymous is "free". Cached per
@@ -219,13 +185,12 @@ export async function setProfile(
   session: Session,
   body: { name: string; profession: string; state: string | null; languages: string[]; consent: boolean },
 ): Promise<void> {
-  const res = await fetch(`${API_URL}/api/v1/auth/profile`, {
-    method: "POST",
+  const { error, response } = await api.POST("/api/v1/auth/profile", {
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...authHeader(session) },
-    body: JSON.stringify(body),
+    headers: authHeader(session),
+    body,
   });
-  if (!res.ok) throw new Error(await detail(res, "Could not save your profile"));
+  if (!response.ok) throw new Error(detailOf(error, "Could not save your profile"));
 }
 
 /** Reactive session: re-reads on sign-in/out (same tab) and on storage (other tabs). */

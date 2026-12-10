@@ -4,6 +4,7 @@ import {
   API_URL,
   fetchArchive,
   fetchArchiveDay,
+  fetchBrief,
   fetchCorrections,
   fetchDigest,
   fetchEntity,
@@ -386,5 +387,59 @@ describe("the soft reads", () => {
         ],
       },
     ]);
+  });
+});
+
+// T-032 phase 5a: the metered brief. The 401/402 are the paywall, so each mapping is pinned.
+describe("fetchBrief", () => {
+  const SESSION = "11111111-2222-4333-8444-555555555555";
+  const brief = { lens: "markets", brief: "b", points: [], cached: true, pending: false };
+  const withSession = () =>
+    vi.stubGlobal("sessionStorage", { getItem: () => SESSION, setItem: () => {} });
+
+  it("anonymous: lens, generate, then this session's id, never cached, with the cookie", async () => {
+    withSession();
+    const f = serve(brief);
+    await expect(fetchBrief("e1", "markets")).resolves.toEqual({ state: "ok", ...brief });
+    const r = sent(f);
+    expect(r.url).toBe(`${API_URL}/api/v1/events/e1/brief?lens=markets&generate=true&anon_session=${SESSION}`);
+    expect(r.cache).toBe("no-store");
+    expect(r.credentials).toBe("include");
+    expect(r.headers.get("Authorization")).toBeNull();
+  });
+
+  it("with a token: the bearer and no anonymous id", async () => {
+    withSession();
+    const f = serve(brief);
+    await fetchBrief("e1", "markets", "tok", false);
+    const r = sent(f);
+    expect(r.url).toBe(`${API_URL}/api/v1/events/e1/brief?lens=markets&generate=false`);
+    expect(r.headers.get("Authorization")).toBe("Bearer tok");
+    expect(r.cache).toBe("no-store");
+    expect(r.credentials).toBe("include");
+  });
+
+  it("a 401 asks the reader to sign in, with no meter", async () => {
+    serve({ detail: "Sign in" }, 401);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "signin_required", used: null, limit: null });
+  });
+
+  it("a 402 reads the meter from detail: sign in when that helps, otherwise the limit", async () => {
+    withSession();
+    serve({ detail: { used: 3, limit: 3, signin_helps: true } }, 402);
+    await expect(fetchBrief("e1", "markets")).resolves.toEqual({ state: "signin_required", used: 3, limit: 3 });
+    serve({ detail: { used: 3, limit: 3, signin_helps: false } }, 402);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "limit", used: 3, limit: 3 });
+    serve("<html>Payment Required</html>", 402);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "limit", used: null, limit: null });
+  });
+
+  it("a 500, an empty 200 and a thrown fetch are all unavailable", async () => {
+    serve("<html>oops</html>", 500);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    empty200();
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
   });
 });
