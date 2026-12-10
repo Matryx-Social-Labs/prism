@@ -1,7 +1,7 @@
 """event_memberships.seq: the order memberships were written under the match lock
 
 Revision ID: b25acba8cf37
-Revises: 7edc6d834515
+Revises: b3f1c9d27a40
 Create Date: 2026-12-10 00:00:00.000000
 
 The optimistic attach path (PRISM_MATCH=optimistic, T-010) judges an article
@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "b25acba8cf37"
-down_revision: str | None = "7edc6d834515"
+down_revision: str | None = "b3f1c9d27a40"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
