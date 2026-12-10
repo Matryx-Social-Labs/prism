@@ -112,7 +112,7 @@ async def test_a_token_for_an_unlisted_client_id_is_refused_on_both_paths(monkey
         await auth.verify_google_access_token("ya29.x")
 
 
-def test_the_audiences_are_the_listed_ids_and_a_single_id_still_works(monkeypatch):
+async def test_the_audiences_are_the_listed_ids_and_a_single_id_still_works(monkeypatch):
     # Arrange
     settings = get_settings()
     # Act / Assert

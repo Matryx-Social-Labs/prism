@@ -11,6 +11,7 @@ Discipline (eng-review N3):
 """
 
 import hashlib
+import hmac
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -30,35 +31,104 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-async def request_magic_link(session: AsyncSession, email: str) -> str:
+# Requests (link + code) per email per hour, beside the 30 s cooldown: the cooldown
+# alone lets anyone send 120 emails an hour at a victim. Loose on purpose — a cap is
+# also a way to lock the owner out for the rest of the hour.
+CODE_SENDS_PER_HOUR = 10
+# Guesses at one code, and at all of one email's codes in the last hour (a new
+# request does not reset the second: its rows stay for the hour).
+CODE_ATTEMPTS_PER_CODE = 5
+CODE_ATTEMPTS_PER_HOUR = 10
+
+
+def _code_hash(email: str, code: str) -> str:
+    """HMAC keyed with the server secret, so a leaked table cannot be brute-forced
+    offline (10**6 codes); rotating the secret kills codes that live minutes."""
+    key = get_settings().prism_admin_token.encode()
+    return hmac.new(key, f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+async def request_magic_link(session: AsyncSession, email: str, code: str | None = None) -> str:
     """Create a single-use magic token for `email`; return the RAW token (the
-    caller emails it). Email-only: the sign-up profile (name/profession/languages)
+    caller emails it, with `code` when given: link and code share the row, so
+    spending either spends both). Email-only: the sign-up profile (name/profession/languages)
     is collected AFTER the link is verified (see set_profile), so this transactional
     link needs nothing but an email and creates no account. Raises RateLimited if
-    one was requested too recently."""
+    one was requested too recently, or CODE_SENDS_PER_HOUR times in the last hour."""
     settings = get_settings()
     email = email.strip().lower()
-    recent = (
+    limited = (
         await session.execute(
             text(
-                "SELECT 1 FROM auth_tokens WHERE email = :e "
-                "AND created_at > now() - make_interval(secs => :cd) LIMIT 1"
+                "SELECT count(*) FILTER (WHERE created_at > now() - make_interval(secs => :cd)) > 0 "
+                "OR count(*) >= :cap FROM auth_tokens "
+                "WHERE email = :e AND created_at > now() - interval '1 hour'"
             ),
-            {"e": email, "cd": settings.prism_magic_request_cooldown_s},
+            {"e": email, "cd": settings.prism_magic_request_cooldown_s, "cap": CODE_SENDS_PER_HOUR},
         )
-    ).scalar_one_or_none()
-    if recent is not None:
+    ).scalar_one()
+    if limited:
         raise RateLimited(email)
     raw = secrets.token_urlsafe(32)
     expires = datetime.now(UTC) + timedelta(minutes=settings.prism_magic_token_ttl_min)
     await session.execute(
         text(
-            "INSERT INTO auth_tokens (id, email, token_hash, expires_at) "
-            "VALUES (gen_random_uuid(), :e, :h, :exp)"
+            "INSERT INTO auth_tokens (id, email, token_hash, expires_at, code_hash) "
+            "VALUES (gen_random_uuid(), :e, :h, :exp, :c)"
         ),
-        {"e": email, "h": _hash(raw), "exp": expires},
+        {"e": email, "h": _hash(raw), "exp": expires, "c": None if code is None else _code_hash(email, code)},
     )
     return raw
+
+
+async def verify_code(session: AsyncSession, email: str, code: str) -> str | None:
+    """Spend the emailed code once; the email it was issued to (as consume_magic_token
+    returns), or None for every failure alike: unknown email, wrong, used, expired,
+    superseded or exhausted code.
+
+    Only the email's NEWEST row is ever checked, so a new request kills earlier codes
+    with no write. Each guess spends an attempt on that row before the compare, under
+    a per-email advisory lock, so concurrent guesses cannot overrun the caps. The link
+    path never reads `attempts`: an exhausted code leaves the link usable.
+
+    A failed guess COMMITS the caller's transaction before returning None, because
+    the route answers it with a 401 and get_db rolls back on any exception, which would
+    refund the attempt. The transaction-local statement_timeout (get_db's SET LOCAL)
+    is put back afterwards; callers must not rely on anything else surviving a None."""
+    email = email.strip().lower()
+    prev_timeout = (
+        await session.execute(
+            text("SELECT current_setting('statement_timeout') FROM pg_advisory_xact_lock(hashtextextended(:e, 0))"),
+            {"e": email},
+        )
+    ).scalar_one()
+    row = (
+        await session.execute(
+            text(
+                "UPDATE auth_tokens SET attempts = attempts + 1 "
+                "WHERE id = (SELECT id FROM auth_tokens WHERE email = :e ORDER BY created_at DESC LIMIT 1) "
+                "AND code_hash IS NOT NULL AND consumed_at IS NULL AND expires_at > now() "
+                "AND attempts < :per_code "
+                "AND (SELECT sum(attempts) FROM auth_tokens "
+                "     WHERE email = :e AND created_at > now() - interval '1 hour') < :per_hour "
+                "RETURNING id, code_hash"
+            ),
+            {"e": email, "per_code": CODE_ATTEMPTS_PER_CODE, "per_hour": CODE_ATTEMPTS_PER_HOUR},
+        )
+    ).one_or_none()
+    if row is not None and hmac.compare_digest(row.code_hash, _code_hash(email, code)):
+        return (
+            await session.execute(
+                text(
+                    "UPDATE auth_tokens SET consumed_at = now() WHERE id = :i AND consumed_at IS NULL "
+                    "RETURNING email"
+                ),
+                {"i": row.id},
+            )
+        ).scalar_one_or_none()
+    await session.commit()
+    await session.execute(text("SELECT set_config('statement_timeout', :v, true)"), {"v": prev_timeout})
+    return None
 
 
 async def verify_and_consume(session: AsyncSession, raw_token: str) -> UUID | None:
