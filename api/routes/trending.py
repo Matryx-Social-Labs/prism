@@ -22,7 +22,7 @@ from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDe
 from common import outlets
 from common.db import get_db
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
-from common.stories import STORY_BOUNDARY_STATUS, boundary_status, story_indexable
+from common.stories import boundary_status, story_indexable
 from common.taxonomy import TAXONOMY
 from correlation.verify import FACETS
 
@@ -77,17 +77,12 @@ async def trending(
             {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit},
         )
     ).mappings().all()
-    routes = (
-        [await _route_for(db, r["member_event_ids"]) for r in rows]
-        if STORY_BOUNDARY_STATUS == "verified"
-        else [None] * len(rows)
-    )
     photos = await story_photos(db, [r["member_event_ids"] or [] for r in rows])
     counts = await story_counts(db, [story_members(r) for r in rows])
     return {
         "stories": [
             {
-                "route": route,
+                "route": None,
                 "boundary_status": boundary_status(r["anchor_event_id"]),
                 "indexable": story_indexable(boundary_status(r["anchor_event_id"]), c["developments"],
                                              served_source_count(c, r["source_count"])),
@@ -109,7 +104,7 @@ async def trending(
                 "first_seen_at": r["first_seen_at"].isoformat() if r["first_seen_at"] else None,
                 "last_updated_at": r["last_updated_at"].isoformat() if r["last_updated_at"] else None,
             }
-            for r, route, pics, c in zip(rows, routes, photos, counts, strict=True)
+            for r, pics, c in zip(rows, photos, counts, strict=True)
         ]
     }
 
@@ -411,27 +406,6 @@ async def _related_stories(db: AsyncSession, story_id, member_ids: list, cast: l
     ]
 
 
-async def _route_for(db: AsyncSession, member_ids: list | None) -> dict | None:
-    """The route glyph's data for one row: the persisted branch tree, each node
-    with the day it happened. One small query per row on a list of at most 50."""
-    from correlation.threads import branch_tree_for_members
-
-    tree = await branch_tree_for_members(member_ids)
-    if not tree:
-        return None
-    days = (
-        await db.execute(
-            text("SELECT id::text AS id, occurred_at FROM events WHERE id = ANY(CAST(:ids AS uuid[]))"),
-            {"ids": [n["id"] for n in tree["nodes"]]},
-        )
-    ).mappings().all()
-    when = {d["id"]: d["occurred_at"].isoformat() if d["occurred_at"] else None for d in days}
-    return {
-        "root_id": tree["root_id"],
-        "nodes": [{"id": n["id"], "parent_id": n["parent_id"], "off_spine": n["off_spine"], "occurred_at": when.get(n["id"])} for n in tree["nodes"]],
-    }
-
-
 def _parse_cursor(before: str | None) -> tuple[datetime, uuid.UUID] | None:
     """`<published iso8601>~<event uuid>`, as `next_before` prints it; anything else is a 422."""
     if before is None:
@@ -604,22 +578,14 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
     whole story's."""
     story = await _resolve_story(db, slug)
     members = story_members(story)
-    from correlation.threads import branch_tree_for_members, story_timeline_from_members
+    from correlation.threads import story_timeline_from_members
 
     timeline: dict = {"developments": [], "cast": [], "more": False}
-    branches = None
     if story["hero_event_id"]:
         # Pin the share view to the member set this slug EARNED, not the live global
         # partition — a shared link keeps its identity as coverage/boundaries shift.
         timeline = await story_timeline_from_members(uuid.UUID(str(story["hero_event_id"])), members, limit=limit,
                                                      session=db)
-        # The L3 branch tree for the SAME frozen member set. None when the story
-        # predates the current partition run — the client falls back to the flat
-        # timeline it already renders, so this is additive with no regression.
-        # Only with the whole story on the page: the tree joins its nodes to the
-        # developments by id, and a partial page would silently drop stations.
-        if STORY_BOUNDARY_STATUS == "verified" and not timeline["more"]:
-            branches = await branch_tree_for_members(story["member_event_ids"])
     related = await _related_stories(db, story["id"], story["member_event_ids"] or [], story["cast"] or [])
     photos = (await story_photos(db, [story["member_event_ids"] or []], limit=8))[0]
     devs = timeline["developments"]
@@ -655,5 +621,5 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
         "latest": latest,
         "first": first,
         "timeline_cast": timeline.get("cast", []),
-        "branches": branches,
+        "branches": None,
     }

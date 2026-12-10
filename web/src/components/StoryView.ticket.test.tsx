@@ -154,13 +154,12 @@ describe("the record — the route", () => {
     branches: { root_id: "e0", nodes: [{ id: "e0", parent_id: null, off_spine: false, depth: 0 }, { id: "e1", parent_id: "e0", off_spine: false, depth: 1 }], shape: { developments: 2, branches: 0, satellites: 0, max_depth: 1 } },
   };
 
-  it("asks the owner of the arc — /trending/{slug} — and prints the counted route", async () => {
+  it("asks the owner of the arc — /trending/{slug} — and prints its developments", async () => {
     fetchTrendingStory.mockResolvedValue(TREE);
     render(<StoryView event={event({ story_slug: "s" })} />);
     expect(fetchTrendingStory).toHaveBeenCalledWith("s");
     expect(await screen.findByText("Verified record")).toBeInTheDocument();
     const route = await screen.findByRole("region", { name: /how this story unfolded/i });
-    expect(within(route).getByText(/2 DEVELOPMENTS · 0 BRANCHED OFF · 0 ALSO REPORTED · 4 DAYS/)).toBeInTheDocument();
     expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", "/story/e0");
     // Scoped to the desk column (the phone's tab row repeats it); the count is the developments.
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^How it unfolded/ })).toHaveAttribute("href", "#route");

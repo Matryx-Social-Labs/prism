@@ -109,7 +109,6 @@ async def test_a_merge_moves_the_members_and_every_row_that_points_at_the_copy()
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
     survivor, absorbed, founder = await _pair(tag)
-    run = uuid.uuid4()
     reader = uuid.uuid4()
     ent_both, ent_copy = uuid.uuid4(), uuid.uuid4()
     async with session_scope() as s:
@@ -140,9 +139,6 @@ async def test_a_merge_moves_the_members_and_every_row_that_points_at_the_copy()
                         {"e": str(absorbed)})
         await s.execute(text("INSERT INTO perspectives (id, event_id, label) VALUES (:i, :e, 'copy framing')"),
                         {"i": str(uuid.uuid4()), "e": str(absorbed)})
-        await s.execute(text("INSERT INTO partition_runs (id, status) VALUES (:i, 'superseded')"), {"i": str(run)})
-        await s.execute(text("INSERT INTO event_story (run_id, event_id, story_label) VALUES (:r, :e, 7)"),
-                        {"r": str(run), "e": str(absorbed)})
         await s.execute(
             text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id) "
                  "VALUES (:i, :s, 'x', '[]'::jsonb, CAST(:m AS jsonb), :h)"),
@@ -175,7 +171,6 @@ async def test_a_merge_moves_the_members_and_every_row_that_points_at_the_copy()
                          "OR (from_event_id = :s AND to_event_id = :s)", a=absorbed, s=survivor) == 0
     assert await _scalar("SELECT count(*) FROM claim_verdicts WHERE event_id = :s", s=survivor) == 1
     assert await _scalar("SELECT count(*) FROM perspectives WHERE event_id = :a", a=absorbed) == 0
-    assert await _scalar("SELECT story_label FROM event_story WHERE run_id = :r AND event_id = :s", r=run, s=survivor) == 7
     story = await _scalar("SELECT jsonb_build_array(member_event_ids, hero_event_id) FROM stories WHERE slug = :t", t=f"story-{tag}")
     assert story == [[str(survivor), str(other)], str(survivor)]
     # The evidence stays where it was written.
@@ -357,22 +352,6 @@ async def test_a_new_article_never_matches_a_merged_record():
         by_vector = await clustering._match_by_embedding(s, vec, None)
     assert by_title is None or by_title.event_id != absorbed
     assert by_vector is None or by_vector.event_id != absorbed
-
-
-async def test_the_story_partition_never_sees_a_merged_record():
-    """The partition loads its window from the events table directly; a merged
-    record there would be a member-less node the Leiden pass could still place."""
-    if not await _db_reachable():
-        pytest.skip("no database")
-    from correlation.partition import _load_nodes, _window
-
-    survivor, absorbed, _ = await _pair(uuid.uuid4().hex[:8])
-    merges, _ = await _mine(absorbed)
-    assert await merge.apply(merges[absorbed])
-    async with session_scope() as s:
-        nodes = await _load_nodes(s)
-    assert str(survivor) in nodes and str(absorbed) not in nodes
-    assert _window("last_updated_at").endswith(" AND merged_into IS NULL")
 
 
 async def test_a_merged_copy_hands_its_story_place_to_the_survivor():

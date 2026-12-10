@@ -200,25 +200,6 @@ async def test_the_lean_route_404s_an_unknown_story_and_follows_a_merge(world):
     assert [d["id"] for d in merged["developments"]] == _newest_first(world, members)[:5]
 
 
-async def test_branches_are_served_only_with_the_whole_story_on_the_page(world, monkeypatch):
-    """The tree joins its nodes to the developments by id: on a partial page it would
-    silently drop stations, so it is withheld until the page holds every row."""
-    import api.routes.trending as T
-    import correlation.threads as threads
-
-    slug, members = await _paging_story(world)
-
-    async def tree(_members):
-        return {"root_id": str(members[0]), "nodes": [{"id": str(members[0]), "parent_id": None, "off_spine": False,
-                                                       "depth": 0}],
-                "shape": {"developments": 35, "branches": 0, "satellites": 0, "max_depth": 0}}
-
-    monkeypatch.setattr(T, "STORY_BOUNDARY_STATUS", "verified")
-    monkeypatch.setattr(threads, "branch_tree_for_members", tree)
-    assert (await _get(f"/api/v1/trending/{slug}", limit=34)).json()["branches"] is None
-    assert (await _get(f"/api/v1/trending/{slug}", limit=35)).json()["branches"]["root_id"] == str(members[0])
-
-
 async def test_limit_is_honoured(world):
     slug, _ = await _paging_story(world)
     assert len((await _get(f"/api/v1/trending/{slug}", limit=7)).json()["developments"]) == 7
