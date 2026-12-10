@@ -24,9 +24,10 @@
   // One line of facts. Each part is an inline block that carries its separator before it and is isolated (its own direction
   // inside an Urdu line); the row is pulled back one separator's width at its starting edge and clipped there, so a separator
   // that lands at a line's start is not seen and none is left at a line's end. The first one is never seen, so it is not read.
-  function facts(parts, cls) {
+  // tail: the last part (a quote's outlet and time) starts its own line at compact
+  function facts(parts, cls, tail) {
     return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span class="facts-row">' + parts.map(function (p, i) {
-      return '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
+      return '<span class="fact' + (tail && i === parts.length - 1 ? ' fact--tail' : '') + '"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
     }).join('') + '</span></p>';
   }
   // Nastaliq closes the space after a figure: in a part that holds Urdu, a figure followed by a word keeps 4 px after it.
@@ -36,9 +37,9 @@
   }
   // Content drawn from DATA.stress is test content wherever it shows: marked `test` by the library, or one of its own records.
   function isTest(x) { return !!x.test || Object.keys(D.stress).some(function (k) { return D.stress[k] === x; }); }
-  // A row is one block with one edge: where its headline runs the other way from the page, the whole block takes the headline's
-  // direction, and each string keeps its own inside it.
-  function dirAttr(code, L) { var d = P.dirOf(code); return d !== P.dirOf(L || LANG) ? ' dir="' + d + '"' : ''; }
+  // A row is one block with one edge: where its headline (or a quote) runs the other way from the page, only that text carries the
+  // other direction; every other line keeps the page's order and is moved by alignment to the edge the headline starts from.
+  function edge(code, L) { var d = P.dirOf(code); return d !== P.dirOf(L || LANG) ? ' data-edge="' + (d === 'rtl' ? 'right' : 'left') + '"' : ''; }
   // The chevron that ends a sheet's first line: "this opens". It points the way the page reads, whatever the row's direction.
   function opens(L) { return icon('chevron', 'icon-opens' + (P.dirOf(L || LANG) === 'rtl' ? ' is-rtl' : '')); }
 
@@ -75,14 +76,15 @@
 
   // A quote with its line: speaker · role · language when not the interface's · outlet · time. Reported speech is never set as a quote.
   // The language, the outlet and its time are one part, the line's last, so they never break apart; speaker and role wrap above.
-  // blockDir: the direction of the block the quote sits in; a quote that runs the other way is a block of its own.
-  UI.quote = function (q, L, before, blockDir) {
+  UI.quote = function (q, L, before) {
     L = L || LANG;
     var other = q.lang !== L ? P.langName(q.lang) : null, n = [q.speaker, q.role].filter(Boolean).length;
     var parts = P.quoteLine(q, L).map(function (p) { return p === other ? '<span' + at(q.lang) + '>' + esc(p) + '</span>' : esc(p); });
-    var tail = parts.slice(n).map(function (p) { return '<bdi>' + p + '</bdi>'; }).join(' · ');
-    var line = facts(parts.slice(0, n).concat(tail ? [tail] : []), 'soft');
-    var d = P.dirOf(q.lang) !== (blockDir || P.dirOf(L)) ? ' dir="' + P.dirOf(q.lang) + '"' : '';
+    // inside the tail a separator is drawn as wide as the line's own, joined to its neighbours (U+2060) so the tail never breaks there
+    var tail = parts.slice(n).map(function (p) { return '<bdi>' + p + '</bdi>'; }).join('\u2060<span class="sep-in"> · </span>\u2060');
+    tail = tail && '<span dir="' + P.dirOf(L) + '">' + tail + '</span>'; // the tail's parts in the page's order
+    var line = facts(parts.slice(0, n).concat(tail ? [tail] : []), 'soft', !!tail);
+    var d = edge(q.lang, L);
     var text = q.speech === 'reported'
       ? '<p class="label"><bdi>' + esc(t('reportedSpeech', {}, L)) + '</bdi></p><p class="reported"' + at(q.lang) + '>' + esc(q.text) + '</p>'
       : '<blockquote class="quote-text"' + at(q.lang) + '><p><q>' + esc(q.text) + '</q></p></blockquote>';
@@ -98,12 +100,12 @@
   // ---------- an edition item and a row: sheets ----------
   UI.item = function (it, i, o) {
     o = o || {};
-    var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2', d = dirAttr(h.lang, L);
+    var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2', d = edge(h.lang, L);
     return '<li class="sheet item"' + d + '><p class="pos label">' + esc(P.count(i + 1)) + (o.read ? UI.readMark(L) : '') + '</p>' +
       (isTest(it) ? UI.testLabel(L) : '') +
       '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L) +
       (o.photo && it.photo ? UI.photo(it.photo, L) : '') +
-      (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L, '', P.dirOf(d ? h.lang : L)) : '') +
+      (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L) : '') +
       (it.story ? UI.belongs(it.story, L) : '') + opens(L) + '</li>';
   };
   // A row: its headline, one line of facts with two items at most, its state in words (README §4 Today 5).
@@ -111,7 +113,7 @@
   UI.row = function (it, o) {
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
-    return '<li class="sheet row"' + dirAttr(h.lang, L) + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
+    return '<li class="sheet row"' + edge(h.lang, L) + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
       '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L)) +
       (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + opens(L) + '</li>';
   };
@@ -137,7 +139,6 @@
     var out = function (n) { var r = n.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; };
     chips.forEach(function (c) { c.hidden = false; });
     more.hidden = true;
-    row.classList.toggle('is-open', !!open);
     if (open || !out(chips[chips.length - 1])) return;
     more.hidden = false;
     for (var i = chips.length - 1, n = 0; i > 0 && (n === 0 || out(more)); i--) {
@@ -216,7 +217,7 @@
     tag = tag || 'h2';
     var pts = '<ul class="points">' + r.points.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     // the reading is in English: the block takes its direction; the note is the interface's
-    return '<section class="reading"' + dirAttr('en') + (open ? ' data-open' : '') + '><div class="reading-head"><' + tag + ' id="' + id + '-h" class="h-product"' + at('en') + '>' + esc(r.name) + '</' + tag + '>' +
+    return '<section class="reading"' + (P.dirOf(LANG) === 'rtl' ? ' dir="ltr"' : '') + (open ? ' data-open' : '') + '><div class="reading-head"><' + tag + ' id="' + id + '-h" class="h-product"' + at('en') + '>' + esc(r.name) + '</' + tag + '>' +
       '<button type="button" class="btn btn--icon" aria-labelledby="' + id + '-h" aria-expanded="' + !!open + '" aria-controls="' + id + '" data-reading>' + icon('chevron', 'icon-chevron') + '</button></div>' +
       '<p class="facts-line soft"><bdi>' + esc(t('readingNote')) + '</bdi></p>' +
       '<div id="' + id + '" class="reading-text" role="status"' + at('en') + (open ? '' : ' hidden') + '><p class="body">' + esc(r.text) + '</p>' + pts + '</div></section>';
@@ -310,8 +311,8 @@
 
   // ---------- a record: the sheet, opened (README §4, A record) ----------
   function reportRow(r) {
-    return '<li class="report"' + dirAttr(r.lang) + '>' + facts(['<span class="outlet">' + esc(r.outlet) + '</span>', timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
-      safeUrl(r.url) + '">' + esc(r.title) + '</a> <bdi class="report-n soft" dir="ltr">[' + esc(P.count(r.n)) + ']</bdi></p></li>';
+    return '<li class="report"' + edge(r.lang) + '>' + facts(['<span class="outlet">' + esc(r.outlet) + '</span>', timeTag(r.publishedAt)], 'soft') + '<p class="report-hl"' + at(r.lang) + '><a class="report-link" href="' +
+      safeUrl(r.url) + '">' + esc(r.title) + '</a>\u00a0<bdi class="report-n soft" lang="en" dir="ltr">[' + esc(P.count(r.n)) + ']</bdi></p></li>';
   }
   function summary(rec) {
     return '<section aria-labelledby="sum-h"><h2 id="sum-h" class="h-product">' + esc(t('summary')) + '</h2><p class="facts-line soft">' +
@@ -344,7 +345,7 @@
   // Latest (or Last development, gone quiet) and Began: a label and its time, the headline as a link, whose it is.
   function devBlock(e, key) {
     var h = P.headline(e), when = key === 'latest' ? P.time(e.at) : P.day(e.at);
-    return '<section class="dev"' + dirAttr(h.lang) + '><p class="pos"><span class="label">' + esc(t(key)) + '</span><time class="facts-line soft" datetime="' + esc(e.at) + '">' + esc(when) + '</time></p>' +
+    return '<section class="dev"' + edge(h.lang) + '><p class="pos"><span class="label">' + esc(t(key)) + '</span><time class="facts-line soft" datetime="' + esc(e.at) + '">' + esc(when) + '</time></p>' +
       '<p class="hl hl--3"' + at(h.lang) + '><a class="hl-link" href="record.html">' + esc(h.text) + '</a></p>' + UI.whose(h) +
       (key === 'began' ? '' : '<p class="facts-line"><bdi>' + esc(t('outletsLanguages', { k: e.outlets, l: e.languages.length })) + '</bdi></p>' + (e.outlets === 1 ? UI.stateWord(t('oneSource')) : '')) + '</section>';
   }
@@ -480,7 +481,8 @@
   };
   // A name wider than its cell is never broken or shrunk: the five leave the bar for a wrapped list under the wordmark.
   function isCut(nav) { return [].some.call(nav.querySelectorAll('.dest-name'), function (n) { return n.scrollWidth > n.closest('.dest').clientWidth + 1; }); }
-  function toList(nav, mast) { nav.classList.add('nav-list'); mast.after(nav); }
+  function toList(nav, mast) { nav.home = nav.home || [nav.parentNode, nav.nextSibling]; nav.classList.add('nav-list'); mast.after(nav); }
+  function toBar(nav) { nav.classList.remove('nav-list'); if (nav.home) nav.home[0].insertBefore(nav, nav.home[1]); }
   // Text at 150% of its size or more (the reader's setting, or a page whose sizes were doubled): chip rows wrap, with no control.
   function bigText() {
     return parseFloat(getComputedStyle(document.body).fontSize) >= 1.5 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size-body'));
@@ -493,11 +495,15 @@
   }
   // The page re-decides on every resize (a text-size change fires one): the bar or the list, the chip rows, the scroll padding.
   function settle() {
-    var app = document.getElementById('app'), bottom = app.querySelector(':scope > .nav-bottom'), rail = app.querySelector(':scope > .nav-rail');
+    var app = document.getElementById('app');
+    app.querySelectorAll('.nav-list').forEach(toBar); // the bar comes back first, then the decision is made again
+    document.documentElement.classList.remove('nav-wrapped');
+    var bottom = app.querySelector(':scope > .nav-bottom'), rail = app.querySelector(':scope > .nav-rail');
     var shown = [bottom, rail].filter(function (n) { return n && !n.classList.contains('nav-list') && getComputedStyle(n).display !== 'none'; })[0];
     if (shown && isCut(shown)) { toList(bottom || rail, app.querySelector('.page > .mast')); document.documentElement.classList.add('nav-wrapped'); }
     app.querySelectorAll('.frame .nav-bottom, .frame .nav-rail').forEach(function (n) { var m = n.parentNode.querySelector('.mast'); if (m && isCut(n)) toList(n, m); });
     var wrap = bigText() || matchMedia('(max-width: 22.4em)').matches;
+    document.documentElement.classList.toggle('chips-wrap', wrap);
     app.querySelectorAll('.chips').forEach(function (c) { if (c.querySelector('[data-more]')) fitChips(c, wrap || 'open' in c.dataset); });
     pins();
   }
@@ -595,7 +601,7 @@
       UI.quote(pick(function (q) { return q.lang === 'te'; }), L) + cap('a line of five parts');
   }
   function storyRow(s, words, L, shown, before) {
-    return '<li class="sheet row"' + dirAttr('en', L) + '>' + (before || '') + '<h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
+    return '<li class="sheet row"' + edge('en', L) + '>' + (before || '') + '<h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
       words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + opens(L) + '</li>';
   }
   function storySheet(s, words, L, shown, before) { return '<ul class="rows">' + storyRow(s, words, L, shown, before) + '</ul>'; }
@@ -631,7 +637,7 @@
   }
   function focusCell(L) {
     var it = D.chart[5], h = P.headline(it, L);
-    return '<ul class="rows"><li class="sheet row is-focus"' + dirAttr(h.lang, L) + '><h3 class="hl hl--3"' + at(h.lang) + '><a class="sheet-link" href="record.html">' + esc(h.text) + '</a></h3>' + opens(L) + '</li></ul>' + cap('a sheet') +
+    return '<ul class="rows"><li class="sheet row is-focus"' + edge(h.lang, L) + '><h3 class="hl hl--3"' + at(h.lang) + '><a class="sheet-link" href="record.html">' + esc(h.text) + '</a></h3>' + opens(L) + '</li></ul>' + cap('a sheet') +
       '<p><a class="link is-focus" href="#">' + esc(t('sources', {}, L)) + '</a></p>' + cap('a link') + UI.button(t('follow', {}, L), { cls: 'is-focus' }) + cap('a capsule') +
       '<div class="chips">' + '<button type="button" class="chip is-focus" aria-pressed="false"><span>' + esc(t('all', {}, L)) + '</span></button></div>' + cap('a chip') +
       UI.field({ L: L, id: 'ff-' + L, focus: true }) + cap('the field') + '<div class="lines"><div>' + UI.back('backToday', L).replace('class="back"', 'class="back is-focus"') +

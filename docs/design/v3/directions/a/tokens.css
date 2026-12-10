@@ -76,9 +76,11 @@ a { color: var(--ink); text-decoration: underline var(--underline); text-underli
 .arrow { transform: scaleX(-1); margin-inline-start: var(--space-1); vertical-align: -0.15em; }
 /* it points the way the page reads, whatever the text it follows */
 :root[dir="rtl"] .arrow, .cell[dir="rtl"] .arrow { transform: none; }
-.open--cross { display: flex; flex-direction: row-reverse; align-items: flex-end; gap: var(--space-1); }
+.cell[dir="ltr"] .arrow { transform: scaleX(-1); } /* a sheet's cell sets its own direction, over the page's */
+/* the text gives the link its first baseline, so a time beside it sits on its first line; the arrow on its last */
+.open--cross { display: flex; flex-direction: row-reverse; align-items: baseline; gap: var(--space-1); }
 .open--cross > span { flex: 1; }
-.open--cross .arrow { flex: none; margin: 0 0 0.5em; }
+.open--cross .arrow { flex: none; align-self: flex-end; margin: 0 0 0.5em; }
 .item-h .arrow, .head .arrow { width: var(--icon); height: var(--icon); vertical-align: middle; } /* centred on the letters' height */
 
 /* ---- Type roles ---- */
@@ -101,7 +103,8 @@ a { color: var(--ink); text-decoration: underline var(--underline); text-underli
   font-variant-numeric: tabular-nums; }
 .wordmark { font-family: "Noto Sans", var(--font); font-weight: 700; font-size: var(--text-3); line-height: var(--wordmark-row);
   white-space: nowrap; } /* never broken inside the address; where it cannot fit, the navigation goes into the flow */
-.facts [lang], .state [lang] { font-size: var(--fs-facts); } /* a word in another script takes its own facts size */
+/* one size a line: a line with an Urdu word in it takes Urdu's floor of 16 throughout */
+:is(.facts, .state):has([lang|="ur"]) { font-size: var(--text-3); }
 .nw { white-space: nowrap; }
 .nw--free { white-space: normal; }
 .fig:lang(ur) { font-size: var(--text-3); margin-inline: 0.25em; } /* Urdu's floor of 16; clear of the word beside it */
@@ -202,7 +205,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .linkish { padding: 0; border: 0; background: none; text-decoration: underline var(--underline); text-underline-offset: 0.25em;
   min-height: var(--target); min-width: var(--target); cursor: pointer; }
 
-/* One line; what does not fit wraps out of sight until Filter sets data-wrap. Never a chip cut in half. */
+/* One line; what does not fit is held behind `{n} more` until it sets data-wrap. Never a chip cut in half. */
 .chips { display: flex; flex-wrap: wrap; gap: var(--target-gap); } /* ui.js holds the chips that do not fit, behind `{n} more` */
 .chip { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target);
   padding: 0 var(--space-4); border: var(--outline) solid var(--edge); border-radius: var(--radius-pill); background: transparent;
@@ -250,6 +253,7 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 /* A facts line under text that runs the other way keeps the page's direction and sits at that text's edge:
    its far end, which is the text's start */
 .to-edge { text-align: end; }
+.pos.to-edge { justify-content: flex-end; }
 .state.to-edge { justify-self: start; }
 /* its separators follow their part, and the clip is on the end edge, where each line now ends */
 .to-edge .dl { margin-inline: 0 -1em; }
@@ -260,7 +264,6 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 .quote blockquote, .quote .said { font-size: var(--fs-body); line-height: var(--lh-body); }
 .part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .part p { flex: 1 1 16em; display: grid; gap: var(--space-1); align-content: start; }
-.part p > span:first-child { text-wrap: balance; }
 .part a { padding-block: calc((var(--target) - 1em) / 2); } /* a 44 px target that does not move the lines */
 .end { display: grid; gap: var(--space-2); justify-items: start; margin-block-start: var(--space-7); }
 .end .btn-row { display: grid; margin-block-start: var(--space-3); } /* the two buttons at one width, labels from the start */
@@ -296,6 +299,9 @@ main.col { flex: 1; padding-block: var(--space-3) var(--space-7); }
 button.figure { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
 .quotes { display: grid; gap: var(--space-5); }
 .points { display: grid; gap: var(--space-4); }
+/* a list: each point hangs from a mid-dot in --ink-2, its text set in from it */
+.points li { position: relative; padding-inline-start: var(--space-4); }
+.points li::before { content: "·"; position: absolute; inset-inline-start: 0; width: var(--space-4); text-align: center; color: var(--ink-2); }
 .entry { display: grid; grid-template-columns: var(--gutter-time) minmax(0, 1fr); align-items: baseline; }
 .entry .row { padding-block-start: 0; margin-block-start: 0; } /* the headline's first line sits on the time's */
 .when { font-variant-numeric: tabular-nums; }

@@ -48,7 +48,7 @@
       var c = d[0] === 'following' && moved ? P.navCount(moved) : null;
       return '<a href="' + d[2] + '"' + (d[0] === current ? ' aria-current="' + (mark || 'page') + '"' : '') + (c ? ' aria-label="' + esc(c.name) + '"' : '') +
         (focus === d[0] ? ' class="is-focus"' : '') + '>' + icon(d[0], 24) +
-        '<span class="nav__w">' + esc(T(d[1])) + (c ? '&#8239;<span class="fig">' + esc(c.visible) + '</span>' : '') + '</span></a>';
+        '<span class="nav__w">' + esc(T(d[1])) + (c ? '<span class="fig">' + esc(c.visible) + '</span>' : '') + '</span></a>';
     }).join('');
   }
   function nav(current, moved, mark) { return '<nav class="nav" aria-label="' + esc(T('navLabel')) + '">' + navLinks(current, moved, null, null, mark) + '</nav>'; }
@@ -160,10 +160,10 @@
   function readMark() { return '<span class="read">' + icon('check') + esc(T('read')) + '</span>'; }
   function testLabel(on) { return on ? '<p class="state">' + esc(T('testContent')) + '</p>' : ''; }
   function stateLine(words) { return '<p class="state">' + esc(words) + '</p>'; }
-  // plain: the page's own headline, which links nowhere.
-  function whose(h, tag, cls, plain) {
+  // plain: the page's own headline, which links nowhere; go: the headline carries the arrow that says it opens.
+  function whose(h, tag, cls, plain, go) {
     var text = plain ? esc(h.text) : '<a href="record.html">' + esc(h.text) + '</a>';
-    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '>' + text + '</' + tag + '>' + factsOf(h.line);
+    return '<' + tag + ' class="' + cls + '"' + at(h.lang, h.text, h.dir) + '>' + text + (go ? opens() : '') + '</' + tag + '>' + factsOf(h.line);
   }
 
   // ---- A quote: direct in serif inside quotation marks; reported in the text voice, labelled, without them ----
@@ -171,17 +171,17 @@
     var name = q.lang !== P.params.lang ? P.langName(q.lang) : null;
     var when = q.publishedAt ? P.time(q.publishedAt) : null; // only the time is a figure: an outlet's name keeps its digits in Anek (TV9)
     var bits = P.quoteLine(q).map(function (p) { return p === name ? '<bdi' + at(q.lang, p) + '>' + esc(p) + '</bdi>' : '<bdi>' + (p === when ? fig(p, true) : glue(p)) + '</bdi>'; });
-    var tail = 1 + (name ? 1 : 0) + (when ? 1 : 0), line = bits.slice(0, -tail).concat(bits.slice(-tail).join('\u00a0· '));
+    var tail = 1 + (name ? 1 : 0) + (when ? 1 : 0), line = bits.slice(0, -tail).concat(bits.slice(-tail).join('\u2060<span class="sep" aria-hidden="true">·</span>\u2060'));
     var words = q.speech === 'reported'
       ? stateLine(T('reportedSpeech')) + '<p class="body"' + at(q.lang, q.text) + '>' + esc(q.text) + '</p>'
       : '<blockquote' + at(q.lang, q.text) + '><q>' + esc(q.text) + '</q></blockquote>';
     return '<figure class="quote"' + edge(P.dirOf(q.lang)) + '>' + (label || '') + words + facts(line, 'figcaption') + '</figure>';
   }
-  // own: the record's end block, where the name stands on its own line under `Part of`.
+  // `Part of`, the story's name and its count, a line each; own: the record's end block, the name in the row headline's role.
   function partOf(s, own) {
     var link = '<a href="story.html"' + at('en', s.label) + '>' + esc(s.label) + '</a>', d = fig(T('developments', { d: s.developments }));
-    return (own ? '<p class="facts">' + esc(T('partOf')) + '</p><p class="partof-name">' + link + '</p>' + facts([d])
-      : facts([esc(T('partOf')) + ' ' + link, d], 'p', 'partof')) + '<p class="act">' + follow() + '</p>';
+    var lines = '<p class="facts">' + esc(T('partOf')) + '</p><p class="' + (own ? 'partof-name' : 'facts') + '">' + link + '</p>' + facts([d]);
+    return (own ? lines : '<div class="partof">' + lines + '</div>') + '<p class="act">' + follow() + '</p>';
   }
   function photo(ph) {
     return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' +
@@ -194,8 +194,8 @@
     o = o || {};
     var h = P.headline(item);
     return '<li class="item"' + edge(h.dir || P.dirOf(h.lang)) + '><p class="pos facts"><span class="fig">' + pos + '</span>' + (o.read ? readMark() : '') + '</p>' +
-      testLabel(item.test || h.test) + whose(h, 'h2', 'h-item') + countFacts(item) +
-      (o.photo && item.photo ? photo(item.photo) : '') + (item.quote ? quote(item.quote) : '') + (item.story ? partOf(item.story) : '') + opens() + '</li>';
+      testLabel(item.test || h.test) + whose(h, 'h2', 'h-item', false, true) + countFacts(item) +
+      (o.photo && item.photo ? photo(item.photo) : '') + (item.quote ? quote(item.quote) : '') + (item.story ? partOf(item.story) : '') + '</li>';
   }
   // o: read, focus. A row is its headline (the whole row is its target), one facts line, and its state in words.
   function row(item, o) {
@@ -346,7 +346,7 @@
   function development(e, key, when) {
     var more = key === 'began' ? '' : factsOf(T('outletsLanguages', { k: e.outlets, l: e.languages.length }), fig) + (e.outlets === 1 ? stateLine(T('oneSource')) : '');
     var h = P.headline(e);
-    return section(esc(T(key)), '<div' + edge(h.dir || P.dirOf(h.lang)) + '>' + facts([fig(when, true)]) + whose(h, 'h3', 'h-item') + more + '</div>');
+    return section(esc(T(key)), '<div' + edge(h.dir || P.dirOf(h.lang)) + '>' + facts([fig(when, true)]) + whose(h, 'h3', 'h-item', false, true) + more + '</div>');
   }
   function entry(e, underDay) { // under its date, the clock time alone
     var h = P.headline(e);

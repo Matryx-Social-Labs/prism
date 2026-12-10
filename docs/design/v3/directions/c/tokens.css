@@ -101,7 +101,7 @@ a:active { color: var(--action-press); }
 .wordmark b { font-weight: var(--weight-strong); color: var(--ink); }
 
 /* Page frame: a page is at least the screen's height, so the footer stays at its foot */
-.shell { display: flex; flex-direction: column; min-height: 100dvh; }
+#app > .shell { display: flex; flex-direction: column; min-height: 100dvh; }
 .shell > main { flex: 1 0 auto; }
 .col, .masthead, .wayback { width: 100%; max-width: calc(var(--measure) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .masthead { padding-block: var(--space-2) 0; }
@@ -117,6 +117,9 @@ a:active { color: var(--action-press); }
 .nav__w { display: block; max-width: 100%; overflow-wrap: normal; word-break: keep-all; }
 .nav .fig { color: inherit; margin-left: var(--space-1); }
 .nav .fig:dir(rtl) { margin-left: 0; margin-right: var(--space-1); }
+/* In the bar the count is raised beside the icon, so it widens no word and takes no part in the fit (ruling 5) */
+[data-nav="bar"] .nav a { position: relative; }
+[data-nav="bar"] .nav .fig { position: absolute; top: var(--space-1); inset-inline-start: calc(50% + 12px); margin: 0; }
 [data-nav="bar"] .nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(var(--target), 64px));
   justify-content: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--raised); border-top: var(--hairline) solid var(--line); }
 [data-nav="bar"] { padding-bottom: calc(var(--bar-h, 56px) + var(--space-5)); }
@@ -176,21 +179,24 @@ a:active { color: var(--action-press); }
 .pos { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
 .pos .fig { color: var(--ink-2); }
 .rows > li { position: relative; padding-block: var(--space-4); }
-/* Physical sides on purpose: the arrow sits where the page's lines end, also on a row whose own text runs the other way (README §4). */
-.rows > li:has(> .opens) { padding-right: var(--space-6); }
-:root[dir="rtl"] .rows > li:has(> .opens) { padding-right: 0; padding-left: var(--space-6); }
-.opens { position: absolute; right: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); }
-:root[dir="rtl"] .opens { right: auto; left: 0; transform: translateY(-50%); }
-.item { position: relative; }
-.item > .opens { top: var(--space-5); transform: scaleX(-1); } /* an edition item: the arrow ends its position line */
-:root[dir="rtl"] .item > .opens { transform: none; }
+/* "This opens": the arrow at the far edge of a row, or of an item's headline, centred on it; the tap goes to the link
+   under it. Physical sides on purpose: it sits where the interface's lines end (the page's, or a sheet column's), also
+   beside text that runs the other way (README §4). */
+.rows > li:has(> .opens), .h-item:has(> .opens) { padding-right: var(--space-6); }
+.h-item:has(> .opens) { position: relative; }
+.h-item:has(> .opens) a::after { content: ""; position: absolute; inset: 0; } /* the headline's whole box, arrow included, is its link */
+.opens { position: absolute; right: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); pointer-events: none; }
+:is(:root[dir="rtl"], .lang-col[dir="rtl"]) :is(.rows > li, .h-item):has(> .opens) { padding-right: 0; padding-left: var(--space-6); }
+:is(:root[dir="rtl"], .lang-col[dir="rtl"]) .opens { right: auto; left: 0; transform: translateY(-50%); }
+:root[dir="rtl"] .lang-col[dir="ltr"] :is(.rows > li, .h-item):has(> .opens) { padding-left: 0; padding-right: var(--space-6); }
+:root[dir="rtl"] .lang-col[dir="ltr"] .opens { left: auto; right: 0; transform: translateY(-50%) scaleX(-1); }
 /* A block whose headline or quote runs the other way from the page: its lines start at the page's end, and each
    part's separator moves to its end, where the line clips the one that lands at a line's end. */
-[data-edge="end"] > .facts, [data-edge="end"] > .act { text-align: end; }
+[data-edge="end"] > :is(.facts, .act, .partof) { text-align: end; }
 [data-edge="end"] > .state, [data-edge="end"] > .pos { justify-content: flex-end; }
-[data-edge="end"] > .facts .parts { margin-inline: 0 calc(-1 * var(--sep)); }
-[data-edge="end"] > .facts .part { padding-inline: 0 var(--sep); }
-[data-edge="end"] > .facts .part::before { inset-inline: auto 0; }
+:is([data-edge="end"] > .facts, [data-edge="end"] > .partof > .facts) .parts { margin-inline: 0 calc(-1 * var(--sep)); }
+:is([data-edge="end"] > .facts, [data-edge="end"] > .partof > .facts) .part { padding-inline: 0 var(--sep); }
+:is([data-edge="end"] > .facts, [data-edge="end"] > .partof > .facts) .part::before { inset-inline: auto 0; }
 li > .h-row a::after { content: ""; position: absolute; inset: 0; }
 li > .h-row a:focus-visible { outline: none; }
 li > .h-row a:focus-visible::after, li > .h-row a.is-focus::after { outline: var(--focus-ring) solid var(--action); outline-offset: 2px; }
@@ -201,7 +207,15 @@ html[data-theme="dark"] .photo img { filter: brightness(.9); }
 .quote { margin-top: var(--space-4); }
 .quote blockquote, p.quote { font: var(--weight-regular) var(--text-4)/var(--lh-quote) var(--font-headline); }
 q { quotes: auto; }
+/* Today's `Part of`: the label, the story's name, its count, one line each at the facts line's step. The name's 44 px
+   target gives its padding back, and its lines keep the block's edge whatever its own direction. */
 .partof { margin-top: var(--space-4); }
+.partof > :first-child { margin-top: 0; }
+.partof a { margin-block: calc((1lh - var(--target)) / 2); text-align: left; }
+:root[dir="rtl"] .partof a, [data-edge="end"] > .partof a { text-align: right; }
+:root[dir="rtl"] [data-edge="end"] > .partof a { text-align: left; }
+/* The quote line's last part (outlet and time) keeps the separator's width */
+.sep { display: inline-block; width: var(--sep); text-align: center; }
 .end .body { margin-top: var(--space-2); }
 
 /* Who reported it, the story's four figures, a reading */

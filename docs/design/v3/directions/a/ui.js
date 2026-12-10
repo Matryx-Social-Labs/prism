@@ -10,10 +10,11 @@
   function la(code) { return code && code !== P.params.lang ? ' lang="' + esc(code) + '" dir="' + P.dirOf(code) + '"' : ''; }
   // A row or quote whose text runs the other way from the page takes that text's edge, so its lines share one edge
   function edge(code) { return code && P.dirOf(code) !== P.dirOf(P.params.lang) ? ' dir="' + P.dirOf(code) + '" data-edge' : ''; }
-  // Its lines of facts keep the page's direction, for the order of their parts, and sit at that edge
+  // Its lines in the page's language, at any depth, keep the page's direction (from the nearest element that sets
+  // it: the page, or a sheet's cell) for the order of their parts, and sit at that edge
   function edges(root) {
-    root.querySelectorAll('[data-edge] > :is(.facts, .state, .label)').forEach(function (el) {
-      el.dir = getComputedStyle(el.parentNode.parentNode).direction;
+    root.querySelectorAll('[data-edge] :is(.facts, .state, .label, .pos):not([dir])').forEach(function (el) {
+      el.dir = el.closest('[dir]:not([data-edge])').dir;
       el.classList.add('to-edge');
     });
   }
@@ -84,7 +85,13 @@
     var other = q.lang !== P.params.lang ? P.langName(q.lang) : null, parts = P.quoteLine(q).map(function (p) {
       return p === other ? '<span' + la(q.lang) + '>' + esc(p) + '</span>' : esc(p);
     }), who = [q.speaker, q.role].filter(Boolean).length;
-    return '<p class="facts">' + (who ? dots(parts.slice(0, who)) : '') + dots(parts.slice(who)) + '</p>';
+    // the tail on a line of its own; outlet · time are one part, in the page's order, and never break apart. The
+    // language stays on their line where it fits; where the three are wider than the line, it is the one that moves
+    // (a name wider than the line breaks inside itself, never before its time)
+    var tail = parts.slice(who), n = q.publishedAt ? 2 : 1, ot = '<span dir="' + P.dirOf(P.params.lang) + '">' + tail.slice(-n).map(function (p, i) {
+      return '<bdi>' + (i ? p.replace(/ /g, '&nbsp;') : p) + '</bdi>';
+    }).join('&nbsp;·&nbsp;') + '</span>';
+    return '<p class="facts">' + (who ? dots(parts.slice(0, who)) : '') + dots(tail.slice(0, -n).concat([ot])) + '</p>';
   };
   UI.quote = function (q, label) { // direct speech; label: an optional label above it (Translated)
     return '<figure class="quote"' + edge(q.lang) + '>' + (label ? '<p class="label">' + esc(label) + '</p>' : '') +
@@ -130,7 +137,7 @@
   UI.chips = function (codes, sel, name) { // `{n} more` follows the last whole chip when the row holds more than its line
     return '<div class="chips" role="group" aria-label="' + esc(t('filter')) + '">' +
       ['all'].concat(codes).map(function (c) { return chip(c, sel || 'all', name); }).join('') +
-      '<button type="button" class="chip chip-more" aria-expanded="false" hidden></button></div>';
+      '<button type="button" class="chip chip-more" hidden></button></div>';
   };
 
   // ---- Navigation (spec 05, system.md §8) ----
@@ -606,7 +613,7 @@
   function readingSec(r) {
     return sec('rd-h', '<span' + la('en') + '>' + esc(r.name) + '</span>', '<p class="body"' + la('en') + '>' + esc(r.text) + '</p>' + points(r), '', esc(t('readingNote')));
   }
-  function points(r) { return '<ul class="points"' + la('en') + '>' + r.points.map(function (p) { return '<li class="body">' + esc(p) + '</li>'; }).join('') + '</ul>'; }
+  function points(r) { return '<ul class="points" role="list"' + la('en') + '>' + r.points.map(function (p) { return '<li class="body">' + esc(p) + '</li>'; }).join('') + '</ul>'; }
   UI.record = function (root) {
     var D = P.data(), R = P.params.reading ? D.recordReading : P.params.lang === 'kn' ? D.recordKn : D.record;
     var main = recordHead(R) +
@@ -644,7 +651,7 @@
   }
   function entry(e, at) { // a time in the gutter; the headline, whose it is, one source
     var h = P.headline(e);
-    return '<li class="entry"><p class="facts when" dir="ltr">' + esc(at) + '</p><div class="row"' + edge(h.lang) + '>' + UI.headLink(h, 'h3', 'row-h', 'record.html') +
+    return '<li class="entry"><p class="facts when"><bdi dir="ltr">' + esc(at) + '</bdi></p><div class="row"' + edge(h.lang) + '>' + UI.headLink(h, 'h3', 'row-h', 'record.html') +
       UI.whose(h) + (e.outlets === 1 ? UI.state(t('oneSource')) : '') + '</div></li>';
   }
   // The three newest; then what remains of the three most recent days, each under its date; then Older developments
