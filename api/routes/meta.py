@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.queries.stories import indexable_stories
+from api.queries.stories import indexable_stories, members_sql
 from api.schemas import (
     FeedOut,
     LensesResponse,
@@ -270,7 +270,8 @@ async def sitemap_stories(db: AsyncSession = Depends(get_db)):
         await db.execute(
             text(
                 f"""
-                SELECT slug, last_updated_at, member_event_ids, hero_event_id, anchor_event_id, source_count
+                SELECT slug, last_updated_at, {members_sql("stories")} AS member_event_ids, hero_event_id, anchor_event_id,
+                       source_count
                 FROM stories WHERE {INDEX_CANDIDATE_SQL}
                 ORDER BY last_updated_at DESC LIMIT {SITEMAP_MAX_URLS}
                 """

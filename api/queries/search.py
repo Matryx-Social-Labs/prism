@@ -3,6 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.queries.stories import story_members_sql
 from api.schemas import SearchStoryOut
 from common.images import placeholders, report_photo_join
 from common.stories import boundary_status
@@ -86,16 +87,20 @@ async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
     owners = (
         await db.execute(
             text(
-                """
-                SELECT DISTINCT ON (m.event_id) m.event_id, st.slug, st.label, st.anchor_event_id,
-                       jsonb_array_length(st.member_event_ids) AS developments,
+                f"""
+                SELECT o.event_id, o.slug, o.label, o.anchor_event_id,
+                       (SELECT count(*) FROM {story_members_sql("a.id = o.id")} m) AS developments,
                        (SELECT max(COALESCE(e.first_published_at, e.first_seen_at)) FROM events e
-                        WHERE e.id IN (SELECT CAST(x AS uuid) FROM jsonb_array_elements_text(st.member_event_ids) x)
+                        WHERE e.id IN (SELECT m.event_id FROM {story_members_sql("a.id = o.id")} m)
                        ) AS latest
-                FROM stories st
-                CROSS JOIN LATERAL jsonb_array_elements_text(st.member_event_ids) AS m(event_id)
-                WHERE st.merged_into IS NULL AND m.event_id = ANY(CAST(:ids AS text[]))
-                ORDER BY m.event_id, (st.anchor_event_id IS NOT NULL) DESC, st.last_updated_at DESC
+                FROM (
+                    -- the owner first, then its counts: per owner, not per candidate row
+                    SELECT DISTINCT ON (m.event_id) m.event_id::text AS event_id, st.id, st.slug, st.label,
+                           st.anchor_event_id
+                    FROM {story_members_sql("a.merged_into IS NULL")} m JOIN stories st ON st.id = m.story_id
+                    WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
+                    ORDER BY m.event_id, (st.anchor_event_id IS NOT NULL) DESC, st.last_updated_at DESC
+                ) o
                 """
             ),
             {"ids": [str(r["id"]) for r in rows]},

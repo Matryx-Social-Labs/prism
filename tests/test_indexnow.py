@@ -132,17 +132,22 @@ async def seeded_stories(plan: dict[str, dict]):
                 await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) VALUES (:m, :e, :r, 'new', true)"),
                                 {"m": str(uuid.uuid4()), "e": e, "r": raw})
             for k, spec in plan.items():
+                story_id, members = str(uuid.uuid4()), events[k][:1] if spec.get("hero_apart") else events[k]
                 await s.execute(
                     text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id, source_count, velocity, "
                          "anchor_event_id, status, pinned_until, merged_into, last_updated_at) "
                          "VALUES (:i, :s, 'l', '[]'::jsonb, CAST(:m AS jsonb), :h, 2, 1000, :a, :st, "
                          "CASE WHEN CAST(:pin AS boolean) THEN now() + interval '1 day' END, :into, now() - make_interval(mins => :ago))"),
-                    {"i": str(uuid.uuid4()), "s": slugs[k], "m": json.dumps(events[k][:1] if spec.get("hero_apart") else events[k]),
+                    {"i": story_id, "s": slugs[k], "m": json.dumps(members),
                      "h": events[k][1] if spec.get("hero_apart") else None,
                      "a": events[k][0] if spec.get("judged", True) else None, "st": spec.get("status", "active"),
                      "pin": spec.get("pinned", False), "into": str(uuid.uuid4()) if spec.get("merged") else None,
                      "ago": spec.get("ago", 0)},
                 )
+                if spec.get("judged", True):  # a judge-built story's members are its story_events rows
+                    for e in members:
+                        await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                                        {"e": e, "s": story_id})
         outlets.reset_cache()
         yield slugs
     finally:

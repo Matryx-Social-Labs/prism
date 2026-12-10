@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.35] - 2026-12-10
+
+### Changed — the API reads a story's members from `story_events` (T-031 phase 4)
+- **One source for membership:** every member list, count and photo read under `api/` goes through one fragment in
+  `api/queries/stories.py` (`story_members_sql` / `members_sql`). A story with an anchor is read from `story_events`
+  in the order its reports joined; a story with no anchor (it has no `story_events` rows) and a shadow story keep
+  reading the frozen `member_event_ids` list. The list is still written; nothing was dropped.
+- **Readers moved:** the story page, the story list and its stored summaries, related stories, search's story groups,
+  a record's story link, `/admin/stories` and the stories sitemap.
+- **What a reader may notice:** 103 of the 432 listed stories show different photographs (85 different pictures, 18
+  the same in a new order). Their stored list was partly in id order, left by an old backfill; photos are picked in
+  member order, which is now join order for every story. Nothing else in a reply changes.
+- **Timings on production (read-only role, warm):** list 42–46 → 36–49 ms; search 415–425 → 202–289 ms; related
+  unchanged; a record's story link 9–12 → 0.15 ms; the story statement 0.5–0.9 → 9–14 ms on a 6,097-member story.
+- **Not moved, by choice:** the sitemap's candidate rule (`common/stories.py`), IndexNow, and the podcast and X
+  matchers still read the stored list; they must move before the column is dropped (T-028).
+
 ## [0.0.141.34] - 2026-12-10
 
 ### Fixed — a record address that is not a uuid answers 404, not 500 (T-009-g)
