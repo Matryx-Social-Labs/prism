@@ -157,9 +157,9 @@
     cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'],
     health: ['<path d="M11 1.5 L20.5 11 L11 20.5 L1.5 11 Z"/>', '<path d="M11 3.6 L18.4 11 L11 18.4 L3.6 11 Z"/>'],
     policy: ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'], // founder: a hexagon
-    // slots 5 and 6: proposals, open for the founder (a half disc; a vesica, pointed top and bottom)
+    // slots 5 and 6: proposals, open for the founder (a half disc; a pill, a horizontal stadium about 2:1)
     'slot-5': ['<path d="M1.5 15.75 A9.5 9.5 0 0 1 20.5 15.75 Z"/>', '<path d="M3 14.25 A8 8 0 0 1 19 14.25 Z"/>'],
-    'slot-6': ['<path d="M11 1.5 A10.52 10.52 0 0 1 11 20.5 A10.52 10.52 0 0 1 11 1.5 Z"/>', '<path d="M11 3.4 A8.67 8.67 0 0 1 11 18.6 A8.67 8.67 0 0 1 11 3.4 Z"/>']
+    'slot-6': ['<rect x="1.5" y="6.25" width="19" height="9.5" rx="4.75"/>', '<rect x="3" y="7.75" width="16" height="6.5" rx="3.25"/>']
   };
   var KNOWN = { // short names and plain lines are the product's (lenses.ts); names and taglines come from the API when it gives them
     reader: { short: 'Reader', name: 'General reader', plain: 'what happened, and why it matters' },
@@ -232,18 +232,21 @@
 
   // ---- The lens bar: the one glass object. A radio group named Lens: Reader, then each lens; a drop sits over the chosen one.
   // Each radio is named by its visible name (the pane is hidden); locked is its description, busy aria-busy ----
-  UI.lensBar = function (o) { // o: {lens, locked, busy, solid}
+  // o.pick: the id of the sheet of lenses; the bar then has a compact form (one control: the chosen lens and a chevron,
+  // opening that sheet), which it takes where the names do not fit (fitBar)
+  UI.lensBar = function (o) { // o: {lens, locked, busy, solid, pick}
     o = o || {};
     var set = UI.lensSet(o), cur = o.lens || 'reader', said = '';
     if (set.length < 2) return '';
-    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('lens')) + '" data-lens="' + slotOf(cur) + '"><div class="track">' +
+    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" data-lens="' + slotOf(cur) + '"><div class="track" role="radiogroup" aria-label="' + esc(dt('lens')) + '">' +
       '<span class="seat" aria-hidden="true"></span>' + set.map(function (l) {
         var on = l.slug === cur, did = l.locked ? id('lkd') : '';
         if (did) said += '<span class="vh" id="' + did + '">' + esc(dt('lensSpent', { lens: l.short })) + '</span>';
         return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
           (did ? ' aria-describedby="' + did + '"' : '') + (l.busy ? ' aria-busy="true"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
           (l.locked ? icon('lock', 'i--s') : '') + '</button>';
-      }).join('') + '</div>' + said + '</div>';
+      }).join('') + '</div>' + said + (o.pick ? '<button type="button" class="lk-one" data-open="' + o.pick + '" aria-haspopup="dialog">' +
+        '<span class="seat" aria-hidden="true"></span><span class="vh">' + esc(dt('lens')) + ' </span><span class="lk-one-l"></span>' + icon('chevron', 'i--s') + '</button>' : '') + '</div>';
   };
   // the day at rest; under a lens, its scope, computed from the edition; a lens with nothing today says so
   UI.scope = function () {
@@ -450,12 +453,14 @@
 
   // ---- Navigation and the page shell ----
   var DEST = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
-  UI.dests = function (o) { // the five as words: under the wordmark on a phone, along the masthead from 1024
+  // more: a Menu at the row's end for the destinations that do not fit (fitDests); the masthead's row only
+  UI.dests = function (o, more) { // the five as words: under the wordmark on a phone, along the masthead from 1024
     return '<ul class="dests">' + DEST.map(function (d) {
       var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? P.navCount(moved) : null;
       return '<li><a class="dest' + (o.focus === d[0] ? ' is-focus' : '') + '" href="' + d[2] + '"' + (cur ? ' aria-current="page"' : '') +
         (c ? ' aria-label="' + esc(c.name) + '"' : '') + '>' + esc(t(d[1])) + (c ? '<span class="dest-n" aria-hidden="true" dir="ltr">' + esc(c.visible) + '</span>' : '') + '</a></li>';
-    }).join('') + '</ul>';
+    }).join('') + (more ? '<li class="dest-more" hidden><button type="button" class="dest" data-open="menu" aria-haspopup="dialog">' + esc(t('menu')) +
+      '</button></li>' : '') + '</ul>';
   };
   // the way back, named; it keeps the page's theme, language and lens. href: where it goes when not the key's page
   UI.back = function (key, href) {
@@ -467,7 +472,7 @@
   UI.mast = function (o, bar) {
     return '<header class="mast"><div class="mast-row">' + UI.wordmark() + UI.scope() + '<button type="button" class="tb mast-menu" data-open="menu" aria-haspopup="dialog">' +
       icon('menu') + '<span>' + esc(t('menu')) + '</span></button></div><nav class="dests-nav" aria-label="' + esc(t('navLabel')) + '">' +
-      UI.dests(o) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
+      UI.dests(o, true) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
   };
   UI.menu = function (o) { // the sheet Menu opens: the five, one a line
     return UI.panel('menu', t('menu'), '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav>');
@@ -477,12 +482,14 @@
   };
   // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
-    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked }); };
+    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked, pick: 'lenses' }); };
+    // the dock comes straight after the masthead and the top bar, so the bar is the next Tab stop; tokens.css shows it after main
     return '<div class="shell" data-kind="' + (o.kind || 'app') + '" data-lens-root data-keep data-lens="' + slotOf(cur) + '" data-cur="' + cur + '">' +
       '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.mast(o, bar()) + (o.kind === 'record' ? UI.tbar(o) : '') +
       '<div class="shell-grid"><div class="rail"><div class="rail-more">' + (o.rail || '') + '</div></div>' +
-      '<div class="col"><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + '<div class="dock">' + bar() + '</div>' + UI.footer() + '</div>' +
-      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + UI.menu(o) + '</div>';
+      '<div class="col"><div class="dock">' + bar() + '</div><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + UI.footer() + '</div>' +
+      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + UI.menu(o) +
+      UI.panel('lenses', dt('lens'), UI.lensBar({ lens: cur, locked: o.locked, solid: true })) + '</div>';
   };
   var FOOT = ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'];
   UI.footLine = function () { var at = P.data().pulledAt; return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + ' ' + P.time(at) })) + '</p>'; };
@@ -500,7 +507,7 @@
     if (!on || !st) return;
     var x = on.offsetLeft, from = st._x, ms = parseFloat(getComputedStyle(b).getPropertyValue('--t-seat')) || 0;
     st.style.width = on.offsetWidth + 'px';
-    st.style.translate = x + 'px 0';
+    st.style.translate = x + 'px ' + on.offsetTop + 'px'; // offsetTop: the sheet lists the lenses one a line
     st._x = x;
     centre(on, instant);
     if (!instant && from != null && from !== x && ms && st.animate) stretch(st, Math.abs(x - from) / on.offsetWidth, ms);
@@ -556,6 +563,8 @@
     scope.querySelectorAll('.bar').forEach(function (b) {
       b.dataset.lens = slotOf(slug);
       b.querySelectorAll('.lk').forEach(function (k) { var on = k.dataset.l === slug; k.setAttribute('aria-checked', String(on)); k.tabIndex = on ? 0 : -1; });
+      var one = b.querySelector('.lk-one-l'), ck = b.querySelector('.lk[aria-checked="true"]');
+      if (one && ck) one.innerHTML = ck.innerHTML;
       seat(b, instant);
     });
     scope.querySelectorAll('.scope > [data-l]').forEach(function (x) { var on = x.dataset.l === slug; x.classList.toggle('on', on); x.toggleAttribute('aria-hidden', !on); });
@@ -614,8 +623,13 @@
   function onClick(root, e, keep) {
     var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow]');
     if (!el) return;
-    if (el.classList.contains('lk')) choose(el, e.detail === 0, keep); // a keyboard press (detail 0) swaps at once
-    else if (el.hasAttribute('data-open')) { var d = document.getElementById(el.dataset.open); d.opener = el; d.showModal(); }
+    if (el.classList.contains('lk')) { // a keyboard press (detail 0) swaps at once; a tap in the sheet of lenses also closes it
+      choose(el, e.detail === 0, keep);
+      if (e.detail && el.closest('dialog')) el.closest('dialog').close();
+    }
+    else if (el.hasAttribute('data-open')) { // a closed sheet has no layout, so its bar's drop is placed as it opens
+      var d = document.getElementById(el.dataset.open); d.opener = el; d.showModal(); d.querySelectorAll('.bar').forEach(function (b) { seat(b, true); });
+    }
     else if (el.hasAttribute('data-follow')) follow(root, el);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
     else if (el.classList.contains('chip-more')) { el.parentNode.setAttribute('data-wrap', ''); UI.fitChips(el.parentNode); }
@@ -636,16 +650,32 @@
     var n = chips.length, lang = row.closest('[lang]').lang;
     do { n -= 1; chips[n].hidden = true; more.textContent = t('more', { n: chips.length - n }, lang); } while (n > 1 && over(more));
   };
+  // the compact form where the names do not fit the bar: measured, not a breakpoint (320 with five, 200% text, long names)
+  function fitBar(b) {
+    if (!b.querySelector('.lk-one')) return;
+    delete b.dataset.compact;
+    var t = b.querySelector('.track');
+    if (t.scrollWidth > t.clientWidth + 1) b.dataset.compact = '';
+  }
+  // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways
+  function fitDests(d) {
+    var lis = [].slice.call(d.children), more = d.querySelector('.dest-more');
+    if (!more) return;
+    lis.forEach(function (li) { li.hidden = li === more; });
+    for (var n = lis.length - 2; n >= 0 && d.scrollWidth > d.clientWidth + 1; n--) { more.hidden = false; lis[n].hidden = true; }
+  }
   function lensRoots(root) { return (root.matches('[data-lens-root]') ? [root] : []).concat([].slice.call(root.querySelectorAll('[data-lens-root]'))); }
   // after every draw and resize: chips fit, the bar's seat sits, a redrawn part takes the lens
   UI.fit = function (root) {
     root.querySelectorAll('.chips').forEach(UI.fitChips);
     lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
     requestAnimationFrame(function () {
-      root.querySelectorAll('.bar').forEach(function (b) { seat(b, true); fade(b.querySelector('.track')); b.classList.add('placed'); });
-      root.querySelectorAll('.dests-nav .dests').forEach(fade);
+      root.querySelectorAll('.bar').forEach(function (b) { fitBar(b); seat(b, true); fade(b.querySelector('.track')); b.classList.add('placed'); });
+      root.querySelectorAll('.dests-nav .dests').forEach(function (d) { fitDests(d); fade(d); });
     });
   };
+  // a prototype's placeholder link (href="#") goes nowhere, rather than jumping to the top (qa L8)
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href="#"]')) e.preventDefault(); });
   UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
     var keep = !o || o.keep !== false;
     defs();

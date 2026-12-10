@@ -84,7 +84,7 @@
     var name = function (k) { return k === 'reader' ? 'Reader' : k.indexOf('slot') === 0 ? k + ' (unnamed)' : k[0].toUpperCase() + k.slice(1); };
     return labelled('Each pane in its shape and hue, beside its name; at 22 px (the bar, the brief) and 14 px (the scope, Markets read)', '<p class="panes">' + SLOTS.map(function (k) {
       return '<span data-lens="' + k + '">' + UI.lensMark(k) + UI.lensMark(k, { s: 1 }) + '<span lang="en" dir="ltr">' + esc(name(k)) + '</span></span>';
-    }).join('') + '</p>') + note('Reader has no shape. Slot 5\'s half disc and slot 6\'s vesica are proposals: open for the founder.');
+    }).join('') + '</p>') + note('Reader has no shape. Slot 5\'s half disc and slot 6\'s pill are proposals: open for the founder.');
   }
   function behind() { // what scrolls under the bar: the comp's last row, so the glass has something to bend
     return '<div class="under">' + list([UI.row(mkt()), UI.row(P.data().edition[2])]) + '</div>';
@@ -124,7 +124,7 @@
   function stage(theme, html, o) {
     o = o || {};
     return '<div class="stage' + (o.cls ? ' ' + o.cls : '') + '" data-theme="' + theme + '"' + (o.rtl ? ' dir="rtl" lang="ur"' : '') + '>' +
-      (o.photo ? '<img src="' + U.url(lead().photo.url) + '" alt="" onerror="this.remove()">' : '') + html + '</div>';
+      (o.photo ? '<img src="' + U.url(lead().photo.url) + '" alt="' + UI.credit(lead().photo) + '" onerror="this.remove()">' : '') + html + '</div>';
   }
   function full(theme, lenses, cur, o) {
     o = o || {};

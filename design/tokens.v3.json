@@ -41,14 +41,14 @@
         "cyber": { "hue": { "$value": "#7444B8" }, "rim": { "$value": "#7D4DBE" }, "on": { "$value": "#643A9E" } }
       },
       "shape": {
-        "$description": "Each lens's one shape, drawn by ui.js (UI.lensMark), not tokens.css. Founder rulings: Markets circle, Cyber square, Health diamond, Policy hexagon (not the triangle: no lens echoes the logo's triangle), Reader none. Slots 5 and 6 are proposals (T-082 phase 2a), open for the founder: a half disc and a vesica.",
+        "$description": "Each lens's one shape, drawn by ui.js (UI.lensMark), not tokens.css. Founder rulings: Markets circle, Cyber square, Health diamond, Policy hexagon (not the triangle: no lens echoes the logo's triangle), Reader none. Slots 5 and 6 are proposals (T-082 phase 2a), open for the founder: a half disc and a pill (a horizontal stadium, about 2:1; not a vesica, which is an optical lens's cross-section).",
         "markets": { "$value": "circle" },
         "cyber": { "$value": "square" },
         "health": { "$value": "diamond" },
         "policy": { "$value": "hexagon" },
         "reader": { "$value": "none", "$description": "Reader is clear glass and ink: no hue and no lens shape: its segment carries its name alone." },
         "slot-5": { "$value": "half-disc" },
-        "slot-6": { "$value": "vesica" }
+        "slot-6": { "$value": "pill" }
       }
     },
     "fontSize": {
@@ -120,7 +120,8 @@
       "rule": { "$value": { "value": 2, "unit": "px" }, "$description": "The rule over a section (ink) or a lens's brief (its hue).", "$extensions": { "prism": { "css-var": "--rule" } } },
       "outline": { "$value": { "value": 1.5, "unit": "px" }, "$description": "A control's border; the ring inside the chosen segment under more contrast.", "$extensions": { "prism": { "css-var": "--outline" } } },
       "ring": { "$value": { "value": 2, "unit": "px" }, "$description": "The focus ring's width.", "$extensions": { "prism": { "css-var": "--ring" } } },
-      "ring-offset": { "$value": { "value": 2, "unit": "px" }, "$extensions": { "prism": { "css-var": "--ring-offset" } } }
+      "ring-offset": { "$value": { "value": 2, "unit": "px" }, "$extensions": { "prism": { "css-var": "--ring-offset" } } },
+      "ring-halo": { "$value": { "value": 1, "unit": "px" }, "$description": "The ground drawn either side of the focus ring (outside it: a box shadow of ring-offset + ring + ring-halo; in the lens bar, one line each side), so the ring holds 3:1 over a photograph, a pane or the drop.", "$extensions": { "prism": { "css-var": "--ring-halo" } } }
     },
     "size": {
       "$type": "dimension",
@@ -251,7 +252,7 @@
       },
       "glass": {
         "$type": "color",
-        "fill": { "$value": "#181614B8", "$description": "The bar's glass: rgb(24 22 20 / 0.72) in tokens.css, blurred and saturated behind.", "$extensions": { "prism": { "css-var": "--glass", "scope": "dark" } } },
+        "fill": { "$value": "#181614D1", "$description": "The bar's glass: rgb(24 22 20 / 0.82) in tokens.css, blurred and saturated behind. 0.82 is the least alpha at which every name on the bar holds 4.5:1 at its worst pixel over pure black and pure white (T-082 2a, measured).", "$extensions": { "prism": { "css-var": "--glass", "scope": "dark" } } },
         "solid": { "$value": "{primitive.neutral.4}", "$description": "The bar where there is no blur, or transparency is reduced.", "$extensions": { "prism": { "css-var": "--glass-solid", "scope": "dark" } } },
         "rim": { "$value": "#FFFFFF1C", "$description": "rgb(255 255 255 / 0.11) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-rim", "scope": "dark" } } },
         "top": { "$value": "#FFFFFF29", "$description": "The inset top light: rgb(255 255 255 / 0.16) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-top", "scope": "dark" } } },
@@ -329,7 +330,7 @@
       },
       "glass": {
         "$type": "color",
-        "fill": { "$value": "#FBFAF8B8", "$description": "rgb(251 250 248 / 0.72) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass", "scope": "light" } } },
+        "fill": { "$value": "#FBFAF8D1", "$description": "rgb(251 250 248 / 0.82) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass", "scope": "light" } } },
         "solid": { "$value": "{primitive.neutral.14}", "$extensions": { "prism": { "css-var": "--glass-solid", "scope": "light" } } },
         "rim": { "$value": "#1615131A", "$description": "rgb(22 21 19 / 0.10) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-rim", "scope": "light" } } },
         "top": { "$value": "#FFFFFFE6", "$description": "rgb(255 255 255 / 0.9) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-top", "scope": "light" } } },
@@ -353,8 +354,8 @@
       "$type": "dimension",
       "gutter": { "$value": { "value": 20, "unit": "px" }, "$description": "The page's side margin on a phone.", "$extensions": { "prism": { "css-var": "--gutter" } } },
       "page-x": { "$value": { "value": 72, "unit": "px" }, "$description": "The page's side margin from 1024.", "$extensions": { "prism": { "css-var": "--page-x" } } },
-      "masthead-height": { "$value": { "value": 48, "unit": "px" }, "$description": "The masthead row up to 1023.", "$extensions": { "prism": { "css-var": "--mast-h" } } },
-      "masthead-height-desktop": { "$value": { "value": 88, "unit": "px" }, "$extensions": { "prism": { "css-var": "--mast-h-d" } } },
+      "masthead-height": { "$value": { "value": 3, "unit": "rem" }, "$description": "The masthead row up to 1023, and the record's top bar: a least height (48 px at 16), so larger text grows it.", "$extensions": { "prism": { "css-var": "--mast-h" } } },
+      "masthead-height-desktop": { "$value": { "value": 5.5, "unit": "rem" }, "$description": "A least height (88 px at 16).", "$extensions": { "prism": { "css-var": "--mast-h-d" } } },
       "column": { "$value": { "value": 680, "unit": "px" }, "$description": "The reading measure.", "$extensions": { "prism": { "css-var": "--column" } } },
       "search-column": { "$value": { "value": 760, "unit": "px" }, "$description": "Search's column from 1024.", "$extensions": { "prism": { "css-var": "--col-search" } } },
       "rail": { "$value": { "value": 264, "unit": "px" }, "$extensions": { "prism": { "css-var": "--rail" } } },
@@ -371,8 +372,8 @@
     },
     "lens-key": {
       "$description": "A segment of the bar (.lk).",
-      "width": { "$type": "dimension", "$value": { "value": 112, "unit": "px" }, "$description": "80 px under 375 px wide, so three lenses fit at 320.", "$extensions": { "prism": { "css-var": "--lk-w", "overrides": { "narrow": "80px" } } } },
-      "height": { "$type": "dimension", "$value": { "value": 46, "unit": "px" }, "$extensions": { "prism": { "css-var": "--lk-h" } } },
+      "width": { "$type": "dimension", "$value": { "value": 7, "unit": "rem" }, "$description": "112 px at 16; 5 rem (80 px) under 375 px wide, so three lenses fit at 320. Where the names still do not fit, the bar takes its compact form.", "$extensions": { "prism": { "css-var": "--lk-w", "overrides": { "narrow": "5rem" } } } },
+      "height": { "$type": "dimension", "$value": { "value": 2.875, "unit": "rem" }, "$description": "46 px at 16.", "$extensions": { "prism": { "css-var": "--lk-h" } } },
       "radius": { "$type": "dimension", "$value": "{primitive.radius.seat}" },
       "pressed-pane-scale": { "$type": "number", "$value": 0.9, "$description": "A press on a segment that is not chosen shrinks its pane." }
     },
@@ -395,7 +396,7 @@
       "squash": { "$description": "A press on the chosen segment: scale(x y), which no DTCG type holds.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9" } } }
     },
     "row": {
-      "figure-column": { "$type": "dimension", "$value": { "value": 64, "unit": "px" }, "$description": "A row's count column: three digits and the word outlets.", "$extensions": { "prism": { "css-var": "--ri-col" } } },
+      "figure-column": { "$type": "dimension", "$value": { "value": 4, "unit": "rem" }, "$description": "A row's count column: three digits and the word outlets (64 px at 16).", "$extensions": { "prism": { "css-var": "--ri-col" } } },
       "figure-size": { "$type": "dimension", "$value": "{semantic.role.row-n}" }
     },
     "cover": {
@@ -409,7 +410,7 @@
       "diffuse-edge": { "$type": "dimension", "$value": { "value": 72, "unit": "px" }, "$description": "The soft edge of the brief's spreading reveal.", "$extensions": { "prism": { "css-var": "--diffuse-edge" } } }
     },
     "reports": {
-      "time-gutter": { "$type": "dimension", "$value": { "value": 52, "unit": "px" }, "$description": "A report's time column.", "$extensions": { "prism": { "css-var": "--rep-gutter" } } }
+      "time-gutter": { "$type": "dimension", "$value": { "value": 3.25, "unit": "rem" }, "$description": "A report's time column (52 px at 16).", "$extensions": { "prism": { "css-var": "--rep-gutter" } } }
     },
     "timeline": {
       "node-size": { "$type": "dimension", "$value": { "value": 11, "unit": "px" }, "$description": "A timeline node: a ring for one source, filled for many.", "$extensions": { "prism": { "css-var": "--node" } } },

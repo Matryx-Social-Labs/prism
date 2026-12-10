@@ -135,7 +135,8 @@ function shapeOf(el, attrs) {
   if (el === 'circle') return 'circle';
   if (el === 'rect') {
     const [w, h] = ['width', 'height'].map((k) => +attrs.match(new RegExp(`${k}="([\\d.]+)"`))[1]);
-    return w === h ? 'square' : w > h ? 'wide-bar' : 'tall-rect';
+    const rx = +(attrs.match(/rx="([\d.]+)"/) ?? [0, 0])[1];
+    return w === h ? 'square' : w > h ? (rx * 2 >= h ? 'pill' : 'wide-bar') : 'tall-rect';
   }
   const arcs = (attrs.match(/A/g) ?? []).length; // a path of arcs: one is a half disc, two a vesica
   if (arcs) return { 1: 'half-disc', 2: 'vesica' }[arcs] ?? `${arcs}-arc`;
@@ -159,7 +160,7 @@ const over = (fg, bg) => fg.slice(0, 3).map((c, i) => c * fg[3] + bg[i] * (1 - f
 const lum = (c) => c.slice(0, 3).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-const colour = (theme, key) => rgba(resolve(`{semantic.${theme}.${key}}`));
+const colour = (theme, key) => rgba(key.startsWith('#') ? key : resolve(`{semantic.${theme}.${key}}`)); // a literal hex: a worst-case backdrop
 const layered = (theme, keys) => {
   const layers = keys.split('>').map((k) => colour(theme, k.trim()));
   if (layers.at(-1)[3] !== 1) throw new Error(`${theme} ${keys}: the bottom ground must be opaque`);
@@ -180,9 +181,20 @@ const PAIRS = [ // [what, foreground, background (a > b: a over b), required]
   ...LENSES.map((l) => [`${l} chosen name on the drop, glass over ground`, `lens.${l}.on`, 'seat.base > glass.fill > ground', TEXT]),
   ...LENSES.map((l) => [`${l} rim on ground (non-text)`, `lens.${l}.rim`, 'ground', NON_TEXT]),
   ['Reader clear rim on ground (non-text)', 'clear.rim', 'ground', NON_TEXT],
+  // the glass over its worst backdrops, pure black and pure white (measure.md §1). Computed, these pass from alpha 0.78;
+  // the rendered pixels run 0.3 to 0.5 lower at the drop's lit rim, so GLASS_MIN_ALPHA below holds the measured 0.82
+  ...['#000000', '#ffffff'].flatMap((bd) => [
+    [`resting name: on-glass-2 on glass over ${bd}`, 'on-glass-2', `glass.fill > ${bd}`, TEXT],
+    [`chosen name (Reader): on-glass on glass over ${bd}`, 'on-glass', `seat.base > glass.fill > ${bd}`, TEXT],
+    ...LENSES.map((l) => [`${l} chosen name on the drop, glass over ${bd}`, `lens.${l}.on`, `seat.base > glass.fill > ${bd}`, TEXT]),
+  ]),
   ['focus ring on ground (non-text)', 'focus', 'ground', NON_TEXT],
+  // the ring stands on its ground halo (--ring-halo) over anything else; these are the surfaces it is drawn on
+  ...['raised', 'raised-2', 'glass.solid', 'glass.fill > #000000', 'glass.fill > #ffffff'].map((bg) => [`focus ring on ${bg} (non-text)`, 'focus', bg, NON_TEXT]),
 ];
+const GLASS_MIN_ALPHA = 0.82; // the least alpha whose worst rendered pixel holds 4.5 (measure.md §1: 0.81 gives 4.44)
 const failing = [];
+for (const t of ['dark', 'light']) { const a = colour(t, 'glass.fill')[3]; if (a < GLASS_MIN_ALPHA - 0.005) failing.push(`${t} glass.fill alpha ${a.toFixed(2)}, needs ${GLASS_MIN_ALPHA}`); }
 const rows = PAIRS.map(([what, fg, bg, need]) => {
   const [d, l] = ['dark', 'light'].map((t) => { const b = layered(t, bg); return ratio(over(colour(t, fg), b), b); });
   const ok = d >= need && l >= need;
