@@ -47,7 +47,10 @@ on a surface colour. Accent and ink are 2.09 · 1.47 apart in lightness, so the 
 
 **What a reader downloads** (the wordmark is Latin, so everyone fetches Literata; a face loads only when a glyph needs it):
 Hindi **301.8 KB** (39.3 + 127.3 + 35.9 + 99.3) · Kannada **287.6 KB** (39.3 + 121.8 + 35.9 + 90.6) · Urdu **314.4 KB** (39.3 +
-35.9 + 239.2). From `../font-facts.md` (2026-11-25), `wght` only: no other axis, no italic file.
+35.9 + 239.2). From `../font-facts.md` (2026-11-25), `wght` only: no other axis, no italic file. These are the files for the
+reader's own script. **Today as drawn costs more** (measured at 390×844 in a fresh browser, every file the page's text needs, the
+other scripts' headlines in `Everything reported today` included): English 475 KB in 8 files · Hindi 575 KB in 9 · Kannada 594 KB
+in 10 · Urdu 647 KB in 10.
 
 ## 4. The type scale and its per-script adjustments
 
@@ -68,7 +71,7 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 - The page's own heading is 16 px. Today's first screen in Latin: 5 sizes (12, 14, 16, 24, 30), 8 type styles. Nothing is under 12
   px, an Indian script under 14 or Urdu under 16. No letter-spacing, capitals or italics. Line heights and underline offsets (3 px,
   0.3 em, 0.5 em by script) are starting values. Wordmark: the address from `shared/lib.js`, Literata 400, 20 px, ink, no mark.
-- First screens at 390, the wordmark left out: Today 8 styles and 5 sizes, a record 5 and 3, a story 6 and 5, search 6 and 4.
+- First screens at 390, the wordmark left out: Today 8 styles and 5 sizes, a record 5 and 3, a story 6 and 5, search 7 and 5.
 - In a line that holds Urdu, a figure followed by a word keeps 4 px after it: Nastaliq would otherwise close the space.
 
 ## 5. Space and shape, and the kinds of line
@@ -162,7 +165,9 @@ ground, and only its capsule responds. **Absent:** nothing: no heading, no gap, 
 | **Shared element transition** | A pressed sheet travels and grows into its opened page; its headline is the shared element. Going back reverses it. Transform and opacity only | 200 ms open, 160 ms back, ease-out `cubic-bezier(0.2, 0, 0, 1)` |
 | **Slide in** | At compact a panel (`Menu`, `Who reported it`) enters from the bottom edge and leaves the same way | 200 ms in, 160 ms out, the same ease-out |
 
-Nothing else moves: no hover lift, shimmer, spinner or counting figure. The first runs only where the browser can do it, and
+Nothing else moves: no hover lift, shimmer, spinner or counting figure. As drawn here the first runs one way only, from a sheet
+into its page, and only when the pages are served over http (a cross-document transition does not run from `file://`); going back
+does not reverse it yet. It runs only where the browser can do it, and
 is removed if it drops frames on the reference phone (T-059). **Reduced motion:** durations 0, transition off: nothing moves.
 
 ## 11. Dark as its own design
@@ -185,7 +190,7 @@ logos · badges · red, green or amber · an accent-tinted fill · a count in a 
 | Today's first screen; where the first headline starts | The wordmark row, `Today · {date}` at 16 px, one facts line, then sheet one whole and the top of sheet two, over the bottom bar. The first headline, 30 px, starts at 162 px: 19% of 844, 25% of 640 (§5) |
 | The lead item with and without a photograph | Without: sheet one differs from the rest only by its 30 px headline. With: the photograph sits inside the sheet after the count sentence, 326 px wide at 390, 8 px corners, its credit under it. The headline does not move |
 | A story's name, four figures, `Latest`, `Began` on a first screen | One opened sheet: subject, the name at 30, the figures as a 2 × 2 grid at compact (a row of four from medium), each an underlined 24 px figure over its label, one step under the name, then `Latest` and `Began` as underlined 20 px headlines (the outlet under each is plain), then `Follow` and `Share`. With a name of three lines it ends at 766 px of 844; at 360 × 640 the screen reaches `Latest`'s headline |
-| A record's first screen on a phone; what is pinned | The wordmark row, the 48 px bar, then the headline at 112 px (13% of 844; 18% of 640), whose it is, the count, `Summary`. Pinned: Today and Search 56 px; a record and a story 48 px. `Ask about this story` and `Share` are one row on the ground after the page, not pinned |
+| A record's first screen on a phone; what is pinned | The wordmark row, the 48 px bar, then the headline at 14.2% of 844 (18.8% at 360 × 640, measured), whose it is, the count, `Summary`. Pinned: Today and Search 56 px; a record and a story 48 px. `Ask about this story` and `Share` are one row on the ground after the page, not pinned |
 | A professional reading, present and absent | Present: one named block in a cool tone with one capsule that opens it in place. Absent: nothing (§9) |
 | What says "tap", and what a tap will do | A sheet, its first line ending in the chevron, opens a page · an underline, always under the words that open, is a link · a capsule acts in place, filled only when it is the page's main action (§7) |
 | What separates sections; the kinds of line | The field between sheets, 16 px; 32 px and a heading inside a page. No counted line. An underline is a link, an outline a control, the ring focus (§5). Inside a list of reports the underline is the same 1 px in `--edge`, the quietest line colour B has; `Latest`, `Began` and `Part of` keep the full accent |
@@ -236,7 +241,9 @@ logos · badges · red, green or amber · an accent-tinted fill · a count in a 
 |---|---|
 | **The sheet's edge is too faint.** A 1.49:1 step is under 3:1, and a cheap LCD in daylight flattens it further | The cold read: fewer than three of four say, sure, that a sheet can be opened. A greyscale shot of Today at reduced brightness in which the sheets cannot be counted |
 | **The field costs length and leaves width.** With 16 px of ground round every sheet, Today is thirteen or more separate objects and a longer page; at 1440 one 720 px column leaves 720 px of bare ground | Today's length in screens at 390 against the baseline's 12; `things competing for attention` by eye not below the baseline's 14–17; the design review of the 1440 shots calls the page empty or a dialog |
-| **The download.** A Hindi reader fetches 301.8 KB of type and an Urdu reader 314.4 KB, on the phone with the least to spare. What a phone's own Noto faces might save is unmeasured | T-059 on the reference phone: the time until the first headline is in its final face, and the layout shift when the serif arrives. If it is too slow, the serif is dropped in the Indian scripts, 127.3 KB less in Hindi |
+| **Search's first headline is too low at 360 × 640.** It starts at 40.2% of the screen, over the limit of 40%: a miss | The first-headline measure at 360 × 640 |
+| **Today's first screen holds 38 pieces of text** (35 lines or paragraphs), over the aim of 24: a miss | The pieces-of-text measure at 390 |
+| **The download.** A Hindi reader fetches 301.8 KB of type for their own script and an Urdu reader 314.4 KB; Today as drawn costs 575 KB in Hindi and 647 KB in Urdu (§3), on the phone with the least to spare. What a phone's own Noto faces might save is unmeasured | T-059 on the reference phone: the time until the first headline is in its final face, and the layout shift when the serif arrives. If it is too slow, the serif is dropped in the Indian scripts, 127.3 KB less in Hindi |
 | **Thin type in the scripts.** A 400 serif may not win at 20 px, or may break its hairlines on a low-density screen; an underline may touch marks below the base in Devanagari and Kannada and cut Nastaliq's strokes | The cold read asks what is read first on a row. The Hindi, Kannada and Urdu shots at 390 and at 200% text: a broken stroke, or an underline touching a glyph, fails accessibility 9 |
 | **An Urdu report headline at 16.** Among 16 px report rows Nastaliq is set at 16/1.8, the house floor, where quotes keep 20; at 16 Nastaliq's marks are small | An Urdu reader confirms that a report's headline reads whole at 16 on the reference phone; if not, it goes back to 20 and the row stands out again |
 | **Plum read as a party's colour**, most likely its pale dark-theme form: one regional party's colour is a bright pink | The cold read asks what the colour means: any reviewer naming a party, in either theme. Then the hue moves; nothing else in the system depends on it |

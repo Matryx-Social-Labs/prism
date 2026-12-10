@@ -144,10 +144,10 @@
   // ---- Lines of text ----
   // A line of parts. Each part carries its " · " before it (drawn by CSS), and the line clips the one that lands at a
   // line's start, so a dot is drawn only between two parts that share a line.
+  function partsOf(parts) { return '<span class="parts">' + parts.map(function (p) { return '<span class="part">' + p + '</span>'; }).join('') + '</span>'; }
   function facts(parts, tag, cls) {
     tag = tag || 'p';
-    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '"><span class="parts">' +
-      parts.map(function (p) { return '<span class="part">' + p + '</span>'; }).join('') + '</span></' + tag + '>';
+    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '">' + partsOf(parts) + '</' + tag + '>';
   }
   // A sentence from P that holds " · ", as a line of parts; each part escaped by f (glue, or fig for figures).
   function factsOf(s, f, tag, cls) { return facts(String(s).split(' · ').map(function (p) { return (f || glue)(p); }), tag, cls); }
@@ -171,13 +171,15 @@
     var name = q.lang !== P.params.lang ? P.langName(q.lang) : null;
     var when = q.publishedAt ? P.time(q.publishedAt) : null; // only the time is a figure: an outlet's name keeps its digits in Anek (TV9)
     var bits = P.quoteLine(q).map(function (p) { return p === name ? '<bdi' + at(q.lang, p) + '>' + esc(p) + '</bdi>' : '<bdi>' + (p === when ? fig(p, true) : glue(p)) + '</bdi>'; });
-    // Outlet · time is one part that never parts (README §4): a long name wraps inside itself, its time on its last line;
-    // the language is a part of its own, so where the three are wider than the line it stands above them.
-    var k = when ? 2 : 1, line = bits.slice(0, -k).concat('<span class="outlet-time">' + bits.slice(-k).join('<span class="sep" aria-hidden="true">·</span>') + '</span>');
+    // Speaker · role, then the tail on a line of its own (README §4): language · outlet · time. Outlet · time is one part
+    // that never parts: a long name wraps inside itself, its time on its last line; the language is a part of its own,
+    // so where the three are wider than the line it stands above them.
+    var k = when ? 2 : 1, who = [q.speaker, q.role].filter(Boolean).length;
+    var tail = bits.slice(who, -k).concat('<span class="outlet-time">' + bits.slice(-k).join('<span class="sep" aria-hidden="true">·</span>') + '</span>');
     var words = q.speech === 'reported'
       ? stateLine(T('reportedSpeech')) + '<p class="body"' + at(q.lang, q.text) + '>' + esc(q.text) + '</p>'
       : '<blockquote' + at(q.lang, q.text) + '><q>' + esc(q.text) + '</q></blockquote>';
-    return '<figure class="quote"' + edge(P.dirOf(q.lang)) + '>' + (label || '') + words + facts(line, 'figcaption') + '</figure>';
+    return '<figure class="quote"' + edge(P.dirOf(q.lang)) + '>' + (label || '') + words + '<figcaption class="facts">' + (who ? partsOf(bits.slice(0, who)) : '') + partsOf(tail) + '</figcaption></figure>';
   }
   // `Part of`, the story's name and its count, a line each; own: the record's end block, the name in the row headline's role.
   function partOf(s, own) {

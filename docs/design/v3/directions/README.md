@@ -14,7 +14,10 @@ Nothing here changes the app. These are documents and static pages.
 
 They differ in what separates one thing from the next — **space, surface or line** — and each choice carries
 a voice, a ground and a way of setting a number with it. Each is designed to meet every limit in audit §6.1,
-every fixed rule and every accessibility constraint in audit §8; phase 3 measures whether it does.
+every fixed rule and every accessibility constraint in audit §8; phase 3 measures whether it does. It does not,
+everywhere: as measured (`shared/scores.js`), Today's first screen holds 38, 38 and 42 pieces of text against an aim
+of 24; A's Today (11) and all four of C's first screens (10, 9, 13, 11) have more type styles than the aim of 8; and
+on B's search at 360×640 the first headline starts at 40.2%, over the limit of 40%. Each direction's page lists its own.
 
 | | **A · Space** (clean slate) | **B · Surface** (in between) | **C · Line** (evolution) |
 |---|---|---|---|
@@ -24,7 +27,7 @@ every fixed rule and every accessibility constraint in audit §8; phase 3 measur
 | Ground and action colour | White, and a true dark. **No accent hue:** the action colour is ink. A link is underlined; a button is filled | A cool tinted ground, lighter sheets. Dark is dim, with sheets lighter than the ground. One accent hue, not today's cobalt | Warm paper, carbon ink, cobalt. Dark repaired |
 | The count | The sentence, its figures set heavier | The sentence, plain | The sentence, its figures in monospace |
 | Navigation (spec 05 fixes what; this is how) | bottom bar · rail · left sidebar | bottom bar · rail · top bar with the search field, labelled `Search` | bottom bar · rail · top bar |
-| A professional reading | Text tabs under its name. No hue, no shape. An instant swap | One labelled block that opens, tinted | Its own hue and shape, always beside its name. The flip is kept |
+| A professional reading | Text tabs under its name. No hue, no shape. An instant swap | One labelled block that opens, tinted | Its own hue and shape, always beside its name. The flip is kept (described, not built) |
 | Shape | Rounded | Soft sheets | Square records, pressed controls |
 
 Rules that came out of the advisor check of this table:
@@ -181,9 +184,9 @@ as such wherever it appears.
   reports and 2 of its quotes. With `reading=1` the page draws those, under the count of 19.
 - **No story was provisional that day, and no quote was a translation.** Those two states appear on the
   component sheet only, on real items, labelled as README says above. **None of the ten running stories
-  was quiet; one story the search found was** — its latest development was 68 days before the pull, and
-  spec 06 calls a story quiet after seven. The component sheet draws "gone quiet" on that story in all
-  three directions, with the days counted from the data, so it carries no such label.
+  was quiet; two of the five stories the search found were** — their latest developments were 40 and 68
+  days before the pull, and spec 06 calls a story quiet after seven. The component sheet draws "gone quiet"
+  on the 68-day story in all three directions, with the days counted from the data, so it carries no such label.
 - **Search returns no people or organisations:** the public API has no such search. A direction draws that
   group on the component sheet from the names a story lists, and leaves it off `search.html`.
 - **No record was in Urdu alone.** The Urdu row is a real Urdu headline from a record reported in several
@@ -296,7 +299,9 @@ reports found.
 ### Fixed after the tests (phase 3), the same in all three
 
 The cold read, the worst cases and the three design reviews found these in every direction, or found the
-three doing different things where the contract was silent. Each is now part of the contract.
+three doing different things where the contract was silent. Each is now part of the contract. The cold read's
+totals (A 28 of 34, B 24 of 36, C 25 of 35) were read on 2026-12-04, before two fix rounds that changed the very
+devices that failed, and have not been re-read: they are not a score of the current drawings.
 
 - **Who wrote it comes before what it says.** `Written by software from the {k} reports below` stands
   directly under the `Summary` label, before the text. A professional reading is, in order: its name, as a
@@ -326,6 +331,8 @@ says each: `developments`, `Stories` against `Reports`, and `outlets Prism reads
 11 and 10 readers of 12; T-046 owns the words). No reader could say where a story's four figures lead, or
 what a report's `[n]` is for. Three developments stand above a story's first date, so one day reads as
 two (T-052). A professional reading's record draws 6 reports under a count of 19 (the data as fetched).
+A record page with one outlet is drawn in no direction (`stress=1` is a 21-outlet record with a test headline), and
+the contract does not say whether such a record prints the split or `One source so far` in its place.
 Today does not say that a quote is exact; a record does. Names of outlets and people carry no `lang`
 (proper names are exempt under WCAG 3.1.2; a role in English on a Hindi page is not, and the data has no
 language for it). `Follow`, `Ask about this story`, `Try again` and `Older developments` do nothing here.
