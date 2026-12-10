@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.34] - 2026-12-10
+
+### Fixed — a record address that is not a uuid answers 404, not 500 (T-009-g)
+- **`/story/the-iran-war-2974be` and `/story/not-a-uuid` answer 404, not 500.** The API answers 422 for a record
+  id that is not a uuid, and the web read that as an outage.
+- **One guard in `fetchEvent` (`web/src/lib/api.ts`):** an id that is not a uuid is "not found" before any
+  fetch, so the story and quote pages, their metadata, the share cards and share links all get it. `EVENT_ID`
+  moves there from `lib/cards.tsx` and is now a strict uuid shape.
+- **Only the canonical form passes:** a 32-hex, braced or `urn:uuid:` id now answers 404 where it used to 308 to
+  the record; nothing on the site emits those forms.
+- **Tests:** the lib guard, the story and quote pages end to end, and each `/card` path guard on its own;
+  mutation-verified.
+
 ## [0.0.141.33] - 2026-12-10
 
 ### Fixed — a failed sitemap refresh keeps the last good copy instead of caching one with no stories (T-009-f)

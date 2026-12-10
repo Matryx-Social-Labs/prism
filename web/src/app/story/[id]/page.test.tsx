@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A record folded into the one it duplicated answers /api/v1/events/<old> with a
 // 308; fetch follows it, so the payload that comes back carries the SURVIVOR's
@@ -63,6 +63,24 @@ describe("/story/<id> — the merged address's metadata", () => {
     const meta = await quoteMetadata(params("absorbed", "q1"));
     expect(meta.alternates?.canonical).toBe("/story/survivor");
     expect(JSON.stringify(meta)).not.toContain("absorbed");
+  });
+});
+
+// T-009-g: the API answers 422 for an id that is not a uuid; the page read
+// that as an outage and answered 500. It is a 404, and no API call is made.
+describe("/story/<id> — an address that is not a record id", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["not-a-uuid", "the-iran-war-2974be"])("answers %s with a 404, page and metadata", async (id) => {
+    const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+    fetchEvent.mockImplementation(actual.fetchEvent);
+    const api = vi.fn(async () => new Response("x", { status: 422 }));
+    vi.stubGlobal("fetch", api);
+
+    await expect(StoryPage(params(id))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect((await generateMetadata(params(id))).title).toBe("Story not found");
+    await expect(QuotePage(params(id, "q1"))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(api).not.toHaveBeenCalled();
   });
 });
 

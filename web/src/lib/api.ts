@@ -1027,7 +1027,12 @@ export function authHeaders(token?: string | null): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/** A record's id as the API types it (uuid.UUID): anything else it answers 422. */
+export const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function fetchEvent(id: string, token?: string | null): Promise<EventDetail> {
+  // Not a uuid is no such record (a 404), not an outage: the API's 422 made /story/<slug> a 500.
+  if (!EVENT_ID.test(id)) throw new NotFound(`event ${id}`);
   const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(id)}`, {
     // CACHING IS CONDITIONAL ON IDENTITY. The payload now carries only the
     // lenses this reader has unlocked, so a shared 60-second cache would serve

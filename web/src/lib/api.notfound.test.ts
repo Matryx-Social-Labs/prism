@@ -86,13 +86,26 @@ describe("fetchStoryDevelopments", () => {
 });
 
 describe("fetchEvent", () => {
+  const ID = "2f1c9a3e-8b7d-4e6f-9a0b-1c2d3e4f5a6b";
   it("throws NotFound on an API 404, which unlessMissing reads as null", async () => {
     answer(404);
-    await expect(fetchEvent("x")).rejects.toBeInstanceOf(NotFound);
-    await expect(unlessMissing(fetchEvent("x"))).resolves.toBeNull();
+    await expect(fetchEvent(ID)).rejects.toBeInstanceOf(NotFound);
+    await expect(unlessMissing(fetchEvent(ID))).resolves.toBeNull();
   });
   it("lets any other failure through unlessMissing", async () => {
     answer(503);
-    await expect(unlessMissing(fetchEvent("x"))).rejects.not.toBeInstanceOf(NotFound);
+    await expect(unlessMissing(fetchEvent(ID))).rejects.not.toBeInstanceOf(NotFound);
   });
+
+  // T-009-g: the API types the id as a uuid and answers 422 for anything else,
+  // which read as an outage, so /story/the-iran-war-2974be was a 500.
+  it.each(["not-a-uuid", "the-iran-war-2974be", "deadbeef", `${ID}x`])(
+    "throws NotFound for %s without asking the API",
+    async (id) => {
+      const f = vi.fn(async () => new Response("x", { status: 422 }));
+      vi.stubGlobal("fetch", f);
+      await expect(fetchEvent(id)).rejects.toBeInstanceOf(NotFound);
+      expect(f).not.toHaveBeenCalled();
+    },
+  );
 });
