@@ -239,7 +239,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 - L2: deferred to phase 2a.
 - L3: closed by DESIGN.md §Type (mono for provenance only; counts in the record's figures).
 - L4: closed by DESIGN.md §Size classes and the shell (one `h1`, the first heading).
-- L5: closed by DESIGN.md §Motion (the step is in the table; DESIGN.md is the system's record).
+- L5: half closed: the sequence slide (240 ms) is in DESIGN.md §Motion; the uncommitted working note system.md §13 cites is deferred to phase 4b.
 - L6: deferred to phase 4b.
 - L7: deferred to phase 2b.
 - L8: deferred to phase 3.

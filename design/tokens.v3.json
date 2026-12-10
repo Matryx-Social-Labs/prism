@@ -1,5 +1,5 @@
 {
-  "$description": "Prism design system v3, direction D (night edition with glass lenses), in W3C design-tokens (DTCG) format. Values are lifted from docs/design/v3/directions/d/tokens.css as it stands; docs/design/v3/tokens-check.mjs checks every token that names its custom property ($extensions.prism.css-var) against that file. $extensions.prism: css-var = the custom property mirrored; scope = the CSS block it lives in (root when absent; dark, light, indic, urdu, .node); overrides = the value the same property takes in another block (linear = @supports linear(), reduced-motion, contrast-more, p3, indic, urdu, narrow = the bar under 375 px); css = a value no DTCG type expresses honestly, kept as CSS. Colours with alpha were rgb(r g b / a) in tokens.css and are 8-digit hex here (alpha byte = round(a x 255)).",
+  "$description": "Prism design system v3, direction D (night edition with glass lenses), in W3C design-tokens (DTCG) format. Values are lifted from docs/design/v3/directions/d/tokens.css as it stands; docs/design/v3/tokens-check.mjs checks every token that names its custom property ($extensions.prism.css-var) against that file. $extensions.prism: css-var = the custom property mirrored; scope = the CSS block it lives in (root when absent; dark, light, indic, urdu, .node); overrides = the value the same property takes in another block (linear = @supports linear(), reduced-motion, contrast-more, p3, indic, urdu, narrow = the bar under 375 px); css = a value no DTCG type expresses honestly, kept as CSS; such a token's $value is the same CSS string and it has no $type, because DTCG has no string type (the lens shapes are untyped for the same reason). Colours with alpha were rgb(r g b / a) in tokens.css and are 8-digit hex here (alpha byte = round(a x 255)).",
   "primitive": {
     "neutral": {
       "$type": "color",
@@ -53,7 +53,7 @@
     "fontSize": {
       "$type": "dimension",
       "$description": "One scale of twelve steps; no size outside it. rem at 16 px (tokens.css has px, which ignores a reader's text-size setting: QA M9).",
-      "1": { "$value": { "value": 0.8125, "unit": "rem" }, "$description": "13 px. An Indian script never sets under 15, Urdu never under 16.", "$extensions": { "prism": { "css-var": "--fs-1", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
+      "1": { "$value": { "value": 0.8125, "unit": "rem" }, "$description": "13 px. An Indian script never sets under 14 px (its smallest step is 15: step 2), Urdu never under 16.", "$extensions": { "prism": { "css-var": "--fs-1", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
       "2": { "$value": { "value": 0.9375, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-2", "overrides": { "urdu": "{primitive.fontSize.3}" } } } },
       "3": { "$value": { "value": 1, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-3" } } },
       "4": { "$value": { "value": 1.1875, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-4" } } },
@@ -169,11 +169,11 @@
     "role": {
       "$type": "dimension",
       "$description": "The type roles the screens use, each an alias onto a step. In an Indian script or Urdu the small steps they point at are re-declared (primitive.fontSize overrides), so a role follows its script.",
-      "mono-min": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono-min" } } },
-      "mono": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono" } } },
-      "meta": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-meta" } } },
-      "small": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-small" } } },
-      "ui": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-ui" } } },
+      "mono-min": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono-min", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
+      "mono": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
+      "meta": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-meta", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
+      "small": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-small", "overrides": { "urdu": "{primitive.fontSize.3}" } } } },
+      "ui": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-ui", "overrides": { "urdu": "{primitive.fontSize.3}" } } } },
       "body": { "$value": "{primitive.fontSize.3}", "$extensions": { "prism": { "css-var": "--fs-body" } } },
       "src": { "$value": "{primitive.fontSize.3}", "$extensions": { "prism": { "css-var": "--fs-src" } } },
       "brief": { "$value": "{primitive.fontSize.4}", "$extensions": { "prism": { "css-var": "--fs-brief" } } },
@@ -199,8 +199,8 @@
       "ink-3": { "$type": "color", "$value": "{primitive.neutral.8}", "$description": "Facts, times. Under prefers-contrast: more it steps up to ink-2.", "$extensions": { "prism": { "css-var": "--ink-3", "scope": "dark", "overrides": { "contrast-more": "{semantic.dark.ink-2}" } } } },
       "hair": { "$type": "color", "$value": "#EEEBE51F", "$description": "Ink at 12%: rgb(238 235 229 / 0.12) in tokens.css. Decorative.", "$extensions": { "prism": { "css-var": "--hair", "scope": "dark" } } },
       "scrim": { "$type": "color", "$value": "#000000A8", "$description": "Behind a sheet: rgb(0 0 0 / 0.66) in tokens.css.", "$extensions": { "prism": { "css-var": "--scrim", "scope": "dark" } } },
-      "img": { "$description": "The filter on a publisher's photograph; a CSS filter has no DTCG type.", "$extensions": { "prism": { "css": "brightness(0.86) saturate(0.92)", "css-var": "--img", "scope": "dark" } } },
-      "focus": { "$type": "color", "$value": "{semantic.dark.ink}", "$description": "The focus ring is var(--ring) solid var(--ink); it has no custom property of its own." },
+      "img": { "$description": "The filter on a publisher's photograph; a CSS filter has no DTCG type.", "$value": "brightness(0.86) saturate(0.92)", "$extensions": { "prism": { "css": "brightness(0.86) saturate(0.92)", "css-var": "--img", "scope": "dark" } } },
+      "focus": { "$type": "color", "$value": "{semantic.dark.ink}", "$description": "The focus ring is var(--ring) solid var(--ink); it has no custom property of its own, so it mirrors --ink.", "$extensions": { "prism": { "css-var": "--ink", "scope": "dark" } } },
       "lens": {
         "$type": "color",
         "health": {
@@ -257,7 +257,7 @@
       "on-glass": { "$type": "color", "$value": "{primitive.neutral.11}", "$description": "A name on the bar under hover; Reader's chosen name.", "$extensions": { "prism": { "css-var": "--on-glass", "scope": "dark" } } },
       "on-glass-2": { "$type": "color", "$value": "{primitive.neutral.10}", "$description": "A resting name on the bar.", "$extensions": { "prism": { "css-var": "--on-glass-2", "scope": "dark" } } },
       "drop": { "$type": "shadow", "$value": { "color": "#00000080", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 12, "unit": "px" }, "blur": { "value": 28, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }, "$description": "The bar's shadow, its only elevation; rgb(0 0 0 / 0.5) in tokens.css.", "$extensions": { "prism": { "css-var": "--drop", "scope": "dark" } } },
-      "flood-reader": { "$description": "How much ink floods a chosen chip or a hovered control: a color-mix() percentage, which DTCG cannot type.", "$extensions": { "prism": { "css": "11%", "css-var": "--flood-reader", "scope": "dark" } } },
+      "flood-reader": { "$description": "How much ink floods a chosen chip or a hovered control: a color-mix() percentage, which DTCG cannot type.", "$value": "11%", "$extensions": { "prism": { "css": "11%", "css-var": "--flood-reader", "scope": "dark" } } },
       "seat": {
         "$type": "color",
         "$description": "The drop's light, keyed from the top left.",
@@ -277,8 +277,8 @@
       "ink-3": { "$type": "color", "$value": "{primitive.neutral.7}", "$extensions": { "prism": { "css-var": "--ink-3", "scope": "light", "overrides": { "contrast-more": "{semantic.light.ink-2}" } } } },
       "hair": { "$type": "color", "$value": "#1615131F", "$description": "rgb(22 21 19 / 0.12) in tokens.css.", "$extensions": { "prism": { "css-var": "--hair", "scope": "light" } } },
       "scrim": { "$type": "color", "$value": "#16151366", "$description": "rgb(22 21 19 / 0.4) in tokens.css.", "$extensions": { "prism": { "css-var": "--scrim", "scope": "light" } } },
-      "img": { "$extensions": { "prism": { "css": "saturate(0.96)", "css-var": "--img", "scope": "light" } } },
-      "focus": { "$type": "color", "$value": "{semantic.light.ink}" },
+      "img": { "$value": "saturate(0.96)", "$extensions": { "prism": { "css": "saturate(0.96)", "css-var": "--img", "scope": "light" } } },
+      "focus": { "$type": "color", "$value": "{semantic.light.ink}", "$extensions": { "prism": { "css-var": "--ink", "scope": "light" } } },
       "lens": {
         "$type": "color",
         "$description": "In the bar the chosen name is a step darker than the hue: the drop can sit over a photograph under the glass.",
@@ -335,7 +335,7 @@
       "on-glass": { "$type": "color", "$value": "{primitive.neutral.2}", "$extensions": { "prism": { "css-var": "--on-glass", "scope": "light" } } },
       "on-glass-2": { "$type": "color", "$value": "{primitive.neutral.5}", "$extensions": { "prism": { "css-var": "--on-glass-2", "scope": "light" } } },
       "drop": { "$type": "shadow", "$value": { "color": "#1615131F", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 10, "unit": "px" }, "blur": { "value": 24, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }, "$description": "rgb(22 21 19 / 0.12) in tokens.css.", "$extensions": { "prism": { "css-var": "--drop", "scope": "light" } } },
-      "flood-reader": { "$extensions": { "prism": { "css": "7%", "css-var": "--flood-reader", "scope": "light" } } },
+      "flood-reader": { "$value": "7%", "$extensions": { "prism": { "css": "7%", "css-var": "--flood-reader", "scope": "light" } } },
       "seat": {
         "$type": "color",
         "shade": { "$value": "#28221C17", "$description": "rgb(40 34 28 / 0.09) in tokens.css.", "$extensions": { "prism": { "css-var": "--seat-shade", "scope": "light" } } },
@@ -387,7 +387,7 @@
       "rim-width": { "$type": "dimension", "$value": { "value": 1.25, "unit": "px" } },
       "travel": { "$type": "transition", "$value": { "duration": "{primitive.duration.seat}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{primitive.easing.seat}" } },
       "magnify": { "$type": "transition", "$value": { "duration": "{primitive.duration.magnify}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{primitive.easing.magnify}" } },
-      "squash": { "$description": "A press on the chosen segment: scale(x y), which no DTCG type holds.", "$extensions": { "prism": { "css": "1.04 0.9" } } }
+      "squash": { "$description": "A press on the chosen segment: scale(x y), which no DTCG type holds.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9" } } }
     },
     "row": {
       "figure-column": { "$type": "dimension", "$value": { "value": 64, "unit": "px" }, "$description": "A row's count column: three digits and the word outlets.", "$extensions": { "prism": { "css-var": "--ri-col" } } },
@@ -395,20 +395,20 @@
     },
     "cover": {
       "text-width": { "$type": "dimension", "$value": { "value": 620, "unit": "px" }, "$description": "The cover's text column from 1024.", "$extensions": { "prism": { "css-var": "--cover-t" } } },
-      "dissolve": { "$description": "Phone: the photograph's mask, dissolving into the ground. A gradient has no DTCG type.", "$extensions": { "prism": { "css": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)" } } },
-      "dissolve-desktop": { "$description": "From 1024: two masks intersected (mirrored right to left), gone by 74% so the rows under it sit on the ground.", "$extensions": { "prism": { "css": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)" } } }
+      "dissolve": { "$description": "Phone: the photograph's mask, dissolving into the ground. A gradient has no DTCG type.", "$value": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)", "$extensions": { "prism": { "css": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)" } } },
+      "dissolve-desktop": { "$description": "From 1024: two masks intersected (mirrored right to left), gone by 74% so the rows under it sit on the ground.", "$value": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)", "$extensions": { "prism": { "css": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)" } } }
     },
     "brief": {
       "diffuse-edge": { "$type": "dimension", "$value": { "value": 72, "unit": "px" }, "$description": "The soft edge of the brief's spreading reveal.", "$extensions": { "prism": { "css-var": "--diffuse-edge" } } }
     },
     "timeline": {
-      "node-offset": { "$description": "A timeline node's offset from the line: a calc() on space.5.", "$extensions": { "prism": { "css": "calc(-1 * var(--s-5) - 6px)", "css-var": "--off", "scope": ".node" } } }
+      "node-offset": { "$description": "A timeline node's offset from the line: a calc() on space.5.", "$value": "calc(-1 * var(--s-5) - 6px)", "$extensions": { "prism": { "css": "calc(-1 * var(--s-5) - 6px)", "css-var": "--off", "scope": ".node" } } }
     },
     "press": {
       "scale": { "$type": "number", "$value": 0.97, "$description": "A held button or chip; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--press-scale", "overrides": { "reduced-motion": "1" } } } }
     },
     "sheet": {
-      "shift": { "$description": "Where a sheet rises from: a percentage of its own height, which DTCG cannot type.", "$extensions": { "prism": { "css": "100%", "css-var": "--sheet-shift", "overrides": { "reduced-motion": "0px" } } } }
+      "shift": { "$description": "Where a sheet rises from: a percentage of its own height, which DTCG cannot type.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--sheet-shift", "overrides": { "reduced-motion": "0px" } } } }
     },
     "toast": {
       "shift": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "prism": { "css-var": "--toast-shift", "overrides": { "reduced-motion": "0px" } } } }

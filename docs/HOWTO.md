@@ -80,7 +80,7 @@ filter: a lens re-ranks the whole feed, it does not shrink it.
 2. Flip `upcoming=False` when it ships. Only non-`upcoming` lenses are returned by
    `GET /api/v1/lenses` and can activate extraction/gating.
 3. Give it a hue in `web/src/lib/lenses.ts` (colour = a lens speaking; see
-   [DESIGN.md](../DESIGN.md)).
+   [DESIGN-v2.md](archive/DESIGN-v2.md)).
 
 ### Verification
 ```bash

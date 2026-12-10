@@ -195,7 +195,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 - L1: deferred to phase 2a.
 - L2: deferred to phase 2a.
 - L3: closed by DESIGN.md §Material (sticky, never covering the last thing on the page).
-- L4: closed by DESIGN.md §Material (content passes behind the bar; never the focused control).
+- L4: deferred to phase 2a (the bar covering row tap targets is an open item in DESIGN.md; §Material keeps the focused control clear of it).
 - L5: closed by DESIGN.md §Size classes and the shell (one `h1`, the first heading).
 - L6: closed by DESIGN.md §Type (`lang` on every run not in the interface language).
 - L7: closed by DESIGN.md §Size classes and the shell (every `nav` named).

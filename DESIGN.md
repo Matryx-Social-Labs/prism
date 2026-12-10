@@ -25,8 +25,10 @@ spacing: { 1: "4px", 2: "8px", 3: "12px", 4: "16px", 5: "20px", 6: "28px", 7: "4
 > its rules are [`docs/archive/DESIGN-v2.md`](docs/archive/DESIGN-v2.md) with `design/tokens.json`, and
 > fixes to the live site follow that file. A code comment citing "DESIGN.md §" written before 2026-12 means
 > the v2 file. Values live in [`design/tokens.v3.json`](design/tokens.v3.json), named here by their JSON
-> paths; `node docs/design/v3/tokens-check.mjs` proves that the file, D's CSS
-> (`docs/design/v3/directions/d/tokens.css`) and the contrast table below agree.
+> paths. `node docs/design/v3/tokens-check.mjs` checks three things: every token that names a custom property
+> matches it in D's CSS (`docs/design/v3/directions/d/tokens.css`), in every block that declares it; every custom
+> property in that file is claimed by a token or exempted by name; and the contrast table below, in both themes.
+> Tokens with no custom property (it prints how many) are not checked against the CSS.
 
 This file writes D down as it stands; D's own account and measurements are
 [`docs/design/v3/directions/d/system.md`](docs/design/v3/directions/d/system.md), its pages sit beside it, and
@@ -36,7 +38,8 @@ the behaviour notes per page are in [`docs/design/v3/pages/`](docs/design/v3/pag
 
 1. **Black is the page and the type is the light.** The reader's eye goes to the words, the count and the
    photograph, and nothing else.
-2. **A hue is a lens and nothing else.** Reader has no hue and no shape.
+2. **A hue is a lens and nothing else.** Reader has no hue and no shape. The one exception is the band in the
+   wordmark's mark, which is fixed (D-25).
 3. **Subtract first.** The default answer to "should this element be here?" is no. An element, line or label
    stays only when a first-time reader can say what it does without a key.
 4. **Words carry state.** A form may repeat what a word says; it never replaces the word, and one form never
@@ -77,7 +80,7 @@ cool or saturated colour on a screen.
 | `ink` | `#EEEBE5` | `#161513` | headlines, figures, controls, the main action's fill, the focus ring |
 | `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
 | `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
-| `hair` | ink at 12% | ink at 12% | a hairline (decorative) |
+| `hair` | ink at 12% | ink at 12% | a hairline: separates rows; carries no state |
 | `scrim` | black at 66% | ink at 40% | behind an open sheet |
 | `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, blurred |
 | `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
@@ -103,7 +106,8 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
 **Rules.**
 
 - **Colour at rest is the photograph and the lit lens panes, nothing else** (founder, D-24). With Reader chosen
-  the page is ink and photographs, and the bar's panes are the only colour.
+  the page is ink and photographs, and the bar's panes are the only colour. The band in the wordmark's mark is
+  the one hue that is not a lens's: the mark is fixed (D-25).
 - **A hue reaches only:** the lens's pane in the bar and beside its name; the words "{Lens} read" and the scope
   line's lens name; the count figure of a happening the chosen lens reads (and of its row); the label and the
   2 px top rule of that lens's brief. Never prose, a control, a state, a language, a timeline node or a section
@@ -117,10 +121,11 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
   and dissolves into the ground through a mask (`component.cover.dissolve`, from 1024
   `component.cover.dissolve-desktop`, mirrored right to left). Its credit, "Photograph: {outlet}", sits on the
   ground beside or under the picture, never on it. A photograph is content, not decoration: its `alt` is never
-  empty. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
+  empty. The `alt` is the publisher's caption verbatim, with its `lang`; where there is none, "Photograph:
+  {outlet}"; never generated text. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
   turns its block into the no-photograph form.
 - **More contrast** (`prefers-contrast: more`): `ink-3` steps up to `ink-2`; the bar becomes the ground with an
-  ink rim, ink names and a 1.5 px ink ring inside the chosen segment. **Forced colours:** system colours only;
+  ink rim, ink names and a 1.5 px ink line inside the chosen segment: the chosen mark, not a focus ring. **Forced colours:** system colours only;
   the bar is Canvas with a CanvasText rim, panes are CanvasText outlines, no drop is drawn, and the chosen
   segment is Highlight with HighlightText, as a native radio.
 
@@ -265,7 +270,7 @@ bar), `toast` (above the bar), `skip-link`.
 
 ## Lines
 
-Every line is solid. The audit's count of kinds of line (limit 7) finds two: 1 px and 2 px.
+Every line is solid. The audit's count of kinds of line (audit limit 7: at most two) finds two: 1 px and 2 px.
 
 | line | token | what it means |
 |---|---|---|
@@ -284,12 +289,18 @@ Every line is solid. The audit's count of kinds of line (limit 7) finds two: 1 p
 - **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
   (`primitive.stroke.ring-offset`), in both themes, at 3:1 or more against what is under it at its worst pixel.
   In the lens bar it is drawn inside the segment, clear of the drop's lit rim. Focus is never hidden under the bar.
+- The ring is an `outline` (D: `var(--ring) solid var(--ink)`, offset `var(--ring-offset)`, corners 6 px), never a
+  box shadow, so it survives forced colours; under forced colours it is `outline: 2px solid Highlight`.
+- The page's `scroll-padding-block-end` is the floating bar's height (`component.lens-key.height` plus twice
+  `component.bar.padding` plus its two hairlines: 58 px) plus its offset from the foot (16 px or the safe-area
+  inset, whichever is larger), so a focused control is never behind the bar. D does not set it yet.
+- A link inside prose is underlined, as D's text links are (`.more-link`, `.linkish`).
 
 ## Material
 
 **The lens bar is the only glass** (`component.bar`). One capsule: Reader, then each lens in the order the API
 returns them (`/api/v1/lenses`). Each segment is `component.lens-key.width` × `component.lens-key.height`
-(112 × 46; 80 wide under 375 px), inside a `component.bar.padding` (5) glass rim. The glass is `glass.fill`
+(at least 112 wide, growing with its name, by 46 high; at least 80 wide under 375 px), inside a `component.bar.padding` (5) glass rim. The glass is `glass.fill`
 blurred by `primitive.blur.glass` (18) and saturated by `component.bar.saturate` (1.5), with a hairline rim,
 an inset top light and a faint sheen.
 
@@ -344,20 +355,21 @@ untokened duration.
 |---|---|---|---|
 | the drop travels to the chosen lens | continuity: the choice moves, a second tap retargets it | `primitive.duration.seat` (346 ms on the spring, 380 fallback) · `primitive.easing.seat`, no overshoot | placed at once |
 | the drop stretches on its way, volume kept | the travel reads as liquid | `primitive.duration.seat` | none |
-| its hue and rim arrive, from 30% of the travel | the colour lands with the drop | `primitive.duration.hue` · ease-out | instant |
-| the chosen name lights, from 35% of the travel | | `primitive.duration.hue` | instant |
+| its hue and rim arrive, from 30% of the travel | the colour lands with the drop | `primitive.duration.hue` · CSS `ease-out` (the keyword, not `primitive.easing.out`) | instant |
+| the chosen name lights, from 35% of the travel | | `primitive.duration.hue` · CSS `ease-out` | instant |
 | the pane under it magnifies | | `primitive.duration.magnify` · `primitive.easing.magnify` | instant |
-| a press on the chosen segment (the drop squashes) or on another (its pane shrinks) | press feedback | `primitive.duration.squash` | none |
+| a press on the chosen segment (the drop squashes) or on another (its pane shrinks) | press feedback | `primitive.duration.squash` · `primitive.easing.out` | none |
 | a press on a button or a chip | press feedback, to `component.press.scale` | `primitive.duration.press` · `primitive.easing.out` | colour only |
 | a press on a link, a destination, a row | the buttons' tone over the target | instant | the same |
-| the scope line's words change | a crossfade of words in one place | `primitive.duration.scope` · ease-out | instant |
-| the count re-inks in the lens hue | | `primitive.duration.ink` | instant |
-| "{Lens} read" appears | | `primitive.duration.lens-read` | instant |
+| the scope line's words change | a crossfade of words in one place | `primitive.duration.scope` · `primitive.easing.out` | instant |
+| the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
+| "{Lens} read" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
 | the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
 | a sheet | slides in from the foot, leaves the same way | `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
-| a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` | instant |
-| a step in the edition's sequence | the next happening slides 28 px in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
-| the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` | instant |
+| a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
+| a step in the edition's sequence | the next happening slides `primitive.space.6` (28 px) in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
+| the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` · `primitive.easing.out` (the bar's names and panes: CSS `ease`) | instant |
+| choosing a lens in a bar that scrolls brings it to the centre | the choice stays in view | the browser's smooth scroll | instant |
 
 - A keyboard choice in the bar (arrows, Home, End, Enter) and an arrow-key step are instant, with no stretch:
   a repeated key wants an answer.
@@ -367,7 +379,8 @@ untokened duration.
 ## Lens behaviour
 
 - **A reading mode for the day.** A lens, once chosen, sets the whole page and stays chosen for the rest of the
-  day's visit: in the address (`?lens=`) and for that day. A new day opens in Reader. Every way back keeps it.
+  day's visit: in the address (`?lens=`) and in session storage keyed by the edition's day, so a new edition's
+  day finds nothing stored and opens in Reader. Every way back keeps it.
 - **It marks, never rearranges.** A happening the lens reads shows its count in the lens hue and "{Lens} read"
   in words with the pane, under the count and never inside the count's sentence. One it does not read stays in
   Reader form. A lens never reorders, filters or hides anything: **the reader sees the same order with or
@@ -405,7 +418,7 @@ nothing scrolls sideways.
 - **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
   takes one line.
 - **Every page** has one `h1`, which is its first heading (a rail's title is a label, not a heading); one
-  `main`; a skip link first; and an accessible name on every `nav`.
+  `main`; a skip link first; and an accessible name on every `nav`. A field's placeholder text is never its label.
 - D designs no form of its own for medium: it uses the phone form up to 1023, which spec 05 rule 8 does not
   allow. Phase 3 designs it.
 
@@ -486,7 +499,7 @@ T-046's words.
 
 - **Literal prism imagery:** beams, rays, split lines, spectrum bands, a drawn prism, or any shape echoing the
   logo (hence Policy's hexagon).
-- **Decorative dashed, dotted or hatched devices**, and any line used as decoration beyond the hairline.
+- **Decorative dashed, dotted or hatched devices**, and any line used as decoration.
 - **Gradients other than D's own:** the mark's band, the photograph's dissolve, the glass's sheen, the drop's
   light, the pane's highlight, the edge fade of a scrolling row and the brief's reveal mask. Nothing else.
 - **Side stripes.**
@@ -519,7 +532,28 @@ T-046's words.
    - the page notes mention a photograph fade-in (320 ms) and a "scan" in the lens flip; neither is in D's CSS
      or system.md, so the motion table above, which has neither, stands until phase 2b decides;
    - values in D's CSS with no token: the field's radius (24 px), the focus ring's radius (6 px), the masthead
-     row (48 px), the timeline node (11 px), search's 760 px column (phase 2a);
+     row (48 px), the timeline node (11 px), search's 760 px column, the cover photograph's height (248 px on a
+     phone, 540 px from 1024), the sheet's width (520 px), the toast's width (420 px), the reports' time gutter
+     (52 px) (phase 2a);
    - Markets and Cyber share a lightness (system.md §12, question 5): the founder has not ruled; shape and name
      carry them meanwhile;
    - the live API's lens ranking must not reorder anything once a lens is chosen: logged as a T-084 blocker.
+5. **To measure or settle** (review of T-082), each in the phase named:
+   - (2a) the contrast of names on glass over the worst backdrops (pure black, pure white) is not measured: measure
+     it, and raise `glass.fill`'s alpha if any pair falls under 4.5;
+   - (2a) the focus ring over photographs, panes and the drop: measure 3:1 at the worst pixel, add a ground halo if
+     it fails, and add ring rows to the contrast table for `raised`, `raised-2` and the glass;
+   - (2a) a chosen chip's pressed flood is low contrast on its own: confirm what else marks it chosen (weight,
+     outline, `aria-pressed`);
+   - (2a) the lens bar's semantics: a radio group named "Lens", each radio named by its visible lens name, the
+     shape hidden from assistive technology, its busy and locked states; and the bar at 320 px and at 200% text,
+     where the fixed px widths (lens key, a row's figure column, the masthead) must become rem or minimum sizes;
+   - (2a) a lens without a shape does not ship: slots 5 and 6 need shapes before a fifth lens is registered;
+   - (2a) the bar covering row tap targets at rest (qa L4);
+   - (2b, with T-046) "read" means two things on one row: the read mark against "{Lens} read", and
+     `{k} of {n} read` against `{Lens} reads {k} of {n}`;
+   - (2b) D's rows are count first, where spec 01 Decided #1 puts the headline first; the founder chose D's
+     screens, and spec 01 is reconciled in 2b;
+   - (2b) Indian-script headline leading (1.42, desktop 1.35) to be checked in Kannada, Malayalam and Telugu; the
+     disabled state; the toast's role and timing; logical properties for right to left; focus order follows the
+     DOM order.

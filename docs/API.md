@@ -35,7 +35,7 @@ Every error body is `{"detail": ..., "error": {code, message, details}}` (`api/e
 
 ## Conventions
 
-- **Lens** — `reader` (default), `cyber`, `markets` are shipped; `health`/`policy` exist as design tokens but are marked "drafted" as of 2026-09-25 (see `DESIGN.md`). The full shipped list comes from `GET /api/v1/lenses`; an unknown/missing lens falls back to `reader`. Lens **ranks** the feed, it does not filter it (a past bug hid all non-cyber news under the cyber lens — fixed, and now load-bearing).
+- **Lens** — `reader` (default), `cyber`, `markets` are shipped; `health`/`policy` exist as design tokens but are marked "drafted" as of 2026-09-25 (see `docs/archive/DESIGN-v2.md`). The full shipped list comes from `GET /api/v1/lenses`; an unknown/missing lens falls back to `reader`. Lens **ranks** the feed, it does not filter it (a past bug hid all non-cyber news under the cyber lens — fixed, and now load-bearing).
 - **Region/state** — ISO 3166-2 (`region="IN"`, `state="IN-KA"`).
 - **Languages** — ISO 639-1 (`en`, `hi`, `kn`, `ta`, ...); a comma-separated preference list ranks (never filters) the feed and picks the served headline language.
 
@@ -280,5 +280,5 @@ There is no `CONTRIBUTING.md`-style doc for this; the pattern below is reverse-e
 ## Open questions
 
 - `common/config.py`'s `Settings.cors_origin_list` and the full list of `PRISM_ADMIN_EMAILS`/`PRISM_ADMIN_TOKEN` configuration was confirmed to exist but not read in full — exact production values are intentionally out of scope for a repo doc.
-- Whether Health/Policy lenses (drafted in `DESIGN.md`) ever reach `GET /api/v1/lenses`'s shipped list is a product decision tracked outside this API surface.
+- Whether Health/Policy lenses (drafted in `docs/archive/DESIGN-v2.md`) ever reach `GET /api/v1/lenses`'s shipped list is a product decision tracked outside this API surface.
 - `common/config.py`'s `prism_trusted_proxy_hops` default (used by `client_ip()` for IP-based rate limiting) was read as `1` but its correctness depends on Railway's actual proxy topology, which this document did not independently verify.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks design/tokens.v3.json against direction D's tokens.css, and prints the WCAG 2.x contrast of every
 // text-on-ground pair system.md §3 says is used, in both themes. Zero dependencies.
-//   node docs/design/v3/tokens-check.mjs     exit 0 clean · 1 drift, an unmirrored property, or a failing ratio
+//   node docs/design/v3/tokens-check.mjs     exit 0 clean · 1 drift, an unclaimed property, or a failing ratio
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,17 @@ const ALLOW = {
   'shape:policy': "founder ruling: Policy is a hexagon; ui.js still draws the triangle, the logo's own shape",
   'shape:slot-5': "founder ruling: the hexagon is Policy's and slot 5 has no shape yet; ui.js still draws it a hexagon",
   'shape:reader': 'founder ruling: Reader has no lens shape; ui.js draws its clear sheet as a tall rectangle',
+};
+// Custom properties no token claims, on purpose: runtime or local plumbing, not design values.
+const EXEMPT = {
+  '--lh': 'short name for the current lens hue, set per [data-lens] from the --lens-* tokens',
+  '--lr': 'short name for the current lens rim, set per [data-lens]',
+  '--lo': 'short name for the current lens chosen name, set per [data-lens]',
+  '--seat-h': "the drop's hue while it travels (a registered property the transition animates)",
+  '--seat-r': "the drop's rim while it travels (a registered property the transition animates)",
+  '--fl': 'the start fade switch: 0 or --fade-edge, set when the row hides more at that edge',
+  '--fr': 'the end fade switch: 0 or --fade-edge',
+  '--rr': "the focus ring's room, calc(--ring + --ring-offset), local to the five's scroll row",
 };
 const TEXT = 4.5, NON_TEXT = 3;
 
@@ -34,6 +45,7 @@ const SCOPES = [
 ];
 const scopeOf = (ctx) => (SCOPES.find(([, test]) => test(ctx)) ?? [ctx])[0];
 
+// Expects plain CSS: rules at the top level or inside at-rule blocks, no CSS nesting inside a rule, and no ; { } in strings.
 function parseCss(src) {
   const vars = {}, stack = [];
   let buf = '';
@@ -84,7 +96,10 @@ function toCss(v, type) {
 
 // ---- 3. drift: px<->rem at 16, hex case and length, rgb()<->8-digit hex, number formatting, quotes, spacing ----
 const byte = (n) => Math.round(n).toString(16).padStart(2, '0');
-const expand = (h) => (h.length <= 4 ? [...h].map((c) => c + c).join('') : h).padEnd(8, 'f');
+const expand = (h) => {
+  if (h.length === 5 || h.length === 7) throw new Error(`#${h} is not a colour: hex has 3, 4, 6 or 8 digits`);
+  return (h.length <= 4 ? [...h].map((c) => c + c).join('') : h).padEnd(8, 'f');
+};
 function norm(s) {
   return String(s).toLowerCase()
     .replace(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[/,]\s*([\d.]+)\s*)?\)/g,
@@ -96,22 +111,28 @@ function norm(s) {
     .replace(/["']/g, '').replace(/\s*([,()/])\s*/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
-const drift = [], allowed = [], mirrored = new Set();
+const drift = [], allowed = [], claimed = new Set(), unmapped = [];
 for (const { path, node, type } of tokens) {
   const p = node.$extensions?.prism;
-  if (!p?.['css-var']) continue;
+  if (!p?.['css-var']) {
+    if (path.startsWith('semantic.') && type === 'color') drift.push(`${path}: a semantic colour with no css-var`);
+    else unmapped.push(path);
+    continue;
+  }
   const name = p['css-var'], base = p.scope ?? 'root', theme = base === 'light' ? 'light' : 'dark';
-  mirrored.add(name);
   for (const [scope, raw] of [[base, node.$value ?? p.css], ...Object.entries(p.overrides ?? {})]) {
+    claimed.add(`${scope}|${name}`);
     if (css[scope]?.[name] == null) { drift.push(`${path}: ${name} is not declared in ${scope}`); continue; }
     const got = norm(toCss(resolve(raw), type));
     const chain = [...new Set([scope, base, theme, 'root'])];
     if (got !== norm(css[scope][name]) && got !== norm(cssValue(name, chain))) drift.push(`${path} [${scope}] ${name}: json ${got} | css ${norm(cssValue(name, chain))}`);
   }
 }
-const LITERAL = /#[0-9a-f]{3,8}\b|rgba?\(|color\(|\d(px|rem|ms|s)\b/i;
-const unmirrored = Object.entries(css).flatMap(([scope, decls]) =>
-  Object.entries(decls).filter(([n, v]) => !mirrored.has(n) && LITERAL.test(v)).map(([n]) => `${n} (${scope})`));
+const unclaimed = Object.entries(css).flatMap(([scope, decls]) =>
+  Object.keys(decls).filter((n) => !claimed.has(`${scope}|${n}`) && !EXEMPT[n]).map((n) => `${n} (${scope})`));
+// no custom property to check against: primitives reached through an alias are checked by that alias, shapes against ui.js
+const aliased = new Set(JSON.stringify(TOKENS).match(/\{[\w.-]+\}/g).map((a) => a.slice(1, -1)));
+const unchecked = unmapped.filter((path) => !aliased.has(path) && !path.startsWith('primitive.lens.shape.'));
 
 // lens shapes: the JSON's rulings against what ui.js draws
 function shapeOf(el, attrs) {
@@ -123,8 +144,10 @@ function shapeOf(el, attrs) {
   const n = (attrs.match(/[MLH]/g) ?? []).length;
   return { 3: 'triangle', 4: 'diamond', 6: 'hexagon' }[n] ?? `${n}-gon`;
 }
-const shapeSrc = UI_SRC.slice(UI_SRC.indexOf('var SHAPE'), UI_SRC.indexOf('var KNOWN'));
-for (const [, lens, el, attrs] of shapeSrc.matchAll(/'?([\w-]+)'?:\s*\['<(\w+)([^>]*)>'/g)) {
+const [from, to] = [UI_SRC.indexOf('var SHAPE'), UI_SRC.indexOf('var KNOWN')];
+const shapes = from < 0 || to < from ? [] : [...UI_SRC.slice(from, to).matchAll(/'?([\w-]+)'?:\s*\['<(\w+)([^>]*)>'/g)];
+if (!shapes.length) drift.push('ui.js: no lens shapes found between var SHAPE and var KNOWN');
+for (const [, lens, el, attrs] of shapes) {
   const key = `shape:${lens}`, drawn = shapeOf(el, attrs);
   const ruled = byPath.get(`primitive.lens.shape.${lens}`)?.$value ?? '(no shape)';
   if (drawn === ruled) { if (ALLOW[key]) drift.push(`${key}: in ALLOW but no longer differs; drop it`); }
@@ -139,7 +162,11 @@ const lum = (c) => c.slice(0, 3).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.
   .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 const colour = (theme, key) => rgba(resolve(`{semantic.${theme}.${key}}`));
-const layered = (theme, keys) => keys.split('>').map((k) => colour(theme, k.trim())).reduceRight((bg, fg) => over(fg, bg));
+const layered = (theme, keys) => {
+  const layers = keys.split('>').map((k) => colour(theme, k.trim()));
+  if (layers.at(-1)[3] !== 1) throw new Error(`${theme} ${keys}: the bottom ground must be opaque`);
+  return layers.reduceRight((bg, fg) => over(fg, bg));
+};
 
 const LENSES = ['health', 'policy', 'markets', 'slot-5', 'slot-6', 'cyber'];
 const PAIRS = [ // [what, foreground, background (a > b: a over b), required]
@@ -166,13 +193,12 @@ const rows = PAIRS.map(([what, fg, bg, need]) => {
 });
 
 // ---- 5. report ----
-const lightGaps = [...Object.keys(css.dark).filter((n) => !(n in css.light)), ...Object.keys(css.p3 ?? {}).map((n) => `${n} (p3, dark only)`)];
 const list = (title, xs) => console.log(`\n${title}: ${xs.length}${xs.map((x) => `\n- ${x}`).join('')}`);
-console.log(`# tokens.v3.json against d/tokens.css\n\n${tokens.length} tokens · ${mirrored.size} custom properties mirrored`);
+console.log(`# tokens.v3.json against d/tokens.css\n\n${tokens.length} tokens · ${claimed.size} custom properties claimed (scope and name) · ${Object.keys(EXEMPT).length} exempt`);
+console.log(`not drift-checked: ${unchecked.length} (no custom property in D's CSS)`);
 list('Drift', drift);
-list('Unmirrored colour/size/duration properties', unmirrored);
+list('Unclaimed custom properties', unclaimed);
 list('Allowed differences', allowed);
-list('Light lacks (information)', lightGaps);
 console.log(`\n## Contrast (WCAG 2.x)\n\n| pair | dark | light | required | pass |\n|---|---|---|---|---|\n${rows.join('\n')}`);
 list('\nFailing ratios', failing);
-process.exit(drift.length || unmirrored.length || failing.length ? 1 : 0);
+process.exit(drift.length || unclaimed.length || failing.length ? 1 : 0);
