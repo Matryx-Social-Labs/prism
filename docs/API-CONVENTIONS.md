@@ -97,6 +97,11 @@ Only JSON replies are read. A reply that declares no JSON body (a redirect, a 20
 stream) has nothing to type. A route documented as JSON, which is FastAPI's default, is checked as JSON,
 so a route that sends something else declares it (`response_class=`, as Ask does for its event stream).
 
-Until T-031 empties `UNTYPED`, a route without a response model is allowed only if it is listed there.
+`UNTYPED` is empty since T-031 and stays as the mechanism: every published JSON reply has a response
+model. Hiding a route is no way round that: `--check` also fails when a route on a public, reader or
+metered router is left out of the schema (`include_in_schema=False`) without its operation id in
+`HIDDEN`, or when a `HIDDEN` name is gone. Four are named: Razorpay's webhook (a payment provider's
+signed callback) and `/healthz` (the deploy's probe), which no client of ours calls, and the two founder
+grievance routes, admin-only on the public grievances router.
 After changing a route or a model, regenerate and commit the snapshot:
 `uv run python -m api.contract --write`.

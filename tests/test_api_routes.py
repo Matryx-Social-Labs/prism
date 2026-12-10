@@ -9,8 +9,11 @@ from `app.openapi()`: internal routes are served but left out of the schema, and
 FastAPI 0.139's `app.routes` no longer lists single routes.
 """
 
+from annotated_types import Ge, Le
+
 from api.deps import docs_urls, is_local
 from api.main import ROUTERS, app, unique_id
+from api.routes import meta
 from api.routes.weekly_digest import HTML_ERROR
 from common.config import get_settings
 
@@ -163,18 +166,14 @@ def test_the_app_serves_only_the_routers_in_ROUTERS_and_its_docs():
 
 
 def test_healthz_exposes_a_bounded_freshness_window():
-    parameters = app.openapi()["paths"]["/healthz"]["get"]["parameters"]
-    window = next(p for p in parameters if p["name"] == "freshness_window_hours")
+    # The probe is hidden from the schema (api/contract.py HIDDEN), so read its declared query parameter.
+    route = next(r for r in meta.router.routes if r.path == "/healthz")
+    window = next(p for p in route.dependant.query_params if p.name == "freshness_window_hours")
 
-    assert window["in"] == "query"
-    assert window["schema"] == {
-        "type": "integer",
-        "maximum": 168,
-        "minimum": 1,
-        "description": "Recent observation window used for stage-latency telemetry.",
-        "default": 24,
-        "title": "Freshness Window Hours",
-    }
+    assert window.field_info.annotation is int
+    assert window.field_info.default == 24
+    assert window.field_info.metadata == [Ge(1), Le(168)]
+    assert window.field_info.description == "Recent observation window used for stage-latency telemetry."
 
 
 PUBLISHED_TAGS = {"public", "reader", "metered"}
