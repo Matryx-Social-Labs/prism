@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.7] - 2026-12-10
+
+### Removed — the retired story layer's code (T-004)
+- **The Leiden story layer is deleted.** The partition, its veto and reconcile loops, the branch tree and the
+  route map, their tools and their tests are gone: about 6,000 lines. The tables they wrote stay until a later
+  release.
+- **Whole-story Ask and the health check's story stage read the live story tables**, not the retired ones.
+- **Nothing a reader sees changes.** A story's route and branches were already served empty; they still are.
+- **The worker warns once when stories are not live** (`trending_not_live`): the story list does not move.
+- `igraph`, `leidenalg` and `networkx` are no longer dependencies. `make sweep` and `make score` are removed;
+  `uv run python -m tools.score_clustering` still runs.
+
 ## [0.0.141.6] - 2026-12-10
 
 ### Fixed — a brief is cut into points by one rule on every engine (T-064-d)
