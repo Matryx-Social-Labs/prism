@@ -481,6 +481,7 @@ async def test_the_typed_hub_replies_are_the_handlers_dicts(monkeypatch):
     seed = Seed()
     code, empty = "IN-KA", "IN-SK"  # Karnataka has desks in ingestion/rss.py; Sikkim none
     added_sources: list[str] = []
+    own_desks: set[tuple[str, str | None]] = set()  # (name, language) of the desks this test inserted
     try:
         async with session_scope() as s:
             # The state's desks, one with a language and one without.
@@ -492,6 +493,7 @@ async def test_the_typed_hub_replies_are_the_handlers_dicts(monkeypatch):
                 )
                 if sid_:
                     added_sources.append(sid_)
+                    own_desks.add((slug, lang))
             state = await _insert_absent(
                 s,
                 "INSERT INTO entities (id, slug, name, entity_type, qid) VALUES (gen_random_uuid(), 'karnataka', 'Karnataka', 'place', 'Q1185')",
@@ -536,7 +538,10 @@ async def test_the_typed_hub_replies_are_the_handlers_dicts(monkeypatch):
     assert {h["code"]: h["multi_outlet"] for h in index["states"]}[code] == hubs.MIN_QUOTED
     # Every optional branch filled ...
     assert full["qid"] and full["subjects"] and full["languages"] and full["items"]
-    assert {d["language"] for d in full["desks"]} >= {None, "kn"}
+    # The desks are real feeds (ingestion/rss.py), so a row already there is not
+    # the test's: only the rows it inserted are held to what it wrote.
+    assert full["desks"]
+    assert {(d["name"], d["language"]) for d in full["desks"]} >= own_desks
     assert [sp["name"] for sp in full["speakers"]] == [speaker[1]]
     # ... and empty.
     assert bare["qid"] is None and bare["records"] == 0

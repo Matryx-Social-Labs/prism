@@ -71,26 +71,28 @@ async def world():
         pytest.skip("no database")
     events = {"full": uuid.uuid4(), "sparse": uuid.uuid4()}
     uid = uuid.uuid4()
-    async with session_scope() as s:
-        for name, projection in (("full", PROJECTION), ("sparse", SPARSE)):
+    try:
+        async with session_scope() as s:
+            for name, projection in (("full", PROJECTION), ("sparse", SPARSE)):
+                await s.execute(
+                    text("INSERT INTO events (id, title, summary, sector, projection, last_updated_at) "
+                         "VALUES (:i, 'Contract record', 's', 'technology', CAST(:p AS jsonb), :w)"),
+                    {"i": str(events[name]), "p": json.dumps(projection), "w": LONG_AGO},
+                )
+            await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"cp-{uid.hex[:8]}@t.test"})
             await s.execute(
-                text("INSERT INTO events (id, title, summary, sector, projection, last_updated_at) "
-                     "VALUES (:i, 'Contract record', 's', 'technology', CAST(:p AS jsonb), :w)"),
-                {"i": str(events[name]), "p": json.dumps(projection), "w": LONG_AGO},
+                text("INSERT INTO subscriptions (id, user_id, provider, plan, status, price_paise, current_period_end) "
+                     "VALUES (:i, :u, 'razorpay', 'plus_yearly', 'active', 149900, :e)"),
+                {"i": uuid.uuid4(), "u": uid, "e": dt.datetime.now(dt.UTC) + dt.timedelta(days=300)},
             )
-        await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"cp-{uid.hex[:8]}@t.test"})
-        await s.execute(
-            text("INSERT INTO subscriptions (id, user_id, provider, plan, status, price_paise, current_period_end) "
-                 "VALUES (:i, :u, 'razorpay', 'plus_yearly', 'active', 149900, :e)"),
-            {"i": uuid.uuid4(), "u": uid, "e": dt.datetime.now(dt.UTC) + dt.timedelta(days=300)},
-        )
-        token = await auth.create_session(s, uid)
-    yield events, token
-    async with session_scope() as s:
-        for table in ("lens_unlocks", "usage_quota", "subscriptions", "sessions"):
-            await s.execute(text(f"DELETE FROM {table} WHERE user_id = :u"), {"u": uid})
-        await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
-        await s.execute(text("DELETE FROM events WHERE id = ANY(:e)"), {"e": list(events.values())})
+            token = await auth.create_session(s, uid)
+        yield events, token
+    finally:
+        async with session_scope() as s:
+            for table in ("lens_unlocks", "usage_quota", "subscriptions", "sessions"):
+                await s.execute(text(f"DELETE FROM {table} WHERE user_id = :u"), {"u": uid})
+            await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:e)"), {"e": list(events.values())})
 
 
 async def _get(path: str, token: str) -> dict:
@@ -123,3 +125,54 @@ async def test_the_brief_serves_a_sparse_lens_fact_without_nulls(world):
     events, token = world
     body = await _get(f"/api/v1/events/{events['sparse']}/brief?lens=cyber&generate=false", token)
     assert body["facts"] == SPARSE["cyber"]
+
+
+async def test_the_projection_names_every_key_its_writers_store():
+    """A key a writer adds that EventProjection does not name is dropped from the
+    reply without a sound (`extra="allow"` would put additionalProperties in the
+    contract). The writers' keys are literals: the `computed` dict of the
+    projection rebuild in correlation/consumer.py, and persist_briefs's SQL in
+    correlation/briefs.py (lens_briefs, lens_points, lens_cites). Add a key there,
+    add it to PROJECTION above and to EventProjection."""
+    from api.schemas import EventProjection
+
+    assert set(EventProjection.model_fields) == set(PROJECTION)
+
+
+async def test_a_lens_that_is_not_served_is_still_a_422(world):
+    events, token = world
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get(f"/api/v1/events/{events['full']}/brief?lens=astrology&generate=false",
+                        headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 422
+    assert "not served" in r.text
+
+
+async def test_a_lens_whose_facts_were_never_written_has_none(world):
+    events, token = world
+    body = await _get(f"/api/v1/events/{events['sparse']}/brief?lens=markets&generate=false", token)
+    assert body["facts"] is None  # SPARSE stores finance as null
+
+
+async def test_a_clip_word_that_cannot_be_typed_is_skipped_not_a_500():
+    """ClipOut.words is (str, float, float); the stored words are JSON a
+    transcriber wrote, so the producer drops what does not fit."""
+    from api.routes.events import clip_words
+    from api.schemas import ClipOut, ClipShow
+
+    stored = [
+        ["w", 0, 1],  # kept, as ["w", 0.0, 1.0]
+        [2024, 1.0, 1.5],  # a number for the word
+        ["a", 1.0, None],  # no end
+        ["b", "x", 2.0],  # no start
+        ["c", 1.0],  # short
+        "d",  # not a list
+        ["e", 9.0, 9.5],  # outside the clip
+        ["f", "2", "2.5"],  # numeric strings are numbers
+    ]
+    clip = ClipOut(
+        show=ClipShow(slug="s", name="n", publisher="p"), episode_title="t", episode_url=None, audio_url="u",
+        audio_duration_s=None, published_at="2026-12-01", start_s=0.0, end_s=5.0, text="t",
+        words=clip_words(stored, 0.0, 5.0), score=1.0,
+    )
+    assert json.loads(clip.model_dump_json())["words"] == [["w", 0.0, 1.0], ["f", 2.0, 2.5]]

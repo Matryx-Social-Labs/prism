@@ -64,6 +64,7 @@ class _FakeSession:
         self.rows = rows
         self.params: dict = {}
         self.queries: list[dict] = []
+        self.photo_queries: list[dict] = []
 
     async def execute(self, _stmt, params=None):
         if "FROM sources" in str(_stmt):  # the outlet registry: no outlets in this corpus
@@ -71,6 +72,7 @@ class _FakeSession:
         if "GROUP BY image_phash" in str(_stmt):  # placeholder photographs: none in this corpus
             return _Rows([])
         if "event_memberships" in str(_stmt):  # the page's photographs: none in this corpus
+            self.photo_queries.append(params)
             return _Rows([])
         self.params = params or {}
         self.queries.append(self.params)
@@ -243,7 +245,7 @@ async def _db_reachable() -> bool:
         return False
 
 
-async def _seed_event(sector: str, region: str, age_min: int) -> uuid.UUID:
+async def _seed_event(sector: str | None, region: str, age_min: int) -> uuid.UUID:
     from sqlalchemy import text
 
     from common.db import session_scope
@@ -258,12 +260,11 @@ async def _seed_event(sector: str, region: str, age_min: int) -> uuid.UUID:
     return eid
 
 
-async def _seed_source() -> str:
+async def _seed_source(slug: str) -> str:
     from sqlalchemy import text
 
     from common.db import session_scope
 
-    slug = f"t-{uuid.uuid4().hex[:8]}"
     async with session_scope() as s:
         await s.execute(
             text("INSERT INTO sources (id, slug, name, source_type, country) VALUES (:i, :s, :s, 'rss', 'IN')"),
@@ -335,36 +336,38 @@ def _captured_sql():
         event.remove(engine, "before_cursor_execute", listen)
 
 
-async def test_the_photo_is_fetched_for_the_page_not_every_candidate():
+async def test_the_photo_is_fetched_for_the_page_not_every_candidate(monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
     from common import images, outlets
 
     tag = uuid.uuid4().hex[:8]
     region = f"XT-{tag}"  # a region no other test writes: the window holds only these rows
-    a, b = await _seed_source(), await _seed_source()
+    a, b = f"t-{tag}-a", f"t-{tag}-b"
     tag_url = f"https://media.example/{tag}"
-    # newest: its own photo wins over an earlier report's from another outlet
-    own = await _seed_event("sports", region, age_min=1)
-    await _seed_report(own, a, f"{tag_url}/own.jpg", age_min=5, first=True)
-    await _seed_report(own, b, f"{tag_url}/earlier.jpg", age_min=50)
-    bare = await _seed_event("politics", region, age_min=2)  # no report carries a photo
-    # the first report has no photo, so the picture and its credit are the second outlet's
-    second = await _seed_event("sports", region, age_min=3)
-    await _seed_report(second, a, None, age_min=10, first=True)
-    await _seed_report(second, b, f"{tag_url}/second.jpg", age_min=8)
-    # older candidates with photos: in the window, below the page
-    for age in (4, 5, 6):
-        older = await _seed_event("business", region, age_min=age)
-        await _seed_report(older, a, f"{tag_url}/older-{age}.jpg", age_min=age, first=True)
-    images._placeholders = (0.0, frozenset())  # cached for five minutes
-    outlets.reset_cache()  # the two sources above are new
-
+    monkeypatch.setattr(images, "_placeholders", (0.0, frozenset()))  # cached for five minutes
     try:
+        await _seed_source(a)
+        await _seed_source(b)
+        # newest: its own photo wins over an earlier report's from another outlet
+        own = await _seed_event("sports", region, age_min=1)
+        await _seed_report(own, a, f"{tag_url}/own.jpg", age_min=5, first=True)
+        await _seed_report(own, b, f"{tag_url}/earlier.jpg", age_min=50)
+        bare = await _seed_event("politics", region, age_min=2)  # no report carries a photo
+        # the first report has no photo, so the picture and its credit are the second outlet's
+        second = await _seed_event("sports", region, age_min=3)
+        await _seed_report(second, a, None, age_min=10, first=True)
+        await _seed_report(second, b, f"{tag_url}/second.jpg", age_min=8)
+        # older candidates with photos: in the window, below the page
+        for age in (4, 5, 6):
+            older = await _seed_event("business", region, age_min=age)
+            await _seed_report(older, a, f"{tag_url}/older-{age}.jpg", age_min=age, first=True)
+        outlets.reset_cache()  # the two sources above are new
         with _captured_sql() as sent:
             items = await _feed(state=region, scope="region", limit=3)
     finally:
         await _drop_seeded(region, [a, b])
+        outlets.reset_cache()  # nor do they outlive the test in the registry
 
     page = [str(own), str(bare), str(second)]
     assert [i["id"] for i in items] == page
@@ -388,3 +391,23 @@ async def test_a_repeated_sector_is_one_window_not_two():
         titles = [i["title"] for i in await _feed(sector="politics,politics", limit=30)]
     assert db.params["sectors"] == ["politics"]
     assert titles == ["Poll result"]
+
+
+async def test_an_empty_page_asks_for_no_photographs():
+    with _corpus([]) as db:
+        items = await _feed(limit=30)
+    assert items == []
+    assert db.photo_queries == [], "with_photos queried for a page of nothing"
+
+
+async def test_an_event_with_no_sector_is_still_on_the_default_feed():
+    """TAXONOMY lists sectors, so the NULL-sector events ride their own branch."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    region = f"XT-{uuid.uuid4().hex[:8]}"
+    try:
+        unsorted = await _seed_event(None, region, age_min=1)
+        items = await _feed(state=region, scope="region", limit=30)
+    finally:
+        await _drop_seeded(region, [])
+    assert [i["id"] for i in items] == [str(unsorted)]

@@ -82,6 +82,7 @@ async def test_anonymous_gets_no_paid_prose_and_no_paid_facts(monkeypatch):
     assert set(body["lens_briefs"]) == {"reader"}
     assert body["lens_points"] == {}
     assert set(body["projection"]["lens_briefs"]) == {"reader"}
+    assert body["projection"]["lens_points"] == {}
     # the FACTS gate: the rail must have nothing to render for a locked lens
     assert body["projection"]["cyber"] is None, "KEV/CVSS left with the payload for a locked lens"
     assert body["projection"]["finance"] is None, "tickers/catalyst left with the payload for a locked lens"
