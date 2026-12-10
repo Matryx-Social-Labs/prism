@@ -9,13 +9,15 @@
 // with its stop, in any script ("U.S.", "V.M.", "पी.वी.", "மு.க."); it never
 // ends a point, so "…in the U.S. India replied." stays one (T-064-d: 16 of 579
 // briefs had a name cut at its initials, none ended on one).
+// \p{L} and \p{M}: compiles on the Hermes compiler; not yet run on a device (T-070/T-072).
 const NOT_AN_END = /(?:^|[\s(“"'])(?:[A-Z]|(?:\p{L}\p{M}*\.)+\p{L}\p{M}*|Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|No|Nos|Rs|Re|vs|Lt|Col|Gen|Maj|Capt|Sgt|Hon|Rev|Fr|Smt|Shri|Md|Adv|Justice|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Inc|Ltd|Pvt|Co|Corp|Govt|Dept|Univ|approx|est)\.$/u;
 
 // A full stop before a figure ends a point ("Five died. 12 were hurt."), unless
-// the word before it numbers what follows ("Sec. 144", "Art. 370", "Rs. 500").
+// the word before it numbers what follows ("Sec. 144", "Art. 370"). "No." and
+// "Rs." are in NOT_AN_END, capitalised only: "He said no. 12 were hurt." is two.
 // ponytail: a fixed list, so an abbreviation not on it cuts before its figure;
 // add the word here when a real brief shows one.
-const NUMBERS_THE_NEXT = /(?:^|[\s(“"'])(?:Sec|Art|No|Nos|Rs|Re|Cl|Ch|Vol|Para|Fig|Pg|pp)\.$/i;
+const NUMBERS_THE_NEXT = /(?:^|[\s(“"'])(?:Sec|Art|Cl|Ch|Vol|Para|Fig|Pg|pp)\.$/i;
 
 // - ! ? । ॥ ۔ ؟ end a sentence wherever they stand, with any closing quote or
 //   bracket, unless more punctuation follows ("(why?).", "“Is it?”, he asked").
@@ -38,7 +40,10 @@ export function sentences(text: string): string[] {
   const out: string[] = [];
   for (const s of raw) {
     const prev = out[out.length - 1];
-    if (prev !== undefined && (NOT_AN_END.test(prev) || (NUMBERS_THE_NEXT.test(prev) && /^\d/.test(s)))) out[out.length - 1] = `${prev} ${s}`;
+    // Only the tail: testing the whole of a growing point is quadratic (50k "A. " took 18 s).
+    // 40 covers "Justice." and a dotted run of a dozen letters with their marks.
+    const tail = prev?.slice(-40);
+    if (tail !== undefined && (NOT_AN_END.test(tail) || (NUMBERS_THE_NEXT.test(tail) && /^\d/.test(s)))) out[out.length - 1] = `${prev} ${s}`;
     else out.push(s);
   }
   return out;

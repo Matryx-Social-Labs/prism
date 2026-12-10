@@ -24,8 +24,9 @@ const CASES: [string, string[]][] = [
   ["Sec. 144 in the district was imposed.", ["Sec. 144 in the district was imposed."]],
   ["Art. 370 was abrogated in 2019. The court upheld it.", ["Art. 370 was abrogated in 2019.", "The court upheld it."]],
   ["Rs. 500 was paid.", ["Rs. 500 was paid."]],
-  ["He was ranked no. 1 in the world. He lost.", ["He was ranked no. 1 in the world.", "He lost."]],
-  ["See para. 12 of the order.", ["See para. 12 of the order."]],
+  // "No." keeps its figure only when capitalised: a lower-case "no." is an ordinary word.
+  ["No. 12 was sealed.", ["No. 12 was sealed."]],
+  ["He said no. 12 Indians were hurt.", ["He said no.", "12 Indians were hurt."]],
   // A dotted abbreviation (two or more single letters, each with its stop, in any script) never ends a point.
   ["The U.S. President said so.", ["The U.S. President said so."]],
   ["The U.S. 10-year Treasury yield rose. Stocks fell.", ["The U.S. 10-year Treasury yield rose.", "Stocks fell."]],
@@ -52,11 +53,18 @@ describe("sentences", () => {
     expect(sentences(text)).toEqual(expected);
   });
 
+  // Every word that numbers what follows, in any case.
+  it.each(["sec", "art", "cl", "ch", "vol", "para", "fig", "pg", "pp"])("keeps %s. with its figure", (word) => {
+    expect(sentences(`See ${word}. 12 of the order.`)).toEqual([`See ${word}. 12 of the order.`]);
+  });
+
   // Recorded behaviour, not a requirement: written down so a change to it is seen.
   it.each([
     ["no space after a full stop: one point", "It was passed in 2019.The court upheld it.", ["It was passed in 2019.The court upheld it."]],
     ["a dash after a full stop: two points", "He won. — The end.", ["He won.", "— The end."]],
     ["a closing quote with no space after: one point", "“No.”She left.", ["“No.”She left."]],
+    // 0 of 579 real briefs; a dotted pair cannot be told from a name's initials ("B.R. Ambedkar").
+    ["a.m./p.m. before a capital: one point", "It ended at 5 p.m. Police said.", ["It ended at 5 p.m. Police said."]],
   ])("records today's cut for %s", (_what, text, expected) => {
     expect(sentences(text)).toEqual(expected);
   });
