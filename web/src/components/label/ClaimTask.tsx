@@ -19,7 +19,7 @@ import type { ReactNode } from "react";
 
 import { HowToDecide } from "@/components/label/GuideView";
 import { AnswerButtons, QuoteInContext, TaskFrame, type Answer } from "@/components/label/parts";
-import type { LabelClaim, LabelGuide } from "@/lib/api";
+import type { LabelClaim, LabelGuide } from "@/lib/label-api";
 import { KIND_QUESTION } from "@/lib/labeller";
 
 export function ClaimTask({
