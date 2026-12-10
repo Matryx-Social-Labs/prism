@@ -30,24 +30,32 @@ def test_scoring_counts_only_agreed_answers_and_reads_every_floor(tmp_path, caps
     assert "follow-up links at 0.85: 1 written, 1 labelled follow-up" in out
 
 
-def test_tier_recall_reweights_to_the_window_and_drops_only_the_removed_tiers(monkeypatch):
+FLOORS = (("prism_event_verify_min", 0.85), ("prism_proposal_verify_min", 0.65), ("prism_follow_up_min", 0.85))
+
+
+def _floors(monkeypatch):
     from common.config import get_settings
 
-    for name, value in (("prism_event_verify_min", 0.85), ("prism_proposal_verify_min", 0.65),
-                        ("prism_follow_up_min", 0.85)):
+    for name, value in FLOORS:
         monkeypatch.setattr(get_settings(), name, value)
+
+
+def _pair(tier, same, lang, top5, truth="same", follows=0.1, key_same=None):
+    """key_same: the verdict the sample was stratified on, when the stored one has moved since."""
+    return {"tier": tier, "band": gold_attaches.band(same if key_same is None else key_same), "same": same,
+            "follows": follows, "lang": lang, "top5": top5, "truth": truth}
+
+
+def test_tier_recall_reweights_to_the_window_and_drops_only_the_removed_tiers(monkeypatch):
+    _floors(monkeypatch)
     population = {("embedding", "same"): 90, ("embedding", "likely same"): 20,
                   ("title_time", "same"): 10, ("entity_overlap", "different"): 50}
-
-    def pair(tier, same, lang, top5, truth="same"):
-        return {"tier": tier, "band": gold_attaches.band(same), "same": same, "follows": 0.1, "lang": lang, "top5": top5, "truth": truth}
-
-    rows = [pair("embedding", 0.9, "kn", False),          # only the tier reached it
-            pair("embedding", 0.9, "kn", True),           # the gist top 5 reached it too
-            pair("embedding", 0.9, "en", True, "different"),  # labelled, not same: weighs its cell, not the recall
-            pair("title_time", 0.9, "ta", False),         # the title tier stays
-            pair("embedding", 0.7, "kn", True),           # passes as a proposal, not as gist-only
-            pair("entity_overlap", 0.1, "en", True)]      # the verdict refuses it either way
+    rows = [_pair("embedding", 0.9, "kn", False),          # only the tier reached it
+            _pair("embedding", 0.9, "kn", True),           # the gist top 5 reached it too
+            _pair("embedding", 0.9, "en", True, "different"),  # labelled, not same: weighs its cell, not the recall
+            _pair("title_time", 0.9, "ta", False),         # the title tier stays
+            _pair("embedding", 0.7, "kn", True),           # passes as a proposal, not as gist-only
+            _pair("entity_overlap", 0.1, "en", True)]      # the verdict refuses it either way
     got = {r["row"]: r for r in gold_attaches.tier_recall(rows, population)}
     # weights: (embedding, same) 90/3 = 30 each, likely same 20, title 10, entity 50
     assert got["overall"]["n"] == 5
@@ -56,6 +64,22 @@ def test_tier_recall_reweights_to_the_window_and_drops_only_the_removed_tiers(mo
     assert got["overall"]["strict"] == (40 / 140, 2)
     assert got["kn"]["n"] == 3 and got["kn"]["with"] == (1.0, 3) and got["kn"]["without"] == (50 / 80, 2)
     assert got["ta"]["without"] == (1.0, 1)
+
+
+def test_a_proposal_jev_calls_a_later_development_does_not_count_as_reached(monkeypatch):
+    _floors(monkeypatch)
+    rows = [_pair("embedding", 0.7, "kn", True, follows=0.9),  # over the proposal floor, but a follow-up
+            _pair("embedding", 0.9, "kn", True)]
+    got = gold_attaches.tier_recall(rows, {("embedding", "likely same"): 10, ("embedding", "same"): 10})[0]
+    assert got["with"] == (0.5, 1)
+
+
+def test_a_pair_weighs_by_the_band_it_was_sampled_in_not_its_re_judged_one(monkeypatch):
+    _floors(monkeypatch)
+    rows = [_pair("embedding", 0.9, "kn", False, key_same=0.2),  # sampled as likely different, re-judged 0.9
+            _pair("embedding", 0.9, "kn", True)]
+    got = gold_attaches.tier_recall(rows, {("embedding", "likely different"): 90, ("embedding", "same"): 10})[0]
+    assert got["without"] == (0.1, 1), "the first pair stands for 90 of the window, the second for 10"
 
 
 def test_kappa_is_one_on_perfect_agreement_and_undefined_on_a_constant():

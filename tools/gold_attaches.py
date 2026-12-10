@@ -221,7 +221,9 @@ def agreed(labels: list[dict[str, str]], pairs: dict) -> dict[str, str]:
         votes = {lab[p] for lab in labels if p in lab and lab[p] != "unsure"}
         if len(votes) == 1:
             truth[p] = votes.pop()  # disagreements and unsure are left out, never counted either way
-    print(f"{len(truth)} pairs with one agreed answer: {dict(Counter(truth.values()))}")
+    answered = {p for lab in labels for p in lab if p in pairs}
+    print(f"{len(truth)} pairs with one agreed answer: {dict(Counter(truth.values()))}; "
+          f"{len(answered - set(truth))} dropped as disagreed or unsure")
     return truth
 
 
@@ -286,6 +288,8 @@ def tier_recall(rows: list[dict], population: dict[tuple[str, str], int]) -> lis
     stratified on), same, follows (the stored verdict), lang,
     top5 (in the gist top 5 as of the attach), truth (the agreed label)."""
     cell = Counter((r["tier"], r["band"]) for r in rows)
+    for c in sorted(set(cell) - set(population)):
+        print(f"WARNING: {cell[c]} labelled pairs in {c[0]}|{c[1]}, a cell the key's population lacks: they weigh 0")
 
     def w(r: dict) -> float:
         c = (r["tier"], r["band"])
@@ -309,10 +313,14 @@ def tier_recall(rows: list[dict], population: dict[tuple[str, str], int]) -> lis
 
 async def as_of(memberships: list[str]) -> dict[str, dict]:
     """Each membership still on record: its article's language, the stored
-    verdict (repair, else confirm), and whether its record was in the article's
-    gist top 5 as of the attach — clustering._gist_candidates' query over the
-    articles and memberships that existed then, the article itself left out,
-    searched exactly where production reads the HNSW index."""
+    verdict (repair before confirm; the table's key is (article, record), so
+    there is one), and whether its record was in the article's gist top 5 as of
+    the attach: clustering._gist_candidates' query over the articles and
+    memberships created before it, the article itself left out.
+
+    Generous to the gist: an EXACT scan where production reads the approximate
+    HNSW index, over today's memberships (repairs and merges since have moved
+    some), today's last_updated_at and today's gists."""
     import asyncpg
 
     from correlation.clustering import GIST_ANN, GIST_CANDIDATES, TIME_WINDOW_DAYS, _scale
@@ -327,8 +335,9 @@ async def as_of(memberships: list[str]) -> dict[str, dict]:
                 "ri.published_at, a.gist_embedding::text AS gist, v.noul, v.story_noul "
                 "FROM event_memberships m JOIN articles a ON a.id = m.article_id "
                 "JOIN raw_items ri ON ri.id = a.raw_item_id JOIN sources src ON src.id = ri.source_id "
-                "LEFT JOIN event_match_verdicts v ON v.article_id = m.article_id AND v.event_id = m.event_id "
-                "AND v.mode IN ('repair', 'confirm') WHERE m.id = ANY($1::uuid[])", memberships)
+                "LEFT JOIN LATERAL (SELECT noul, story_noul FROM event_match_verdicts x "
+                "WHERE x.article_id = m.article_id AND x.event_id = m.event_id AND x.mode IN ('repair', 'confirm') "
+                "ORDER BY x.mode = 'repair' DESC LIMIT 1) v ON true WHERE m.id = ANY($1::uuid[])", memberships)
             for r in rows:
                 top: list = []
                 if r["gist"]:
@@ -340,7 +349,7 @@ async def as_of(memberships: list[str]) -> dict[str, dict]:
                             WHERE a.gist_embedding IS NOT NULL AND a.id <> $2 AND a.created_at < $3
                               AND ($4::timestamptz IS NULL
                                    OR a.created_at >= $4::timestamptz - interval '{TIME_WINDOW_DAYS} days')
-                            ORDER BY (a.gist_embedding <=> $1::vector) + 0  -- exact: the window is old, an HNSW scan walks all of now first
+                            ORDER BY (a.gist_embedding <=> $1::vector) + 0  -- exact (HNSW walks all of today first)
                             LIMIT $6
                         )
                         SELECT m.event_id FROM near
@@ -372,28 +381,29 @@ async def tier_recall_run(labels: list[dict[str, str]], key: dict) -> None:
           f"{sum(f['same'] is None for f in found.values())} without a stored verdict (the key's is used), "
           f"{sum(f['same'] is not None and abs(f['same'] - pairs[p]['same']) > 1e-6 for p, f in found.items())} "
           f"whose stored verdict differs from the key's")
-    gone = [p for p in pairs if p not in found]
-    print(f"{len(gone)} memberships gone (moved by repair --apply): top5 unknown, counted as not in it; "
-          f"language unknown ('?'); {sum(pairs[p]['same'] >= s.prism_proposal_verify_min for p in gone)} "
-          f"of them at or above the proposal floor")
+    excluded = f"{len(pairs) - len(found)} pairs excluded: moved by repair --apply, their top 5 unknown"
     rows = []
-    for p, k in pairs.items():
-        f = found.get(p, {})
-        same = f.get("same") if f.get("same") is not None else k["same"]
-        follows = f.get("follows") if f.get("same") is not None else k["follows"]
-        rows.append({"pair": p, "tier": k["tier"], "band": band(k["same"]), "same": same, "follows": follows, "lang": f.get("lang", "?"),
-                     "top5": f.get("top5", False), "truth": truth.get(p)})
+    for p, f in found.items():
+        k = pairs[p]
+        stored = f["same"] is not None
+        rows.append({"pair": p, "tier": k["tier"], "band": band(k["same"]), "lang": f["lang"], "top5": f["top5"],
+                     "same": f["same"] if stored else k["same"], "follows": f["follows"] if stored else k["follows"],
+                     "truth": truth.get(p)})
+    lo, hi = s.prism_proposal_verify_min, s.prism_event_verify_min
     if truth:
         labelled = [r for r in rows if r["truth"]]
-        print(f"\nlabelled: {len(labelled)} pairs with an agreed answer")
-        _print_recall(tier_recall(labelled, population))
-    else:
-        print("\nNO LABELS: the stored verdict stands in for the label (labelled same = passes the "
-              "proposal test). Circular for the verdict; it measures only what the gist top 5 reaches.")
-        _print_recall(tier_recall([r | {"truth": "same" if _passes(r, True) else "not"} for r in rows], population))
+        print(f"\nLABELLED: {len(labelled)} pairs with an agreed answer; {excluded}")
+        _print_recall(tier_recall(labelled, population), lo, hi)
+        return
+    proxy = [r | {"truth": "same" if _passes(r, True) else "not"} for r in rows]
+    between = sum(r["truth"] == "same" and r["same"] < hi for r in proxy)
+    print(f"\nPROXY, NOT LABELS: truth = the stored verdict passes {lo}, so 'with tiers' is 1.000 by construction. "
+          f"The today's-rule column only counts the verdicts between {lo} and {hi} ({between} of "
+          f"{sum(r['truth'] == 'same' for r in proxy)}); it does not show those attaches are right. {excluded}")
+    _print_recall(tier_recall(proxy, population), lo, hi)
 
 
-def _print_recall(table: list[dict]) -> None:
+def _print_recall(table: list[dict], lo: float, hi: float) -> None:
     def cell(v: tuple, n: int) -> str:
         return f"{'-' if v[0] is None else f'{v[0]:.3f}'} ({v[1]} of {n})"
 
@@ -401,12 +411,12 @@ def _print_recall(table: list[dict]) -> None:
         return "-" if a[0] is None or b[0] is None else f"{(a[0] - b[0]) * 100:+.1f}"
 
     print("rates are reweighted to the window; (k of n) are raw pair counts")
-    print(f"{'row':8} {'n':>4}  {'with tiers':18} {'without':18} {'Δ pts':>6}  "
-          f"{'without, gist-only at gist floor':34} {'Δ pts':>6}")
+    loose, strict = f"without, gist-only passes at {lo} (not today's rule)", f"without, gist-only needs {hi} (today's rule)"
+    print(f"{'row':8} {'n':>4}  {'with tiers':18} {loose:48} {'Δ pts':>6}  {strict:44} {'Δ pts':>6}")
     for r in table:
         n = r["n"]
-        print(f"{r['row']:8} {n:>4}  {cell(r['with'], n):18} {cell(r['without'], n):18} "
-              f"{delta(r['with'], r['without']):>6}  {cell(r['strict'], n):34} {delta(r['with'], r['strict']):>6}")
+        print(f"{r['row']:8} {n:>4}  {cell(r['with'], n):18} {cell(r['without'], n):48} "
+              f"{delta(r['with'], r['without']):>6}  {cell(r['strict'], n):44} {delta(r['with'], r['strict']):>6}")
 
 
 def main() -> None:
