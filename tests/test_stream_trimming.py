@@ -13,6 +13,7 @@ pipeline stops at once.
 import inspect
 
 import common.stream as stream
+from common.config import Settings
 
 
 def test_publish_bounds_the_stream():
@@ -32,7 +33,9 @@ def test_the_cap_leaves_room_for_a_lagging_consumer():
 
 
 def test_the_cap_is_tunable_without_a_deploy():
-    assert "PRISM_STREAM_MAXLEN" in inspect.getsource(stream)
+    """PRISM_STREAM_MAXLEN, a Settings field since T-003."""
+    assert "prism_stream_maxlen" in Settings.model_fields
+    assert "get_settings().prism_stream_maxlen" in inspect.getsource(stream)
 
 
 def test_the_unread_topic_is_gone():

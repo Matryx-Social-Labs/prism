@@ -8,7 +8,6 @@ later means reimplementing publish/consume, not touching stage logic.
 
 import asyncio
 import json
-import os
 from collections.abc import Awaitable, Callable
 from time import time
 
@@ -69,7 +68,7 @@ def get_redis() -> aioredis.Redis:
 # relative to throughput (~1k items per 30-minute ingest run), so a consumer that
 # is behind — or reclaiming after a crash, which XAUTOCLAIM allows up to 5 min —
 # has orders of magnitude of headroom before anything it still needs is trimmed.
-STREAM_MAXLEN = int(os.environ.get("PRISM_STREAM_MAXLEN", "100000"))
+STREAM_MAXLEN = get_settings().prism_stream_maxlen
 
 
 async def backlog() -> dict[str, dict[str, int]]:

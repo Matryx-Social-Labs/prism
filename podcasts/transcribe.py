@@ -38,7 +38,7 @@ TRANSCRIBE_URL = "https://openrouter.ai/api/v1/audio/transcriptions"
 # Moneycontrol clip and every word after it read ahead of the voice
 # (founder, 2026-09-21). About 2.5× the price ($0.11 an hour on Groq); the
 # read-along is only as good as the alignment.
-TRANSCRIBE_MODEL = os.environ.get("PRISM_MODEL_TRANSCRIBE", "openai/whisper-large-v3")
+TRANSCRIBE_MODEL = get_settings().prism_model_transcribe
 PIECE_BYTES = 20 * 1024 * 1024
 MAX_BYTES = 160 * 1024 * 1024  # ~2.5 h at 128 kbps; longer is not a daily news show
 WINDOW_MIN_S = 30.0

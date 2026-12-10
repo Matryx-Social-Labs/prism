@@ -232,6 +232,25 @@ class Settings(BaseSettings):
     # tuned on 100–150-word windows; a post is 30–60 words — re-measure with
     # tools/gold_xposts before trusting it.
     prism_x_min_cos: float = 0.84
+    # The worker's schedule and process knobs (worker/__main__.py unless noted).
+    # Empty timeouts mean common/db.py's constants (WORKER_STATEMENT_TIMEOUT,
+    # MIGRATION_LOCK_TIMEOUT).
+    prism_stages: str = "all"
+    prism_consumer_name: str = "worker-1"
+    prism_ingest_interval_minutes: int = 5
+    prism_requeue_interval_minutes: int = 10
+    prism_budget_interval_s: int = 900
+    prism_enrich_concurrency: int = 12
+    prism_trending_interval_s: int = 600
+    prism_story_merge_interval_s: int = 3600
+    prism_quotes_interval_s: int = 900
+    prism_lens_sweep_interval_s: int = 300
+    prism_x_poll_minutes: int = 10
+    prism_worker_statement_timeout: str = ""
+    prism_migration_lock_timeout: str = ""  # common/db.py, alembic's connection
+    prism_embed_threads: int = 4  # common/embeddings.py
+    prism_stream_maxlen: int = 100_000  # common/stream.py
+    prism_model_transcribe: str = "openai/whisper-large-v3"  # podcasts/transcribe.py
 
     # Typed decisions on TypeSafe Jev through OpenRouter's Decisions API
     # (common/decisions.py). `off`: the LLM gate and classifier as before.
