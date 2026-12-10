@@ -28,7 +28,7 @@ from common import stream
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
 from common.sentry import init as init_sentry
-from correlation.consumer import handle_enriched_item, run_due_analyses
+from correlation.consumer import handle_enriched_item, run_due_analyses, run_due_stories
 from enrichment.consumer import handle_classified_item
 from ingestion.runner import requeue_stalled, run_all
 
@@ -89,6 +89,16 @@ async def _analysis_sweeper() -> None:
             await run_due_analyses()
         except Exception:
             logger.exception("analysis_sweeper_error")
+        await asyncio.sleep(SWEEP_INTERVAL_S)
+
+
+async def _story_sweeper() -> None:
+    """Place new records in their stories as they are founded (PRISM_STORY_LOOP)."""
+    while True:
+        try:
+            await run_due_stories()
+        except Exception:
+            logger.exception("story_sweeper_error")
         await asyncio.sleep(SWEEP_INTERVAL_S)
 
 
@@ -437,6 +447,7 @@ async def main(stages: list[str]) -> None:
         # Debounced analysis sweeper: attach is real-time (above); the expensive
         # per-story LLM analysis runs here, coalesced, off the ingest hot path.
         tasks.append(asyncio.create_task(_analysis_sweeper()))
+        tasks.append(asyncio.create_task(_story_sweeper()))
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))

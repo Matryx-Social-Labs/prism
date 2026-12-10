@@ -6,11 +6,14 @@ creates a new one. Upserts entities, rebuilds the event projection, then
 runs perspective grouping + impact propagation and emits event.updates.
 """
 
+import asyncio
 import json
 import time
 import uuid
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
+from typing import NamedTuple
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -44,7 +47,7 @@ from correlation.briefs import available_lenses, persist_briefs, template_briefs
 from correlation.chronology import place_in_time
 from correlation.clustering import Match, _attaches, _scale, find_event
 from correlation.schemas import CorrelationResult, EventAnalysis
-from correlation.stories import assign_story
+from correlation.stories import assign_story, decide_in_shadow
 from correlation.threads import link_event_threads
 from correlation.variants import reconcile_on_attach
 from correlation.verify import Candidate, article_block, event_blocks, judge_story, record
@@ -178,6 +181,9 @@ async def handle_enriched_item(payload: dict) -> None:
     # Real-time path: rebuild the served projection (fast, DB-only) and publish so
     # the feed reflects the new coverage immediately — before any LLM runs.
     await _rebuild_projection(event_id)
+    # The founding has committed on both match paths, so the loop never reads an uncommitted record.
+    if is_new_event and get_settings().prism_story_loop != "off":
+        await mark_story_due(event_id)
     # The extractor wrote the Reader brief; a ticket opens with it rather than
     # paying for a live generation. A new event takes it; an event that has no
     # brief yet (single-source before this shipped, or wiped) takes it too. The
@@ -571,9 +577,27 @@ async def _link_follow_up(session, article_id: uuid.UUID, event_id: uuid.UUID) -
 # ── Deferred analysis: real-time attach above, debounced LLM analysis here ──
 
 DIRTY_KEY = "dirty:events"
+STORY_KEY = "dirty:stories"  # new records for the story loop (PRISM_STORY_LOOP), due at once
 ANALYSIS_DEBOUNCE_S = 90  # coalesce a burst of coverage for one story into one pass
-ANALYSIS_RETRY_BACKOFF_S = 300  # re-queue a failed analysis this far out (self-heals credit stalls)
+RETRY_BACKOFF_S = 300  # _requeue: the first retry's delay, doubling
+MAX_RETRIES = 8
 SWEEP_BATCH = 20
+
+
+class _QueueLogs(NamedTuple):
+    """A queue's log and timing names, spelled out so each can be grepped."""
+
+    claimed: str
+    queue_age: str
+    failed: str
+    requeue_failed: str
+    abandoned: str
+
+
+ANALYSIS_LOGS = _QueueLogs("analysis_claimed", "analysis.queue_age", "deferred_analysis_failed",
+                           "analysis_requeue_failed", "analysis_abandoned")
+STORY_LOGS = _QueueLogs("story_claimed", "story.queue_age", "deferred_story_failed",
+                        "story_requeue_failed", "story_abandoned")
 
 
 async def mark_event_dirty(event_id: uuid.UUID) -> None:
@@ -586,35 +610,88 @@ async def mark_event_dirty(event_id: uuid.UUID) -> None:
         logger.exception("mark_event_dirty_failed", event_id=str(event_id))
 
 
+async def mark_story_due(event_id: uuid.UUID) -> None:
+    """Queue a new record for the story loop, due now. A failed mark leaves the
+    record to the analysis' own assign_story, 90 s later."""
+    try:
+        await get_redis().zadd(STORY_KEY, {str(event_id): time.time()}, nx=True)
+    except Exception:  # noqa: BLE001 — never fail ingest on the mark
+        logger.exception("mark_story_due_failed", event_id=str(event_id))
+
+
 async def run_due_analyses() -> int:
     """Drain events whose debounce has elapsed and analyze each once."""
+    return await _drain(DIRTY_KEY, ANALYSIS_LOGS, analyze_event_now)
+
+
+async def run_due_stories() -> int:
+    """Place the records the story loop has queued (PRISM_STORY_LOOP)."""
+    return await _drain(STORY_KEY, STORY_LOGS, _place_early)
+
+
+async def _drain(key: str, logs: _QueueLogs, work: Callable[[uuid.UUID], Awaitable[object]]) -> int:
+    """Claim each due item of the `key` queue and run `work` on it, one at a time."""
     redis = get_redis()
-    now = time.time()
-    due = await redis.zrangebyscore(DIRTY_KEY, 0, now, start=0, num=SWEEP_BATCH, withscores=True)
+    due = await redis.zrangebyscore(key, 0, time.time(), start=0, num=SWEEP_BATCH, withscores=True)
     done = 0
     for raw, due_at in due:
         eid = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
-        if not await redis.zrem(DIRTY_KEY, eid):
+        if not await redis.zrem(key, eid):
             continue  # another sweeper claimed it
         queue_age_ms = (time.time() - due_at) * 1000
-        logger.info("analysis_claimed", event_id=eid, queue_age_ms=round(queue_age_ms, 1))
-        await timings.observe("analysis.queue_age", queue_age_ms)
+        logger.info(logs.claimed, event_id=eid, queue_age_ms=round(queue_age_ms, 1))
+        await timings.observe(logs.queue_age, queue_age_ms)
         try:
-            await analyze_event_now(uuid.UUID(eid))
-            done += 1
-        except Exception:
-            logger.exception("deferred_analysis_failed", event_id=eid)
-            # The event was already claimed (zrem above), so a transient failure — LLM
-            # timeout, or credits exhausted mid-run — would otherwise leave it PERMANENTLY
-            # un-analyzed (no perspectives/briefs) unless a new member happens to join.
-            # Re-queue with backoff so it retries and self-heals when the LLM recovers.
-            # ponytail: unbounded retry every ANALYSIS_RETRY_BACKOFF_S; add a cap only if a
-            # poison event ever loops (the deferred_analysis_failed log will show it).
+            await work(uuid.UUID(eid))
+        except asyncio.CancelledError:  # shutdown: the claimed item goes back, due now
             try:
-                await redis.zadd(DIRTY_KEY, {eid: now + ANALYSIS_RETRY_BACKOFF_S}, nx=True)
-            except Exception:
-                logger.exception("analysis_requeue_failed", event_id=eid)
+                await redis.zadd(key, {eid: time.time()}, nx=True)
+            except Exception:  # noqa: BLE001 — the cancel must win, or shutdown hangs
+                logger.exception(logs.requeue_failed, event_id=eid, step="cancel")
+            raise
+        except Exception:
+            logger.exception(logs.failed, event_id=eid)
+            await _requeue(key, logs, eid)
+            continue
+        done += 1
+        try:
+            await redis.hdel(f"{key}:attempts", eid)
+        except Exception:  # noqa: BLE001 — a stale count only shortens a later retry run
+            logger.exception(logs.requeue_failed, event_id=eid, step="clear_attempts")
     return done
+
+
+async def _requeue(key: str, logs: _QueueLogs, eid: str) -> None:
+    """The item was claimed (zrem), so a transient failure (an LLM timeout, credits
+    exhausted mid-run) would leave it undone for good: retry it after
+    RETRY_BACKOFF_S, doubling, and after MAX_RETRIES (~21 h) drop it. A dropped
+    analysis runs again only if another member joins the record (mark_event_dirty);
+    with none, the error line is its only trace. A dropped placement was already
+    made by the analysis' assign_story."""
+    attempts_key = f"{key}:attempts"
+    try:
+        redis = get_redis()
+        attempts = await redis.hincrby(attempts_key, eid, 1)
+        if attempts > MAX_RETRIES:
+            await redis.hdel(attempts_key, eid)
+            logger.error(logs.abandoned, event_id=eid, attempts=attempts)
+            return
+        await redis.zadd(key, {eid: time.time() + RETRY_BACKOFF_S * 2 ** (attempts - 1)}, nx=True)
+    except Exception:
+        logger.exception(logs.requeue_failed, event_id=eid)
+
+
+async def _place_early(event_id: uuid.UUID) -> None:
+    """The story loop: on, place the record now (a failed judge is retried, not
+    founded); shadow, only decide and remember."""
+    loop = get_settings().prism_story_loop
+    if loop == "off":
+        return  # queued before the flag went off; the analysis places it
+    async with session_scope() as session:
+        if loop == "on":
+            await assign_story(session, event_id, strict=True)
+        else:
+            await decide_in_shadow(session, event_id)
 
 
 async def analysis_queue() -> dict | None:

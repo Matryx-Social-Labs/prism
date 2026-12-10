@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.56] - 2026-12-11
+## [0.0.141.60] - 2026-12-11
 
 ### Added — a nightly database backup to Cloudflare R2, and a restore drill (T-026 phase 2)
 - **The worker dumps the database every night** (`common/backup.py`), 20:00–23:45 UTC, to the R2 bucket named
@@ -18,6 +18,28 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   no-migrations-20:00–23:45-UTC rule are in `docs/DEPLOYMENT.md` Part 6.
 - The image gains the Postgres 18 client (from PGDG, key checked against a pinned checksum) and rclone.
 - Nothing runs until the four `BACKUP_S3_*` variables are set on the worker: until then, one log line.
+
+## [0.0.141.58] - 2026-12-11
+
+### Added — stories get their own placement loop, off by default (T-011 phase 1)
+- **`PRISM_STORY_LOOP=off|shadow|on`.** `on` places a new record in its story as soon as its founding
+  commits: the record is queued on its own due-queue and a worker sweeper runs `assign_story` at once. The
+  debounced analysis keeps `assign_story` as the fallback, and a record is placed exactly once whichever
+  path gets there first. `shadow` decides early, with no lock and no writes, and the later placement logs
+  one `story_loop_shadow` line per record (early, late, same); a record the loop never decided, or a judge
+  that failed, logs `same` as neither agreement nor disagreement. Shadow costs one extra judge call per new
+  record that has candidate stories. `off` queues nothing.
+- **Why:** measured on production on 2026-12-11 from `/healthz`, placement lag was p50 110 s and p95 526 s
+  over 4,803 records in 24 h. Placement ran only inside the analysis, behind its 90 s debounce and a serial
+  queue of analyses.
+- **The due-queues' retry is capped:** a failed item is retried after 300 s, doubling, and dropped after 8
+  retries with an error line; the analysis queue's retry was unbounded. A claim cancelled mid-run (a
+  shutdown) is put back. With the loop on, a failed judge is retried instead of founding a story; the
+  analysis' fallback still founds one, as before.
+- **A story placement row's `created_at` is now the moment of the write (`clock_timestamp()`),** not the
+  start of its transaction. The freshness lag figure is therefore not comparable with earlier days and
+  must be re-baselined before the flag is switched.
+- No migration. Nothing changes in production until the founder sets the flag.
 
 ## [0.0.141.55] - 2026-12-11
 
