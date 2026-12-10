@@ -890,9 +890,11 @@ cache.
   (`REGEN_TIERS = {2,3,5,8,13,21,34}`) — early members change the story most. Single-source news
   (`MIN_SOURCES_FOR_ANALYSIS = 2`) skips the LLM analysis entirely; its brief is the one the
   extractor already wrote (`extracted_reader_brief()`), applied at attach time, not on first view.
-  A failed analysis is re-queued with `ANALYSIS_RETRY_BACKOFF_S = 300`, unbounded — explicitly
-  marked `ponytail: unbounded retry every 300s; add a cap only if a poison event ever loops`
-  (`correlation/consumer.py:269-270`).
+  A failed analysis is re-queued after `RETRY_BACKOFF_S = 300` s, doubling, and dropped after
+  `MAX_RETRIES = 8` (~21 h) with an `analysis_abandoned` error line (`_requeue()`); it runs again
+  only if another member joins the record. The story loop (`PRISM_STORY_LOOP`, `mark_story_due()`
+  → `run_due_stories()`) drains its own queue the same way, placing a new record in its story as
+  soon as it is founded instead of inside this analysis.
 - **Thread linking** (`correlation/threads.py`): after an event's projection is rebuilt and its
   LLM analysis has run, `link_event_threads()` looks for cross-event causal/related links (war →
   shipping halt → oil-price coverage) via cheap SQL candidates (shared entities, then a
