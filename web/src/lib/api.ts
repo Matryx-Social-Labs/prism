@@ -284,7 +284,7 @@ export type RecordVersion = Schema<"RecordVersion">;
 
 export async function fetchVersions(eventId: string): Promise<{ versions: RecordVersion[]; corrections: RecordCorrection[] }> {
   const { data, response } = await api.GET("/api/v1/events/{event_id}/versions", { params: { path: { event_id: eventId } } });
-  if (!response.ok) throw new Error(`versions ${response.status}`);
+  if (!response.ok || !data) throw new Error(`versions ${response.status}`);
   // T-032-c: the schema marks RecordCorrection's always-present fields optional.
   return data as { versions: RecordVersion[]; corrections: RecordCorrection[] };
 }
@@ -949,7 +949,8 @@ export async function fetchEvent(id: string, token?: string | null): Promise<Eve
     credentials: "include",
   });
   if (response.status === 404) throw new NotFound(`event ${id}`);
-  if (!response.ok) throw new Error(`event failed: ${response.status}`);
+  // An empty 2xx is an outage too: never hand a page `undefined` as a record.
+  if (!response.ok || !data) throw new Error(`event failed: ${response.status}`);
   // T-032-c: the schema marks EventDetail's always-present fields optional.
   return data as EventDetail;
 }
@@ -970,8 +971,7 @@ export async function fetchQuestions(
     headers: authHeaders(token),
     credentials: "include",
   });
-  if (!response.ok) return [];
-  return data!.questions;
+  return (response.ok && data?.questions) || [];
 }
 
 /** `generate: false` answers at once from what is written (with the facts) and

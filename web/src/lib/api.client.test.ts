@@ -35,6 +35,7 @@ describe("fetchEvent", () => {
     await fetchEvent(ID);
     const r = sent(f);
     expect(nextOf(r)?.revalidate).toBe(60);
+    expect(r.cache).not.toBe("no-store");
     expect(r.headers.get("Authorization")).toBeNull();
     expect(r.credentials).toBe("include");
   });
@@ -50,6 +51,11 @@ describe("fetchEvent", () => {
     expect(err).toBeInstanceOf(Error);
     expect(err).not.toBeInstanceOf(NotFound);
     expect((err as Error).message).toBe("event failed: 502");
+  });
+
+  it("an empty 200 is a failure, never an undefined record", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200, headers: { "Content-Length": "0" } })));
+    await expect(fetchEvent(ID)).rejects.toThrow("event failed: 200");
   });
 });
 

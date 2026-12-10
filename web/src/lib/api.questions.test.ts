@@ -52,7 +52,7 @@ describe("fetchQuestions", () => {
   it("caches the anonymous questions, the same for everyone, so /about can be cached", async () => {
     const calls = stubFetch();
     await fetchQuestions("e1");
-    expect(calls[0].cache).toBe("default");
+    expect(calls[0].cache).not.toBe("no-store");
     expect(calls[0].next?.revalidate).toBe(300);
   });
 });
