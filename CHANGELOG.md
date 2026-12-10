@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.44] - 2026-12-10
+
+### Security — tools refuse an unencrypted connection to a non-local database (T-026-b)
+- **Merge only after TLS is on.** This release does not turn TLS on; it makes the tools demand it. Until the
+  production database offers TLS, every tool refuses to connect to it.
+- Every tool in `tools/` that builds or takes a database URL (`--db`, `--index-url`, `REPAIR_DATABASE_URL`,
+  the Railway lookup) now asks for `sslmode=require`, and asyncpg refuses a server that declines TLS rather
+  than falling back to plaintext. A weaker mode passed by hand is replaced; `verify-ca`/`verify-full` are kept.
+- The tools that use the app's own engine (`repair_attaches`, the backfill and merge tools and others) get the
+  same rule: a non-local `DATABASE_URL`, from the environment or `.env`, gains `ssl=require` when `tools` is
+  imported. The API and the worker are unchanged.
+- Local databases, unix sockets, the docker compose names and Railway's private network are left exactly as
+  they were, so local development and the test suite behave as before. A list of hosts counts as local only
+  when every host in it is.
+- A malformed `--db` URL is reported without echoing it (it holds a password).
+
+### Added — the runbook for turning TLS on at the database's public proxy
+- `docs/DEPLOYMENT.md` §2.5: why, the checks before (a Railway volume backup; version, data directory,
+  preloaded libraries, connection limit, extensions, collations), the image switch, the check after, a way back
+  that boots, and what to do afterwards. Inferred from the TLS image's code, not a procedure Railway documents.
+
 ## [0.0.141.43] - 2026-12-10
 
 ### Changed — stories, subjects and search are read through the generated API client (T-032 phase 3)
