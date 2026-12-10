@@ -16,6 +16,11 @@ changed until the serve settings are set explicitly on the API.
 Kinds: a rollout flag is an off, shadow or live style mode, meant to be deleted once live; a permanent switch
 is a kill switch or a choice that stays; tuning is a number, interval, model name or threshold.
 
+Every service validates every setting at startup, so a malformed or blank value for a number or on/off setting
+stops that service even when only the other service reads it. A blank is not "unset": `NAME=` is an empty
+value, not the default (except `PRISM_WORKER_STATEMENT_TIMEOUT` and `PRISM_MIGRATION_LOCK_TIMEOUT`, where empty means common/db.py's constant).
+Local runs read these settings from `.env` as well as from the environment.
+
 ## Pipeline modes and switches
 
 | Flag | Default | API value | Worker value | Kind | Read by |
@@ -104,8 +109,8 @@ is a kill switch or a choice that stays; tuning is a number, interval, model nam
 | `PRISM_QUOTES_INTERVAL_S` | `900` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_LENS_SWEEP_INTERVAL_S` | `300` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_X_POLL_MINUTES` | `10` | not exported yet | not exported yet | tuning | worker/__main__.py |
-| `PRISM_WORKER_STATEMENT_TIMEOUT` | (empty) | not exported yet | not exported yet | tuning | worker/__main__.py, common/db.py |
-| `PRISM_MIGRATION_LOCK_TIMEOUT` | (empty) | not exported yet | not exported yet | tuning | common/db.py |
+| `PRISM_WORKER_STATEMENT_TIMEOUT` | (empty: `WORKER_STATEMENT_TIMEOUT` in common/db.py, `"120s"`) | not exported yet | not exported yet | tuning | worker/__main__.py, common/db.py |
+| `PRISM_MIGRATION_LOCK_TIMEOUT` | (empty: `MIGRATION_LOCK_TIMEOUT` in common/db.py, `"5s"`) | not exported yet | not exported yet | tuning | common/db.py |
 | `PRISM_EMBED_THREADS` | `4` | not exported yet | not exported yet | tuning | common/embeddings.py |
 | `PRISM_STREAM_MAXLEN` | `100000` | not exported yet | not exported yet | tuning | common/stream.py |
 

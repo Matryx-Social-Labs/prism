@@ -15,6 +15,7 @@ Format, one variable per line:
 - The value of every secret (keys, tokens, passwords, any URL carrying a credential)
   is replaced by the literal word `SECRET`.
 - Everything else is exactly what the service runs.
+- A blank value is written as `NAME=` exactly, because a blank is not the same as unset.
 
 **Who writes them.** The founder exports them from Railway. An agent never runs
 `railway variables`: it prints the secrets, even redirected. Until the first export

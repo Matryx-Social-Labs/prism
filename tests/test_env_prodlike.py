@@ -4,6 +4,8 @@ never a SECRET, never a non-PRISM name, and a refusal when the manifest is missi
 import subprocess
 from pathlib import Path
 
+import pytest
+
 MAKEFILE = Path(__file__).resolve().parent.parent / "Makefile"
 
 
@@ -39,6 +41,35 @@ def test_manifest_lines_replace_or_join_the_env(tmp_path):
     )
     assert (tmp_path / ".env.bak").read_text() == old
     assert "3 PRISM_ settings set" in result.stderr and "1 secrets skipped" in result.stderr
+
+
+@pytest.mark.parametrize("manifest", [b"", b"# nothing yet\nDATABASE_URL=postgres://prod\nPRISM_KEY=SECRET\n"])
+def test_a_manifest_with_nothing_to_set_is_refused_and_the_env_left_alone(tmp_path, manifest):
+    # An empty file once made awk read .env as the manifest and drop every non-PRISM line.
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "ops" / "prod.worker.env.manifest").write_bytes(manifest)
+    old = b"DATABASE_URL=postgres://local\nOPENROUTER_API_KEY=k\nPRISM_A=local\n"
+    (tmp_path / ".env").write_bytes(old)
+
+    result = _make(tmp_path)
+
+    assert result.returncode != 0
+    assert "refusing" in result.stderr
+    assert (tmp_path / ".env").read_bytes() == old
+
+
+def test_a_failed_backup_stops_before_the_env_is_written(tmp_path):
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "ops" / "prod.worker.env.manifest").write_text("PRISM_A=prod\n")
+    (tmp_path / ".env").write_text("PRISM_A=local\n")
+    (tmp_path / ".env.bak").write_text("older\n")
+    (tmp_path / ".env.bak").chmod(0o444)
+
+    result = _make(tmp_path)
+
+    assert result.returncode != 0
+    assert (tmp_path / ".env").read_text() == "PRISM_A=local\n"
+    assert not (tmp_path / ".env.tmp").exists()
 
 
 def test_a_missing_manifest_is_refused_and_the_env_left_alone(tmp_path):

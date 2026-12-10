@@ -114,16 +114,18 @@ promote:  ## Ship dev to main (prod) by FAST-FORWARD — main can never lead dev
 PROD_MANIFEST = ops/prod.worker.env.manifest
 env-prodlike:  ## Write .env with production's non-secret PRISM_* settings (old one kept as .env.bak)
 	@test -f $(PROD_MANIFEST) || { echo "  refusing: $(PROD_MANIFEST) is missing; the founder's export provides it (see ops/README.md)."; exit 1; }
-	@base=.env; if test -f .env; then cp .env .env.bak; else base=.env.example; fi; \
-	awk -F= 'NR == FNR { sub(/\r$$/, ""); sub(/[ \t]+$$/, ""); \
+	@base=.env; test -f .env || base=.env.example; \
+	awk -F= 'FILENAME == ARGV[1] { sub(/\r$$/, ""); sub(/[ \t]+$$/, ""); \
 		if ($$0 !~ /^PRISM_[A-Za-z0-9_]*=/) next; \
 		if (substr($$0, length($$1) + 2) == "SECRET") { secret++; next } \
 		if (!($$1 in line)) order[++n] = $$1; line[$$1] = $$0; next } \
 	($$1 in line) { if (!($$1 in done)) print line[$$1]; done[$$1] = 1; next } \
 	{ print } \
-	END { for (i = 1; i <= n; i++) if (!(order[i] in done)) print line[order[i]]; \
+	END { if (!n) { print "  refusing: the manifest has no PRISM_ setting to set; .env left alone." > "/dev/stderr"; exit 1 } \
+		for (i = 1; i <= n; i++) if (!(order[i] in done)) print line[order[i]]; \
 		printf "  env-prodlike: %d PRISM_ settings set from the manifest, %d secrets skipped\n", n, secret + 0 > "/dev/stderr" }' \
-		$(PROD_MANIFEST) $$base > .env.tmp && mv .env.tmp .env
+		$(PROD_MANIFEST) $$base > .env.tmp \
+	&& { test "$$base" != .env || cp .env .env.bak; } && mv .env.tmp .env || { rm -f .env.tmp; exit 1; }
 
 seed:  ## Load the offline fixture corpus into the DEV db (no API keys, no LLM spend)
 	uv run python -m tools.load_fixtures
