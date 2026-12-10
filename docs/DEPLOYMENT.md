@@ -350,22 +350,31 @@ count of every table taken in the dump's own snapshot. **A `.dump` without its `
 backup** (the upload completes even when pg_dump dies; the counts are written only when both succeed).
 
 - **When.** Every 15 minutes 20:00–23:45 UTC (01:30–05:15 IST); the first tick that claims the night in Redis
-  (`backup:<date>`) dumps, the rest return. A failed or deploy-killed run frees the claim after 2 hours, so
-  a later tick that night retries. It runs in every worker process whatever `--stages` or
-  `PRISM_INGESTION_ENABLED` say (its own scheduler in `worker/__main__.py`).
+  (`backup:<date>`) dumps, the rest return. A failed or cancelled run frees the claim at once, so the next
+  tick retries; a worker killed outright leaves it to expire (about 3 hours, longer than any run). It runs
+  in every worker process whatever `--stages` or `PRISM_INGESTION_ENABLED` say (its own scheduler in
+  `worker/__main__.py`).
 - **No migrations or `DROP`s between 20:00 and 23:45 UTC.** pg_dump holds ACCESS SHARE on every table while
   it runs; DDL queued behind it blocks every reader of that table until the dump ends.
 - **Variables, worker only:** `BACKUP_S3_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`),
   `BACKUP_S3_BUCKET` (`prism-db-backups`), `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` (an R2
   "Object Read & Write" token scoped to that bucket). Unset = no backup and one `backup_not_configured` log
-  line. `PRISM_BACKUP_ENABLED=false` is the kill switch. These four are the destination (LEGAL-04).
+  line. `PRISM_BACKUP_ENABLED=false` is the kill switch (one `backup_disabled` line; the 30-hour check
+  still runs). These four are the destination (LEGAL-04).
+- **Tokens.** The worker's token is scoped to this one bucket and nothing else; the drill uses a separate
+  "Object Read" token. R2 has no write-without-delete scope, so if the plan allows, add a **bucket lock
+  rule of 14 days**: then a leaked worker token cannot delete or overwrite a backup. The dump holds the
+  account, session and payment rows in full; at rest it is protected only by R2's own encryption, so
+  treat both tokens and any downloaded `.dump` as production data.
 - **Retention** is the bucket's own 14-day lifecycle rule; the job never deletes an object.
-- **Emails** (`common/alerts.py`, twelve-hourly at most): `backup_failed` with the error (credentials
-  masked); `backup_overdue` when, at the night's first tick, the newest `.counts.json` is older than 30
-  hours or there is none — so the **first night after the variables are set sends one**, expected. It
-  cannot see unset variables or a worker that never started: before any table is dropped, run a drill
-  from R2 that same day.
-- **Logs:** `backup_done` (stem, bytes, seconds, tables), `backup_failed`, `backup_overdue`.
+- **Emails** (`common/alerts.py`, at most one per key per twelve hours): `backup_failed` with the error
+  (credentials masked) — later failures the same night are in the worker log only;
+  `backup_overdue` when, at any tick, the newest `.counts.json` is older than 30 hours or there is none —
+  so the **first night after the variables are set sends one**, expected; `backup_overdue_check_failed`
+  when the bucket cannot be listed (the dump still runs). None of them can see unset variables or a
+  worker that never started: before any table is dropped, run a drill from R2 that same day.
+- **Logs:** `backup_done` (stem, bytes, seconds, tables), `backup_failed`, `backup_overdue`,
+  `backup_overdue_check_failed`, `backup_claim_release_failed`, `backup_done_mark_failed`.
 - **Size bound** (heap + TOAST; the 19 GB on disk includes indexes, which a dump does not carry):
 
   ```sql
@@ -373,9 +382,13 @@ backup** (the upload completes even when pg_dump dies; the counts are written on
   WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema');
   ```
 
-**Restore drill** — into a LOCAL Postgres 18 only; `scripts/restore_drill.py` refuses any other host before
+**Restore drill** — into a LOCAL Postgres 18 only, and only the disposable Docker server below:
+pg_restore executes whatever the dump holds. `scripts/restore_drill.py` refuses any other host before
 connecting. It takes the newest `.counts.json`, creates `prism_drill_<time>`, streams the dump into it,
-and prints `table | dump | restored | ok`; exit 0 = every count matches, 1 = any difference.
+and prints `table | dump | restored | ok`; exit 0 = every count matches and pg_restore exited 0, 1 = any
+difference, an empty counts file or a pg_restore error, 2 = a non-local target or a counts file naming a
+dump other than its own. `--allow-restore-errors` is legitimate only when the target lacks an extension
+the source has (pg_cron, pgaudit): the errors are printed and the counts decide.
 
 ```bash
 docker run -d --name prism-drill -p 55432:5432 -e POSTGRES_PASSWORD=drill pgvector/pgvector:pg18
