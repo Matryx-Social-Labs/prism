@@ -93,11 +93,15 @@ async def _analysis_sweeper() -> None:
 
 
 TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
+# refresh_summaries' slowest statement measured on production is 0.8 s: not the tick's 600 s.
+SUMMARIES_STATEMENT_TIMEOUT = "30s"
 
 
 async def _trending_reconciler() -> None:
     """Refresh the live stories /trending lists (correlation/stories.py) on an
-    interval, off the ingest path. Off or shadow, there is nothing to refresh."""
+    interval, off the ingest path, then the list's stored summaries
+    (api/routes/trending.refresh_summaries). Off or shadow, there is nothing to refresh."""
+    from api.routes.trending import refresh_summaries
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
     from correlation.heat import mark_breaking
@@ -118,6 +122,14 @@ async def _trending_reconciler() -> None:
                 await mark_breaking(session)
         except Exception:
             logger.exception("breaking_marker_error")
+        # Its own transaction, after refresh_stories committed: seconds of reads must not
+        # hold the row locks refresh_stories took (assign_story's _join waits on them).
+        try:
+            if get_settings().prism_stories == "live":
+                async with session_scope(SUMMARIES_STATEMENT_TIMEOUT) as session:
+                    await refresh_summaries(session)
+        except Exception:
+            logger.exception("story_summaries_error")
 
 
 STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))

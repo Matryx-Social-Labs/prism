@@ -9,6 +9,7 @@ Stories are made in correlation/stories.py (a record joins one at birth); this r
 only serves them. Scope filters (state, sector) mirror the feed's axes.
 """
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -20,9 +21,9 @@ from api.routes.entity import indexable_sql
 from api.routes.serialization import outlet_refs
 from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDetail
 from common import outlets
-from common.db import get_db
+from common.db import get_db, wait_for_xact_lock
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
-from common.stories import boundary_status, story_indexable
+from common.stories import boundary_status, listed_sql, story_indexable
 from common.taxonomy import TAXONOMY
 from correlation.verify import FACETS
 
@@ -53,17 +54,18 @@ async def trending(
     rows = (
         await db.execute(
             text(
-                """
+                f"""
                 SELECT st.slug, st.label, st."cast" AS cast, st.source_count, st.velocity,
-                       st.sector, st.regions, st.hero_event_id, st.member_event_ids,
+                       st.sector, st.regions, st.hero_event_id, st.summary,
+                       -- the members only where they are counted live: 13k ids are not detoasted
+                       CASE WHEN st.summary ?& CAST(:summary_keys AS text[]) THEN NULL
+                            ELSE st.member_event_ids END AS member_event_ids,
                        st.first_seen_at, st.last_updated_at, st.anchor_event_id,
                        coalesce(st.pinned_until > now(), false) AS pinned,
                        e.title AS hero_title, e.image_url AS hero_image
                 FROM stories st
                 LEFT JOIN events e ON e.id = st.hero_event_id
-                -- listed, or pinned by a founder (api/routes/admin_stories.py) while the pin holds
-                WHERE (st.status = 'active' OR (st.pinned_until > now() AND st.status <> 'shadow'))
-                  AND st.merged_into IS NULL
+                WHERE {listed_sql("st")}
                   AND (CAST(:state AS text) IS NULL OR :state = ANY(st.regions))
                   AND (CAST(:sectors AS text[]) IS NULL OR st.sector = ANY(:sectors))
                   AND (CAST(:subject AS text) IS NULL OR e.subject_path = :subject OR e.subject_path LIKE :subject_under)
@@ -74,11 +76,11 @@ async def trending(
                 LIMIT :lim
                 """
             ),
-            {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit},
+            {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit,
+             "summary_keys": list(SUMMARY_KEYS)},
         )
     ).mappings().all()
-    photos = await story_photos(db, [r["member_event_ids"] or [] for r in rows])
-    counts = await story_counts(db, [story_members(r) for r in rows])
+    counts, photos = await _list_counts_and_photos(db, rows)
     return {
         "stories": [
             {
@@ -122,8 +124,16 @@ async def story_counts(db: AsyncSession, member_ids_per_story: list[list]) -> li
     So a publisher with English and Hindi feeds is two entries and one masthead, and the
     page's language groups match `languages`.
 
-    Two queries for the whole batch, aggregated per story in Postgres: the batch goes in
-    as parallel arrays (story index, member id), uuid against uuid."""
+    Two queries for the whole batch (_count_inputs)."""
+    inputs = await _count_inputs(db, member_ids_per_story)
+    reg = await outlets.registry(db) if any(filed for _, filed in inputs) else {}
+    return [_counts_for(span, filed, reg) for span, filed in inputs]
+
+
+async def _count_inputs(db: AsyncSession, member_ids_per_story: list[list]) -> list[tuple[tuple | None, dict]]:
+    """Per member list, (span, filed): (developments, first, last) or None, and reports per
+    source slug. Aggregated per story in Postgres: the batch goes in as parallel arrays
+    (story index, member id), uuid against uuid."""
     pairs = sorted({(i, str(e)) for i, ids in enumerate(member_ids_per_story) for e in ids})
     span: dict[int, tuple] = {}
     filed: dict[int, dict[str, int]] = {}
@@ -155,8 +165,7 @@ async def story_counts(db: AsyncSession, member_ids_per_story: list[list]) -> li
             batch,
         ):
             filed.setdefault(idx, {})[slug] = int(n)
-    reg = await outlets.registry(db) if filed else {}
-    return [_counts_for(span.get(i), filed.get(i, {}), reg) for i in range(len(member_ids_per_story))]
+    return [(span.get(i), filed.get(i, {})) for i in range(len(member_ids_per_story))]
 
 
 # The record's clock (correlation/threads._TIMELINE_ROWS) and a batch of member lists.
@@ -261,23 +270,37 @@ async def story_photos(db: AsyncSession, member_ids_per_story: list[list], limit
     story: one per publisher first (BBC's language editions upload the same
     picture under new ids), near-identical hashes dropped, credited with the
     outlet that took it."""
+    picked = await _photo_rows(db, member_ids_per_story, limit)
+    reg = await outlets.registry(db) if any(picked) else {}
+    return [_photos_out(rows, reg) for rows in picked]
+
+
+async def _photo_rows(db: AsyncSession, member_ids_per_story: list[list], limit: int) -> list[list[dict]]:
+    """Per member list, the picked report rows: {image_url, url, source_slug}."""
     all_ids = sorted({str(e) for ids in member_ids_per_story for e in ids})
     if not all_ids:
         return [[] for _ in member_ids_per_story]
     furniture = list(await placeholders(db))
     reg = await outlets.registry(db)
+    # Driven from the ids (unnest), the placeholder test outside the subquery. OFFSET 0 is
+    # an optimisation fence: without it Postgres flattens the subquery, plans from the
+    # placeholder filter and ran past 30 s on production; with it, 366 ms (T-007-b).
     rows = (
         await db.execute(
             text(
                 f"""
-                SELECT m.event_id, ri.image_url, ri.image_phash, ri.url, s.slug AS source_slug, ri.published_at
-                FROM event_memberships m
-                JOIN articles a ON a.id = m.article_id
-                JOIN raw_items ri ON ri.id = a.raw_item_id
-                JOIN sources s ON s.id = ri.source_id
-                WHERE m.event_id = ANY(CAST(:ids AS uuid[])) AND ri.image_url IS NOT NULL
-                  AND {REAL_PHOTO_SQL}
-                ORDER BY ri.published_at DESC NULLS LAST
+                SELECT * FROM (
+                    SELECT m.event_id, ri.image_url, ri.image_phash, ri.url, s.slug AS source_slug, ri.published_at
+                    FROM unnest(CAST(:ids AS uuid[])) AS u(id)
+                    JOIN event_memberships m ON m.event_id = u.id
+                    JOIN articles a ON a.id = m.article_id
+                    JOIN raw_items ri ON ri.id = a.raw_item_id
+                    JOIN sources s ON s.id = ri.source_id
+                    WHERE ri.image_url IS NOT NULL
+                    OFFSET 0
+                ) ri
+                WHERE {REAL_PHOTO_SQL}
+                ORDER BY ri.published_at DESC NULLS LAST, ri.url  -- a fixed order: refresh_summaries rewrites only on change
                 """
             ),
             {"ids": all_ids, "placeholders": furniture},
@@ -290,20 +313,83 @@ async def story_photos(db: AsyncSession, member_ids_per_story: list[list], limit
     def publisher(r) -> str:
         return reg[r["source_slug"]].publisher if r["source_slug"] in reg else r["source_slug"]
 
-    out: list[list[dict]] = []
-    for ids in member_ids_per_story:
-        chosen = _pick_photos([r for e in ids for r in by_event.get(str(e), [])], publisher, limit)
-        out.append(
-            [
-                {
-                    "url": hi_res(r["image_url"]),
-                    "article_url": r["url"],
-                    "outlet": next(iter(outlet_refs([r["source_slug"]], reg)), None),
-                }
-                for r in chosen
-            ]
-        )
-    return out
+    return [
+        [{k: r[k] for k in ("image_url", "url", "source_slug")}
+         for r in _pick_photos([r for e in ids for r in by_event.get(str(e), [])], publisher, limit)]
+        for ids in member_ids_per_story
+    ]
+
+
+def _photos_out(rows: list[dict], reg: dict) -> list[dict]:
+    return [
+        {
+            "url": hi_res(r["image_url"]),
+            "article_url": r["url"],
+            "outlet": next(iter(outlet_refs([r["source_slug"]], reg)), None),
+        }
+        for r in rows
+    ]
+
+
+SUMMARY_KEYS = ("n", "first", "last", "filed", "photos")
+
+
+def stored_summary(s) -> dict | None:
+    """A summary the list can serve, else None (counted live): one missing a key is treated as absent."""
+    return s if isinstance(s, dict) and all(k in s for k in SUMMARY_KEYS) else None
+
+
+def from_summary(s: dict, reg: dict) -> tuple[dict, list[dict]]:
+    """A stored summary (refresh_summaries) as the counts and photos the live path prints."""
+    span = (s["n"], datetime.fromisoformat(s["first"]), datetime.fromisoformat(s["last"])) if s["n"] else None
+    return _counts_for(span, s["filed"], reg), _photos_out(s["photos"], reg)
+
+
+async def _list_counts_and_photos(db: AsyncSession, rows: list) -> tuple[list[dict], list[list[dict]]]:
+    """The list's counts and photos: from the stored summary, else (none yet) live."""
+    live = [i for i, r in enumerate(rows) if stored_summary(r.get("summary")) is None]
+    counts = await story_counts(db, [story_members(rows[i]) for i in live])
+    photos = await story_photos(db, [rows[i]["member_event_ids"] or [] for i in live])
+    by_row = dict(zip(live, zip(counts, photos, strict=True), strict=True))
+    reg = await outlets.registry(db) if len(live) < len(rows) else {}
+    out = [by_row[i] if i in by_row else from_summary(r["summary"], reg) for i, r in enumerate(rows)]
+    return [c for c, _ in out], [p for _, p in out]
+
+
+SUMMARY_CHUNK = 50  # stories per refresh_summaries batch
+
+
+async def refresh_summaries(db: AsyncSession) -> int:
+    """Write `summary` for every listed story (common/stories.listed_sql) and clear it on
+    the rest, so no unserved story keeps stale inputs. The worker's trending tick, after
+    refresh_stories commits. `summary` is this function's alone: a whole-value write.
+    Accepted bound: stored values lag membership by at most one tick; a newly listed story
+    is computed live until the next tick. Returns the rows rewritten (unchanged ones are not)."""
+    rows = (await db.execute(text(
+        f"SELECT id, member_event_ids, hero_event_id FROM stories st WHERE {listed_sql('st')}"
+    ))).mappings().all()
+    out = []
+    for i in range(0, len(rows), SUMMARY_CHUNK):
+        chunk = rows[i : i + SUMMARY_CHUNK]
+        inputs = await _count_inputs(db, [story_members(r) for r in chunk])
+        photos = await _photo_rows(db, [r["member_event_ids"] or [] for r in chunk], STORY_PHOTOS)
+        out += [{"id": str(r["id"]), "summary": _summary(span, filed, pics)}
+                for r, (span, filed), pics in zip(chunk, inputs, photos, strict=True)]
+    # The story writers' lock (assign_story, apply_merges), taken after the reads: the UPDATEs
+    # lock story rows, and taking them in another order than those writers could deadlock.
+    await wait_for_xact_lock(db, "stories.assign")
+    written = await db.execute(text(
+        "UPDATE stories SET summary = x.summary FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(id uuid, summary jsonb) "
+        "WHERE stories.id = x.id AND stories.summary IS DISTINCT FROM x.summary"
+    ), {"rows": json.dumps(out)})
+    await db.execute(text(f"UPDATE stories st SET summary = NULL WHERE st.summary IS NOT NULL AND NOT {listed_sql('st')}"))
+    return written.rowcount
+
+
+def _summary(span: tuple | None, filed: dict, photos: list[dict]) -> dict:
+    n, first, last = span or (0, None, None)
+    return {"n": n, "first": first and first.isoformat(), "last": last and last.isoformat(), "filed": filed,
+            "photos": photos}
 
 
 # Shared-cast weight a related story must reach: one actor named by two active
@@ -454,10 +540,16 @@ async def _lead_outlets(db: AsyncSession, event_ids: list[str]) -> dict[str, tup
     return {eid: (name, language) for eid, name, language in rows}
 
 
-async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: list[dict]) -> tuple[dict, list[dict]]:
+async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: list[dict],
+                                 summary: dict | None = None) -> tuple[dict, list[dict]]:
     """The story's counts and its latest and first records ([] or both) with their own,
-    in one story_counts call."""
-    whole, *per_end = await story_counts(db, [members, *([d["id"]] for d in ends)])
+    in one story_counts call. The whole story's come from its stored summary when it has
+    one, as the list's do; the ends are always counted live."""
+    end_ids = [[d["id"]] for d in ends]
+    if stored_summary(summary) is None:
+        whole, *per_end = await story_counts(db, [members, *end_ids])
+    else:
+        whole, per_end = from_summary(summary, await outlets.registry(db))[0], await story_counts(db, end_ids)
     leads = await _lead_outlets(db, [d["id"] for d in ends]) if ends else {}
     out = []
     for d, c in zip(ends, per_end, strict=True):
@@ -510,7 +602,7 @@ def _next_before(devs: list[dict], more: bool) -> str | None:
 
 
 _STORY_SQL = ('SELECT id, slug, label, "cast" AS cast, member_event_ids, hero_event_id, anchor_event_id, '
-              "sector, source_count, velocity, status, merged_into FROM stories ")
+              "sector, source_count, velocity, status, merged_into, summary FROM stories ")
 
 
 async def _resolve_story(db: AsyncSession, slug: str):
@@ -590,7 +682,7 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
     photos = (await story_photos(db, [story["member_event_ids"] or []], limit=8))[0]
     devs = timeline["developments"]
     ends = [d for d in (timeline.get("latest"), timeline.get("first")) if d]
-    counts, ends = await _story_counts_and_ends(db, members, ends)
+    counts, ends = await _story_counts_and_ends(db, members, ends, story["summary"])
     await _blank_placeholders(db, devs + ends)
     latest, first = ends or [None, None]
     return {
