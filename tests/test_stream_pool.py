@@ -262,3 +262,246 @@ async def test_a_long_handler_renews_its_claim(monkeypatch):
         with pytest.raises(asyncio.CancelledError):
             await task
     assert len(fake.claims) >= 2 and all(j is True for _, j in fake.claims)
+
+
+# A message misread as a passing fault (T-025-b): a TimeoutError raised by the
+# handler itself was retried for ever at warning level, never dead-lettered, never
+# reported. An outage must still never drain the queue. The verdict lives in Redis,
+# per topic: few distinct messages failing is poison, many is an outage.
+
+
+class _Log:
+    def __init__(self):
+        self.errors: list[str] = []
+
+    def error(self, name, **kw):
+        self.errors.append(name)
+
+    exception = error
+
+    def warning(self, *a, **kw):
+        pass
+
+    info = warning
+
+
+class _Pipe:
+    def __init__(self, r):
+        self.r, self.calls = r, []
+
+    def __getattr__(self, name):
+        return lambda *a, **kw: self.calls.append((name, a, kw))
+
+    async def execute(self):
+        if self.r.broken:
+            raise ConnectionError("redis down")
+        return [await getattr(self.r, n)(*a, **kw) for n, a, kw in self.calls]
+
+
+class _Redis(FakeRedis):
+    """Counters, sorted sets and SET NX EX against the test's clock."""
+
+    def __init__(self, clock, broken=False):
+        super().__init__([])
+        self.clock, self.broken = clock, broken
+        self.kv, self.z, self.until, self.dead = {}, {}, {}, []
+
+    def pipeline(self, transaction=False):
+        return _Pipe(self)
+
+    async def incr(self, k):
+        self.kv[k] = self.kv.get(k, 0) + 1
+        return self.kv[k]
+
+    async def expire(self, k, s):
+        return True
+
+    async def delete(self, k):
+        return self.kv.pop(k, None)
+
+    async def zadd(self, k, members):
+        self.z.setdefault(k, {}).update(members)
+
+    async def zrem(self, k, m):
+        return self.z.get(k, {}).pop(m, None)
+
+    async def zremrangebyscore(self, k, lo, hi):
+        self.z[k] = {m: t for m, t in self.z.get(k, {}).items() if t > hi}
+
+    async def zcard(self, k):
+        return len(self.z.get(k, {}))
+
+    async def set(self, k, v, nx=False, ex=None, keepttl=False):
+        if nx and self.until.get(k, 0) > self.clock[0]:
+            return None
+        self.kv[k] = v
+        if ex:
+            self.until[k] = self.clock[0] + ex
+        return True
+
+    async def xpending_range(self, *a, **kw):
+        return [{"times_delivered": 1}]
+
+    async def xadd(self, topic, fields, **kw):
+        self.dead.append((topic, fields))
+
+
+async def _nothing(*a, **kw):
+    return None
+
+
+def _patch(monkeypatch, clock, log):
+    """A clock the test moves, no 5 s sleeps, a recording logger, no alert or timing I/O."""
+    from common import timings
+
+    monkeypatch.setattr(stream.asyncio, "sleep", _nothing)
+    monkeypatch.setattr(stream, "time", lambda: clock[0])
+    monkeypatch.setattr(stream, "logger", log)
+    monkeypatch.setattr(stream, "_alert_dead_letter", _nothing)
+    monkeypatch.setattr(timings, "count", _nothing)
+
+
+@pytest.fixture
+def harness(monkeypatch):
+    clock, log = [1_000_000.0], _Log()
+    _patch(monkeypatch, clock, log)
+    return clock, log, _Redis(clock)
+
+
+def _m(entry_id, **data):
+    import json
+    return (entry_id, {"data": json.dumps(data)})
+
+
+async def _fail(payload):
+    raise ConnectionError("database unavailable")
+
+
+async def _deliver(fake, handler, ids, topic="topic"):
+    for entry_id in ids:
+        await stream._handle_one(fake, topic, "g", handler, _m(entry_id))
+
+
+def _failing_until(exc, times):
+    """Raises `exc` on the first `times` calls, then succeeds."""
+    left = [times]
+
+    async def handler(payload):
+        if left[0]:
+            left[0] -= 1
+            raise exc
+    return handler
+
+
+@pytest.mark.parametrize("exc, failures, dead", [
+    (TimeoutError("wait_for inside the handler"), 6, True),
+    ("held", 3, False),  # ExtractionClaimHeld: one 300 s lease refuses an entry about once
+])
+async def test_a_message_that_keeps_failing_while_others_succeed(harness, exc, failures, dead):
+    from enrichment.consumer import ExtractionClaimHeld
+
+    clock, log, fake = harness
+    exc = ExtractionClaimHeld("held") if exc == "held" else exc
+    poison = _failing_until(exc, failures)
+    for delivery in range(1, failures + 2):
+        await _deliver(fake, poison, ["p-0"])
+        await _deliver(fake, _record_nothing, [f"ok-{delivery}"])
+        if "p-0" in fake.acked:
+            break
+        clock[0] += 330  # redelivered only after STALE_CLAIM_IDLE_MS idle
+    if dead:
+        assert delivery == 6 and [t for t, _ in fake.dead] == ["topic.dead"]
+        assert "TimeoutError" in fake.dead[0][1]["error"]
+        assert len(log.errors) == 1, log.errors
+        assert "transient:topic:p-0" not in fake.kv, "its counter outlived the dead letter"
+        assert "p-0" not in fake.z["transient_ids:topic"], "it still counts as failing"
+    else:
+        assert fake.dead == [] and log.errors == []
+    assert fake.acked.count("p-0") == 1
+
+
+async def _record_nothing(payload):
+    return None
+
+
+async def test_a_lone_poisoned_message_on_a_quiet_topic_is_dead_lettered(harness):
+    clock, log, fake = harness
+    for delivery in range(1, 7):
+        assert fake.dead == [], f"dead-lettered after {delivery - 1}"
+        await _deliver(fake, _fail, ["p-0"])
+        clock[0] += 330
+    assert len(fake.dead) == 1 and fake.acked == ["p-0"]
+
+
+_MANY = [f"{i}-0" for i in range(12)]
+
+
+async def test_an_outage_loses_nothing_and_is_reported_once_per_window(harness):
+    clock, log, fake = harness
+    for delivery in range(1, 11):
+        await _deliver(fake, _fail, _MANY)
+        if delivery < 3:
+            assert log.errors == [], "a restart blip is not an outage"
+        clock[0] += 30  # all inside one 600 s throttle window
+    assert fake.dead == [] and fake.acked == []
+    assert log.errors == ["handler_transient_outage"]
+    clock[0] += 600
+    await _deliver(fake, _fail, _MANY[:1])
+    assert log.errors == ["handler_transient_outage"] * 2
+
+
+async def test_a_message_leaves_an_outage_short_of_the_limit(harness):
+    """Ten outage failures must not make its next ordinary blip a dead letter."""
+    clock, _, fake = harness
+    for _ in range(10):
+        await _deliver(fake, _fail, _MANY)
+        clock[0] += 30
+    clock[0] += stream.TRANSIENT_WINDOW_S  # the outage is over; the window is quiet
+    for lone in range(1, 4):
+        assert fake.dead == [], f"dead-lettered after {lone - 1} lone failures"
+        await _deliver(fake, _fail, _MANY[:1])
+        clock[0] += 330
+    assert len(fake.dead) == 1 and fake.acked == [_MANY[0]]
+
+
+async def test_a_flapping_outage_dead_letters_nothing(harness):
+    clock, _, fake = harness
+    for delivery in range(10):
+        for i, entry_id in enumerate(_MANY):
+            await _deliver(fake, _fail, [entry_id])
+            await _deliver(fake, _record_nothing, [f"ok-{delivery}-{i}"])
+        clock[0] += 330
+    assert fake.dead == [] and not set(_MANY) & set(fake.acked)
+
+
+async def test_an_outage_across_restarts_loses_nothing(harness, monkeypatch):
+    """A restarted worker remembers nothing; Redis does."""
+    import importlib
+
+    clock, log, fake = harness
+    for _ in range(10):
+        importlib.reload(stream)
+        _patch(monkeypatch, clock, log)
+        await _deliver(fake, _fail, _MANY)
+        clock[0] += 30
+    assert fake.dead == [] and fake.acked == []
+    assert log.errors == ["handler_transient_outage"]
+
+
+async def test_another_topics_outage_does_not_shield_this_topics_poison(harness):
+    clock, _, fake = harness
+    for delivery in range(6):
+        await _deliver(fake, _fail, _MANY, topic="other")
+        await _deliver(fake, _record_nothing, [f"ok-{delivery}"], topic="other")
+        await _deliver(fake, _fail, ["p-0"])
+        clock[0] += 330
+    assert [t for t, _ in fake.dead] == ["topic.dead"]
+
+
+async def test_a_transient_failure_redis_cannot_judge_is_left_pending(harness):
+    clock, _, fake = harness
+    fake.broken = True
+    for _ in range(12):
+        await _deliver(fake, _fail, ["p-0"])
+        clock[0] += 330
+    assert fake.dead == [] and fake.acked == []
