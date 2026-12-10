@@ -286,8 +286,10 @@ async def test_two_workers_founding_one_happening_make_one_record(monkeypatch, o
     await _need_db()
     asked, answers, _ = optimistic
     g = _direction()
-    # Unrelated wording: the title tier must not be what joins them.
-    a_title, b_title = f"Bridge collapses at Hubli {_tag()}", f"River crossing gives way {_tag()}"
+    # Unrelated wording: the title tier must not be what joins them. A full uuid
+    # keeps the trigram tier off an earlier run's records in the shared test DB.
+    a_title = f"Bridge collapses at Hubli {uuid.uuid4().hex}"
+    b_title = f"River crossing gives way {uuid.uuid4().hex}"
     answers[a_title] = answers[b_title] = YES
     a, pa = await _seeded(headline=a_title, gist=g)
     b, pb = await _seeded(headline=b_title, gist=_at(g, FLOOR / 2))
@@ -556,6 +558,39 @@ async def test_entities_that_keep_deadlocking_raise_and_redelivery_heals_them(
         ).scalar_one()
     assert found == 1, "the redelivery wrote the article's and the record's entity links"
     assert await _records_of(x) == rows, "the redelivery did not attach again"
+
+
+async def _cve_record(s, cve: str) -> uuid.UUID:
+    """A record whose founding article's enrichment names `cve`."""
+    eid = await _record(s, f"CVE record {_tag()}", None)
+    await s.execute(
+        text(
+            "UPDATE enrichments SET lens_fields = jsonb_build_object('cyber', "
+            "jsonb_build_object('cve_ids', jsonb_build_array(CAST(:c AS text)))) "
+            "WHERE article_id IN (SELECT article_id FROM event_memberships WHERE event_id = :e)"
+        ),
+        {"c": cve, "e": str(eid)},
+    )
+    return eid
+
+
+async def test_rivals_by_cve_are_members_after_s0_this_attempt_did_not_judge():
+    """The exact-key half of the rival check: a member written after s0 whose
+    ARTICLE names our CVE is a rival; one written before s0, or on a record
+    this attempt judged, is not."""
+    await _need_db()
+    cve = f"CVE-2099-{uuid.uuid4().int % 10**8}"
+    async with session_scope() as s:
+        await _cve_record(s, cve)
+    async with session_scope() as s:
+        s0 = (await s.execute(text("SELECT coalesce(max(seq), 0) FROM event_memberships"))).scalar_one()
+    after = await _under_the_lock(lambda s: _cve_record(s, cve))
+    judged = await _under_the_lock(lambda s: _cve_record(s, cve))
+
+    async with session_scope() as s:
+        rivals = await consumer._rivals(s, s0, gist=None, url=None, cve_ids=[cve], judged={judged})
+
+    assert rivals == [after]
 
 
 # ── the rulings and the switch ───────────────────────────────────────────────

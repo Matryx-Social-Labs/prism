@@ -14,11 +14,12 @@ from contextlib import nullcontext
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import DBAPIError
 
 from common import subjects, timings
 from common.config import get_settings
 from common.countries import gdelt_country_to_iso
-from common.db import session_scope, wait_for_xact_lock
+from common.db import session_scope, sqlstate_in_chain, wait_for_xact_lock
 from common.entities import drop_source_names, source_name_slugs
 from common.llm import REASONING_OFF, structured_chat
 from common.logging import get_logger
@@ -41,12 +42,12 @@ from common.stream import get_redis
 from common.text import entity_slug, is_latin_text
 from correlation.briefs import available_lenses, persist_briefs, template_briefs
 from correlation.chronology import place_in_time
-from correlation.clustering import find_event
+from correlation.clustering import Match, _attaches, _scale, find_event
 from correlation.schemas import CorrelationResult, EventAnalysis
 from correlation.stories import assign_story
 from correlation.threads import link_event_threads
 from correlation.variants import reconcile_on_attach
-from correlation.verify import article_block
+from correlation.verify import Candidate, article_block, event_blocks, judge_story, record
 
 logger = get_logger(__name__)
 
@@ -143,6 +144,7 @@ async def handle_enriched_item(payload: dict) -> None:
     enrichment_id = uuid.UUID(payload["enrichment_id"])
 
     session = None
+    event_id = None
     try:
         async with session_scope() as session:
             enrichment = await session.get(Enrichment, enrichment_id)
@@ -160,12 +162,17 @@ async def handle_enriched_item(payload: dict) -> None:
             ).scalar_one_or_none()
             if attached is not None:
                 event_id, is_new_event = attached, False
-            else:
+                # Idempotent; heals the entities an optimistic attach's T3 left out.
+                await _upsert_entities(session, attached, shared.get("entities") or [], article_id)
+            elif not await _optimistic_ready(session):
                 event_id, is_new_event = await _attach(session, article, enrichment, shared, article_id,
                                                        cve_ids_of(enrichment))
     finally:
         # The commit or rollback above is what releases the lock.
         await _record_match_lock(session, article_id)
+    if event_id is None:
+        event_id, is_new_event = await _attach_optimistic(article, enrichment, shared, article_id,
+                                                          cve_ids_of(enrichment))
 
     # Real-time path: rebuild the served projection (fast, DB-only) and publish so
     # the feed reflects the new coverage immediately — before any LLM runs.
@@ -231,11 +238,22 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
     unique constraint on article_id (migration a7c3e91d4b28) makes the bad
     state unrepresentable even so (audit C3)."""
     await _take_match_lock(session)
+    inputs = await _match_inputs(session, article, enrichment, shared, article_id, cve_ids)
+    match = await find_event(session, **inputs)
+    event, is_new_event = await _write_attach(session, article, enrichment, shared, inputs, match)
+    await _upsert_entities(session, event.id, shared.get("entities") or [], article_id)
+    if is_new_event:
+        await _link_follow_up(session, article_id, event.id)
+    return event.id, is_new_event
+
+
+async def _match_inputs(session, article: Article, enrichment: Enrichment, shared: dict, article_id: uuid.UUID,
+                        cve_ids: list[str]) -> dict:
+    """find_event's keyword arguments for this article (both match paths)."""
     raw_item = await session.get(RawItem, article.raw_item_id)
     title = raw_item.title if raw_item else "(untitled)"
     url = (raw_item.url_canonical or raw_item.url) if raw_item else None
     published_at = raw_item.published_at if raw_item else None
-    classification = (raw_item.classification or {}) if raw_item else {}
 
     embedding = await _first_chunk_embedding(session, article_id)
     # The outlet is not an actor in its own coverage: left in, `prajavani` was
@@ -246,24 +264,31 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
 
     gist = article.gist_embedding
     source = await session.get(Source, raw_item.source_id) if raw_item else None
-    match = await find_event(
-        session,
-        cve_ids=cve_ids,
-        url=url,
-        title=title,
-        published_at=published_at,
-        embedding=embedding,
-        entity_slugs=entity_slugs or None,
-        gist=[float(v) for v in gist] if gist is not None else None,
-        verify_block=article_block(
+    return {
+        "cve_ids": cve_ids,
+        "url": url,
+        "title": title,
+        "published_at": published_at,
+        "embedding": embedding,
+        "entity_slugs": entity_slugs or None,
+        "gist": [float(v) for v in gist] if gist is not None else None,
+        "verify_block": article_block(
             source=source.slug if source else "unknown",
             published_at=published_at,
             headline=english_headline(shared) or title,
             summary=enrichment.summary or "",
         ),
-        article_id=article_id,
-    )
+        "article_id": article_id,
+    }
 
+
+async def _write_attach(session, article: Article, enrichment: Enrichment, shared: dict, inputs: dict,
+                        match: Match | None) -> tuple[Event, bool]:
+    """The membership: into the matched record, or a new record founded on this
+    article. Returns (event, is_new_event); the caller links a follow-up."""
+    raw_item = await session.get(RawItem, article.raw_item_id)  # identity map: no query on the legacy path
+    title, embedding = inputs["title"], inputs["embedding"]
+    classification = (raw_item.classification or {}) if raw_item else {}
     if match is not None:
         event = await session.get(Event, match.event_id)
         is_new_event = False
@@ -290,17 +315,187 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
     session.add(
         EventMembership(
             event_id=event.id,
-            article_id=article_id,
+            article_id=inputs["article_id"],
             match_type=match.match_type if match else "new_event",
             match_score=match.match_score if match else None,
             is_survivor=is_new_event,
         )
     )
+    return event, is_new_event
 
-    await _upsert_entities(session, event.id, shared.get("entities") or [], article_id)
-    if is_new_event:
-        await _link_follow_up(session, article_id, event.id)
-    return event.id, is_new_event
+
+# ── PRISM_MATCH=optimistic (T-010): the judges run with no lock held ──
+
+MATCH_ATTEMPTS = 2  # the first try and one retry (design point 3)
+ENTITY_ATTEMPTS = 3
+RETRYABLE = {"40P01", "40001"}  # deadlock detected, serialization failure
+_seq_migrated = False
+
+
+async def _optimistic_ready(session) -> bool:
+    """PRISM_MATCH=optimistic, and it can run: it needs Jev's word on every
+    attach (verify mode `confirm`) and event_memberships.seq (only the API
+    migrates, so a worker can boot first). Otherwise legacy runs, and says so."""
+    settings = get_settings()
+    if settings.prism_match != "optimistic":
+        return False
+    global _seq_migrated
+    if not _seq_migrated:
+        _seq_migrated = (
+            await session.execute(text("SELECT 1 FROM information_schema.columns "
+                                       "WHERE table_name = 'event_memberships' AND column_name = 'seq'"))
+        ).first() is not None
+    if settings.prism_event_verify == "confirm" and _seq_migrated:
+        return True
+    logger.warning("optimistic_match_unavailable_running_legacy",
+                   event_verify=settings.prism_event_verify, seq_column=_seq_migrated)
+    return False
+
+
+async def _max_seq(session) -> int:
+    """The highest membership seq committed. Every seq is taken under the match
+    lock, so anything committed after this read has a higher one — which holds
+    only under READ COMMITTED (a fresh snapshot per statement): asserted."""
+    s0, isolation = (
+        await session.execute(text("SELECT coalesce(max(seq), 0), current_setting('transaction_isolation') "
+                                   "FROM event_memberships"))
+    ).one()
+    if isolation != "read committed":
+        raise RuntimeError(f"optimistic attach needs READ COMMITTED isolation, got {isolation}")
+    return s0
+
+
+async def _attach_optimistic(article: Article, enrichment: Enrichment, shared: dict, article_id: uuid.UUID,
+                             cve_ids: list[str]) -> tuple[uuid.UUID, bool]:
+    """Legacy's decisions with the match lock held for SQL only (T-010).
+    T1, no lock: s0, then find_event (the judge, the band). T2, under the lock:
+    any membership after s0 this attempt did not judge that shares the gist
+    floor, the URL or a CVE is a rival; none → attach or found and commit; some
+    → release, judge only them, retry once. T3, no lock: the entities."""
+    judged: set[uuid.UUID] = set()
+    async with session_scope() as session:
+        s0 = await _max_seq(session)  # first: anything committed after it is judged or a rival
+        inputs = await _match_inputs(session, article, enrichment, shared, article_id, cve_ids)
+        match = await find_event(session, **inputs, judged=judged)
+    if match is not None:
+        judged.add(match.event_id)
+    done = None
+    for attempt in range(1, MATCH_ATTEMPTS + 1):
+        done, rivals, s0, match = await _commit_or_rivals(
+            article, enrichment, shared, inputs, s0, judged, match, last=attempt == MATCH_ATTEMPTS)
+        if done is not None:
+            break
+        match = await _judge_rivals(inputs, rivals, match)
+        judged.update(rivals)
+    assert done is not None  # the last attempt always writes
+    await _upsert_entities_retried(done[0], shared.get("entities") or [], article_id)
+    return done
+
+
+async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: dict, inputs: dict, s0: int,
+                            judged: set[uuid.UUID], match: Match | None, *, last: bool):
+    """One T2, SQL only, under the match lock. Returns (result, rivals, s0,
+    match): the result when the article is attached, else the rivals to judge,
+    the s0 read under the lock and the target still in hand. On the last
+    attempt it attaches to the verified, unmerged target in hand whatever is
+    still racing, and founds a record only when none is (ruling 2026-12-10)."""
+    article_id = inputs["article_id"]
+    session = None
+    try:
+        async with session_scope() as session:
+            await _take_match_lock(session)
+            attached = (
+                await session.execute(select(EventMembership.event_id).where(EventMembership.article_id == article_id))
+            ).scalar_one_or_none()
+            if attached is not None:  # another delivery of this article got here first
+                return (attached, False), [], s0, match
+            rivals = await _rivals(session, s0, gist=inputs["gist"], url=inputs["url"], cve_ids=inputs["cve_ids"],
+                                   judged=judged)
+            survivor = (
+                await session.execute(text("SELECT merged_into FROM events WHERE id = :e"), {"e": str(match.event_id)})
+            ).scalar_one_or_none() if match is not None else None
+            if survivor is not None:  # folded since T1: the target is gone, its survivor is judged
+                rivals, match = list(dict.fromkeys([*rivals, survivor])), None
+            if rivals and not last:
+                return None, rivals, await _max_seq(session), match
+            event, is_new_event = await _write_attach(session, article, enrichment, shared, inputs, match)
+            if is_new_event:
+                await _link_follow_up(session, article_id, event.id)
+            return (event.id, is_new_event), [], s0, match
+    finally:
+        await _record_match_lock(session, article_id)  # held_ms: this T2's SQL only
+
+
+async def _rivals(session, s0: int, *, gist: list[float] | None, url: str | None, cve_ids: list[str],
+                  judged: set[uuid.UUID]) -> list[uuid.UUID]:
+    """Unmerged records that gained a member after s0, not judged in this
+    attempt, whose member ARTICLE is inside the gist floor or shares the
+    canonical URL or a CVE id. The article, not the record's projection: that
+    is rebuilt only after the commit."""
+    keys, params = [], {"s0": s0, "judged": [str(j) for j in judged]}
+    floor = _scale().get("gist_candidate")
+    if gist is not None and floor is not None:
+        keys.append("a.gist_embedding <=> CAST(:vec AS vector) <= :floor")
+        params |= {"vec": "[" + ",".join(f"{v:.6f}" for v in gist) + "]", "floor": floor}
+    if url:
+        keys.append("coalesce(ri.url_canonical, ri.url) = :url")
+        params["url"] = url
+    if cve_ids:
+        keys.append("jsonb_exists_any(en.lens_fields -> 'cyber' -> 'cve_ids', CAST(:cves AS text[]))")
+        params["cves"] = list(cve_ids)
+    if not keys:
+        return []
+    rows = await session.execute(
+        text(
+            f"""
+            SELECT DISTINCT m.event_id
+            FROM event_memberships m
+            JOIN events e ON e.id = m.event_id AND e.merged_into IS NULL
+            JOIN articles a ON a.id = m.article_id
+            JOIN raw_items ri ON ri.id = a.raw_item_id
+            LEFT JOIN enrichments en ON en.article_id = a.id
+            WHERE m.seq > :s0 AND NOT m.event_id = ANY(CAST(:judged AS uuid[]))
+              AND ({" OR ".join(keys)})
+            ORDER BY m.event_id
+            """
+        ),
+        params,
+    )
+    return [r.event_id for r in rows]
+
+
+async def _judge_rivals(inputs: dict, rivals: list[uuid.UUID], match: Match | None) -> Match | None:
+    """The retry's one Jev call, outside the lock, on the rivals only. The best
+    that Jev alone would attach takes the target's place when it is surer."""
+    article_id = inputs["article_id"]
+    async with session_scope() as session:
+        blocks = await event_blocks(session, rivals, near=inputs["gist"])
+        try:
+            verdicts, model, _ = await judge_story(article_id=article_id, block=inputs["verify_block"],
+                                                   candidates=[Candidate(e, None) for e in rivals], blocks=blocks)
+        except Exception as exc:  # noqa: BLE001 — network only, as clustering._verified: an unjudged rival is refused
+            logger.warning("optimistic_rival_judge_failed", article_id=str(article_id), error=str(exc)[:160])
+            return match
+        await record(session, article_id=article_id, scored=verdicts, model=model, mode="confirm")
+    best = max((v for v in verdicts if _attaches(v, set())), key=lambda v: v.same, default=None)
+    if best is None or (match is not None and best.same <= match.match_score):
+        return match
+    return Match(event_id=best.candidate.event_id, match_type="verified", match_score=best.same)
+
+
+async def _upsert_entities_retried(event_id: uuid.UUID, entities: list[dict], article_id: uuid.UUID) -> None:
+    """T3: the entities in their own transaction, a deadlock or serialization
+    failure retried; the last one raises so the stream redelivers, and the
+    redelivery (already attached) upserts them again."""
+    for attempt in range(1, ENTITY_ATTEMPTS + 1):
+        try:
+            async with session_scope() as session:
+                await _upsert_entities(session, event_id, entities, article_id)
+            return
+        except DBAPIError as exc:
+            if attempt == ENTITY_ATTEMPTS or not sqlstate_in_chain(exc, RETRYABLE):
+                raise
+            logger.warning("entity_upsert_retry", article_id=str(article_id), attempt=attempt)
 
 
 async def _link_follow_up(session, article_id: uuid.UUID, event_id: uuid.UUID) -> None:
@@ -439,15 +634,16 @@ async def _upsert_entities(
     session, event_id: uuid.UUID, entities: list[dict], article_id: uuid.UUID
 ) -> None:
     blocked = await source_name_slugs(session)
+    kept: dict[str, tuple[str, dict]] = {}
     for extracted in entities[:15]:
         name = (extracted.get("name") or "").strip()
-        if not name:
-            continue
         # Filtered here as well as at the gate: an outlet that reaches the graph
         # becomes a cast name, and `tv9kannada` led a live trending story.
-        if entity_slug(name) in blocked:
-            continue
-        slug = entity_slug(name)
+        if name and entity_slug(name) not in blocked:
+            kept.setdefault(entity_slug(name), (name, extracted))
+    # One insert per slug, in slug order: two attaches upserting overlapping
+    # casts at once take the rows' locks in the same order, so never deadlock.
+    for slug, (name, extracted) in sorted(kept.items()):
         stmt = (
             pg_insert(Entity)
             .values(
@@ -521,6 +717,10 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
     survivor inside the merge so the fold and the counts commit together.
     """
     async with nullcontext(session) if session is not None else session_scope() as session:
+        # Two rebuilds of one record interleaved let the stale write win. Lock
+        # order is global → record: merge.apply holds the match lock already, and
+        # nothing takes the match lock after a record's.
+        await wait_for_xact_lock(session, f"projection:{event_id}")
         rows = (
             await session.execute(
                 text(

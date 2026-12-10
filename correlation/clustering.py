@@ -218,7 +218,10 @@ async def find_event(
     gist: list[float] | None = None,
     verify_block: str | None = None,
     article_id: uuid.UUID | None = None,
+    judged: set[uuid.UUID] | None = None,
 ) -> Match | None:
+    """`judged`, when given, gains every record Jev answered on here (the
+    optimistic path's T1: consumer._attach_optimistic)."""
     if cve_ids:
         match = await _match_by_cve(session, cve_ids)
         if match:
@@ -278,7 +281,7 @@ async def find_event(
         proposals += [match] if match else []
 
     if confirm:
-        return await _verified(session, proposals, gist, verify_block, published_at, article_id)
+        return await _verified(session, proposals, gist, verify_block, published_at, article_id, judged)
 
     # Last: the verified tier, for an article every tier above refused. Nearest
     # member articles by gist, then Jev decides (correlation/verify.py).
@@ -758,7 +761,7 @@ def _attaches(v: Verdict, proposed: set[uuid.UUID]) -> bool:
 
 async def _verified(
     session: AsyncSession, proposals: list[Match], gist: list[float] | None, block: str | None,
-    published_at, article_id: uuid.UUID | None,
+    published_at, article_id: uuid.UUID | None, judged: set[uuid.UUID] | None = None,
 ) -> Match | None:
     """Mode `confirm`: the fuzzy tiers' proposals and the gist candidates, judged
     in one Jev call on the same happening AND on being a later development
@@ -790,6 +793,8 @@ async def _verified(
         logger.warning("event_confirm_failed article=%s error=%s", article_id, str(exc)[:160])
         return first
     await record(session, article_id=article_id, scored=verdicts, model=model, mode="confirm")
+    if judged is not None:
+        judged.update(v.candidate.event_id for v in verdicts)
     if not verdicts:
         return first
     passing = [v for v in verdicts if _attaches(v, set(proposed))]
