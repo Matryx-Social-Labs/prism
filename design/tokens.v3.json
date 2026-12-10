@@ -41,14 +41,14 @@
         "cyber": { "hue": { "$value": "#7444B8" }, "rim": { "$value": "#7D4DBE" }, "on": { "$value": "#643A9E" } }
       },
       "shape": {
-        "$description": "Each lens's one shape, drawn by ui.js (UI.lensMark), not tokens.css. Founder rulings: Markets circle, Cyber square, Health diamond, Policy hexagon (not the triangle: no lens echoes the logo's triangle), Reader none. Slots 5 and 6 are proposals (T-082 phase 2a), open for the founder: a half disc and a pill (a horizontal stadium, about 2:1; not a vesica, which is an optical lens's cross-section).",
+        "$description": "Each lens's one shape, drawn by ui.js (UI.lensMark), not tokens.css. Founder rulings: Markets circle, Cyber square, Health diamond, Policy hexagon (not the triangle: no lens echoes the logo's triangle), Reader none. Slots 5 and 6 are proposals (T-082 phase 2a fix round), open for the founder: a portrait rectangle (1:2) and a landscape rectangle (2:1), each with 1.5 px corners at 12 px (critic H4: the half disc read as a lens cross-section and the pill as a capsule, which is a control's shape).",
         "markets": { "$value": "circle" },
         "cyber": { "$value": "square" },
         "health": { "$value": "diamond" },
         "policy": { "$value": "hexagon" },
         "reader": { "$value": "none", "$description": "Reader is clear glass and ink: no hue and no lens shape: its segment carries its name alone." },
-        "slot-5": { "$value": "half-disc" },
-        "slot-6": { "$value": "pill" }
+        "slot-5": { "$value": "rect-portrait" },
+        "slot-6": { "$value": "rect-landscape" }
       }
     },
     "fontSize": {
@@ -252,12 +252,13 @@
       },
       "glass": {
         "$type": "color",
-        "fill": { "$value": "#181614D1", "$description": "The bar's glass: rgb(24 22 20 / 0.82) in tokens.css, blurred and saturated behind. 0.82 is the least alpha at which every name on the bar holds 4.5:1 at its worst pixel over pure black and pure white (T-082 2a, measured).", "$extensions": { "prism": { "css-var": "--glass", "scope": "dark" } } },
+        "fill": { "$value": "#181614B8", "$description": "The bar's glass: rgb(24 22 20 / 0.72) in tokens.css, over a backdrop that is blurred, saturated and tone-mapped (glass-tone). With the tone map every name on the bar holds 4.5:1 at its worst pixel over pure black and pure white (T-082 2a fix round, measured: worst 5.31).", "$extensions": { "prism": { "css-var": "--glass", "scope": "dark" } } },
         "solid": { "$value": "{primitive.neutral.4}", "$description": "The bar where there is no blur, or transparency is reduced.", "$extensions": { "prism": { "css-var": "--glass-solid", "scope": "dark" } } },
         "rim": { "$value": "#FFFFFF1C", "$description": "rgb(255 255 255 / 0.11) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-rim", "scope": "dark" } } },
         "top": { "$value": "#FFFFFF29", "$description": "The inset top light: rgb(255 255 255 / 0.16) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-top", "scope": "dark" } } },
         "sheen": { "$value": "#FFFFFF0B", "$description": "rgb(255 255 255 / 0.045) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-sheen", "scope": "dark" } } }
       },
+      "glass-tone": { "$description": "The backdrop's tone map, last in the bar's backdrop-filter: it darkens whatever is behind the glass, so a light photograph or pure white cannot pull a name under 4.5:1. A filter list has no DTCG type.", "$value": "brightness(0.55)", "$extensions": { "prism": { "css": "brightness(0.55)", "css-var": "--glass-tone", "scope": "dark" } } },
       "on-glass": { "$type": "color", "$value": "{primitive.neutral.11}", "$description": "A name on the bar under hover; Reader's chosen name.", "$extensions": { "prism": { "css-var": "--on-glass", "scope": "dark" } } },
       "on-glass-2": { "$type": "color", "$value": "{primitive.neutral.10}", "$description": "A resting name on the bar.", "$extensions": { "prism": { "css-var": "--on-glass-2", "scope": "dark" } } },
       "drop": { "$type": "shadow", "$value": { "color": "#00000080", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 12, "unit": "px" }, "blur": { "value": 28, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }, "$description": "The bar's shadow, its only elevation; rgb(0 0 0 / 0.5) in tokens.css.", "$extensions": { "prism": { "css-var": "--drop", "scope": "dark" } } },
@@ -330,12 +331,13 @@
       },
       "glass": {
         "$type": "color",
-        "fill": { "$value": "#FBFAF8D1", "$description": "rgb(251 250 248 / 0.82) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass", "scope": "light" } } },
+        "fill": { "$value": "#FBFAF8B8", "$description": "rgb(251 250 248 / 0.72) in tokens.css (worst name pixel 5.05 with glass-tone).", "$extensions": { "prism": { "css-var": "--glass", "scope": "light" } } },
         "solid": { "$value": "{primitive.neutral.14}", "$extensions": { "prism": { "css-var": "--glass-solid", "scope": "light" } } },
         "rim": { "$value": "#1615131A", "$description": "rgb(22 21 19 / 0.10) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-rim", "scope": "light" } } },
         "top": { "$value": "#FFFFFFE6", "$description": "rgb(255 255 255 / 0.9) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-top", "scope": "light" } } },
         "sheen": { "$value": "#FFFFFF0B", "$description": "rgb(255 255 255 / 0.045) in tokens.css.", "$extensions": { "prism": { "css-var": "--glass-sheen", "scope": "light" } } }
       },
+      "glass-tone": { "$description": "Light: lifts and flattens the backdrop (pure black reads as a mid grey behind the glass), so a dark photograph cannot pull a name under 4.5:1.", "$value": "contrast(0.4) brightness(1.6)", "$extensions": { "prism": { "css": "contrast(0.4) brightness(1.6)", "css-var": "--glass-tone", "scope": "light" } } },
       "on-glass": { "$type": "color", "$value": "{primitive.neutral.2}", "$extensions": { "prism": { "css-var": "--on-glass", "scope": "light" } } },
       "on-glass-2": { "$type": "color", "$value": "{primitive.neutral.5}", "$extensions": { "prism": { "css-var": "--on-glass-2", "scope": "light" } } },
       "drop": { "$type": "shadow", "$value": { "color": "#1615131F", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 10, "unit": "px" }, "blur": { "value": 24, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }, "$description": "rgb(22 21 19 / 0.12) in tokens.css.", "$extensions": { "prism": { "css-var": "--drop", "scope": "light" } } },
@@ -365,8 +367,7 @@
       "$description": "The lens bar, the one glass object.",
       "radius": { "$type": "dimension", "$value": "{primitive.radius.bar}" },
       "padding": { "$type": "dimension", "$value": { "value": 5, "unit": "px" }, "$description": "The glass rim round the track.", "$extensions": { "prism": { "css-var": "--bar-pad" } } },
-      "max-width-desktop": { "$type": "dimension", "$value": { "value": 404, "unit": "px" }, "$description": "Docked in the masthead: three segments and half a fourth, so a longer set shows it scrolls.", "$extensions": { "prism": { "css-var": "--bar-max-d" } } },
-      "fade-edge": { "$type": "dimension", "$value": { "value": 20, "unit": "px" }, "$description": "The fade at an edge that hides more segments.", "$extensions": { "prism": { "css-var": "--fade-edge" } } },
+      "max-width-desktop": { "$type": "dimension", "$value": { "value": 404, "unit": "px" }, "$description": "Docked in the masthead: three segments and half a fourth; a longer set takes the compact form.", "$extensions": { "prism": { "css-var": "--bar-max-d" } } },
       "blur": { "$type": "dimension", "$value": "{primitive.blur.glass}" },
       "saturate": { "$type": "number", "$value": 1.5, "$description": "The backdrop's saturate() under the glass.", "$extensions": { "prism": { "css-var": "--glass-sat" } } }
     },

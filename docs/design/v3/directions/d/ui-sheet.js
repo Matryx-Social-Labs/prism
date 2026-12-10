@@ -84,7 +84,7 @@
     var name = function (k) { return k === 'reader' ? 'Reader' : k.indexOf('slot') === 0 ? k + ' (unnamed)' : k[0].toUpperCase() + k.slice(1); };
     return labelled('Each pane in its shape and hue, beside its name; at 22 px (the bar, the brief) and 14 px (the scope, Markets read)', '<p class="panes">' + SLOTS.map(function (k) {
       return '<span data-lens="' + k + '">' + UI.lensMark(k) + UI.lensMark(k, { s: 1 }) + '<span lang="en" dir="ltr">' + esc(name(k)) + '</span></span>';
-    }).join('') + '</p>') + note('Reader has no shape. Slot 5\'s half disc and slot 6\'s pill are proposals: open for the founder.');
+    }).join('') + '</p>') + note('Reader has no shape. Slot 5\'s portrait rectangle and slot 6\'s landscape rectangle are proposals: open for the founder.');
   }
   function behind() { // what scrolls under the bar: the comp's last row, so the glass has something to bend
     return '<div class="under">' + list([UI.row(mkt()), UI.row(P.data().edition[2])]) + '</div>';
@@ -128,7 +128,9 @@
   }
   function full(theme, lenses, cur, o) {
     o = o || {};
-    var h = withLenses(lenses, function () { return o.rtl ? inLang('ur', function () { return UI.lensBar({ lens: cur, solid: o.solid }); }) : UI.lensBar({ lens: cur, solid: o.solid }); });
+    // pick: the bar takes its compact form where the names do not fit (no sheet opens on this page)
+    var mk = function () { return UI.lensBar({ lens: cur, solid: o.solid, locked: o.locked, pick: 'sheet-demo' }); };
+    var h = withLenses(lenses, function () { return o.rtl ? inLang('ur', mk) : mk(); });
     return stage(theme, lensed(cur, h), o);
   }
   function matrix(theme, solid) {
@@ -142,9 +144,10 @@
       ['Over a photograph: solid (no backdrop-filter, reduced transparency)', full(theme, FIVE, 'markets', { photo: true, solid: true })],
       ['Urdu, right to left: the order mirrors, the light does not', full(theme, FIVE, 'markets', { rtl: true })],
       ['390 · three lenses (today\'s API)', full(theme, ['reader', 'cyber', 'markets'], 'markets', { cls: 'phone' })],
-      ['390 · six: the row scrolls; the far edge fades', full(theme, SIX, 'reader', { cls: 'phone' })],
-      ['390 · six, Policy chosen: scrolled toward the centre as far as the row goes; the edge that hides more fades', full(theme, SIX, 'policy', { cls: 'phone' })],
-      ['390 · six, right to left, Policy chosen', full(theme, SIX, 'policy', { cls: 'phone', rtl: true })]].map(function (x) { return labelled(x[0], x[1]); }).join('') + '</div>';
+      ['390 · six: the names do not fit, so the compact form (the chosen lens, a chevron; it opens the sheet of lenses)', full(theme, SIX, 'reader', { cls: 'phone' })],
+      ['390 · six, Policy chosen: compact', full(theme, SIX, 'policy', { cls: 'phone' })],
+      ['390 · six, right to left, Policy chosen: compact', full(theme, SIX, 'policy', { cls: 'phone', rtl: true })],
+      ['390 · six, Markets chosen and locked: compact, the word with the icon', full(theme, SIX, 'markets', { cls: 'phone', locked: ['markets'] })]].map(function (x) { return labelled(x[0], x[1]); }).join('') + '</div>';
   }
   function closeups() {
     return '<div class="closeups">' + ['dark', 'light'].map(function (th) {

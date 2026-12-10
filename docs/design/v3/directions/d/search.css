@@ -4,7 +4,7 @@
 /* the base sets the masthead's scope on one line; at 320 beside the wordmark it ran off the screen. It wraps instead. */
 @container page (max-width: 1023px) {
   .mast-row .scope { min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; }
-  .mast-row .scope > * { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+  .mast-row .scope > [data-l] { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 }
 
 /* ---- The field, the hero: the query in the record's voice on a solid raised capsule (not glass) ---- */

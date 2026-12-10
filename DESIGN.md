@@ -148,8 +148,8 @@ every text pair there passes AA as well.
 | main button pressed: ground on ink-2 | 8.37 | 6.85 | 4.5 | yes |
 | chosen name (Reader): on-glass on glass-solid | 14.28 | 18.25 | 4.5 | yes |
 | resting name: on-glass-2 on glass-solid | 10.00 | 9.26 | 4.5 | yes |
-| chosen name (Reader): on-glass on glass over ground | 15.47 | 17.27 | 4.5 | yes |
-| resting name: on-glass-2 on glass over ground | 10.83 | 8.76 | 4.5 | yes |
+| chosen name (Reader): on-glass on glass over ground | 15.63 | 17.16 | 4.5 | yes |
+| resting name: on-glass-2 on glass over ground | 10.94 | 8.70 | 4.5 | yes |
 | health hue on ground | 13.60 | 5.11 | 4.5 | yes |
 | health hue on raised | 12.43 | 5.48 | 4.5 | yes |
 | policy hue on ground | 7.38 | 8.15 | 4.5 | yes |
@@ -168,12 +168,12 @@ every text pair there passes AA as well.
 | slot-5 chosen name on the drop, solid bar | 12.98 | 8.47 | 4.5 | yes |
 | slot-6 chosen name on the drop, solid bar | 8.83 | 7.89 | 4.5 | yes |
 | cyber chosen name on the drop, solid bar | 11.19 | 7.95 | 4.5 | yes |
-| health chosen name on the drop, glass over ground | 14.14 | 7.49 | 4.5 | yes |
-| policy chosen name on the drop, glass over ground | 10.05 | 8.64 | 4.5 | yes |
-| markets chosen name on the drop, glass over ground | 13.54 | 7.51 | 4.5 | yes |
-| slot-5 chosen name on the drop, glass over ground | 14.22 | 8.02 | 4.5 | yes |
-| slot-6 chosen name on the drop, glass over ground | 9.67 | 7.47 | 4.5 | yes |
-| cyber chosen name on the drop, glass over ground | 12.27 | 7.53 | 4.5 | yes |
+| health chosen name on the drop, glass over ground | 14.32 | 7.44 | 4.5 | yes |
+| policy chosen name on the drop, glass over ground | 10.17 | 8.58 | 4.5 | yes |
+| markets chosen name on the drop, glass over ground | 13.71 | 7.46 | 4.5 | yes |
+| slot-5 chosen name on the drop, glass over ground | 14.40 | 7.96 | 4.5 | yes |
+| slot-6 chosen name on the drop, glass over ground | 9.79 | 7.42 | 4.5 | yes |
+| cyber chosen name on the drop, glass over ground | 12.42 | 7.48 | 4.5 | yes |
 | health rim on ground (non-text) | 16.32 | 3.86 | 3 | yes |
 | policy rim on ground (non-text) | 11.60 | 5.65 | 3 | yes |
 | markets rim on ground (non-text) | 15.63 | 3.66 | 3 | yes |
@@ -181,28 +181,28 @@ every text pair there passes AA as well.
 | slot-6 rim on ground (non-text) | 11.17 | 3.78 | 3 | yes |
 | cyber rim on ground (non-text) | 14.16 | 5.10 | 3 | yes |
 | Reader clear rim on ground (non-text) | 7.74 | 3.38 | 3 | yes |
-| resting name: on-glass-2 on glass over #000000 | 11.00 | 5.82 | 4.5 | yes |
-| chosen name (Reader): on-glass on glass over #000000 | 14.67 | 11.47 | 4.5 | yes |
-| health chosen name on the drop, glass over #000000 | 14.41 | 4.97 | 4.5 | yes |
-| policy chosen name on the drop, glass over #000000 | 10.23 | 5.74 | 4.5 | yes |
-| markets chosen name on the drop, glass over #000000 | 13.80 | 4.99 | 4.5 | yes |
-| slot-5 chosen name on the drop, glass over #000000 | 14.49 | 5.33 | 4.5 | yes |
-| slot-6 chosen name on the drop, glass over #000000 | 9.85 | 4.96 | 4.5 | yes |
-| cyber chosen name on the drop, glass over #000000 | 12.50 | 5.00 | 4.5 | yes |
-| resting name: on-glass-2 on glass over #ffffff | 6.08 | 8.94 | 4.5 | yes |
-| chosen name (Reader): on-glass on glass over #ffffff | 7.90 | 17.63 | 4.5 | yes |
-| health chosen name on the drop, glass over #ffffff | 7.76 | 7.64 | 4.5 | yes |
-| policy chosen name on the drop, glass over #ffffff | 5.51 | 8.81 | 4.5 | yes |
-| markets chosen name on the drop, glass over #ffffff | 7.43 | 7.67 | 4.5 | yes |
-| slot-5 chosen name on the drop, glass over #ffffff | 7.80 | 8.18 | 4.5 | yes |
-| slot-6 chosen name on the drop, glass over #ffffff | 5.31 | 7.63 | 4.5 | yes |
-| cyber chosen name on the drop, glass over #ffffff | 6.73 | 7.68 | 4.5 | yes |
+| resting name: on-glass-2 on glass over #000000 | 11.19 | 6.40 | 5.3 | yes |
+| chosen name (Reader): on-glass on glass over #000000 | 14.98 | 12.62 | 5.3 | yes |
+| health chosen name on the drop, glass over #000000 | 14.71 | 5.47 | 5.3 | yes |
+| policy chosen name on the drop, glass over #000000 | 10.45 | 6.31 | 5.3 | yes |
+| markets chosen name on the drop, glass over #000000 | 14.09 | 5.49 | 5.3 | yes |
+| slot-5 chosen name on the drop, glass over #000000 | 14.80 | 5.86 | 5.3 | yes |
+| slot-6 chosen name on the drop, glass over #000000 | 10.06 | 5.46 | 5.3 | yes |
+| cyber chosen name on the drop, glass over #000000 | 12.76 | 5.50 | 5.3 | yes |
+| resting name: on-glass-2 on glass over #ffffff | 6.99 | 8.98 | 5.3 | yes |
+| chosen name (Reader): on-glass on glass over #ffffff | 9.07 | 17.70 | 5.3 | yes |
+| health chosen name on the drop, glass over #ffffff | 8.91 | 7.67 | 5.3 | yes |
+| policy chosen name on the drop, glass over #ffffff | 6.33 | 8.85 | 5.3 | yes |
+| markets chosen name on the drop, glass over #ffffff | 8.53 | 7.70 | 5.3 | yes |
+| slot-5 chosen name on the drop, glass over #ffffff | 8.96 | 8.22 | 5.3 | yes |
+| slot-6 chosen name on the drop, glass over #ffffff | 6.09 | 7.66 | 5.3 | yes |
+| cyber chosen name on the drop, glass over #ffffff | 7.73 | 7.71 | 5.3 | yes |
 | focus ring on ground (non-text) | 16.63 | 16.30 | 3 | yes |
 | focus ring on raised (non-text) | 15.20 | 17.49 | 3 | yes |
 | focus ring on raised-2 (non-text) | 14.28 | 18.25 | 3 | yes |
 | focus ring on glass.solid (non-text) | 14.28 | 18.25 | 3 | yes |
-| focus ring on glass.fill > #000000 (non-text) | 15.71 | 11.47 | 3 | yes |
-| focus ring on glass.fill > #ffffff (non-text) | 8.68 | 17.63 | 3 | yes |
+| focus ring on glass.fill > toned #000000 (non-text) | 15.98 | 12.62 | 3 | yes |
+| focus ring on glass.fill > toned #ffffff (non-text) | 9.99 | 17.70 | 3 | yes |
 
 ## Type
 
