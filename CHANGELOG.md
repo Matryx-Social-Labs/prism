@@ -13,7 +13,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **`design/tokens.v3.json`** holds the values in the design-tokens format (primitive, semantic for dark and
   light, component): 271 tokens. Values only; nothing reads it yet (the build is T-040).
 - **`node docs/design/v3/tokens-check.mjs`** proves the token file agrees with direction D's CSS and prints the
-  contrast table for both themes (49 pairs, all pass). It is run by hand until T-040 wires it.
+  contrast table for both themes (47 pairs, all pass). It is run by hand until T-040 wires it.
 - **The founder's answers on D are applied:** the Policy lens's shape is a hexagon; a lens stays chosen for the
   day, marks the stories it reads and never reorders (spec 01, rule 17); the lead may carry its credited
   photograph, and on a phone the cover then drops the lead's quote (spec 01, note under Decided #2).
