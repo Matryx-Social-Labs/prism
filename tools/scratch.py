@@ -92,6 +92,7 @@ def _local_url() -> str:
 
 VECTOR_COLUMNS = {"embedding", "gist_embedding"}
 JSONB_COLUMNS = {"projection", "raw", "shared_fields", "lens_fields", "classification"}
+COPY_ATTEMPTS = 3
 
 
 async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, targets: list, *,
@@ -110,13 +111,21 @@ async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, tar
         names = [c.strip() for c in cols.split(",")]
         # Vectors travel as binary real[], a third of their text form.
         select = ", ".join(f"{n}::real[] AS {n}" if n in VECTOR_COLUMNS else n for n in names)
-        rows: list = []
-        async with prod.transaction(readonly=True):
-            await prod.execute("SET LOCAL cursor_tuple_fraction = 1")  # plan for every row, as a plain SELECT does
-            await prod.execute(f"DECLARE copy_{t} NO SCROLL CURSOR FOR SELECT {select} FROM {t} {where.get(t, '')}",
-                               *([arg] if t in where else []))
-            while batch := await prod.fetch(f"FETCH 1000 FROM copy_{t}"):
-                rows += batch
+        for attempt in range(1, COPY_ATTEMPTS + 1):
+            try:
+                rows: list = []
+                async with prod.transaction(readonly=True):
+                    # Plan for every row, as a plain SELECT does; no JIT compile for a copy.
+                    await prod.execute("SET LOCAL cursor_tuple_fraction = 1; SET LOCAL jit = off")
+                    await prod.execute(f"DECLARE copy_{t} NO SCROLL CURSOR FOR SELECT {select} FROM {t} "
+                                       f"{where.get(t, '')}", *([arg] if t in where else []))
+                    while batch := await prod.fetch(f"FETCH 1000 FROM copy_{t}"):
+                        rows += batch
+                break
+            except (asyncpg.QueryCanceledError, TimeoutError):  # production under load: once more, then raise
+                if attempt == COPY_ATTEMPTS:
+                    raise
+                print(f"  {t}: timed out, attempt {attempt + 1} of {COPY_ATTEMPTS}")
         if not rows:
             continue
         # asyncpg surfaces jsonb as text; cast it and the vectors back on the way in.
