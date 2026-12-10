@@ -9,9 +9,12 @@ export const API_URL =
     ""
   ) ?? "http://localhost:8000";
 
-import type { Schema } from "@prism/api-client";
+import { createApiClient, type Schema } from "@prism/api-client";
 import { languagesOf, publishers } from "@/lib/coverage";
 import { spanDays } from "@/lib/spine";
+
+// The arrow looks fetch up per call, so Next's patched fetch and a test's stub both apply.
+const api = createApiClient(API_URL, (r) => fetch(r));
 
 export interface OutletRef {
   slug: string;
@@ -280,15 +283,17 @@ export interface RecordCorrection {
 export type RecordVersion = Schema<"RecordVersion">;
 
 export async function fetchVersions(eventId: string): Promise<{ versions: RecordVersion[]; corrections: RecordCorrection[] }> {
-  const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(eventId)}/versions`);
-  if (!res.ok) throw new Error(`versions ${res.status}`);
-  return res.json();
+  const { data, response } = await api.GET("/api/v1/events/{event_id}/versions", { params: { path: { event_id: eventId } } });
+  if (!response.ok) throw new Error(`versions ${response.status}`);
+  // T-032-c: the schema marks RecordCorrection's always-present fields optional.
+  return data as { versions: RecordVersion[]; corrections: RecordCorrection[] };
 }
 
 export async function fetchCorrections(): Promise<RecordCorrection[] | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/corrections`, { next: { revalidate: 300 } });
-    return res.ok ? ((await res.json()) as { corrections: RecordCorrection[] }).corrections : null;
+    const { data, response } = await api.GET("/api/v1/corrections", { next: { revalidate: 300 } });
+    // T-032-c: the schema marks RecordCorrection's always-present fields optional.
+    return response.ok ? (data as { corrections: RecordCorrection[] }).corrections : null;
   } catch {
     return null;
   }
@@ -416,22 +421,26 @@ export const fetchArchiveDay = (date: string, revalidate: number) => getJson<Arc
 
 /** `revalidate` is the caller's clock: a route re-renders at its shortest fetch (scripts/check-cache-windows.mjs). */
 export async function fetchFeed(query: FeedQuery = {}, revalidate = 60): Promise<FeedItem[]> {
-  const params = new URLSearchParams();
-  if (query.lens) params.set("lens", query.lens);
-  if (query.sector) params.set("sector", query.sector);
-  if (query.interests?.length) params.set("interests", query.interests.join(","));
-  if (query.region) params.set("region", query.region);
-  if (query.state) params.set("state", query.state);
-  if (query.scope) params.set("scope", query.scope);
-  if (query.languages?.length) params.set("languages", query.languages.join(","));
-  if (query.sort) params.set("sort", query.sort);
-  if (query.limit) params.set("limit", String(query.limit));
-  const res = await fetch(`${API_URL}/api/v1/feed?${params}`, {
+  // Every falsy param (empty string, 0, empty list) stays off the URL, as it always has.
+  const { data, response } = await api.GET("/api/v1/feed", {
+    params: {
+      query: {
+        lens: query.lens || undefined,
+        sector: query.sector || undefined,
+        interests: query.interests?.join(",") || undefined,
+        region: query.region || undefined,
+        state: query.state || undefined,
+        scope: query.scope || undefined,
+        languages: query.languages?.join(",") || undefined,
+        sort: query.sort || undefined,
+        limit: query.limit || undefined,
+      },
+    },
     next: { revalidate },
   });
-  if (!res.ok) throw new Error(`feed failed: ${res.status}`);
-  const data = (await res.json()) as { items: FeedItem[] };
-  return data.items;
+  if (!response.ok) throw new Error(`feed failed: ${response.status}`);
+  // T-032-c: the schema marks FeedItem's always-present fields optional.
+  return (data as { items: FeedItem[] }).items;
 }
 
 export interface StoryPhoto {
@@ -927,7 +936,8 @@ export const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export async function fetchEvent(id: string, token?: string | null): Promise<EventDetail> {
   // Not a uuid is no such record (a 404), not an outage: the API's 422 made /story/<slug> a 500.
   if (!EVENT_ID.test(id)) throw new NotFound(`event ${id}`);
-  const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(id)}`, {
+  const { data, response } = await api.GET("/api/v1/events/{event_id}", {
+    params: { path: { event_id: id } },
     // CACHING IS CONDITIONAL ON IDENTITY. The payload now carries only the
     // lenses this reader has unlocked, so a shared 60-second cache would serve
     // one reader's paid lens to everyone behind the same cache entry — the
@@ -938,9 +948,10 @@ export async function fetchEvent(id: string, token?: string | null): Promise<Eve
     headers: authHeaders(token),
     credentials: "include",
   });
-  if (res.status === 404) throw new NotFound(`event ${id}`);
-  if (!res.ok) throw new Error(`event failed: ${res.status}`);
-  return (await res.json()) as EventDetail;
+  if (response.status === 404) throw new NotFound(`event ${id}`);
+  if (!response.ok) throw new Error(`event failed: ${response.status}`);
+  // T-032-c: the schema marks EventDetail's always-present fields optional.
+  return data as EventDetail;
 }
 
 export async function fetchQuestions(
@@ -948,8 +959,8 @@ export async function fetchQuestions(
   lens?: string,
   token?: string | null,
 ): Promise<string[]> {
-  const params = lens ? `?lens=${encodeURIComponent(lens)}` : "";
-  const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(id)}/questions${params}`, {
+  const { data, response } = await api.GET("/api/v1/events/{event_id}/questions", {
+    params: { path: { event_id: id }, query: { lens: lens || undefined } },
     // The one data-derived question (cyber KEV) is served only to a reader who
     // unlocked that lens, so the token has to come along or the paying reader
     // gets the free copy — and that answer is never shared. Without a token the
@@ -959,9 +970,8 @@ export async function fetchQuestions(
     headers: authHeaders(token),
     credentials: "include",
   });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { questions: string[] };
-  return data.questions;
+  if (!response.ok) return [];
+  return data!.questions;
 }
 
 /** `generate: false` answers at once from what is written (with the facts) and

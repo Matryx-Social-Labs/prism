@@ -50,7 +50,8 @@ const ARCHIVE = {
 let entityFetches = 0;
 function stubApi() {
   entityFetches = 0;
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | Request) => {
+    const url = typeof input === "string" ? input : input.url; // fetchFeed's typed client (T-032) sends a Request
     if (url.includes("/api/v1/regions/hubs")) return json(HUBS);
     if (url.includes("/api/v1/archive")) return json(ARCHIVE);
     if (url.includes("/api/v1/subjects")) return json({ roots: [], nodes: [{ path: "civic", slug: "civic", label: "Civic & Safety", depth: 1, story_count: 412 }] });
