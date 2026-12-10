@@ -331,6 +331,9 @@ class Settings(BaseSettings):
     # public; the API only uses it to check a token's audience. A comma list
     # (web, iOS, Android ids) accepts a token for any of them. Empty = off.
     google_client_id: str = ""
+    # Sign in with Apple: the audiences an Apple ID token may carry, a comma
+    # list (the bundle id for iOS, the Services ID for web/Android). Empty = off.
+    apple_client_ids: str = ""
     # Billing (common/billing.py). The paid launch date starts the 90-day offer
     # clock; empty = not launched, offer prices shown. Razorpay keys are read
     # only by the webhook route and the (future) checkout; empty = 503 there.
@@ -354,6 +357,11 @@ class Settings(BaseSettings):
     def google_audiences(self) -> frozenset[str]:
         """The client ids a Google token may be minted for (web, iOS, Android)."""
         return frozenset(c.strip() for c in self.google_client_id.split(",") if c.strip())
+
+    @property
+    def apple_audiences(self) -> frozenset[str]:
+        """The client ids an Apple token may be minted for (bundle id, Services ID)."""
+        return frozenset(c.strip() for c in self.apple_client_ids.split(",") if c.strip())
 
     @property
     def langfuse_enabled(self) -> bool:

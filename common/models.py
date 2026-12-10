@@ -392,6 +392,7 @@ class User(TimestampMixin, Base):
     AgentSession.user_ref='default' placeholder)."""
 
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("apple_sub", name="uq_users_apple_sub"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -409,6 +410,8 @@ class User(TimestampMixin, Base):
     digest_opted_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     digest_unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     digest_last_week: Mapped[str | None] = mapped_column(Text)
+    # Sign in with Apple's stable subject (the id token's `sub`); migration e56d10a8ab6c.
+    apple_sub: Mapped[str | None] = mapped_column(Text)
 
 
 class UsageQuota(TimestampMixin, Base):

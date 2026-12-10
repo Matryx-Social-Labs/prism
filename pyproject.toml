@@ -28,6 +28,7 @@ dependencies = [
     "python-dateutil>=2.9",
     "structlog>=26.1.0",
     "sentry-sdk>=3.0.2",
+    "pyjwt[crypto]>=2.8",
 ]
 
 [dependency-groups]
