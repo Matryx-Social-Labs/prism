@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.18] - 2026-12-10
+
+### Added — the record merge can run on a schedule; it is off (T-010 phase 1)
+- **A worker loop folds duplicate records on a schedule**, set by `PRISM_RECORD_MERGE` (`off`, `shadow`,
+  `live`; default `off`) and `PRISM_RECORD_MERGE_INTERVAL_S` (default one hour, at least 60 s). With the
+  setting off the worker runs no query and no model call for it, so nothing changes until it is switched.
+- **Shadow judges and stores the verdicts and applies nothing.** Each would-be fold is one
+  `record_merge_shadow` log line with both records' ids and headlines and the judge's score. Live applies
+  each fold on its own: a fold that fails is logged and the rest still apply, and the pass ends with a count
+  of applied and failed.
+- **A pair is never bought twice.** Stored verdicts are reused on every pass, and a pair whose judge call
+  failed twice is not asked again until the worker restarts. The judge budget is $1 a pass.
+- This is the safety net the faster record matching (the rest of T-010) needs running first.
 ## [0.0.141.17] - 2026-12-10
 
 ### Changed — the three design directions checked against collected references (static pages; no reader-facing change)
