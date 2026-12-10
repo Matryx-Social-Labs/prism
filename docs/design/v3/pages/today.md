@@ -53,7 +53,7 @@ last, Next becomes End. Next and End are the only filled controls.
 
 **The End (`.td-end`).** "You're up to date" (35 px phone, 58 desktop; 28 / 44 in another script), then the date, "6 of 6", "updated 14:21";
 the follow prompt and its two buttons; then a recap of all six rows (counts, Read marks, lens marks), then the
-chart. Desktop: the closing words stay left (sticky), the six sit right.
+chart. Desktop: the closing words stay left, held in view, the six sit right.
 
 **States.** Loading: the day's heading in place and three skeleton rows (ui.js). Empty: the heading and its one
 sentence, then the chart, which is still true. Error: the heading and "Today's edition could not load." with Try
@@ -61,7 +61,9 @@ again, and nothing else (the chart comes from the same load, so it is not drawn 
 
 ## Motion
 
-- Lens flip: ui.js's (scan and re-ink, 560 ms diffusion from the pane; scope line 260 ms). This page adds none.
+- A lens change: DESIGN.md's motions (the drop travels; the count re-inks, `primitive.duration.ink`; the brief's
+  mask reveal from the chosen pane, `primitive.duration.diffuse`; the scope's words, `primitive.duration.scope`).
+  No scan line. This page adds none.
 - A step: the new happening slides in from its side, 28 px and opacity 0 to rest, 240 ms (`--t-step`,
   `--ease-out`), on a tap of Previous/Next or a swipe. An arrow key steps instantly. Reduced motion: no slide.
 - Photographs fade in (ui.js, 320 ms). Nothing else moves.
@@ -72,8 +74,11 @@ again, and nothing else (the chart comes from the same load, so it is not drawn 
   steps). Mirrored in a right-to-left page.
 - ← and → step through the sequence (ignored in a field or an open dialog). Links into the sequence redraw in
   place with `pushState`; Back walks the steps.
-- Focus order: mast (cover) or top bar, the lead's headline link, rows in edition order, chips, chart rows, foot,
-  bar. After a step focus moves to `main` without scrolling the page.
+- Focus order: the skip link, the wordmark, the five (cover and End) or Menu and the top bar (the sequence), then
+  the lens bar, which follows the masthead on every page though a phone draws it at the foot (the lens changes how
+  everything below reads); then the lead's headline link, rows in edition order, chips, chart rows, foot. After a
+  step focus moves to `main` without scrolling the page. Focus is never under the floating bar
+  (`scroll-padding-block-end`).
 - Every target 44 px or more at 390 and 1440, measured (rows, story name, foot, chips, Menu, the row links on
   desktop).
 
@@ -82,8 +87,9 @@ again, and nothing else (the chart comes from the same load, so it is not drawn 
 Urdu sets `dir=rtl`: the photograph's dissolve, the foot, the arrows and the swipe mirror; figures stay LTR
 (`dir=ltr` on the count). Headlines in Hindi, Kannada, Urdu and the other scripts take their own Noto serif at the
 script's line height; English strings in a translated page stay `lang=en`. Shot in Hindi, Kannada and Urdu at 390.
-The scope line may wrap to two lines at 320 ("reads 1 of 6" never splits). The five destinations never wrap: where a language's words
-are longer than the row (Kannada at 390), the row scrolls inside itself with the bar's 20 px edge fade, each 44 px tall. No sideways scroll from 320 to 1920
+The scope line may wrap to two lines at 320 ("reads 1 of 6" never splits). The five destinations never wrap and never
+scroll: where a language's words are longer than the row (Kannada at 320 to 390), the destinations that do not fit
+move behind Menu, any that fits is shown, and Following's count moves onto Menu with it. No sideways scroll from 320 to 1920
 under `stress=1` in English, Hindi, Kannada and Urdu (measured on the cover, the sequence and the End).
 
 ## Loading, empty, error, offline
@@ -94,8 +100,8 @@ true to it; Try again in place of the chart's refresh. A happening with no photo
 
 ## Phone web, desktop web, the app
 
-- Phone web: one column; cover, then rows, then the chart; the bar floats at the foot (sticky, never covering the
-  last row; not pinned at all on a screen under 480 px high). The sequence is the wordmark and Menu, the record top
+- Phone web: one column; cover, then rows, then the chart; the bar floats over the content at the foot (the page's
+  end padding clears the last row, and focus is never under it; not pinned at all on a screen under 480 px high). The sequence is the wordmark and Menu, the record top
   bar, and the foot.
 - Desktop web (from 1280): two parts. Left: k of n, headline, whose, the count, languages, the quote, the brief's
   first lines. Right: the photograph lights the top right under the mast and dissolves left and down; the rest of

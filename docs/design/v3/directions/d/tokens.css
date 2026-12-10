@@ -12,8 +12,8 @@
     "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", sans-serif;
   --f-mono: "Geist Mono", ui-monospace, Menlo, monospace; --f-mono-ur: "Geist Mono", "Noto Nastaliq Urdu", serif;
   /* type: one scale of twelve named steps (system.md §4). No size outside it, in any file. */
-  --fs-1: 13px; --fs-2: 15px; --fs-3: 16px; --fs-4: 19px; --fs-5: 23px; --fs-6: 28px; --fs-7: 35px; --fs-8: 44px; --fs-9: 58px;
-  --fs-hero: 120px; --fs-hero-bare: 184px; --fs-hero-d: 176px;
+  --fs-1: 0.8125rem; --fs-2: 0.9375rem; --fs-3: 1rem; --fs-4: 1.1875rem; --fs-5: 1.4375rem; --fs-6: 1.75rem; --fs-7: 2.1875rem; --fs-8: 2.75rem;
+  --fs-9: 3.625rem; --fs-hero: 7.5rem; --fs-hero-bare: 11.5rem; --fs-hero-d: 11rem;
   /* the role names the screens use, each an alias onto a step (kept so story and search need no change) */
   --fs-mono-min: var(--fs-1); --fs-mono: var(--fs-1); --fs-meta: var(--fs-1); --fs-small: var(--fs-2); --fs-ui: var(--fs-2);
   --fs-body: var(--fs-3); --fs-src: var(--fs-3); --fs-brief: var(--fs-4); --fs-row: var(--fs-4); --fs-quote: var(--fs-5);
@@ -23,14 +23,16 @@
   --w-light: 300; --w-text: 400; --w-mid: 500; --w-strong: 600;
   /* space: the comp's steps */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
-  --gutter: 20px; --page-x: 72px; --mast-h-d: 88px;
-  --column: 680px; --rail: 264px; --detail: 400px; --cover-t: 620px;
+  --gutter: 20px; --page-x: 72px; --mast-h: 3rem; --mast-h-d: 5.5rem; --tbar-x: 10px;
+  --column: 680px; --col-search: 760px; --rail: 264px; --detail: 400px; --cover-t: 620px; --cv-h: 248px; --cv-h-d: 540px;
+  --sheet-w: 520px; --toast-w: 420px; --rep-gutter: 3.25rem; --node: 11px;
   /* shape */
-  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px;
+  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
   --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --target: 44px;
-  --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 112px; --lk-h: 46px; --bar-pad: 5px; --fade-edge: 20px;
-  --ri-col: 64px; /* a row's count column: three digits and the word outlets */
-  --bar-max-d: 404px; /* the docked bar on desktop: three segments and half of a fourth, so a longer set shows it scrolls */
+  --ring-halo: 1px; /* the ground drawn either side of the focus ring, so it holds 3:1 over a photograph, a pane or the drop */
+  --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 7rem; --lk-h: 2.875rem; --lk-gap: 10px; --bar-pad: 5px;
+  --ri-col: 4rem; /* a row's count column: three digits and the word outlets */
+  --bar-max-d: 404px; /* the docked bar on desktop: three segments and half of a fourth; a longer set takes the compact form */
   /* the one glass: the lens bar (fallback order: solid, then glass under @supports, solid again for reduced transparency) */
   --blur: 18px; --glass-sat: 1.5;
   /* motion (system.md §9): transitions, so a second input retargets the first */
@@ -64,7 +66,7 @@
   --lens-cyber: #C7B1FA; --lens-cyber-rim: #E0D4FF; --on-lens-cyber: #E0D4FF;
   --clear-rim: rgb(255 255 255 / 0.62); --clear-fill: #FFFFFF;
   --pane-a: 0.38; --clear-a: 0.10; --hi-a: 0.6;
-  --glass: rgb(24 22 20 / 0.72); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
+  --glass: rgb(24 22 20 / 0.72); --glass-tone: brightness(0.55); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
   --flood-reader: 11%;
   /* the drop's light (top-left key): the shaded flank, the contact line, the body's own tone, the specular */
@@ -84,7 +86,7 @@
   --lens-cyber: #7444B8; --lens-cyber-rim: #7D4DBE; --on-lens-cyber: #643A9E;
   --clear-rim: rgb(22 21 19 / 0.5); --clear-fill: #000000;
   --pane-a: 0.20; --clear-a: 0.05; --hi-a: 0.85;
-  --glass: rgb(251 250 248 / 0.72); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
+  --glass: rgb(251 250 248 / 0.72); --glass-tone: contrast(0.4) brightness(1.6); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
   --flood-reader: 7%;
   --seat-shade: rgb(40 34 28 / 0.09); --seat-contact: rgb(22 21 19 / 0.3); --seat-base: rgb(255 255 255 / 0); --seat-spec: #FFFFFF;
@@ -126,8 +128,11 @@
 
 /* ---- Ground ---- */
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
-body { margin: 0; font: var(--w-text) var(--fs-body)/var(--lh-b, 1.55) var(--f-text); }
+html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  /* focus and scrolling stop clear of the floating bar: its height, its offset from the foot, and the ring's room */
+  scroll-padding-block-end: calc(var(--lk-h) + 2 * var(--bar-pad) + 2 * var(--hairline) + max(var(--s-4), env(safe-area-inset-bottom)) + var(--ring-offset) + var(--ring) + var(--ring-halo) + var(--s-1)); }
+html:has(dialog:modal) { overflow: hidden; } /* the page behind an open sheet does not scroll */
+body { margin: 0; font: var(--w-text) var(--fs-body)/var(--lh-b, 1.55) var(--f-text); overflow-wrap: break-word; } /* a word longer than its column breaks, never runs off the screen */
 h1, h2, h3, h4, p, ol, ul, li, figure, blockquote { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 button, input { font: inherit; color: inherit; }
@@ -137,7 +142,8 @@ svg { flex: none; }
 .i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .i--s { width: 16px; height: 16px; }
 .i--flip:dir(rtl) { transform: scaleX(-1); }
-:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: 6px; }
+:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); } /* the ring on ground, whatever is under it */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font: var(--w-text) var(--fs-1)/1 var(--f-text); }
 .skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 9; padding: var(--s-3); background: var(--raised-2); transform: translateY(-200%); }
 .skip:focus { transform: none; }
@@ -189,70 +195,75 @@ svg { flex: none; }
 /* ---- The shell: masthead (wordmark, the day or the lens's scope, the five as words), then rail · page · detail ---- */
 .shell { container: page / inline-size; min-height: 100vh; }
 .mast { position: relative; z-index: 2; padding: 0 var(--gutter); }
-.mast-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: 48px; }
-.dests { display: flex; flex-wrap: wrap; column-gap: 2px; margin-inline-start: -10px; }
-/* the five keep one line in every language: a longer set scrolls inside its row with the bar's edge fade (ui.js fade);
-   the padding keeps a focus ring inside the scroll box */
-.dests-nav .dests { --rr: calc(var(--ring) + var(--ring-offset)); flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  padding: var(--rr); margin-block: calc(-1 * var(--rr)); margin-inline: calc(-10px - var(--rr)) calc(-1 * var(--rr)); }
+.mast-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); min-height: var(--mast-h); }
+.dests { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-inline-start: -7px; } /* 8 px between targets */
+/* the five keep one line in every language: those that do not fit go behind Menu (ui.js fitDests);
+   the padding keeps a focus ring inside the row's clip box */
+.dests-nav .dests { --rr: calc(var(--ring) + var(--ring-offset) + var(--ring-halo)); flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  padding: var(--rr); margin-block: calc(-1 * var(--rr)); margin-inline: calc(-7px - var(--rr)) calc(-1 * var(--rr)); }
 .dests-nav .dests::-webkit-scrollbar { display: none; }
 .dests-nav .dests > li { flex: none; }
-.dest { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); min-width: var(--target); padding: 0 10px;
-  color: var(--ink-2); font: var(--w-text) var(--fs-ui)/1.2 var(--f-text); }
-.dest[aria-current] { color: var(--ink); font-weight: var(--w-strong); }
-.dest-n { font: var(--w-mid) var(--fs-mono-min)/1 var(--f-mono); color: var(--ink); }
+.dests-nav { padding-top: 6px; } /* with the 2 px left in the 48 px row, 8 px between the wordmark and the five */
+.dest-more .dest { border: 0; background: none; cursor: pointer; }
+.dest { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); min-width: var(--target); padding: 0 7px;
+  color: var(--ink-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+/* current: ink, weight and a 2 px ink edge, so it never rests on tone alone (Urdu has one weight) */
+.dest[aria-current] { color: var(--ink); font-weight: var(--w-strong); padding-inline: var(--s-2); }
+.dest[aria-current]::after { content: ""; position: absolute; inset: 0; border: calc(2 * var(--hairline)) solid var(--ink); border-radius: var(--r-control); pointer-events: none; }
+.dest-n { font: var(--w-strong) var(--fs-meta)/1 var(--f-text); color: var(--ink); } /* a count of stories: the text voice, not mono */
 .mast-bar { display: none; }
 .mast-row .mast-menu { display: none; }
 /* the five in the Menu sheet (a record page on a phone): one a line */
 .panel .dests { flex-direction: column; margin: 0; }
-.panel .dest { padding: 0; }
+.panel .dest { padding: 0 var(--s-2); }
 /* the day at rest; under a lens, its scope. One line each, stacked; the chosen one shows. On a phone it may wrap to
    two lines inside the 48 px row rather than run off a 320 screen */
 .scope { display: grid; justify-items: end; font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); white-space: nowrap; }
-.scope > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden;
+.scope > [data-l] { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden;
   transition: opacity var(--t-scope) var(--ease-out), visibility var(--t-scope); }
 .scope > .on { opacity: 1; visibility: visible; }
 .scope b:not(.fig) { font-weight: var(--w-strong); color: var(--lh); }
 .scope .mono { font-size: var(--fs-meta); }
 .scope .nw { white-space: nowrap; } /* "reads 1 of 6" never splits */
-.mast-row .scope { min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; }
-.mast-row .scope > * { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; min-width: 0; }
+.mast-row .scope { flex: 1 1 6em; min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; } /* under 6em beside the wordmark, its own line */
+.mast-row .scope > [data-l] { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; min-width: 0; }
 /* a record's top on a phone: the way back · k of n · Share */
-.tbar { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px; }
+.tbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--mast-h); margin-top: var(--s-2); padding: 0 var(--tbar-x); } /* at least 8 px under Menu */
 .tb { display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); min-width: var(--target); padding: 0 10px; border: 0; background: none;
-  color: var(--ink); font: var(--w-text) var(--fs-ui)/1.2 var(--f-text); cursor: pointer; }
+  color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; }
 .kn { color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
 /* a record page (a record, a story, one happening of the edition, the End) on a phone: the wordmark and Menu, then the
    top bar; the scope line is Today's and search's alone (a list is on screen there), so it is not in this masthead */
 .shell[data-kind="record"] .dests-nav, .shell[data-kind="record"] .mast .scope { display: none; }
-.shell[data-kind="record"] .mast-row .mast-menu { display: inline-flex; flex: none; margin-inline-end: -10px; }
+.shell[data-kind="record"] .mast-row .mast-menu { display: inline-flex; flex: none; margin-inline: auto -10px; }
 .rail { padding: 0 var(--gutter); }
 .rail-more { display: none; }
 .page { padding: 0 var(--gutter) var(--s-8); min-width: 0; }
 .detail { display: none; }
-.col { min-width: 0; }
+.col { min-width: 0; display: flex; flex-direction: column; }
+.col > .dock { order: 1; } .col > .foot { order: 2; } /* the dock is first in the DOM, so it is the next Tab stop */
 /* the bar floats at the foot of the column on a phone: sticky, so it never covers the last thing on the page;
    on a screen under 480 px high (a phone held sideways) it stays in the flow at the foot, pinning nothing */
-.dock { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; margin-top: var(--s-4); pointer-events: none; }
+.dock { position: sticky; bottom: max(var(--s-4), env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; margin-top: var(--s-4); pointer-events: none; }
 .dock > .bar { pointer-events: auto; max-width: calc(100% - 2 * var(--s-3)); } /* the bar spans the screen less 12 px a side at most */
 @media (max-height: 479px) { .dock { position: static; } }
 /* under 375 px wide the five sit closer and the bar's segments narrow, so the five and three lenses fit at 320 */
 @container page (max-width: 374px) {
-  .dests { column-gap: 0; margin-inline-start: -4px; }
-  .dests-nav .dests { margin-inline-start: calc(-4px - var(--rr)); }
-  .dest { padding: 0 4px; }
-  .bar { --lk-w: 80px; }
+  .dests { margin-inline-start: 0; }
+  .dests-nav .dests { margin-inline-start: calc(-1 * var(--rr)); }
+  .dest { padding: 0; }
+  .bar { --lk-w: 5rem; }
   .lk { gap: 6px; padding: 0 var(--s-2); }
 }
 @container page (min-width: 1024px) {
   /* the masthead: the wordmark and the day (or the scope) together, the five, then the bar; the five never wrap, the
      bar takes what is left up to a fixed width and a longer set scrolls inside its glass */
-  .mast, .shell[data-kind="record"] .mast { display: flex; align-items: center; gap: var(--s-5); height: var(--mast-h-d); padding: 0 var(--page-x); }
+  .mast, .shell[data-kind="record"] .mast { display: flex; align-items: center; gap: var(--s-5); min-height: var(--mast-h-d); padding: 0 var(--page-x); }
   .mast-row { display: contents; }
   .mast .wm { order: 0; } .scope { order: 1; justify-items: start; font-size: var(--fs-ui); }
   /* under 1280 the scope may take two lines so the five and the bar keep their room */
-  .mast-row .scope { flex: 0 0 11em; text-align: start; } .mast-row .scope > * { justify-content: flex-start; }
-  .dests-nav, .shell[data-kind="record"] .dests-nav { display: block; order: 2; margin-inline-end: auto; flex: none; }
+  .mast-row .scope { flex: 0 0 11em; text-align: start; } .mast-row .scope > [data-l] { justify-content: flex-start; }
+  .dests-nav, .shell[data-kind="record"] .dests-nav { display: block; order: 2; margin-inline-end: auto; flex: none; padding-top: 0; }
   .dests { flex-wrap: nowrap; }
   .shell[data-kind="record"] .mast-row .mast-menu { display: none; }
   .mast-bar { order: 3; display: block; flex: 0 1 auto; min-width: 0; max-width: var(--bar-max-d); }
@@ -267,7 +278,7 @@ svg { flex: none; }
 }
 @container page (min-width: 1280px) {
   .mast, .shell[data-kind="record"] .mast { gap: var(--s-6); }
-  .mast-row .scope { flex: none; white-space: nowrap; } .mast-row .scope > * { flex-wrap: nowrap; }
+  .mast-row .scope { flex: none; white-space: nowrap; } .mast-row .scope > [data-l] { flex-wrap: nowrap; }
   /* the detail pane only where a screen puts something in it */
   .shell-grid:not(.no-detail):has(> .detail:not(:empty)) { grid-template-columns: minmax(0, 1fr) var(--detail); }
   .shell-grid:not(.no-detail):has(> .detail:not(:empty)):has(.rail-more:not(:empty)) { grid-template-columns: var(--rail) minmax(0, 1fr) var(--detail); }
@@ -285,29 +296,50 @@ svg { flex: none; }
 .pane.s .ph { display: none; }
 
 /* ---- The lens bar: the one glass object. A capsule of glass; inside it the track (one row, Reader then each lens as
-   the API returns them) scrolls when the set is wider than the screen, with a 20 px fade at an edge that hides more ---- */
+   the API returns them). Where the names do not fit, the bar takes its compact form (below) ---- */
 .bar { position: relative; display: block; min-width: 0; max-width: 100%; padding: var(--bar-pad); border-radius: var(--r-bar);
   background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .bar { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass);
-    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)); }
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)) var(--glass-tone); backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)) var(--glass-tone); }
 }
 .bar--solid { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-transparency: reduce) { .bar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); border-radius: var(--r-seat);
   overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
-:is(.bar[data-fade] .track, .dests-nav[data-fade] .dests) { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent); }
-:is(.bar[data-fade~="l"] .track, .dests-nav[data-fade~="l"] .dests) { --fl: var(--fade-edge); }
-:is(.bar[data-fade~="r"] .track, .dests-nav[data-fade~="r"] .dests) { --fr: var(--fade-edge); }
-.lk { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: var(--lk-h); min-width: var(--target);
+.lk { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); height: var(--lk-h); min-width: var(--target);
   padding: 0 var(--s-3) 0 11px; border: 0; border-radius: var(--r-seat); background: none; color: var(--on-glass-2); white-space: nowrap;
   font: var(--w-text) var(--fs-ui)/1 var(--f-text); cursor: pointer; scroll-snap-align: center; -webkit-tap-highlight-color: transparent;
   transition: color var(--t-fade) ease, font-weight var(--t-fade) ease; }
 .lk.is-hover:not([aria-checked="true"]) { color: var(--on-glass); }
 .lk.is-hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); stroke-opacity: 1; }
-.lk:focus-visible, .lk.is-focus { outline-offset: -6px; border-radius: 18px; } /* inside the drop's rim, clear of its glint */
+:is(.lk, .lk-one):is(:focus-visible, .is-focus) { outline-offset: -6px; border-radius: 18px; box-shadow: none; } /* inside the drop's rim, clear of its glint */
+/* in the bar the ring's halo is two ground lines, one each side of the ring, so it holds 3:1 over the drop and the glass */
+:is(.lk, .lk-one):is(:focus-visible, .is-focus)::before, :is(.lk, .lk-one):is(:focus-visible, .is-focus)::after { content: ""; position: absolute; inset: 3px; border-radius: 15px;
+  box-shadow: inset 0 0 0 var(--ring-halo) var(--ground); pointer-events: none; }
+:is(.lk, .lk-one):is(:focus-visible, .is-focus)::after { inset: 6px; border-radius: 12px; }
+/* locked: a word after the name, not only the icon */
+.lk-st { font-weight: var(--w-text); }
+/* The compact form: where the names do not fit the bar (320 with five lenses, 200% text, a long script; ui.js fitBar measures
+   it), one control the bar's full width: the chosen lens's shape and name at the start, a disclosure chevron at the end,
+   opening the sheet of lenses. No drop: there is nothing beside it to be chosen against. Nothing scrolls sideways */
+.lk-one { display: none; }
+.bar[data-compact] .track { display: none; }
+.bar[data-compact] .lk-one { position: relative; display: flex; align-items: center; gap: var(--lk-gap); width: 100%; min-height: var(--lk-h); min-width: var(--target);
+  padding: 0 var(--s-3) 0 11px; border: 0; border-radius: var(--r-seat); background: none; color: var(--lo); font: var(--w-strong) var(--fs-ui)/1 var(--f-text); cursor: pointer; }
+.lk-one-l { display: inline-flex; align-items: center; gap: var(--lk-gap); min-width: 0; }
+.lk-one > .i { margin-inline-start: auto; } /* the chevron (down): a sheet opens */
+.dock > .bar[data-compact] { width: calc(100% - 2 * var(--s-3)); }
+/* the sheet of lenses: the sheet's own rows (a hairline between, no capsule, no drop); the name column aligned, Reader too */
+.panel .bar { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.panel .seat { display: none; }
+.panel .track { grid-auto-flow: row; border-radius: 0; }
+.panel .lk { justify-content: flex-start; height: auto; min-height: var(--target); padding: var(--s-2) var(--s-3); border-radius: var(--r-record); }
+.panel .lk + .lk { border-top: var(--hairline) solid var(--hair); }
+.panel .lk:not(:has(> .pane)) { padding-inline-start: calc(var(--s-3) + var(--pane) + var(--lk-gap)); }
+/* chosen: the lens's chosen name, weight, and a 2 px ink edge (as a chosen chip), never tone alone */
+.panel .lk[aria-checked="true"] { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink); }
 .lk .pane { transition: transform var(--t-squash) var(--ease-out); }
 .lk .pane .pb { stroke-opacity: 0.85; transition: fill-opacity var(--t-fade) ease, stroke-opacity var(--t-fade) ease; }
 .lk:is(:active, .is-pressed):not([aria-checked="true"]) .pane { transform: scale(0.9); }
@@ -362,21 +394,22 @@ svg { flex: none; }
 
 /* ---- The cover: the photograph dissolves into the ground; the record's voice over it ---- */
 .cv { position: relative; }
-.cv-img { position: relative; height: 248px; margin: -10px calc(-1 * var(--gutter)) 0; }
+.cv-img { position: relative; height: var(--cv-h); margin: -10px calc(-1 * var(--gutter)) 0; }
 .cv-img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; filter: var(--img);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
           mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
 .cv-cr { display: none; }
 .cv-t { position: relative; margin-top: -58px; }
+.cv-t a.open { display: block; } /* a block round a block: the ring draws round the headline (inline, it drew nothing) */
 .pos { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-bottom: 10px; font: var(--w-text) var(--fs-mono)/1.3 var(--f-text); color: var(--ink-2); }
 .cv--bare .cv-t { margin-top: 0; padding-top: 36px; }
 .cv--bare .head:lang(en) { font-size: var(--fs-head-bare); }
 .cv--bare .fig-c { margin-top: var(--s-6); }
 .cv--bare .fig-n { font-size: min(var(--fs-fig-bare), 52cqi); } /* the step, except under ~354 px where a three-digit count would pass the edge (break-ui) */
 @container page (min-width: 1024px) {
-  .cv { min-height: 540px; }
+  .cv { min-height: var(--cv-h-d); }
   /* the photograph is gone by 74% (400 px: today.css --td-side-top + the masthead), so the rows under it sit on the ground */
-  .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: 540px; margin: 0; }
+  .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: var(--cv-h-d); margin: 0; }
   .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
     -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%); mask-composite: intersect; }
   .cv-img img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
@@ -415,7 +448,7 @@ svg { flex: none; }
 /* "<Lens> read": the pane and the words, only where the chosen lens reads this happening */
 .lreads { display: grid; }
 .lreads:empty { display: none; }
-.lread { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; font-weight: var(--w-strong); color: var(--lh); white-space: nowrap;
+.lread { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; font-weight: var(--w-strong); color: var(--lh); /* wraps only where it is wider than its column */
   opacity: 0; visibility: hidden; transition: opacity var(--t-lread) var(--ease-out), visibility var(--t-lread); }
 .lit .lread.on { opacity: 1; visibility: visible; }
 /* "<Lens> read" under the count, never inside its sentence */
@@ -457,12 +490,17 @@ svg { flex: none; }
 .ri-u { margin-top: var(--s-1); font: var(--w-text) var(--fs-meta)/1.2 var(--f-text); color: var(--ink-3); }
 /* a headline link is a 44 px target whatever its lines; the padding is drawn back so the row sets tight */
 :is(.ri, .tl-b, .tl-e, .st-dev, .sf) a.open, .reps .t { display: block; min-height: var(--target); padding-block: 10px; margin-block: -10px; }
+/* a row's focus: the ring and its ground halo round the whole row (the target its link stretches over), not round the
+   link, whose box touches the row's own meta line */
+.ri:has(a.open:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+.ri a.open:focus-visible { outline: none; box-shadow: none; }
 .ri-m { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-1) 10px; margin-top: 6px; font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
 .ri-m .lread { font-size: var(--fs-meta); }
 .ri .read, .ri > div > .state { margin-top: 6px; }
 a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 /* a record's reports: the time in a gutter, the outlet, the headline as printed */
-.reps > li { display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
+.reps > li { display: grid; grid-template-columns: var(--rep-gutter) minmax(0, 1fr); padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
 .reps .mono { justify-self: start; color: var(--ink-3); padding-top: 3px; }
 .reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .reps .t { margin-top: -8px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
@@ -496,7 +534,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .tl { position: relative; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
 .tl-e { position: relative; padding: var(--s-3) 0; }
 .tl-e > * + * { margin-top: var(--s-1); }
-.node { --off: calc(-1 * var(--s-5) - 6px); position: absolute; top: calc(var(--s-3) + 3px); width: 11px; height: 11px; border-radius: 50%;
+.node { --off: calc(-1 * var(--s-5) - 6px); position: absolute; top: calc(var(--s-3) + 3px); width: var(--node); height: var(--node); border-radius: 50%;
   background: var(--ink); border: var(--outline) solid var(--ink); }
 .node--one { background: var(--ground); }
 .tl:dir(ltr) .node { left: var(--off); }
@@ -520,7 +558,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 
 /* ---- Controls: capsules in ink. Filled ink is the main action and nothing else ---- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-5);
-  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: none; color: var(--ink); font: var(--w-strong) var(--fs-ui)/1 var(--f-text);
+  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: none; color: var(--ink); font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text);
   cursor: pointer; text-align: center; transition: transform var(--t-press) var(--ease-out), background-color var(--t-press) ease; }
 .btn--main { background: var(--ink); color: var(--ground); }
 .btn:active, .btn.is-pressed { transform: scale(var(--press-scale)); background: color-mix(in oklab, var(--ink) 11%, transparent); }
@@ -530,21 +568,23 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 /* every other target answers on the press too (apple-design: feedback on pointer-down): the same tone over the
    target, a row's over the whole row its stretched link covers; the platform's grey tap flash is off */
 :is(.tb, .dest, a.open, .sp-i, .chip) { -webkit-tap-highlight-color: transparent; }
-:is(.tb, .dest, .sp-i):active { background: color-mix(in oklab, var(--ink) 11%, transparent); border-radius: var(--r-control); }
+:is(.tb, .dest, .sp-i, .chip):active { background: color-mix(in oklab, var(--ink) 11%, transparent); border-radius: var(--r-control); }
 .ri:has(a.open:active), :is(.tl-e, .st-dev, .sf):has(> a.open:active) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .btn[aria-disabled="true"] { border-color: var(--ink-3); color: var(--ink-2); background: none; cursor: not-allowed; transform: none; }
 .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
-.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); max-height: var(--target); overflow: hidden; }
+.chips { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--rr); margin: calc(-1 * var(--rr));
+  max-height: calc(var(--target) + 2 * var(--rr)); overflow: hidden; } /* the clip box leaves room for the ring and its halo */
 .chips[data-wrap] { max-height: none; }
 .chip { min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4); border: var(--hairline) solid var(--ink-3); border-radius: var(--r-control);
-  background: none; color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.2 var(--f-text); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease-out); }
-.chip[aria-pressed="true"] { border: var(--outline) solid var(--ink); color: var(--ink); font-weight: var(--w-strong); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+  background: none; color: var(--ink-2); font: var(--w-text) var(--fs-small)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease-out); }
+/* chosen: a 2 px border (1 px unchosen), the padding a pixel less so nothing moves */
+.chip[aria-pressed="true"] { border: calc(2 * var(--hairline)) solid var(--ink); padding-inline: calc(var(--s-4) - var(--hairline)); color: var(--ink); font-weight: var(--w-strong); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
 .chip:active { transform: scale(var(--press-scale)); }
 .chip[hidden] { display: none; }
-.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: 24px;
+.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-field);
   background: var(--raised); transition: border-color var(--t-fade) var(--ease-out); }
-.field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--fs-src); outline: none; }
+.field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--fs-src); outline: none; box-shadow: none; }
 .field input::placeholder { color: var(--ink-3); }
 @container page (max-width: 1023px) { .field input::placeholder { font-size: min(1em, var(--fs-4)); } } /* read whole in a phone's field */
 .field:focus-within, .field.is-focus { border-color: var(--ink); outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
@@ -567,7 +607,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---- Sheet (a panel rises from the foot, solid: no glass), toast (solid, above the bar), loading, empty, error ---- */
-.panel { width: min(100%, 520px); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+.panel { width: min(100%, var(--sheet-w)); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--raised-2); color: var(--ink); opacity: 0; transform: translateY(var(--sheet-shift));
   transition: transform var(--t-sheet) var(--ease-drawer), opacity var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
 .panel[open] { opacity: 1; transform: none; }
@@ -577,24 +617,27 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 @starting-style { .panel[open]::backdrop { background: rgb(0 0 0 / 0); } }
 .panel--static { position: static; display: block; margin: 0; max-height: 420px; opacity: 1; transform: none; transition: none; border-radius: var(--r-sheet); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--hairline) solid var(--hair); }
-.panel-body { overflow: auto; max-height: calc(85vh - 72px); padding: var(--s-4); }
+.panel-body { overflow: auto; overscroll-behavior: contain; max-height: calc(85vh - 72px); padding: var(--s-4); }
 .panel--static .panel-body { max-height: 340px; }
-.panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); }
+.panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); box-shadow: none; } /* inset on the sheet: no halo */
 .group + .group { margin-top: var(--s-5); }
 .group li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
-.toast { position: fixed; inset-inline: var(--s-3); bottom: calc(16px + var(--lk-h) + 2 * var(--bar-pad) + var(--s-3)); z-index: 6; display: flex; align-items: center; gap: var(--s-2);
-  width: fit-content; max-width: 420px; margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised-2);
+.toast { position: fixed; inset-inline: var(--s-3); bottom: calc(var(--s-4) + var(--lk-h) + 2 * var(--bar-pad) + var(--s-3)); z-index: 6; display: flex; align-items: center; gap: var(--s-2);
+  width: fit-content; max-width: var(--toast-w); margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised-2);
   border: var(--hairline) solid var(--hair); border-radius: var(--r-toast); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text);
   opacity: 0; pointer-events: none; transform: translateY(var(--toast-shift)); transition: opacity var(--t-toast-out) var(--ease-out), transform var(--t-toast-out) var(--ease-out); }
 .toast.is-on { opacity: 1; transform: none; transition-duration: var(--t-toast-in); }
 .toast--static { position: static; margin: 0; opacity: 1; transform: none; }
+/* Share says what happened beside itself: Link copied (a status line), or that it could not (an alert) */
+.share-st { font: var(--w-text) var(--fs-small)/var(--lh-b, 1.3) var(--f-text); color: var(--ink-2); }
+.share-st:empty { position: absolute; } /* in the tree from the start, out of the row's layout until it speaks */
 .loading { display: grid; gap: var(--s-5); }
 .skel { display: block; height: 1em; border-radius: var(--r-record); background: var(--raised-2); }
 .msg { display: grid; gap: var(--s-3); justify-items: start; }
 
 /* ---- Footer ---- */
 .foot { padding: var(--s-6) var(--gutter); border-top: var(--hairline) solid var(--hair); }
-.foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); margin-bottom: var(--s-3); }
+.foot-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-bottom: var(--s-3); }
 .foot-links a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); min-width: var(--target); font-size: var(--fs-small); color: var(--ink-2); }
 .foot-links a:hover { color: var(--ink); text-decoration: underline; }
 .font-warn:empty { display: none; }

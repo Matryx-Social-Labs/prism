@@ -1,0 +1,108 @@
+# Component specifications, Design System v3
+
+Direction D, "Night edition with glass lenses" (D-24). Task T-082. [`DESIGN.md`](../../../../DESIGN.md) is the law:
+a spec here may add detail and may not contradict it. Where D's pages (`../directions/d/`) and DESIGN.md disagree,
+DESIGN.md wins and the spec lists the difference under **Open**. Values are named by their path in
+[`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
+names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
+contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a measurements (`.context/t082-2a/measure.md`).
+The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
+
+## Index
+
+| file | what it covers | phase | state |
+|---|---|---|---|
+| [`text-styles.md`](text-styles.md) | the three voices and every type role, per script | 2a | written |
+| [`button.md`](button.md) | the main action, the outlined action, the quiet text control | 2a | written |
+| [`chip.md`](chip.md) | the filter chip row and its "{n} more" control | 2a | written |
+| [`navigation.md`](navigation.md) | the masthead, the five destinations, Menu, the top bar, the rail, the skip link | 2a | written |
+| [`lens-switch.md`](lens-switch.md) | the lens bar, its panes, the drop, its compact form, and the lens reading | 2a | written |
+| [`sheet.md`](sheet.md) | the sheet (Menu, Who reported it, the lens choice, a chip row's rest) | 2a | written |
+| [`toast.md`](toast.md) | the toast | 2a | written |
+
+Later batches (2b reading components, 2c partly built, 2d new) add rows here and follow the template below.
+
+## Decisions every spec carries (orchestrator, phase 2a)
+
+These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
+
+1. **Lens bar compact form, by fit.** When the lens names do not fit, the bar becomes one full-width control (the
+   chosen lens's shape and name, a disclosure icon, no drop) that opens a sheet of plain rows: the same radio
+   group. Fit decides, never a breakpoint; the bar never scrolls.
+2. **Navigation never scrolls or clips.** Destinations that do not fit move behind Menu; any that fits is shown.
+   When Following is behind Menu, its count moves onto Menu.
+3. **Names on glass hold 4.5:1** over pure black and pure white in both themes, enforced by the token check. The
+   glass fill (72%) over a tone-mapped backdrop is the treatment (`semantic.{theme}.glass.fill`,
+   `semantic.{theme}.glass-tone`); measured worst pixel 5.31 dark, 5.05 light.
+4. **Focus is the ring plus a ground-coloured halo** (`primitive.stroke.ring-halo`). The halo is a hard band of
+   ground, not a shadow. On a row the ring is drawn on the row. Focus never lands under the floating bar
+   (`scroll-padding-block-end`); the bar floats over content at rest, and the page's end padding clears the last
+   row.
+5. **The lens bar follows the masthead** in the DOM and in focus order on every page, though on a phone it is drawn
+   at the foot, because the lens changes how everything below it reads.
+6. **Slot shapes:** slot 5 a portrait rectangle, slot 6 a landscape rectangle, 1.5 px corners (`rect-portrait`,
+   `rect-landscape`); both open for the founder. A lens without a shape does not ship.
+7. **Lens names are translated strings.** D prints English only because the product has no translated strings
+   yet: an Open item for T-046, not a rule.
+8. **A locked lens shows a word**, not only an icon. Following's count is a number in the text voice; a chip row
+   stays on one line and "{n} more" opens the rest in a sheet (DESIGN.md Density).
+9. **The current or chosen item** (a destination, a rail item, a sheet's row, a chip) carries a 2 px ink edge in
+   every language, never tone alone.
+10. **A toast** is `role="status"`, 5 s, holds no control and never takes focus, and is allowed only when the same
+    news also shows in place. Share does not toast: it confirms with a status line in place and reports a failure
+    with a `role="alert"` line. Follow may toast.
+11. **Separate controls keep at least `primitive.space.2` (8 px) apart** (a house rule, stricter than WCAG 2.5.8).
+    Segments of one control may abut when each is at least 44 px.
+12. **A control's leading is a token** (the control leading in Latin; the script's own under `:lang()`), never a
+    fixed 1 or 1.2. Sizes that hold text are rem; bars use `min-height`. A chip's press under reduced motion
+    shows by colour.
+13. **Motion is DESIGN.md's table.** No scan line; "{Lens} read" appears on `primitive.duration.lens-read`; the
+    sheet slides in from the foot and leaves the same way.
+14. **Accessibility sections name** 1.4.10 (reflow at 320 css px), 1.4.12 (text spacing) and 2.4.11 (focus not
+    obscured) where they apply. Chip filtering announces its result count in a polite status. Follow says its state
+    by its changing word, with no `aria-pressed` ([`button.md`](button.md)).
+15. **A chosen chip** is marked by its 2 px edge, weight 600 and `aria-pressed="true"`, never by its fill alone
+    (the fill is 1.25 dark, 1.16 light against the ground, measure.md §3).
+16. **Focus order is DOM order.** No `tabindex` above 0.
+
+## Size classes
+
+DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them. Every spec uses these
+five names:
+
+| class | width | what DESIGN.md fixes |
+|---|---|---|
+| compact-narrow | under 375 | the five sit closer, the bar's segments narrow (`component.lens-key.width` narrow override) |
+| compact | 375 to 599 | the phone form |
+| medium | 600 to 1023 | **phase 3** designs it; until then D uses the phone form, which spec 05 rule 8 does not allow |
+| expanded | 1024 to 1279 | the 88 px masthead, the bar docked, the rail |
+| expanded-wide | from 1280 | the detail pane; the scope on one line |
+
+## The template
+
+Every spec has exactly these sections, in this order. Aim for 120 to 200 lines.
+
+1. **Purpose.** One paragraph: the job the component does, in words a first-time reader understands.
+2. **References.** Link the design-refs file (`~/prism-program/design-refs/components/<name>.md`). Name three or
+   more mobile and three or more desktop references by app, each with what is taken and what is left. State how
+   the component differs between phone and desktop.
+3. **Anatomy.** Each part, mapped to token names (not raw values). Where no token exists, say so here and list it
+   under Open.
+4. **Variants.** Each variant, when it is used, what differs.
+5. **States.** A table with a row for each of: default, hover, pressed, focus, disabled, busy, selected, empty,
+   error. Every row is filled, or reads "does not apply" with the reason.
+6. **Sizes per size class.** The five classes above. Medium may say "phase 3" only where DESIGN.md defers it.
+7. **Content rules and limits.** Maximum lengths (only those DESIGN.md or D fix; never an invented number),
+   truncation or wrap, Devanagari, Kannada, Urdu and right to left, the worst cases.
+8. **Accessibility.** Role, accessible name, keyboard, focus ring, target size and gap, contrast pairs by token
+   with the measured ratio and its source, reduced motion.
+9. **Right and wrong uses.** Three to five of each, concrete.
+10. **Native note.** What differs in the mobile app: the native equivalent of each web technique, platform limits,
+    what must be re-measured on a device.
+11. **Open.** Anything undecided, with the phase that settles it. A state not drawn in D reads "not yet drawn in
+    D: gallery, phase 4a". A difference between D and DESIGN.md is listed here.
+
+## Rules of writing
+
+Plain declarative sentences. No marketing voice. No invented numbers, sample counts or example headlines beyond what
+D's pages already show. Lens names are never listed as a fixed set: write `{Lens}`. No prism imagery language.

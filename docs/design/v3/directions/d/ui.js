@@ -53,14 +53,16 @@
     next: ['Next', 'अगली', 'ಮುಂದಿನದು', 'اگلی'],
     end: ['End', 'अंत', 'ಕೊನೆ', 'اختتام'],
     kOfN: ['{k} of {n}', '{n} में से {k}', '{n} ರಲ್ಲಿ {k}', '{n} میں سے {k}'],
-    readDayAs: ['Read the day as', 'आज को इस तरह पढ़ें', 'ಇಂದಿನದನ್ನು ಹೀಗೆ ಓದಿ', 'آج کو اس طرح پڑھیں'],     // the bar; open for the founder
+    lens: ['Lens', 'लेंस', 'ಲೆನ್ಸ್', 'لینس'],                                                       // the bar's name (DESIGN.md Open items 5)
     readsKofN: ['reads {k} of {n}', '{n} में से {k} पढ़ता है', '{n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{n} میں سے {k} پڑھتا ہے'],  // the scope
     noneToday: ['No {lens} reading today', 'आज कोई {lens} पढ़ाई नहीं', 'ಇಂದು {lens} ಓದು ಇಲ್ಲ', 'آج کوئی {lens} مطالعہ نہیں'],
     noneHere: ['No {lens} reading for this happening. The Reader brief:', 'इस ख़बर की {lens} पढ़ाई नहीं। Reader संक्षेप:',
       'ಈ ಸುದ್ದಿಗೆ {lens} ಓದು ಇಲ್ಲ. Reader ಸಂಕ್ಷಿಪ್ತ:', 'اس خبر کا {lens} مطالعہ نہیں۔ Reader خلاصہ:'],
     theBrief: ['The brief', 'संक्षेप', 'ಸಂಕ್ಷಿಪ್ತ', 'خلاصہ'],                                      // LensBrief
     lensRead: ['{lens} read', '{lens} पढ़ाई', '{lens} ಓದು', '{lens} مطالعہ'],                          // LensBrief
-    lensSpent: ['{lens} lens, free readings spent', '{lens} लेंस, मुफ़्त पढ़ाई ख़त्म', '{lens} ಲೆನ್ಸ್, ಉಚಿತ ಓದುಗಳು ಮುಗಿದಿವೆ', '{lens} لینس، مفت مطالعے ختم'],
+    lensSpent: ['Free readings spent', 'मुफ़्त पढ़ाई ख़त्म', 'ಉಚಿತ ಓದುಗಳು ಮುಗಿದಿವೆ', 'مفت مطالعے ختم'],          // a locked lens's description (its name is the radio's)
+    locked: ['Locked', 'लॉक', 'ಲಾಕ್', 'مقفل'],                                                     // the word a locked lens shows after its name
+    copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', 'ಲಿಂಕ್ ನಕಲಿಸಲಾಗಲಿಲ್ಲ', 'لنک کاپی نہیں ہو سکا'],
     lensFree: ['{n} lens readings a day with a free account', 'मुफ़्त खाते के साथ रोज़ {n} लेंस पढ़ाई', 'ಉಚಿತ ಖಾತೆಯೊಂದಿಗೆ ದಿನಕ್ಕೆ {n} ಲೆನ್ಸ್ ಓದುಗಳು', 'مفت اکاؤنٹ کے ساتھ روزانہ {n} لینس مطالعے'],
     lensThrough: ['Read this story through the {lens} lens:', 'इस ख़बर को {lens} लेंस से पढ़ें:', 'ಈ ಸುದ್ದಿಯನ್ನು {lens} ಲೆನ್ಸ್ ಮೂಲಕ ಓದಿ:', 'اس خبر کو {lens} لینس سے پڑھیں:'],
     signIn: ['Sign in to keep reading', 'पढ़ते रहने के लिए साइन इन करें', 'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', 'پڑھتے رہنے کے لیے سائن ان کریں'],
@@ -108,7 +110,8 @@
       (o.busy ? ' aria-busy="true"' : '') + (o.disabled ? ' aria-disabled="true"' : '') + (o.attrs || '') + '>' +
       (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span>' + esc(label) + '</span></' + tag + '>';
   };
-  UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow aria-pressed="false"' }); };
+  UI.shareSt = '<span class="share-st" role="status"></span>'; // drawn empty with Share, so its first line is announced
+  UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow' }); }; // the label says the state (no aria-pressed too)
   UI.subjects = function (rows) { // All, then the subjects the rows have, most rows first
     var n = {};
     rows.forEach(function (r) { var k = r.subject.split('.')[0]; n[k] = (n[k] || 0) + 1; });
@@ -151,15 +154,16 @@
 
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
   // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
-  // (slot-5, slot-6); a seventh is a clear pane and its name until the set is revisited.
+  // (slot-5, slot-6); a seventh has its name and no pane until the set is revisited. Reader has no shape (DESIGN.md).
   var SHAPE = { // [the pane, its highlight inset 1.5 px] on a 22 px grid; strokes on half pixels so the 1 px rim lands crisp at 2x
-    reader: ['<rect x="4.5" y="2.5" width="13" height="17" rx="1.5"/>', '<rect x="6" y="4" width="10" height="14" rx="0.5"/>'],
     markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'],
     cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'],
     health: ['<path d="M11 1.5 L20.5 11 L11 20.5 L1.5 11 Z"/>', '<path d="M11 3.6 L18.4 11 L11 18.4 L3.6 11 Z"/>'],
-    policy: ['<path d="M11 2.5 L20.5 19.5 L1.5 19.5 Z"/>', '<path d="M11 5.6 L18 18 L4 18 Z"/>'], // open for the founder: the mark's own shape
-    'slot-5': ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'],
-    'slot-6': ['<rect x="1.5" y="6.5" width="19" height="9" rx="1.5"/>', '<rect x="3" y="8" width="16" height="6" rx="0.5"/>']
+    policy: ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'], // founder: a hexagon
+    // slots 5 and 6: proposals, open for the founder: a portrait and a landscape rectangle (about 1:2 and 2:1), corners
+    // 1.5 px when drawn at 12 px (2.75 on this grid)
+    'slot-5': ['<rect x="6.5" y="1.5" width="9" height="19" rx="2.75"/>', '<rect x="8" y="3" width="6" height="16" rx="1.25"/>'],
+    'slot-6': ['<rect x="1.5" y="6.5" width="19" height="9" rx="2.75"/>', '<rect x="3" y="8" width="16" height="6" rx="1.25"/>']
   };
   var KNOWN = { // short names and plain lines are the product's (lenses.ts); names and taglines come from the API when it gives them
     reader: { short: 'Reader', name: 'General reader', plain: 'what happened, and why it matters' },
@@ -188,10 +192,11 @@
     var L = apiLenses(), rest = L.filter(function (l) { return l.slug !== 'reader'; }).map(function (l) { return lensOf(l.slug, l.name, o); });
     return [lensOf('reader', null, o)].concat(rest);
   };
-  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader a clear sheet.
+  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader none (its name alone).
   // o: {s: 14 px, no highlight}. Swap this function (and tokens.css's pane and chosen-state blocks) to change the object.
   UI.lensMark = function (slug, o) {
-    var slot = slotOf(slug), sh = SHAPE[slot] || SHAPE.reader;
+    var slot = slotOf(slug), sh = SHAPE[slot];
+    if (!sh) return '';
     return '<svg class="pane' + (o && o.s ? ' s' : '') + '" data-lens="' + slot + '" viewBox="0 0 22 22" aria-hidden="true" focusable="false">' +
       sh[0].replace('/>', ' class="pb"/>') + sh[1].replace('/>', ' class="ph"/>') + '</svg>';
   };
@@ -229,23 +234,28 @@
     history.replaceState(history.state, '', u);
   }
 
-  // ---- The lens bar: the one glass object. A radio group: Reader, then each lens; a drop sits over the chosen one ----
-  UI.lensBar = function (o) { // o: {lens, locked, solid}
+  // ---- The lens bar: the one glass object. A radio group named Lens: Reader, then each lens; a drop sits over the chosen one.
+  // Each radio is named by its visible name (the pane is hidden); locked shows a word and is its description, busy aria-busy ----
+  // o.pick: the id of the sheet of lenses; the bar then has a compact form (one control the bar's width: the chosen lens's
+  // shape and name and a chevron, opening that sheet), which it takes where the names do not fit (fitBar)
+  UI.lensBar = function (o) { // o: {lens, locked, busy, solid, pick}
     o = o || {};
-    var set = UI.lensSet(o), cur = o.lens || 'reader';
+    var set = UI.lensSet(o), cur = o.lens || 'reader', said = '';
     if (set.length < 2) return '';
-    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('readDayAs')) + '" data-lens="' + slotOf(cur) + '"><div class="track">' +
+    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" data-lens="' + slotOf(cur) + '"><div class="track" role="radiogroup" aria-label="' + esc(dt('lens')) + '">' +
       '<span class="seat" aria-hidden="true"></span>' + set.map(function (l) {
-        var on = l.slug === cur;
+        var on = l.slug === cur, did = l.locked ? id('lkd') : '';
+        if (did) said += '<span class="vh" id="' + did + '">' + esc(dt('lensSpent', { lens: l.short })) + '</span>';
         return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
-          (l.locked ? ' aria-label="' + esc(dt('lensSpent', { lens: l.short })) + '"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
-          (l.locked ? icon('lock', 'i--s') : '') + '</button>';
-      }).join('') + '</div></div>';
+          (did ? ' aria-describedby="' + did + '"' : '') + (l.busy ? ' aria-busy="true"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
+          (l.locked ? '<span class="lk-st">' + esc(dt('locked')) + '</span>' + icon('lock', 'i--s') : '') + '</button>';
+      }).join('') + '</div>' + said + (o.pick ? '<button type="button" class="lk-one" data-open="' + o.pick + '" aria-haspopup="dialog">' +
+        '<span class="vh">' + esc(dt('lens')) + ' </span><span class="lk-one-l"></span>' + icon('chevron', 'i--s') + '</button>' : '') + '</div>';
   };
   // the day at rest; under a lens, its scope, computed from the edition; a lens with nothing today says so
   UI.scope = function () {
     var n = P.data().edition.length;
-    return '<p class="scope" role="status">' + UI.lensSet().map(function (l) {
+    return '<p class="scope"><span class="vh scope-say" role="status"></span>' + UI.lensSet().map(function (l) {
       if (l.slug === 'reader') return '<span data-l="reader">' + esc(P.day(P.data().pulledAt)) + '</span>';
       var k = UI.scopeK(l.slug);
       return '<span data-l="' + l.slug + '" data-lens="' + l.slot + '">' + UI.lensMark(l.slug, { s: 1 }) +
@@ -291,7 +301,7 @@
   UI.cover = function (it, o) {
     o = o || {};
     var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? UI.credit(ph) : '', q = o.quote === true ? it.quote : o.quote;
-    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="" width="1200" height="675" ' +
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" ' +
       'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
       '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
       UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +
@@ -419,7 +429,7 @@
     return '<section class="end" aria-labelledby="end-h"><h2 id="end-h">' + esc(t('upToDate')) + '</h2>' +
       '<p class="facts">' + dots(figs(t('endCount', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p>' +
       '<p class="body">' + esc(t('followPrompt')) + '</p><div class="btn-row">' + UI.button(t('tellMe'), { main: true }) +
-      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + '</div></section>';
+      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + UI.shareSt + '</div></section>';
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
@@ -447,12 +457,14 @@
 
   // ---- Navigation and the page shell ----
   var DEST = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
-  UI.dests = function (o) { // the five as words: under the wordmark on a phone, along the masthead from 1024
+  // more: a Menu at the row's end for the destinations that do not fit (fitDests); the masthead's row only
+  UI.dests = function (o, more) { // the five as words: under the wordmark on a phone, along the masthead from 1024
     return '<ul class="dests">' + DEST.map(function (d) {
-      var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? P.navCount(moved) : null;
+      var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? { visible: P.count(moved), name: P.navCount(moved).name } : null; // the number itself, never capped (DESIGN.md)
       return '<li><a class="dest' + (o.focus === d[0] ? ' is-focus' : '') + '" href="' + d[2] + '"' + (cur ? ' aria-current="page"' : '') +
         (c ? ' aria-label="' + esc(c.name) + '"' : '') + '>' + esc(t(d[1])) + (c ? '<span class="dest-n" aria-hidden="true" dir="ltr">' + esc(c.visible) + '</span>' : '') + '</a></li>';
-    }).join('') + '</ul>';
+    }).join('') + (more ? '<li class="dest-more" hidden><button type="button" class="dest" data-open="menu" aria-haspopup="dialog">' + icon('menu', 'i--s') + esc(t('menu')) +
+      '</button></li>' : '') + '</ul>';
   };
   // the way back, named; it keeps the page's theme, language and lens. href: where it goes when not the key's page
   UI.back = function (key, href) {
@@ -464,22 +476,24 @@
   UI.mast = function (o, bar) {
     return '<header class="mast"><div class="mast-row">' + UI.wordmark() + UI.scope() + '<button type="button" class="tb mast-menu" data-open="menu" aria-haspopup="dialog">' +
       icon('menu') + '<span>' + esc(t('menu')) + '</span></button></div><nav class="dests-nav" aria-label="' + esc(t('navLabel')) + '">' +
-      UI.dests(o) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
+      UI.dests(o, true) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
   };
   UI.menu = function (o) { // the sheet Menu opens: the five, one a line
     return UI.panel('menu', t('menu'), '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav>');
   };
   UI.tbar = function (o) { // a record's top: the way back (o.back, o.backHref), k of n (o.pos, markup), Share
-    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button></header>';
+    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</header>';
   };
   // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
-    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked }); };
+    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked, pick: 'lenses' }); };
+    // the dock comes straight after the masthead and the top bar, so the bar is the next Tab stop; tokens.css shows it after main
     return '<div class="shell" data-kind="' + (o.kind || 'app') + '" data-lens-root data-keep data-lens="' + slotOf(cur) + '" data-cur="' + cur + '">' +
       '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.mast(o, bar()) + (o.kind === 'record' ? UI.tbar(o) : '') +
       '<div class="shell-grid"><div class="rail"><div class="rail-more">' + (o.rail || '') + '</div></div>' +
-      '<div class="col"><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + '<div class="dock">' + bar() + '</div>' + UI.footer() + '</div>' +
-      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + UI.menu(o) + '</div>';
+      '<div class="col"><div class="dock">' + bar() + '</div><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + UI.footer() + '</div>' +
+      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + UI.menu(o) +
+      UI.panel('lenses', dt('lens'), UI.lensBar({ lens: cur, locked: o.locked, solid: true })) + '</div>';
   };
   var FOOT = ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'];
   UI.footLine = function () { var at = P.data().pulledAt; return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + ' ' + P.time(at) })) + '</p>'; };
@@ -497,9 +511,8 @@
     if (!on || !st) return;
     var x = on.offsetLeft, from = st._x, ms = parseFloat(getComputedStyle(b).getPropertyValue('--t-seat')) || 0;
     st.style.width = on.offsetWidth + 'px';
-    st.style.translate = x + 'px 0';
+    st.style.translate = x + 'px ' + on.offsetTop + 'px'; // offsetTop: the sheet lists the lenses one a line
     st._x = x;
-    centre(on, instant);
     if (!instant && from != null && from !== x && ms && st.animate) stretch(st, Math.abs(x - from) / on.offsetWidth, ms);
   }
   // It stretches along its travel and relaxes as it lands, volume kept (sx·sy ≈ 1), from whatever scale it has now:
@@ -510,19 +523,6 @@
     if (st._s) st._s.cancel();
     st._s = st.animate([{ scale: sx + ' ' + sy }, { scale: (1 + s) + ' ' + 1 / (1 + s), offset: 0.3, easing: STRETCH_EASE },
       { scale: (1 - s * 0.18) + ' ' + (1 + s * 0.12), offset: 0.68, easing: STRETCH_EASE }, { scale: '1 1' }], { duration: ms, easing: 'cubic-bezier(0.2, 0, 0.3, 1)' });
-  }
-  // a set wider than the bar scrolls: the chosen lens comes to the centre, and an edge that hides more fades
-  function centre(on, instant) {
-    var t = on.parentNode;
-    if (t.scrollWidth <= t.clientWidth) return;
-    var k = on.getBoundingClientRect(), r = t.getBoundingClientRect();
-    t.scrollBy({ left: k.left + k.width / 2 - (r.left + r.width / 2), behavior: instant ? 'auto' : 'smooth' });
-  }
-  function fade(t) { // physical sides; right to left, scrollLeft runs from 0 down to -max
-    var max = t.scrollWidth - t.clientWidth, x = Math.abs(t.scrollLeft), left = getComputedStyle(t).direction === 'rtl' ? max - x : x, f = [];
-    if (max > 1 && left > 4) f.push('l');
-    if (max > 1 && max - left > 4) f.push('r');
-    if (f.length) t.parentNode.dataset.fade = f.join(' '); else delete t.parentNode.dataset.fade;
   }
   function settle(st) {
     if (st._a) { st._a.onfinish = null; st._a.cancel(); st._a = null; }
@@ -553,9 +553,18 @@
     scope.querySelectorAll('.bar').forEach(function (b) {
       b.dataset.lens = slotOf(slug);
       b.querySelectorAll('.lk').forEach(function (k) { var on = k.dataset.l === slug; k.setAttribute('aria-checked', String(on)); k.tabIndex = on ? 0 : -1; });
+      var one = b.querySelector('.lk-one'), ck = b.querySelector('.lk[aria-checked="true"]');
+      if (one && ck) { // the compact control carries the chosen lens: its shape, name, locked word and states
+        one.querySelector('.lk-one-l').innerHTML = ck.innerHTML;
+        ['aria-describedby', 'aria-busy'].forEach(function (a) { if (ck.hasAttribute(a)) one.setAttribute(a, ck.getAttribute(a)); else one.removeAttribute(a); });
+      }
       seat(b, instant);
     });
-    scope.querySelectorAll('.scope > [data-l]').forEach(function (x) { var on = x.dataset.l === slug; x.classList.toggle('on', on); x.toggleAttribute('aria-hidden', !on); });
+    scope.querySelectorAll('.scope').forEach(function (sc) { // one text node is announced; the stacked lines only show
+      sc.querySelectorAll(':scope > [data-l]').forEach(function (x) { var on = x.dataset.l === slug; x.classList.toggle('on', on); x.setAttribute('aria-hidden', 'true'); if (on) sc.dataset.say = x.textContent; });
+      var say = sc.querySelector('.scope-say');
+      if (say && say.textContent !== sc.dataset.say) say.textContent = sc.dataset.say;
+    });
     scope.querySelectorAll('[data-reads]').forEach(function (f) {
       var on = f.dataset.reads.split(' ').indexOf(slug) >= 0;
       f.classList.toggle('lit', on);
@@ -568,12 +577,12 @@
   function choose(k, instant, keep) {
     var scope = k.closest('[data-lens-root]');
     if (!scope) return;
-    setLens(scope, k.dataset.l, k.querySelector('.pane'), instant);
+    setLens(scope, k.dataset.l, k.querySelector('.pane') || k, instant); // Reader has no pane: it spreads from the segment
     if (keep && scope.hasAttribute('data-keep')) keepLens(k.dataset.l);
   }
   function onKey(e, keep) { // a radio group: arrows move and choose, in reading order (mirrored right to left); Home, End
     var k = e.target.closest && e.target.closest('.lk');
-    if (!k) return;
+    if (!k || e.altKey || e.metaKey || e.ctrlKey) return; // Alt+Left is the browser's back
     var ks = [].slice.call(k.parentNode.querySelectorAll('.lk')), i = ks.indexOf(k), rtl = getComputedStyle(k).direction === 'rtl';
     var step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
     var nx = e.key === 'Home' ? ks[0] : e.key === 'End' ? ks[ks.length - 1] : step ? ks[(i + step + ks.length) % ks.length] : null;
@@ -592,7 +601,10 @@
     el.innerHTML = icon('check', 'i--s') + esc(text);
     el.classList.add('is-on');
     clearTimeout(el.timer);
-    el.timer = setTimeout(function () { el.classList.remove('is-on'); }, TOAST_MS);
+    el.timer = setTimeout(function () {
+      el.classList.remove('is-on');
+      el.timer = setTimeout(function () { el.textContent = ''; }, parseFloat(getComputedStyle(el).getPropertyValue('--t-toast-out')) || 0);
+    }, TOAST_MS);
   }
   // a chip shows its group alone; All shows everything. Where the page has groups ([data-group], search's kinds) a chip
   // names a group; else it names a subject and filters rows
@@ -602,23 +614,45 @@
     if (groups.length) groups.forEach(function (g) { g.hidden = code !== 'all' && g.dataset.group !== code; });
     else scope.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
   }
-  function follow(root, el) { // the label and the state change in the same frame, then one line says so
-    var on = el.getAttribute('aria-pressed') !== 'true';
-    el.setAttribute('aria-pressed', String(on));
+  function follow(root, el) { // the label says the state, then one line says so (the toast is Follow's alone)
+    var on = !el.hasAttribute('data-on');
+    el.toggleAttribute('data-on', on);
     el.querySelector('span').textContent = t(on ? 'followingState' : 'follow');
     if (on) toast(root, t('followingState'));
   }
+  // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
+  function shared(el) {
+    var st = el.nextElementSibling;
+    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert">' + esc(dt('copyFailed')) + '</span>'; };
+  }
+  function share(el) {
+    var say = shared(el);
+    if (!navigator.clipboard) { setTimeout(function () { say(false); }); return; }
+    navigator.clipboard.writeText(location.href).then(function () { say(true); }, function () { say(false); });
+  }
   function onClick(root, e, keep) {
     var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow]');
+    root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.textContent = ''; });
     if (!el) return;
-    if (el.classList.contains('lk')) choose(el, e.detail === 0, keep); // a keyboard press (detail 0) swaps at once
-    else if (el.hasAttribute('data-open')) { var d = document.getElementById(el.dataset.open); d.opener = el; d.showModal(); }
+    if (el.classList.contains('lk')) { // a keyboard press (detail 0) swaps at once; in the sheet of lenses a tap, Enter or Space also closes it
+      choose(el, e.detail === 0, keep);
+      if (el.closest('dialog')) el.closest('dialog').close();
+    }
+    else if (el.hasAttribute('data-open')) { // a closed sheet has no layout, so its bar's drop is placed as it opens
+      var d = document.getElementById(el.dataset.open);
+      if (!d) return; // the component sheet's compact demos have no sheet to open
+      d.opener = el; d.showModal(); d.querySelectorAll('.bar').forEach(function (b) { seat(b, true); });
+    }
     else if (el.hasAttribute('data-follow')) follow(root, el);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
-    else if (el.classList.contains('chip-more')) { el.parentNode.setAttribute('data-wrap', ''); UI.fitChips(el.parentNode); }
+    else if (el.classList.contains('chip-more')) { // the row opens; focus goes to the first chip it revealed
+      var first = el.parentNode.querySelector('.chip[data-subject][hidden]');
+      el.parentNode.setAttribute('data-wrap', ''); UI.fitChips(el.parentNode);
+      if (first) first.focus();
+    }
     else if (el.hasAttribute('data-close')) el.closest('dialog').close();
-    // ponytail: says `Link copied` only when the copy worked; no system share sheet on a static page
-    else if (el.hasAttribute('data-share')) { if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { toast(root, t('linkCopied')); }, function () {}); }
+    // ponytail: no system share sheet on a static page; the link is copied and the line by the control says so
+    else if (el.hasAttribute('data-share')) share(el);
     else select(el.closest('.cell, section, main') || root, el.dataset.subject);
   }
   UI.fitChips = function (row) { // the whole chips that fit on one line, then `{n} more`; opened or at 200% text: all, wrapped
@@ -633,24 +667,64 @@
     var n = chips.length, lang = row.closest('[lang]').lang;
     do { n -= 1; chips[n].hidden = true; more.textContent = t('more', { n: chips.length - n }, lang); } while (n > 1 && over(more));
   };
+  // the compact form where the names do not fit the bar: measured, not a breakpoint (320 with five, 200% text, long names)
+  function fitBar(b) {
+    if (!b.querySelector('.lk-one')) return;
+    delete b.dataset.compact;
+    var t = b.querySelector('.track');
+    if (t && t.scrollWidth > t.clientWidth + 1) b.dataset.compact = '';
+  }
+  // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways. Hidden from the end;
+  // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu
+  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px): there the row sizes to the five
+  function fitDests(d) {
+    var more = d.querySelector('.dest-more'), menu = more && more.querySelector('.dest');
+    if (!more) return;
+    var lis = [].slice.call(d.children).filter(function (li) { return li !== more; }), cs = getComputedStyle(d);
+    // over: the shown items' span, in sub-pixels, leaves under FIT_GUARD of the row's content box (rounding never clips one)
+    var over = function () {
+      var r = [].filter.call(d.children, function (li) { return !li.hidden; }).map(function (li) { return li.getBoundingClientRect(); });
+      var span = Math.max.apply(0, r.map(function (x) { return x.right; })) - Math.min.apply(0, r.map(function (x) { return x.left; }));
+      return span > d.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - FIT_GUARD;
+    };
+    var n = menu.querySelector('.dest-n');
+    if (n) n.remove();
+    menu.removeAttribute('aria-label');
+    lis.forEach(function (li) { li.hidden = false; });
+    more.hidden = true;
+    if ((d.closest('.shell') || document.body).clientWidth >= DESK || !over()) return;
+    more.hidden = false;
+    for (var i = lis.length - 1; i >= 0 && over(); i--) lis[i].hidden = true;
+    lis.forEach(function (li) { if (li.hidden) { li.hidden = false; if (over()) li.hidden = true; } });
+    var c = lis.filter(function (li) { return li.hidden && li.querySelector('.dest-n'); })[0];
+    if (c) {
+      menu.appendChild(c.querySelector('.dest-n').cloneNode(true));
+      menu.setAttribute('aria-label', menu.textContent.replace(c.querySelector('.dest-n').textContent, '').trim() + ', ' + c.querySelector('.dest').getAttribute('aria-label'));
+      for (var j = lis.length - 1; j >= 0 && over(); j--) lis[j].hidden = true; // the count made Menu wider
+    }
+  }
   function lensRoots(root) { return (root.matches('[data-lens-root]') ? [root] : []).concat([].slice.call(root.querySelectorAll('[data-lens-root]'))); }
   // after every draw and resize: chips fit, the bar's seat sits, a redrawn part takes the lens
   UI.fit = function (root) {
     root.querySelectorAll('.chips').forEach(UI.fitChips);
     lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
     requestAnimationFrame(function () {
-      root.querySelectorAll('.bar').forEach(function (b) { seat(b, true); fade(b.querySelector('.track')); b.classList.add('placed'); });
-      root.querySelectorAll('.dests-nav .dests').forEach(fade);
+      root.querySelectorAll('.bar').forEach(function (b) { fitBar(b); seat(b, true); b.classList.add('placed'); });
+      root.querySelectorAll('.dests-nav .dests').forEach(fitDests);
     });
   };
+  // a prototype's placeholder link (href="#") goes nowhere, rather than jumping to the top (qa L8)
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href="#"]')) e.preventDefault(); });
   UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
     var keep = !o || o.keep !== false;
     defs();
     root.addEventListener('click', function (e) { onClick(root, e, keep); });
     root.addEventListener('keydown', function (e) { onKey(e, keep); });
-    root.addEventListener('scroll', function (e) { if (e.target.classList && e.target.matches('.track, .dests-nav .dests')) fade(e.target); }, true);
+    // a row's ring is round the whole row (tokens.css): bring the row, not just its headline link, clear of the bar
+    root.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.ri'); if (r) r.scrollIntoView({ block: 'nearest' }); });
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
+    if (document.fonts) document.fonts.addEventListener('loadingdone', function () { UI.fit(root); }); // a late face changes the names' widths, not the root's
   };
 
   // ---- Faces for P.ready: the families each script drawn on the page needs ----
