@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_URL } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 import { GET } from "./route";
 import { GET as month } from "../records-sitemap/[file]/route";
@@ -13,11 +14,15 @@ const file = (name: string) => month(new Request(`${SITE_URL}/records-sitemap/${
 // (2026-11-02). records-sitemap.xml keeps its submitted address as an index.
 describe("records-sitemap.xml", () => {
   it("is an index of one file per month, each with its newest lastmod", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ months: [
+    const f = vi.fn<(input: string | Request) => Promise<Response>>(async () => Response.json({ months: [
       { month: "2026-10", records: 2, lastmod: "2026-10-31T08:00:00+00:00" },
       { month: "2026-09", records: 1, lastmod: null },
-    ] })));
+    ] }));
+    vi.stubGlobal("fetch", f);
     const xml = await (await GET()).text();
+    const req = f.mock.calls[0][0];
+    expect(typeof req === "string" ? req : req.url).toBe(`${API_URL}/api/v1/sitemap/records/months`);
+    expect((req as Request).cache).toBe("no-store");
     expect(xml).toContain("<sitemapindex");
     expect(xml).toContain(`<sitemap><loc>${SITE_URL}/records-sitemap/2026-10.xml</loc><lastmod>2026-10-31T08:00:00+00:00</lastmod></sitemap>`);
     expect(xml).toContain(`<sitemap><loc>${SITE_URL}/records-sitemap/2026-09.xml</loc></sitemap>`);
@@ -33,10 +38,12 @@ describe("records-sitemap.xml", () => {
 
 describe("records-sitemap/<month>.xml", () => {
   it("lists that month's records with their content lastmod", async () => {
-    const f = vi.fn(async (url: string) => url && Response.json({ records: [{ id: "e1", lastmod: "2026-10-20T08:00:00+00:00" }, { id: "e3", lastmod: null }] }));
+    const f = vi.fn<(input: string | Request) => Promise<Response>>(async () => Response.json({ records: [{ id: "e1", lastmod: "2026-10-20T08:00:00+00:00" }, { id: "e3", lastmod: null }] }));
     vi.stubGlobal("fetch", f);
     const xml = await (await file("2026-10.xml")).text();
-    expect(String(f.mock.calls[0][0])).toContain("/api/v1/sitemap/records?month=2026-10");
+    const req = f.mock.calls[0][0];
+    expect(typeof req === "string" ? req : req.url).toBe(`${API_URL}/api/v1/sitemap/records?month=2026-10`);
+    expect((req as Request).cache).toBe("no-store");
     expect(xml).toContain(`<url><loc>${SITE_URL}/story/e1</loc><lastmod>2026-10-20T08:00:00+00:00</lastmod></url>`);
     expect(xml).toContain(`<url><loc>${SITE_URL}/story/e3</loc></url>`);
   });

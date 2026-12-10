@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.44] - 2026-12-10
+
+### Changed — hubs, archive, entities, meta and the feed and sitemap handlers are read through the generated API client (T-032 phase 4)
+- **More reads go through the typed client:** the state hubs, a state page, the archive and an archive day,
+  the story sitemap feed, the entity page, sources, regions, the sector taxonomy, professions, lenses and the
+  markets digest. So do the six route handlers: `feed.xml`, `news-sitemap.xml`, `entities-sitemap.xml`,
+  `records-sitemap.xml`, `records-sitemap/[file]` and `go/[code]`.
+- Addresses, cache times and error handling are unchanged.
+- Ten more web types are aliases of the generated ones (`StateHubCount`, `StateHubs`, `ArchiveReading`,
+  `ArchiveIndex`, `TaxonomySector`, `EntityRef`, `EntityQuote`, `PulseRow`, `PulseCompany`, `MarketDigest`);
+  `web/src/lib/api.ts` goes from 1,302 to 1,246 lines.
+- One behaviour change: regions, taxonomy, professions and lenses now give an empty list for a successful
+  reply with an empty body; they threw before.
+- Web tests: 147 files / 1,226 → 148 files / 1,254.
+
 ## [0.0.141.43] - 2026-12-10
 
 ### Changed — stories, subjects and search are read through the generated API client (T-032 phase 3)

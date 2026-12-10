@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { GET } from "@/app/go/[code]/route";
+import { API_URL } from "@/lib/api";
 
 const go = (code: string) => GET(new NextRequest(`https://www.readprism.news/go/${code}`), { params: Promise.resolve({ code }) });
 
@@ -9,10 +10,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("/go/<code>, a founder link's short address", () => {
   it("opens the link's page with its tags, and is never cached or indexed", async () => {
-    const fetch = vi.fn<(url: string) => Promise<Response>>(async () => Response.json({ path: "/story/abc", tags: { utm_source: "whatsapp", utm_medium: "message", utm_content: "k3f9qa" } }));
+    const fetch = vi.fn<(input: string | Request) => Promise<Response>>(async () => Response.json({ path: "/story/abc", tags: { utm_source: "whatsapp", utm_medium: "message", utm_content: "k3f9qa" } }));
     vi.stubGlobal("fetch", fetch);
     const res = await go("K3F9QA");
-    expect(fetch.mock.calls[0][0]).toMatch(/\/api\/v1\/links\/k3f9qa$/);
+    const req = fetch.mock.calls[0][0];
+    expect(typeof req === "string" ? req : req.url).toBe(`${API_URL}/api/v1/links/k3f9qa`);
+    expect((req as Request).cache).toBe("no-store");
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("https://www.readprism.news/story/abc?utm_source=whatsapp&utm_medium=message&utm_content=k3f9qa");
     expect(res.headers.get("cache-control")).toBe("no-store");

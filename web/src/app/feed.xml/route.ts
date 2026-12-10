@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import { atomFeed, type AtomRecord } from "@/lib/atom";
 
 // The Atom feed of records (RFC 4287) for feed readers and their directories
@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export async function GET(): Promise<Response> {
   let records: AtomRecord[];
   try {
-    const res = await fetch(`${API_URL}/api/v1/sitemap/atom`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`api ${res.status}`);
-    records = (await res.json()).records ?? [];
+    const { data, response } = await api.GET("/api/v1/sitemap/atom", { cache: "no-store" });
+    if (!response.ok || !data) throw new Error(`api ${response.status}`);
+    records = data.records ?? [];
   } catch {
     return new Response("records unavailable", { status: 503, headers: { "Retry-After": "300" } });
   }
