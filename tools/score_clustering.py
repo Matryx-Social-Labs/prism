@@ -42,6 +42,7 @@ import subprocess
 import asyncpg
 
 from correlation.cluster_metrics import score
+from tools._tls import require_tls
 from tools.gold_labels import GOLD, gold_event_count, labelled_article_count
 
 
@@ -58,7 +59,7 @@ def _db_url() -> str:
                 break
     if not raw:
         raise SystemExit("no database url (set REPAIR_DATABASE_URL)")
-    return re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw))
 
 
 async def fetch_membership(c: asyncpg.Connection) -> dict[str, str]:

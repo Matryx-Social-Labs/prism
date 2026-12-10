@@ -50,6 +50,7 @@ from collections import Counter
 from datetime import datetime
 
 from common.securities import EXPECTED_MARKETS, normalize
+from tools._tls import require_tls
 
 NSE_EQUITY_L = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
 # NSE serves the archive only to something that looks like a browser.
@@ -579,7 +580,7 @@ def main() -> None:
                     help="which symbol master to load (default: all)")
     ap.add_argument("--from-file", metavar="PATH", action="append",
                     help="load from a downloaded symbol file instead of fetching")
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     a = ap.parse_args()
     if a.load:
         asyncio.run(load(a.db, a.market, a.from_file))

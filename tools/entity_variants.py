@@ -46,13 +46,14 @@ from correlation.variants import (
     recorded,
     settle,
 )
+from tools._tls import require_tls
 
 CONCURRENCY = 4  # Jev allows 1,200 requests a minute; four in flight stay well under
 
 
 def _db_url(arg: str | None) -> str:
     raw = arg or os.environ.get("DATABASE_URL") or get_settings().database_url
-    return re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw))
 
 
 async def load_names(c) -> list[Name]:

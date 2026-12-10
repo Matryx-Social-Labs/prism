@@ -64,6 +64,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from common import label_ops
 from common.label_scoring import PASS_MARK, QUESTIONS_PER_TEST, constant_strategy_scores
+from tools._tls import engine_tls, require_tls
 from tools.snapshot_l2 import _prod_url
 
 KIND = "claim_attribution"
@@ -312,8 +313,8 @@ async def seed_checks(c: asyncpg.Connection, work_key: str, round_key: str, ever
 async def review(a: argparse.Namespace) -> int:
     """--dump / --load / --check / --publish: the same operations /admin runs
     (common/label_ops), so a round reviewed in either place is reviewed once."""
-    url = (a.db or _prod_url()).replace("postgresql://", "postgresql+asyncpg://", 1)
-    engine = create_async_engine(url, connect_args={"timeout": 60})
+    url, tls = engine_tls(a.db or _prod_url())
+    engine = create_async_engine(url, connect_args={"timeout": 60, **tls})
     try:
         async with engine.begin() as conn:
             if a.dump:
@@ -356,7 +357,7 @@ async def main() -> int:
     ap.add_argument("--from", dest="source", metavar="ROUND_KEY")
     ap.add_argument("--every", type=int, default=10, help="one hidden check in every N tasks")
     ap.add_argument("--seed", type=int, default=2026)
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     ap.add_argument("--by", default="founder", help="recorded in admin_audit for --load and --publish")
     a = ap.parse_args()
     if a.dump or a.load or a.check or a.publish:
