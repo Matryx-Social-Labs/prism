@@ -7,9 +7,9 @@
 // most-shared surface is a WhatsApp preview.
 //
 // Each request asks Google for a SUBSET (`text=`), so we fetch only the glyphs
-// this one headline actually uses — a few KB, not a megabyte — and the result is
-// cached per (family, weight, text) for the life of the server process, which
-// covers the repeat scrapes that follow a share.
+// this one headline actually uses — a few KB, not a megabyte — and a face that
+// arrived is cached per (family, weight, text), the newest MAX_CACHED_FONTS of
+// them, which covers the repeat scrapes that follow a share.
 
 import { SCRIPT_RANGES, detectScript } from "@/lib/languages";
 
@@ -63,14 +63,20 @@ function scriptsIn(text: string): [string, string][] {
   return [...new Set([...(lead ? [lead] : []), ...used])].map((lang) => FACES[lang]);
 }
 
-const cache = new Map<string, ArrayBuffer | null>();
+// A face not here by now is given up for this card. No failure is remembered,
+// so without this a slow font host would hold every card request open.
+const FONT_TIMEOUT_MS = 5000;
+const MAX_CACHED_FONTS = 500;
+const cache = new Map<string, ArrayBuffer>();
 
 async function fetchFont(family: string, weight: number, text: string, italic = false): Promise<ArrayBuffer | null> {
   const key = `${family}:${weight}:${italic ? "i" : "n"}:${text}`;
   const hit = cache.get(key);
-  if (hit !== undefined) return hit;
+  if (hit) return hit;
 
   let data: ArrayBuffer | null = null;
+  // One limit for the face, shared by its style sheet and its file.
+  const signal = AbortSignal.timeout(FONT_TIMEOUT_MS);
   try {
     const axis = italic ? `ital,wght@1,${weight}` : `wght@${weight}`;
     const url =
@@ -80,15 +86,21 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
     // either, but the woff2 is a fraction of the size.
     const css = await fetch(url, {
       headers: { "User-Agent": "Mozilla/5.0 Chrome/120 Safari/537.36" },
+      signal,
     }).then((r) => (r.ok ? r.text() : ""));
     const src = css.match(/src:\s*url\(([^)]+)\)/)?.[1];
     if (src) {
-      const res = await fetch(src);
+      const res = await fetch(src, { signal });
       if (res.ok) data = await res.arrayBuffer();
     }
   } catch {
     // A card in the wrong typeface beats no card: the caller renders without it.
   }
+  if (!data) return null;
+  // First in, first out: the oldest face goes when the cache is full.
+  // An overwrite (two cards fetching one face at once) grows nothing, so evicts nothing.
+  const oldest = cache.keys().next().value;
+  if (oldest !== undefined && cache.size >= MAX_CACHED_FONTS && !cache.has(key)) cache.delete(oldest);
   cache.set(key, data);
   return data;
 }
@@ -106,10 +118,11 @@ export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style
  * cut subsetted on the headline alone and the tagline came out as "Every
  * perspective." with the space dropped.
  *
- * Returns whatever loaded; an empty array means the card renders in the
- * renderer's default face rather than failing the share.
+ * Returns whatever loaded, and `complete` only when every face asked for did:
+ * a card drawn without one is still served (an empty `fonts` renders in the
+ * renderer's default face rather than failing the share), but never cached.
  */
-export async function ogFonts(...text: string[]): Promise<OgFont[]> {
+export async function ogFonts(...text: string[]): Promise<{ fonts: OgFont[]; complete: boolean }> {
   const joined = text.join(" ");
   const all = [...new Set((joined + joined.toUpperCase() + joined.toLowerCase() + "0123456789·—–’“”[]").split(""))].join("");
   const wanted: [string, 400 | 600, boolean][] = [
@@ -129,7 +142,8 @@ export async function ogFonts(...text: string[]): Promise<OgFont[]> {
       return data ? ({ name: family, data, weight, style: italic ? "italic" : "normal" } as OgFont) : null;
     }),
   );
-  return loaded.filter((f): f is OgFont => f !== null);
+  const fonts = loaded.filter((f): f is OgFont => f !== null);
+  return { fonts, complete: fonts.length === wanted.length };
 }
 
 /**

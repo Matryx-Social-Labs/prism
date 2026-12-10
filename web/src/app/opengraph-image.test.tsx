@@ -56,7 +56,7 @@ const storyCard = () => storyRoute.default({ params: Promise.resolve({ id: "e1" 
 
 beforeEach(() => {
   takumi.fail = false;
-  ogFonts.mockReset().mockResolvedValue([]);
+  ogFonts.mockReset().mockResolvedValue({ fonts: [], complete: true });
   fetchEvent.mockReset();
   fetchSources.mockReset().mockResolvedValue({ outlets: 40, checked_at: null, feeds: [] });
   fetchTrendingStory.mockReset().mockResolvedValue(null);
@@ -161,7 +161,7 @@ describe("the card's renderer", () => {
   // Satori (next/og) throws on Noto Nastaliq Urdu, so its fallback must never be handed an Arabic-script face.
   it("serves the card through next/og, without the Urdu faces, when Takumi fails", async () => {
     const font = (name: string) => ({ name, data: new ArrayBuffer(8), weight: 400, style: "normal" });
-    ogFonts.mockResolvedValue([font("Newsreader"), font("Noto Nastaliq Urdu"), font("Noto Naskh Arabic")]);
+    ogFonts.mockResolvedValue({ fonts: [font("Newsreader"), font("Noto Nastaliq Urdu"), font("Noto Naskh Arabic")], complete: true });
     fetchEvent.mockResolvedValue(record());
     takumi.fail = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -173,15 +173,28 @@ describe("the card's renderer", () => {
     error.mockRestore();
   });
 
-  // next/og sent a year's immutable cache by default; a card without it is re-rendered on every scraper hit.
-  it("caches a built card for a year, the unreadable page's brand card never, and lets a caller's header win", async () => {
+  // A card's counts move, so it is kept for an hour, not next/og's immutable year.
+  it("caches a built card for an hour, the unreadable page's brand card never, and lets a caller's header win", async () => {
     const cache = async (res: unknown) => ((await res) as Held & { init: { headers?: Record<string, string> } }).init.headers?.["cache-control"];
     fetchEvent.mockResolvedValue(record());
-    expect(await cache(storyCard())).toBe("public, immutable, no-transform, max-age=31536000");
+    expect(await cache(storyCard())).toBe("public, max-age=3600, s-maxage=3600");
     fetchEvent.mockRejectedValue(new Error("api down"));
     expect(await cache(storyCard())).toBe("no-store");
     fetchEvent.mockResolvedValue(record());
     expect(await cache(cardImage(buildStory("e1", "portrait"), "portrait", { "cache-control": "public, max-age=600" }))).toBe("public, max-age=600");
+  });
+
+  // A card drawn while a face failed to download is drawn in the wrong face: a CDN must never keep it.
+  it("never caches a card drawn without every face, whatever the caller asked", async () => {
+    ogFonts.mockResolvedValue({ fonts: [], complete: false });
+    fetchEvent.mockResolvedValue(record());
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await cardImage(buildStory("e1", "portrait"), "portrait", { "cache-control": "public, max-age=600", "x-robots-tag": "noindex" });
+    const headers = (res as unknown as Held & { init: { headers?: Record<string, string> } }).init.headers;
+    expect(headers?.["cache-control"]).toBe("no-store");
+    expect(headers?.["x-robots-tag"]).toBe("noindex");
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   // The fallback draws Indic unshaped and Urdu not at all: a CDN must never keep it.

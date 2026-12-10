@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.4] - 2026-12-10
+
+### Fixed — a share card is kept an hour, and never when it was drawn in the wrong face
+- **A shared card's count stood still for a year.** Every card was sent next/og's `public, immutable,
+  max-age=31536000`, so a link shared while a record had one outlet showed one outlet wherever the image was
+  kept. A card is now `public, max-age=3600, s-maxage=3600` (one constant, `CARD_MAX_AGE` in `lib/cards.tsx`).
+  The record page revalidates every 60 s, so a card's count trails its page by at most an hour and a minute.
+  Chat apps keep their own copy whatever the header says.
+- **Why an hour.** Of 660 multi-outlet records sampled from 20–30 November, the outlet count still moved after
+  the first hour in 92%, after a day in 22%. Production served 14,433 card requests in 23.8 hours (3–4 December,
+  about 14,500 a day); 927 were a repeat of a card already asked for that day, 168 within an hour and 759 later.
+  A year's header turned only 5 of those 759 into a cached answer, so the hour costs about 5 renders a day
+  against today, and at most 759 (5%) if the CDN had kept every copy. Repeats more than a day apart are not
+  in the sample.
+- **A card drawn while a font failed to download is sent `no-store`**, whatever its route asked, and the log
+  says so ("share card: drawn without every face it asked for, not cached"). It used to be kept for a year with
+  boxes for an Indian script.
+- **A failed font download is no longer remembered.** It was kept as "no font" for the life of the server, so
+  every later card with the same words was drawn wrong too; the next card now asks again. Each font request
+  gives up after 5 s, and the font memory holds the newest 500 faces instead of growing without end.
+
 ## [0.0.141.3] - 2026-12-04
 
 ### Fixed — four shared rules that printed the wrong thing on Indian-language text
