@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { fetchTrendingStory, type TrendingStoryDetail } from "@/lib/api";
 import { StoryArc } from "@/components/reading/StoryArc";
@@ -40,9 +40,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${s.label}: the story so far`,
     description,
     alternates: { canonical: `/trending/${s.canonical_slug}` },
-    // A provisional grouping drifts: its URL can name one event and its page show another.
-    // A one-record or one-outlet story is a thin page, verified or not.
-    ...robotsUnless(s.boundary_status === "verified" && s.counts.developments >= 2 && s.source_count >= 2),
+    // A provisional grouping drifts, and a one-record or one-outlet story is thin:
+    // the API's rule says which (common/stories.story_indexable).
+    ...robotsUnless(s.indexable),
     openGraph: { type: "article", title: s.label, description, url: `/trending/${s.canonical_slug}` },
     twitter: { card: "summary_large_image", title: s.label, description },
   };
@@ -53,7 +53,8 @@ export default async function TrendingStoryPage({ params }: { params: Promise<{ 
   const s = await load(slug);
   if (!s) notFound();
   // Merged story → the request slug resolved to a canonical one; move the URL there.
-  if (s.canonical_slug !== slug) redirect(`/trending/${s.canonical_slug}`);
+  // A search engine following an old story address is told the move is permanent (308).
+  if (s.canonical_slug !== slug) permanentRedirect(`/trending/${s.canonical_slug}`);
 
   return (
     <>

@@ -140,7 +140,7 @@ async def test_indexnow_offers_only_what_asks_to_be_indexed():
     one, two = await _seed([f"zz_{tag}_a"], now), await _seed([f"zz_{tag}_a", f"zz_{tag}_b"], now)
     try:
         async with session_scope() as s:
-            urls = await indexnow.changed_urls(s)
+            urls = await indexnow.changed_urls(s, dt.datetime.now(dt.UTC) - dt.timedelta(minutes=70))
     finally:
         await _drop(one, two)
     web = get_settings().prism_web_url.rstrip("/")

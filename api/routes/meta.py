@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.routes.trending import indexable_stories
 from api.schemas import (
     FeedOut,
     LensesResponse,
@@ -24,6 +25,7 @@ from common.freshness import MAX_WINDOW_HOURS, MIN_WINDOW_HOURS, WINDOW_HOURS
 from common.lenses import DEFAULT_LENS, active_lenses
 from common.logging import get_logger
 from common.outlets import monitored, record_indexable, record_indexable_sql
+from common.stories import INDEX_CANDIDATE_SQL
 from common.stream import backlog
 from common.taxonomy import TAXONOMY, display_name
 
@@ -191,6 +193,29 @@ async def sitemap_records(
         )
     ).all()
     return {"records": [{"id": str(r[0]), "lastmod": r[1].isoformat() if r[1] else None} for r in rows]}
+
+
+@router.get("/api/v1/sitemap/stories")
+async def sitemap_stories(db: AsyncSession = Depends(get_db)):
+    """Every story whose page asks to be indexed (common/stories.story_indexable:
+    judge-built, two developments, two outlets), newest change first, up to the
+    protocol's ceiling. Dormant stories too: the page's robots do not read the status,
+    and the list's 50 rows were all the sitemap used to see. Merged and shadow stories
+    are never served. `lastmod` is the story's last change."""
+    rows = (
+        await db.execute(
+            text(
+                f"""
+                SELECT slug, last_updated_at, member_event_ids, hero_event_id, anchor_event_id, source_count
+                FROM stories WHERE {INDEX_CANDIDATE_SQL}
+                ORDER BY last_updated_at DESC LIMIT {SITEMAP_MAX_URLS}
+                """
+            )
+        )
+    ).mappings().all()
+    stories = await indexable_stories(db, rows)
+    return {"stories": [{"slug": r["slug"], "lastmod": r["last_updated_at"].isoformat() if r["last_updated_at"] else None}
+                        for r in stories]}
 
 
 NEWS_SITEMAP_CAP = 1000  # Google News reads at most 1,000 URLs per sitemap

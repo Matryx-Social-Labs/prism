@@ -3,6 +3,31 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.5] - 2026-12-10
+
+### Fixed — the sitemap offers every story that asks to be indexed, not the first 50 (T-009-c)
+- `sitemap.xml` asked the list API for 100 stories and the API stops at 50, so Google, which does not take
+  IndexNow, was offered 50 story pages of at least 225 that asked to be indexed (public API and the live
+  sitemap, 2026-12-04). A new route, `GET /api/v1/sitemap/stories`, serves every story whose page asks to be
+  indexed — judge-built, two developments, two outlets, counted as the page counts them; listed or dormant,
+  never shadow or merged — and the sitemap reads it. Story entries carry `lastmod` only: "hourly" was false
+  for a story that has stopped moving.
+- The rule "a story's page asks to be indexed" is stated once (`common/stories.story_indexable`, applied to
+  rows by `api/routes/trending.indexable_stories`) and served as `indexable` on the story list and the story
+  page's payload. The page's robots, the sitemap and IndexNow read it; the web kept two copies before.
+- An old address of a merged story answers a permanent redirect (308, was 307), and IndexNow sends that
+  address once, when the absorbed story held two or more records, so the engine meets the redirect.
+- IndexNow sends what changed since the last accepted run (Redis key `indexnow:since`, read back ten minutes,
+  at most a day) instead of a fixed 70 minutes every hour and again after every worker start. A refused post
+  leaves the clock where it was, so the next run covers both hours. A story is sent whether or not the
+  refresh pass has listed it yet (it is stamped up to ten minutes before), and the record rule is applied
+  in the query, so its limit counts only records that ask to be indexed. A query that reaches its limit
+  logs `indexnow_truncated`.
+
+### Not built
+- Announcing a story when one of its records gains an outlet without the story row moving: the count that
+  decides it needs the read-only production role (S-5). The sitemap carries such a story within the hour.
+
 ## [0.0.141.4] - 2026-12-10
 
 ### Fixed — a share card is kept an hour, and never when it was drawn in the wrong face

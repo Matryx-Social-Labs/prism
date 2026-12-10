@@ -631,6 +631,8 @@ class TrendingStoryOut(BaseModel):
     boundary_status: str = "provisional"
     # A founder's pin (api/routes/admin_stories.py): it leads the list while the pin holds.
     pinned: bool = False
+    # Asks to be indexed: common/stories.story_indexable.
+    indexable: bool = False
 
 
 class TrendingResponse(BaseModel):
@@ -767,3 +769,5 @@ class TrendingStoryDetail(BaseModel):
     branches: BranchTreeOut | None = None
     related: list[RelatedStoryOut] = []
     boundary_status: str = "provisional"
+    # Asks to be indexed: common/stories.story_indexable.
+    indexable: bool = False

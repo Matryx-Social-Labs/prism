@@ -512,6 +512,10 @@ export interface ArchiveDay extends ArchiveReading {
   items: FeedItem[];
 }
 
+/** Every story whose page asks to be indexed, newest first (the API applies the rule). */
+export const fetchStorySitemap = (revalidate: number) =>
+  getJson<{ stories: { slug: string; lastmod: string | null }[] }>("/api/v1/sitemap/stories", revalidate);
+
 export const fetchArchive = (revalidate = 3600) => getJson<ArchiveIndex>("/api/v1/archive", revalidate);
 /** Null for a date outside the archive (404); throws when the API cannot answer. */
 export const fetchArchiveDay = (date: string, revalidate: number) => getJson<ArchiveDay>(`/api/v1/archive/${encodeURIComponent(date)}`, revalidate);
@@ -561,6 +565,8 @@ export interface TrendingStory {
   days: number | null;
   route: RouteData | null; // the route glyph's data; null when the story predates the partition
   boundary_status?: "provisional" | "verified";
+  /** The story's page asks to be indexed (the API's rule, common/stories.story_indexable). */
+  indexable?: boolean;
   pinned?: boolean; // a founder's pin (/admin/stories): it leads the list while the pin holds
 }
 
@@ -662,6 +668,8 @@ export interface TrendingStoryDetail {
   related: RelatedStory[];
   /** Provisional groups are related coverage, never a chronology. */
   boundary_status?: "provisional" | "verified";
+  /** The page asks to be indexed: the API's rule (common/stories.story_indexable). */
+  indexable: boolean;
 }
 
 export interface RelatedStory {
@@ -695,7 +703,12 @@ export async function fetchTrendingStory(slug: string): Promise<TrendingStoryDet
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`trending story failed: ${res.status}`);
-  return withCounts((await res.json()) as TrendingStoryDetail);
+  const s = withCounts((await res.json()) as TrendingStoryDetail);
+  // An API older than `indexable`: the web can go live minutes before the API in
+  // a promote, and a page rendered noindex in that gap could be dropped by a
+  // crawler, so it gets the API's rule as it stood. Delete with withCounts once
+  // the API that serves `indexable` is in production.
+  return { ...s, indexable: s.indexable ?? (s.boundary_status === "verified" && s.counts.developments >= 2 && s.source_count >= 2) };
 }
 
 /** One page of a story's developments, newest first, without the story around it. */

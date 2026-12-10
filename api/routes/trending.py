@@ -22,7 +22,7 @@ from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDe
 from common import outlets
 from common.db import get_db
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
-from common.stories import STORY_BOUNDARY_STATUS, boundary_status
+from common.stories import STORY_BOUNDARY_STATUS, boundary_status, story_indexable
 from common.taxonomy import TAXONOMY
 from correlation.verify import FACETS
 
@@ -89,6 +89,8 @@ async def trending(
             {
                 "route": route,
                 "boundary_status": boundary_status(r["anchor_event_id"]),
+                "indexable": story_indexable(boundary_status(r["anchor_event_id"]), c["developments"],
+                                             served_source_count(c, r["source_count"])),
                 "pinned": r["pinned"],
                 "slug": r["slug"],
                 "label": r["label"],
@@ -201,6 +203,27 @@ def story_members(story) -> list[str]:
 def served_source_count(counts: dict, stored: int) -> int:
     """The source count a story prints: its mastheads, else (none counted) the stored figure."""
     return counts["mastheads"] or stored
+
+
+STORY_COUNTS_CHUNK = 500  # stories per story_counts call: no request sends one unbounded batch
+
+
+async def indexable_stories(db: AsyncSession, rows: list) -> list:
+    """The rows whose page asks to be indexed (common/stories.story_indexable), in order,
+    counted as the page counts them: the one statement of the rule over rows, read by the
+    stories sitemap and IndexNow. Rows carry member_event_ids, hero_event_id,
+    anchor_event_id and source_count."""
+    # A Leiden-era row can never pass: do not count it.
+    verified = [r for r in rows if boundary_status(r["anchor_event_id"]) == "verified"]
+    out = []
+    for i in range(0, len(verified), STORY_COUNTS_CHUNK):
+        chunk = verified[i : i + STORY_COUNTS_CHUNK]
+        counts = await story_counts(db, [story_members(r) for r in chunk])
+        out += [
+            r for r, c in zip(chunk, counts, strict=True)
+            if story_indexable("verified", c["developments"], served_source_count(c, r["source_count"]))
+        ]
+    return out
 
 
 def _pick_photos(cands: list, publisher, limit: int) -> list:
@@ -610,6 +633,8 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
         # A judge-built story is verified (common/stories.boundary_status); a Leiden
         # grouping fails closed: related coverage, never verified chronology.
         "boundary_status": boundary_status(story["anchor_event_id"]),
+        "indexable": story_indexable(boundary_status(story["anchor_event_id"]), counts["developments"],
+                                     served_source_count(counts, story["source_count"])),
         "related": related,
         "slug": story["slug"],
         "canonical_slug": story["slug"],  # if != the requested slug, the client should redirect

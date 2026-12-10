@@ -19,7 +19,18 @@ def boundary_status(anchor_event_id) -> str:
 
 
 def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
-    """The rule the story page's robots (web/src/app/trending/[slug]/page.tsx) and the
-    sitemap (web/src/app/sitemap.ts) apply. The worker announces to IndexNow exactly
-    this set (common/indexnow.changed_urls)."""
+    """Does a story's page ask to be indexed? Served as `indexable` on the list and the
+    page (api/routes/trending), which the page's robots read; applied over rows by
+    api/routes/trending.indexable_stories for the stories sitemap and IndexNow."""
     return boundary == "verified" and developments >= 2 and outlets >= 2
+
+
+# SQL over the `stories` table, unaliased: the stories whose page could ask to be indexed,
+# before any counting — the stories sitemap's and IndexNow's candidates. Judge-built,
+# never merged, never shadow; dormant too, as the page's robots do not read the status.
+# Two records at least (story_members): a NULL hero or list leaves the last test unknown,
+# which WHERE drops, since no hero and fewer than two members is one record at most.
+INDEX_CANDIDATE_SQL = (
+    "anchor_event_id IS NOT NULL AND merged_into IS NULL AND status <> 'shadow' "
+    "AND (jsonb_array_length(member_event_ids) >= 2 OR NOT (member_event_ids ? hero_event_id::text))"
+)
