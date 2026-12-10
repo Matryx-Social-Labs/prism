@@ -92,7 +92,7 @@ async def go_live(session, journal: dict) -> None:
     unlisted = (await session.execute(text(
         "UPDATE stories SET status = 'dormant' WHERE anchor_event_id IS NULL AND merged_into IS NULL "
         "AND status = 'active'"))).rowcount
-    journal["leiden"] = legacy  # every unmerged anchorless row, as it was: the rows this run may change
+    journal["anchorless"] = legacy  # every unmerged anchorless row, as it was: the rows this run may change
     print(f"3. anchorless stories redirected to a judge-built story: {len(pairs)}; "
           f"the rest unlisted: {unlisted} (of {len(legacy) - len(pairs)})")
     print("\nTOP OF /trending")
@@ -108,9 +108,9 @@ async def revert(session, journal: dict) -> None:
         text("UPDATE stories s SET status = j.status, merged_into = CAST(j.merged_into AS uuid) "
              "FROM jsonb_to_recordset(CAST(:j AS jsonb)) AS j(id text, status text, merged_into text) "
              "WHERE s.id = CAST(j.id AS uuid)"),
-        {"j": json.dumps(journal["leiden"])},
+        {"j": json.dumps(journal["anchorless"])},
     )
-    print(f"judge-built stories back in shadow: {n}; anchorless rows restored: {len(journal['leiden'])}")
+    print(f"judge-built stories back in shadow: {n}; anchorless rows restored: {len(journal['anchorless'])}")
 
 
 async def main(argv: list[str] | None = None) -> int:

@@ -760,19 +760,19 @@ it never rewrites entities or inflates impact ("EduThreat canonicalization rules
 ### Distance thresholds — keyed by embedding model, never a bare constant
 
 Every cosine distance in this stage lives in one table, `_SCALE`
-(`correlation/clustering.py:74-91`), keyed by `prism_embed_model` — *"these MOVE WITH THE
+(`correlation/clustering.py`), keyed by `prism_embed_model` — *"these MOVE WITH THE
 MODEL... Swapping the model while keeping these numbers was measured through the full cascade
-against gold_pairs"* (`correlation/clustering.py:33-45`):
+against gold_pairs"* (`correlation/clustering.py`):
 
-| model | embedding | entity_near | entity_loose | embed_far | story_max | story_edge_max | gist_candidate |
+| model | embedding | entity_near | entity_loose | embed_far | gist_candidate |
 |---|---|---|---|---|---|---|---|
-| `paraphrase-multilingual-mpnet-base-v2` | 0.12 | 0.25 | 0.45 | 0.45 | 0.55 | 0.656 | *off* |
-| `intfloat/multilingual-e5-base` (current) | 0.050 | 0.079 | 0.106 | 0.106 | 0.127 | 0.145 | 0.10 |
+| `paraphrase-multilingual-mpnet-base-v2` | 0.12 | 0.25 | 0.45 | 0.45 | *off* |
+| `intfloat/multilingual-e5-base` (current) | 0.050 | 0.079 | 0.106 | 0.106 | 0.10 |
 
 The consequence of a mismatch was measured directly: applying mpnet's thresholds to mE5's much
 more compressed distance space gave **tp 47 / fp 76** (P 0.38) against mE5's own thresholds' **tp
 31 / fp 8** (P 0.79) — **"25x the false merges"** on the same gold set
-(`correlation/clustering.py:36-45`). An unrecognized model logs a loud warning and falls back to
+(`correlation/clustering.py`). An unrecognized model logs a loud warning and falls back to
 the incumbent's numbers rather than guessing (`correlation/clustering.py:94-108`).
 
 ### Script-trusted embedding tier

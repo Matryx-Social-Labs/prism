@@ -1,4 +1,4 @@
-"""Nothing live reads the retired Leiden objects (T-004; the tables go in T-028).
+"""Nothing live reads the retired story-partition objects (T-004; the tables go in T-028).
 
 One session renames them away inside a transaction that is rolled back at the
 end, seeds a story, and runs whole-story Ask retrieval and the /healthz
@@ -149,3 +149,5 @@ async def test_an_enrichment_write_touches_no_retired_table(renamed, monkeypatch
 
     assert (await session.execute(text("SELECT count(*) FROM enrichments e JOIN articles a ON a.id = e.article_id "
                                        "WHERE a.raw_item_id = :r"), {"r": str(second)})).scalar_one() == 1
+    assert (await session.execute(text("SELECT a.retrieval_tier FROM articles a WHERE a.raw_item_id = :r"),
+                                  {"r": str(second)})).scalar_one() == "duplicate_url"

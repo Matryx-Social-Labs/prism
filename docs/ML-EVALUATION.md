@@ -155,18 +155,11 @@ can never drift apart:
 | `entity_near` | 0.25 | 0.079 |
 | `entity_loose` | 0.45 | 0.106 |
 | `embed_far` | 0.45 | 0.106 |
-| `story_max` | 0.55 | 0.127 |
-| `story_edge_max` (sanity floor, = different-event median) | 0.656 | 0.145 |
 | `gist_candidate` (verified-tier floor) | off (`None`) | 0.10 |
 
 Derived by matching **percentiles** of the pairwise distance distribution
 (`tools/tune_embed_threshold`), not a constant ratio — the distributions differ in
-shape as well as width (`correlation/clustering.py:47-49,61-63`). `story_edge_max`
-is the one exception: it's not a percentile match but each model's
-**different-event median** distance, used as a sanity floor under mutual-kNN
-rather than a tuned cutoff — the percentile map's number (0.115) cut 72% of the
-live window's edges and cost real recall (F1 0.7104 → 0.6816) for no measurable
-gain (`correlation/clustering.py:65-73`). An unconfigured/unmeasured model falls
+shape as well as width (`correlation/clustering.py`). An unconfigured/unmeasured model falls
 back to mpnet's numbers with a loud warning rather than guessing
 (`correlation/clustering.py:94-108`).
 
@@ -307,7 +300,7 @@ least late August, not a regression.
 | Title: trigram (production) vs IDF cosine ≥0.39, standalone | cosine: P 0.944 R 0.515 F1 0.667 Cdet 0.083 (looks great) | Full cascade, gold_pairs batch1(fitted)/batch2(HELD OUT): trigram Cdet 0.5268/0.6555; cosine Cdet 0.7143/0.4737 — folds disagree **in the wrong direction** for cosine (overfitting looks the opposite way) | **DO NOT SHIP** (2026-09-04) — "gold_pairs is too small to decide this," not a threshold problem. Re-run `tools/score_cascade --title-tier cosine` as gold_pairs grows. `correlation/clustering.py:325-368` |
 | Entity path: headline-agreement gate (title-cosine confirming gate) | threshold 0.45: P 0.9706, fp 1 (looks excellent) | no gate: tp 28 fp 3 P 0.9032 R 0.4590 Cdet 0.5766; gate@0.45: tp 24 fp 0 P 1.0000 R 0.3934 Cdet 0.6066 | **LOSES** (2026-08-28, 3rd time this shape has lost) — perfect precision isn't worth it when a rejected merge *creates* a new, smaller, wronger candidate event (compounding, invisible to pairwise scoring). `correlation/clustering.py:437-469` |
 | Entity path headline gate, B-cubed | — | without gate: 40 clusters (of 41 gold), B3 recall 0.8227; with gate: 80 clusters, B3 recall 0.5178 | Predicted recall cost 9%, actual 37%. `correlation/clustering.py:443-449` |
-| Cross-language headline tier | — | 19% of non-English article founders had an English twin at cosine ≥0.39 (2026-09-17); above 0.55 every pair read same-happening, 0.39–0.50 about half were not | Threshold comes from labels (`gold_crosslingual`), currently **off** (`prism_headline_tier_threshold = 0.0`). `correlation/clustering.py:490-494`, `common/config.py:127-131` |
+| Cross-language headline tier | — | 19% of non-English article founders had an English twin at cosine ≥0.39 (2026-09-17); above 0.55 every pair read same-happening, 0.39–0.50 about half were not | Deleted in T-004 (it was off, no labels to set a threshold from); the gist verifier covers the case. |
 | Embedding model swap (mE5 vs mpnet) | — | see §2 table | mE5 shipped 2026-09-05 |
 
 ### 3.3 The verified tier — full metrics table

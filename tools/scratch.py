@@ -226,8 +226,7 @@ async def replay(prod: asyncpg.Connection, local_url: str, event_id, vectors: di
                     # decision 1b); this used to write the outlet's native title,
                     # which made every later tier compare against a string
                     # production never holds: the trigram tier matched Kannada
-                    # titles to Kannada titles that in production are English, and
-                    # the headline tier saw no 'prism' events at all.
+                    # titles to Kannada titles that in production are English.
                     eid = uuid.uuid4()
                     created.add(str(eid))
                     # consumer.canonical_title's rule, without its tracing decorator:

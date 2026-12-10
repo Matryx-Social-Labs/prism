@@ -477,8 +477,6 @@ async def _match_by_title_cosine(
 # The mechanism is compounding, which no pairwise measurement can see: a rejected
 # merge does not merely fail to merge, it CREATES a new event, and that event is
 # then a smaller, wronger candidate for the next article. Leave this off.
-
-
 TITLE_COSINE_GATE: float | None = None
 
 
