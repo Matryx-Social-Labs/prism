@@ -37,7 +37,7 @@ from api.routes.entity import indexable_sql, speaker_fold, speaker_keys
 from api.routes.events import event_claim_verdicts, group_claims
 from api.routes.feed import CVE_ONLY_JSON
 from api.routes.serialization import build_feed_item
-from api.schemas import FeedItem
+from api.schemas import ArchiveDay, ArchiveIndex, FeedItem, StateHubPage, StateHubs
 from common import outlets
 from common.db import get_db
 from common.images import placeholders, report_photo_join
@@ -116,7 +116,7 @@ _SERVED = """e.merged_into IS NULL
 # ── State hubs ──────────────────────────────────────────────────────────────
 
 
-@router.get("/api/v1/regions/hubs")
+@router.get("/api/v1/regions/hubs", response_model=StateHubs)
 @ttl_cached
 async def state_hubs(response: Response, db: AsyncSession = Depends(get_db)):
     """Every hub with its records from two or more outlets in the window, and
@@ -156,7 +156,7 @@ async def state_hubs(response: Response, db: AsyncSession = Depends(get_db)):
     }
 
 
-@router.get("/api/v1/regions/{code}")
+@router.get("/api/v1/regions/{code}", response_model=StateHubPage)
 @ttl_cached
 async def state_hub(code: str, response: Response, db: AsyncSession = Depends(get_db)):
     """One hub over the window: records placed in the state, those from two or
@@ -411,7 +411,7 @@ def day_indexable(status: dict[str, Any], multi_outlet: int | None) -> bool:
     )
 
 
-@router.get("/api/v1/archive")
+@router.get("/api/v1/archive", response_model=ArchiveIndex)
 @ttl_cached
 async def archive_index(response: Response, db: AsyncSession = Depends(get_db)):
     """Every day from the first Prism read to yesterday (IST), newest first:
@@ -476,7 +476,7 @@ async def archive_index(response: Response, db: AsyncSession = Depends(get_db)):
     }
 
 
-@router.get("/api/v1/archive/{day}")
+@router.get("/api/v1/archive/{day}", response_model=ArchiveDay)
 @ttl_cached
 async def archive_day(day: str, response: Response, db: AsyncSession = Depends(get_db)):
     """One IST day: its reading, the records first seen on it from two or

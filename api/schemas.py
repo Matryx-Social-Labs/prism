@@ -882,3 +882,81 @@ class TrendingStoryDetail(BaseModel):
     boundary_status: str = "provisional"
     # Asks to be indexed: common/stories.story_indexable.
     indexable: bool = False
+
+
+# ── State hubs and the day archive (api/routes/hubs.py) ──────────────────────
+# Every key is always sent; a count Prism did not take is null, never 0.
+
+
+class StateHubCount(BaseModel):
+    code: str
+    name: str
+    slug: str
+    multi_outlet: int
+    indexable: bool  # at or over `floor`
+
+
+class StateHubs(BaseModel):
+    floor: int
+    window_days: int
+    states: list[StateHubCount]
+
+
+class SubjectCount(BaseModel):
+    root: str
+    count: int
+
+
+class HubDesk(BaseModel):
+    publisher: str
+    name: str
+    language: str | None
+
+
+class HubSpeaker(BaseModel):
+    slug: str
+    name: str
+    records: int
+    indexable: bool
+
+
+class StateHubPage(StateHubCount):
+    qid: str | None
+    window_days: int
+    floor: int
+    records: int  # placed in the state in the window, one outlet or more
+    subjects: list[SubjectCount]
+    languages: list[str]
+    desks: list[HubDesk]
+    speakers: list[HubSpeaker]
+    speakers_window: int
+    items: list[FeedItem]
+
+
+class ArchiveReading(BaseModel):
+    date: str
+    read: bool
+    whole_day: bool
+    read_from: str | None
+    read_to: str | None
+    settled: bool
+    records: int | None
+    multi_outlet: int | None
+    indexable: bool
+
+
+class ArchiveIndex(BaseModel):
+    first_day: str | None
+    today: str
+    floor: int
+    days: list[ArchiveReading]
+
+
+class ArchiveDay(ArchiveReading):
+    floor: int
+    prev: str | None
+    next: str | None
+    next_is_today: bool
+    single_source: int | None
+    languages: int | None
+    items: list[FeedItem]
