@@ -155,3 +155,100 @@ def test_gold_renderings_engine_requires_tls(monkeypatch):
     url, kw = seen[0]
     assert url == PROXY.replace("postgresql://", "postgresql+asyncpg://")
     assert kw["connect_args"]["ssl"] == "require"
+
+
+# --- host lists and the libpq host fallback -------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql://u:p@%2Ftmp,evil.example/db",
+        "postgresql://u:p@localhost:5432,evil.example:5432/db",
+        "postgresql://u:p@/db?host=/tmp,evil.example",
+    ],
+)
+def test_a_host_list_is_local_only_when_every_host_is(url):
+    assert require_tls(url).endswith("sslmode=require")
+
+
+def test_an_empty_host_follows_pghost(monkeypatch):
+    monkeypatch.setenv("PGHOST", "evil.example")
+    assert require_tls("postgresql:///db") == "postgresql:///db?sslmode=require"
+    monkeypatch.setenv("PGHOST", "/var/run/postgresql")
+    assert require_tls("postgresql:///db") == "postgresql:///db"
+
+
+def test_a_malformed_db_argument_does_not_echo_its_password(capsys):
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", type=require_tls)
+    with pytest.raises(SystemExit):
+        ap.parse_args(["--db", "postgresql://u:hunter2@[::1/db"])
+    err = capsys.readouterr().err
+    assert "invalid database URL" in err
+    assert "hunter2" not in err
+
+
+# --- tools on the app's own engine (common/db.py) ------------------------------
+
+
+@pytest.fixture
+def fresh_settings():
+    from common.config import get_settings
+
+    get_settings.cache_clear()
+    yield get_settings
+    get_settings.cache_clear()
+
+
+def test_the_app_url_of_a_tool_gains_ssl_require(monkeypatch, fresh_settings):
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from tools._tls import app_url_requires_tls
+
+    monkeypatch.setenv("DATABASE_URL", PROXY.replace("postgresql://", "postgresql+asyncpg://") + "?ssl=disable")
+    fresh_settings()  # cached before the rule runs, as a tool's earlier import would
+    app_url_requires_tls()
+    url = fresh_settings().database_url
+    assert url == PROXY.replace("postgresql://", "postgresql+asyncpg://") + "?ssl=require"
+    engine = create_async_engine(url)
+    _, opts = engine.dialect.create_connect_args(engine.url)
+    assert opts["ssl"] == "require"
+
+
+def test_the_app_url_from_dotenv_is_covered(monkeypatch, tmp_path, fresh_settings):
+    from tools._tls import app_url_requires_tls
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text(f"DATABASE_URL={PROXY}\n")
+    app_url_requires_tls()
+    assert fresh_settings().database_url == PROXY + "?ssl=require"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql+asyncpg://prism:pw@localhost:5432/prism_test",
+        "postgresql+asyncpg://prism:pw@postgres.railway.internal:5432/railway",
+        PROXY + "?ssl=verify-full",
+    ],
+)
+def test_the_app_url_is_left_alone_when_local_private_or_strict(monkeypatch, fresh_settings, url):
+    from tools._tls import app_url_requires_tls
+
+    monkeypatch.setenv("DATABASE_URL", url)
+    app_url_requires_tls()
+    assert fresh_settings().database_url == url
+
+
+def test_importing_tools_applies_the_rule_before_any_engine(monkeypatch):
+    import subprocess
+    import sys
+
+    env = {**__import__("os").environ, "DATABASE_URL": PROXY.replace("postgresql://", "postgresql+asyncpg://")}
+    code = "import tools; from common.config import get_settings; print(get_settings().database_url)"
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout
+    assert out.strip().endswith("?ssl=require")

@@ -6,29 +6,60 @@ mandatory: a server that declines TLS is a ConnectionError ("rejected SSL
 upgrade"), never a plaintext fallback (only ``prefer`` falls back). A weaker mode a
 caller passed is replaced; ``verify-ca`` / ``verify-full`` are kept. Local hosts,
 unix sockets and Railway's private network (``*.railway.internal``) are returned
-unchanged, so local development and the test suite behave as before.
+unchanged, so local development and the test suite behave as before. A host list
+(``a,b`` in the address or ``?host=``) is local only when every host in it is; an
+empty host is whatever libpq's ``PGHOST`` says.
 """
 
-from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
+import argparse
+import os
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 
-LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 PRIVATE_NETWORK = ".railway.internal"
 STRICT_MODES = {"require", "verify-ca", "verify-full"}
+
+
+def _with_query(url: str, query: dict) -> str:
+    # Not urlunsplit: it drops the "//" of an empty host (postgresql:///db).
+    head = url.partition("?")[0]
+    return f"{head}?{urlencode(query)}" if query else head
 
 
 def _is_local(host: str) -> bool:
     return host in LOCAL_HOSTS or host.startswith("/") or host.endswith(PRIVATE_NETWORK)
 
 
-def require_tls(url: str) -> str:
-    """The URL, carrying sslmode=require when its host is not local."""
-    parts = urlsplit(url)
-    query = dict(parse_qsl(parts.query))
-    if _is_local(unquote(parts.hostname or query.get("host", ""))):
-        return url
-    if query.get("sslmode") in STRICT_MODES:
-        return url
-    return urlunsplit(parts._replace(query=urlencode({**query, "sslmode": "require"})))
+def _host(part: str) -> str:
+    """One ``host[:port]`` of an address, without its port."""
+    part = unquote(part)
+    if part.startswith("["):
+        return part[1 : part.index("]")].lower()
+    return part.partition(":")[0].lower()
+
+
+def _all_local(parts, query: dict) -> bool:
+    hosts = [_host(h) for h in parts.netloc.rpartition("@")[2].split(",")]
+    hosts += [unquote(h) for h in query.get("host", "").split(",")]
+    hosts = [h for h in hosts if h] or [h for h in os.environ.get("PGHOST", "").split(",") if h]
+    return all(_is_local(h) for h in hosts)
+
+
+def require_tls(url: str, key: str = "sslmode") -> str:
+    """The URL, carrying ``<key>=require`` when any of its hosts is not local.
+
+    ``key`` is ``sslmode`` for asyncpg DSNs and ``ssl`` for SQLAlchemy URLs.
+    Usable as an argparse ``type=``: a malformed URL is reported without echoing
+    it (it holds a password).
+    """
+    try:
+        parts = urlsplit(url)
+        query = dict(parse_qsl(parts.query))
+        if _all_local(parts, query) or query.get(key) in STRICT_MODES:
+            return url
+    except ValueError:
+        raise argparse.ArgumentTypeError("invalid database URL") from None
+    return _with_query(url, {**query, key: "require"})
 
 
 def engine_tls(url: str) -> tuple[str, dict]:
@@ -38,8 +69,25 @@ def engine_tls(url: str) -> tuple[str, dict]:
     keyword arguments, which has no ``sslmode`` keyword, so the mode moves to
     ``connect_args={"ssl": mode}``.
     """
-    parts = urlsplit(require_tls(url))
-    query = dict(parse_qsl(parts.query))
+    url = require_tls(url)
+    query = dict(parse_qsl(urlsplit(url).query))
     mode = query.pop("sslmode", None)
-    out = urlunsplit(parts._replace(scheme="postgresql+asyncpg", query=urlencode(query)))
+    out = _with_query("postgresql+asyncpg://" + url.partition("://")[2], query)
     return out, ({"ssl": mode} if mode else {})
+
+
+def app_url_requires_tls() -> None:
+    """Make the app's DATABASE_URL carry ``ssl=require`` when it is not local.
+
+    Tools on the app's own engine (common/db.py) read the URL from settings
+    (environment or ``.env``); ``ssl`` is the query key SQLAlchemy's asyncpg
+    dialect hands to asyncpg.connect. Nothing is written for a local or private
+    URL, so ``import tools`` changes nothing there.
+    """
+    from common.config import Settings, get_settings
+
+    url = Settings().database_url
+    tls = require_tls(url, key="ssl")
+    if tls != url:
+        os.environ["DATABASE_URL"] = tls
+        get_settings.cache_clear()
