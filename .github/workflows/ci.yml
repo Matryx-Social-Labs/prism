@@ -187,6 +187,12 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04  # pinned: `ubuntu-latest` moves to Ubuntu 26 on 2026-10-19; we upgrade on purpose, not by label drift
     timeout-minutes: 3
+    # Stated, not inherited: the repository's default token is read-only on contents alone, and reading a
+    # commit's check runs needs `checks: read`. Without it this job failed with HTTP 403 on the 2026-12-10
+    # promote and the web was not deployed.
+    permissions:
+      contents: read
+      checks: read
     steps:
       - name: Require green backend + web checks on this exact commit
         env:
