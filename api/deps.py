@@ -3,6 +3,7 @@
 import hmac
 import re
 from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request, Response
@@ -17,8 +18,8 @@ ADMIN_TOKEN_PLACEHOLDER = "change-me"
 
 
 def is_local(settings: Settings) -> bool:
-    """A laptop, not a deploy: the web it serves is on localhost."""
-    return "localhost" in settings.prism_web_url or "127.0.0.1" in settings.prism_web_url
+    """A laptop, not a deploy: the web it serves is on localhost (the host, not a substring of the URL)."""
+    return urlparse(settings.prism_web_url).hostname in {"localhost", "127.0.0.1"}
 
 
 def docs_urls(settings: Settings) -> dict[str, str | None]:

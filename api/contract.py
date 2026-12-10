@@ -60,6 +60,7 @@ UNTYPED = (
 TYPING_KEYS = {"type", "$ref", "anyOf", "oneOf", "allOf", "enum", "const", "properties", "items", "prefixItems"}
 NESTED_ONE = ("items", "additionalProperties", "not")
 NESTED_MANY = ("anyOf", "oneOf", "allOf", "prefixItems")
+METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 
 def render(schema: dict) -> str:
@@ -67,8 +68,10 @@ def render(schema: dict) -> str:
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def loose(node: dict, components: dict, where: str = "", seen: frozenset[str] = frozenset()) -> str | None:
+def loose(node: dict | bool, components: dict, where: str = "", seen: frozenset[str] = frozenset()) -> str | None:
     """Where the first `unknown` sits in this schema, or None when it is typed all the way down."""
+    if isinstance(node, bool):  # `true` admits anything (`unknown`); `false` admits nothing
+        return (where or "/") if node else None
     if ref := node.get("$ref"):
         name = ref.rsplit("/", 1)[-1]
         return None if name in seen else loose(components[name], components, f"{where}/{name}", seen | {name})
@@ -81,7 +84,7 @@ def loose(node: dict, components: dict, where: str = "", seen: frozenset[str] = 
     if node.get("type") == "array" and not ({"items", "prefixItems"} & node.keys()):
         return where or "/"
     children = [(f"{where}/{name}", child) for name, child in node.get("properties", {}).items()]
-    children += [(f"{where}/{key}", node[key]) for key in NESTED_ONE if isinstance(node.get(key), dict)]
+    children += [(f"{where}/{key}", node[key]) for key in NESTED_ONE if isinstance(node.get(key), (dict, bool))]
     children += [(f"{where}/{key}/{i}", child) for key in NESTED_MANY for i, child in enumerate(node.get(key, []))]
     return next((spot for path, child in children if (spot := loose(child, components, path, seen))), None)
 
@@ -89,8 +92,10 @@ def loose(node: dict, components: dict, where: str = "", seen: frozenset[str] = 
 def _replies(schema: dict):
     """(operation id, status, first untyped spot or None) for every JSON reply of every published operation."""
     components = schema.get("components", {}).get("schemas", {})
-    for ops in schema["paths"].values():
-        for op in ops.values():
+    for path_item in schema["paths"].values():
+        for method, op in path_item.items():
+            if method not in METHODS:  # a path item's shared `parameters`, `summary`, …
+                continue
             for status, reply in op.get("responses", {}).items():
                 for media, body in reply.get("content", {}).items():
                     if "json" in media:

@@ -73,6 +73,13 @@ def test_a_reply_without_a_json_body_needs_no_allowlist_entry(schema):
     assert contract.problems(schema, contract.render(schema)) == []
 
 
+def test_a_path_items_shared_keys_are_not_operations(schema):
+    path_item = schema["paths"]["/api/v1/feed"]
+    path_item["summary"] = "The feed"
+    path_item["parameters"] = [{"name": "x", "in": "query", "schema": {"type": "string"}}]
+    assert contract.problems(schema, contract.render(schema)) == []
+
+
 def test_the_allowlist_is_sorted_and_names_only_published_operations():
     assert list(contract.UNTYPED) == sorted(contract.UNTYPED)
     ids = {op["operationId"] for ops in app.openapi()["paths"].values() for op in ops.values()}
@@ -100,6 +107,8 @@ COMPONENTS = {
         {"anyOf": [{"type": "null"}, {"$ref": "#/components/schemas/Loose"}]},
         {"type": "object", "properties": {"a": {"type": "object", "additionalProperties": {}}}},
         {"$ref": "#/components/schemas/Cycle"},
+        {"type": "array", "items": True},
+        {"type": "array", "items": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
     ],
 )
 def test_the_walker_finds_what_openapi_typescript_prints_as_unknown(node):
@@ -115,6 +124,7 @@ def test_the_walker_finds_what_openapi_typescript_prints_as_unknown(node):
         {"type": "object", "additionalProperties": {"type": "integer"}},
         {"enum": ["a", "b"]},
         {"const": 1},
+        {"type": "object", "properties": {"a": {"type": "string"}}, "additionalProperties": False},
     ],
 )
 def test_the_walker_passes_a_fully_typed_schema(node):

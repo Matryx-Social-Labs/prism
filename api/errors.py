@@ -68,7 +68,10 @@ async def http_error(request: Request, exc: HTTPException) -> Response:
 
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     errors = jsonable_encoder(exc.errors())
-    details = {".".join(map(str, e["loc"])): e["msg"] for e in errors}
+    details: dict[str, Scalar] = {}
+    for e in errors:  # two errors at one location are joined, not overwritten
+        loc = ".".join(map(str, e["loc"]))
+        details[loc] = f"{details[loc]}; {e['msg']}" if loc in details else e["msg"]
     return JSONResponse(envelope(422, errors, details), status_code=422)
 
 

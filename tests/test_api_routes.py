@@ -9,8 +9,9 @@ from `app.openapi()`: internal routes are served but left out of the schema, and
 FastAPI 0.139's `app.routes` no longer lists single routes.
 """
 
-from api.deps import docs_urls
+from api.deps import docs_urls, is_local
 from api.main import ROUTERS, app, unique_id
+from api.routes.weekly_digest import HTML_ERROR
 from common.config import get_settings
 
 EXPECTED = {
@@ -152,6 +153,15 @@ def test_route_surface_matches_expected():
     assert served == EXPECTED, {"missing": EXPECTED - served, "extra": served - EXPECTED}
 
 
+def test_the_app_serves_only_the_routers_in_ROUTERS_and_its_docs():
+    # A router included, or a route added, on `app` outside ROUTERS would escape the surface test above.
+    included = [r.original_router for r in app.routes if hasattr(r, "original_router")]
+    loose = {r.path for r in app.routes if not hasattr(r, "original_router")}
+    assert sorted(map(id, included)) == sorted(id(router) for routers in ROUTERS.values() for router in routers)
+    docs = {app.openapi_url, app.docs_url, app.redoc_url, app.docs_url and app.swagger_ui_oauth2_redirect_url}
+    assert loose == docs - {None}
+
+
 def test_healthz_exposes_a_bounded_freshness_window():
     parameters = app.openapi()["paths"]["/healthz"]["get"]["parameters"]
     window = next(p for p in parameters if p["name"] == "freshness_window_hours")
@@ -205,7 +215,7 @@ def test_an_error_reply_is_documented_as_the_envelope_not_fastapis_422():
         assert "422" not in responses, (m, path)
         content = responses["4XX"]["content"]
         if (m, path) in html_pages:
-            assert list(content) == ["text/html"], (m, path)
+            assert content == HTML_ERROR["4XX"]["content"], (m, path)
             continue
         assert content == {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}, (m, path)
 
@@ -233,3 +243,16 @@ def test_the_docs_close_outside_local_and_the_schema_stays():
     assert docs_urls(local) == {"docs_url": "/api/docs", "redoc_url": "/redoc"}
     assert (app.docs_url, app.redoc_url) == tuple(docs_urls(settings).values())
     assert app.openapi_url == "/api/openapi.json"
+
+
+def test_local_is_the_hostname_not_a_substring():
+    settings = get_settings()
+
+    def local(url: str) -> bool:
+        return is_local(settings.model_copy(update={"prism_web_url": url}))
+
+    assert local("http://localhost:3000")
+    assert local("http://127.0.0.1:3000")
+    assert not local("https://localhost-preview.example.com")
+    assert not local("https://x.localhost.example")
+    assert not local("https://readprism.news/?next=http://localhost")

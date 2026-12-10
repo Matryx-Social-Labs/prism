@@ -24,7 +24,7 @@ Every error body carries one envelope beside the old field (`api/errors.py`):
   on the interpreter. Named codes per cause are added only when a client needs to branch on one.
 - `message` is for a person: the string `detail`, or a dict `detail`'s `error`, or the status phrase.
 - `details` is a flat map of scalars (string, number, boolean, null), never nested. A 422 maps each field
-  location to its message (`"query.limit": "..."`). A dict `detail` has its scalar fields lifted into it:
+  location to its message (`"query.limit": "..."`; two at one location are joined with `; `). A dict `detail` has its scalar fields lifted into it:
   the lens meter's 402 on the brief carries `error`, `lens`, `used`, `limit`, `remaining`, `signin_helps`
   and `plus_helps`.
 - An unknown path (404), a wrong method (405) and an unhandled error (500) use the same envelope. A 308
@@ -73,7 +73,7 @@ hidden on its own (`include_in_schema=False`, the grievances queue); no path con
 published (`tests/test_api_routes.py`).
 
 `/api/openapi.json` is served everywhere. `/api/docs` and `/redoc` answer only when the app is local
-(its web URL is localhost) and are closed everywhere else.
+(its web URL's host is `localhost` or `127.0.0.1`) and are closed everywhere else.
 
 ## 7. Compatibility
 

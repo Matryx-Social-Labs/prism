@@ -5,10 +5,12 @@ Every error body is `{"detail": <exactly what it was>, "error": {code, message, 
 the headers an error carried (a merge's Location, CORS) survive.
 """
 
+import json
 import uuid
 
 import pytest
 from fastapi import HTTPException
+from fastapi.exceptions import RequestValidationError
 from httpx import ASGITransport, AsyncClient
 
 from api import errors
@@ -43,12 +45,15 @@ async def test_a_missing_record_keeps_its_string_detail_and_gains_the_envelope()
 
 
 async def test_the_lens_402_keeps_its_dict_detail_and_lifts_its_fields(monkeypatch):
-    exc = events._lens_limit("markets", 3, 3, anonymous=True)
-    _lenses_raise(monkeypatch, exc)
+    _lenses_raise(monkeypatch, events._lens_limit("markets", 3, 3, anonymous=True))
     r = await _get("/api/v1/lenses")
     assert r.status_code == 402
     body = r.json()
-    assert body["detail"] == exc.detail
+    # The wire as the web reads it today: a change to the 402 has to change this literal.
+    assert body["detail"] == {
+        "error": "lens limit reached", "lens": "markets", "used": 3, "limit": 3, "remaining": 0,
+        "signin_helps": True, "plus_helps": True,
+    }
     assert body["error"]["code"] == "payment_required"
     assert body["error"]["message"] == "lens limit reached"
     assert body["error"]["details"]["used"] == 3
@@ -64,6 +69,29 @@ async def test_a_422_keeps_its_list_detail_and_keys_details_by_location():
     assert body["detail"][0]["input"] == "many"
     assert body["error"]["code"] == "unprocessable_content"
     assert body["error"]["details"] == {"query.limit": body["detail"][0]["msg"]}
+
+
+async def test_two_errors_at_one_location_are_joined_not_overwritten():
+    exc = RequestValidationError([
+        {"type": "a", "loc": ("body", "email"), "msg": "too long", "input": "x"},
+        {"type": "b", "loc": ("body", "email"), "msg": "not an email", "input": "x"},
+        {"type": "c", "loc": ("query", "limit"), "msg": "not an integer", "input": "x"},
+    ])
+    body = json.loads((await errors.validation_error(None, exc)).body)
+    assert body["error"]["details"] == {"body.email": "too long; not an email", "query.limit": "not an integer"}
+
+
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [(401, {"WWW-Authenticate": 'Bearer realm="prism"'}), (429, {"Retry-After": "60"})],
+)
+async def test_an_error_keeps_the_headers_it_was_raised_with(monkeypatch, status, headers):
+    _lenses_raise(monkeypatch, HTTPException(status, detail="no", headers=headers))
+    r = await _get("/api/v1/lenses")
+    assert r.status_code == status
+    for name, value in headers.items():
+        assert r.headers[name] == value
+    assert r.json()["detail"] == "no"
 
 
 async def test_a_merge_redirect_keeps_its_location(monkeypatch):
