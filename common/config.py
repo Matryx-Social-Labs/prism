@@ -328,7 +328,8 @@ class Settings(BaseSettings):
     prism_cookie_secure: bool = True
     prism_magic_request_cooldown_s: int = 30  # per-email rate limit on link requests
     # Google sign-in (Google Identity Services, ID-token mode). The client id is
-    # public; the API only uses it to check a token's audience. Empty = off.
+    # public; the API only uses it to check a token's audience. A comma list
+    # (web, iOS, Android ids) accepts a token for any of them. Empty = off.
     google_client_id: str = ""
     # Billing (common/billing.py). The paid launch date starts the 90-day offer
     # clock; empty = not launched, offer prices shown. Razorpay keys are read
@@ -348,6 +349,11 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def google_audiences(self) -> frozenset[str]:
+        """The client ids a Google token may be minted for (web, iOS, Android)."""
+        return frozenset(c.strip() for c in self.google_client_id.split(",") if c.strip())
 
     @property
     def langfuse_enabled(self) -> bool:
