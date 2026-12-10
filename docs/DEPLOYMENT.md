@@ -182,8 +182,9 @@ with a connection error (SQLSTATE class 08) or a full disk (53100, the `/dev/shm
 `SELECT 1` still passed); a statement timeout or any other freshness error stays 200 with
 `freshness.error: "unavailable"`. The worker's `/healthz` (on `$PORT`) is 503 with
 `{"stale": {"<topic>/<group>/<consumer>": age_s}}` when a consumer has not shown life for
-2 × `HEARTBEAT_S` (120 s): each beats after every Redis read (idle: every 5 s), every message,
-and every claim renewal of a long handler. A worker that has started no consumer yet answers 200.
+2 × `HEARTBEAT_S` (120 s): each beats on its reclaim pass (every 60 s; an idle consumer's empty
+reads end in a client-side timeout, as they do when Redis is paused, so they prove nothing), after
+every message, and on every claim renewal of a long handler. A worker that has started no consumer yet answers 200.
 A backlog threshold for the worker is deferred: no measured number exists yet, and a red worker
 only fails its next deploy, which after an outage is exactly the deploy carrying the fix. It is
 decided from a week of `streams.*.waiting` readings in the API's `/healthz`.

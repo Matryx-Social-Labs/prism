@@ -236,7 +236,7 @@ def beat(topic: str, group: str, consumer_name: str) -> None:
 
 def stale_consumers() -> dict[str, float]:
     """Consumers silent for over 2 x HEARTBEAT_S, with their age in seconds. A live one beats
-    after every read (idle: every block_ms), every message and every claim renewal."""
+    on every reclaim (every HEARTBEAT_S), every message and every claim renewal of a long handler."""
     now, limit = monotonic(), 2 * HEARTBEAT_S  # at call time: tests shrink HEARTBEAT_S
     return {k: round(now - t, 1) for k, t in _beats.items() if now - t > limit}
 
@@ -318,7 +318,8 @@ async def consume(
     try:
         while True:
             if asyncio.get_event_loop().time() >= next_reclaim_at:
-                next_reclaim_at = asyncio.get_event_loop().time() + 60
+                # HEARTBEAT_S (60 s): the reclaim is also the idle consumer's beat (below).
+                next_reclaim_at = asyncio.get_event_loop().time() + HEARTBEAT_S
                 try:
                     start_id = "0-0"
                     while True:
@@ -341,6 +342,9 @@ async def consume(
                         if not messages or str(next_id) in ("0-0", "b'0-0'"):
                             break
                         start_id = next_id
+                    # Redis answered. The idle consumer's only proof of life: its empty reads
+                    # end in a client-side TimeoutError, exactly as they do under CLIENT PAUSE.
+                    beat(topic, group, consumer_name)
                 except asyncio.CancelledError:
                     raise
                 except Exception:
@@ -355,13 +359,11 @@ async def consume(
             except aioredis.TimeoutError:
                 # Benign: redis-py's client-side read timeout races the server's
                 # BLOCK expiry on idle streams. No data either way — just re-poll.
-                entries = []
+                continue
             except Exception:
                 logger.exception("stream_read_failed", topic=topic, retry_in_s=5)
                 await asyncio.sleep(5)
                 continue
-            # Redis answered: alive. A read that hangs (Redis paused) or keeps failing goes stale.
-            beat(topic, group, consumer_name)
 
             if not entries:
                 continue

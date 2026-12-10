@@ -79,3 +79,43 @@ async def test_a_handler_slower_than_the_stale_age_is_not_mistaken_for_dead(monk
     finally:
         release.set()
         await _kill(task)
+
+
+async def test_reads_that_time_out_are_idle_until_redis_stops_answering_the_reclaim(monkeypatch):
+    """The demo, in miniature. redis-py ends every idle XREADGROUP in a TimeoutError at
+    BLOCK, and under CLIENT PAUSE too, so only the reclaim (every HEARTBEAT_S) tells
+    idle from paused: paused, it times out as well and the consumer goes stale."""
+    import redis.asyncio as aioredis
+
+    class TimesOut(FakeRedis):
+        paused = False
+
+        async def xreadgroup(self, *a, **kw):
+            await asyncio.sleep(0.01)
+            raise aioredis.TimeoutError("Timeout reading from localhost")
+
+        async def xautoclaim(self, *a, **kw):
+            if self.paused:
+                await asyncio.sleep(0.01)
+                raise aioredis.TimeoutError("Timeout reading from localhost")
+            return ("0-0", [])
+
+    fake = TimesOut([])
+    monkeypatch.setattr(stream, "get_redis", lambda: fake)
+
+    async def handler(payload):
+        pass
+
+    task = asyncio.create_task(stream.consume("topic", "g", handler, consumer_name="clf-w", block_ms=1))
+    try:
+        await asyncio.sleep(HB * 4)
+        assert _status_and_body(_health_reply()) == (200, "ok")  # idle
+        fake.paused = True
+        await asyncio.sleep(HB * 4)
+        status, body = _status_and_body(_health_reply())
+        assert status == 503 and list(json.loads(body)["stale"]) == ["topic/g/clf-w"]
+        fake.paused = False
+        await asyncio.sleep(HB * 3)
+        assert _status_and_body(_health_reply()) == (200, "ok")  # answered again
+    finally:
+        await _kill(task)
