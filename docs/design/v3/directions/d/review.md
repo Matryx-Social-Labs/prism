@@ -246,3 +246,16 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 - L9: deferred to phase 2b.
 - scores.md misses (Today's pieces of text, type styles on Today and the story, sizes on Today and the record,
   the first headline at 360 × 640): recorded in DESIGN.md §Density, deferred to phase 3.
+
+## Disposition in phase 2a (T-082, 2026-12-11)
+
+Numbers from `.context/t082-2a/measure.md` (§4, §7 and "After").
+
+- M4: closed by DESIGN.md §Material (the compact form, by fit) and §Size classes and the shell (destinations behind
+  Menu). At 320 with three lenses the finding was refuted (bar 296 px, Markets 100% visible; the five on one row,
+  You not hidden). It held for Kannada (1 to 2 destinations hidden) and for five lenses (Health 55%, Policy 0%).
+  After: five lenses take the compact form at 320 (page scroll 0); Kannada shows 3 destinations and Menu at 320 to
+  390; at 195 css px and at root 200% nothing scrolls sideways and nothing is cut.
+- L2: deferred to phase 4b. Confirmed in dark, refuted in light: the specular is 6 × 2 px at opacity 0.7, 5.33:1
+  against the bar in dark (half-maximum area 1.5 css px²), 1.05:1 in light. DESIGN.md has no rule for its size or
+  strength beyond "one specular, top left" (Open items).

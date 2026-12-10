@@ -19,7 +19,7 @@ page exists in Mobbin, so non-Latin type follows DESIGN.md and D's own specimens
 | mobile | Matter | everything about a piece in one muted line under the headline | the caps eyebrow over the headline (DESIGN.md has no eyebrows) |
 | mobile | South China Morning Post | body copy lighter and looser than the headline, readable at length on black | raw links in text |
 | mobile | Bloomberg | scale does the ranking; the fact line holds a time and a count only | the ticker strip, red chips |
-| desktop | Quartz | the full ladder on a dark ground with one fact row | the centred headline, the category pill |
+| desktop | Quartz | the full ladder on a dark ground with one fact row | the centred headline, the category tag |
 | desktop | The New York Times | few sizes, a narrow column | the italic headline (italic is for Latin quotes only) |
 | desktop | Matter | the measure held near 60 to 70 characters | the video pane |
 | desktop | Perplexity | a count of sources inside the fact line | the widget column |
@@ -37,7 +37,8 @@ A text style is four values. Each role below names them by token.
   `semantic.role.*`.
 - **Weight:** `primitive.fontWeight.light` (300), `.text` (400), `.mid` (500), `.strong` (600).
 - **Leading:** `primitive.lineHeight.latin-page`, `.latin-body`, `.latin-meta`; `.indic` and `.urdu` replace them in
-  those scripts. The record's leadings (0.8, 0.9, 1.08, 1.26, 1.36, 1.42, 1.55, 2) have no token: see Open.
+  those scripts. A control's label (a button, a chip, a destination, a top-bar control) takes the control leading
+  (1.3) in Latin and the script's own under `:lang()`, never a fixed 1 or 1.2. The record's leadings (0.8, 0.9, 1.08, 1.26, 1.36, 1.42, 1.55, 2) have no token: see Open.
 - **Colour:** `semantic.{theme}.ink` (headlines, figures, controls), `.ink-2` (labels, the languages, secondary
   words), `.ink-3` (facts, whose headline, times). A lens hue (`semantic.{theme}.lens.<slot>.hue`) reaches text only
   where DESIGN.md's Colour rules allow: "{Lens} read", the scope's lens name, the count of a happening the chosen
@@ -72,7 +73,7 @@ Only these. A new role is a change to DESIGN.md, not to a page.
 | default | the role as the table sets it | every page |
 | hover | a headline that is a link underlines (1 px, offset 0.18em); a footer link turns ink and underlines; gated to `(hover: hover) and (pointer: fine)` | `a.open:hover`, `.foot-links a:hover` |
 | pressed | text that is a link takes the buttons' tone over its whole target, at once | rows, timeline entries, `.tb`, `.dest` |
-| focus | the ring goes round the link's target, not the glyphs; see Accessibility | every link |
+| focus | the ring goes round the link's target, not the glyphs; on a row it is drawn on the row; see Accessibility | every link |
 | disabled | does not apply: text is never disabled; an unavailable control's text is in `button.md` | |
 | busy | the skeleton: `semantic.{theme}.raised-2` blocks cut square (`primitive.radius.record`), one line high, announced | `UI.loading` |
 | selected | a reader's own selection is `semantic.{theme}.ground` on `.ink`; the current item in a list is ink and weight 600 | `::selection`; the rail, search's pressed row |
@@ -120,7 +121,14 @@ All sizes are rem at a 16 px root, so a reader's text size applies. D's CSS stat
   photograph dissolves 15.95 · 15.32. Under `prefers-contrast: more` ink-3 steps up to ink-2.
 - **Text size.** Every size is rem, so 200% text grows every role; nothing that holds text has a fixed height.
 - **Focus ring** on a text link: 2 px `semantic.{theme}.focus` (`primitive.stroke.ring`), offset
-  `primitive.stroke.ring-offset`, corners `primitive.radius.ring`, with its 5 px ground halo.
+  `primitive.stroke.ring-offset`, corners `primitive.radius.ring`, with its ground halo
+  (`primitive.stroke.ring-halo`). A headline link inside a row draws its ring on the row, so the ring never lands
+  on the row's own meta words (measured at 1440 on the link: 2.85 · 3.09 against the meta glyphs, measure.md
+  "After"). A headline link is a block, so its ring is always drawn.
+- **Focus not obscured (2.4.11).** The floating bar never covers a focused link (`scroll-padding-block-end`).
+- **Reflow and text (1.4.10, 1.4.12).** Nothing scrolls sideways at 320 css px; no style uses an ellipsis or a line
+  clamp, and no box that holds text has a fixed height, so text spacing overrides wrap text rather than cut it
+  (measured after phase 2a at 195 css px and root 200%: page scroll 0; text spacing not measured yet).
 - **Reduced motion.** Text never moves on its own. The scope line's words (`primitive.duration.scope`) and the
   count's re-ink (`.ink`) become instant.
 
@@ -157,16 +165,13 @@ Wrong:
 ## Open
 
 - The record's leadings (0.8, 0.9, 1.03, 1.08, 1.26, 1.35, 1.36, 1.42, 1.55, 1.9, 2, 2.15) and the letter-spacings
-  (−0.045em, −0.03em, −0.02em, −0.014em) have no token; DESIGN.md states them in the Type table. Tokenise (phase 2a,
-  for T-084).
-- **D contradicts DESIGN.md:** D states every size in px (`tokens.css`, zero rem); DESIGN.md requires rem. Already
-  DESIGN.md open item 3; fixed in D this phase.
-- **D contradicts DESIGN.md:** DESIGN.md says every text-voice line in an Indian script sets at
-  `primitive.lineHeight.indic` (1.6); D fixes the leading on `.whose` (1.4), `.dest`, `.chip`, `.tb` (1.2), `.btn`
-  (1), `.read`, `.more-link`, `.scope` (1.3), so those do not take 1.6 in Hindi or Kannada (phase 2a: use the
-  script leading, or DESIGN.md exempts one-line controls).
+  (−0.045em, −0.03em, −0.02em, −0.014em) have no token; DESIGN.md states them in the Type table. Tokenise (phase 4a,
+  with T-084).
+- **D differs from DESIGN.md:** text-voice lines that are not controls fix their own leading in D (`.whose` 1.4;
+  `.read`, `.more-link`, `.scope` 1.3), so they do not take `primitive.lineHeight.indic` in Hindi or Kannada
+  (gallery, phase 4a).
 - The wordmark's family is written as `"Newsreader", Georgia, serif` in D, not the `record` token; it is Latin only,
-  so it is the same face (phase 2a: name it by token).
-- Indian-script headline leading (1.42, desktop 1.35) to be checked in Kannada, Malayalam and Telugu (DESIGN.md open
-  item 5, phase 2b).
+  so it is the same face (phase 4a: name it by token).
+- Indian-script headline leading (1.42, desktop 1.35) to be checked in Kannada, Malayalam and Telugu (DESIGN.md Open
+  items, phase 2b).
 - Indian-language interface strings are drafts until T-046.

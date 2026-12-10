@@ -2,10 +2,12 @@
 
 ## Purpose
 
-A toast says, in one short line, that an action the reader just took has worked, when the page would not otherwise
-say it in place: "Following" after Follow, "Link copied" after Share (D's strings). It appears above the lens bar,
-stays a few seconds, and goes by itself. It holds no control and never takes focus. It is never an error, a
-warning, a choice or anything the reader would lose by missing it.
+A toast says, in one short line, that an action the reader just took has worked: "Following" after Follow (D's
+string). It is allowed only when the same news also shows in place (the button now reads Following), so it is a
+second, passing voice for a result the page already shows. It appears above the lens bar, stays 5 s, and goes by
+itself. It holds no control and never takes focus. It is never an error, a warning, a choice or news found nowhere
+else. **Share does not toast:** it confirms with a status line in place and reports a failure with a
+`role="alert"` line (DESIGN.md, Numbers, coverage and state).
 
 ## References
 
@@ -46,9 +48,9 @@ both: one line naming what happened, no Undo, gone by itself.
 | padding, gap | `primitive.space.2` by `primitive.space.4`; gap `primitive.space.2` | |
 | height | at least `primitive.size.target` | |
 | width | its content, at most `component.toast.width`; `primitive.space.3` from each screen edge | |
-| position | fixed, centred, `primitive.space.3` above the floating bar (the bar's offset from the foot plus `component.lens-key.height` plus twice `component.bar.padding`) | no single token (Open 3) |
+| position | fixed, centred, `primitive.space.3` above the floating bar as it is drawn: the bar's offset from the foot plus its own height, which grows with text (rem) and with the compact form | no single token (Open 3) |
 | layer | `primitive.z.toast`, above `primitive.z.dock` | |
-| live region | the toast's element is in the page from the start, empty, so its words are announced when they arrive | |
+| live region | the toast's element is in the page from the start, empty, so its words are announced when they arrive; its words are cleared when it leaves | |
 
 ## Variants
 
@@ -59,15 +61,15 @@ no toast with a title.
 
 | state | what it looks like | trigger |
 |---|---|---|
-| default | shown: surface, check, words; above the bar | an action that confirms with a toast succeeds |
+| default | shown: surface, check, words; above the bar | Follow succeeds |
 | hover | does not apply: the toast holds no control and takes no pointer (`pointer-events: none`), so nothing under it is blocked | |
 | pressed | does not apply, as hover | |
 | focus | does not apply: the toast never takes focus; focus stays on the control that acted | |
 | disabled | does not apply: nothing in it can be used | |
 | busy | does not apply: a toast reports a finished action; an action in progress is busy on its own control (Follow's "Following…", `aria-busy`) | |
 | selected | does not apply | |
-| empty | at rest the live region is in the page, empty and invisible | before any message, and after one leaves |
-| error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast (D's Share shows none when the copy fails) | |
+| empty | at rest the live region is in the page, empty and invisible; its text is removed when a message leaves, so browse mode never reads stale words | before any message, and after one leaves |
+| error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast; it shows its alert line in place | |
 
 A second message while one shows replaces its words and starts its time again; toasts never stack.
 
@@ -85,10 +87,10 @@ On a screen under 480 px high, where the bar is not pinned, the toast keeps its 
 
 ## Content rules and limits
 
-- **One short line**: what happened, in the past or as the new state ("Link copied", "Following"). No sentence
-  about anything else, no count, no lens hue, no link.
-- **Only for news the reader loses nothing by missing**: the result is already true and either shows in place
-  (the button's new state) or can be checked again. Anything else goes in the page.
+- **One short line**: what happened, as the new state ("Following"). No sentence about anything else, no count, no
+  lens hue, no link.
+- **Only when the same news also shows in place** (the button's new word). A result the page does not otherwise
+  show (a copied link) is a status line in place, not a toast.
 - **Wraps, never cut.** A long translation wraps inside `component.toast.width`; the toast grows taller.
 - **Devanagari and Kannada.** `semantic.role.small` holds the 15 px step, above the Indian-script floor; leading
   `primitive.lineHeight.indic`.
@@ -103,13 +105,20 @@ On a screen under 480 px high, where the bar is not pinned, the toast keeps its 
   shown for 5 s (D's `TOAST_MS`), with no control. Why: WCAG 4.1.3 (Status Messages) asks that a message reporting
   the result of an action be announced without moving focus, which a status region does; polite, because a
   confirmation must not interrupt what is being read, and `alert` is kept for errors. WCAG 2.2.1 (Timing
-  Adjustable) does not bind it, because its going away takes nothing from the reader: it holds no control, and its
-  news is already true in place or can be checked again. A message that needs a control, or that says something
-  found nowhere else, is therefore not a toast.
+  Adjustable) concerns time limits on content a reader needs; it has no exception for "nothing is lost", so the
+  toast rests on the rule above instead: the same news is also shown in place, so the toast is a redundant,
+  non-essential notification and no time limit is set on anything the reader needs. Its fixed 5 s is acceptable
+  only because of that. A message that needs a control, or that says something not shown in place, is therefore
+  not a toast.
 - **Name.** The words are the whole message; the check is `aria-hidden`.
 - **Keyboard.** None: it is not in the focus order.
 - **Targets.** None of its own; it takes no pointer, so it never covers a target.
-- **Gap.** At least `primitive.space.2` from the bar (measured 10 px at 320 and 390).
+- **Gap.** At least `primitive.space.2` from the bar (measured 10 px at 320 and 390; the spec places it
+  `primitive.space.3` above, Open 6).
+- **Focus not obscured (2.4.11).** It takes no pointer and no focus, and sits above the bar, never over a focused
+  control's place in the page's end padding.
+- **Reflow and text (1.4.10, 1.4.12).** At 320 css px it is the screen less `primitive.space.3` a side and wraps;
+  at 200% text and with text spacing overridden it grows taller (not measured yet with text spacing).
 
 | pair | dark | light | source |
 |---|---|---|---|
@@ -130,12 +139,12 @@ On a screen under 480 px high, where the bar is not pinned, the toast keeps its 
 Right:
 
 - "Following" after Follow is pressed, while the button itself now reads Following.
-- "Link copied" after Share copies the address, only when the copy worked.
 - One toast at a time, the newest words replacing the old.
 
 Wrong:
 
 - An error, a lost connection or a failed load as a toast.
+- "Link copied" as a toast: Share confirms in place, beside the control.
 - An Undo, a link or a close button in a toast.
 - A toast to explain a lens, announce a new edition, or advertise anything.
 - A toast at the top of the screen, over the bar, or in the lens hue.
@@ -156,11 +165,14 @@ drafted string with Dynamic Type at its largest; that VoiceOver and TalkBack rea
 
 ## Open
 
-1. **No token for its time on screen** (5 s, `TOAST_MS` in D's `ui.js`). Phase 2a tokens.
+1. **No token for its time on screen** (5 s, `TOAST_MS` in D's `ui.js`). Phase 4a, with T-084.
 2. **Desktop placement.** From 1024 the bar is docked in the masthead, yet D keeps the toast where the floating
    bar would be. The references put it bottom centre or in a bottom corner. Phase 3.
 3. **No single token for its offset** above the floating bar; D computes it from the bar's parts and a raw 16 px
-   foot offset that is not the safe-area-aware offset the bar uses. Phase 2a tokens.
-4. **Under an open sheet** the toast is hidden by the modal's top layer ([`sheet.md`](sheet.md) Open 5). Phase 3.
+   foot offset that is not the safe-area-aware offset the bar uses, and does not follow the bar's growth. Phase 4a.
+4. **Under an open sheet** the toast is hidden by the modal's top layer ([`sheet.md`](sheet.md) Open 6). Phase 3.
 5. D's toast is `role="status"` with an explicit `aria-live="polite"`; the explicit attribute is redundant and
-   harmless. DESIGN.md (Open 5) left the role and timing to phase 2b; this spec decides them now (above).
+   harmless.
+6. **D differs from this spec:** D toasts "Link copied" after Share and swallows a failed copy; it leaves the
+   toast's words in the region after it hides; it sits 10 px above the bar, where this spec says
+   `primitive.space.3`. D follows this spec; what D does not yet draw is the gallery's, phase 4a.

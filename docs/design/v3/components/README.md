@@ -16,31 +16,54 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 | [`button.md`](button.md) | the main action, the outlined action, the quiet text control | 2a | written |
 | [`chip.md`](chip.md) | the filter chip row and its "{n} more" control | 2a | written |
 | [`navigation.md`](navigation.md) | the masthead, the five destinations, Menu, the top bar, the rail, the skip link | 2a | written |
-| `lens-switch.md` | the lens bar, its panes and the drop | 2a | another writer |
-| `sheet.md` | the sheet (Menu, Who reported it) | 2a | another writer |
-| `toast.md` | the toast | 2a | another writer |
+| [`lens-switch.md`](lens-switch.md) | the lens bar, its panes, the drop, its compact form, and the lens reading | 2a | written |
+| [`sheet.md`](sheet.md) | the sheet (Menu, Who reported it, the lens choice, a chip row's rest) | 2a | written |
+| [`toast.md`](toast.md) | the toast | 2a | written |
 
 Later batches (2b reading components, 2c partly built, 2d new) add rows here and follow the template below.
 
 ## Decisions every spec carries (orchestrator, phase 2a)
 
-These are rules, not proposals. Each spec repeats the ones that touch it.
+These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
-1. **Glass fill alpha is 0.82 in both themes** (`semantic.{theme}.glass.fill`). At 0.72 the names on the bar fell
-   under 4.5 over pure black and pure white backdrops (worst 3.31 dark, 3.53 light); at 0.82 the worst pixel is 4.57
-   dark and 4.54 light (measure.md §1).
-2. **The focus ring carries a ground-coloured halo**: two 1 px halos (one each side of the ring) inside the lens bar,
-   a 5 px halo outside the ring elsewhere (2 offset + 2 ring + 1). It keeps the ring at 3:1 or more over the drop,
-   a photograph and the wordmark (measure.md §2).
-3. **A chosen chip is marked by a 2 px border against 1 px, weight 600 against 400, and `aria-pressed="true"`**,
-   never by its fill alone (the fill is 1.25 dark, 1.16 light against the ground).
-4. **Sizes that hold text are rem; bars use `min-height`**, never a fixed `height`, so a reader's text size and
-   200% zoom grow them instead of clipping them.
-5. **Separate controls keep at least 8 px (`primitive.space.2`) between their targets.** Segments of one control
-   may abut when each segment is at least 44 px.
-6. **Navigation never clips.** Destinations that do not fit move behind Menu; none is scrolled out of sight.
-7. **Focus order is DOM order.** No `tabindex` above 0; the visual order follows the DOM.
-8. **Lens names stay English** until the product has translated strings (T-046), marked `lang="en"`.
+1. **Lens bar compact form, by fit.** When the lens names do not fit, the bar becomes one full-width control (the
+   chosen lens's shape and name, a disclosure icon, no drop) that opens a sheet of plain rows: the same radio
+   group. Fit decides, never a breakpoint; the bar never scrolls.
+2. **Navigation never scrolls or clips.** Destinations that do not fit move behind Menu; any that fits is shown.
+   When Following is behind Menu, its count moves onto Menu.
+3. **Names on glass hold 4.5:1** over pure black and pure white in both themes, enforced by the token check. The
+   glass fill (72%) over a tone-mapped backdrop is the treatment (`semantic.{theme}.glass.fill`,
+   `semantic.{theme}.glass-tone`); measured worst pixel 5.31 dark, 5.05 light.
+4. **Focus is the ring plus a ground-coloured halo** (`primitive.stroke.ring-halo`). The halo is a hard band of
+   ground, not a shadow. On a row the ring is drawn on the row. Focus never lands under the floating bar
+   (`scroll-padding-block-end`); the bar floats over content at rest, and the page's end padding clears the last
+   row.
+5. **The lens bar follows the masthead** in the DOM and in focus order on every page, though on a phone it is drawn
+   at the foot, because the lens changes how everything below it reads.
+6. **Slot shapes:** slot 5 a portrait rectangle, slot 6 a landscape rectangle, 1.5 px corners (`rect-portrait`,
+   `rect-landscape`); both open for the founder. A lens without a shape does not ship.
+7. **Lens names are translated strings.** D prints English only because the product has no translated strings
+   yet: an Open item for T-046, not a rule.
+8. **A locked lens shows a word**, not only an icon. Following's count is a number in the text voice; a chip row
+   stays on one line and "{n} more" opens the rest in a sheet (DESIGN.md Density).
+9. **The current or chosen item** (a destination, a rail item, a sheet's row, a chip) carries a 2 px ink edge in
+   every language, never tone alone.
+10. **A toast** is `role="status"`, 5 s, holds no control and never takes focus, and is allowed only when the same
+    news also shows in place. Share does not toast: it confirms with a status line in place and reports a failure
+    with a `role="alert"` line. Follow may toast.
+11. **Separate controls keep at least `primitive.space.2` (8 px) apart** (a house rule, stricter than WCAG 2.5.8).
+    Segments of one control may abut when each is at least 44 px.
+12. **A control's leading is a token** (the control leading in Latin; the script's own under `:lang()`), never a
+    fixed 1 or 1.2. Sizes that hold text are rem; bars use `min-height`. A chip's press under reduced motion
+    shows by colour.
+13. **Motion is DESIGN.md's table.** No scan line; "{Lens} read" appears on `primitive.duration.lens-read`; the
+    sheet slides in from the foot and leaves the same way.
+14. **Accessibility sections name** 1.4.10 (reflow at 320 css px), 1.4.12 (text spacing) and 2.4.11 (focus not
+    obscured) where they apply. Chip filtering announces its result count in a polite status. Follow says its state
+    by its changing word, with no `aria-pressed` ([`button.md`](button.md)).
+15. **A chosen chip** is marked by its 2 px edge, weight 600 and `aria-pressed="true"`, never by its fill alone
+    (the fill is 1.25 dark, 1.16 light against the ground, measure.md §3).
+16. **Focus order is DOM order.** No `tabindex` above 0.
 
 ## Size classes
 

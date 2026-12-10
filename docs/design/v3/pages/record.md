@@ -47,19 +47,23 @@ quotes, each with one attribution form: the speaker in ink, their role, then the
 labelled "reported" and never set as a quote; a translation says so.
 
 **The story it belongs to (`#f-story`).** "Part of" as the section head, the story's name (a 44 px link to the
-story), its developments in words and counts, and Follow (outlined, `aria-pressed`).
+story), its developments in words and counts, and Follow (outlined; its word says the state, Follow or Following).
 
-**Actions.** Ask (the filled control) and Share.
+**Actions.** Ask (the filled control) and Share. Share confirms with a status line in place, beside it, and a
+failed copy is one `role="alert"` line; it never toasts.
 
 ## Motion
 
-Lens flip: ui.js's scan and re-ink on the count's hue and the brief (560 ms diffusion; reduced motion swaps
-instantly). The photograph fades in (320 ms). The page adds no motion of its own.
+A lens change: DESIGN.md's motions (the count re-inks in the hue, `primitive.duration.ink`; the brief's mask
+reveal, `primitive.duration.diffuse`; reduced motion swaps instantly). No scan line. The photograph fades in
+(320 ms; DESIGN.md Open items, phase 2b). The page adds no motion of its own.
 
 ## Gestures, keyboard and focus
 
-No swipe on the record (it scrolls; stepping is Today's sequence). Focus order: top bar (back, Share), headline,
-the brief, the sections in order (each report link, each quote's source), story, Follow, Ask, Share, the bar.
+No swipe on the record (it scrolls; stepping is Today's sequence). Focus order: the skip link, the wordmark, Menu,
+the top bar (back, Share), then the lens bar (it follows the masthead on every page, though a phone draws it at the
+foot), then the headline, the brief, the sections in order (each report link, each quote's source), story, Follow,
+Ask, Share. Focus is never under the floating bar (`scroll-padding-block-end`).
 Section anchors (`#f-who`) are real targets: Today's "Who reported it" link lands on them. Every target 44 px or
 more at 390 and 1440, measured (each report's headline link has a 44 px hit area). Menu opens the five as a dialog;
 Escape closes it and returns focus to Menu.

@@ -36,7 +36,7 @@ the hover flood; nothing else changes.
 | side padding | `primitive.space.5` |
 | edge | `primitive.stroke.outline` in `semantic.{theme}.ink` (outlined and main alike) |
 | main fill · its word | `semantic.{theme}.ink` · `semantic.{theme}.ground` |
-| word | `primitive.fontFamily.text`, `semantic.role.ui`, `primitive.fontWeight.strong` |
+| word | `primitive.fontFamily.text`, `semantic.role.ui`, `primitive.fontWeight.strong`; leading the control leading (1.3), the script's own under `:lang()`, never a fixed 1 |
 | icon (optional, before the word) | an interface icon from the line set, gap `primitive.space.2`; size and stroke have no token (Open) |
 | hover flood | ink mixed at `semantic.{theme}.flood-reader` |
 | press | `component.press.scale`, `primitive.duration.press`, `primitive.easing.out` |
@@ -50,8 +50,9 @@ the hover flood; nothing else changes.
 - **Main** (`.btn--main`): filled ink. One per screen at most: Next and End at the foot of a happening, Ask on a
   record. It has no hover flood.
 - **Outlined** (`.btn`): every other action. Follow, Share, the End's follow prompt, Try again.
-- **Toggle**: an outlined button with `aria-pressed` whose word says the state: Follow, then "Following". Pressing it
-  again undoes it. D's Follow.
+- **Toggle**: an outlined button whose word says the state: Follow, then "Following". Pressing it again undoes it.
+  D's Follow. It carries **no `aria-pressed`**: the changing word is the state, as DESIGN.md's "words carry state"
+  and its vocabulary ("Follow") ask, and a changing label with `aria-pressed` would announce the state twice.
 - **With an icon**: an icon before the word (Share). The icon mirrors in a right-to-left page when it points.
 - **Quiet text control** (`.linkish`): an underlined word with no edge, for an action inside a line or a field
   (Clear). It keeps the 44 px target.
@@ -64,10 +65,10 @@ the hover flood; nothing else changes.
 | default | as Anatomy | drawn (sheet: Main · secondary) |
 | hover | outlined and quiet only: the ink flood at `flood-reader`; gated to `(hover: hover) and (pointer: fine)`; the main button has none | in CSS; not drawn on the sheet |
 | pressed | shrinks to `component.press.scale` while held; outlined takes the 11% flood, main turns `ink-2`; under reduced motion colour only | drawn (sheet: Pressed) |
-| focus | the 2 px ink ring, offset 2 px, corners `primitive.radius.ring`, with a 5 px ground halo outside it | ring drawn; the halo is not |
+| focus | the 2 px ink ring, offset 2 px, corners `primitive.radius.ring`, with its ground halo (`primitive.stroke.ring-halo`) outside it | ring drawn; the halo not yet drawn on the sheet: gallery, phase 4a |
 | disabled | `aria-disabled="true"`: edge ink-3, word ink-2, no fill, no press; it stays focusable and its reason is visible text beside it, joined by `aria-describedby` | drawn (sheet: Unavailable, with its reason) |
 | busy | the word becomes the verb in progress ("Following…"), `aria-busy="true"`, the same box; no spinner | drawn (sheet: Busy) |
-| selected | a toggle that is on: `aria-pressed="true"` and its word says so ("Following"); the edge stays ink; a status message confirms | in the pages' behaviour (ui.js `follow`); not drawn on the sheet |
+| selected | a toggle that is on: its word says so ("Following"); the edge stays ink; a toast may confirm, since the word already shows the news in place | in the pages' behaviour (ui.js `follow`); not drawn on the sheet |
 | empty | does not apply: a button always carries its word | |
 | error | the button returns to its previous word and state, and one line beside it says what failed, with `role="alert"` | not drawn in D |
 
@@ -96,14 +97,20 @@ The word's size is rem, so the button grows with the reader's text size; its hei
 ## Accessibility
 
 - **Role and name.** `<button type="button">`, or `<a href>` when it navigates. The name is the visible word; the
-  icon is `aria-hidden`. A toggle carries `aria-pressed`. Busy carries `aria-busy="true"`.
+  icon is `aria-hidden`. A toggle's name is its changing word, with no `aria-pressed` (Variants). Busy carries
+  `aria-busy="true"`.
 - **Keyboard.** Enter and Space press a button; Enter follows a link. An unavailable button is reached by Tab and
   does nothing when pressed, so its reason can be read.
 - **Focus ring.** 2 px `semantic.{theme}.focus` (`primitive.stroke.ring`), offset `primitive.stroke.ring-offset`,
-  corners `primitive.radius.ring`, as an `outline` (forced colours: `Highlight`), with a 5 px
-  `semantic.{theme}.ground` halo outside it. Ring on ground 16.63 · 16.30, on raised-2 (a sheet) 14.28 · 18.25.
+  corners `primitive.radius.ring`, as an `outline` (forced colours: `Highlight`), with its
+  `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`) outside it. Ring on ground 16.63 · 16.30, on
+  raised-2 (a sheet) 14.28 · 18.25.
+- **Focus not obscured (2.4.11).** The floating bar never covers a focused button (`scroll-padding-block-end`).
 - **Target and gap.** At least 44 × 44 (measured: smallest `button.btn` 84.5 × 44, `a.btn` 99.6 × 44). Separate
-  buttons keep at least 8 px apart (measured in a button row at 390: 8, passes).
+  buttons keep at least `primitive.space.2` apart (measured in a button row at 390: 8, passes).
+- **Reflow and text (1.4.10, 1.4.12).** At 320 css px a row of buttons wraps; at 200% text and with text spacing
+  overridden a long word wraps inside its button, which grows (its height is a minimum). Text spacing is not
+  measured yet.
 - **Contrast** (dark · light): main word, ground on ink 16.63 · 16.30; main pressed, ground on ink-2 8.37 · 6.85;
   outlined word and edge, ink on ground 16.63 · 16.30; unavailable word, ink-2 on ground 8.37 · 6.85, its edge ink-3
   on ground 5.83 · 5.27 (non-text, 3:1 required); ink on the hover flood 13.35 · 13.99 (measure.md §3, the same
@@ -140,16 +147,11 @@ Wrong:
 
 ## Open
 
-- The 5 px focus halo has no token (phase 2a, with T-084).
-- The interface icon's sizes (20 px, 16 px) and stroke (1.75) have no token (phase 2a).
+- The interface icon's sizes (20 px, 16 px) and stroke (1.75) have no token (phase 4a).
 - **D differs from the token set:** the outlined button's pressed flood is a literal 11% in both themes, where the
-  hover flood is `flood-reader` (11% dark, 7% light). Tokenise it, and measure ink on the light 11% flood (phase 2a).
-- **D contradicts DESIGN.md:** `.btn` sets its leading at 1, so a wrapped word in an Indian script would collide;
-  DESIGN.md asks 1.6 for every text-voice line in those scripts (phase 2a).
-- DESIGN.md lists the disabled state as undecided (open item 5, phase 2b); this spec takes D's form (focusable,
+  hover flood is `flood-reader` (11% dark, 7% light). Tokenise it, and measure ink on the light 11% flood (phase 4a).
+- **D differs from this spec:** D's Follow sets `aria-pressed` beside its changing word (gallery, phase 4a).
+- DESIGN.md lists the disabled state as undecided (Open items, phase 2b); this spec takes D's form (focusable,
   `aria-disabled`, reason beside it) for the founder to confirm in 2b.
-- Hover: not yet drawn in D: gallery, phase 4a.
-- Selected (a toggle that is on): not yet drawn in D: gallery, phase 4a.
-- Error: not yet drawn in D: gallery, phase 4a.
-- The focus halo: not yet drawn in D: gallery, phase 4a.
+- Hover, selected (a toggle that is on), error and the focus halo: not yet drawn in D: gallery, phase 4a.
 - Button word lengths are not fixed until T-046 sets the strings.

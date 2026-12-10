@@ -39,9 +39,9 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | masthead | not pinned; scrolls with the page | `primitive.z.masthead`; side margin `component.shell.gutter` (phone), `component.shell.page-x` (from 1024); row `min-height` `component.shell.masthead-height`, from 1024 `component.shell.masthead-height-desktop` |
 | wordmark | one link, named by the address, "readPrism.news" | Newsreader (`primitive.fontFamily.record`), `semantic.role.row`; "Prism" `fontWeight.strong` in `ink`, "read" and ".news" `fontWeight.text` in `ink-2`; the mark at 20 px (no token) |
 | the day, or the scope | a status line, Today, the End and search only | `semantic.role.small`, `ink-2`; the lens name in its hue (see `lens-switch.md`) |
-| the five | a `nav` of five links | `semantic.role.ui`, `fontWeight.text`, `ink-2`; current: `fontWeight.strong`, `ink`; target `primitive.size.target`; gap at least `primitive.space.2`; side padding 10 px, 4 px under 375 (no token) |
-| Following's count | how many followed stories moved, beside the word | `primitive.fontFamily.mono`, `semantic.role.mono-min`, `ink` |
-| Menu | a button with the menu icon and the word "Menu" | `semantic.role.ui`, `ink`; target `primitive.size.target` |
+| the five | a `nav` of five links | `semantic.role.ui`, `fontWeight.text`, `ink-2`; current: `fontWeight.strong`, `ink` and a 2 px ink edge, shape `primitive.radius.control`; target `primitive.size.target`; gap at least `primitive.space.2`; side padding 10 px, 4 px under 375 (no token) |
+| Following's count | how many followed stories moved, beside the word | a number in the text voice, `semantic.role.ui`, `ink` (never mono: it is a count, not provenance) |
+| Menu | a button with the menu icon and the word "Menu"; it carries Following's count when Following is behind it | `semantic.role.ui`, `ink`; target `primitive.size.target` |
 | top bar | the way back · `{k} of {n}` · Share | row `min-height` `component.shell.masthead-height`; controls as Menu; `{k} of {n}` in `semantic.role.meta`, its digits mono |
 | press tone | the buttons' tone over a pressed target | ink mixed at 11% (no token), shape `primitive.radius.control` |
 | rail | a `nav` named by its label, from 1024, only where a page has one | width `component.shell.rail`; sticky |
@@ -55,8 +55,9 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 - **Menu**: opens a sheet holding the five, one a line (`sheet.md`). Escape closes it and returns focus to Menu.
 - **Top bar**: on a page that shows one thing. The way back is named for where it goes ("Back to Today", "Back to
   the story") and keeps the theme, the language and the lens. `{k} of {n}` only for a happening in the edition
-  ("End" on the End); empty otherwise. Share copies the address and confirms with a toast. From 1024 `{k} of {n}`
-  stands above the headline instead.
+  ("End" on the End); empty otherwise. Share copies the address and confirms with a status line in place, beside
+  it; a failed copy is one `role="alert"` line. Share never toasts. From 1024 `{k} of {n}` stands above the
+  headline instead.
 - **Rail** (from 1024): a `nav` named by its title, e.g. "Stories that run for days" on a story; its title is a
   label, not a heading. Not drawn when it would be empty.
 - **Bottom tab bar**: not used on the web (Purpose). The app's form is open.
@@ -68,10 +69,10 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | default | the five in ink-2 at 400; Menu, back and Share in ink with their icons | drawn (sheet: The page shell) |
 | hover | does not apply: D gives navigation no hover; the press tone answers a pointer as it does a finger | |
 | pressed | the 11% ink tone over the whole target, capsule-shaped, at once (no transition); the platform's tap flash is off | in CSS; not drawn |
-| focus | the 2 px ink ring, offset 2 px, with a 5 px ground halo outside it; the five's row pads its scroll box so no ring is cut | ring drawn; halo not drawn |
+| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`) outside it; nothing clips the ring | ring drawn; halo drawn on the destinations over the photograph (measure.md "After") |
 | disabled | does not apply: no destination, Menu or Share is ever unavailable in D | |
 | busy | does not apply: a destination navigates and the page it opens shows its own loading; Menu opens at once | |
-| selected | the current destination: `aria-current="page"`, ink, weight 600; the same in Menu's sheet; the rail's current item likewise, never a side stripe | drawn |
+| selected | the current destination: `aria-current="page"`, ink, weight 600 and a 2 px ink edge, in every language; the same in Menu's sheet and on the rail's current item; never tone alone, never a side stripe | ink and weight drawn; the edge not yet drawn in D: gallery, phase 4a |
 | empty | the top bar's middle is empty for a record outside the edition; a rail with nothing in it is not drawn | drawn (`record.html?one=1`) |
 | error | does not apply: the frame is not loaded data; a page's error sits in `main` while the frame stays usable | |
 
@@ -79,7 +80,7 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 
 | class | rule |
 |---|---|
-| compact-narrow | as compact, the five set closer; any destination that does not fit at its target and gap moves behind Menu |
+| compact-narrow | as compact, the five set closer; a destination that does not fit at its target and gap moves behind Menu, and any that fits is shown |
 | compact | masthead row (wordmark, the day) and the five's row; or wordmark and Menu, then the top bar; the lens bar floats at the foot |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
 | expanded | one row of `component.shell.masthead-height-desktop`: wordmark, the day or scope (may take two lines), the five, the lens bar docked at the end (at most `component.bar.max-width-desktop`); the rail where a page has one |
@@ -89,13 +90,15 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
 
 ## Content rules and limits
 
-- **Never clip, never wrap.** The five keep one line. Destinations that do not fit move behind Menu, in order; none
-  is scrolled out of sight. Menu's sheet always holds all five.
+- **Never clip, never wrap, never scroll.** The five keep one line. Destinations that do not fit move behind Menu;
+  any that fits is shown, so a short word later in the row is not hidden behind a long one. None is scrolled out of
+  sight. Menu's sheet always holds all five. When Following is behind Menu, its count moves onto Menu.
 - The wordmark is never cut, never "Prism" alone. The scope may take two lines; "reads {k} of {n}" never splits.
 - The way back names its destination in full; it wraps inside its control rather than shrink below the target.
-- Following's count is printed as a number.
-- **Scripts.** Kannada's five are the longest D carries (one went past the row at 320 and 390 in D). In Urdu every
-  destination sets at 400, so the current one is ink against ink-2 and `aria-current`.
+- Following's count is printed as a number in the text voice, never capped ("9+") and never in mono.
+- **Scripts.** Kannada's five are the longest D carries (after phase 2a: three shown and Menu at 320 to 390). In
+  Urdu every destination sets at 400, so the current one is told by its 2 px ink edge as well as ink and
+  `aria-current`. Every label takes the script's leading under `:lang()` (README decision 12).
 - **Right to left.** The masthead and the top bar follow the page's direction; the back arrow mirrors, Share's icon
   does not; figures in `{k} of {n}` stay left to right.
 
@@ -104,15 +107,26 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
 - **Landmarks.** One `header` for the masthead, the five in a `nav` named "Primary" (translated), the rail a `nav`
   named by its label, the top bar a `header`; every `nav` named. One `h1` per page, never in the frame.
 - **Names.** The wordmark's name is the address. A destination's name is its word; Following with a count is named
-  "Following, {k} stories moved", the count hidden. Menu is `aria-haspopup="dialog"`.
-- **Keyboard and order.** Focus order is DOM order: the skip link, the wordmark, Menu or the five, then what the DOM
-  puts next. Menu opens a modal dialog; Escape closes it and focus returns to Menu.
+  "Following, {k} stories moved", the count hidden; Menu carrying that count says the same words in its name. Menu
+  is `aria-haspopup="dialog"`.
+- **Keyboard and order.** Focus order is DOM order: the skip link, the wordmark, Menu or the five (and on a page
+  that shows one thing, the top bar), then the lens bar, then `main`. The lens bar follows the masthead on every
+  page, though on a phone it is drawn at the foot (README decision 5). Menu opens a modal dialog; Escape closes it
+  and focus returns to Menu.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
-  `primitive.radius.ring`, with a 5 px `semantic.{theme}.ground` halo. Measured without the halo (measure.md §2):
-  on the skip link 1.99 · 2.38 (fails: it sits on the wordmark), with it 16.63 · 16.16; on the five over the
-  photograph the sampled placements pass (lowest 8.57 · 10.69), the photograph's worst pixel is 1.22 · 1.11.
+  `primitive.radius.ring`, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`). Measured
+  without the halo (measure.md §2): on the skip link 1.99 · 2.38 (fails: it sits on the wordmark), with it
+  16.63 · 16.16; the photograph's worst pixel is 1.22 · 1.11, which is why the halo borders the ring. With the halo,
+  the five over the photograph measure at least 6.68 · 8.56 (measure.md "After").
+- **Focus not obscured (2.4.11).** The masthead is not pinned; the floating lens bar never covers a focused control
+  (`scroll-padding-block-end`, DESIGN.md Lines).
 - **Targets and gaps.** At least 44 × 44 (measured: `a.wm` 151.7 × 44, `a.dest` 44 × 44, Menu 69 × 44, back
-  83.3 × 44, Share 82.1 × 44). Separate targets keep at least 8 px apart.
+  83.3 × 44, Share 82.1 × 44). Separate targets keep at least `primitive.space.2` apart (measured after phase 2a:
+  at least 8.0 px in all 77 page, width and language cases).
+- **Reflow and text (1.4.10, 1.4.12).** At 320 css px and at 200% text nothing scrolls sideways and nothing is cut:
+  the rows grow (`min-height`), and what does not fit moves behind Menu (measured after phase 2a at 195 css px and
+  root 200%: page scroll 0, 0 cut). Text spacing overrides are not measured: the fit check must run again when
+  spacing changes.
 - **Contrast** (token check, dark · light): a destination, ink-2 on ground 8.37 · 6.85; the current one, ink on
   ground 16.63 · 16.30; in Menu's sheet on raised-2, ink-2 7.19 · 7.66 and ink 14.28 · 18.25; the scope in the
   desktop masthead 8.37 · 6.85 (system.md §3).
@@ -129,6 +143,8 @@ Right:
 Wrong:
 - Icons without words for any destination.
 - A sixth destination squeezed into the row, or the five scrolled sideways with one out of sight.
+- Hiding a destination that fits because one before it does not.
+- Following's count as "9+", or in mono.
 - An underline or a side stripe for the current item.
 - A pinned masthead on a phone as well as the floating lens bar.
 
@@ -146,25 +162,13 @@ Wrong:
 
 - **The app's form of the five** (a system tab bar beside the lens bar, or the web's form) is undecided; a tab bar
   is a second pinned bar under DESIGN.md's density limit (phase 3, app lane).
-- **This phase's decision contradicts DESIGN.md:** DESIGN.md (Size classes) says a longer set of the five "scrolls
-  inside its row with the bar's edge fade"; the decision is that they never clip and move behind Menu. Amend
-  DESIGN.md (phase 2a). In D the row scrolls: Kannada hides 1 at 320 and 390, 2 under stress at 320; at 200% zoom
-  (195 css px) 2 of 5 are cut.
-- **D contradicts the gap rule** (DESIGN.md open item 4, now decided): destinations 2 px apart (0 under 375), the
-  wordmark 2 px from the first, Back and Menu and Menu and Share 4 px. D's English five fill the 320 row exactly with
-  no gap, so with 8 px some move behind Menu there: measure when D is fixed (phase 2a).
-- **D uses fixed heights:** `.mast-row` and `.tbar` set `height: 48px`; at 200% zoom the masthead's content is
-  62 px in a 48 px row and a record page scrolls sideways 69 px. `min-height` and rem (phase 2a). How the wordmark
-  and Menu share a 195 css px row is to be settled with that fix (phase 2a).
-- **Page notes contradict D's DOM order:** story.md and search.md list the lens bar right after the five; on a
-  phone D puts it after `main` and the footer (Today at 390: stop 32 of 38). Focus order is DOM order: either the
-  notes or the DOM changes (phase 2a, with `lens-switch.md`).
-- In Urdu the current destination differs from the others by ink tone and `aria-current` alone (weight is held at
-  400): it needs a second visible cue (phase 2a).
-- Following's count prints "9+" past nine and sets in mono; DESIGN.md prints counts as numbers and keeps mono for
-  provenance (phase 2b).
-- No token for the press tone (11%), the destinations' side padding (10 px, 4 px), the top bar's control gap
-  (6 px), the wordmark's gap (7 px) and mark (20 px), the focus halo (5 px) (phase 2a, with T-084).
-- The five's words over the photograph from 1024 are not measured; only the ring is (phase 2a).
-- The footer's links on wrapped lines are 0 px apart; that belongs to the footer's spec (a later batch).
-- Pressed and the focus halo: not yet drawn in D: gallery, phase 4a.
+- **Menu in the five's row** is a bare word in the destinations' style, so it can read as a sixth destination, and
+  when the current destination is behind it the row shows no current item. Its form is not decided (phase 4a, with
+  the founder).
+- **A shorter Kannada "Following"** would keep it on the first screen at 320 (T-046).
+- **D differs from this spec:** D still caps Following's count at "9+" and sets it in mono; the current
+  destination's 2 px edge and Menu carrying the count are not drawn. Gallery, phase 4a.
+- No token for the press tone (11%), the destinations' side padding (10 px, 4 px), the top bar's control gap, the
+  wordmark's gap and mark (20 px) (phase 4a, with T-084).
+- The five's words over the photograph from 1024 are not measured; only the ring is (phase 4a).
+- Pressed and the focus halo on every placement: not yet drawn in D: gallery, phase 4a.
