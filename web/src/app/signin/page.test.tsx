@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SignInPage from "@/app/signin/page";
 
@@ -33,6 +33,11 @@ beforeEach(() => {
   saveSession.mockReset();
   replace.mockReset();
   track.mockReset();
+});
+
+afterEach(() => {
+  params.delete("next");
+  window.sessionStorage.clear();
 });
 
 describe("Sign in — sending the link", () => {
@@ -135,7 +140,6 @@ describe("Sign in — the emailed code", () => {
     expect(field).toHaveAttribute("inputmode", "numeric");
     expect(field).toHaveAttribute("autocomplete", "one-time-code");
     expect(field).toHaveAttribute("pattern", "[0-9]{6}");
-    expect(field).toHaveAttribute("maxlength", "6");
     expect(screen.getByText("The email also has a 6-digit code. You can type it here instead of opening the link.")).toBeInTheDocument();
   });
 
@@ -147,8 +151,6 @@ describe("Sign in — the emailed code", () => {
     expect(verifyCode).toHaveBeenCalledWith(EMAIL, "123456", null);
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/plus?from=ask-limit"));
     expect(saveSession).toHaveBeenCalledWith(SESSION.session);
-    params.delete("next");
-    window.sessionStorage.clear();
   });
 
   it("sends a new reader to set up their feed first, as the link does", async () => {
@@ -158,7 +160,7 @@ describe("Sign in — the emailed code", () => {
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding?next=%2Ffeed"));
   });
 
-  it("strips the spaces from a pasted code", async () => {
+  it("keeps the digits of a pasted code, spaces dropped", async () => {
     verifyCode.mockResolvedValue(SESSION);
     render(<SignInPage />);
     await submit();
@@ -166,6 +168,32 @@ describe("Sign in — the emailed code", () => {
     await userEvent.paste("123 456");
     await userEvent.click(codeButton());
     expect(verifyCode).toHaveBeenCalledWith(EMAIL, "123456", null);
+  });
+
+  it("takes digits only, and no more than six", async () => {
+    render(<SignInPage />);
+    await submit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "6-digit code" }), "12a-34 5678");
+    expect(codeField()).toHaveValue("123456");
+  });
+
+  it("checks one guess at a time: a second Enter while the first is checked sends nothing", async () => {
+    verifyCode.mockImplementation(() => new Promise(() => {}));
+    render(<SignInPage />);
+    await submit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "6-digit code" }), "123456");
+    // Submitted twice as the form sees it; a disabled button alone does not stop a second submit event.
+    fireEvent.submit(codeField().closest("form")!);
+    fireEvent.submit(codeField().closest("form")!);
+    expect(verifyCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the reader back in the code field after a failed check", async () => {
+    verifyCode.mockRejectedValue(new Error("invalid or expired code", { cause: 401 }));
+    render(<SignInPage />);
+    await sendCode("123456");
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(codeField());
   });
 
   it("says a code that is not six digits is not one, and sends nothing", async () => {
@@ -300,8 +328,6 @@ describe("Sign in — the way back", () => {
     await submit();
     expect(requestMagicLink).toHaveBeenCalledWith(EMAIL, "/plus?from=ask-limit", null);
     expect(window.sessionStorage.getItem("prism.next.v1")).toBe("/plus?from=ask-limit");
-    params.delete("next");
-    window.sessionStorage.clear();
   });
 
   it("never remembers a destination off the site", async () => {
@@ -310,7 +336,6 @@ describe("Sign in — the way back", () => {
     await submit();
     expect(requestMagicLink).toHaveBeenCalledWith(EMAIL, null, null);
     expect(window.sessionStorage.getItem("prism.next.v1")).toBeNull();
-    params.delete("next");
   });
 });
 
@@ -320,7 +345,6 @@ describe("Sign in — a visit that came by a founder link", () => {
     render(<SignInPage />);
     await submit();
     expect(requestMagicLink).toHaveBeenCalledWith(EMAIL, null, "k3f9qa");
-    sessionStorage.clear();
   });
 });
 
