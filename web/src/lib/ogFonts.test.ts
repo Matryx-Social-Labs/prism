@@ -141,10 +141,14 @@ describe("loading a card's fonts", () => {
     expect(fetch).toHaveBeenCalled();
   });
 
-  it("gives every font request an abort signal", async () => {
+  it("gives up on every font request after 5 s", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     const fetch = stubFonts();
     await ogFonts("Each request can time out");
     expect(fetch.mock.calls).toHaveLength(14);
-    for (const [, init] of fetch.mock.calls) expect(init?.signal).toBeInstanceOf(AbortSignal);
+    expect(timeout.mock.calls).toEqual(Array(14).fill([5000]));
+    const signals = timeout.mock.results.map((r) => r.value);
+    for (const [, init] of fetch.mock.calls) expect(signals).toContain(init?.signal);
+    timeout.mockRestore();
   });
 });
