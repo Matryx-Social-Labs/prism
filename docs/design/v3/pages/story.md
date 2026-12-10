@@ -39,7 +39,8 @@ edition, so the edition's "Markets reads k of n" is not printed here (ruling 3).
   Who reported it sheet, `aria-haspopup="dialog"`). Each item's name is its figure and label. A figure not counted
   yet prints `—`, keeps its label, adds "Not counted yet" and is not a control. Four- and five-digit figures are
   grouped (`5,695`) and wrap whole.
-- Follow (`aria-pressed`) at the end of the line; it wraps under the line on a phone. Share is in the top bar only
+- Follow at the end of the line, its word saying the state (Follow, Following); it wraps under the line on a
+  phone. Share is in the top bar only
   (spec 06 rule 10).
 - Quiet (7 days or more): "Nothing new in {d} days." under the line, and `Latest` becomes `Last development` with
   its date.
@@ -72,18 +73,19 @@ grouped by language.
 | Change | Duration, easing | Reduced motion |
 |---|---|---|
 | Follow press | the base button press | no scale |
-| Lens marks an entry | "Markets read" appears (`--t-scope` 260 ms opacity); the node stays ink | instant |
-| Who reported it opens | base sheet, `--t-sheet` 320 ms, `--ease-drawer` | instant |
+| Lens marks an entry | "Markets read" appears (`primitive.duration.lens-read` · `primitive.easing.out`, opacity); the node stays ink | instant |
+| Who reported it opens | base sheet, slides from the foot, `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
 | Hover (underline, ink) | none, a state change | same |
 
 Hovers are gated to `(hover: hover) and (pointer: fine)`, so a tap never leaves an underline behind.
 
 ## Keyboard and focus
 
-Focus order: skip link, wordmark, Menu (phone) or the five (desktop), lens bar (one stop; arrows move and choose,
-mirrored right to left; Home, End), back, Share, the span (days, developments, outlets, languages), Follow,
+Focus order: skip link, wordmark, Menu (phone) or the five (desktop), back, Share, then the lens bar (one stop;
+arrows move and choose, mirrored right to left; Home, End), which follows the masthead on every page though a
+phone draws it at the foot; then the span (days, developments, outlets, languages), Follow,
 `Latest`, `Began`, each timeline headline in order, Older developments, then the rail (desktop). The sheet returns
-focus to what opened it. Every target is 44 px tall: the span's items are 44 px line boxes; the headlines get
+focus to what opened it. Focus is never under the floating bar (`scroll-padding-block-end`). Every target is 44 px tall: the span's items are 44 px line boxes; the headlines get
 their height from 11 px padding with an equal negative margin (10 px left a one-line headline at 43.9).
 
 ## Right to left and scripts

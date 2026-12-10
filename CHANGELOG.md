@@ -3,6 +3,36 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.55] - 2026-12-11
+
+### Added — Design System v3, phase 2a: the seven frame component specs (T-082 phase 2a)
+- **Seven component specs in `docs/design/v3/components/`:** text styles, button, chip, navigation, the lens
+  switch and lens reading, sheet and toast. Each gives its anatomy, variants, nine states, sizes per size
+  class, content rules, accessibility, right and wrong, a native note and what is still open.
+- **Direction D's reference pages are brought in line with them:** the Policy lens is a hexagon; the lens bar
+  is a radio group with a compact form where the names do not fit; names on the glass hold at least 4.5:1 over
+  pure black and pure white through a tone-mapped backdrop; the focus ring stands on a halo of the ground;
+  sizes are in rem; nothing clips at 320 px or at 200% text.
+- **`node docs/design/v3/tokens-check.mjs` now guards glass contrast and the halo:** the names on the glass
+  over their worst backdrops, the focus ring on every surface it is drawn on, and a halo on every focus rule
+  that draws one (286 tokens, 68 pairs, all pass).
+- No reader-facing change: documents and reference files only; the live site is unchanged.
+
+## [0.0.141.54] - 2026-12-11
+
+### Added — one day replayed through both record-matching paths (T-010 phase 4)
+- **`tools/replay_attach.py`** runs a day of production articles, read once through the read-only role
+  into a local scratch schema, through the legacy path and the optimistic path (`PRISM_MATCH`), and
+  prints every article whose record or follow-up link differs. The judge is an oracle over the stored
+  verdicts: no model key, and a verdict production never asked for is a timeout on both paths.
+- **Result for 2026-12-09 UTC: 0 of 4,826 articles differ** (1,385 attached, 3,441 founded and 272
+  follow-up links on each path). Articles go one at a time, so nothing races: the replay shows the two
+  paths decide alike when nothing is racing, and the race handling stays covered by
+  `tests/test_optimistic_attach.py`.
+- `tools/scratch.build_scratch` takes optional per-table columns and a filter, and copies through a
+  cursor so each batch stays under the read-only role's 30 s limit. Existing callers are unchanged.
+- No runtime change: `PRISM_MATCH` stays `legacy`.
+
 ## [0.0.141.51] - 2026-12-11
 
 ### Fixed — the backend suite gives the same result on a reused test database (T-032-d)

@@ -17,10 +17,11 @@ Empty, it takes focus so the phone's keyboard is already up; on a phone the plac
 (the base focus ring).
 
 **The filter.** One row of chips: `All` · `Stories 5` · `Reports 8`, each kind's count computed from the results
-(a figure in mono beside the word; All carries none, it is both). On a phone the first screen holds the field, the
+(a number in the chip's text voice beside the word, never mono; All carries none, it is both). On a phone the first screen holds the field, the
 chips and the first stories; the chips' counts announce the reports below before any scroll (one cold reader in
 three told the kinds apart in the first build, none on a phone). Choosing one shows that group alone; All shows
-both. The base's chip handler hides whole groups when a page has them (`data-group`).
+both, and one polite status says how many results are now shown. The base's chip handler hides whole groups when a
+page has them (`data-group`).
 
 **Page scope line.** Under a lens, from the reports found: "Markets reads k of the n shown here", or "No
 Markets reading here" (the fixture's case: no report found is read by a lens). Hidden under Reader. A result list
@@ -44,7 +45,7 @@ in words (no figure), and the found reports that belong to it, as rows; for a re
 photograph dissolving into the ground, the count, the languages in their own scripts). The first story is
 selected on arrival. Clicking a result selects it instead of navigating; the selected row is pressed, as a
 chosen chip is (the ink flood behind it, reaching 12 px into the page's margin, square-cut), and carries
-`aria-current`. No side stripe: the first build's 2 px bar hung 28 px outside the left margin and gave the
+`aria-current` (whether it also takes the 2 px edge of a current item is DESIGN.md's open item, phase 3). No side stripe: the first build's 2 px bar hung 28 px outside the left margin and gave the
 section rule a second meaning. Below 1280 the pane is gone and a result opens its page.
 
 ## States (`state=`)
@@ -65,14 +66,16 @@ Offline: no offline state in the base; a failed search shows `error`. Open quest
 | Change | Duration, easing | Reduced motion |
 |---|---|---|
 | Pane prints a new result | fade-in `--t-fade` 160 ms, `--ease-out`; none on first paint or from the keyboard | instant |
-| Lens marks a report | count colour `--t-ink` 420 ms; scope line opacity `--t-scope` 260 ms | instant |
+| Lens marks a report | count colour `primitive.duration.ink`; "Markets read" `primitive.duration.lens-read`; scope line's words `primitive.duration.scope` | instant |
 | Row press | base press, `--t-press` 120 ms, scale 0.97 | no scale |
 | Clear hover | ink colour, gated to `(hover: hover) and (pointer: fine)` | same |
 
 ## Keyboard and focus
 
-Focus order: skip link, wordmark, destinations, lens bar (one stop, arrows choose, mirrored right to left),
-the field, Clear, the chips (All, Stories, Reports), each story, each report. Enter on a result with the pane
+Focus order: skip link, wordmark, destinations, lens bar (one stop, arrows choose, mirrored right to left; it
+follows the masthead on every page though a phone draws it at the foot), the field, Clear, the chips (All,
+Stories, Reports), each story, each report. Focus is never under the floating bar (`scroll-padding-block-end`);
+a result's ring is drawn on its row. Enter on a result with the pane
 on selects it without a fade; with the pane off it opens the page.
 Targets are 44 px; result headlines take their height from 11 px padding with an equal negative margin (10 px
 left a one-line headline at 43.9).
