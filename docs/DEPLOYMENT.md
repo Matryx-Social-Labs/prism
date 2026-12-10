@@ -173,6 +173,74 @@ Local dev can point at this same instance (put the three values in `.env`).
 - Auto-deploy: push any commit to `main` → both services rebuild (watch paths in
   `railway.json` skip rebuilds for `web/`-only changes).
 
+### 2.5 Encrypting the database's public address (TLS)
+
+**Why.** Laptops and workspaces reach production Postgres over Railway's public TCP proxy, and
+until this is done that proxy offers no TLS: a connection asking for `sslmode=require` is
+refused and `pg_stat_ssl` reports `ssl = false`. Queries and their results (account and billing
+rows included) cross the internet in clear text; only the password is protected, by the SCRAM
+login. The API and the worker use Railway's private network and are not affected.
+
+**Sources, read 2026-12-10:** <https://github.com/railwayapp-templates/postgres-ssl> (README.md,
+`init-ssl.sh`, `wrapper.sh`, `Dockerfile.18`) and <https://docs.railway.com/databases/postgresql>.
+Railway does not document this as a procedure; **the steps below are inferred from the image's
+code**, read but not tested.
+
+**Before you start.**
+1. Pick a quiet hour. The change restarts the production database once.
+2. Take a backup, both kinds: a Railway volume backup of the Postgres service, and a `pg_dump`
+   (`pg_dump -Fc "<proxy URL>" -f prism-before-tls.dump`, with a `pg_dump` of major version 18 or
+   newer). Keep the file until step "The check" passes.
+3. Confirm the Postgres major version is 18 (`SHOW server_version;`) and write down the image the
+   service runs today; the way back needs it.
+4. Confirm the volume's mount path is exactly `/var/lib/postgresql/data`. The new image's
+   `wrapper.sh` exits with an error on any other path.
+5. Note the installed pgvector version: `SELECT extversion FROM pg_extension WHERE extname='vector';`
+
+**The change.** Set the Postgres service's source image to
+`ghcr.io/railwayapp-templates/postgres-ssl:18` and redeploy. On first boot over an existing data
+volume (one with `postgresql.conf` but no `server.crt`) its `wrapper.sh` runs `init-ssl.sh`,
+which writes a certificate to `/var/lib/postgresql/data/certs` on the volume and turns `ssl = on`.
+That is one restart; the API and the worker reconnect on their own. The image also ships
+pgvector 0.8 (plus PostGIS, pgaudit and pg_cron, unused here); there is no separate SSL pgvector
+image.
+
+**The check.** Over the proxy, with `sslmode=require` on the URL:
+```bash
+psql "<proxy URL>?sslmode=require" -c "SHOW ssl;" \
+  -c "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid();" \
+  -c "SELECT extversion FROM pg_extension WHERE extname='vector';" \
+  -c "SELECT default_version FROM pg_available_extensions WHERE name='vector';"
+```
+`ssl` reads `on` and the session's `ssl` is `t`. `https://<api-domain>/healthz` returns 200. If
+pgvector's `default_version` is newer than the `extversion` you noted, run
+`ALTER EXTENSION vector UPDATE;` once; if they match, do nothing. (If the image's version were
+older than the installed one, go back.)
+
+**The way back.** First `ALTER SYSTEM SET ssl = off;` while the new image is still running (or
+remove the ssl lines from `postgresql.conf`). Only then set the old image back and redeploy. The
+old image has no certificates and would likely not start with `ssl = on`.
+
+**Afterwards.**
+1. Merge the pull request that makes the tools require TLS (T-026-b). Not before: they refuse a
+   production connection without it.
+2. Have the read-only role script (`~/prism-program/ops/create_ro_role.py`) changed to require
+   TLS, then re-run it so the stored URL in `secrets/prod-ro.env` carries `?sslmode=require`.
+3. The certificate is self-signed (names: localhost, the private domain, the proxy domain).
+   `sslmode=require` encrypts but does not check who the server is; `verify-full` would need the
+   certificate as `root.crt` on each machine. It lasts 820 days (`SSL_CERT_DAYS`) and is renewed
+   on boot within 30 days of expiry.
+
+**How the tools behave after the merge.** Every tool in `tools/` that builds or takes a database
+URL (`--db`, `--index-url`, `REPAIR_DATABASE_URL`, the Railway lookup) passes it through
+`tools/_tls.py`: a non-local host gets `sslmode=require`, replacing a weaker `disable`, `allow`
+or `prefer`, and a stricter `verify-ca`/`verify-full` is kept. asyncpg treats `require` as
+mandatory, so a server that does not offer TLS is an error ("rejected SSL upgrade"), never a
+plaintext fallback. `localhost`, `127.0.0.1`, `::1`, unix sockets and `*.railway.internal` are
+left as they were. Tools that run on the app's own engine (`common/db.py`, e.g.
+`repair_attaches`, the `backfill_*` and `merge_*` tools) use `DATABASE_URL` exactly as given:
+when you point one at production, add `?ssl=require` to that URL yourself.
+
 ---
 
 ## Part 3 — Web app on Vercel (CLI deploy from GitHub Actions)
