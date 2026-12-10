@@ -17,6 +17,8 @@ import { generateMetadata as subjectMetadata } from "@/app/subject/[...path]/pag
 import { metadata as feedLayout } from "@/app/feed/layout";
 import { metadata as trendingLayout } from "@/app/trending/layout";
 
+/** As CI's test build sees the API: nothing listening at localhost:8000. */
+const refusal = () => new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 const HUBS = {
@@ -116,7 +118,8 @@ describe("/state — every hub by name, never ranked", () => {
   });
 
   it("prints Not counted yet, never 0, when the counts cannot be read", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("api down"); }));
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw refusal(); }));
     const text = (await html(StatesIndex())).body.textContent!;
     expect(text).toContain("Not counted yet");
     expect(text).not.toMatch(/\b0 records/);
@@ -145,6 +148,33 @@ describe("/archive — every day, and the days not read said so", () => {
     expect(day("2026-09-28")?.getAttribute("aria-label")).toMatch(/not complete$/);
     expect(day("2026-09-23")?.getAttribute("aria-label")).toMatch(/read in part$/);
     expect(day("2026-09-27")?.classList.contains("sc-cal__day--part")).toBe(false);
+  });
+});
+
+// The sitemap's rule (lib/build.ts): at build only a refused connection is "no API"
+// (CI's test build) and the page prerenders without counts; an API that answers
+// badly fails the build, so the last deployment's good page stays. At request time
+// an outage throws, so ISR keeps the last good copy instead of caching an empty one.
+describe.each([
+  ["/state", StatesIndex, "Not counted yet", "/api/v1/regions/hubs failed: 500"],
+  ["/archive", ArchiveIndexPage, "The archive could not load.", "/api/v1/archive failed: 500"],
+] as const)("%s when the API cannot answer", (_path, render, uncounted, failure) => {
+  it("fails the build when the API answers with an error", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    await expect(render()).rejects.toThrow(failure);
+  });
+
+  it("prerenders without counts at build when nothing is listening", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw refusal(); }));
+    expect((await html(render())).body.textContent).toContain(uncounted);
+  });
+
+  it("throws at request time, so the last good copy stays", async () => {
+    const down = new Error("api down");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw down; }));
+    await expect(render()).rejects.toBe(down);
   });
 });
 

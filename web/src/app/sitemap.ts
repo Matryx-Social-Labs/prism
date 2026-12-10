@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { fetchArchive, fetchFeed, fetchStateHubs, fetchStorySitemap, fetchSubjects } from "@/lib/api";
+import { nullAtBuild } from "@/lib/build";
 import { SECTOR_GROUPS, sectorPageFor } from "@/lib/sectors";
 import { SITE_URL } from "@/lib/site";
 import { newsTime } from "@/lib/dateline";
@@ -22,16 +22,7 @@ export const revalidate = 3600;
 // meeting a live API that answered badly or not at all: it fails the build, so the
 // previous deployment and its good sitemap stay, since a deploy would discard them.
 // A slow API is not a failure: these fetches have no timeout of their own, and a
-// hung one fails the build at Next's 60 s page limit.
-const building = () => process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD;
-const refused = (e: unknown) => {
-  const cause = e instanceof Error ? e.cause : undefined;
-  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ECONNREFUSED";
-};
-const nullAtBuild = (e: unknown) => {
-  if (building() && refused(e)) return null;
-  throw e;
-};
+// hung one fails the build at Next's 60 s page limit. The rule is lib/build.ts.
 // Every list below is one the API always has: a null (a 404, or the subject
 // tree's failed reply) is a failure too, never an empty list.
 const listAtBuild = <T>(reply: Promise<T | null>, path: string): Promise<T | null> =>

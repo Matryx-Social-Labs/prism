@@ -1,4 +1,3 @@
-import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +6,7 @@ import { MetaLine, PageTitle, RailHead, ReadingColumns } from "@/components/read
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar, EmptyState } from "@/components/ui";
 import { fetchFeed, fetchStateHub, type FeedItem, type StateHubPage } from "@/lib/api";
+import { nullAtBuild } from "@/lib/build";
 import { entityRel } from "@/lib/entities";
 import { languageList } from "@/lib/languages";
 import { STATE_HUBS, stateBySlug, type StateHub } from "@/lib/regions";
@@ -32,13 +32,10 @@ const SINGLE_ROWS = 20;
 /** Null when the API has no count for the state: the page then says "Not counted yet",
  *  never 0. At request time an outage throws: answered as noindex, the hub would leave
  *  the index, while a 5xx keeps the last good page (ISR) or tells the crawler to come
- *  back. At build the API may be unreachable (CI has none; a deploy can race the API's),
- *  so the prerender says "Not counted yet" and refreshes within `revalidate`. */
-const load = (hub: StateHub) =>
-  fetchStateHub(hub.code, revalidate).catch((e: unknown) => {
-    if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) return null;
-    throw e;
-  });
+ *  back. At build only a refused connection (CI's test build has no API) prerenders
+ *  "Not counted yet", refreshed within `revalidate`; an API that answers badly fails
+ *  the build instead of shipping 33 noindex hubs (lib/build.ts). */
+const load = (hub: StateHub) => fetchStateHub(hub.code, revalidate).catch(nullAtBuild);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;

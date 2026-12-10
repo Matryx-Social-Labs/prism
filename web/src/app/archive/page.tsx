@@ -4,6 +4,7 @@ import { MetaLine, PageTitle } from "@/components/reading/parts";
 import { ArchiveCalendar } from "@/components/ArchiveCalendar";
 import { Alert, BackBar } from "@/components/ui";
 import { fetchArchive } from "@/lib/api";
+import { nullAtBuild } from "@/lib/build";
 import { longDay } from "@/lib/archive";
 import { breadcrumbLd, collectionPageLd, jsonLd, social } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ArchiveIndexPage() {
-  const index = await fetchArchive(revalidate).catch(() => null);
+  // Throws at request time (ISR keeps the last good copy) and at build unless nothing is listening (lib/build.ts).
+  const index = await fetchArchive(revalidate).catch(nullAtBuild);
   const url = `${SITE_URL}/archive`;
   const days = index?.days ?? [];
   const read = days.filter((d) => d.read);

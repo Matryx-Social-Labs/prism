@@ -4,6 +4,7 @@ import { PageTitle } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
 import { fetchStateHubs, type StateHubCount } from "@/lib/api";
+import { nullAtBuild } from "@/lib/build";
 import { STATE_HUBS, type StateHub } from "@/lib/regions";
 import { breadcrumbLd, collectionPageLd, followRel, jsonLd, social } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -53,7 +54,8 @@ function HubList({ id, heading, hubs, counts, floor, days }: { id: string; headi
 }
 
 export default async function StatesIndex() {
-  const hubs = await fetchStateHubs(revalidate).catch(() => null);
+  // Throws at request time (ISR keeps the last good copy) and at build unless nothing is listening (lib/build.ts).
+  const hubs = await fetchStateHubs(revalidate).catch(nullAtBuild);
   const counts = hubs ? new Map(hubs.states.map((s) => [s.code, s])) : null;
   const floor = hubs?.floor ?? 20;
   const days = hubs?.window_days ?? 30;

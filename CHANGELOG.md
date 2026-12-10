@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.39] - 2026-12-10
+
+### Fixed — a production build that meets an erroring API fails instead of prerendering the state and archive pages empty (T-009-i)
+- **The state hub, each state page and the archive page follow the sitemap's build rule.** At build time an API that
+  answers with an error, or cannot be reached in time, now fails the build. Before, the build shipped `/state` with
+  every count "Not counted yet", each `/state/<slug>` as noindex, and `/archive` saying it could not load, until the
+  next refresh. A build with no API (a refused connection, as in CI's test build) still passes and prerenders them
+  without counts, as before. The rule now lives in `web/src/lib/build.ts`, shared with the sitemap.
+- **`/state` and `/archive` keep their last good copy when a refresh fails.** At request time they swallowed the
+  error and cached the empty page, for 10 minutes and an hour; they now throw, so Next keeps serving the last good
+  copy. A state page already did; its one-source rows still load best-effort.
+- **The production deploy's one retry covers them.** The web deploy on `main` retries a build that failed on the
+  sitemap, a state page or the archive once, a minute later.
+
 ## [0.0.141.38] - 2026-12-10
 
 ### Changed — an entity page counts its records in one read (T-031-b)
