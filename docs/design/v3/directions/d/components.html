@@ -37,6 +37,20 @@
   .glassdemo .float > .bar { max-width: calc(100% - 8px); }
   .float-inline { margin-bottom: var(--s-4); }
   .float-inline .bar { width: fit-content; max-width: 100%; }
+  /* the drop's section: a stage is a setting (ground, photograph, a 390 phone); a matrix is shapes by states */
+  .stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); gap: var(--s-5); margin: var(--s-2) 0 var(--s-5); }
+  .stage { position: relative; display: grid; place-items: center; min-height: 118px; padding: 14px 16px; overflow: hidden; border-radius: 14px;
+    background: var(--ground); color: var(--ink); outline: var(--hairline) solid var(--hair); }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: var(--img); }
+  .stage .lroot { position: relative; display: contents; }
+  .stage .bar { width: fit-content; }
+  .stage.phone { width: 390px; padding-inline: 12px; }
+  .matrix { display: grid; grid-template-columns: 64px repeat(6, max-content); gap: 10px 14px; align-items: center; width: max-content; max-width: 100%;
+    overflow-x: auto; margin: var(--s-2) 0 var(--s-5); padding: 14px 16px; border-radius: 14px; background: var(--ground); color: var(--ink); }
+  .matrix.closeup { grid-template-columns: repeat(7, max-content); margin: 0; border-radius: 0; }
+  .closeups { width: max-content; max-width: 100%; margin: var(--s-2) 0 var(--s-5); }
+  .solo .bar { width: fit-content; }
+  .solo-x, .solo--off .seat { display: none; }
   .frame-wrap { overflow: hidden; }
   .frame { max-height: 900px; overflow: hidden; outline: var(--hairline) solid var(--hair); background: var(--ground); }
   .frame .shell { min-height: 0; }

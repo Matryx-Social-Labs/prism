@@ -15,7 +15,8 @@ Prism is light. The page is black and the type is the light; the reader's eye go
 photograph, nothing else. A lens is a piece of coloured glass the reader holds up to the day: Markets, Cyber, and the
 lenses that come. Nothing on screen draws a prism, a beam, a ray or a split; the name already says why there is
 colour. The one glass object is the lens bar, floating at the foot of the phone and at the end of the desktop
-masthead. Choosing a lens floods its segment with that glass's tint, and the lens's hue then appears only where that
+masthead. Choosing a lens sends a drop of clear glass along the bar to settle over it, its rim lit in that lens's hue,
+and the lens's hue then appears only where that
 lens has something to say: the count of a happening it reads, the words "Markets read", and the label and rule of its
 brief. With Reader chosen the page is ink and photographs, and the bar's panes are the only colour.
 
@@ -52,8 +53,8 @@ frame. Elevation is lightness: a surface nearer the reader is lighter in dark an
 | `--on-glass` / `-2` | `#EEEBE5` / `#CBC6BE` | `#161513` / `#4A4741` | the bar's chosen / resting names |
 
 **The lenses.** Three values each per theme: the **hue** (the pane's fill at 38% dark / 20% light, the count, the
-name, the rule; text-safe on the grounds), the **rim** (the pane's 1 px edge) and **on-** (the name on its own flood
-in the bar). Dark hues alternate in lightness so neighbours part in grey; light hues sit at the text-safe floor.
+name, the rule; text-safe on the grounds), the **rim** (the pane's 1 px edge, and the drop's hot rim) and **on-** (the
+chosen name under the drop in the bar). Dark hues alternate in lightness so neighbours part in grey; light hues sit at the text-safe floor.
 
 | lens | dark hue / rim / on | light hue / rim / on |
 |---|---|---|
@@ -83,23 +84,28 @@ more vivid (rims only, never text).
 | slot-6 hue | 6.75 / 6.17 | 5.15 / 5.53 |
 | cyber hue | 10.45 / 9.56 | 5.75 / 6.17 |
 | rims on ground (non-text, ≥ 3) | 11.17 to 16.42 | 3.66 (markets) to 5.65 |
-| lens name on its flood, over white (light, computed) | | 6.16 to 6.98 |
 
 **Measured over glass and over the photograph (worst pixel, dark / light)**
 
 | text | dark | light |
 |---|---|---|
 | a resting lens name on the bar, over rows | 10.64 | 8.56 |
-| the chosen name on its flood, over rows (Reader / Markets / Cyber) | 8.30 / 9.64 / 8.90 | 11.74 / 5.84 / 5.82 |
-| the bar over the photograph, desktop: resting / chosen | 10.64 / 9.64 | 8.52 / 5.85 |
+| the chosen name over the drop, on the ground, every shape (Reader … slot-6) | 8.48 (slot-6) to 12.87 | 6.70 (health) to 15.88 |
+| the chosen name over the drop, the bar on the ground (Markets) | 11.36 | 6.74 |
+| the chosen name over the drop, over the photograph: glass / solid (Markets) | 7.54 / 10.13 | 5.17 / 7.16 |
+| the bar over the photograph, desktop: resting / chosen (before the drop) | 10.64 / 9.64 | 8.52 / 5.85 |
 | "1 of 6" over the dissolving photograph, phone | 7.97 | 5.37 |
 | the photograph's credit, phone / desktop | 6.61 / 8.32 | 5.39 / 6.49 |
 | the headline where the photograph dissolves | 15.95 | 15.32 |
 | the scope line, desktop masthead (under a lens) | 8.37 | 6.85 |
 
-**Worst measured:** dark, solid 5.01 (ink-3 on raised-2); over glass 8.30; over the photograph 6.61. Light, solid
-4.94 (the Markets hue on the ground, used for the count and names: 4.5 holds); over glass 5.82 (the chosen Cyber name
-on its flood); over the photograph 5.37. Every text pair passes AA. Two fixes came from measuring: the light chosen
+**Worst measured:** dark, solid 5.01 (ink-3 on raised-2); the chosen name over the drop 7.54 (over the photograph,
+glass); over the photograph 6.61. Light, solid 4.94 (the Markets hue on the ground, used for the count and names: 4.5
+holds); the chosen name over the drop 5.17 (Markets, over the photograph, glass); over the photograph 5.37. Every text
+pair passes AA. The drop figures are the worst pixel behind the name with the name hidden (2026-12-10,
+`.context/t081d/final/lensbar-shoot.mjs contrast`, the sheet's drop section). The light names keep the base's darker
+`--on-lens-*` step, not the study's hue-coloured ones (the study measured 4.70 for Markets on its own caustic in
+daylight). Two fixes came from measuring: the light chosen
 names were the hue itself on a hue flood (4.07 Markets, 4.72 Cyber) and now take the darker `--on-lens-*` step; the
 desktop photo credit sat on the photograph (2.6) and now sits where the photograph has dissolved into the ground.
 
@@ -154,22 +160,45 @@ detail pane 400, the cover's text column 620. Every target 44 × 44 or more (mea
 
 Shape: records square (2 px), a toast 12, a sheet 16 (top corners on a phone), controls and the bar's segments
 capsules (22–28). Lines: a 2 px ink rule heads a section; a 2 px lens rule heads that lens's brief; a 1 px hairline
-separates rows and reports. No card, no fill behind a row, no shadow except the bar's own drop under the glass.
+separates rows and reports. No card, no fill behind a row, no shadow except the bar's own under the glass and the
+drop's contact line on the bar.
 
 ## 6. Material: one glass object
 
 - **The lens bar is the only glass.** One row, a capsule, Reader then each lens in the API's order
-  (`/api/v1/lenses`), each segment 104 px or wider. On a phone it floats at the foot (sticky, so it never covers the
-  last thing on the page); from 1024 it docks at the end of the masthead, over the cover photograph. One blurred
-  surface per screen (the other copy is `display: none`).
+  (`/api/v1/lenses`), each segment 112 × 46 or wider, inside a 5 px glass rim (58 px tall). On a phone it floats at the
+  foot (sticky, so it never covers the last thing on the page), at most the screen less 12 px a side; from 1024 it
+  docks at the end of the masthead, over the cover photograph. One blurred surface per screen (the other copy is
+  `display: none`). Six lenses at 390: the row scrolls inside the glass (the segments keep 112 px and their names), a
+  20 px fade at an edge that hides more, and choosing a lens scrolls it toward the centre.
 - **What must be behind it:** content (rows, a photograph). Over flat black, glass is grey mud, which is why it
   floats over the page instead of sitting in a band of its own.
 - **The panes inside it** are flat cut pieces of coloured glass in the lens's shape, 22 px: the hue at 38% (dark) /
-  20% (light), a 1 px rim in the brighter rim colour, one soft diagonal highlight. No sphere, no specular, no glow.
-  Reader's pane is clear.
+  20% (light), a 1 px rim in the brighter rim colour (85% at rest), one soft diagonal highlight. No sphere, no
+  specular, no glow on a pane. Reader's pane is clear.
+- **The chosen lens is a drop** (construction C of [`concepts/v2/5-lens-drop.html`](concepts/v2/5-lens-drop.html)):
+  one `.seat`, the size of the segment, clear glass lying on the bar and lit from the top left in every theme and
+  direction. Layer by layer (the "SEAM (chosen state)" block in `tokens.css`):
+  1. **Body:** `--seat-base` (white 3% dark, clear light) under `radial-gradient(46% 70% at 80% 92%)` of the rim
+     colour at 16% fading out by 72%: the glass under it, faintly lit at the far end.
+  2. **Flank:** `inset 5px 6px 9px -5px var(--seat-shade)` (black 42% dark; warm `rgb(40 34 28 / .09)` light).
+  3. **Caustic:** `inset -3px -4px 5px -3px`, the rim colour at 75%.
+  4. **Rim:** a 1.25 px ring (`::after`, mask-composite exclude) painted with a conic gradient: hue 18% at 0°, 50% at
+     70°, the full rim tone at 118° (the lower-right cap), 70% at 160°, then 26%, 10% and 18% back round the lit side.
+     Never a uniform stroke.
+  5. **Contact and cast:** `0 0 0 .6px var(--seat-contact)` (black 60% dark; ink 30% light), `0 4px 6px -4px` hue 45%
+     (the light landing below it), `0 0 2px` hue 22% (the only bloom).
+  6. **Specular:** `::before`, a 9 × 3 px ellipse 14 px in and 6.5 px down, rotated −16°, white falling to 55% then
+     clear. It stays top left right to left: the light does not mirror.
+  Under it the pane magnifies 12% and its fill rises 12 points, rim full. Reader's drop is clear: its rim is ink and
+  its pane stays clear. The hue and rim reach the drop as two registered colours (`--seat-h`, `--seat-r`), so they can
+  tween.
 - **Fallbacks, in order:** solid by default (`--glass-solid`); glass only under `@supports (backdrop-filter)`;
-  solid again under `prefers-reduced-transparency: reduce`; under `prefers-contrast: more` the ground with an ink
-  rim and ink names. `.bar--solid` forces the solid form (the sheet shows both).
+  solid again under `prefers-reduced-transparency: reduce` (the drop is unchanged in both: it is drawn, not sampled);
+  under `prefers-contrast: more` the ground with an ink rim and ink names, and a 1.5 px ink ring inside the chosen
+  segment so the choice never rests on hue (the drop stays as drawn); under `forced-colors` the bar is Canvas with a
+  CanvasText rim, no drop is drawn, panes are CanvasText outlines and the chosen segment is Highlight with
+  HighlightText, as a native radio. `.bar--solid` forces the solid form (the sheet shows both).
 - Sheets, toasts and fields are solid surfaces, lighter than the ground. Never glass.
 
 ## 7. Motion
@@ -179,9 +208,14 @@ Transitions (not keyframes), so a second input retargets the first. Every durati
 
 | what | how (in animation-vocabulary's terms) | duration · easing | token |
 |---|---|---|---|
-| the seat under the chosen segment | translate, a continuity transition (the same seat moves; its tint changes as it goes) | 300 ms · `cubic-bezier(.32,.72,0,1)` | `--t-seat`, `--ease-drawer` |
-| the chosen name and the seat's tint | colour tween | 240 ms · ease | `--t-tint` |
-| a press on a segment, a button, a chip | press feedback, scale .97 | 120 ms · `cubic-bezier(.23,1,.32,1)` | `--t-press`, `--press-scale` |
+| the drop travels to the chosen lens | `translate`, a continuity transition on a critically damped spring (k 420, c 36, mass 1) written as CSS `linear()`, no overshoot; a second tap retargets it from where it is | 346 ms · `linear(…)` (fallback 380 ms `cubic-bezier(.3,1.1,.4,1)`) | `--t-seat`, `--ease-seat` |
+| the drop stretches as it goes | WAAPI on `scale`, from its scale now: 1 + s by 30% (height 1 / (1 + s), volume kept), 1 − .18 s by 68%, then rest; s = .10 + .06 a segment travelled, at most .26 | 346 ms | `--t-seat` (ui.js `stretch`) |
+| its hue and rim arrive | colour tween of `--seat-h`/`--seat-r`, from 30% of the travel | 200 ms · ease-out | `--t-hue` |
+| the chosen name lights | colour and weight (Anek is variable), from 35% of the travel | 200 ms · ease-out | `--t-hue` |
+| the pane under it magnifies 12% | scale on a spring (k 760, c 36): 5.5% overshoot, from 35% of the travel | 408 ms · `linear(…)` (fallback 300 ms) | `--t-magnify`, `--ease-magnify` |
+| a press on the chosen segment | the drop squashes to scale(1.04, .90) and springs back on release (the magnify spring) | 90 ms · `cubic-bezier(.23,1,.32,1)` | `--t-squash` |
+| a press on another segment | its pane to scale .9 | 90 ms | `--t-squash` |
+| a press on a button, a chip | press feedback, scale .97 | 120 ms · `cubic-bezier(.23,1,.32,1)` | `--t-press`, `--press-scale` |
 | the scope line (the day → "Markets reads 1 of 6") | crossfade of words in one place | 260 ms · ease-out | `--t-scope` |
 | the count re-inks in the lens hue | colour tween | 420 ms · ease-out | `--t-ink` |
 | "Markets read" appears | fade in | 300 ms · ease-out | `--t-lread` |
@@ -190,8 +224,11 @@ Transitions (not keyframes), so a second input retargets the first. Every durati
 | a toast | fade and 12 px translate; leaves faster than it comes | 400 / 200 ms | `--t-toast-in`, `--t-toast-out` |
 | the End | fade in | 160 ms | `--t-fade` |
 
-A keyboard choice (arrows, or Enter on a segment) is instant: the bar is used often and a key wants an answer. Never a
-scan line, never two headlines at once, nothing loops.
+A keyboard choice (arrows, Home, End, or Enter on a segment) is instant, with no stretch: the bar is used often and a
+key wants an answer. Never a scan line, never two headlines at once, nothing loops (the drop has no shimmer).
+**Unproven: the drop's cost on a real mid-range Android — a phone test.** The study measured 3 long frames for ten choices in
+SwiftShader at 6× CPU throttle (the hue tween repaints the drop for 200 ms; the travel and stretch are composited); the
+cheaper form, if a phone needs it, crossfades two pre-painted rim layers by opacity.
 
 ## 8. Lens behaviour
 
@@ -240,14 +277,14 @@ glass bar, the cover, the type scale, the motion.
 2. **"<Lens> read" on edition items, and a lens as a sticky mode for the day,** are changes to spec 01 (it has
    neither). The base builds both; the spec needs his yes.
 3. **The amount of colour at rest:** in Reader the bar's panes are the only colour. More, or right?
-4. **The chosen lens as a drop of glass** (his fifth note) is being built separately and goes in at the seam: the
-   pane is drawn by `UI.lensMark` in `ui.js`, the chosen segment by the "SEAM (chosen state)" block in `tokens.css`.
+4. **The chosen lens as a drop of glass** (his fifth note): construction C is in the base (§6, §7). Open: how it
+   feels on his phone (the cost above).
 5. Markets and Cyber share a lightness (§3b). Accept, with shape and name carrying them, or move one?
 
 ## 13. Tokens and functions
 
 All tokens are in [`tokens.css`](tokens.css): grounds and ink, the lens triplets and their short forms on any
-`[data-lens]` (`--lh` hue, `--lr` rim, `--lo` on its flood), glass, type sizes `--fs-*`, weights `--w-*`, space `--s-*`,
+`[data-lens]` (`--lh` hue, `--lr` rim, `--lo` the chosen name), glass, the drop's light `--seat-*`, type sizes `--fs-*`, weights `--w-*`, space `--s-*`,
 radii `--r-*`, the pane sizes, motion `--t-*` and `--ease-*`. The screens' list of functions, classes and data
 attributes is in `.context/t081d/base-for-screens.md`.
 
@@ -290,3 +327,32 @@ Round one, kept where still true:
 - **design-html, design-taste-frontend, mobile-app-ui-design** (screens, round one): the checks they set stand for
   the reskin: one `h1` a page, no sideways scroll from 320 to 1440, targets 44 px or more, Next as the filled control
   at the foot, the End as a real ending. Their notes about bands and faces are discarded.
+
+### Reskin: a running story and search results (story.html, search.html)
+
+- **impeccable** (critique and craft floor): no eyebrow, hero-metric template, coloured side stripe, decorative glass
+  or mono costume on either page (the subject line over the story name is spec 06 content, not an eyebrow). Browser
+  surfaces themed: the search caret in ink, the rail's and the pane's scrollbars thin and quiet.
+- **design-taste-frontend** (audit only, product UI so its landing rules were not applied): no dash used as
+  decoration, one middle dot a line at most, the timeline's nodes carry state (one source or many), not decoration.
+  Nothing changed.
+- **emil-design-eng**: the figures' press transition moved to their rest state so release eases back; every hover
+  gated to `(hover: hover) and (pointer: fine)` so a tap leaves no stuck underline; the search pane's fade (160 ms)
+  is dropped on first paint and when a result is chosen from the keyboard.
+- **mobile-app-ui-design**: values outweigh labels on both pages (the figures over their words, the count before
+  each report). Its "never a blank search" pattern is overruled by ruling 7; instead the empty field takes focus so
+  the phone's keyboard is already up.
+
+### Reskin: Today and a record (today.html, record.html)
+
+- **impeccable** (critique, single context, and craft floor; the detector found only `#000` in the photo masks,
+  which are alpha and carry no colour): the End's dateline sat over its heading as an eyebrow, so it went; the
+  edition's date now leads the End's facts line and the page's `h1` stays the hidden edition head, as on the cover.
+- **design-taste-frontend** (audit; product UI, so its landing rules were not applied): rows carried three facts
+  ("k of n" added to ui.js's two), against README's two at most and its one-dot rule; the position came out of the
+  rows (the cover's "1 of 6", the bar and the foot print it). No visible dash in either page's own strings.
+- **emil-design-eng**: the sequence's slide is 240 ms ease-out instead of 320 ms drawer (an entrance, under the
+  300 ms ceiling); an arrow key steps instantly, since a repeated keyboard action should not animate; a quick flick
+  (over 0.11 px/ms) steps as well as a 60 px swipe.
+- **mobile-app-ui-design**: Next and End sit at the foot in the thumb zone and the End is designed as the ending
+  (peak-end). Tap targets measured at 390 on all five views; the story's name was 27 px tall and is now 44 px.

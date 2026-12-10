@@ -100,6 +100,64 @@
     ['Locked: free readings spent on Markets', 'markets', { locked: ['markets'] }],
     ['Solid: the fallback where there is no backdrop blur, reduced transparency or more contrast', 'markets', { solid: true }]];
   function bars() { return BARS.map(function (b) { return labelled(b[0], bar(b[1], b[2])); }).join(''); }
+
+  // ---- The chosen lens, the drop: every state of every shape, both themes, glass and solid, right to left, six at 390 ----
+  // A bar drawn from a lens set the sheet names (the API has three), restored after. ponytail: swaps DATA_READINGS.lenses
+  // for the call, as inLangs swaps the language.
+  function withLenses(slugs, fn) {
+    var R = window.DATA_READINGS, keep = R.lenses;
+    R.lenses = slugs.map(function (s) { return { slug: s, name: s }; });
+    try { return fn(); } finally { R.lenses = keep; }
+  }
+  function inLang(l, fn) { var page = P.params.lang; P.params.lang = l; try { return fn(); } finally { P.params.lang = page; } }
+  function mark(h, slug, cls) { return h.replace('class="lk" role="radio" data-l="' + slug + '"', 'class="lk ' + cls + '" role="radio" data-l="' + slug + '"'); }
+  var FIVE = ['reader', 'markets', 'cyber', 'health', 'policy'], SIX = FIVE.concat('slot-5');
+  var STATES = [['Rest', ''], ['Hover', 'is-hover'], ['Pressed', 'is-pressed'], ['Focus', 'is-focus'], ['Chosen', 'on'], ['Chosen, pressed', 'on is-pressed']];
+  // one segment in one state: a two-lens bar with the other segment hidden, so nothing else is lit
+  function solo(l, st, solid) {
+    var on = st.indexOf('on') === 0, cls = st.replace('on', '').trim(), other = l === 'reader' ? 'markets' : 'reader', cur = on ? l : other;
+    var h = withLenses(['reader', l === 'reader' ? 'markets' : l], function () { return UI.lensBar({ lens: cur, solid: solid }); });
+    h = mark(h, other, 'solo-x');
+    if (cls) h = mark(h, l, cls);
+    return lensed(cur, h, 'solo' + (on ? '' : ' solo--off'));
+  }
+  function stage(theme, html, o) {
+    o = o || {};
+    return '<div class="stage' + (o.cls ? ' ' + o.cls : '') + '" data-theme="' + theme + '"' + (o.rtl ? ' dir="rtl" lang="ur"' : '') + '>' +
+      (o.photo ? '<img src="' + U.url(lead().photo.url) + '" alt="" onerror="this.remove()">' : '') + html + '</div>';
+  }
+  function full(theme, lenses, cur, o) {
+    o = o || {};
+    var h = withLenses(lenses, function () { return o.rtl ? inLang('ur', function () { return UI.lensBar({ lens: cur, solid: o.solid }); }) : UI.lensBar({ lens: cur, solid: o.solid }); });
+    return stage(theme, lensed(cur, h), o);
+  }
+  function matrix(theme, solid) {
+    var head = '<span></span>' + STATES.map(function (s) { return '<b class="note">' + s[0] + '</b>'; }).join('');
+    return '<div class="matrix" data-theme="' + theme + '">' + head + SLOTS.map(function (l) {
+      return '<b class="note">' + l + '</b>' + STATES.map(function (s) { return solo(l, s[1], solid); }).join('');
+    }).join('') + '</div>';
+  }
+  function settings(theme) {
+    return '<div class="stages">' + [['On the ground', full(theme, FIVE, 'markets')], ['Over a photograph: glass', full(theme, FIVE, 'markets', { photo: true })],
+      ['Over a photograph: solid (no backdrop-filter, reduced transparency)', full(theme, FIVE, 'markets', { photo: true, solid: true })],
+      ['Urdu, right to left: the order mirrors, the light does not', full(theme, FIVE, 'markets', { rtl: true })],
+      ['390 · three lenses (today\'s API)', full(theme, ['reader', 'cyber', 'markets'], 'markets', { cls: 'phone' })],
+      ['390 · six: the row scrolls; the far edge fades', full(theme, SIX, 'reader', { cls: 'phone' })],
+      ['390 · six, Policy chosen: scrolled toward the centre as far as the row goes; the edge that hides more fades', full(theme, SIX, 'policy', { cls: 'phone' })],
+      ['390 · six, right to left, Policy chosen', full(theme, SIX, 'policy', { cls: 'phone', rtl: true })]].map(function (x) { return labelled(x[0], x[1]); }).join('') + '</div>';
+  }
+  function closeups() {
+    return '<div class="closeups">' + ['dark', 'light'].map(function (th) {
+      return '<div class="matrix closeup" data-theme="' + th + '">' + SLOTS.map(function (l) { return solo(l, 'on'); }).join('') + '</div>';
+    }).join('') + '</div>';
+  }
+  function drop() {
+    return note('Every shape, chosen (dark, then light)', true) + closeups() +
+      note('Each state of each shape · dark · glass', true) + matrix('dark') + note('Light · glass', true) + matrix('light') +
+      note('Dark · solid', true) + matrix('dark', true) + note('Light · solid', true) + matrix('light', true) +
+      note('Settings · dark', true) + settings('dark') + note('Settings · light', true) + settings('light') +
+      note('More contrast (an ink ring on the chosen segment) and forced colours (Highlight, no drop) follow their media queries: tokens.css, system.md.');
+  }
   function scopes() {
     return ['reader', 'markets', 'cyber'].map(function (l) {
       return labelled(l === 'reader' ? 'At rest: the day' : l === 'markets' ? 'Markets: its scope, counted from the edition' : 'Cyber: none today, said', lensed(l, UI.scope()));
@@ -199,6 +257,7 @@
       spec('Type', 'system.md §4; each caption read from the page as drawn', typeScale()),
       spec('Lens panes', 'The seam: UI.lensMark (ui.js) and the pane block in tokens.css', inLangs(panes)),
       spec('The lens bar: the one glass object', 'concepts/v2/4-night-glass.html; chosen state: the seam block in tokens.css', inLangs(bars)),
+      '<section class="spec" id="drop"><h2' + la('en') + '>The chosen lens: the drop</h2>' + note('concepts/v2/5-lens-drop.html, construction C; the seam block in tokens.css, seat() in ui.js') + drop() + '</section>',
       spec('The scope line', 'Counted from the edition; a lens with nothing today says so', inLangs(scopes)),
       spec('The cover', 'concepts/v2/4-night-glass.html frames 1 and 9', inLangs(covers)),
       spec('The count, with its sentence', 'Hue only when the chosen lens reads the happening', inLangs(counts)),

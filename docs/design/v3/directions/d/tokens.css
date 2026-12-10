@@ -24,14 +24,24 @@
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px;
   --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --target: 44px;
-  --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 104px; --lk-h: 46px; --bar-pad: 5px;
+  --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 112px; --lk-h: 46px; --bar-pad: 5px; --fade-edge: 20px;
   /* the one glass: the lens bar (fallback order: solid, then glass under @supports, solid again for reduced transparency) */
   --blur: 18px; --glass-sat: 1.5;
   /* motion (system.md §9): transitions, so a second input retargets the first */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); --ease-diffuse: cubic-bezier(0.25, 0.6, 0.2, 1);
-  --t-press: 120ms; --t-seat: 300ms; --t-tint: 240ms; --t-scope: 260ms; --t-lread: 300ms; --t-ink: 420ms; --t-diffuse: 560ms;
+  /* the drop: travel and magnify are springs (k 420 / 760, c 36, mass 1) as linear() below; these beziers are the fallback */
+  --t-seat: 380ms; --ease-seat: cubic-bezier(0.3, 1.1, 0.4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
+  --t-hue: 200ms; --t-squash: 90ms;
+  --t-press: 120ms; --t-tint: 240ms; --t-scope: 260ms; --t-lread: 300ms; --t-ink: 420ms; --t-diffuse: 560ms;
   --t-sheet: 320ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms;
   --press-scale: 0.97; --sheet-shift: 100%; --toast-shift: 12px; --diffuse-edge: 72px;
+}
+/* The springs, sampled at 60 Hz until they rest (x'' = -k(x-1) - c x'): travel 346 ms with no overshoot, magnify 408 ms
+   with 5.5%. A transition with this easing retargets from where it is, so a second tap mid-flight just turns the drop. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --t-seat: 346ms; --t-magnify: 408ms;
+    --ease-seat: linear(0, 0.0621, 0.1808, 0.3182, 0.4526, 0.5732, 0.6754, 0.7586, 0.8243, 0.8747, 0.9126, 0.9404, 0.9604, 0.9745, 0.9842, 0.9907, 0.9950, 0.9977, 0.9993, 1.0002, 1.0006, 1);
+    --ease-magnify: linear(0, 0.1113, 0.3162, 0.5362, 0.7276, 0.8726, 0.9693, 1.0248, 1.0497, 1.0545, 1.0480, 1.0367, 1.0247, 1.0144, 1.0066, 1.0015, 0.9985, 0.9972, 0.9970, 0.9974, 0.9980, 0.9987, 0.9992, 0.9997, 0.9999, 1); }
 }
 
 /* ---- Dark, the primary theme: warm near-black, text steps by lightness, elevation by lightness ---- */
@@ -39,7 +49,7 @@
   --ground: #0B0A09; --raised: #171614; --raised-2: #1E1C1A; --ink: #EEEBE5; --ink-2: #ADA8A0; --ink-3: #8F8B84;
   --hair: rgb(238 235 229 / 0.12); --scrim: rgb(0 0 0 / 0.66); --img: brightness(0.86) saturate(0.92);
   /* the lenses: each its hue (pane fill at --pane-a, the count, the name, the rule; ≥4.5:1 on the ground, so also its
-     text), a brighter rim, and the name on its own flood in the bar. Lightness alternates so neighbours part in grey. */
+     text), a brighter rim, and the chosen name under the drop in the bar. Lightness alternates so neighbours part in grey. */
   --lens-health: #FFC7DA; --lens-health-rim: #FFE2EB; --on-lens-health: #FFE2EB;
   --lens-policy: #DF8A3B; --lens-policy-rim: #F3BB8E; --on-lens-policy: #F3BB8E;
   --lens-markets: #67D98C; --lens-markets-rim: #B4F3C8; --on-lens-markets: #B4F3C8;
@@ -50,14 +60,16 @@
   --pane-a: 0.38; --clear-a: 0.10; --hi-a: 0.6;
   --glass: rgb(24 22 20 / 0.72); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
-  --flood: 18%; --flood-reader: 11%;
+  --flood-reader: 11%;
+  /* the drop's light (top-left key): the shaded flank, the contact line, the body's own tone, the specular */
+  --seat-shade: rgb(0 0 0 / 0.42); --seat-contact: rgb(0 0 0 / 0.6); --seat-base: rgb(255 255 255 / 0.03); --seat-spec: #FFFFFF;
   color-scheme: dark;
 }
 /* ---- Light, the second theme: the comp's daylight frame ---- */
 [data-theme="light"] {
   --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
   --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.4); --img: saturate(0.96);
-  /* on a flood the name is a step darker than the hue: the flood can sit over a photograph under the glass */
+  /* in the bar the chosen name is a step darker than the hue: the drop can sit over a photograph under the glass */
   --lens-health: #BA2B71; --lens-health-rim: #D63D85; --on-lens-health: #95225A;
   --lens-policy: #6F3B00; --lens-policy-rim: #914F01; --on-lens-policy: #6F3B00;
   --lens-markets: #007A19; --lens-markets-rim: #00921C; --on-lens-markets: #005F13;
@@ -68,18 +80,19 @@
   --pane-a: 0.20; --clear-a: 0.05; --hi-a: 0.85;
   --glass: rgb(251 250 248 / 0.72); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
-  --flood: 16%; --flood-reader: 7%;
+  --flood-reader: 7%;
+  --seat-shade: rgb(40 34 28 / 0.09); --seat-contact: rgb(22 21 19 / 0.3); --seat-base: rgb(255 255 255 / 0); --seat-spec: #FFFFFF;
   color-scheme: light;
 }
 /* P3 screens: the rims only, never text */
 @media (color-gamut: p3) { :root:not([data-theme="light"]), [data-theme="dark"] { --lens-markets-rim: color(display-p3 0.72 0.96 0.78); --lens-cyber-rim: color(display-p3 0.88 0.83 1); } }
 /* Reduced motion: every change is instant */
 @media (prefers-reduced-motion: reduce) {
-  :root { --t-press: 0ms; --t-seat: 0ms; --t-tint: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms; --t-diffuse: 0ms;
+  :root { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-tint: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms; --t-diffuse: 0ms;
     --t-sheet: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; }
 }
 
-/* A lens as short names, set wherever data-lens is: --lh the hue (fill, figure, name, rule), --lr the rim, --lo on its flood */
+/* A lens as short names, set wherever data-lens is: --lh the hue (fill, figure, name, rule), --lr the rim, --lo its chosen name in the bar */
 [data-lens] { --lh: var(--ink); --lr: var(--clear-rim); --lo: var(--on-glass); }
 [data-lens="health"] { --lh: var(--lens-health); --lr: var(--lens-health-rim); --lo: var(--on-lens-health); }
 [data-lens="policy"] { --lh: var(--lens-policy); --lr: var(--lens-policy-rim); --lo: var(--on-lens-policy); }
@@ -176,7 +189,7 @@ svg { flex: none; }
 .col { min-width: 0; }
 /* the bar floats at the foot of the column on a phone: sticky, so it never covers the last thing on the page */
 .dock { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; margin-top: var(--s-4); pointer-events: none; }
-.dock > * { pointer-events: auto; max-width: calc(100% - 2 * var(--gutter)); }
+.dock > * { pointer-events: auto; max-width: calc(100% - 2 * var(--s-3)); } /* six lenses at 390: the bar spans the screen less 12 px a side */
 @container page (min-width: 1024px) {
   .mast { display: flex; align-items: center; gap: var(--s-7); height: var(--mast-h-d); padding: 0 var(--page-x); }
   .shell[data-kind="record"] .mast { display: flex; }
@@ -210,34 +223,80 @@ svg { flex: none; }
 .pane[data-lens="reader"] .pb, .pane[data-lens="ink"] .pb { fill: var(--clear-fill); fill-opacity: var(--clear-a); }
 .pane.s .ph { display: none; }
 
-/* ---- The lens bar: the one glass object. One row, a capsule; Reader then each lens as the API returns them ---- */
-.bar { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); padding: var(--bar-pad); border-radius: var(--r-bar);
-  background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop);
-  overflow-x: auto; scrollbar-width: none; } /* ponytail: a set past the phone's width scrolls inside the bar; a second row if the set grows past ~6 */
-.bar::-webkit-scrollbar { display: none; }
+/* ---- The lens bar: the one glass object. A capsule of glass; inside it the track (one row, Reader then each lens as
+   the API returns them) scrolls when the set is wider than the screen, with a 20 px fade at an edge that hides more ---- */
+.bar { position: relative; display: block; min-width: 0; max-width: 100%; padding: var(--bar-pad); border-radius: var(--r-bar);
+  background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .bar { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass);
     -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)); }
 }
 .bar--solid { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-transparency: reduce) { .bar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); border-radius: var(--r-seat);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+.track::-webkit-scrollbar { display: none; }
+.bar[data-fade] .track { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent); }
+.bar[data-fade~="l"] .track { --fl: var(--fade-edge); }
+.bar[data-fade~="r"] .track { --fr: var(--fade-edge); }
+.lk { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: var(--lk-h); min-width: var(--target);
+  padding: 0 var(--s-3) 0 11px; border: 0; border-radius: var(--r-seat); background: none; color: var(--on-glass-2); white-space: nowrap;
+  font: var(--w-mid) var(--fs-ui)/1 var(--f-text); cursor: pointer; scroll-snap-align: center; -webkit-tap-highlight-color: transparent;
+  transition: color 160ms ease, font-weight 160ms ease; }
+.lk.is-hover:not([aria-checked="true"]) { color: var(--on-glass); }
+.lk.is-hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); stroke-opacity: 1; }
+.lk:focus-visible, .lk.is-focus { outline-offset: -3px; border-radius: var(--r-seat); }
+.lk .pane { transition: transform var(--t-squash) var(--ease-out); }
+.lk .pane .pb { stroke-opacity: 0.85; transition: fill-opacity 160ms ease, stroke-opacity 160ms ease; }
+.lk:is(:active, .is-pressed):not([aria-checked="true"]) .pane { transform: scale(0.9); }
+/* SEAM (chosen state): the drop. A segment-sized drop of clear glass travels to the chosen lens and settles over it; its
+   rim is lit in the lens's hue, the pane under it magnifies 12%, and the name rises as it lands. Driven only by
+   --lh / --lr / --lo (the --lens-* tokens) and the --seat-* light. Swap this block to change the chosen object. */
+@property --seat-h { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --seat-r { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.seat { position: absolute; left: 0; top: 0; width: var(--lk-w); height: var(--lk-h); border-radius: var(--r-seat); pointer-events: none; z-index: 0;
+  transform-origin: 50% 60%; --seat-h: var(--lh); --seat-r: var(--lr);
+  /* 1 body: the glass under it, faintly lit at the far end */
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--seat-r) 16%, transparent), transparent 72%), var(--seat-base);
+  /* 2 the flank toward the light · 3 the caustic · 5 contact, the light landing below it, a 2 px bloom */
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--seat-r) 75%, transparent),
+    0 0 0 0.6px var(--seat-contact), 0 4px 6px -4px color-mix(in oklab, var(--seat-h) 45%, transparent), 0 0 2px color-mix(in oklab, var(--seat-h) 22%, transparent); }
+/* 4 the rim: lit by the light it gathers, hot at the lower-right cap and dim along the lit top-left; never a uniform stroke */
+.seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px;
+  background: conic-gradient(from 0deg at 50% 50%, color-mix(in oklab, var(--seat-h) 18%, transparent) 0deg, color-mix(in oklab, var(--seat-h) 50%, transparent) 70deg,
+    var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 70%, transparent) 160deg, color-mix(in oklab, var(--seat-h) 26%, transparent) 230deg,
+    color-mix(in oklab, var(--seat-h) 10%, transparent) 300deg, color-mix(in oklab, var(--seat-h) 18%, transparent) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* 6 one specular near the light (top left in every direction: the light does not mirror) */
+.seat::before { content: ""; position: absolute; left: 14px; top: 6.5px; width: 9px; height: 3px; border-radius: 50%; transform: rotate(-16deg);
+  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.55) 45%, transparent); }
+/* motion: travel on the spring; the hue arrives with the drop (from 30% of the travel); the stretch is ui.js's (WAAPI on scale) */
+.bar.placed .seat { transition: translate var(--t-seat) var(--ease-seat), scale var(--t-magnify) var(--ease-magnify),
+  --seat-h var(--t-hue) ease-out calc(var(--t-seat) * 0.3), --seat-r var(--t-hue) ease-out calc(var(--t-seat) * 0.3); }
+/* pressed: the drop squashes against the glass and springs back on release */
+.bar:has(.lk[aria-checked="true"]:is(:active, .is-pressed)) .seat { scale: 1.04 0.9;
+  transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out), --seat-h var(--t-hue) ease-out, --seat-r var(--t-hue) ease-out; }
+/* the pane under the drop magnifies 12% and takes more of its hue (Reader stays clear); the name lights as the drop lands */
+.lk[aria-checked="true"] { color: var(--lo); font-weight: var(--w-strong);
+  transition: color var(--t-hue) ease-out calc(var(--t-seat) * 0.35), font-weight var(--t-hue) ease-out calc(var(--t-seat) * 0.35); }
+.lk[aria-checked="true"] .pane { transform: scale(1.12); transition: transform var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * 0.35); }
+.lk[aria-checked="true"]:not([data-lens="reader"]):not([data-lens="ink"]) .pane .pb { fill-opacity: calc(var(--pane-a) + 0.12); stroke-opacity: 1; }
+/* More contrast: the ground for a bar, an ink border, ink names, and an ink ring on the chosen segment so it never rests on hue */
 @media (prefers-contrast: more) {
   .bar { background: var(--ground); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--ink); }
   .lk { color: var(--ink); }
+  .lk[aria-checked="true"] { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
 }
-.lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); height: var(--lk-h); min-width: var(--target);
-  padding: 0 var(--s-3) 0 10px; border: 0; border-radius: var(--r-seat); background: none; color: var(--on-glass-2); white-space: nowrap;
-  font: var(--w-mid) var(--fs-ui)/1 var(--f-text); cursor: pointer; transition: color var(--t-tint) ease, transform var(--t-press) var(--ease-out); }
-.lk:active, .lk.is-pressed { transform: scale(var(--press-scale)); }
-.lk:focus-visible, .lk.is-focus { outline-offset: -3px; border-radius: var(--r-seat); }
-/* SEAM (chosen state): the seat that slides under the chosen segment and floods with its tint, and the chosen name.
-   Driven only by --lh / --lr / --lo (the --lens-* tokens). Swap this block to change the chosen object. */
-.seat { position: absolute; left: 0; top: var(--bar-pad); bottom: var(--bar-pad); border-radius: var(--r-seat); pointer-events: none;
-  background: color-mix(in oklab, var(--lh) var(--flood), transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lr) 42%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.10); }
-.bar[data-lens="reader"] .seat { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
-.bar.placed .seat { transition: transform var(--t-seat) var(--ease-drawer), background-color var(--t-tint) ease, box-shadow var(--t-tint) ease; }
-.lk[aria-checked="true"] { color: var(--lo); font-weight: var(--w-strong); }
+/* Forced colours: system colours only; no drop; panes are outlines; the chosen segment is Highlight, as a native radio */
+@media (forced-colors: active) {
+  .bar { background: Canvas; border: var(--hairline) solid CanvasText; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .seat { display: none; }
+  .lk .pane .pb { stroke: CanvasText; fill: none; }
+  .lk .pane .ph { display: none; }
+  .lk[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .lk[aria-checked="true"] .pane .pb { stroke: HighlightText; }
+}
 /* end of the chosen-state seam */
 
 /* ---- The cover: the photograph dissolves into the ground; the record's voice over it ---- */
@@ -399,7 +458,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .field-error { border: var(--ring) solid var(--ink); }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(.btn--main):not([aria-disabled="true"]):hover, .chip:hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
-  .lk:hover { color: var(--on-glass); }
+  .lk:not([aria-checked="true"]):hover { color: var(--on-glass); }
+  .lk:hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); stroke-opacity: 1; }
 }
 
 /* ---- The edition: k of n, Previous · k of n · Next at the end of a happening (not pinned), the End ---- */

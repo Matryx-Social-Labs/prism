@@ -1,66 +1,103 @@
-/* Direction D · Today (and the rail and no-detail grid the record page shares): screen layout only. Every value is a token from tokens.css; no hue is named here,
-   a face's colour comes from its data-face (so a remap is a token change). */
+/* Direction D · Today (cover, sequence, End) and the parts the record page shares (the brief with no data, the story).
+   Screen layout only: every value is a token from tokens.css or one of the three local measures below. No hue here. */
+.shell {
+  --td-side: 556px;     /* the right part of the desktop page: the rest of the day, or the open happening's brief */
+  --td-side-top: 312px; /* where that part starts under the lead's photograph: where the photograph has gone dark */
+  --td-tbar: 48px;      /* the edition's top bar (tokens.css .tbar) */
+  --td-photo-h: 540px;  /* the desktop cover photograph (tokens.css .cv-img) */
+}
+.shell[data-kind="app"] .tbar { display: none; }
+.td-h { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); margin: var(--s-6) 0 var(--s-5); }
 
-/* Neither screen uses the detail pane: Today's page holds the split, the record's page holds one column per face */
-.shell-grid.no-detail > .detail { display: none; }
-@container page (min-width: 1280px) { .shell-grid.no-detail { grid-template-columns: var(--rail) minmax(0, 1fr); } }
+/* ---- The cover. On a phone with a photograph, the quote waits for the open happening: the next story stays on
+   the first screen. Without a photograph the quote takes the photograph's place (system.md §9). ---- */
+.td-front .cv:not(.cv--bare) .qt, .td-lb { display: none; }
+.td-side .rest { margin-top: var(--s-6); }
+.td-ed { margin-top: var(--s-4); }
+/* the whole row is the way in (the headline's link stretched over it), so a one-line headline keeps its facts close */
+.ri { position: relative; }
+.ri a.open { min-height: 0; }
+.ri a.open::after { content: ""; position: absolute; inset: 0; }
+/* tokens.css sets the no-photograph figure's gap on .fig (the mono class); the figure is .fig-c */
+.cv--bare .fig-c { margin-top: var(--s-6); }
 
-/* ---- The edition head and progress ---- */
-.ed-head > * + * { margin-top: var(--s-1); }
-.ed-h { font-size: var(--t-5); }
-.progress a.seg, .progress--back { text-decoration: none; color: inherit; }
-.progress--back:hover .seg[aria-current] { text-decoration: underline; }
-.page > .progress, .page > .ed-head.vh + .progress { margin-top: 0; }
-.page > .ed-head.vh + .progress + * { margin-top: var(--s-5); }
+/* ---- Everything reported today ---- */
+.td-all { margin-top: var(--s-9); }
+.td-all .chips { margin-top: var(--s-4); }
+.td-all .rows { margin-top: var(--s-2); }
 
-/* ---- The cover ---- */
-.cv > li { padding: var(--s-5) 0; border-top: var(--hairline) solid var(--hair); }
-.cv > li:first-child { padding-top: 0; border-top: 0; }
-.cv-pos { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-2); }
-.cv-pos .fig { font-size: var(--t-2); }
-.cv-lead .beam > .count { margin-top: var(--s-3); }
-/* the photograph follows the split, so the split stays on the first screen with or without it (system.md §13) */
-.cv-lead .beam { display: flex; flex-direction: column; }
-.cv-lead .beam > .photo { order: 1; margin-top: var(--s-5); }
-.cv-lead .split, .sq-faces > .split { margin-top: var(--s-4); }
-.chart > * + * { margin-top: var(--s-4); }
+/* ---- One happening open ---- */
+.td-more { margin-top: var(--s-7); }
+.td-more > * + * { margin-top: var(--s-7); }
+.td-seq .qt { margin-top: var(--s-6); }
+/* the story it belongs to: the name in the record voice, the developments, Follow in its place */
+.td-story > * + * { margin-top: var(--s-2); }
+.td-story .open { display: flex; align-items: center; min-height: var(--target); } /* a one-line story name is still a 44 px target */
+.st-n { font: var(--w-mid) 21px/1.3 var(--f-record); text-wrap: balance; color: var(--ink); }
+.st-n:not(:lang(en)) { line-height: 1.6; }
+.td-story .btn { margin-top: var(--s-3); }
+/* a happening the data holds no brief for: under a lens, one honest line; under Reader, nothing */
+.td-none .layer:not(.on) { display: none; }
+.td-none:has(.layer.on[data-l="reader"]) { display: none; }
+.td-gap { min-width: var(--target); }
+/* base gap: the scope stacks every lens's line in one grid cell, so its width is the longest one, and at 320 that runs off the screen.
+   On a phone it may shrink and wrap to two lines inside the 48 px mast */
+@container page (max-width: 1023px) {
+  .mast-row .scope { min-width: 0; white-space: normal; text-align: end; grid-template-columns: minmax(0, 1fr); }
+  .mast-row .scope > * { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; }
+}
+.seqfoot { margin-inline: var(--gutter); } /* the foot sits after main, outside its padding (tokens.css gives it none) */
 
-/* ---- The sequence ---- */
-[data-view="seq"] main, [data-view="end"] main { touch-action: pan-y; }
-.sq-beam > * + * { margin-top: var(--s-2); }
-.sq-beam > .count { margin-top: var(--s-4); }
-.sq-faces { margin-top: var(--s-5); }
-.sq-faces > * + * { margin-top: var(--s-6); }
-.sq-faces > .split { margin-top: 0; }
-.face { scroll-margin-top: var(--s-4); }
-.sq-gap { min-width: var(--target); }
-.seqfoot[hidden] { display: none; }
+/* ---- The End: the day closes on its own figures, every one it held, then a way on ---- */
+.td-end .end { border-top: 0; padding-top: var(--s-8); }
+.td-end .end h2 { font: var(--w-mid) var(--fs-head-bare)/1.06 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.016em; text-wrap: balance; }
+.td-end .end h2:not(:lang(en)) { font-size: 30px; line-height: 1.45; letter-spacing: 0; }
+.td-end .end .body { color: var(--ink-2); }
+.td-end .btn-row { margin-top: var(--s-5); }
+.td-recap { margin-top: var(--s-7); }
 
-/* ---- The rail from 1024: the edition's contents, then followed stories ---- */
-.rc { margin-top: var(--s-6); }
-.rc > * + * { margin-top: var(--s-2); }
-.rc .label a { color: inherit; text-decoration: none; }
-.rc .label a:hover { text-decoration: underline; }
-.rc-i { position: relative; display: grid; grid-template-columns: 1.6em minmax(0, 1fr); column-gap: var(--s-2); align-items: start; min-height: var(--target);
-  padding: var(--s-2) var(--s-3); color: var(--ink-2); text-decoration: none; font: var(--w-text) var(--fs-small)/1.35 var(--f-text); }
-.rc-i .fig { padding-top: 0.15em; color: inherit; }
-.rc-h { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rc-i .read { grid-column: 2; }
-.rc-i:hover .rc-h { text-decoration: underline; }
-.rc-i[aria-current] { color: var(--ink); font-weight: var(--w-strong); }
-.rc-i[aria-current]::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--band); background: var(--ink); }
+/* ---- A step slides the next happening in from the side it comes from; the cover and the End just appear ---- */
+main.td-in { animation: td-step 240ms var(--ease-out) both; } /* a tap or swipe; a key steps instantly (ui-today.js) */
+@keyframes td-step { from { opacity: 0; transform: translateX(calc(var(--td-dx, 1) * var(--s-6))); } }
+@media (prefers-reduced-motion: reduce) { main.td-in { animation: none; } }
 
-/* ---- Desktop: the cover gives the whole day at a glance; the sequence sets the beam beside its split ---- */
+/* ---- From 1024: the photograph lights the top right of the page, under the masthead ---- */
 @container page (min-width: 1024px) {
-  [data-view] .page { max-width: 1200px; }
-  .ed-h { font-size: var(--t-6); }
-  .cv { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--s-7); align-items: start; }
-  .cv > .cv-lead { grid-row: 1 / span 5; }
-  .cv > .cv-item { display: grid; grid-template-columns: 2.5em minmax(0, 1fr); padding: var(--s-4) 0; }
-  .cv > li:nth-child(2) { padding-top: 0; border-top: 0; }
-  .cv-item .cv-pos { flex-direction: column; align-items: flex-start; margin: 0; padding-top: 0.3em; }
-  .sq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; }
-  .sq-beam { position: sticky; top: var(--s-6); }
-  .sq-faces { margin-top: 0; }
-  .seqfoot { padding-inline: var(--s-7); }
+  .td-front .cv:not(.cv--bare) .qt { display: block; }
+  .seqfoot { margin-inline: var(--page-x); }
+  .td-end .end { position: sticky; top: 0; }
+  .td-seq .cv-img { top: calc(-1 * (var(--mast-h-d) + var(--td-tbar))); }
+  .td-lb { display: block; margin-top: var(--s-6); max-width: 58ch; }
+  .td-lbt { margin-top: var(--s-2); font: var(--w-text) var(--fs-src)/1.55 var(--f-record); color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .td-side .rest { margin-top: var(--s-7); }
+  .td-end .end h2 { font-size: var(--fs-head-d); }
+  .td-end .end h2:not(:lang(en)) { font-size: 44px; }
+}
+/* From 1280: two parts. The lead (or the open happening) on the left, its photograph top right, and under the
+   photograph the rest of the day (or the open happening's brief, its record and its story). The End: the closing
+   words left, the day's six right. */
+@container page (min-width: 1280px) {
+  .td-front, .td-seq, .td-end { position: relative; display: grid; grid-template-columns: minmax(0, var(--cover-t)) minmax(0, var(--td-side));
+    justify-content: space-between; column-gap: var(--s-7); align-items: start; }
+  .td-front > .cv, .td-seq > .cv { position: static; }
+  .td-side { position: relative; padding-top: var(--td-side-top); }
+  .td-front:has(.cv--bare) .td-side { padding-top: 44px; } /* level with "1 of 6" (tokens.css .cv-t) */
+  /* The open happening: its brief on the right, under the photograph (the brief's layers are solid ground, as they
+     cover each other, so it starts where the photograph has ended); the way to its record and its story stay on the
+     left under the quote. The DOM order is the phone's: brief, record, story. */
+  .td-seq { grid-template-rows: auto auto minmax(0, 1fr); }
+  .td-seq > .cv { grid-column: 1; grid-row: 1; }
+  .td-seq .td-more { display: contents; }
+  .td-more > .brief { grid-column: 2; grid-row: 1 / span 3; padding-top: calc(var(--td-photo-h) - var(--mast-h-d) - var(--td-tbar)); }
+  .td-seq:has(.cv--bare) .td-more > .brief { padding-top: 44px; }
+  .td-more > .sh { grid-column: 1; grid-row: 2; margin-top: var(--s-8); }
+  .td-more > .td-story { grid-column: 1; grid-row: 3; }
+  .td-recap { border-top: 0; }
+  /* the photograph's credit just above the rest of the day, where the photograph has gone dark */
+  .td-front .cv-cr { bottom: auto; top: calc(var(--mast-h-d) + var(--td-side-top) - var(--s-6)); }
+  .td-seq .cv-cr { bottom: auto; top: calc(var(--td-photo-h) - var(--s-6)); }
+  .td-side .rest { margin-top: 0; }
+  .td-recap { margin-top: 0; padding-top: var(--s-8); }
+  .td-all .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-9); }
 }

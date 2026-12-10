@@ -1,0 +1,99 @@
+# A record (Direction D, night edition)
+
+Comp: `docs/design/v3/directions/d/record.html` (`ui-record.js`, `record.css`; it also loads `today.css` for the
+brief's no-data form and the story block), comp frame 4. Addresses: `record.html` (the edition's lead, with a
+Reader brief and 18 quotes), `?reading=1` (item 2, which carries a Markets reading), `?one=1` (a one-outlet
+happening from the chart), `?photo=0` (no photograph), `?lang=hi|kn|ur`.
+
+## What the page is for, and its hero
+
+The reader's job: check a happening. Who carried it, in which languages, what exactly was said and by whom, and,
+when they want it, the software's reading through their lens. The hero is the count (120 px phone, 176 desktop)
+with its sentence, under the headline and whose headline it is, because "how many of the outlets Prism reads
+carried this" is the claim every other part of the page backs up. Left out: subjects, related happenings, any
+outlet rating. Next the reader follows the story it belongs to, asks, shares, or goes back to Today.
+
+## Components
+
+**Top bar.** "← Back to Today · k of n · Share" (k of n only for a happening in the edition; the one-source
+record is from the chart, so the middle is empty). The back link keeps theme, language and lens.
+
+**Header (`header.rc-top`).** Headline (`h1`), whose headline it is (outlet; "in Hindi" when the headline is not in
+the page's language), the count and its sentence, the languages in their own scripts, "Latest 14:01". One outlet:
+"One source so far" in words and its ring mark, said once here and nowhere else on the page.
+
+**The brief.** Under Reader: "The brief", "Written by software from the 25 reports below", the summary. Under a
+lens that reads this happening: the lens's pane and name, its role line, "Written by software from the reports
+above", the reading, with the label and the 2 px rule in the lens hue and the prose in ink. A lens with no reading
+here: "No Markets reading for this happening." No brief in the data: nothing under Reader, the honest line under
+a lens. The flip between them is ui.js's mask reveal.
+
+**The photograph (`figure.rc-ph`).** After the brief on the phone (never before the headline): a 240 px band
+that dissolves into the ground at top and bottom, credited ("Photograph: The Indian Express"). On desktop it sits
+top right beside the headline and dissolves left and down.
+
+**Who reported it (`#f-who`).** Section head with the report count; "21 of the 41 outlets Prism reads"; the split
+in words and counts ("13 Indian-language · 8 English national"); then every report in the data's order: time,
+outlet in ink with its citation number, the outlet's own headline in its script. One source: the single report.
+
+**The exact words (`#f-words`, when there are quotes).** The rule line, then every quote verbatim with speaker,
+role, outlet and time; reported speech is labelled "reported" and never set as a quote; a translation says so.
+
+**The story it belongs to (`#f-story`).** "Part of" as the section head, the story's name (a 44 px link to the
+story), its developments in words and counts, and Follow (outlined, `aria-pressed`).
+
+**Actions.** Ask (the filled control) and Share.
+
+## Motion
+
+Lens flip: ui.js's scan and re-ink on the count's hue and the brief (560 ms diffusion; reduced motion swaps
+instantly). The photograph fades in (320 ms). The page adds no motion of its own.
+
+## Gestures, keyboard and focus
+
+No swipe on the record (it scrolls; stepping is Today's sequence). Focus order: top bar (back, Share), headline,
+the brief, the sections in order (each report link, each quote's source), story, Follow, Ask, Share, the bar.
+Section anchors (`#f-who`) are real targets: Today's "Who reported it" link lands on them. Every target 44 px or
+more at 390, measured.
+
+## Right to left and scripts
+
+Urdu mirrors the bar, the header and the section heads; the dissolve flips its left fade; figures and times stay
+LTR. English summaries and readings inside an Urdu page stay `lang=en dir=ltr` and left-aligned. Headlines and
+quotes keep their own script's serif and line height. Shot in Hindi, Kannada and Urdu at 390.
+
+## Loading, empty, error, offline
+
+README: a record has no loading or error drawing in this kit. In the product: loading keeps the top bar and the
+headline from the edition and holds the sections' places; an error says the record could not load with Try again;
+offline shows the record last loaded with "Latest <time>" true to it. Empty parts are left out, never drawn empty:
+no quotes, no section; one outlet, "One source so far"; no photograph, no band.
+
+## Phone web, desktop web, the app
+
+- Phone web: one column: header, brief, photograph band, who reported it, the exact words, the story, actions.
+- Desktop web (from 1024): two columns, 1.6 : 1. Left: header, the brief, the exact words, the story, actions,
+  read top to bottom. Right: the photograph beside the headline, then who reported it as a ledger running the
+  page's length. Why: the record pages in the references (Perplexity's sources strip beside the answer; Linear's
+  and Jira's issue page, content left, properties right) keep the reading in one measured column and the evidence
+  beside it, so checking a source never loses the reader's place. One stretched column would put the 25 reports
+  between the brief and the quotes.
+- Native app: one column on a phone, the two-column split on a tablet in landscape.
+
+## For the mobile app
+
+- **Glass:** only the lens bar (as Today): iOS 26 `GlassEffectContainer` + `.glassEffect`; elsewhere a solid bar.
+- **The droplet:** recipe 2 from `~/prism-program/design-refs/directions-d/lens-drop.md`, the same artwork in
+  `react-native-svg`; `glassEffectID` morph on iOS 26; Reduced Motion cross-places.
+- **Photo dissolve:** a vertical gradient mask on the band (iOS `mask(LinearGradient)`, Compose `DstIn`); the
+  tablet form adds the side fade.
+- **Transitions:** opening a record from Today is a push (system back gesture returns to the same scroll place);
+  the lens flip is the one authored motion.
+- **Hover → long-press:** a report row's long press offers Open the report and Copy link; a quote's long press
+  offers Copy quote with its attribution (verbatim, never trimmed).
+- **Swipe:** none of our own; the system edge-swipe is Back.
+- **Platform limits:** glass is iOS 26+; masks on a scrolling band cost a layer; a long reports list needs a
+  lazy list (`List` / `LazyColumn`) with the header as its first item.
+- **Re-measure on a device:** the band's fade stops on OLED black; the 2 px lens rule and the lens hue on the
+  label at the platform's contrast; Indic headlines in the ledger at Dynamic Type sizes; the one-source ring mark
+  at 3x; 44 pt targets on the report rows.

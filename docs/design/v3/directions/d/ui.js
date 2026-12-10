@@ -238,18 +238,18 @@
     history.replaceState(history.state, '', u);
   }
 
-  // ---- The lens bar: the one glass object. A radio group: Reader, then each lens, the chosen one flooded ----
+  // ---- The lens bar: the one glass object. A radio group: Reader, then each lens; a drop sits over the chosen one ----
   UI.lensBar = function (o) { // o: {lens, locked, solid}
     o = o || {};
     var set = UI.lensSet(o), cur = o.lens || 'reader';
     if (set.length < 2) return '';
-    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('readDayAs')) + '" data-lens="' + slotOf(cur) + '">' +
+    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('readDayAs')) + '" data-lens="' + slotOf(cur) + '"><div class="track">' +
       '<span class="seat" aria-hidden="true"></span>' + set.map(function (l) {
         var on = l.slug === cur;
         return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
           (l.locked ? ' aria-label="' + esc(dt('lensSpent', { lens: l.short })) + '"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
           (l.locked ? icon('lock', 'i--s') : '') + '</button>';
-      }).join('') + '</div>';
+      }).join('') + '</div></div>';
   };
   // the day at rest; under a lens, its scope, computed from the edition; a lens with nothing today says so
   UI.scope = function () {
@@ -477,11 +477,39 @@
 
   // ---- Behaviour: choosing a lens ----
   function reduced() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
-  function seat(b) { // the seat under the chosen segment (offsetLeft is physical, so a mirrored bar needs nothing more)
+  // The drop over the chosen segment (offsetLeft is physical, so a mirrored bar needs nothing more). Its travel is a CSS
+  // transition on translate, so a second tap retargets it mid-flight; the stretch is added here.
+  function seat(b, instant) {
     var on = b.querySelector('.lk[aria-checked="true"]'), st = b.querySelector('.seat');
     if (!on || !st) return;
+    var x = on.offsetLeft, from = st._x, ms = parseFloat(getComputedStyle(b).getPropertyValue('--t-seat')) || 0;
     st.style.width = on.offsetWidth + 'px';
-    st.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+    st.style.translate = x + 'px 0';
+    st._x = x;
+    centre(on, instant);
+    if (!instant && from != null && from !== x && ms && st.animate) stretch(st, Math.abs(x - from) / on.offsetWidth, ms);
+  }
+  // It stretches along its travel and relaxes as it lands, volume kept (sx·sy ≈ 1), from whatever scale it has now:
+  // 0.10 + 0.06 a segment travelled, at most 0.26
+  var STRETCH_EASE = 'cubic-bezier(0.3, 0, 0.4, 1)';
+  function stretch(st, segs, ms) {
+    var s = Math.min(0.26, 0.1 + 0.06 * segs), now = getComputedStyle(st).scale.split(' ').map(Number), sx = now[0] || 1, sy = now[1] || sx;
+    if (st._s) st._s.cancel();
+    st._s = st.animate([{ scale: sx + ' ' + sy }, { scale: (1 + s) + ' ' + 1 / (1 + s), offset: 0.3, easing: STRETCH_EASE },
+      { scale: (1 - s * 0.18) + ' ' + (1 + s * 0.12), offset: 0.68, easing: STRETCH_EASE }, { scale: '1 1' }], { duration: ms, easing: 'cubic-bezier(0.2, 0, 0.3, 1)' });
+  }
+  // a set wider than the bar scrolls: the chosen lens comes to the centre, and an edge that hides more fades
+  function centre(on, instant) {
+    var t = on.parentNode;
+    if (t.scrollWidth <= t.clientWidth) return;
+    var k = on.getBoundingClientRect(), r = t.getBoundingClientRect();
+    t.scrollBy({ left: k.left + k.width / 2 - (r.left + r.width / 2), behavior: instant ? 'auto' : 'smooth' });
+  }
+  function fade(t) { // physical sides; right to left, scrollLeft runs from 0 down to -max
+    var max = t.scrollWidth - t.clientWidth, x = Math.abs(t.scrollLeft), left = getComputedStyle(t).direction === 'rtl' ? max - x : x, f = [];
+    if (max > 1 && left > 4) f.push('l');
+    if (max > 1 && max - left > 4) f.push('r');
+    if (f.length) t.parentNode.dataset.fade = f.join(' '); else delete t.parentNode.dataset.fade;
   }
   function settle(st) {
     if (st._a) { st._a.onfinish = null; st._a.cancel(); st._a = null; }
@@ -512,7 +540,7 @@
     scope.querySelectorAll('.bar').forEach(function (b) {
       b.dataset.lens = slotOf(slug);
       b.querySelectorAll('.lk').forEach(function (k) { var on = k.dataset.l === slug; k.setAttribute('aria-checked', String(on)); k.tabIndex = on ? 0 : -1; });
-      seat(b);
+      seat(b, instant);
     });
     scope.querySelectorAll('.scope > [data-l]').forEach(function (x) { x.classList.toggle('on', x.dataset.l === slug); });
     scope.querySelectorAll('[data-reads]').forEach(function (f) {
@@ -594,7 +622,9 @@
     root.querySelectorAll('.frame').forEach(function (f) { f.style.zoom = Math.min(1, f.parentNode.clientWidth / parseFloat(f.style.getPropertyValue('--w'))); });
     root.querySelectorAll('.chips').forEach(UI.fitChips);
     lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
-    requestAnimationFrame(function () { root.querySelectorAll('.bar').forEach(function (b) { seat(b); b.classList.add('placed'); }); });
+    requestAnimationFrame(function () {
+      root.querySelectorAll('.bar').forEach(function (b) { seat(b, true); fade(b.querySelector('.track')); b.classList.add('placed'); });
+    });
   };
   UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
     var keep = !o || o.keep !== false;
@@ -602,6 +632,7 @@
     edges(root);
     root.addEventListener('click', function (e) { onClick(root, e, keep); });
     root.addEventListener('keydown', function (e) { onKey(e, keep); });
+    root.addEventListener('scroll', function (e) { if (e.target.classList && e.target.classList.contains('track')) fade(e.target); }, true);
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
   };

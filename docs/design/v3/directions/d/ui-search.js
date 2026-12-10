@@ -1,107 +1,111 @@
-// UI.search — Direction D · The beam: search results (README §4). The field is part of D's navigation: under the
-// five on a phone, in the rail from 1024. Results are beams: stories that run for days are the story face (its band
-// heads the group, each found story says its developments in words); reports are ink headlines with their face strip.
-// From 1280 a detail pane shows the selected result's split. Nothing here names a hue: a face is `data-face`.
-// Page parameters: README's `state` (loading · empty · error; empty is a query that found nothing), and D's own
-// `field=empty`: the field before a query is run (not in the contract; drawn from the stories that run for days).
+// UI.search — Direction D · Night edition: search results (README §4). The hero is the field: the query that was run,
+// set large in the record's voice, on a solid raised capsule (never glass: the bar is the only glass). Then the one
+// filter (All · Stories · Reports), then the results. A story that runs for days is drawn on the story's own line
+// (the hairline and node of its timeline) with its developments and its latest in words; a report is a row as on
+// Today, its count leading. From 1280 a pane shows the selected result: a story's figure and the reports found in it,
+// or a report's cover with its photograph dissolving into the ground. Page notes: docs/design/v3/pages/search.md.
+// Parameters: README's `state` (loading · empty · error) and `field=empty` (the field before a query: nothing below).
 (function () {
   'use strict';
   var t = P.t, U = UI.util, esc = U.esc, la = U.la, figs = U.figs, dots = U.dots;
-  var GROUPS = [['stories', 'navStories'], ['reports', 'reports']];
+
+  // D's words for the page's own lens scope (the masthead's is the day's). The same pair as the story page's.
+  var SCOPE = {
+    some: ['{lens} reads {k} of the {n} shown here', '{lens} यहाँ दिखाई गई {n} में से {k} पढ़ता है', '{lens} ಇಲ್ಲಿ ತೋರಿಸಿದ {n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{lens} یہاں دکھائی گئی {n} میں سے {k} پڑھتا ہے'],
+    none: ['No {lens} reading here', 'यहाँ कोई {lens} पढ़ाई नहीं', 'ಇಲ್ಲಿ {lens} ಓದು ಇಲ್ಲ', 'یہاں کوئی {lens} مطالعہ نہیں']
+  };
+  function pageScope(items) { // one span per lens; the base shows the chosen one (.scope > [data-l].on)
+    var i = ['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang);
+    return '<p class="scope pscope" role="status">' + UI.lensSet().map(function (l) {
+      if (l.slug === 'reader') return '<span data-l="reader"></span>';
+      var k = items.filter(function (it) { return UI.readsOf(it).indexOf(l.slug) >= 0; }).length;
+      var s = figs(SCOPE[k ? 'some' : 'none'][i].replace('{k}', P.count(k)).replace('{n}', P.count(items.length)));
+      return '<span data-l="' + l.slug + '" data-lens="' + l.slot + '">' + UI.lensMark(l.slug, { s: 1 }) +
+        s.replace('{lens}', '<b lang="en" dir="ltr">' + esc(l.short) + '</b>') + '</span>';
+    }).join('') + '</p>';
+  }
+
+  // ---- The field, the hero: its label is the page's one h1 (read, not shown: the five already say Search) ----
+  function field(q) { // an empty field takes focus so the phone's keyboard is already up (mobile-app-ui-design)
+    var f = UI.field(q, 'qf', true).replace('<label class="label"', '<label class="vh"');
+    return '<search class="qbox">' + (q ? f : f.replace('<input', '<input autofocus')) + '</search>';
+  }
 
   // ---- The results ----
-  function chips() { // All · Stories · Reports; the base chip row names subjects, so the kinds are drawn here
-    var chip = function (code, name, on) { return '<button type="button" class="chip" data-subject="' + code + '" aria-pressed="' + on + '">' + esc(t(name)) + '</button>'; };
-    return '<div class="chips" role="group" aria-label="' + esc(t('filter')) + '">' + chip('all', 'all', true) +
-      GROUPS.map(function (g) { return chip(g[0], g[1], false); }).join('') + '<button type="button" class="chip chip-more" hidden></button></div>';
-  }
-  function storyFound(s, i) { // its name, its developments in words and its latest, or quiet by spec 06's rule
+  function latestOf(s) { // Latest and its time (README: a moving story's time carries its word), or quiet in words
     var at = s.latest_published_at || s.lastUpdatedAt, d = UI.quietDays(at);
-    return '<li class="found" data-sel="s' + i + '"><article class="beam beam--compact"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h3', 'beam-h', 'story.html') +
-      UI.strip([{ k: 'story', name: t('howUnfolded'), n: s.developments, unit: t('figDevelopments', { n: s.developments }) }]) +
-      (d ? UI.state(t('quiet', { d: d })) : '<p class="facts">' + dots([esc(t('latest')), '<span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>') + '</article></li>';
+    return d ? UI.state(t('quiet', { d: d })) : '<p class="facts">' + dots([esc(t('latest')), '<span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>';
   }
-  function reportFound(r, i) { // a compact beam, then what its strip does not print: the languages and the time
-    var l = r.languages.length;
-    return '<li class="found" data-sel="r' + i + '">' + UI.row(r, { tag: 'div', href: 'record.html' }) + '<p class="facts">' +
-      dots([figs(P.count(l) + ' ' + t('figLanguages', { n: l })), '<span class="mono">' + esc(P.time(r.latestPublishedAt)) + '</span>']) + '</p>' + '</li>';
+  function storyFound(s, i) { // on the story's line: its name, its developments in words, its latest
+    return '<li class="found sf" data-sel="s' + i + '"' + U.edge('en') + '><span class="node" aria-hidden="true"></span>' +
+      UI.headline({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') +
+      '<p class="facts sf-d">' + figs(P.count(s.developments) + ' ' + t('figDevelopments', { n: s.developments })) + '</p>' + latestOf(s) + '</li>';
   }
-  function storiesGroup(stories) { // the story face: its band is the heading and carries the group's count
-    var f = { k: 'story', name: t('storiesRunning'), n: stories.length, unit: '' };
-    return '<div class="group-face" data-group="stories">' + UI.section(f, '<ul class="rows">' + stories.map(storyFound).join('') + '</ul>') + '</div>';
+  function group(key, name, n, body) { // a heading over the 2 px rule, its count set apart at the far end
+    return '<section class="sg" data-group="' + key + '" aria-labelledby="g-' + key + '">' +
+      UI.sectionHead({ k: key, name: name, n: n, unit: '' }, { tag: 'h2', id: 'g-' + key }) + body + '</section>';
   }
-  function reportsGroup(records) { // ink: a report found is a happening; its faces are on its strip
-    return '<section class="group-ink" data-group="reports" aria-labelledby="g-reports"><h2 class="group-h" id="g-reports"><span>' + esc(t('reports')) +
-      '</span><b class="fig" dir="ltr">' + esc(P.count(records.length)) + '</b></h2><ul class="rows">' + records.map(reportFound).join('') + '</ul></section>';
+  function results(R) {
+    return group('stories', t('storiesRunning'), R.stories.length, '<ol class="sf-l">' + R.stories.map(storyFound).join('') + '</ol>') +
+      group('reports', t('reports'), R.records.length, '<ol class="rf-l">' + R.records.map(function (r, i) {
+        return UI.row(r, { href: 'record.html' }).replace('<li class="ri row"', '<li data-sel="r' + i + '" class="found ri row"');
+      }).join('') + '</ol>');
   }
 
-  // ---- The detail pane: the selected result, split ----
-  function storyPane(s) {
-    var at = s.latest_published_at || s.lastUpdatedAt, d = UI.quietDays(at), f = { k: 'story', name: t('howUnfolded'), n: null };
-    return '<article class="beam pane"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h2', 'beam-h', 'story.html') +
-      '<div class="count"><span class="count-f"><b class="count-n" dir="ltr">' + esc(P.count(s.developments)) + '</b><span class="count-u">' +
-      esc(t('figDevelopments', { n: s.developments })) + '</span></span></div>' +
-      (d ? UI.state(t('quiet', { d: d })) : '<p class="facts">' + dots([esc(t('latest')), '<span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>') +
-      UI.strip([f], { hrefs: { story: 'story.html' } }) + '</article>';
+  // ---- The pane from 1280: the selected result, more than its row says ----
+  function storyPane(s, R) {
+    var mine = R.records.filter(function (r) { return r.story && r.story.slug === s.slug; });
+    return '<article class="sp"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h2', 'head', 'story.html') +
+      '<div class="fig-c"><span class="fig-n" dir="ltr">' + esc(P.count(s.developments)) + '</span><span class="fig-t">' + esc(t('figDevelopments', { n: s.developments })) + '</span></div>' +
+      latestOf(s) + (mine.length ? '<h3 class="sh sp-h">' + esc(t('reports')) + '<span class="sh-n"><b class="fig" dir="ltr">' + esc(P.count(mine.length)) + '</b></span></h3>' +
+        '<ol class="sp-l">' + mine.map(function (r) { return UI.row(r, { href: 'record.html' }); }).join('') + '</ol>' : '') + '</article>';
   }
-  function paneOf(D, key, list) {
+  function paneOf(R, key) {
     var i = Number(key.slice(1));
-    return key[0] === 's' ? storyPane(list[i]) : UI.cover(D.search.records[i], { href: 'record.html' });
+    return key[0] === 's' ? storyPane(R.stories[i], R) : UI.cover(R.records[i], { href: 'record.html', tag: 'h2' });
   }
   function paneOn(root) { var d = root.querySelector('.detail'); return getComputedStyle(d).display !== 'none'; }
-  function select(root, D, list, key) {
-    var on = paneOn(root);
+  function select(root, R, key, instant) { // the row says it is the one shown; the pane prints its result in (a fade, --t-fade;
+    // none on first paint or from the keyboard, where a fade only delays the reader)
+    var on = paneOn(root), pane = root.querySelector('.detail');
     root.querySelectorAll('.found').forEach(function (li) {
       var sel = li.dataset.sel === key;
-      li.classList.toggle('is-sel', sel);
+      li.classList.toggle('is-sel', sel && on);
       if (sel && on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
     });
-    var pane = root.querySelector('.detail');
-    pane.innerHTML = paneOf(D, key, list);
+    pane.innerHTML = '<div class="pane-in' + (instant ? ' is-instant' : '') + '">' + paneOf(R, key) + '</div>';
     U.edges(pane);
-    UI.edgeBlocks(pane);
-  }
-
-  // ---- The rail from 1024: the field (above, in the navigation) then the edition's contents ----
-  function rail(D) {
-    return '<p class="label rail-h">' + esc(t('listName', { n: D.edition.length })) + '</p><ol class="rail-list">' + D.edition.map(function (it, i) {
-      var h = P.headline(it);
-      return '<li><a class="rail-it" href="today.html"><span class="mono" dir="ltr">' + esc(P.count(i + 1)) + '</span><span class="rail-name"' + la(h.lang) + '>' + esc(h.text) + '</span></a></li>';
-    }).join('') + '</ol>';
-  }
-  function field(q) { // the one field, in the navigation; the current destination `Search` names it on screen
-    var html = UI.field(q, 'navfield');
-    return '<search class="navsearch">' + html.replace('<label class="label"', '<label class="vh"') + '</search>';
+    var shell = root.querySelector('[data-lens-root]');
+    UI.setLens(shell, shell.dataset.cur, null, true); // the new markup takes the chosen lens at once
   }
 
   function body(D, s, blank) {
-    if (s === 'loading') return chips() + UI.loading(3);
+    if (blank) return '';
+    if (s === 'loading') return UI.loading(3);
     if (s === 'error') return UI.error('searchError');
-    if (s === 'empty') return UI.empty('searchEmpty', { q: D.searchEmpty.query });
-    if (blank) return storiesGroup(D.stories);
-    return chips() + storiesGroup(D.search.stories) + reportsGroup(D.search.records);
+    if (s === 'empty') return '<p class="nothing">' + esc(t('searchEmpty', { q: D.searchEmpty.query })) + '</p>';
+    return UI.chips([['stories', t('navStories')], ['reports', t('reports')]], 'all', t('filter')) + pageScope(D.search.records) + results(D.search);
   }
-  function filter(root, e) { // a chip shows its group alone; All shows both
-    var c = e.target.closest('.chip[data-subject]');
+  function filter(root, e) { // a chip shows its group alone, All both. The base's chip handler hides rows by subject;
+    var c = e.target.closest('.chip[data-subject]'); // these chips name kinds, so its row filter is undone here
     if (!c) return;
+    root.querySelectorAll('.found[hidden]').forEach(function (r) { r.hidden = false; });
     root.querySelectorAll('[data-group]').forEach(function (g) { g.hidden = c.dataset.subject !== 'all' && c.dataset.subject !== g.dataset.group; });
   }
   UI.search = function (root) {
-    var D = P.data(), s = P.params.state, blank = new URLSearchParams(location.search).get('field') === 'empty' && !s;
-    var q = blank ? '' : s === 'empty' ? D.searchEmpty.query : D.search.query, list = blank ? D.stories : D.search.stories;
-    var results = !s; // a pane only where there is something to select
-    root.innerHTML = UI.page({ kind: 'app', current: 'search', rail: rail(D), detailLabel: t('navSearch'),
-      main: '<h1 class="vh">' + esc(t('navSearch')) + '</h1>' + body(D, s, blank) }).replace('<div class="rail-more">', field(q) + '<div class="rail-more">');
-    root.querySelector('.shell').classList.toggle('no-pane', !results);
+    var D = P.data(), s = P.params.state, blank = !s && new URLSearchParams(location.search).get('field') === 'empty';
+    var q = blank ? '' : s === 'empty' ? D.searchEmpty.query : D.search.query, results = !s && !blank;
+    root.innerHTML = UI.page({ kind: 'app', current: 'search', detailLabel: t('navSearch'), detail: results ? ' ' : '', main: field(q) + body(D, s, blank) });
+    if (!results) root.querySelector('.shell-grid').classList.add('no-detail');
     UI.wire(root);
     UI.edgeBlocks(root);
-    if (results) select(root, D, list, 's0');
+    if (results) select(root, D.search, 's0', true);
     root.addEventListener('click', function (e) {
       filter(root, e);
       var a = e.target.closest('.found a.open');
       if (!a || !results || !paneOn(root)) return;
       e.preventDefault();
-      select(root, D, list, a.closest('.found').dataset.sel); // the new split prints in: the one motion
+      select(root, D.search, a.closest('.found').dataset.sel, e.detail === 0); // detail 0: Enter, not a pointer
     });
   };
 })();

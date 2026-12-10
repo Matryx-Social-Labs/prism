@@ -1,24 +1,43 @@
-/* Direction D · a record: screen layout only. Tokens from tokens.css; a face's colour comes from its data-face. */
-.rec-beam > * + * { margin-top: var(--s-2); }
-.rec-beam > .count { margin-top: var(--s-4); }
-.rec-top > .split { margin-top: var(--s-5); }
-.rec-sum > * + * { margin-top: var(--s-2); }
-.rec-sum .body { margin-top: var(--s-3); }
-.rec-mid > * + * { margin-top: var(--s-5); }
-.faces { display: grid; gap: var(--s-7); }
-.face { scroll-margin-top: var(--s-4); }
-.quotes > * + * { margin-top: var(--s-5); }
-.face .rows > li:first-child { padding-top: var(--s-2); }
+/* Direction D · a record: screen layout only. Tokens from tokens.css; the brief with no data and the story come from today.css. */
+.shell[data-kind="record"] .tbar .kn { text-align: center; }
+.rc-top { padding-top: var(--s-6); }
+.rc-top .head:lang(en) { font-size: var(--fs-head-rec); }
+.rc-at { margin-top: var(--s-2); }
+.rc-top > .state { margin-top: var(--s-3); }
+.rc > .brief { margin-top: var(--s-7); }
+.rc > .section, .rc-acts { margin-top: var(--s-8); }
+.rc .sec-body > .reps { margin-top: var(--s-1); }
+.rc-qs > * + * { margin-top: var(--s-6); }
+.rc-qs .qt { margin-top: 0; }
+/* the record's photograph: after the brief (README §4: never before the headline), a band of light that dissolves
+   into the ground at both edges, so it reads as the page's own light and not as a card */
+.rc-ph { position: relative; margin: var(--s-7) calc(-1 * var(--gutter)) 0; }
+.rc-ph img { display: block; width: 100%; height: 240px; object-fit: cover; object-position: 50% 35%; filter: var(--img);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent); }
+.rc-ph figcaption { position: relative; margin-top: calc(-1 * var(--s-6)); padding: 0 var(--gutter); text-align: end; }
 
-/* Desktop: the beam beside its split; summary beside the photograph; then one column per face */
+/* From 1024: the record as a page of evidence, not one stretched column. The reading runs down the left (headline,
+   count, brief, exact words, the story, the actions); who reported it is the ledger on the right, beside it from the
+   brief down, with the photograph above it. The DOM order is the phone's. */
 @container page (min-width: 1024px) {
-  [data-page="record"] .page { max-width: 1280px; }
-  .rec-top { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-7); align-items: center; }
-  .rec-top > .split { margin-top: 0; }
-  .rec-mid > * + * { margin-top: 0; }
-  .rec-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; }
-  .faces { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: var(--s-5); align-items: start; }
-  .face .head, .face .row-h { overflow-wrap: anywhere; }
+  .rc { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) minmax(0, 1fr);
+    column-gap: var(--s-8); align-items: start; }
+  .rc-top { grid-column: 1; grid-row: 1; padding-top: var(--s-7); }
+  .rc:not(:has(.rc-ph)) .rc-top { grid-column: 1 / -1; }
+  .rc-top .head:lang(en) { font-size: var(--fs-head-d); }
+  .rc > .brief { grid-column: 1; grid-row: 2; margin-top: var(--s-8); }
+  .rc-ph { grid-column: 2; grid-row: 1; align-self: stretch; margin: 0 calc(-1 * var(--page-x)) 0 0; }
+  .rc-ph img { height: 100%; min-height: 360px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent); mask-composite: intersect; }
+  .rc-ph img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+    mask-image: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent); }
+  .rc-ph figcaption { position: absolute; inset-inline-end: var(--page-x); bottom: var(--s-2); margin: 0; padding: 0; }
+  .rc > [data-sec="who"] { grid-column: 2; grid-row: 2 / -1; }
+  .rc > [data-sec="words"] { grid-column: 1; grid-row: 3; }
+  .rc > [data-sec="story"] { grid-column: 1; grid-row: 4; }
+  .rc-acts { grid-column: 1; grid-row: 5; }
 }
-/* the story's column is short: it stays in view beside the long ones, Follow with it */
-@container page (min-width: 1024px) { .faces > .face[data-face="story"] { position: sticky; top: var(--s-6); } }
+@container page (min-width: 1280px) { .rc { column-gap: var(--s-9); } }

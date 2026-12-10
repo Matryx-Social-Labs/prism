@@ -1,117 +1,101 @@
-// UI.story — Direction D · The beam: a running story (README §4, spec 06). The story face opened: the header with
-// its two faces (the story over days, who reported it) carrying the four figures, Latest and Began, Follow and
-// Share; then the timeline on the story's line, a ring for one source and a filled node for many, each entry a beam
-// (ink headline + its face strip). From 1280 a detail pane shows the selected entry's split.
-// Built on ui.js; nothing here hardcodes a hue: a face is `data-face` and the tokens say what colour it is.
+// UI.story — Direction D · Night edition: a running story (README §4, spec 06). The hero is the story's shape, set
+// as Today sets its count: the name in the record's voice, then how long it has run and how much has happened as two
+// light serif figures, then how widely (outlets, languages) one step down; then where it stands now (Latest, Began)
+// and Follow. Below, the timeline by day in ink: a ring for one source, a filled node for many, each entry its count,
+// its time and its headline, opening its record. From 1024 the header splits (the shape | where it stands now) and the
+// days move into a gutter beside the line; the rail holds the other running stories. No pane (page notes say why).
+// Page notes: docs/design/v3/pages/story.md. Nothing here names a hue: a lens is data-lens and data-reads.
 (function () {
   'use strict';
   var t = P.t, U = UI.util, esc = U.esc, la = U.la, edge = U.edge, figs = U.figs, dots = U.dots;
-  var WHO = 'button type="button" class="figure" data-open="who" aria-haspopup="dialog"';
+  var NEWEST = 3, DAYS = 3; // README: the three newest, then what remains of the three most recent days
+
+  // D's words for the page's own lens scope (the masthead's is the day's). Drafts, as lib.js's are.
+  var SCOPE = {
+    some: ['{lens} reads {k} of the {n} shown here', '{lens} यहाँ दिखाई गई {n} में से {k} पढ़ता है', '{lens} ಇಲ್ಲಿ ತೋರಿಸಿದ {n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{lens} یہاں دکھائی گئی {n} میں سے {k} پڑھتا ہے'],
+    none: ['No {lens} reading here', 'यहाँ कोई {lens} पढ़ाई नहीं', 'ಇಲ್ಲಿ {lens} ಓದು ಇಲ್ಲ', 'یہاں کوئی {lens} مطالعہ نہیں']
+  };
+  // the lens line for a list: one span per lens, the chosen one shown by the base (.scope > [data-l].on)
+  function pageScope(items) {
+    var i = ['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang);
+    return '<p class="scope pscope" role="status">' + UI.lensSet().map(function (l) {
+      if (l.slug === 'reader') return '<span data-l="reader"></span>';
+      var k = items.filter(function (it) { return UI.readsOf(it).indexOf(l.slug) >= 0; }).length;
+      var s = figs(SCOPE[k ? 'some' : 'none'][i].replace('{k}', P.count(k)).replace('{n}', P.count(items.length)));
+      return '<span data-l="' + l.slug + '" data-lens="' + l.slot + '">' + UI.lensMark(l.slug, { s: 1 }) +
+        s.replace('{lens}', '<b lang="en" dir="ltr">' + esc(l.short) + '</b>') + '</span>';
+    }).join('') + '</p>';
+  }
 
   // ---- The header (spec 06, in its order) ----
-  function figure(n, key, tag) { // a figure and its label, a link or a button; not counted: — and the words, not a link
-    var ok = Number.isInteger(n), open = ok ? tag : 'div class="figure"';
-    return '<li><' + open + '><b class="count-n count-n--s' + (ok ? '' : ' nc') + '" dir="ltr">' + esc(ok ? P.count(n) : P.dash) + '</b>' +
-      '<span class="count-u">' + esc(t(key, { n: ok ? n : 2 })) + '</span>' + (ok ? '' : '<span class="facts">' + esc(t('notCounted')) + '</span>') +
-      '</' + open.split(' ')[0] + '></li>';
+  // a figure and its label, one item of the list; its name is the two together. Not counted: — and the words, no link
+  function figure(n, key, open, cls) {
+    var ok = Number.isInteger(n), tag = ok ? open : 'div', wide = ok && P.count(n).length > 3 ? ' wide' : ''; // a long figure takes the row
+    return '<li class="' + cls + wide + '"><' + tag + ' class="figure"><b class="fn' + (ok ? '' : ' nc') + '" dir="ltr">' + esc(ok ? P.count(n) : P.dash) + '</b> ' +
+      '<span class="fu">' + esc(t(key, { n: ok ? n : 2 })) + '</span>' + (ok ? '' : '<span class="facts">' + esc(t('notCounted')) + '</span>') +
+      '</' + tag.split(' ')[0] + '></li>';
   }
-  // Where it stands: the four figures, in two faces. The story over days (days, developments) leads to the story
-  // itself; who reported it (outlets, languages) opens its panel. Each face is its band with its name, then its figures.
+  // Where it stands: the story over days as the hero pair; who reported it one step down, opening its panel
   function where(S) {
-    var prov = S.status === 'provisional', langs = S.languages ? S.languages.length : null;
-    var storyBand = UI.sectionHead({ k: 'story', name: t('howUnfolded'), n: null }, { href: '#unf-h' });
-    var whoBand = UI.sectionHead({ k: 'who', name: t('whoReported'), n: null }, { tag: 'button' })
-      .replace('<button class="sh"', '<button class="sh" data-open="who" aria-haspopup="dialog"');
-    return '<div class="where"><p class="label">' + esc(t('whereItStands')) + '</p><div class="where-faces">' +
-      '<div class="st-face" data-face="story">' + storyBand + '<ul class="figs">' + figure(S.daysRunning, 'figDays', 'a class="figure" href="record.html"') +
-      figure(S.developments, prov ? 'figReports' : 'figDevelopments', 'a class="figure" href="#unf-h"') + '</ul></div>' +
-      '<div class="st-face" data-face="who">' + whoBand + '<ul class="figs">' + figure(S.outlets, 'figOutlets', WHO) + figure(langs, 'figLanguages', WHO) +
-      '</ul></div></div></div>';
+    var who = 'button type="button" data-open="who" aria-haspopup="dialog"', dev = S.status === 'provisional' ? 'figReports' : 'figDevelopments';
+    return '<section class="st-where" aria-labelledby="where-h"><h2 class="label" id="where-h">' + esc(t('whereItStands')) + '</h2><ul class="st-figs">' +
+      figure(S.daysRunning, 'figDays', 'a href="record.html"', 'big') + figure(S.developments, dev, 'a href="#unf-h"', 'big') +
+      figure(S.outlets, 'figOutlets', who, 'small') + figure(S.languages ? S.languages.length : null, 'figLanguages', who, 'small') + '</ul></section>';
   }
-  function dev(label, e, count) { // Latest or Began: its label and time, the headline (a link to its record), whose it is
-    var h = P.headline(e);
-    return '<div class="dev"' + edge(h.lang) + '>' + label + UI.headline(h, 'p', 'dev-h', 'record.html') + UI.whose(h) +
-      (count ? '<p class="facts">' + dots(figs(t('outletsLanguages', { k: e.outlets, l: e.languages.length })).split(' · ')) + '</p>' +
-        (e.outlets === 1 ? UI.oneSource() : '') : '') + '</div>';
+  // Latest or Began: its label and time, the development's headline (a link to its record), whose headline it is
+  function dev(head, e, cls, count) {
+    var h = P.headline(e), n = e.languages ? e.languages.length : null;
+    var facts = n === null ? figs(P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) : figs(t('outletsLanguages', { k: e.outlets, l: n }));
+    return '<div class="st-dev ' + cls + '"' + edge(h.lang) + '>' + head + UI.headline(h, 'p', 'st-dh', 'record.html') + UI.whose(h) +
+      (count ? '<p class="facts">' + dots(facts.split(' · ')) + '</p>' + (e.outlets === 1 ? UI.oneSource() : '') : '') + '</div>';
   }
   function devs(S, quiet) {
     var L = S.latest, lab = function (key, when, cls) {
-      return '<p class="' + cls + '">' + dots([esc(t(key)), '<span class="mono">' + esc(when) + '</span>']) + '</p>';
+      return '<p class="' + cls + ' st-when">' + dots([esc(t(key)), '<span class="mono">' + esc(when) + '</span>']) + '</p>';
     };
-    return '<div class="devs">' + dev(quiet ? lab('lastDevelopment', P.day(L.at), 'state') : lab('latest', P.time(L.at), 'label'), L, true) +
-      (S.first.id !== L.id ? dev(lab('began', P.day(S.first.at), 'label'), S.first, false) : '') + '</div>';
+    return dev(quiet ? lab('lastDevelopment', P.day(L.at), 'state') : lab('latest', P.time(L.at), 'label'), L, 'st-latest', true) +
+      (S.first.id !== L.id ? dev(lab('began', P.day(S.first.at), 'label'), S.first, 'st-began', false) : '');
   }
+  // Share is in the top bar on every width, so the header's action is Follow alone (spec 06, rule 10)
   function head(S) {
     var prov = S.status === 'provisional', d = UI.quietDays(S.latest.at);
-    return '<header class="st-head" data-face="story"><p class="label">' + esc(P.subject(S.sector)) + '</p>' + (prov ? UI.state(t('provisional')) : '') +
-      UI.test(S) + '<h1 class="head"' + la('en') + '>' + esc(S.label) + '</h1>' + (prov ? '<p class="body">' + esc(t('provisionalSentence')) + '</p>' : '') +
-      (S.outlets === 1 ? UI.oneSource() : '') + where(S) + (d ? UI.state(t('quiet', { d: d })) : '') + devs(S, d > 0) +
-      '<div class="btn-row">' + UI.button(t('follow'), { main: true }) + UI.button(t('share'), { icon: 'share', attrs: ' data-share' }) + '</div></header>';
+    return '<header class="st-head"><div class="st-shape"><p class="label st-subj">' + esc(P.subject(S.sector)) + '</p>' + (prov ? UI.state(t('provisional')) : '') +
+      UI.test(S) + '<h1 class="head st-name"' + la('en') + '>' + esc(S.label) + '</h1>' + (prov ? '<p class="body">' + esc(t('provisionalSentence')) + '</p>' : '') +
+      (S.outlets === 1 ? UI.oneSource() : '') + where(S) + (d ? UI.state(t('quiet', { d: d })) : '') + '</div>' +
+      '<div class="st-now">' + devs(S, d > 0) + '<div class="btn-row st-act">' + UI.follow(true) + '</div></div></header>';
   }
 
-  // ---- How it unfolded: one line of days, the story's ----
-  function entryFaces(e) { return [{ k: 'who', name: t('whoReported'), n: e.outlets, unit: t('figOutlets', { n: e.outlets }) }]; }
-  function entry(e, i, at) { // a beam on the line: the node (ring: one source), the time, the ink headline, whose it is, its strip
-    var h = P.headline(e);
-    return '<li class="tl-e" data-i="' + i + '"><span class="node' + (e.outlets === 1 ? ' node--one' : '') + '" aria-hidden="true"></span>' +
-      '<div class="tl-b"' + edge(h.lang) + '><p class="facts mono when">' + esc(at) + '</p>' + UI.headline(h, 'p', 'row-h', 'record.html') + UI.whose(h) +
-      UI.strip(entryFaces(e)) + (e.outlets === 1 ? UI.oneSource() : '') + '</div></li>';
+  // ---- How it unfolded: the story's line, by day ----
+  function entry(e, at) { // the node on the line, the count, the time, the headline, whose it is; one source in words
+    var h = P.headline(e), one = e.outlets === 1, n = e.languages && e.languages.length;
+    var sr = n ? t('countSentence', { k: e.outlets, l: n }) : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets });
+    return '<li class="tl-e" data-reads="' + UI.readsOf(e).join(' ') + '"><span class="node' + (one ? ' node--one' : '') + '" aria-hidden="true"></span>' +
+      '<span class="tl-n" aria-hidden="true" dir="ltr">' + esc(P.count(e.outlets)) + '</span><div class="tl-b"' + edge(h.lang) + '>' +
+      '<p class="mono tl-at">' + esc(at) + '</p>' + UI.headline(h, 'p', 'row-h', 'record.html') + '<p class="vh">' + esc(sr) + '</p>' + UI.whose(h) +
+      (one ? UI.oneSource() : '') + '<div class="ri-m">' + UI.lensRead(e) + '</div></div></li>';
   }
   function byNewest(S) { return S.timeline.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }); }
-  // The three newest; then what remains of the three most recent days, each under its date; then Older developments
+  function drawn(tl) { // [[day or null, entries]]: the newest three, then the rest of the most recent days under their date
+    var days = tl.map(function (e) { return P.day(e.at); }).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, DAYS);
+    return [[null, tl.slice(0, NEWEST)]].concat(days.map(function (d) {
+      return [d, tl.slice(NEWEST).filter(function (e) { return P.day(e.at) === d; })];
+    }).filter(function (g) { return g[1].length; }));
+  }
   function unfolded(S, tl) {
-    var dayOf = function (e) { return P.day(e.at); }, drawn = 3;
-    var days = tl.map(dayOf).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 3);
-    var list = function (es, clock) {
-      return '<ol class="tl-list">' + es.map(function (e) { var i = tl.indexOf(e); return entry(e, i, clock ? P.time(e.at, e.at) : P.time(e.at)); }).join('') + '</ol>';
-    };
-    var byDay = days.map(function (d) {
-      var es = tl.slice(3).filter(function (e) { return dayOf(e) === d; });
-      drawn += es.length;
-      return es.length ? '<h3 class="label tl-day">' + esc(d) + '</h3>' + list(es, true) : '';
-    }).join('');
+    var groups = drawn(tl), shown = [].concat.apply([], groups.map(function (g) { return g[1]; }));
     var band = UI.sectionHead({ k: 'story', name: t('howUnfolded'), n: S.developments, unit: t(S.status === 'provisional' ? 'figReports' : 'figDevelopments', { n: S.developments }) }, { tag: 'h2', id: 'unf-h' });
-    return '<section class="unf" aria-labelledby="unf-h">' + band +
-      '<div class="tl" data-face="story">' + list(tl.slice(0, 3), false) + byDay + '</div>' +
-      (S.developments > Math.min(drawn, tl.length) ? '<p class="older">' + UI.button(t('olderDevelopments')) + '</p>' : '') + '</section>';
+    var lists = groups.map(function (g) {
+      return (g[0] ? '<h3 class="tl-day">' + esc(g[0]) + '</h3>' : '') + '<ol class="tl-l">' + g[1].map(function (e) { return entry(e, g[0] ? P.time(e.at, e.at) : P.time(e.at)); }).join('') + '</ol>';
+    }).join('');
+    return '<section class="unf" aria-labelledby="unf-h">' + band + pageScope(shown) + '<div class="tl">' + lists + '</div>' +
+      (S.developments > shown.length ? '<p class="older">' + UI.button(t('olderDevelopments')) + '</p>' : '') + '</section>';
   }
 
-  // ---- The detail pane: the selected entry, split ----
-  function entryCount(e) { // the outlets as the figure; the languages only where the data counts them
-    if (e.languages) return UI.count(e);
-    return '<div class="count"><p class="vh">' + esc(P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) + '</p><span class="count-f" aria-hidden="true">' +
-      '<b class="count-n" dir="ltr">' + esc(P.count(e.outlets)) + '</b><span class="count-u">' + esc(t('figOutlets', { n: e.outlets })) + '</span></span></div>';
-  }
-  function outletRow(o) { // one outlet that reported the entry, and its headline as printed
-    return '<li class="row"' + edge(o.lang) + '><p class="facts">' + dots(['<span' + la('en') + '>' + esc(o.outlet) + '</span>', '<span class="mono">' + esc(P.time(o.publishedAt)) + '</span>']) +
-      '</p><p class="row-h"' + la(o.lang) + '>' + esc(o.title) + '</p></li>';
-  }
-  function detail(e) {
-    var h = P.headline(e), f = entryFaces(e)[0];
-    return '<article class="beam pane"' + edge(h.lang) + '><p class="facts mono">' + esc(P.time(e.at)) + '</p>' +
-      UI.headline(h, 'h2', 'beam-h', 'record.html') + UI.whose(h) + entryCount(e) +
-      UI.strip([Object.assign({}, f, { n: null })], { hrefs: { who: '#pane-who' } }) + '</article>' +
-      UI.section(f, UI.outlets(e) + '<ul class="rows">' + e.outletHeadlines.map(outletRow).join('') + '</ul>', { id: 'pane-who' });
-  }
-  function paneOn(root) { var d = root.querySelector('.detail'); return d && getComputedStyle(d).display !== 'none'; }
-  function select(root, tl, i) { // from 1280 a headline in the timeline opens its entry in the pane; below, it opens the record
-    var pane = root.querySelector('.detail'), on = paneOn(root);
-    root.querySelectorAll('.tl-e').forEach(function (li) {
-      var sel = Number(li.dataset.i) === i;
-      li.classList.toggle('is-sel', sel);
-      if (sel && on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
-    });
-    pane.innerHTML = detail(tl[i]);
-    U.edges(pane);
-    UI.edgeBlocks(pane);
-  }
-
-  // ---- The rail from 1024: the stories that run for days, this one current ----
+  // ---- The rail from 1024: the other stories that run for days, this one current ----
   function rail(D, S) {
-    return '<p class="label rail-h">' + esc(t('storiesRunning')) + '</p><ul class="rail-list">' + D.stories.map(function (s) {
-      var cur = s.slug === S.slug;
-      return '<li><a class="rail-it" data-face="story" href="#"' + (cur ? ' aria-current="page"' : '') + la('en') + '>' +
-        '<span><span class="rail-name">' + esc(s.label) + '</span><span class="facts">' + figs(t('developments', { d: s.developments })) + '</span></span></a></li>';
+    return '<h2 class="label rail-h">' + esc(t('storiesRunning')) + '</h2><ul class="st-rail">' + D.stories.map(function (s) {
+      return '<li><a href="#"' + (s.slug === S.slug ? ' aria-current="page"' : '') + '><span class="st-rn"' + la('en') + '>' + esc(s.label) + '</span>' +
+        '<span class="facts">' + figs(P.count(s.developments) + ' ' + t('figDevelopments', { n: s.developments })) + '</span></a></li>';
     }).join('') + '</ul>';
   }
 
@@ -126,16 +110,8 @@
 
   UI.story = function (root) {
     var D = P.data(), S = D.story, tl = byNewest(S);
-    root.innerHTML = UI.page({ kind: 'record', current: 'stories', back: 'backStories', rail: rail(D, S), detailLabel: t('howUnfolded'),
-      main: head(S) + unfolded(S, tl) + whoPanel(S) });
+    root.innerHTML = UI.page({ kind: 'record', current: 'stories', back: 'backStories', rail: rail(D, S), main: head(S) + unfolded(S, tl) + whoPanel(S) });
     UI.wire(root);
     UI.edgeBlocks(root);
-    select(root, tl, 0);
-    root.addEventListener('click', function (e) {
-      var a = e.target.closest('.tl-e a.open');
-      if (!a || !paneOn(root)) return;
-      e.preventDefault();
-      select(root, tl, Number(a.closest('.tl-e').dataset.i)); // the new split prints in: the one motion
-    });
   };
 })();
