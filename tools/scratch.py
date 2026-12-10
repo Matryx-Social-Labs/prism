@@ -90,22 +90,30 @@ def _local_url() -> str:
     return re.sub(r"^postgresql\+asyncpg://", "postgresql://", url)
 
 
-async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, targets: list) -> None:
+VECTOR_COLUMNS = {"embedding", "gist_embedding"}
+JSONB_COLUMNS = {"projection", "raw", "shared_fields", "lens_fields", "classification"}
+
+
+async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, targets: list, *,
+                        columns: dict = COLUMNS, where: dict | None = None, arg=None) -> None:
+    """`columns` per table; `where` a per-table filter whose one parameter, $1, is `arg`
+    (tools/replay_attach copies one window, not the whole of production)."""
     print(f"building {SCRATCH} from production ...")
     await local.execute(f"DROP SCHEMA IF EXISTS {SCRATCH} CASCADE")
     await local.execute(f"CREATE SCHEMA {SCRATCH}")
-    for t, cols in COLUMNS.items():
+    where = where or {}
+    for t, cols in columns.items():
         await local.execute(f"CREATE TABLE {SCRATCH}.{t} (LIKE public.{t} INCLUDING DEFAULTS)")
-        rows = await prod.fetch(f"SELECT {cols} FROM {t}")
+        rows = await prod.fetch(f"SELECT {cols} FROM {t} {where.get(t, '')}", *([arg] if t in where else []))
         if not rows:
             continue
         names = [c.strip() for c in cols.split(",")]
         # asyncpg surfaces vector/jsonb as text; cast them back on the way in.
         casts = []
         for n in names:
-            if n == "embedding":
+            if n in VECTOR_COLUMNS:
                 casts.append(f"${len(casts)+1}::vector")
-            elif n in ("projection", "raw"):
+            elif n in JSONB_COLUMNS:
                 casts.append(f"${len(casts)+1}::jsonb")
             else:
                 casts.append(f"${len(casts)+1}")
