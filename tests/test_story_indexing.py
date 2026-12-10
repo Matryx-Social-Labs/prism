@@ -7,7 +7,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from api.main import app
-from api.routes import trending
+from api.queries import stories as trending
 from common.stories import story_indexable
 from tests.test_indexnow import _skip_without_db, seeded_stories
 

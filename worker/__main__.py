@@ -100,8 +100,8 @@ SUMMARIES_STATEMENT_TIMEOUT = "30s"
 async def _trending_reconciler() -> None:
     """Refresh the live stories /trending lists (correlation/stories.py) on an
     interval, off the ingest path, then the list's stored summaries
-    (api/routes/trending.refresh_summaries). Off or shadow, there is nothing to refresh."""
-    from api.routes.trending import refresh_summaries
+    (api/queries/stories.refresh_summaries). Off or shadow, there is nothing to refresh."""
+    from api.queries.stories import membership_drift, refresh_summaries
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
     from correlation.heat import mark_breaking
@@ -130,6 +130,14 @@ async def _trending_reconciler() -> None:
                     await refresh_summaries(session)
         except Exception:
             logger.exception("story_summaries_error")
+        # How far story_events is from member_event_ids, before serving reads it (T-031 phase 4).
+        try:
+            if get_settings().prism_stories == "live":
+                async with session_scope(SUMMARIES_STATEMENT_TIMEOUT) as session:
+                    drifted, compared = await membership_drift(session)
+                logger.info("story_membership_drift", drifted=drifted, compared=compared)
+        except Exception:
+            logger.exception("story_membership_drift_error")
 
 
 STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))

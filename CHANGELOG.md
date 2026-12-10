@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.27] - 2026-12-10
+
+### Changed — story queries live in their own module (T-031 phase 2)
+- **The story SQL moved out of the route file**, word for word, from `api/routes/trending.py` to the new
+  `api/queries/stories.py`. The three story routes answer exactly as before; the worker, the sitemap and
+  IndexNow import from the new module.
+- **The worker counts where the two records of a story's members disagree.** On each trending tick, when
+  stories are live, it logs `story_membership_drift`: how many listed, anchored stories have a different set
+  in `story_events` than in `member_event_ids`, and how many were compared. Nothing reads `story_events` for
+  serving yet; this number is what decides when it can.
+
 ## [0.0.141.25] - 2026-12-10
 
 ### Changed — every public and reader reply in the API is typed (T-031 phase 1)

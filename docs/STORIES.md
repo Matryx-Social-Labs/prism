@@ -70,7 +70,7 @@ A story can still split: a splinter founded before the main story was a candidat
 
 **Apply.** Judging runs without the lock; `apply_merges` takes `stories.assign` briefly and calls `stories.py::absorb`, which re-points the absorbed story's `story_events` rows to the target, merges the `member_event_ids` lists, and sets `merged_into` on the absorbed story (status `dormant`, or `shadow` if it was shadow). In `shadow` mode the plan is only logged (`story_merge_shadow`).
 
-**Redirect.** `GET /api/v1/trending/{slug}` follows `merged_into` up to 8 hops to the canonical story and returns `canonical_slug`, so an old link keeps resolving (`api/routes/trending.py::_resolve_story`). Share links (`common/share_links.py`) follow a story's merges the same way, up to 8 hops; for a record they follow its one `merged_into` step.
+**Redirect.** `GET /api/v1/trending/{slug}` follows `merged_into` up to 8 hops to the canonical story and returns `canonical_slug`, so an old link keeps resolving (`api/queries/stories.py::_resolve_story`). Share links (`common/share_links.py`) follow a story's merges the same way, up to 8 hops; for a record they follow its one `merged_into` step.
 
 **Backlog.** `tools/merge_stories.py` (`--hours` default 240, `--centroid`, `--max-pairs` default 5000) prints the merges it would make; `--apply` absorbs them.
 
@@ -99,7 +99,7 @@ Each remaining candidate is judged once (`_sudden`) on whether it reports a sudd
 | `stories.pinned_until` | `/api/v1/admin/stories/{slug}/pin` | `/trending` order |
 | `events.breaking_*` | `mark_breaking` | nothing |
 
-**Membership is kept in two places.** The `story_events` table and the JSONB `stories.member_event_ids` are both written (`_found`, `_join`, `absorb`). Serving reads the member list from the JSONB column (`/trending`, `/trending/{slug}` and its `/developments` pages, search, related stories, podcast and X matching). `story_events` is read by the record page, the merge pass, the assignment code, story-wide Ask and, since v0.0.138.0, the story page for each development's facet: the facet counts (`api/routes/trending.py::_facet_counts`) and the facet filter on `/developments` (`correlation/threads.py::_timeline_page`). So a story whose two stores disagree can show facet counts that do not match its list. In production the JSONB probe caused the 2026-10-16 outage (0.0.133.1). In `shadow`, the JSONB list is kept empty by design so that a shadow story is not found by search or the record page.
+**Membership is kept in two places.** The `story_events` table and the JSONB `stories.member_event_ids` are both written (`_found`, `_join`, `absorb`). Serving reads the member list from the JSONB column (`/trending`, `/trending/{slug}` and its `/developments` pages, search, related stories, podcast and X matching). `story_events` is read by the record page, the merge pass, the assignment code, story-wide Ask and, since v0.0.138.0, the story page for each development's facet: the facet counts (`api/queries/stories.py::_facet_counts`) and the facet filter on `/developments` (`correlation/threads.py::_timeline_page`). So a story whose two stores disagree can show facet counts that do not match its list. In production the JSONB probe caused the 2026-10-16 outage (0.0.133.1). In `shadow`, the JSONB list is kept empty by design so that a shadow story is not found by search or the record page.
 
 **`stories` holds two populations.** Judge-built stories have `anchor_event_id` set; stories grouped before the judge (until 2026-10-02) have it NULL and are no longer written. Nothing else tells them apart (audit S3). Code that serves both branches on it: `boundary_status` returns `verified` for a story with an anchor, and the record page falls back to an anchorless story only for a record with no `story_events` row.
 
@@ -115,7 +115,7 @@ API (`api/routes/`):
 - Search (`search.py`) groups matches by story; story-wide Ask (`agent/rag.py::retrieve_grounding`, `story_wide=True`) reads the story's records from `story_events`.
 - `/api/v1/admin/stories` (`admin_stories.py`): listing, search, pin and unpin (1 to 30 days, audited).
 
-Web (`web/src/app/`): `/trending` (list), `/trending/[slug]` (the story page), `/story/[id]` (a record page, despite the name, with a link to its story), and the sitemap, which lists every story whose page asks to be indexed (`GET /api/v1/sitemap/stories`). The rule is stated once, `common/stories.py::story_indexable`, applied to rows by `api/routes/trending.py::indexable_stories`; the list and the story payload carry it as `indexable`, and the page's robots, the sitemap and IndexNow read that. A merged slug answers a permanent redirect (308) to its canonical story.
+Web (`web/src/app/`): `/trending` (list), `/trending/[slug]` (the story page), `/story/[id]` (a record page, despite the name, with a link to its story), and the sitemap, which lists every story whose page asks to be indexed (`GET /api/v1/sitemap/stories`). The rule is stated once, `common/stories.py::story_indexable`, applied to rows by `api/queries/stories.py::indexable_stories`; the list and the story payload carry it as `indexable`, and the page's robots, the sitemap and IndexNow read that. A merged slug answers a permanent redirect (308) to its canonical story.
 
 ## 9. Flags and operations
 

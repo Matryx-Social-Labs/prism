@@ -21,7 +21,7 @@ def boundary_status(anchor_event_id) -> str:
 def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
     """Does a story's page ask to be indexed? Served as `indexable` on the list and the
     page (api/routes/trending), which the page's robots read; applied over rows by
-    api/routes/trending.indexable_stories for the stories sitemap and IndexNow."""
+    api/queries/stories.indexable_stories for the stories sitemap and IndexNow."""
     return boundary == "verified" and developments >= 2 and outlets >= 2
 
 
