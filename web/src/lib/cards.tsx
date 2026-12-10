@@ -184,7 +184,8 @@ export async function siteCard(format: CardFormat): Promise<Built> {
 }
 
 // The shapes of what a card path may name, checked before anything is fetched:
-// an event id, a slug (any script's letters: common/text.slugify), a quote's id.
+// a slug (any script's letters: common/text.slugify) and a quote's id; a record's
+// id is EVENT_ID from lib/api, the shape fetchEvent itself insists on.
 const SLUG = /^[\p{L}\p{M}\p{N}-]{1,120}$/u;
 const QUOTE_ID = /^[A-Za-z0-9-]{1,64}$/;
 

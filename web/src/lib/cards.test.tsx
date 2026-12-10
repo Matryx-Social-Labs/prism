@@ -18,8 +18,10 @@ describe("which card a /card path draws", () => {
   // The route is public and every render costs CPU: a path that is not a real
   // page's card must be refused before anything is fetched or drawn.
   it("draws nothing, and fetches nothing, for a path that is not a page's card", async () => {
-    const junk = [["a1"], ["story", "not an id"], ["story", "7f9d86ff-1234-4abc"], ["story", "7f9d86ff-1234", "extra"], ["story", "7f9d86ff-1234", "quote", "q 1"],
-      ["entity", "a/b"], ["entity", "x", "y"], ["plus"], ["site", "x"], ["story", "7f9d86ff-1234", "quote", "q1", "more"], []];
+    // A real record id where the id is not what is wrong, so each later guard is tested on its own.
+    const id = "7f9d86ff-1234-4abc-9def-0123456789ab";
+    const junk = [["a1"], ["story", "not an id"], ["story", "7f9d86ff-1234-4abc"], ["story", id, "extra"], ["story", id, "quote", "q 1"],
+      ["entity", "a/b"], ["entity", "x", "y"], ["plus"], ["site", "x"], ["story", id, "quote", "q1", "more"], []];
     for (const path of junk) expect(await cardForPath(path, "portrait"), path.join("/")).toBeNull();
     expect(fetchEvent).not.toHaveBeenCalled();
     expect(fetchEntity).not.toHaveBeenCalled();
