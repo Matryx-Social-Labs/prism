@@ -162,8 +162,9 @@ async def handle_enriched_item(payload: dict) -> None:
             ).scalar_one_or_none()
             if attached is not None:
                 event_id, is_new_event = attached, False
-                # Idempotent; heals the entities an optimistic attach's T3 left out.
-                await _upsert_entities(session, attached, shared.get("entities") or [], article_id)
+                if get_settings().prism_match == "optimistic":
+                    # Idempotent; heals the entities an optimistic attach's T3 left out.
+                    await _upsert_entities(session, attached, shared.get("entities") or [], article_id)
             elif not await _optimistic_ready(session):
                 event_id, is_new_event = await _attach(session, article, enrichment, shared, article_id,
                                                        cve_ids_of(enrichment))
@@ -329,7 +330,11 @@ async def _write_attach(session, article: Article, enrichment: Enrichment, share
 MATCH_ATTEMPTS = 2  # the first try and one retry (design point 3)
 ENTITY_ATTEMPTS = 3
 RETRYABLE = {"40P01", "40001"}  # deadlock detected, serialization failure
+EXACT_TIERS = frozenset({"cve_id", "url_exact"})  # legacy attaches on these without asking Jev
+SEQ_PROBE_INTERVAL_S = 60
 _seq_migrated = False
+_seq_probed_at = float("-inf")  # time.monotonic() of the last probe that found no column
+_fallback_warned: set[str] = set()
 
 
 async def _optimistic_ready(session) -> bool:
@@ -339,16 +344,23 @@ async def _optimistic_ready(session) -> bool:
     settings = get_settings()
     if settings.prism_match != "optimistic":
         return False
-    global _seq_migrated
-    if not _seq_migrated:
+    if settings.prism_event_verify != "confirm":
+        return _fall_back("event_verify_not_confirm")
+    global _seq_migrated, _seq_probed_at
+    if not _seq_migrated and time.monotonic() - _seq_probed_at >= SEQ_PROBE_INTERVAL_S:
+        _seq_probed_at = time.monotonic()
         _seq_migrated = (
             await session.execute(text("SELECT 1 FROM information_schema.columns "
                                        "WHERE table_name = 'event_memberships' AND column_name = 'seq'"))
         ).first() is not None
-    if settings.prism_event_verify == "confirm" and _seq_migrated:
-        return True
-    logger.warning("optimistic_match_unavailable_running_legacy",
-                   event_verify=settings.prism_event_verify, seq_column=_seq_migrated)
+    return True if _seq_migrated else _fall_back("no_seq_column")
+
+
+def _fall_back(reason: str) -> bool:
+    """Legacy runs instead; said once per process per reason, not per article."""
+    if reason not in _fallback_warned:
+        _fallback_warned.add(reason)
+        logger.warning("optimistic_match_unavailable_running_legacy", reason=reason)
     return False
 
 
@@ -379,26 +391,26 @@ async def _attach_optimistic(article: Article, enrichment: Enrichment, shared: d
         match = await find_event(session, **inputs, judged=judged)
     if match is not None:
         judged.add(match.event_id)
-    done = None
     for attempt in range(1, MATCH_ATTEMPTS + 1):
-        done, rivals, s0, match = await _commit_or_rivals(
+        done, rivals, match = await _commit_or_rivals(
             article, enrichment, shared, inputs, s0, judged, match, last=attempt == MATCH_ATTEMPTS)
         if done is not None:
             break
-        match = await _judge_rivals(inputs, rivals, match)
-        judged.update(rivals)
-    assert done is not None  # the last attempt always writes
+        match, answered = await _judge_rivals(inputs, rivals, match)
+        judged.update(answered)  # a rival the judge never answered on stays a rival
     await _upsert_entities_retried(done[0], shared.get("entities") or [], article_id)
     return done
 
 
 async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: dict, inputs: dict, s0: int,
                             judged: set[uuid.UUID], match: Match | None, *, last: bool):
-    """One T2, SQL only, under the match lock. Returns (result, rivals, s0,
-    match): the result when the article is attached, else the rivals to judge,
-    the s0 read under the lock and the target still in hand. On the last
+    """One T2, SQL only, under the match lock. Returns (result, rivals, match):
+    the result when the article is attached, else the rivals to judge and the
+    target still in hand. s0 stays T1's: a rival the judge answered on is out
+    by `judged`, and one it never answered on must still count. On the last
     attempt it attaches to the verified, unmerged target in hand whatever is
-    still racing, and founds a record only when none is (ruling 2026-12-10)."""
+    still racing, and founds a record only when none is (ruling 2026-12-10);
+    a target merged away by then is followed to its survivor."""
     article_id = inputs["article_id"]
     session = None
     try:
@@ -408,22 +420,43 @@ async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: di
                 await session.execute(select(EventMembership.event_id).where(EventMembership.article_id == article_id))
             ).scalar_one_or_none()
             if attached is not None:  # another delivery of this article got here first
-                return (attached, False), [], s0, match
+                return (attached, False), [], match
             rivals = await _rivals(session, s0, gist=inputs["gist"], url=inputs["url"], cve_ids=inputs["cve_ids"],
                                    judged=judged)
-            survivor = (
-                await session.execute(text("SELECT merged_into FROM events WHERE id = :e"), {"e": str(match.event_id)})
-            ).scalar_one_or_none() if match is not None else None
-            if survivor is not None:  # folded since T1: the target is gone, its survivor is judged
-                rivals, match = list(dict.fromkeys([*rivals, survivor])), None
+            rivals, match = await _target_in_hand(session, match, rivals, last=last)
             if rivals and not last:
-                return None, rivals, await _max_seq(session), match
+                return None, rivals, match
             event, is_new_event = await _write_attach(session, article, enrichment, shared, inputs, match)
             if is_new_event:
                 await _link_follow_up(session, article_id, event.id)
-            return (event.id, is_new_event), [], s0, match
+            if rivals:
+                logger.warning("optimistic_attach_with_unjudged_rivals", article_id=str(article_id),
+                               rivals=len(rivals), target=str(match.event_id) if match else None,
+                               founded=is_new_event)
+            return (event.id, is_new_event), [], match
     finally:
         await _record_match_lock(session, article_id)  # held_ms: this T2's SQL only
+
+
+async def _target_in_hand(session, match: Match | None, rivals: list[uuid.UUID], *,
+                          last: bool) -> tuple[list[uuid.UUID], Match | None]:
+    """The rivals that still count and the target after any fold since T1. A
+    folded target's survivor is judged like a rival, except on the last attempt
+    or for an exact key, where the merge's word stands. An exact-key target
+    (legacy never asks Jev) outranks every rival, so none is judged."""
+    if match is None:
+        return rivals, None
+    survivor, seen = None, {match.event_id}
+    while (nxt := (await session.execute(text("SELECT merged_into FROM events WHERE id = :e"),
+                                         {"e": str(survivor or match.event_id)})).scalar_one_or_none()) is not None \
+            and nxt not in seen:
+        survivor = nxt
+        seen.add(nxt)
+    if survivor is not None:
+        if not (last or match.match_type in EXACT_TIERS):
+            return list(dict.fromkeys([*rivals, survivor])), None
+        match = Match(event_id=survivor, match_type=match.match_type, match_score=match.match_score)
+    return ([] if match.match_type in EXACT_TIERS else rivals), match
 
 
 async def _rivals(session, s0: int, *, gist: list[float] | None, url: str | None, cve_ids: list[str],
@@ -464,9 +497,11 @@ async def _rivals(session, s0: int, *, gist: list[float] | None, url: str | None
     return [r.event_id for r in rows]
 
 
-async def _judge_rivals(inputs: dict, rivals: list[uuid.UUID], match: Match | None) -> Match | None:
-    """The retry's one Jev call, outside the lock, on the rivals only. The best
-    that Jev alone would attach takes the target's place when it is surer."""
+async def _judge_rivals(inputs: dict, rivals: list[uuid.UUID],
+                        match: Match | None) -> tuple[Match | None, set[uuid.UUID]]:
+    """The retry's one Jev call, outside the lock, on the rivals only: the
+    target (the best that Jev alone would attach, when it is surer) and the
+    rivals Jev answered on."""
     article_id = inputs["article_id"]
     async with session_scope() as session:
         blocks = await event_blocks(session, rivals, near=inputs["gist"])
@@ -474,13 +509,15 @@ async def _judge_rivals(inputs: dict, rivals: list[uuid.UUID], match: Match | No
             verdicts, model, _ = await judge_story(article_id=article_id, block=inputs["verify_block"],
                                                    candidates=[Candidate(e, None) for e in rivals], blocks=blocks)
         except Exception as exc:  # noqa: BLE001 — network only, as clustering._verified: an unjudged rival is refused
-            logger.warning("optimistic_rival_judge_failed", article_id=str(article_id), error=str(exc)[:160])
-            return match
+            logger.warning("optimistic_rival_judge_failed", article_id=str(article_id), unjudged=len(rivals),
+                           error=str(exc)[:160] or type(exc).__name__)
+            return match, set()
         await record(session, article_id=article_id, scored=verdicts, model=model, mode="confirm")
+    answered = {v.candidate.event_id for v in verdicts}
     best = max((v for v in verdicts if _attaches(v, set())), key=lambda v: v.same, default=None)
     if best is None or (match is not None and best.same <= match.match_score):
-        return match
-    return Match(event_id=best.candidate.event_id, match_type="verified", match_score=best.same)
+        return match, answered
+    return Match(event_id=best.candidate.event_id, match_type="verified", match_score=best.same), answered
 
 
 async def _upsert_entities_retried(event_id: uuid.UUID, entities: list[dict], article_id: uuid.UUID) -> None:
@@ -705,6 +742,16 @@ async def _upsert_entities(
         await session.execute(link)
 
 
+async def _lock_record(session, event_id: uuid.UUID) -> None:
+    """The record's row, before a rebuild reads its members: two rebuilds of one
+    record interleaved let the stale write win. The row, not an advisory key:
+    merge.apply holds it FOR UPDATE and then rebuilds in the same transaction,
+    so a separate projection lock deadlocked against the rebuild's own UPDATE of
+    the row. NO KEY: a membership insert's foreign-key check is not held up.
+    Lock order is global → record; nothing takes the match lock after a row."""
+    await session.execute(text("SELECT 1 FROM events WHERE id = :e FOR NO KEY UPDATE"), {"e": str(event_id)})
+
+
 async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool = True) -> None:
     """Merge member enrichments into the served projection. `touch=False`
     leaves last_updated_at alone — a backfill re-deriving the record is not news.
@@ -717,10 +764,7 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
     survivor inside the merge so the fold and the counts commit together.
     """
     async with nullcontext(session) if session is not None else session_scope() as session:
-        # Two rebuilds of one record interleaved let the stale write win. Lock
-        # order is global → record: merge.apply holds the match lock already, and
-        # nothing takes the match lock after a record's.
-        await wait_for_xact_lock(session, f"projection:{event_id}")
+        await _lock_record(session, event_id)
         rows = (
             await session.execute(
                 text(

@@ -27,9 +27,11 @@ def upgrade() -> None:
     # event_memberships: fail fast rather than queue every reader behind it.
     op.execute("SET LOCAL lock_timeout = '5s'")
     # CACHE 1 is load-bearing: per-backend caching hands numbers out of time order.
-    op.execute("CREATE SEQUENCE event_memberships_seq_seq AS bigint CACHE 1")
+    op.execute("CREATE SEQUENCE IF NOT EXISTS event_memberships_seq_seq AS bigint CACHE 1")
     # No default on ADD (and not bigserial): catalog-only, no table rewrite.
-    op.execute("ALTER TABLE event_memberships ADD COLUMN seq bigint")
+    # IF NOT EXISTS here and above: a re-run after a failed index build below
+    # (which commits nothing back) finds them already made.
+    op.execute("ALTER TABLE event_memberships ADD COLUMN IF NOT EXISTS seq bigint")
     # SET DEFAULT applies to new rows only, no rewrite.
     op.execute(
         "ALTER TABLE event_memberships ALTER COLUMN seq SET DEFAULT nextval('event_memberships_seq_seq')"
@@ -38,9 +40,16 @@ def upgrade() -> None:
     # No backfill: numbering old rows from the live sequence would put them above
     # in-flight s0 values and make them false rivals. NULLs are skipped by max().
     with op.get_context().autocommit_block():
+        # CONCURRENTLY waits out every older transaction, and correlation holds
+        # one across a model call: the connection's lock_timeout
+        # (migration_connect_args) would fail it. Off for the build, then back.
+        op.execute("SET lock_timeout = 0")
+        # A failed build leaves an INVALID index that IF NOT EXISTS would keep.
+        op.execute("DROP INDEX CONCURRENTLY IF EXISTS ix_event_memberships_seq")
         op.execute(
             "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_event_memberships_seq ON event_memberships (seq)"
         )
+        op.execute("RESET lock_timeout")
 
 
 def downgrade() -> None:

@@ -5,9 +5,13 @@ lens facts) and persist_briefs (lens_briefs / lens_points, from the analysis
 pass, the extractor and the API's on-demand lens brief). The rebuild used to read
 the projection, keep the briefs it saw, and write the whole object back, so a
 brief committed between that read and that write was lost and the next reader
-paid for it again. Pinned by committing a brief exactly there.
+paid for it again. Pinned by a brief written exactly there. Since T-010 the
+rebuild holds the record's row from its first statement, so that writer now
+waits for the rebuild to commit instead of landing in the gap; either way its
+brief must survive, and neither may wait on the other forever.
 """
 
+import asyncio
 import uuid
 from contextlib import asynccontextmanager
 
@@ -44,8 +48,9 @@ async def test_a_brief_committed_mid_rebuild_survives_it(monkeypatch):
             created.append(await _add_member(s, eid, title="Bridge closes", summary="It closed.", source_id=src))
 
         # Between the rebuild's read of the event and its write, another writer
-        # (the API serving an on-demand lens) commits a brief in its own session.
+        # (the API serving an on-demand lens) writes a brief in its own session.
         real_scope = consumer.session_scope
+        writer: list[asyncio.Task] = []
 
         @asynccontextmanager
         async def racing_scope():
@@ -54,7 +59,10 @@ async def test_a_brief_committed_mid_rebuild_survives_it(monkeypatch):
 
                 async def get_then_race(model, ident, *a, **kw):
                     row = await real_get(model, ident, *a, **kw)
-                    await persist_briefs(eid, {"markets": {"text": "Written meanwhile.", "points": ["A point."]}})
+                    writer.append(asyncio.create_task(
+                        persist_briefs(eid, {"markets": {"text": "Written meanwhile.", "points": ["A point."]}})
+                    ))
+                    await asyncio.sleep(0.2)  # let it reach the database before the rebuild writes
                     return row
 
                 session.get = get_then_race
@@ -62,6 +70,7 @@ async def test_a_brief_committed_mid_rebuild_survives_it(monkeypatch):
 
         monkeypatch.setattr(consumer, "session_scope", racing_scope)
         await consumer._rebuild_projection(eid)
+        await asyncio.wait_for(writer[0], 30)
 
         async with session_scope() as s:
             proj = (await s.execute(text("SELECT projection FROM events WHERE id = :i"), {"i": str(eid)})).scalar_one()

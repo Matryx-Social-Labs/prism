@@ -13,6 +13,7 @@ lock, then one goes at a time. Nothing here depends on timing.
 
 import asyncio
 import json
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -432,6 +433,98 @@ async def test_still_racing_with_no_target_in_hand_founds_a_record(monkeypatch, 
     assert rows[0][0] not in founded
 
 
+async def test_a_target_merged_before_the_last_attempt_lands_in_its_survivor(monkeypatch, optimistic):
+    """Review 2026-12-10 (3). T1 verified T; a refused rival forces the retry;
+    before the last lock take T is folded into S. The article lands in S (the
+    merge's word), never a new record."""
+    await _need_db()
+    _, answers, _ = optimistic
+    g, tag = _direction(), _tag()
+    t_title = f"Flyover cracks reported {tag}"
+    answers[t_title] = YES
+    async with session_scope() as s:
+        target = await _record(s, t_title, _at(g, FLOOR / 2))
+        survivor = await _record(s, f"Flyover closed for repairs {tag}", _direction())
+    x, px = await _seeded(gist=g)
+
+    async def before(call: int) -> None:
+        if call == 1:
+            await _rival_founds(f"Rival {tag}", _at(g, FLOOR / 3))
+        if call == 2:
+            assert await merge.apply(
+                merge.Merge(absorbed=target, survivor=survivor, noul=0.95, via=None, whole=True)
+            )
+
+    await _alone(monkeypatch, px, before)
+
+    assert await _records_of(x) == [(survivor, "verified")]
+
+
+async def test_an_exact_key_target_is_kept_and_its_rivals_are_never_judged(monkeypatch, optimistic):
+    """Review 2026-12-10 (4). T1 matched on the canonical URL, which legacy
+    attaches on without asking Jev. A rival Jev would call certain neither
+    replaces it nor costs a call."""
+    await _need_db()
+    asked, answers, _ = optimistic
+    g, tag = _direction(), _tag()
+    url = f"https://example.test/exact/{tag}"
+    async with session_scope() as s:
+        old = await _record(s, f"Exact key record {tag}", _direction())
+        aid, _ = await _article(s, f"Earlier copy {tag}", None, url)
+        await _member(s, old, aid, "verified")
+    x, px = await _seeded(gist=g, url=url)
+    rival_title = f"Rival Jev is sure of {tag}"
+    answers[rival_title] = (1.0, 0.0)
+
+    async def rival(call: int) -> None:
+        if call == 1:
+            await _rival_founds(rival_title, _at(g, FLOOR / 3))
+
+    await _alone(monkeypatch, px, rival)
+
+    assert await _records_of(x) == [(old, "url_exact")]
+    assert asked == [], "no rival of an exact-key target is judged"
+
+
+async def test_rivals_the_judge_failed_on_stay_rivals_and_the_last_attempt_says_so(
+    monkeypatch, optimistic
+):
+    """Review 2026-12-10 (6a, 6b). The retry's judge call times out: its rivals
+    were not judged, so they are rivals again under the last lock; the article
+    attaches to the target in hand and one warning names what was left."""
+    await _need_db()
+    _, answers, probes = optimistic
+    monkeypatch.setattr(consumer, "logger", structlog.get_logger())
+    g, tag = _direction(), _tag()
+    t_title = f"Power grid fails across the city {tag}"
+    answers[t_title] = YES
+    async with session_scope() as s:
+        target = await _record(s, t_title, _at(g, FLOOR / 2))
+    x, px = await _seeded(gist=g)
+    calls = {"n": 0}
+
+    async def second_call_times_out() -> None:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise TimeoutError
+
+    probes.append(second_call_times_out)
+
+    async def rival(call: int) -> None:
+        if call == 1:
+            await _rival_founds(f"Rival {tag}", _at(g, FLOOR / 3))
+
+    with capture_logs() as logs:
+        await _alone(monkeypatch, px, rival)
+
+    assert await _records_of(x) == [(target, "verified")]
+    failed = [e for e in logs if e["event"] == "optimistic_rival_judge_failed"]
+    assert len(failed) == 1 and failed[0]["unjudged"] == 1, logs
+    left = [e for e in logs if e["event"] == "optimistic_attach_with_unjudged_rivals"]
+    assert len(left) == 1, logs
+    assert left[0]["rivals"] == 1 and left[0]["target"] == str(target) and left[0]["founded"] is False
+
+
 async def test_the_match_lock_is_free_while_jev_judges(monkeypatch, optimistic):
     """T-f. In T1 and in the retry's judge, another session can take the match
     lock: no model call ever runs under it."""
@@ -467,18 +560,15 @@ async def test_the_match_lock_is_free_while_jev_judges(monkeypatch, optimistic):
     assert all(free), "Jev was asked while the match lock was held"
 
 
-async def _waiting_on(key: str) -> bool:
-    """Whether some backend is queued (not granted) on the advisory lock `key`.
-    Polled, bounded: the outcome is the lock state, not a timing."""
+async def _blocked_by(pid: int) -> bool:
+    """Whether some backend is queued behind backend `pid`'s locks. Polled,
+    bounded: the outcome is the lock state, not a timing."""
     for _ in range(200):
         async with session_scope() as s:
             waiting = (
                 await s.execute(
-                    text(
-                        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1 "
-                        "AND objid::bigint = (hashtext(:k)::bigint & 4294967295)"
-                    ),
-                    {"k": key},
+                    text("SELECT count(*) FROM pg_stat_activity WHERE CAST(:p AS int) = ANY(pg_blocking_pids(pid))"),
+                    {"p": pid},
                 )
             ).scalar_one()
         if waiting:
@@ -487,24 +577,76 @@ async def _waiting_on(key: str) -> bool:
     return False
 
 
-async def test_a_projection_rebuild_waits_for_the_records_projection_lock():
-    """T-g. Another session holds projection:<id>; the rebuild queues on it and
-    finishes only after the holder commits."""
+async def _source_count(eid: uuid.UUID):
+    async with session_scope() as s:
+        return (
+            await s.execute(
+                text("SELECT projection->>'source_count' FROM events WHERE id = :e"), {"e": str(eid)}
+            )
+        ).scalar_one()
+
+
+async def test_a_projection_rebuild_waits_for_the_record_and_reads_what_was_committed_meanwhile():
+    """T-g. Another transaction holds the record's row and adds a member; the
+    rebuild queues on the row BEFORE it reads the members, so once the holder
+    commits it counts the new member. A rebuild that read first would wait only
+    at its write, then write the stale count over the holder's."""
     await _need_db()
     async with session_scope() as s:
         eid = await _record(s, f"Projection lock {_tag()}", _direction())
-    key = f"projection:{eid}"
 
     async with session_scope() as holder:
-        await wait_for_xact_lock(holder, key)
+        await holder.execute(
+            text("SELECT 1 FROM events WHERE id = :e FOR NO KEY UPDATE"), {"e": str(eid)}
+        )
+        aid, _ = await _article(holder, f"Second outlet {_tag()}")
+        await _member(holder, eid, aid, "verified")
+        pid = (await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one()
         task = asyncio.create_task(consumer._rebuild_projection(eid))
         try:
-            assert await _waiting_on(key), "the rebuild never queued on the projection lock"
+            assert await _blocked_by(pid), "the rebuild never queued on the record's row"
             assert not task.done()
         except BaseException:
             task.cancel()
             raise
     await asyncio.wait_for(task, RACE_TIMEOUT_S)
+
+    assert await _source_count(eid) == "2", "the rebuild counted the member committed while it waited"
+
+
+async def test_a_rebuild_and_a_merge_into_the_same_record_both_complete(monkeypatch):
+    """Finding 1 (review 2026-12-10). The rebuild holds the survivor's lock when
+    merge.apply starts; the merge queues behind it, then the rebuild finishes
+    and the merge folds. With a projection lock other than the row the merge
+    holds FOR UPDATE, the two deadlocked and Postgres killed one."""
+    await _need_db()
+    monkeypatch.setattr(merge, "mark_event_dirty", _noop)
+    async with session_scope() as s:
+        survivor = await _record(s, f"Survivor {_tag()}", _direction())
+        absorbed = await _record(s, f"Absorbed {_tag()}", _direction())
+    real, locked, go, pid = consumer._lock_record, asyncio.Event(), asyncio.Event(), {}
+
+    async def pausing(session, event_id):
+        await real(session, event_id)
+        if not locked.is_set():  # the standalone rebuild only; the merge's own rebuild goes on
+            pid["rebuild"] = (await session.execute(text("SELECT pg_backend_pid()"))).scalar_one()
+            locked.set()
+            await go.wait()
+
+    monkeypatch.setattr(consumer, "_lock_record", pausing)
+    rebuild = asyncio.create_task(consumer._rebuild_projection(survivor))
+    await asyncio.wait_for(locked.wait(), RACE_TIMEOUT_S)
+    fold = asyncio.create_task(
+        merge.apply(merge.Merge(absorbed=absorbed, survivor=survivor, noul=0.95, via=None, whole=True))
+    )
+    try:
+        assert await _blocked_by(pid["rebuild"]), "the merge never queued behind the rebuild"
+    finally:
+        go.set()
+    outcomes = await asyncio.wait_for(asyncio.gather(rebuild, fold, return_exceptions=True), RACE_TIMEOUT_S)
+
+    assert outcomes == [None, True], outcomes
+    assert await _source_count(survivor) == "2"
 
 
 def _deadlock() -> DBAPIError:
@@ -679,6 +821,27 @@ async def test_by_default_the_legacy_path_runs_and_the_optimistic_one_never_does
     assert len(await _records_of(x)) == 1
 
 
+async def test_a_legacy_redelivery_does_not_upsert_the_entities_again(monkeypatch, quiet):
+    """Review 2026-12-10 (5). Legacy writes the entities with the attach, in one
+    transaction; its redelivery resumes at the projection, as before T-010."""
+    await _need_db()
+    monkeypatch.setattr(get_settings(), "prism_match", "legacy")
+    real = consumer._upsert_entities
+    calls: list = []
+
+    async def counting(*a, **k):
+        calls.append(a)
+        return await real(*a, **k)
+
+    monkeypatch.setattr(consumer, "_upsert_entities", counting)
+    x, px = await _seeded(headline=f"Legacy redelivery {_tag()}")
+
+    await consumer.handle_enriched_item(px)
+    await consumer.handle_enriched_item(px)
+
+    assert len(calls) == 1, "the attach upserted; the redelivery did not"
+
+
 async def test_optimistic_without_confirm_falls_back_to_legacy_with_a_warning(monkeypatch, quiet):
     """The optimistic path needs Jev's word on every attach (confirm); under any
     other verify mode it runs legacy and says so."""
@@ -688,6 +851,7 @@ async def test_optimistic_without_confirm_falls_back_to_legacy_with_a_warning(mo
     monkeypatch.setattr(
         consumer, "logger", structlog.get_logger()
     )  # a pinned module logger escapes capture_logs
+    monkeypatch.setattr(consumer, "_fallback_warned", set())  # once per process: start this one fresh
     real = consumer._attach
     legacy: list = []
 
@@ -697,10 +861,30 @@ async def test_optimistic_without_confirm_falls_back_to_legacy_with_a_warning(mo
 
     monkeypatch.setattr(consumer, "_attach", counting)
     x, px = await _seeded(headline=f"Fallback {_tag()}")
+    y, py = await _seeded(headline=f"Fallback again {_tag()}")
 
     with capture_logs() as logs:
         await consumer.handle_enriched_item(px)
+        await consumer.handle_enriched_item(py)
 
-    assert len(legacy) == 1, "the legacy _attach made the decision"
-    assert len(await _records_of(x)) == 1
-    assert any(e["log_level"] == "warning" and "optimistic" in str(e) for e in logs), logs
+    assert len(legacy) == 2, "the legacy _attach made both decisions"
+    assert len(await _records_of(x, y)) == 2
+    warned = [e for e in logs if e["log_level"] == "warning" and "optimistic" in str(e)]
+    assert len(warned) == 1, f"one warning per reason per process, not per article: {logs}"
+
+
+async def test_a_missing_seq_column_is_probed_at_most_once_a_minute(monkeypatch):
+    """Review 2026-12-10 (6c). Before the API has migrated, every article would
+    ask information_schema; a minute after the last probe it asks again."""
+    await _need_db()
+    monkeypatch.setattr(get_settings(), "prism_match", "optimistic")
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(consumer, "_seq_migrated", False)
+    monkeypatch.setattr(consumer, "_seq_probed_at", time.monotonic())  # just probed, found missing
+
+    async with session_scope() as s:
+        assert not await consumer._optimistic_ready(s), "inside the minute: not asked again"
+        monkeypatch.setattr(
+            consumer, "_seq_probed_at", time.monotonic() - consumer.SEQ_PROBE_INTERVAL_S
+        )
+        assert await consumer._optimistic_ready(s), "a minute on: asked, and the column is there"
