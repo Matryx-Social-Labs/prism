@@ -35,17 +35,18 @@ def _hash(token: str) -> str:
 # alone lets anyone send 120 emails an hour at a victim. Loose on purpose — a cap is
 # also a way to lock the owner out for the rest of the hour.
 CODE_SENDS_PER_HOUR = 10
-# Guesses at one code, and at all of one email's codes in the last hour (a new
-# request does not reset the second: its rows stay for the hour).
+# Guesses at one code, and at all of one email's codes in the last hour and day (a
+# new request resets neither: its rows stay counted).
 CODE_ATTEMPTS_PER_CODE = 5
 CODE_ATTEMPTS_PER_HOUR = 10
+CODE_ATTEMPTS_PER_DAY = 20
 
 
 def _code_hash(email: str, code: str) -> str:
     """HMAC keyed with the server secret, so a leaked table cannot be brute-forced
     offline (10**6 codes); rotating the secret kills codes that live minutes."""
     key = get_settings().prism_admin_token.encode()
-    return hmac.new(key, f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(key, f"signin-code:{email}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
 async def request_magic_link(session: AsyncSession, email: str, code: str | None = None) -> str:
@@ -58,8 +59,12 @@ async def request_magic_link(session: AsyncSession, email: str, code: str | None
     settings = get_settings()
     email = email.strip().lower()
     # verify_code's per-email lock: concurrent requests would otherwise all count the
-    # same rows and all insert. Held until the caller's transaction ends.
-    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:e, 0))"), {"e": email})
+    # same rows and all insert. Held until the caller's transaction ends (across the
+    # send); a request that finds it held is turned away, not queued on a connection.
+    if not (
+        await session.execute(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:e, 0))"), {"e": email})
+    ).scalar_one():
+        raise RateLimited(email)
     limited = (
         await session.execute(
             text(
@@ -94,7 +99,7 @@ async def verify_code(session: AsyncSession, email: str, code: str) -> str | Non
     a per-email advisory lock, so concurrent guesses cannot overrun the caps. The link
     path never reads `attempts`: an exhausted code leaves the link usable.
 
-    A failed guess COMMITS the caller's transaction before returning None, because
+    Every None COMMITS the caller's transaction before returning, because
     the route answers it with a 401 and get_db rolls back on any exception, which would
     refund the attempt. The transaction-local statement_timeout (get_db's SET LOCAL)
     is put back afterwards; callers must not rely on anything else surviving a None."""
@@ -112,15 +117,23 @@ async def verify_code(session: AsyncSession, email: str, code: str) -> str | Non
                 "WHERE id = (SELECT id FROM auth_tokens WHERE email = :e ORDER BY created_at DESC LIMIT 1) "
                 "AND code_hash IS NOT NULL AND consumed_at IS NULL AND expires_at > now() "
                 "AND attempts < :per_code "
-                "AND (SELECT sum(attempts) FROM auth_tokens "
+                "AND (SELECT coalesce(sum(attempts), 0) FROM auth_tokens "
                 "     WHERE email = :e AND created_at > now() - interval '1 hour') < :per_hour "
+                "AND (SELECT coalesce(sum(attempts), 0) FROM auth_tokens "
+                "     WHERE email = :e AND created_at > now() - interval '1 day') < :per_day "
                 "RETURNING id, code_hash"
             ),
-            {"e": email, "per_code": CODE_ATTEMPTS_PER_CODE, "per_hour": CODE_ATTEMPTS_PER_HOUR},
+            {
+                "e": email,
+                "per_code": CODE_ATTEMPTS_PER_CODE,
+                "per_hour": CODE_ATTEMPTS_PER_HOUR,
+                "per_day": CODE_ATTEMPTS_PER_DAY,
+            },
         )
     ).one_or_none()
+    signed_in = None
     if row is not None and hmac.compare_digest(row.code_hash, _code_hash(email, code)):
-        return (
+        signed_in = (
             await session.execute(
                 text(
                     "UPDATE auth_tokens SET consumed_at = now() WHERE id = :i AND consumed_at IS NULL "
@@ -129,6 +142,8 @@ async def verify_code(session: AsyncSession, email: str, code: str) -> str | Non
                 {"i": row.id},
             )
         ).scalar_one_or_none()
+    if signed_in is not None:
+        return signed_in
     await session.commit()
     await session.execute(text("SELECT set_config('statement_timeout', :v, true)"), {"v": prev_timeout})
     return None

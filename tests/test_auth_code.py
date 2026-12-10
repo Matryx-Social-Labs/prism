@@ -228,13 +228,84 @@ async def test_the_statement_timeout_survives_a_wrong_guess(emails):
 
 async def test_concurrent_requests_for_one_email_send_one_code(emails):
     # The first request holds its transaction open (as the route does across the send);
-    # a second one on another connection must wait for it, then see its row and be
-    # limited — not count zero rows and insert a second code.
+    # a second one on another connection is turned away at once — not queued on a
+    # pooled connection, and not counting zero rows and inserting a second code.
     async with session_scope() as first:
         await auth.request_magic_link(first, emails[0], code=CODE)
-        second = asyncio.create_task(_request(emails[0]))
-        done, _ = await asyncio.wait({second}, timeout=1)
-        assert not done, "the second request did not wait for the first"
-    with pytest.raises(auth.RateLimited):
-        await second
+        with pytest.raises(auth.RateLimited):
+            await asyncio.wait_for(_request(emails[0]), timeout=1)
     assert len(await _attempts(emails[0])) == 1
+
+
+async def test_the_daily_guess_cap_refuses_the_right_code_and_spares_the_link(emails):
+    email = emails[0]
+    for n in range(auth.CODE_ATTEMPTS_PER_DAY // auth.CODE_ATTEMPTS_PER_CODE):
+        await _request(email, code=f"11111{n}")
+        await _guess_wrong(email, auth.CODE_ATTEMPTS_PER_CODE)
+        await _age(email, timedelta(minutes=61))  # out of the hourly window
+    raw = await _request(email, code=CODE)
+    assert await _verify(email, CODE) is None
+    assert await _consume(raw) == email
+
+
+async def test_a_guess_whose_row_was_spent_meanwhile_is_still_counted(emails, monkeypatch):
+    # The link spent between the attempt and the consume: verify_code returns None and
+    # must commit the attempt, or the route's rollback refunds it.
+    await _request(emails[0])
+    with pytest.raises(RuntimeError):
+        async with session_scope() as s:
+            execute = s.execute
+
+            async def _spend_first(stmt, *args, **kw):
+                if "SET consumed_at" in str(stmt):
+                    await execute(text("UPDATE auth_tokens SET consumed_at = now() WHERE email = :e"), {"e": emails[0]})
+                return await execute(stmt, *args, **kw)
+
+            monkeypatch.setattr(s, "execute", _spend_first)
+            assert await auth.verify_code(s, emails[0], CODE) is None
+            raise RuntimeError("401")
+    assert await _attempts(emails[0]) == [1]
+
+
+async def test_concurrent_guesses_cannot_pass_the_per_code_cap(emails):
+    await _request(emails[0])
+    results = await asyncio.gather(*(_verify(emails[0], WRONG) for _ in range(8)))
+    assert results == [None] * 8
+    assert await _attempts(emails[0]) == [auth.CODE_ATTEMPTS_PER_CODE]
+
+
+async def test_a_guess_behind_one_in_flight_still_sees_the_hourly_cap(emails, monkeypatch):
+    # 9 of the hour's 10 spent on earlier codes. The newest row's lock alone would let a
+    # second guess wait, re-check only that row, and count an 11th: the per-email lock
+    # makes it wait before it reads the sum.
+    email = emails[0]
+    await _request(email, code="111111")
+    await _guess_wrong(email, 5)
+    await _age(email, timedelta(minutes=1))
+    await _request(email, code="222222")
+    await _guess_wrong(email, 4)
+    await _age(email, timedelta(minutes=1))
+    await _request(email, code=CODE)
+    paused, release = asyncio.Event(), asyncio.Event()
+
+    async def _first() -> str | None:
+        async with session_scope() as s:
+            execute = s.execute
+
+            async def _pause_after_the_attempt(stmt, *args, **kw):
+                result = await execute(stmt, *args, **kw)
+                if "SET attempts" in str(stmt):
+                    paused.set()
+                    await release.wait()
+                return result
+
+            monkeypatch.setattr(s, "execute", _pause_after_the_attempt)
+            return await auth.verify_code(s, email, WRONG)
+
+    first = asyncio.create_task(_first())
+    await paused.wait()  # the first attempt is written, not committed
+    second = asyncio.create_task(_verify(email, WRONG))
+    await asyncio.sleep(0.3)  # the second is waiting on a lock
+    release.set()
+    assert await asyncio.gather(first, second) == [None, None]
+    assert await _attempts(email) == [5, 4, 1]
