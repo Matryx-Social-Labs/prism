@@ -65,7 +65,7 @@ NON_EMPTY = {
     "trending_trending_story_developments": ("developments",),
     "hubs_state_hub": ("items", "subjects", "languages"),
     "hubs_archive_day": ("items",),
-    "entity_get_entity": ("records", "quotes"),
+    "entity_get_entity": ("records", "quotes", "next_before"),
     "corrections_corrections": ("corrections",),
     "corrections_versions": ("versions", "corrections"),
     "search_search": ("items", "stories"),
@@ -85,6 +85,8 @@ QUERIES = {
     "/api/v1/search": {"q": "contract"},
     # The free lens, and no model call: what is written now, or `pending`.
     "/api/v1/events/{event_id}/brief": {"lens": "reader", "generate": "false"},
+    # Two of the world's four records, so the typed check sees a non-null `next_before`.
+    "/api/v1/entity/{slug}": {"limit": "2"},
 }
 
 

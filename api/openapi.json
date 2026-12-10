@@ -1625,6 +1625,17 @@
             "title": "Indexable",
             "type": "boolean"
           },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
           "quote_count": {
             "default": 0,
             "title": "Quote Count",
@@ -7529,6 +7540,25 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "description": "`next_before` of the previous page; applies before `offset`",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_before` of the previous page; applies before `offset`",
+              "title": "Before"
             }
           },
           {

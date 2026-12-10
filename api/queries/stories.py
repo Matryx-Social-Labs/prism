@@ -505,9 +505,10 @@ async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
             d["image_url"] = None
 
 
-def _next_before(devs: list[dict], more: bool) -> str | None:
-    """The cursor after the last row served, when more rows follow it (see _parse_cursor)."""
-    return f"{devs[-1]['first_published_at']}~{devs[-1]['id']}" if more and devs else None
+def _next_before(devs: list[dict], more: bool, key: str = "first_published_at") -> str | None:
+    """The cursor after the last row served, when more rows follow it (see _parse_cursor).
+    `key` is the list's own time column (the entity page orders by last_updated_at)."""
+    return f"{devs[-1][key]}~{devs[-1]['id']}" if more and devs else None
 
 
 _STORY_SQL = (f'SELECT id, slug, label, "cast" AS cast, {members_sql("st")} AS member_event_ids, hero_event_id, '

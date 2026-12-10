@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.37] - 2026-12-10
+
+### Added — an entity's records can be paged by cursor (T-031 phase 5)
+- **`GET /api/v1/entity/{slug}?before=`:** the reply carries `next_before`, the same opaque cursor the story route
+  uses, over the list's own order (`last_updated_at` newest first, then id). `offset` still works and its replies
+  are unchanged apart from the new key (10 replies compared byte for byte). The web still pages by `offset`.
+- **Measured on production (read-only), an entity of 15,609 records:** a page after row 3,000 takes 7.8 ms by
+  cursor against 507 ms by offset. The query now always plans for its own parameters: from the sixth call on a
+  pooled connection the database had switched to a generic plan that read every record (1.6 s).
+
+### Changed — the archive index reads each record's sources once
+- `first_seen_days` unpacked the stored projection about four times a row; it now does so once (7.5 s to 2.2 s on
+  production, the same 224,399 rows). It is still a full scan, as are the other archive queries: nothing is
+  bounded here, a real bound needs a rollup or a cache (T-033).
+
 ## [0.0.141.36] - 2026-12-10
 
 ### Fixed — a production build that meets an erroring API fails instead of shipping a sitemap with no stories (T-009-h)

@@ -12,6 +12,7 @@ from common.images import placeholders, report_photo_join
 
 # A served record, as the feed serves it: not merged away, from at least one
 # report, and not wholly a raw-record feed (api/queries/records._WINDOW_FILTERS).
+# first_seen_days carries an inlined copy (its CTE): change it with this.
 _SERVED = """e.merged_into IS NULL
     AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
     AND NOT ((e.projection->'source_slugs') <@ CAST(:cve_only AS jsonb))"""
@@ -158,15 +159,20 @@ async def read_days(db: AsyncSession):
 
 
 async def first_seen_days(db: AsyncSession):
-    """Per served record, its first-seen IST day and, from two slugs up, its slugs."""
+    """Per served record (the _SERVED rule, inlined), its first-seen IST day and, from two
+    slugs up, its slugs. The CTE detoasts each projection once, not ~4 times: prod
+    2026-12-10, 224k rows, 4.9-5.2 s → 2.5-3.4 s exec, same rows. No date bound or
+    LIMIT is possible (every day from the first read); the real bound is a rollup (T-033)."""
     return (
         await db.execute(
             text(
-                f"""
-                SELECT (e.first_seen_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
-                       CASE WHEN jsonb_array_length(e.projection->'source_slugs') >= 2
-                            THEN e.projection->'source_slugs' END AS slugs
-                FROM events e WHERE {_SERVED}
+                """
+                WITH p AS MATERIALIZED (
+                    SELECT e.first_seen_at, e.projection->'source_slugs' AS slugs FROM events e WHERE e.merged_into IS NULL
+                )
+                SELECT (p.first_seen_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
+                       CASE WHEN jsonb_array_length(p.slugs) >= 2 THEN p.slugs END AS slugs
+                FROM p WHERE COALESCE(jsonb_array_length(p.slugs), 0) > 0 AND NOT (p.slugs <@ CAST(:cve_only AS jsonb))
                 """
             ),
             {"cve_only": CVE_ONLY_JSON},

@@ -32,6 +32,7 @@ from api.queries.entities import (
     speaker_keys,
 )
 from api.queries.records import event_claim_verdicts, group_claims
+from api.queries.stories import _next_before, _parse_cursor
 from api.schemas import EntityPage, EntityQuote, EntityRef
 from api.serialization import build_feed_item
 from common import outlets
@@ -114,6 +115,9 @@ async def get_entity(
     # Older records, newest first: the page printed "the latest 30" of thousands
     # with no way to the rest (2026-11-02). The quotes stay on the newest records.
     offset: int = Query(default=0, ge=0, le=100_000),
+    before: str | None = Query(
+        default=None, max_length=100, description="`next_before` of the previous page; applies before `offset`"
+    ),
     lens: str | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> EntityPage:
@@ -121,13 +125,14 @@ async def get_entity(
     # Public and the same for everyone; checking an actor's quotes against
     # their articles is the heaviest read here, so the edge keeps it a while.
     response.headers["Cache-Control"] = ENTITY_CACHE
+    cursor = _parse_cursor(before)  # a malformed cursor is a 422 before an unknown slug's 404
     entity = await entity_by_slug(db, slug)
     if entity is None:
         raise HTTPException(status_code=404, detail="no such entity")
 
     total, indexed = await entity_record_counts(db, entity["id"])
 
-    rows = await entity_records(db, entity["id"], limit, offset)
+    rows = await entity_records(db, entity["id"], limit + 1, offset, before=cursor)
 
     keys = speaker_keys(entity["name"], entity["aliases"])
     # ponytail: verified per request, linear in the quoted records' articles
@@ -140,6 +145,7 @@ async def get_entity(
 
     registry = await outlets.registry(db)
     active_lens = get_lens(lens)
+    records = [build_feed_item(row, active_lens, None, None, registry) for row in rows[:limit]]
     return EntityPage(
         entity=EntityRef(
             slug=entity["slug"],
@@ -151,7 +157,8 @@ async def get_entity(
         ),
         record_count=total,
         indexable=indexed >= INDEXABLE_MIN_RECORDS,
-        records=[build_feed_item(row, active_lens, None, None, registry) for row in rows],
+        records=records,
+        next_before=_next_before([r.model_dump() for r in records[-1:]], len(rows) > limit, key="last_updated_at"),
         role=role,
         quote_count=sum(q.speech == "direct" for q in quotes),
         reported_count=sum(q.speech == "reported" for q in quotes),

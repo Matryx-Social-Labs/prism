@@ -2,7 +2,9 @@
 stories and the state hubs. Moved out of api/routes/entity.py (T-031)."""
 
 import re
+import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import text
@@ -137,7 +139,17 @@ async def entity_record_counts(db: AsyncSession, entity_id: Any):
     ).one()
 
 
-async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: int):
+async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: int,
+                         before: tuple[datetime, uuid.UUID] | None = None):
+    """Newest first, in a total order (one row per record). `before` (a parsed `next_before`)
+    starts after that row. The `<= :t` is load-bearing (the OR alone admits newer rows) and is the
+    index bound (T-031 phase 5: 450 ms → 7 ms at depth 3,000). A separate text, not `:t IS NULL OR`."""
+    keyset, params = "", {}
+    if before is not None:
+        keyset = "AND e.last_updated_at <= :t AND (e.last_updated_at < :t OR e.id > CAST(:bid AS uuid))"
+        params = {"t": before[0], "bid": str(before[1])}
+    # asyncpg prepares statements; from a connection's 6th run the generic plan ignores `<= :t` (prod BJP 10-20 ms → 1.6-1.7 s).
+    await db.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
     return (
         await db.execute(
             text(
@@ -150,11 +162,13 @@ async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: i
                 {report_photo_join("e")}
                 WHERE ee.entity_id = :eid
                   AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+                {keyset}
                 ORDER BY e.last_updated_at DESC, e.id
                 LIMIT :limit OFFSET :offset
                 """
             ),
-            {"eid": entity_id, "limit": limit, "offset": offset, "placeholders": list(await placeholders(db))},
+            {"eid": entity_id, "limit": limit, "offset": offset, "placeholders": list(await placeholders(db)),
+             **params},
         )
     ).mappings().all()
 

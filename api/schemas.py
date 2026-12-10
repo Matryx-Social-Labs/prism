@@ -322,6 +322,9 @@ class EntityPage(BaseModel):
     # liability to the crawl budget, not an asset.
     indexable: bool
     records: list[FeedItem]
+    # The cursor for the next page (`?before=`), None on the last: the list's own
+    # order, last_updated_at DESC then id (api/queries/stories._parse_cursor).
+    next_before: str | None = None
     # Who they are, as the articles put it: the role their quoted records repeat
     # most (enrichment/claims.faithful_role), null when none. Never a title we supply.
     role: str | None = None

@@ -3,6 +3,7 @@ entity on a record; only one with enough records asks to be indexed."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from urllib.parse import quote
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -54,7 +55,7 @@ async def _db_reachable() -> bool:
 CORROBORATED = ["the_hindu", "ndtv"]
 
 
-async def _seed(n_records: int, sources: list[str] = CORROBORATED) -> str:
+async def _seed(n_records: int, sources: list[str] = CORROBORATED, times: list[datetime] | None = None) -> str:
     slug = f"t-{uuid.uuid4().hex[:10]}"
     async with session_scope() as s:
         ent = Entity(id=uuid.uuid4(), slug=slug, name="Test Actor", entity_type="person")
@@ -63,7 +64,7 @@ async def _seed(n_records: int, sources: list[str] = CORROBORATED) -> str:
         for i in range(n_records):
             ev = Event(
                 id=uuid.uuid4(), title=f"Record {i}", sector="politics", regions=["IN"],
-                last_updated_at=datetime.now(UTC), projection={"source_slugs": sources},
+                last_updated_at=times[i] if times else datetime.now(UTC), projection={"source_slugs": sources},
             )
             s.add(ev)
             await s.flush()
@@ -145,6 +146,106 @@ async def test_older_records_page_past_the_newest():
     assert len(first) == 2 and len(second) == 2 and len(last) == 1
     assert not set(first) & set(second) and not set(second) & set(last)
     assert (await _get(f"/api/v1/entity/{slug}?offset=-1")).status_code == 422
+
+
+# Two tie groups, so a page boundary (limit 2) falls inside each.
+_TIED_HOURS = [0, 1, 1, 1, 2, 2, 3]
+_PAGE_KEYS = {"entity", "record_count", "indexable", "records", "role", "quote_count", "reported_count",
+              "quoted_records", "quotes_window", "quotes"}
+
+
+async def _seed_tied(hours: list[int] = _TIED_HOURS) -> tuple[str, list[str]]:
+    """Records with tied times, and their ids in the list's order by an independent query."""
+    slug = await _seed(len(hours), times=[_LONG_AGO + timedelta(hours=h) for h in hours])
+    async with session_scope() as s:
+        ref = (await s.execute(text(
+            "SELECT e.id::text FROM events e JOIN event_entities ee ON ee.event_id = e.id "
+            "JOIN entities en ON en.id = ee.entity_id WHERE en.slug = :s ORDER BY e.last_updated_at DESC, e.id"
+        ), {"s": slug})).scalars().all()
+    return slug, list(ref)
+
+
+async def test_the_offset_reply_is_unchanged_apart_from_the_cursor():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug, ref = await _seed_tied()
+    for offset in (0, 2, 4, 6):
+        body = (await _get(f"/api/v1/entity/{slug}?limit=2&offset={offset}")).json()
+        assert set(body) == _PAGE_KEYS | {"next_before"}
+        assert [r["id"] for r in body["records"]] == ref[offset:offset + 2]
+        assert (body["next_before"] is None) == (offset == 6)
+
+
+async def test_paging_by_before_yields_the_offset_list_exactly():
+    """T-031 phase 5: `?before=` pages the list in its own order (last_updated_at DESC, id),
+    so a tie split across two pages is neither repeated nor skipped."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug, ref = await _seed_tied()
+    by_offset = []
+    for offset in (0, 2, 4, 6):
+        by_offset += [r["id"] for r in (await _get(f"/api/v1/entity/{slug}?limit=2&offset={offset}")).json()["records"]]
+    by_cursor, path = [], f"/api/v1/entity/{slug}?limit=2"
+    for _ in range(len(ref)):
+        body = (await _get(path)).json()
+        by_cursor += [r["id"] for r in body["records"]]
+        if body["next_before"] is None:
+            break
+        path = f"/api/v1/entity/{slug}?limit=2&before={quote(body['next_before'])}"
+    assert by_cursor == by_offset == ref
+
+
+async def test_a_cursor_and_an_offset_together_skip_from_the_cursor():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug, ref = await _seed_tied()
+    cursor = (await _get(f"/api/v1/entity/{slug}?limit=2")).json()["next_before"]
+    body = (await _get(f"/api/v1/entity/{slug}?limit=2&before={quote(cursor)}&offset=1")).json()
+    assert [r["id"] for r in body["records"]] == ref[3:5]
+
+
+async def test_a_last_page_of_exactly_limit_rows_has_no_cursor():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug, ref = await _seed_tied([0, 1, 1, 1, 2, 2])
+    by_offset = (await _get(f"/api/v1/entity/{slug}?limit=2&offset=4")).json()
+    assert [r["id"] for r in by_offset["records"]] == ref[4:6] and by_offset["next_before"] is None
+    body, pages = (await _get(f"/api/v1/entity/{slug}?limit=2")).json(), 1
+    while body["next_before"] is not None and pages < len(ref):
+        body = (await _get(f"/api/v1/entity/{slug}?limit=2&before={quote(body['next_before'])}")).json()
+        pages += 1
+    assert pages == 3 and [r["id"] for r in body["records"]] == ref[4:6]
+
+
+async def test_entity_records_always_plan_for_their_own_cursor():
+    """asyncpg prepares statements, so from the 6th run on a pooled connection Postgres may
+    switch to a generic plan that ignores the `<= :t` bound (prod BJP: 10-20 ms → 1.6 s)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.entities import entity_records
+
+    slug = await _seed(1)
+    async with session_scope() as s:
+        eid = (await s.execute(text("SELECT id FROM entities WHERE slug = :s"), {"s": slug})).scalar_one()
+        await entity_records(s, eid, 2, 0)
+        mode = (await s.execute(text("SELECT current_setting('plan_cache_mode')"))).scalar_one()
+    assert mode == "force_custom_plan"
+
+
+@pytest.mark.parametrize("before", [
+    "garbage",
+    "2026-01-01T00:00:00~00000000-0000-0000-0000-000000000001",  # no zone
+    "2026-01-01T00:00:00+00:00~not-a-uuid",
+])
+async def test_a_malformed_cursor_is_a_422_like_the_story_routes(before):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug = await _seed(1)
+    story = await _get(f"/api/v1/trending/no-such-story/developments?before={quote(before)}")
+    for s in (slug, "no-such-actor-here"):
+        r = await _get(f"/api/v1/entity/{s}?before={quote(before)}")
+        assert r.status_code == 422 and story.status_code == 422
+        assert r.json() == story.json()
 
 
 async def test_an_unknown_actor_is_404_not_an_empty_page():
