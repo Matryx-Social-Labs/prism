@@ -61,6 +61,10 @@ export interface FeedItem {
   outlets?: OutletRef[];
 }
 
+// These types are the API's contract as of the committed schema (packages/api-client,
+// generated from api/openapi.json). The web can be deployed before the API, so a field
+// typed as required may still be absent at runtime on an older API: the existing
+// `??` and optional guards on such fields stay.
 export type LensInfo = Schema<"LensOut">;
 
 export interface SourceRef {
@@ -84,6 +88,8 @@ export interface SourceRef {
 
 export type CoverageOut = Schema<"CoverageOut">;
 
+/** `slug`: the actor's page, where the server has one (identity is the server's).
+ *  `indexable` false: that page is a stub asking not to be indexed, so link it nofollow. */
 export type EntityOut = Schema<"EntityOut">;
 
 export type PerspectiveOut = Schema<"PerspectiveOut">;
@@ -95,8 +101,20 @@ export type PerspectiveOut = Schema<"PerspectiveOut">;
 /** Another report that printed the same words as a quote row. */
 export type QuoteSource = Schema<"QuoteSource">;
 
+/** - `id`: the quote's address, /story/<event>/quote/<id> (its words, never its position);
+ *    an older payload (two deploy pipelines) has none.
+ *  - `context_before`/`context_after`: the article's own words either side; empty when the span could not be re-verified.
+ *  - `lang`: the language the ARTICLE printed these words in, never the language they were SPOKEN in
+ *    (an outlet's own translation passes the verbatim check, which asks only whether the words are in this article).
+ *  - `utterance`: quotes sharing one are ONE statement printed in two languages, at most one as spoken; null when alone or unjudged.
+ *  - `translated`: a confident "not spoken in the printed language"; false means not SHOWN to be one, never "the original".
+ *  - `also_in`: the other reports that printed these words, earliest first; this row's own report is the earliest.
+ *  - `speech`: "direct" (inside the article's quotation marks) or "reported" (an Indian-language article's
+ *    "X said that…", never printed as a quote); absent on an older payload, which held only direct quotes. */
 export type ClaimOut = Schema<"ClaimOut">;
 
+/** `role`: who they are as the articles put it; null when no article said. `languages`: every language the
+ *  speaker is quoted in, in the order `claims` is interleaved; more than one is the case the card must label. */
 export type SpeakerClaims = Schema<"SpeakerClaims">;
 
 export type ImpactOut = Schema<"ImpactOut">;
@@ -118,6 +136,9 @@ export interface FinanceLens {
   price_impact?: { direction?: string; magnitude?: string; confidence?: number };
 }
 
+/** `first_published_at`: when it was first reported; developments come in this order. `source_count`: how many
+ *  outlets filed it. `facet`: what kind of development it is in its story (event, investigation, …); null until
+ *  the record joins one. Older payloads omit the first two. */
 export type StoryDevelopment = Schema<"StoryDevelopmentOut">;
 export interface StoryTimelineData {
   developments: StoryDevelopment[];
@@ -197,6 +218,7 @@ export interface FollowUpRef {
 }
 
 /** A post from an official account on X about this story, as written. */
+/** `url` is the permalink on X. `method`: "url" (the post links a report we hold) or "judge" (a model read both). */
 export type XPostOut = Schema<"XPostOut">;
 
 export interface ClipShow {
@@ -242,6 +264,7 @@ export type RegionState = Schema<"RegionOut">;
 /** One monitored feed on the public source list (GET /api/v1/sources). */
 export type MonitoredFeed = Schema<"FeedOut">;
 
+/** `outlets`: distinct publishers, what a story's "k of N monitored outlets" is out of. */
 export type MonitoredSet = Schema<"SourcesResponse">;
 
 /** A correction a founder recorded on a record (tools/correct_record.py). */
