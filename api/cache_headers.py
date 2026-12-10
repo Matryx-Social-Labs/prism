@@ -18,6 +18,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from api.errors import envelope
+
 # Seconds a browser may reuse a response; it may serve one twice that old while
 # it re-asks. Short where the answer moves (the feed), long for the vocabularies.
 _PUBLIC: list[tuple[re.Pattern[str], int]] = [
@@ -113,7 +115,7 @@ class ErrorInsideCors:
         except Exception:
             if not started:
                 try:
-                    await JSONResponse({"detail": "Internal Server Error"}, status_code=500)(scope, receive, send)
+                    await JSONResponse(envelope(500, "Internal Server Error"), status_code=500)(scope, receive, send)
                 except Exception:  # noqa: BLE001, S110 — the reader has gone; the error below is the one to report
                     pass
             raise

@@ -126,7 +126,7 @@ async def test_an_unhandled_error_reaches_the_browser_as_a_500_it_may_read(monke
     fetch"; the 500 is now sent inside it, with the origin echoed."""
     origin, r = await _lenses_raising(monkeypatch, raise_app_exceptions=False)
     assert r.status_code == 500
-    assert r.json() == {"detail": "Internal Server Error"}
+    assert r.json()["detail"] == "Internal Server Error"
     assert r.headers["access-control-allow-origin"] == origin
 
 

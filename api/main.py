@@ -8,6 +8,7 @@ middleware, and routers. Response models live in api/schemas.py.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from api import errors
 from api.cache_headers import ErrorInsideCors, NoIndex, PublicCacheHeaders
 from api.deps import PREVIEW_ORIGIN, assert_admin_token_configured
 from api.routes import (
@@ -52,6 +53,7 @@ app = FastAPI(
 
 settings = get_settings()
 assert_admin_token_configured(settings)
+errors.install(app)  # every error body: `detail` as before, plus the `error` envelope
 # Added BEFORE CORS on purpose: each add_middleware wraps the ones added earlier, so this
 # sits inside CORS and an unhandled error's 500 still carries the allow-origin header.
 app.add_middleware(ErrorInsideCors)
