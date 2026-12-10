@@ -2,7 +2,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -232,6 +232,13 @@ class Settings(BaseSettings):
     # tuned on 100–150-word windows; a post is 30–60 words — re-measure with
     # tools/gold_xposts before trusting it.
     prism_x_min_cos: float = 0.84
+    # What the API SERVES, apart from what the pipeline RUNS (T-003): read by
+    # api/routes/events.py and feed.py in place of the three flags above. Unset
+    # means that flag's value in this service, so nothing changes until one is set.
+    prism_quote_verdicts_serve: bool | None = None
+    prism_x_serve: bool | None = None
+    prism_podcasts_serve: bool | None = None
+
     # The worker's schedule and process knobs (worker/__main__.py unless noted).
     # Empty timeouts mean common/db.py's constants (WORKER_STATEMENT_TIMEOUT,
     # MIGRATION_LOCK_TIMEOUT).
@@ -352,6 +359,16 @@ class Settings(BaseSettings):
 
     # Sources
     x_bearer_token: str = Field("", repr=False)  # X API app-only bearer (console.x.com), pay-per-use
+
+    @model_validator(mode="after")
+    def _serve_follows_pipeline(self) -> "Settings":
+        if self.prism_quote_verdicts_serve is None:
+            self.prism_quote_verdicts_serve = self.prism_quote_verdicts
+        if self.prism_x_serve is None:
+            self.prism_x_serve = self.prism_x_enabled
+        if self.prism_podcasts_serve is None:
+            self.prism_podcasts_serve = self.prism_podcasts_enabled
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:
