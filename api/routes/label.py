@@ -44,7 +44,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import require_admin
-from api.routes.labeller import (
+from api.labelling import (
     ELIGIBLE,
     _ids,
     feedback,

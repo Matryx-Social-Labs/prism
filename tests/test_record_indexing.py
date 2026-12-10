@@ -60,7 +60,7 @@ def test_unregistered_sources_count_as_themselves():
 
 
 def test_raw_record_feeds_are_not_outlets():
-    """NVD and CISA KEV publish database rows, not journalism (api/routes/feed
+    """NVD and CISA KEV publish database rows, not journalism (api/queries/records
     keeps them out of the news window). A CVE both feeds carry is still one
     machine record — review of #219: without this it counted as two outlets."""
     reg = {**REGISTRY, "nvd": _outlet("nvd", "nvd"), "cisa_kev": _outlet("cisa_kev", "cisa_kev")}

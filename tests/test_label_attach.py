@@ -14,7 +14,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import text
 
-import api.routes.labeller as labeller
+import api.labelling as labelling
 from common import auth
 from common.config import get_settings
 from common.db import session_scope
@@ -147,12 +147,12 @@ async def test_live_checks_never_withdraw_a_founder(people, monkeypatch):
     async def failing(*_a, **_k):
         return 0, 20  # every recent check wrong
 
-    monkeypatch.setattr(labeller, "live_accuracy", failing)
+    monkeypatch.setattr(labelling, "live_accuracy", failing)
     async with session_scope() as s:  # a founder who also took the test once
         await s.execute(text("INSERT INTO labeller_qualifications (user_id, kind, passed_at, best_score, attempts) "
                              "VALUES (:u, 'claim_attribution', now(), 1.0, 1)"), {"u": founder_id})
     async with session_scope() as s:
-        assert await labeller.recheck(s, founder_id, "claim_attribution") is False
+        assert await labelling.recheck(s, founder_id, "claim_attribution") is False
     async with session_scope() as s:
         passed = (await s.execute(text("SELECT passed_at FROM labeller_qualifications WHERE user_id = :u"),
                                   {"u": founder_id})).scalar_one()
