@@ -10,7 +10,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   route map, their tools and their tests are gone: about 6,000 lines. The tables they wrote stay until a later
   release.
 - **Whole-story Ask and the health check's story stage read the live story tables**, not the retired ones.
-- **Nothing a reader sees changes.** A story's route and branches were already served empty; they still are.
+- **No page changes.** A story's route and branches were already served empty; they still are.
+- **Whole-story Ask on older records.** 8,005 of 225,781 records (first seen 2026-07-22 to 2026-10-02) were grouped only by the retired layer's last run; Ask now answers those from the record alone.
 - **The worker warns once when stories are not live** (`trending_not_live`): the story list does not move.
 - `igraph`, `leidenalg` and `networkx` are no longer dependencies. `make sweep` and `make score` are removed;
   `uv run python -m tools.score_clustering` still runs.
