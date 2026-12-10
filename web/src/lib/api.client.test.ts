@@ -1,6 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchCorrections, fetchEvent, fetchFeed, fetchQuestions, fetchVersions, NotFound } from "@/lib/api";
+import {
+  API_URL,
+  fetchCorrections,
+  fetchEvent,
+  fetchFeed,
+  fetchQuestions,
+  fetchStoryDevelopments,
+  fetchSubject,
+  fetchSubjects,
+  fetchTrending,
+  fetchTrendingStory,
+  fetchVersions,
+  NotFound,
+  searchEvents,
+} from "@/lib/api";
 
 // T-032 phase 2: these five go through the typed client, which hands fetch a Request.
 // Each test pins the URL, cache policy and error mapping the hand-written fetch had.
@@ -139,5 +153,110 @@ describe("fetchVersions", () => {
   it("throws on a failed answer", async () => {
     serve("x", 500);
     await expect(fetchVersions(ID)).rejects.toThrow("versions 500");
+  });
+});
+
+// T-032 phase 3: the story, subject and search reads. URLs are pinned byte for byte:
+// they are Next's cache keys. Known differences from the hand-written fetch: no
+// trailing `?` and a space in a query value is %20, not +.
+const empty200 = () =>
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200, headers: { "Content-Length": "0" } })));
+
+describe("fetchTrending", () => {
+  it("no options: the bare path on a 120-second cache", async () => {
+    const f = serve({ stories: [{ slug: "s" }] });
+    await expect(fetchTrending()).resolves.toEqual([{ slug: "s" }]);
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/trending`);
+    expect(nextOf(sent(f))?.revalidate).toBe(120);
+  });
+
+  it("sends the set filters in order, leaves the empty and null ones off, keeps the caller's clock", async () => {
+    const f = serve({ stories: [] });
+    await fetchTrending({ state: "kerala", sector: null, subject: "politics.elections", limit: 5 }, 300);
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/trending?state=kerala&subject=politics.elections&limit=5`);
+    expect(nextOf(sent(f))?.revalidate).toBe(300);
+    const g = serve({ stories: [] });
+    await fetchTrending({ state: "", subject: null, limit: 0 });
+    expect(sent(g).url).toBe(`${API_URL}/api/v1/trending`);
+  });
+
+  it("answers no stories on a 5xx or an empty 2xx", async () => {
+    serve("<html>oops</html>", 503);
+    await expect(fetchTrending()).resolves.toEqual([]);
+    empty200();
+    await expect(fetchTrending()).resolves.toEqual([]);
+  });
+});
+
+describe("fetchTrendingStory", () => {
+  it("asks the encoded slug on a 120-second cache", async () => {
+    const f = serve({ slug: "a b" });
+    await fetchTrendingStory("a b");
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/trending/a%20b`);
+    expect(nextOf(sent(f))?.revalidate).toBe(120);
+  });
+
+  it("an empty 2xx is a failure, never an undefined story", async () => {
+    empty200();
+    await expect(fetchTrendingStory("s")).rejects.toThrow("trending story failed: 200");
+  });
+});
+
+describe("fetchStoryDevelopments", () => {
+  it("sends before and facet on a 120-second cache", async () => {
+    const f = serve({ developments: [], next_before: null });
+    await fetchStoryDevelopments("s", { before: "c/ur sor", facet: "investigation" });
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/trending/s/developments?before=c%2Fur%20sor&facet=investigation`);
+    expect(nextOf(sent(f))?.revalidate).toBe(120);
+  });
+
+  it("an empty 2xx is a failure, never an undefined page", async () => {
+    empty200();
+    await expect(fetchStoryDevelopments("s")).rejects.toThrow("failed: 200");
+  });
+});
+
+describe("fetchSubject", () => {
+  it("keeps the slashes literal and encodes each segment, on a 120-second cache", async () => {
+    const f = serve({ node: { path: "politics.elections" } });
+    await fetchSubject("/politics/elections/");
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/subject/politics/elections`);
+    expect(nextOf(sent(f))?.revalidate).toBe(120);
+    const g = serve({});
+    await fetchSubject("a b/c&d");
+    expect(sent(g).url).toBe(`${API_URL}/api/v1/subject/a%20b/c%26d`);
+  });
+});
+
+describe("fetchSubjects", () => {
+  it("reads the tree on a 900-second cache by default", async () => {
+    const f = serve({ roots: [], nodes: [] });
+    await expect(fetchSubjects()).resolves.toEqual({ roots: [], nodes: [] });
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/subjects`);
+    expect(nextOf(sent(f))?.revalidate).toBe(900);
+  });
+
+  it("is null on a 5xx", async () => {
+    serve("x", 502);
+    await expect(fetchSubjects()).resolves.toBeNull();
+  });
+});
+
+describe("searchEvents", () => {
+  it("is never cached and encodes q as it always did", async () => {
+    const f = serve({ items: [], stories: [] });
+    await searchEvents("a b&c/d");
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=a%20b%26c%2Fd`);
+    expect(sent(f).cache).toBe("no-store");
+  });
+
+  it("answers nothing on a 5xx", async () => {
+    serve("x", 500);
+    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [] });
+  });
+
+  it("an older payload without stories answers an empty list", async () => {
+    serve({ items: [{ id: "a" }] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [] });
   });
 });

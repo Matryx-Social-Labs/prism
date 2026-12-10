@@ -10,8 +10,6 @@ export const API_URL =
   ) ?? "http://localhost:8000";
 
 import { createApiClient, type Schema } from "@prism/api-client";
-import { languagesOf, publishers } from "@/lib/coverage";
-import { spanDays } from "@/lib/spine";
 
 // The arrow looks fetch up per call, so Next's patched fetch and a test's stub both apply.
 const api = createApiClient(API_URL, (r) => fetch(r));
@@ -473,46 +471,33 @@ export interface TrendingStory {
   pinned?: boolean; // a founder's pin (/admin/stories): it leads the list while the pin holds
 }
 
-export interface RouteNode {
-  id: string;
-  parent_id: string | null;
-  off_spine: boolean;
-  occurred_at: string | null;
-}
-
-export interface RouteData {
-  root_id: string;
-  nodes: RouteNode[];
-}
+export type RouteNode = Schema<"RouteNodeOut">;
+export type RouteData = Schema<"RouteOut">;
 
 export async function fetchTrending(
   opts: { state?: string | null; sector?: string | null; subject?: string | null; limit?: number } = {},
   revalidate = 120,
 ): Promise<TrendingStory[]> {
-  const p = new URLSearchParams();
-  if (opts.state) p.set("state", opts.state);
-  if (opts.sector) p.set("sector", opts.sector);
-  if (opts.subject) p.set("subject", opts.subject);
-  if (opts.limit) p.set("limit", String(opts.limit));
-  const res = await fetch(`${API_URL}/api/v1/trending?${p}`, { next: { revalidate } });
-  if (!res.ok) return [];
-  return ((await res.json()) as { stories: TrendingStory[] }).stories;
+  const { data, response } = await api.GET("/api/v1/trending", {
+    params: {
+      query: {
+        state: opts.state || undefined,
+        sector: opts.sector || undefined,
+        subject: opts.subject || undefined,
+        limit: opts.limit || undefined,
+      },
+    },
+    next: { revalidate },
+  });
+  if (!response.ok || !data) return [];
+  // T-032-c: TrendingStory carries OutletRef, which drifts from the schema.
+  return (data as { stories: TrendingStory[] }).stories;
 }
 
 /** One node of a branch tree. The API serves `branches` as null, so none is drawn. */
-export interface BranchNode {
-  id: string;
-  parent_id: string | null;
-  off_spine: boolean;
-  depth: number;
-}
-
-export interface BranchTreeData {
-  root_id: string;
-  nodes: BranchNode[];
-  /** Counted, never inferred — the readout prints these verbatim. */
-  shape: { developments: number; branches: number; satellites: number; max_depth: number };
-}
+export type BranchNode = Schema<"BranchNodeOut">;
+/** `shape` is counted, never inferred — the readout prints it verbatim. */
+export type BranchTreeData = Schema<"BranchTreeOut">;
 
 export interface StoryOutlet {
   outlet: OutletRef;
@@ -520,27 +505,10 @@ export interface StoryOutlet {
 }
 
 /** The whole story's counts, whatever page of developments came with them. days is inclusive (a one-day story is 1), null when not counted. */
-export interface StoryCounts {
-  days: number | null;
-  developments: number;
-  outlets: number;
-  languages: number;
-}
-
-export interface StoryFacetCount {
-  facet: string;
-  n: number;
-}
-
+export type StoryCounts = Schema<"StoryCountsOut">;
+export type StoryFacetCount = Schema<"FacetCountOut">;
 /** The story's first or latest development, with who carried it. */
-export type StoryEdge = StoryDevelopment & {
-  headline_by: string | null;
-  headline_lang?: string | null;
-  lead_outlet: string | null;
-  reports: number;
-  outlets: number;
-  languages: number;
-};
+export type StoryEdge = Schema<"StoryEndOut">;
 
 export interface TrendingStoryDetail {
   slug: string;
@@ -574,43 +542,17 @@ export interface TrendingStoryDetail {
   indexable: boolean;
 }
 
-export interface RelatedStory {
-  slug: string;
-  label: string;
-  developments: number;
-  source_count: number;
-  velocity: number;
-  last_updated_at: string | null;
-  shared_cast: string[];
-  causal: boolean;
-}
-
-/**
- * A story from an API that predates counts (T-007): a release can put the web
- * live minutes before the API, and previews read the production API, so a
- * payload without `counts` gets them from its old fields rather than every
- * reader of `s.counts` throwing. Delete once the API with counts is in production.
- */
-function withCounts(s: TrendingStoryDetail): TrendingStoryDetail {
-  if ((s as Partial<TrendingStoryDetail>).counts) return s;
-  const refs = (s.outlets ?? []).map((o) => o.outlet);
-  const devs = s.developments ?? [];
-  const counts = { days: spanDays(devs), developments: devs.length, outlets: publishers(refs).length || s.source_count, languages: languagesOf(refs).length };
-  return { ...s, counts, facets: [], next_before: null, latest: null, first: null };
-}
+export type RelatedStory = Schema<"RelatedStoryOut">;
 
 export async function fetchTrendingStory(slug: string): Promise<TrendingStoryDetail | null> {
-  const res = await fetch(`${API_URL}/api/v1/trending/${encodeURIComponent(slug)}`, {
+  const { data, response } = await api.GET("/api/v1/trending/{slug}", {
+    params: { path: { slug } },
     next: { revalidate: 120 },
   });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`trending story failed: ${res.status}`);
-  const s = withCounts((await res.json()) as TrendingStoryDetail);
-  // An API older than `indexable`: the web can go live minutes before the API in
-  // a promote, and a page rendered noindex in that gap could be dropped by a
-  // crawler, so it gets the API's rule as it stood. Delete with withCounts once
-  // the API that serves `indexable` is in production.
-  return { ...s, indexable: s.indexable ?? (s.boundary_status === "verified" && s.counts.developments >= 2 && s.source_count >= 2) };
+  if (response.status === 404) return null;
+  if (!response.ok || !data) throw new Error(`trending story failed: ${response.status}`);
+  // T-032-c: TrendingStoryDetail carries OutletRef, which drifts from the schema.
+  return data as TrendingStoryDetail;
 }
 
 /** One page of a story's developments, newest first, without the story around it. */
@@ -626,23 +568,16 @@ export async function fetchStoryDevelopments(
   slug: string,
   opts: { before?: string; facet?: string } = {},
 ): Promise<StoryDevelopmentsPage> {
-  const p = new URLSearchParams();
-  if (opts.before) p.set("before", opts.before);
-  if (opts.facet) p.set("facet", opts.facet);
-  const q = p.toString();
-  const path = `/api/v1/trending/${encodeURIComponent(slug)}/developments${q ? `?${q}` : ""}`;
-  const res = await fetch(`${API_URL}${path}`, { next: { revalidate: 120 } });
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
-  return (await res.json()) as StoryDevelopmentsPage;
+  const { data, response } = await api.GET("/api/v1/trending/{slug}/developments", {
+    params: { path: { slug }, query: { before: opts.before || undefined, facet: opts.facet || undefined } },
+    next: { revalidate: 120 },
+  });
+  if (!response.ok || !data) throw new Error(`${slug} developments failed: ${response.status}`);
+  // T-032-c: the schema marks next_before optional; the story page's cursor is string | null.
+  return data as StoryDevelopmentsPage;
 }
 
-export interface SubjectNode {
-  path: string;
-  slug: string;
-  label: string;
-  depth: number;
-  story_count: number | null;
-}
+export type SubjectNode = Schema<"SubjectNode">;
 
 export interface SubjectPage {
   node: SubjectNode;
@@ -654,21 +589,23 @@ export interface SubjectPage {
 
 export async function fetchSubject(path: string): Promise<SubjectPage | null> {
   const clean = path.split("/").filter(Boolean).map(encodeURIComponent).join("/");
-  const res = await fetch(`${API_URL}/api/v1/subject/${clean}`, { next: { revalidate: 120 } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`subject failed: ${res.status}`);
-  return (await res.json()) as SubjectPage;
+  const { data, response } = await api.GET("/api/v1/subject/{path}", {
+    params: { path: { path: clean } },
+    // The default serializer would encode the slashes (%2F), changing the URL and its cache key.
+    pathSerializer: (u) => u.replace("{path}", clean),
+    next: { revalidate: 120 },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok || !data) throw new Error(`subject failed: ${response.status}`);
+  // T-032-c: SubjectPage carries FeedItem, which drifts from the schema.
+  return data as SubjectPage;
 }
 
-export interface SubjectTree {
-  roots: SubjectNode[];
-  nodes: SubjectNode[];
-}
+export type SubjectTree = Schema<"SubjectTree">;
 
 export async function fetchSubjects(revalidate = 900): Promise<SubjectTree | null> {
-  const res = await fetch(`${API_URL}/api/v1/subjects`, { next: { revalidate } });
-  if (!res.ok) return null;
-  return (await res.json()) as SubjectTree;
+  const { data, response } = await api.GET("/api/v1/subjects", { next: { revalidate } });
+  return response.ok && data ? data : null;
 }
 
 export interface EntityRef {
@@ -764,18 +701,10 @@ export async function fetchDigest(): Promise<MarketDigest | null> {
 }
 
 /** Two or more matches that belong to one story, collapsed under it (api/schemas.SearchStoryOut). */
-export interface SearchStory {
-  slug: string;
-  label: string;
-  /** Every record in the story, matched or not. */
-  developments: number;
-  /** Its newest record, by first report. */
-  latest_published_at: string | null;
-  /** The matching records (all in `items`), in the order they were first reported. */
-  event_ids: string[];
-  /** "provisional" until the story evaluation passes: the group says so and counts records. */
-  boundary_status?: string;
-}
+/** `developments`: every record in the story, matched or not. `latest_published_at`: its newest record, by first report.
+ *  `event_ids`: the matching records (all in `items`), in the order they were first reported.
+ *  `boundary_status`: "provisional" until the story evaluation passes: the group says so and counts records. */
+export type SearchStory = Schema<"SearchStoryOut">;
 
 export interface SearchResult {
   /** Every match, in the search's own order; the ungrouped ones are those no story names. */
@@ -784,10 +713,11 @@ export interface SearchResult {
 }
 
 export async function searchEvents(q: string): Promise<SearchResult> {
-  const res = await fetch(`${API_URL}/api/v1/search?q=${encodeURIComponent(q)}`, { cache: "no-store" });
-  if (!res.ok) return { items: [], stories: [] };
-  const data = (await res.json()) as { items: FeedItem[]; stories?: SearchStory[] };
-  return { items: data.items, stories: data.stories ?? [] };
+  const { data, response } = await api.GET("/api/v1/search", { params: { query: { q } }, cache: "no-store" });
+  if (!response.ok || !data) return { items: [], stories: [] };
+  // T-032-c: FeedItem drifts from the schema. An older payload may have no stories.
+  const body = data as { items: FeedItem[]; stories?: SearchStory[] };
+  return { items: body.items, stories: body.stories ?? [] };
 }
 
 export interface TaxonomySector {
