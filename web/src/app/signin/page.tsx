@@ -256,8 +256,6 @@ const codeFailure = (err: unknown) => {
   return "Prism could not check the code. Try again in a minute.";
 };
 
-const noSpaces = (v: string) => v.replace(/\s/g, "");
-
 /** The 6-digit code the same email carries, for a link that opens on another device. Ends as the link does. */
 function CodeForm({ email, next }: { email: string; next: string | null }) {
   const router = useRouter();
@@ -267,6 +265,9 @@ function CodeForm({ email, next }: { email: string; next: string | null }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    // The button disables while checking, which drops focus to the page; after an error it goes back to the field.
+    const field = (e.currentTarget as HTMLFormElement).querySelector("input");
     if (!/^[0-9]{6}$/.test(code)) return setError("Enter the 6 digits from the email.");
     setError(null);
     setBusy(true);
@@ -277,6 +278,7 @@ function CodeForm({ email, next }: { email: string; next: string | null }) {
     } catch (err) {
       setError(codeFailure(err));
       setBusy(false);
+      field?.focus();
     }
   }
 
@@ -289,14 +291,9 @@ function CodeForm({ email, next }: { email: string; next: string | null }) {
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]{6}"
-          maxLength={6}
           value={code}
-          onChange={(v) => setCode(noSpaces(v))}
-          // A pasted "123 456" is seven characters: maxLength would cut it before the spaces could go.
-          onPaste={(e) => {
-            e.preventDefault();
-            setCode(noSpaces(e.clipboardData.getData("text")));
-          }}
+          // Digits only, the first six: a pasted "123 456" arrives as 123456.
+          onChange={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
           error={error ? <span role="alert">{error}</span> : undefined}
         />
         <button type="submit" disabled={busy} aria-busy={busy || undefined} className="p-btn p-btn--primary p-btn--lg p-btn--block">
