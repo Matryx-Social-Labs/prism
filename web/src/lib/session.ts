@@ -86,7 +86,8 @@ export function authHeader(session: Session | null): Record<string, string> {
 /** The API's `detail` from an error reply the client already parsed (a JSON
  *  object, the raw text of a non-JSON body, or undefined), else the fallback. */
 function detailOf(error: unknown, fallback: string): string {
-  return (error as { detail?: string } | null | undefined)?.detail ?? fallback;
+  const detail = (error as { detail?: unknown } | null | undefined)?.detail;
+  return typeof detail === "string" ? detail : fallback;
 }
 
 /** Email-first: we always send a link (same response for new + returning readers,
@@ -98,13 +99,6 @@ export async function requestMagicLink(email: string, next?: string | null, link
     body: { email, next: next ?? undefined, link: link ?? undefined },
   });
   if (!response.ok) throw new Error(detailOf(error, "Could not send the sign-in link"));
-}
-
-export type LanguageOption = Schema<"LanguageOption">;
-
-export async function fetchLanguages(): Promise<Schema<"LanguagesResponse">> {
-  const { data, response } = await api.GET("/api/v1/languages");
-  return response.ok && data ? data : { languages: [], default: [] };
 }
 
 export interface VerifyResult {

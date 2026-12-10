@@ -135,6 +135,19 @@ describe("subscribe — how a checkout that did not pay ended", () => {
     expect(stages()).toEqual(["checkout", "unverified"]);
     expect(track).toHaveBeenLastCalledWith("Subscribe", { plan: "plus_monthly", stage: "unverified" });
   });
+
+  it("a garbled 200 from verify still names the payment, not a parse error", async () => {
+    stubCheckout(true);
+    serveWith((r) =>
+      r.url.endsWith("/billing/checkout")
+        ? json(ORDER)
+        : new Response("<html>bad gateway</html>", { status: 200, headers: { "Content-Type": "text/html" } }));
+    const done = subscribe("plus_monthly", "t", "a@b.c");
+    await opened();
+    sheet.opts.handler(PAID);
+    await rejectsWith(done, "We could not confirm the payment (ref pay_1). It is recorded on Razorpay's side; write to us with that reference and we will set it right.");
+    expect(stages()).toEqual(["checkout", "unverified"]);
+  });
 });
 
 describe("subscribe — a refused checkout says why", () => {

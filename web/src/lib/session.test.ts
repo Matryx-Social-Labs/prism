@@ -7,7 +7,6 @@ import { API_URL } from "@/lib/api";
 import {
   adoptCookie,
   clearSession,
-  fetchLanguages,
   fetchMe,
   fetchWeeklyDigest,
   loadSession,
@@ -149,6 +148,11 @@ describe("requestMagicLink", () => {
     serve("<html>bad gateway</html>", 502);
     await expect(requestMagicLink("a@b.c")).rejects.toThrow(/^Could not send the sign-in link$/);
   });
+
+  it("a 422's list of errors is not printed as [object Object]", async () => {
+    serve({ detail: [{ loc: ["body", "email"], msg: "not an email", type: "value_error" }] }, 422);
+    await expect(requestMagicLink("nope")).rejects.toThrow(/^Could not send the sign-in link$/);
+  });
 });
 
 describe("verifyMagicLink and signInWithGoogle", () => {
@@ -235,16 +239,5 @@ describe("the signed-in reads and writes", () => {
     await expect(setProfile(OLD, { name: "", profession: "p", state: null, languages: [], consent: true })).rejects.toThrow(
       /^Could not save your profile$/,
     );
-  });
-
-  it("fetchLanguages reads the list, and is empty on a failure", async () => {
-    const body = { languages: [{ code: "hi", name: "Hindi", native: "हिन्दी" }], default: ["en"] };
-    serve(body);
-    await expect(fetchLanguages()).resolves.toEqual(body);
-    const req = sent();
-    expect(req.url).toBe(`${API_URL}/api/v1/languages`);
-    expect(req.credentials).toBe("same-origin");
-    serve(null, 500);
-    await expect(fetchLanguages()).resolves.toEqual({ languages: [], default: [] });
   });
 });

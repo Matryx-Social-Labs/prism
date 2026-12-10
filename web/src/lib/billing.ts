@@ -167,7 +167,10 @@ export async function subscribe(
     });
     rz.open();
   });
-  const { data: verified } = await api.POST("/api/v1/billing/verify", { body: paid, headers: authHeaders(token), credentials: "include" });
+  // A thrown call (a 200 whose body is not JSON, or the network) is unconfirmed too: the reader has paid.
+  const verified = await api
+    .POST("/api/v1/billing/verify", { body: paid, headers: authHeaders(token), credentials: "include" })
+    .then((r) => r.data, () => undefined);
   if (!verified) {
     track("Subscribe", { plan, stage: "unverified" });
     throw new Error(`We could not confirm the payment (ref ${paid.razorpay_payment_id}). It is recorded on Razorpay's side; write to us with that reference and we will set it right.`);
