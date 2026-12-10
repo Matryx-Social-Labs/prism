@@ -136,13 +136,14 @@ EXPECTED = {
 }
 
 
-def _routes(tags=ROUTERS) -> set[tuple[str, str]]:
+def _routes(tags=ROUTERS, in_schema_only: bool = False) -> set[tuple[str, str]]:
     return {
         (method, route.path_format)
         for tag in tags
         for router in ROUTERS[tag]
         for route in router.routes
         for method in route.methods
+        if route.include_in_schema or not in_schema_only
     }
 
 
@@ -175,8 +176,10 @@ def _operations() -> list[tuple[str, str, dict]]:
 
 def test_the_schema_publishes_every_route_but_the_internal_ones():
     published = {(m, path) for m, path, _ in _operations()}
-    assert published == _routes(PUBLISHED_TAGS)
+    assert published == _routes(PUBLISHED_TAGS, in_schema_only=True)
     assert not published & _routes(["internal"])
+    # An admin route on a public router (grievances) is hidden route by route.
+    assert not {(m, path) for m, path in published if "/admin/" in path}
 
 
 def test_every_published_operation_has_exactly_one_public_tag():

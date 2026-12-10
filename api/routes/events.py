@@ -871,7 +871,11 @@ async def get_questions(
     )
 
 
-@metered.post("/api/v1/events/{event_id}/ask")
+@metered.post(
+    "/api/v1/events/{event_id}/ask",
+    response_class=StreamingResponse,  # Server-Sent Events, not JSON: the schema says so
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
 async def ask(
     event_id: uuid.UUID,
     body: AskRequest,

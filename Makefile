@@ -70,6 +70,7 @@ fresh-test-db:  ## Drop, recreate and migrate the test database (what CI starts 
 # commit at a clean boundary (after Phase 0), then add fmt-check to this target.
 check: lint fresh-test-db  ## THE GATE — everything CI runs, plus a typecheck CI never did
 	uv run python design/gen_css.py --check
+	uv run python -m api.contract --check
 	uv run python -c "import api.main, worker.__main__, ingestion.runner, \
 classification.consumer, enrichment.consumer, correlation.consumer, \
 agent.rag, personalization.ranking, common.lenses"

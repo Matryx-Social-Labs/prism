@@ -1,0 +1,7044 @@
+{
+  "components": {
+    "schemas": {
+      "AskRequest": {
+        "properties": {
+          "question": {
+            "maxLength": 500,
+            "title": "Question",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskRequest",
+        "type": "object"
+      },
+      "Beacon": {
+        "properties": {
+          "d": {
+            "default": "",
+            "maxLength": 48,
+            "title": "D",
+            "type": "string"
+          },
+          "e": {
+            "enum": [
+              "view",
+              "arrival",
+              "share",
+              "ask",
+              "lens",
+              "subscribe",
+              "signin",
+              "onboarding",
+              "cta",
+              "tab",
+              "depth",
+              "campaign",
+              "heard",
+              "survey",
+              "link",
+              "goal"
+            ],
+            "title": "E",
+            "type": "string"
+          },
+          "ref": {
+            "default": "",
+            "maxLength": 253,
+            "title": "Ref",
+            "type": "string"
+          },
+          "s": {
+            "default": "",
+            "maxLength": 16,
+            "title": "S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "e"
+        ],
+        "title": "Beacon",
+        "type": "object"
+      },
+      "BranchNodeOut": {
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "off_spine": {
+            "title": "Off Spine",
+            "type": "boolean"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "off_spine",
+          "depth"
+        ],
+        "title": "BranchNodeOut",
+        "type": "object"
+      },
+      "BranchShapeOut": {
+        "description": "Counted, never summarised — the readout prints these verbatim.",
+        "properties": {
+          "branches": {
+            "title": "Branches",
+            "type": "integer"
+          },
+          "developments": {
+            "title": "Developments",
+            "type": "integer"
+          },
+          "max_depth": {
+            "title": "Max Depth",
+            "type": "integer"
+          },
+          "satellites": {
+            "title": "Satellites",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "developments",
+          "branches",
+          "satellites",
+          "max_depth"
+        ],
+        "title": "BranchShapeOut",
+        "type": "object"
+      },
+      "BranchTreeOut": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/BranchNodeOut"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "root_id": {
+            "title": "Root Id",
+            "type": "string"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/BranchShapeOut"
+          }
+        },
+        "required": [
+          "root_id",
+          "nodes",
+          "shape"
+        ],
+        "title": "BranchTreeOut",
+        "type": "object"
+      },
+      "BriefResponse": {
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief"
+          },
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts"
+          },
+          "lens": {
+            "title": "Lens",
+            "type": "string"
+          },
+          "pending": {
+            "default": false,
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "points": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lens",
+          "brief",
+          "cached"
+        ],
+        "title": "BriefResponse",
+        "type": "object"
+      },
+      "CancelIn": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "CancelIn",
+        "type": "object"
+      },
+      "CastRef": {
+        "properties": {
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "name",
+          "indexable"
+        ],
+        "title": "CastRef",
+        "type": "object"
+      },
+      "CheckoutIn": {
+        "properties": {
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "start_after_current": {
+            "default": false,
+            "title": "Start After Current",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "CheckoutIn",
+        "type": "object"
+      },
+      "ClaimOut": {
+        "description": "One thing somebody said, as the article said it.\n\nVERIFIED FIELDS ONLY. quote_text is checked verbatim against the article at\nwrite time (enrichment/claims.py); the offsets are repaired from it rather\nthan trusted; source and published_at come from raw_items. The extractor\nalso emits `stance` and `said_at`, and they are NOT here: they are model\nopinions verify_claims never checks, and putting a guess on the same line as\na verified quote lends the guess the quote's credibility. That credibility\nis the whole point of the section.",
+        "properties": {
+          "also_in": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/QuoteSource"
+            },
+            "title": "Also In",
+            "type": "array"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "string"
+          },
+          "context_after": {
+            "default": "",
+            "title": "Context After",
+            "type": "string"
+          },
+          "context_before": {
+            "default": "",
+            "title": "Context Before",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "quote_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote End"
+          },
+          "quote_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Start"
+          },
+          "quote_text": {
+            "title": "Quote Text",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "speech": {
+            "default": "direct",
+            "enum": [
+              "direct",
+              "reported"
+            ],
+            "title": "Speech",
+            "type": "string"
+          },
+          "translated": {
+            "default": false,
+            "title": "Translated",
+            "type": "boolean"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "utterance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utterance"
+          }
+        },
+        "required": [
+          "id",
+          "quote_text",
+          "quote_start",
+          "quote_end",
+          "article_id",
+          "source_name",
+          "url",
+          "published_at"
+        ],
+        "title": "ClaimOut",
+        "type": "object"
+      },
+      "ClipOut": {
+        "description": "A stretch of a news podcast that discussed this story: the publisher's own\naudio (never ours), the transcript of just that stretch, and what the\nplayer needs to seek there — including the duration WE transcribed, so it\ncan reconcile a file the host served with different ads stitched in.",
+        "properties": {
+          "audio_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Duration S"
+          },
+          "audio_url": {
+            "title": "Audio Url",
+            "type": "string"
+          },
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "episode_title": {
+            "title": "Episode Title",
+            "type": "string"
+          },
+          "episode_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Url"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "show": {
+            "$ref": "#/components/schemas/ClipShow"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "words": {
+            "default": [],
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "show",
+          "episode_title",
+          "episode_url",
+          "audio_url",
+          "audio_duration_s",
+          "published_at",
+          "start_s",
+          "end_s",
+          "text",
+          "score"
+        ],
+        "title": "ClipOut",
+        "type": "object"
+      },
+      "ClipShow": {
+        "properties": {
+          "art_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
+          "site_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Url"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "publisher"
+        ],
+        "title": "ClipShow",
+        "type": "object"
+      },
+      "CorrectionOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "created_at",
+          "reason",
+          "note"
+        ],
+        "title": "CorrectionOut",
+        "type": "object"
+      },
+      "CorrectionsResponse": {
+        "properties": {
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Corrections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "corrections"
+        ],
+        "title": "CorrectionsResponse",
+        "type": "object"
+      },
+      "CoverageOut": {
+        "properties": {
+          "origins": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Origins",
+            "type": "object"
+          },
+          "single_origin": {
+            "default": false,
+            "title": "Single Origin",
+            "type": "boolean"
+          },
+          "unknown": {
+            "default": 0,
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "origins"
+        ],
+        "title": "CoverageOut",
+        "type": "object"
+      },
+      "DigestResponse": {
+        "description": "Market Pulse: the last 24 hours of business and finance reporting as a\nticker board, most-corroborated first, and at most three lines read from it.",
+        "properties": {
+          "companies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PulseCompany"
+            },
+            "title": "Companies",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PulseCounts"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "market_wide": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PulseRow"
+            },
+            "title": "Market Wide",
+            "type": "array"
+          },
+          "read": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Read",
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/PulseWindow"
+          }
+        },
+        "required": [
+          "window",
+          "counts"
+        ],
+        "title": "DigestResponse",
+        "type": "object"
+      },
+      "DigestState": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "DigestState",
+        "type": "object"
+      },
+      "EntityOut": {
+        "properties": {
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "name",
+          "entity_type",
+          "role",
+          "indexable"
+        ],
+        "title": "EntityOut",
+        "type": "object"
+      },
+      "EntityPage": {
+        "properties": {
+          "entity": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "quote_count": {
+            "default": 0,
+            "title": "Quote Count",
+            "type": "integer"
+          },
+          "quoted_records": {
+            "default": 0,
+            "title": "Quoted Records",
+            "type": "integer"
+          },
+          "quotes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EntityQuote"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "quotes_window": {
+            "default": 0,
+            "title": "Quotes Window",
+            "type": "integer"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "reported_count": {
+            "default": 0,
+            "title": "Reported Count",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "entity",
+          "record_count",
+          "indexable",
+          "records"
+        ],
+        "title": "EntityPage",
+        "type": "object"
+      },
+      "EntityQuote": {
+        "description": "A quote on an actor's page: the story page's row for it, unchanged, plus\nthe record it is on and its `[n]` there (the index the record's own\nCoverage list and quotes print).",
+        "properties": {
+          "also_in": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/QuoteSource"
+            },
+            "title": "Also In",
+            "type": "array"
+          },
+          "article_id": {
+            "title": "Article Id",
+            "type": "string"
+          },
+          "context_after": {
+            "default": "",
+            "title": "Context After",
+            "type": "string"
+          },
+          "context_before": {
+            "default": "",
+            "title": "Context Before",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_title": {
+            "title": "Event Title",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "quote_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote End"
+          },
+          "quote_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Start"
+          },
+          "quote_text": {
+            "title": "Quote Text",
+            "type": "string"
+          },
+          "source_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Index"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "speech": {
+            "default": "direct",
+            "enum": [
+              "direct",
+              "reported"
+            ],
+            "title": "Speech",
+            "type": "string"
+          },
+          "translated": {
+            "default": false,
+            "title": "Translated",
+            "type": "boolean"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "utterance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utterance"
+          }
+        },
+        "required": [
+          "id",
+          "quote_text",
+          "quote_start",
+          "quote_end",
+          "article_id",
+          "source_name",
+          "url",
+          "published_at",
+          "event_id",
+          "event_title"
+        ],
+        "title": "EntityQuote",
+        "type": "object"
+      },
+      "EntityRef": {
+        "description": "An actor as its own page addresses it. `schema_type` is the schema.org\ntype the extractor's loose vocabulary maps to (api/routes/entity.py).",
+        "properties": {
+          "aliases": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qid"
+          },
+          "schema_type": {
+            "title": "Schema Type",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "entity_type",
+          "schema_type"
+        ],
+        "title": "EntityRef",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EventDetail": {
+        "properties": {
+          "available_lenses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Lenses",
+            "type": "array"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/SpeakerClaims"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "clips": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ClipOut"
+            },
+            "title": "Clips",
+            "type": "array"
+          },
+          "corrections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/EntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "follow_ups": {
+            "$ref": "#/components/schemas/FollowUps",
+            "default": {
+              "earlier": [],
+              "later": []
+            }
+          },
+          "headline_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "impacts": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactOut"
+            },
+            "title": "Impacts",
+            "type": "array"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "last_updated_at": {
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "lens_briefs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Lens Briefs",
+            "type": "object"
+          },
+          "lens_points": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Lens Points",
+            "type": "object"
+          },
+          "monitored_checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitored Checked At"
+          },
+          "monitored_outlets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitored Outlets"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "perspectives": {
+            "items": {
+              "$ref": "#/components/schemas/PerspectiveOut"
+            },
+            "title": "Perspectives",
+            "type": "array"
+          },
+          "projection": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection"
+          },
+          "quote_aliases": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Quote Aliases",
+            "type": "object"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "story_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Slug"
+          },
+          "subject_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Path"
+          },
+          "subsector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subsector"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "x_posts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/XPostOut"
+            },
+            "title": "X Posts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "indexable",
+          "title",
+          "summary",
+          "sector",
+          "subsector",
+          "image_url",
+          "regions",
+          "occurred_at",
+          "last_updated_at",
+          "projection",
+          "lens_briefs",
+          "lens_points",
+          "available_lenses",
+          "coverage",
+          "entities",
+          "sources",
+          "perspectives",
+          "impacts",
+          "claims"
+        ],
+        "title": "EventDetail",
+        "type": "object"
+      },
+      "FacetCountOut": {
+        "properties": {
+          "facet": {
+            "title": "Facet",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "facet",
+          "n"
+        ],
+        "title": "FacetCountOut",
+        "type": "object"
+      },
+      "FeedItem": {
+        "properties": {
+          "available_languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Languages",
+            "type": "array"
+          },
+          "catalyst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst"
+          },
+          "clip_shows": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Clip Shows",
+            "type": "array"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cve_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cve Ids",
+            "type": "array"
+          },
+          "cvss_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvss Score"
+          },
+          "cvss_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvss Severity"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "headline_lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline Lang"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_outlet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutletRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "indexable": {
+            "default": true,
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "is_regional": {
+            "title": "Is Regional",
+            "type": "boolean"
+          },
+          "kev_listed": {
+            "title": "Kev Listed",
+            "type": "boolean"
+          },
+          "last_updated_at": {
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "latest_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Published At"
+          },
+          "outlets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OutletRef"
+            },
+            "title": "Outlets",
+            "type": "array"
+          },
+          "price_impact_direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Impact Direction"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "source_count": {
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "subject_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Path"
+          },
+          "subsector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subsector"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tickers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "sector",
+          "subsector",
+          "regions",
+          "image_url",
+          "is_regional",
+          "event_type",
+          "source_count",
+          "cvss_score",
+          "cvss_severity",
+          "kev_listed",
+          "cve_ids",
+          "tickers",
+          "catalyst",
+          "price_impact_direction",
+          "last_updated_at",
+          "score"
+        ],
+        "title": "FeedItem",
+        "type": "object"
+      },
+      "FeedOut": {
+        "description": "One monitored feed on the public source list (/sources).",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "official": {
+            "title": "Official",
+            "type": "boolean"
+          },
+          "ok_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ok At"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
+          "reachable": {
+            "title": "Reachable",
+            "type": "boolean"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "publisher",
+          "code",
+          "origin",
+          "language",
+          "state",
+          "sector",
+          "domain",
+          "official",
+          "checked_at",
+          "ok_at",
+          "reachable"
+        ],
+        "title": "FeedOut",
+        "type": "object"
+      },
+      "FeedResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lens": {
+            "title": "Lens",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "lens"
+        ],
+        "title": "FeedResponse",
+        "type": "object"
+      },
+      "FollowRequest": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "FollowRequest",
+        "type": "object"
+      },
+      "FollowUpRef": {
+        "properties": {
+          "first_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "first_seen_at": {
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "source_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Count"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "first_seen_at"
+        ],
+        "title": "FollowUpRef",
+        "type": "object"
+      },
+      "FollowUps": {
+        "description": "Records the verifier judged to be earlier or later developments of this\none (correlation/consumer._link_follow_up; event_links method 'verified'),\nin the order they were first reported. Never the LLM thread-linker's links,\nnever shared actors alone.",
+        "properties": {
+          "earlier": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FollowUpRef"
+            },
+            "title": "Earlier",
+            "type": "array"
+          },
+          "later": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FollowUpRef"
+            },
+            "title": "Later",
+            "type": "array"
+          }
+        },
+        "title": "FollowUps",
+        "type": "object"
+      },
+      "GoogleSignIn": {
+        "properties": {
+          "access_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Token"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          }
+        },
+        "title": "GoogleSignIn",
+        "type": "object"
+      },
+      "GrievanceIn": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 10,
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "A fact is wrong",
+              "A quote is not in the article",
+              "An outlet says something different",
+              "An outlet that covered this is missing",
+              "Privacy or my data",
+              "Payments or my plan",
+              "Something else"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "subject_url": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Subject Url",
+            "type": "string"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "category",
+          "body"
+        ],
+        "title": "GrievanceIn",
+        "type": "object"
+      },
+      "ImpactOut": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "entity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Name"
+          },
+          "horizon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_impact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Impact Id"
+          }
+        },
+        "required": [
+          "id",
+          "entity_name",
+          "effect",
+          "direction",
+          "horizon",
+          "confidence",
+          "parent_impact_id"
+        ],
+        "title": "ImpactOut",
+        "type": "object"
+      },
+      "LensOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "tagline": {
+            "title": "Tagline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "tagline"
+        ],
+        "title": "LensOut",
+        "type": "object"
+      },
+      "LensesResponse": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "lenses": {
+            "items": {
+              "$ref": "#/components/schemas/LensOut"
+            },
+            "title": "Lenses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lenses",
+          "default"
+        ],
+        "title": "LensesResponse",
+        "type": "object"
+      },
+      "MagicLinkRequest": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "MagicLinkRequest",
+        "type": "object"
+      },
+      "MeResponse": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "plan": {
+            "default": "free",
+            "title": "Plan",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email"
+        ],
+        "title": "MeResponse",
+        "type": "object"
+      },
+      "OutletRef": {
+        "description": "One registered source behind a story, as the reader sees it: a short code\nfor the monogram and its place on the coverage bar (common/outlets.py).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "publisher",
+          "name",
+          "code",
+          "origin"
+        ],
+        "title": "OutletRef",
+        "type": "object"
+      },
+      "PauseIn": {
+        "properties": {
+          "months": {
+            "default": 1,
+            "title": "Months",
+            "type": "integer"
+          }
+        },
+        "title": "PauseIn",
+        "type": "object"
+      },
+      "PerspectiveOut": {
+        "properties": {
+          "article_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Article Ids",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "origin_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Country"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "label",
+          "origin_country",
+          "summary",
+          "article_ids"
+        ],
+        "title": "PerspectiveOut",
+        "type": "object"
+      },
+      "ProfileRequest": {
+        "properties": {
+          "consent": {
+            "default": false,
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "profession": {
+            "title": "Profession",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "name",
+          "profession"
+        ],
+        "title": "ProfileRequest",
+        "type": "object"
+      },
+      "PulseCompany": {
+        "properties": {
+          "catalyst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "single_source": {
+            "title": "Single Source",
+            "type": "boolean"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "headline",
+          "outlets",
+          "single_source",
+          "symbol",
+          "exchange",
+          "company"
+        ],
+        "title": "PulseCompany",
+        "type": "object"
+      },
+      "PulseCounts": {
+        "properties": {
+          "companies": {
+            "title": "Companies",
+            "type": "integer"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          },
+          "stories": {
+            "title": "Stories",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "companies",
+          "stories",
+          "outlets"
+        ],
+        "title": "PulseCounts",
+        "type": "object"
+      },
+      "PulseRow": {
+        "description": "A record on Market Pulse: what happened, how corroborated, and Prism's\nreading of it — a word and the model's confidence, never a price.",
+        "properties": {
+          "catalyst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "single_source": {
+            "title": "Single Source",
+            "type": "boolean"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "headline",
+          "outlets",
+          "single_source"
+        ],
+        "title": "PulseRow",
+        "type": "object"
+      },
+      "PulseWindow": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "PulseWindow",
+        "type": "object"
+      },
+      "QuestionsResponse": {
+        "properties": {
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "title": "QuestionsResponse",
+        "type": "object"
+      },
+      "QuoteSource": {
+        "description": "Another report that printed the same words (enrichment/claims.collapse_repeats).",
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "article_id",
+          "source_name",
+          "url",
+          "published_at"
+        ],
+        "title": "QuoteSource",
+        "type": "object"
+      },
+      "RecordVersion": {
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief"
+          },
+          "replaced_at": {
+            "title": "Replaced At",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "replaced_at",
+          "title",
+          "summary",
+          "brief"
+        ],
+        "title": "RecordVersion",
+        "type": "object"
+      },
+      "RelatedStoryOut": {
+        "description": "A different story that touches this one: by a causal note the thread\nlinker wrote across the boundary, or by cast the two share. Never drawn on\nthe route; said beside it.",
+        "properties": {
+          "causal": {
+            "default": false,
+            "title": "Causal",
+            "type": "boolean"
+          },
+          "developments": {
+            "title": "Developments",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Updated At"
+          },
+          "shared_cast": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared Cast",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source_count": {
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "velocity": {
+            "title": "Velocity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "label",
+          "developments",
+          "source_count",
+          "velocity",
+          "last_updated_at"
+        ],
+        "title": "RelatedStoryOut",
+        "type": "object"
+      },
+      "RouteNodeOut": {
+        "description": "One member of a story's route, enough to draw its glyph: the branch tree's\nnode plus the day it happened, so the client reads it with the same routeShape\nthe route page uses and the glyph is the map in miniature.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "off_spine": {
+            "title": "Off Spine",
+            "type": "boolean"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "off_spine",
+          "occurred_at"
+        ],
+        "title": "RouteNodeOut",
+        "type": "object"
+      },
+      "RouteOut": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteNodeOut"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "root_id": {
+            "title": "Root Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root_id",
+          "nodes"
+        ],
+        "title": "RouteOut",
+        "type": "object"
+      },
+      "SearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lens": {
+            "title": "Lens",
+            "type": "string"
+          },
+          "stories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SearchStoryOut"
+            },
+            "title": "Stories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "lens"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
+      "SearchStoryOut": {
+        "description": "Matching records that belong to one story, collapsed under it: a search\nfor \"pilot\" listed 20 sibling records of one story, four of them one award.\nOnly where two or more matches share the story; a lone match stays a row.",
+        "properties": {
+          "boundary_status": {
+            "default": "provisional",
+            "title": "Boundary Status",
+            "type": "string"
+          },
+          "developments": {
+            "title": "Developments",
+            "type": "integer"
+          },
+          "event_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Event Ids",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "latest_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Published At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "label",
+          "developments",
+          "event_ids"
+        ],
+        "title": "SearchStoryOut",
+        "type": "object"
+      },
+      "SectorOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "subsectors": {
+            "items": {
+              "$ref": "#/components/schemas/SubsectorOut"
+            },
+            "title": "Subsectors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "subsectors"
+        ],
+        "title": "SectorOut",
+        "type": "object"
+      },
+      "SessionResponse": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "needs_profile": {
+            "title": "Needs Profile",
+            "type": "boolean"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "needs_profile"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SourceRef": {
+        "properties": {
+          "article_id": {
+            "title": "Article Id",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding"
+          },
+          "image_phash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Phash"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "source_slug": {
+            "title": "Source Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "article_id",
+          "source_name",
+          "source_slug",
+          "url",
+          "title",
+          "published_at"
+        ],
+        "title": "SourceRef",
+        "type": "object"
+      },
+      "SourcesResponse": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "feeds": {
+            "items": {
+              "$ref": "#/components/schemas/FeedOut"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outlets",
+          "checked_at",
+          "feeds"
+        ],
+        "title": "SourcesResponse",
+        "type": "object"
+      },
+      "SpeakerClaims": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimOut"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "claims"
+        ],
+        "title": "SpeakerClaims",
+        "type": "object"
+      },
+      "StoryCountsOut": {
+        "description": "The whole story's counts, whatever page is served (api/routes/trending.story_counts).",
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "developments": {
+            "title": "Developments",
+            "type": "integer"
+          },
+          "languages": {
+            "title": "Languages",
+            "type": "integer"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "developments",
+          "outlets",
+          "languages"
+        ],
+        "title": "StoryCountsOut",
+        "type": "object"
+      },
+      "StoryDevelopmentOut": {
+        "properties": {
+          "facet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facet"
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "source_count": {
+            "default": 1,
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "sector",
+          "occurred_at",
+          "image_url",
+          "is_current"
+        ],
+        "title": "StoryDevelopmentOut",
+        "type": "object"
+      },
+      "StoryDevelopmentsPage": {
+        "description": "GET /api/v1/trending/{slug}/developments: one page, newest first, and the cursor\nfor the next (None on the last). No header: the story page already has it.",
+        "properties": {
+          "developments": {
+            "items": {
+              "$ref": "#/components/schemas/StoryDevelopmentOut"
+            },
+            "title": "Developments",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "developments"
+        ],
+        "title": "StoryDevelopmentsPage",
+        "type": "object"
+      },
+      "StoryEndOut": {
+        "description": "The story's newest or oldest record, with its own counts.",
+        "properties": {
+          "facet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facet"
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "headline_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline By"
+          },
+          "headline_lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline Lang"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "languages": {
+            "title": "Languages",
+            "type": "integer"
+          },
+          "lead_outlet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Outlet"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "integer"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "source_count": {
+            "default": 1,
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "sector",
+          "occurred_at",
+          "image_url",
+          "is_current",
+          "reports",
+          "outlets",
+          "languages"
+        ],
+        "title": "StoryEndOut",
+        "type": "object"
+      },
+      "StoryOutlet": {
+        "description": "One outlet's share of a story: who it is and how many of its reports are in it.",
+        "properties": {
+          "outlet": {
+            "$ref": "#/components/schemas/OutletRef"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outlet",
+          "reports"
+        ],
+        "title": "StoryOutlet",
+        "type": "object"
+      },
+      "StoryPhoto": {
+        "description": "One outlet's photograph of one development, credited, for the stack on a story row.",
+        "properties": {
+          "article_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Url"
+          },
+          "outlet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutletRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "StoryPhoto",
+        "type": "object"
+      },
+      "SubjectNode": {
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "story_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Count"
+          }
+        },
+        "required": [
+          "path",
+          "slug",
+          "label",
+          "depth"
+        ],
+        "title": "SubjectNode",
+        "type": "object"
+      },
+      "SubjectPage": {
+        "properties": {
+          "ancestors": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectNode"
+            },
+            "title": "Ancestors",
+            "type": "array"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectNode"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "node": {
+            "$ref": "#/components/schemas/SubjectNode"
+          },
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Stories",
+            "type": "array"
+          },
+          "story_count": {
+            "title": "Story Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node",
+          "ancestors",
+          "children",
+          "story_count",
+          "stories"
+        ],
+        "title": "SubjectPage",
+        "type": "object"
+      },
+      "SubjectTree": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "roots": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectNode"
+            },
+            "title": "Roots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roots",
+          "nodes"
+        ],
+        "title": "SubjectTree",
+        "type": "object"
+      },
+      "SubsectorOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "SubsectorOut",
+        "type": "object"
+      },
+      "TaxonomyResponse": {
+        "properties": {
+          "sectors": {
+            "items": {
+              "$ref": "#/components/schemas/SectorOut"
+            },
+            "title": "Sectors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sectors"
+        ],
+        "title": "TaxonomyResponse",
+        "type": "object"
+      },
+      "TrendingResponse": {
+        "properties": {
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/TrendingStoryOut"
+            },
+            "title": "Stories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stories"
+        ],
+        "title": "TrendingResponse",
+        "type": "object"
+      },
+      "TrendingStoryDetail": {
+        "properties": {
+          "boundary_status": {
+            "default": "provisional",
+            "title": "Boundary Status",
+            "type": "string"
+          },
+          "branches": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BranchTreeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canonical_slug": {
+            "title": "Canonical Slug",
+            "type": "string"
+          },
+          "cast": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "cast_refs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CastRef"
+            },
+            "title": "Cast Refs",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/StoryCountsOut"
+          },
+          "developments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StoryDevelopmentOut"
+            },
+            "title": "Developments",
+            "type": "array"
+          },
+          "facets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FacetCountOut"
+            },
+            "title": "Facets",
+            "type": "array"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryEndOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indexable": {
+            "default": false,
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryEndOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "outlets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StoryOutlet"
+            },
+            "title": "Outlets",
+            "type": "array"
+          },
+          "photos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StoryPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "related": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelatedStoryOut"
+            },
+            "title": "Related",
+            "type": "array"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source_count": {
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timeline_cast": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Timeline Cast",
+            "type": "array"
+          },
+          "velocity": {
+            "title": "Velocity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "canonical_slug",
+          "label",
+          "sector",
+          "source_count",
+          "velocity",
+          "status",
+          "counts"
+        ],
+        "title": "TrendingStoryDetail",
+        "type": "object"
+      },
+      "TrendingStoryOut": {
+        "properties": {
+          "boundary_status": {
+            "default": "provisional",
+            "title": "Boundary Status",
+            "type": "string"
+          },
+          "cast": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "developments": {
+            "title": "Developments",
+            "type": "integer"
+          },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen At"
+          },
+          "hero_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hero Event Id"
+          },
+          "hero_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hero Image"
+          },
+          "hero_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hero Title"
+          },
+          "indexable": {
+            "default": false,
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Updated At"
+          },
+          "photos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StoryPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source_count": {
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "velocity": {
+            "title": "Velocity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "label",
+          "source_count",
+          "velocity",
+          "developments",
+          "sector",
+          "hero_title",
+          "hero_image"
+        ],
+        "title": "TrendingStoryOut",
+        "type": "object"
+      },
+      "VerifyIn": {
+        "properties": {
+          "razorpay_payment_id": {
+            "title": "Razorpay Payment Id",
+            "type": "string"
+          },
+          "razorpay_signature": {
+            "title": "Razorpay Signature",
+            "type": "string"
+          },
+          "razorpay_subscription_id": {
+            "title": "Razorpay Subscription Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "razorpay_payment_id",
+          "razorpay_subscription_id",
+          "razorpay_signature"
+        ],
+        "title": "VerifyIn",
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "VerifyRequest",
+        "type": "object"
+      },
+      "VersionsResponse": {
+        "properties": {
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/RecordVersion"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions",
+          "corrections"
+        ],
+        "title": "VersionsResponse",
+        "type": "object"
+      },
+      "WatchEvent": {
+        "properties": {
+          "catalyst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_updated_at": {
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tickers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "sector",
+          "tickers",
+          "catalyst",
+          "last_updated_at"
+        ],
+        "title": "WatchEvent",
+        "type": "object"
+      },
+      "WatchEventsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "WatchEventsResponse",
+        "type": "object"
+      },
+      "WatchItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value"
+        ],
+        "title": "WatchItem",
+        "type": "object"
+      },
+      "WatchlistResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "WatchlistResponse",
+        "type": "object"
+      },
+      "XPostOut": {
+        "description": "A post from an official account on X about this story, as written. The\nX display rules and the product's verbatim rule agree: the text is never\naltered, the author links to the profile, the time links to the post.\nSignal, never coverage: it is not in `sources` and counts toward nothing.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "post_id": {
+            "title": "Post Id",
+            "type": "string"
+          },
+          "profile_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Image Url"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "post_id",
+          "handle",
+          "name",
+          "tier",
+          "profile_image_url",
+          "url",
+          "text",
+          "created_at",
+          "method",
+          "score"
+        ],
+        "title": "XPostOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Prism API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/archive": {
+      "get": {
+        "description": "Every day from the first Prism read to yesterday (IST), newest first:\nits reading and, for a day it read, its records and those from two or more\noutlets. A day it did not read carries no counts at all.",
+        "operationId": "hubs_archive_index",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Archive Index",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/archive/{day}": {
+      "get": {
+        "description": "One IST day: its reading, the records first seen on it from two or\nmore outlets (listed, most outlets first), the rest counted, and the read\ndays either side. 404 for a malformed date, a day before Prism first read,\ntoday (the web sends it to /feed) and after.",
+        "operationId": "hubs_archive_day",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Archive Day",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/auth/cookie": {
+      "post": {
+        "description": "Move a page signed in before the cookie onto it: the Bearer token it kept\nin localStorage becomes the HttpOnly cookie (same session, no new row), and\nthe page deletes its copy. 401 when the token is dead, so the page signs out.",
+        "operationId": "auth_adopt_cookie",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Adopt Cookie",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "description": "A Google ID token from the button or One Tap → the same session a\nconsumed magic link gets. The verified email is the identity, so an address\nthat signed in by link before lands in its existing account.",
+        "operationId": "auth_google_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Google Sign In",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "auth_me",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/profile": {
+      "post": {
+        "description": "Complete onboarding for the signed-in reader: name, profession, location,\nlanguages, consent. Requires a valid session (the magic link was verified).",
+        "operationId": "auth_set_profile",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Set Profile",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/request": {
+      "post": {
+        "operationId": "auth_request_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagicLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Request Link",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "delete": {
+        "description": "Revoke the session presented (header or cookie) and clear the cookie. 204\neither way: whether it was live is not something a caller gets to learn.",
+        "operationId": "auth_sign_out",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sign Out",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/verify": {
+      "post": {
+        "operationId": "auth_verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/beacon": {
+      "post": {
+        "operationId": "beacon_beacon",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Beacon"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Beacon",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/billing/cancel": {
+      "post": {
+        "description": "One click: stops the next charge; Plus stays on to the end of the paid period.",
+        "operationId": "billing_cancel",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/checkout": {
+      "post": {
+        "description": "A subscription at TODAY's price for this plan, ready for Checkout.js.",
+        "operationId": "billing_checkout",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Checkout",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/history": {
+      "get": {
+        "description": "Every charge on the account, newest first, with Razorpay's hosted\ninvoice (view, download as PDF). Read live from Razorpay: the invoice is\ntheirs, and a cached copy could disagree with the one in the reader's inbox.",
+        "operationId": "billing_history",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/me": {
+      "get": {
+        "description": "The account page's plan row, and the plan scheduled after it if any.",
+        "operationId": "billing_me",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/pause": {
+      "post": {
+        "description": "The cancel sheet's first offer: no charges for one to three months after\nthe paid period, then the plan comes back on its own (worker: resume_due).\nRazorpay pauses at once; the paid time stays the reader's by date.",
+        "operationId": "billing_pause",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Pause",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/plans": {
+      "get": {
+        "operationId": "billing_plans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Plans",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/razorpay/webhook": {
+      "post": {
+        "operationId": "billing_razorpay_webhook",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Razorpay Webhook",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/refund": {
+      "post": {
+        "description": "The Refund policy's seven days, as one click: the latest charge goes back\nin full to the instrument it was paid with and Plus ends at once. Order of\noperations is the safety: refund first, record it, then cancel — so a\nwebhook racing the cancel finds `refund_id` already set and sends nothing\non top of the refund email, and a failed cancel is caught by the reconcile\nwhile the reader already has their money.",
+        "operationId": "billing_refund",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Refund",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/resume": {
+      "post": {
+        "description": "Back on before the chosen date: Razorpay resumes and charges on its next cycle.",
+        "operationId": "billing_resume",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Resume",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/billing/verify": {
+      "post": {
+        "description": "Checkout's success callback: the signature proves the payment; the row\nturns active now rather than whenever the webhook lands.",
+        "operationId": "billing_verify",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/corrections": {
+      "get": {
+        "operationId": "corrections_corrections",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Corrections",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/csp-report": {
+      "post": {
+        "operationId": "meta_csp_report",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Csp Report",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/digest/markets": {
+      "get": {
+        "operationId": "digest_market_digest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Market Digest",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/digest/unsubscribe": {
+      "get": {
+        "operationId": "weekly_digest_unsubscribe_link",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "t",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "T",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An HTML page"
+          }
+        },
+        "summary": "Unsubscribe Link",
+        "tags": [
+          "reader"
+        ]
+      },
+      "post": {
+        "operationId": "weekly_digest_unsubscribe_one_click",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "t",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "T",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An HTML page"
+          }
+        },
+        "summary": "Unsubscribe One Click",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/entity/{slug}": {
+      "get": {
+        "description": "One actor and the records it appears in, newest first.",
+        "operationId": "entity_get_entity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lens",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lens"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Entity",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/events/{event_id}": {
+      "get": {
+        "operationId": "events_get_event",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Event",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/events/{event_id}/ask": {
+      "post": {
+        "operationId": "events_ask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "metered"
+        ]
+      }
+    },
+    "/api/v1/events/{event_id}/brief": {
+      "get": {
+        "operationId": "events_get_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lens",
+            "required": true,
+            "schema": {
+              "title": "Lens",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "generate",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Generate",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anon_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anon Session"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Brief",
+        "tags": [
+          "metered"
+        ]
+      }
+    },
+    "/api/v1/events/{event_id}/questions": {
+      "get": {
+        "operationId": "events_get_questions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lens",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lens"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Questions",
+        "tags": [
+          "metered"
+        ]
+      }
+    },
+    "/api/v1/events/{event_id}/versions": {
+      "get": {
+        "operationId": "corrections_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Versions",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/feed": {
+      "get": {
+        "operationId": "feed_get_feed",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lens",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lens"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector"
+            }
+          },
+          {
+            "in": "query",
+            "name": "interests",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Interests"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "languages",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Languages"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "latest",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Feed",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/grievances": {
+      "post": {
+        "operationId": "grievances_file_grievance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrievanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "File Grievance",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/grievances/report": {
+      "get": {
+        "description": "Counts only, by the IST month a complaint was received: how many, how\nmany resolved, rejected and still open, and the median days to a decision\n(null until one is decided). IT Rules R18(3), R19; N3.",
+        "operationId": "grievances_report",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/languages": {
+      "get": {
+        "description": "Onboarding language picker vocabulary (native-script labels).",
+        "operationId": "auth_languages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Languages",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/lenses": {
+      "get": {
+        "operationId": "meta_get_lenses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LensesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Lenses",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/me/digest": {
+      "get": {
+        "operationId": "weekly_digest_get_digest",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Digest",
+        "tags": [
+          "reader"
+        ]
+      },
+      "put": {
+        "operationId": "weekly_digest_put_digest",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigestState"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Put Digest",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/professions": {
+      "get": {
+        "description": "Sign-up dropdown vocabulary (grouped by domain).",
+        "operationId": "auth_professions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Professions",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/regions": {
+      "get": {
+        "description": "Indian states/UTs for onboarding (with a `covered` flag per state).",
+        "operationId": "meta_get_regions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Regions",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/regions/hubs": {
+      "get": {
+        "description": "Every hub with its records from two or more outlets in the window, and\nwhether that clears the floor: the /state index, the sitemap and the record\npage's region chips read this. In the ISO order, never ranked.",
+        "operationId": "hubs_state_hubs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "State Hubs",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/regions/{code}": {
+      "get": {
+        "description": "One hub over the window: records placed in the state, those from two or\nmore outlets (the newest HUB_ITEMS of them as rows, most outlets first),\ntheir subjects and languages, the outlets with a desk in the state (the\ndenominator), and who is quoted in them. Its one-source rows come from\n/api/v1/feed?scope=region, which filters in SQL.",
+        "operationId": "hubs_state_hub",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "State Hub",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "search_search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sitemap/atom": {
+      "get": {
+        "description": "The Atom feed's records (web /feed.xml): the newest records that ask to\nbe indexed (the records sitemap's rule), newest report first. `updated` is\nthe newest report's publication, never when Prism last rebuilt the record,\nand never later than that rebuild: a feed that stamps its report in the\nfuture cannot pin a record to the top. A record whose reports carry no\ndate is not listed. `summary` is the record's own, never article text.",
+        "operationId": "meta_sitemap_atom",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sitemap Atom",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sitemap/entities": {
+      "get": {
+        "description": "The actors worth a crawl: slug and last change for every entity in at\nleast INDEXABLE_MIN_RECORDS indexed records. Not a state's own name: that\naddress 308s to the state's hub (web/src/app/entity/[slug]), which would\notherwise compete with it for \"<state> news\" (audit 02, P1-1).",
+        "operationId": "entity_sitemap_entities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sitemap Entities",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sitemap/news": {
+      "get": {
+        "description": "The news sitemap's records: every served record that asks to be indexed\n(the records sitemap's rule) and was FIRST reported in the last 48 hours,\nwhich is all Google News reads. Its own query: the web used to filter the\nfeed's newest hundred and listed about 10 of the hundreds eligible (audit\nA4). The date is the first report's publication, never when we last\ntouched the record, and a record whose reports carry no date is not listed.\n\n`last_updated_at` bounds the scan first (its index): a record first\nreported in the window was necessarily rebuilt inside it.",
+        "operationId": "meta_sitemap_news",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sitemap News",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sitemap/records": {
+      "get": {
+        "description": "Every indexed record's id and last change, newest first: one month's file\nof the records sitemap (`month=YYYY-MM`), or all of them up to the protocol's\nceiling when no month is given (the single file's old answer).\n\nOnly records that ask to be indexed (common/outlets.record_indexable: two\noutlets or more), so the sitemap never offers a page whose robots say no.\n\n`lastmod` is the newest report's publication (the projection's\n`latest_published_at`), never after the record was last rebuilt with it:\n`last_updated_at` alone is the rebuild clock, and hundreds of URLs sharing\none rebuild hour is what makes Google stop trusting lastmod (audit 01\nP2-11). A record without a dated report falls back to the rebuild clock.",
+        "operationId": "meta_sitemap_records",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sitemap Records",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sitemap/records/months": {
+      "get": {
+        "description": "The files of the records sitemap index: one per month with an indexed\nrecord, newest first, with how many it lists and its newest lastmod. One file\nstopped at 50,000 URLs and, at ~300 indexable records a day, would have\ndropped the oldest without a word within three months (2026-11-02).",
+        "operationId": "meta_sitemap_record_months",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sitemap Record Months",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sitemap/stories": {
+      "get": {
+        "description": "Every story whose page asks to be indexed (common/stories.story_indexable:\njudge-built, two developments, two outlets), newest change first, up to the\nprotocol's ceiling. Dormant stories too: the page's robots do not read the status,\nand the list's 50 rows were all the sitemap used to see. Merged and shadow stories\nare never served. `lastmod` is the story's last change.",
+        "operationId": "meta_sitemap_stories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Sitemap Stories",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "description": "The outlets Prism monitors, each with its last poll: the public source\nlist, and the denominator every story's outlet count is out of. No feed URL,\nno error text: what is read and whether it answered, nothing operational.",
+        "operationId": "meta_get_sources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Sources",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/subject/{path}": {
+      "get": {
+        "description": "One node, its ancestors, its children, and the stories under it.",
+        "operationId": "subject_get_subject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lens",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lens"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Subject",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/subjects": {
+      "get": {
+        "description": "Every node, with how many served stories sit under it in the live window.\n\nThe count is LIVENESS — stories in the last 30 days — which is what the nav\nneeds to avoid offering a reader a room nobody has been in this month. A\nnode's own page counts its whole archive instead; the two numbers answer\ndifferent questions and are deliberately not the same.",
+        "operationId": "subject_get_subjects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectTree"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Subjects",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/taxonomy": {
+      "get": {
+        "operationId": "meta_get_taxonomy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Taxonomy",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/trending": {
+      "get": {
+        "operationId": "trending_trending",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sector"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Trending",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/trending/{slug}": {
+      "get": {
+        "description": "A shareable story: its header and the first page of its developments, newest first\n(the next pages: /developments). Follows a merge and returns `canonical_slug` for the\nclient to swap the URL. The counts, facets and the latest and first records are the\nwhole story's.",
+        "operationId": "trending_trending_story",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendingStoryDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Trending Story",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/trending/{slug}/developments": {
+      "get": {
+        "description": "One page of a story's developments, newest first, and nothing else: the story\npage's \"Older\" and its facet filter, without re-running the header.",
+        "operationId": "trending_trending_story_developments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "facet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Facet"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryDevelopmentsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Trending Story Developments",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/watchlist": {
+      "delete": {
+        "operationId": "watchlist_unfollow",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "value",
+            "required": true,
+            "schema": {
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Unfollow",
+        "tags": [
+          "reader"
+        ]
+      },
+      "get": {
+        "operationId": "watchlist_get_watchlist",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Watchlist",
+        "tags": [
+          "reader"
+        ]
+      },
+      "post": {
+        "operationId": "watchlist_follow",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Follow",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/watchlist/events": {
+      "get": {
+        "operationId": "watchlist_watchlist_events",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchEventsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Watchlist Events",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "description": "Liveness, plus the queue depth behind each stage.\n\n`SELECT 1` alone was the whole check, and it is exactly the wrong thing to\nmeasure: the pipeline's characteristic failure is not a database that stopped\nanswering, it is a stage that keeps answering while its backlog grows. On\n2026-09-03 the gate approved items ~35x faster than enrichment consumed them,\n1,023 relevant articles were collected and never enriched, and nothing\nanywhere reported it. The only stream-size code in the repo was STREAM_MAXLEN,\nwhich silently DISCARDS old entries at 100k.\n\nNever fails the check on a backlog. A deep queue is a capacity problem, not a\nliveness problem, and a health endpoint that goes red on one would take the\nAPI out of rotation for a condition the API cannot cause or fix.",
+        "operationId": "meta_healthz",
+        "parameters": [
+          {
+            "description": "Recent observation window used for stage-latency telemetry.",
+            "in": "query",
+            "name": "freshness_window_hours",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "description": "Recent observation window used for stage-latency telemetry.",
+              "maximum": 168,
+              "minimum": 1,
+              "title": "Freshness Window Hours",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Healthz",
+        "tags": [
+          "public"
+        ]
+      }
+    }
+  }
+}
