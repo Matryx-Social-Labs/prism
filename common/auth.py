@@ -57,6 +57,9 @@ async def request_magic_link(session: AsyncSession, email: str, code: str | None
     one was requested too recently, or CODE_SENDS_PER_HOUR times in the last hour."""
     settings = get_settings()
     email = email.strip().lower()
+    # verify_code's per-email lock: concurrent requests would otherwise all count the
+    # same rows and all insert. Held until the caller's transaction ends.
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:e, 0))"), {"e": email})
     limited = (
         await session.execute(
             text(
