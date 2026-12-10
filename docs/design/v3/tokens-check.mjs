@@ -24,8 +24,12 @@ const EXEMPT = {
 const TEXT = 4.5, NON_TEXT = 3;
 // a name on the glass over a worst backdrop: 4.5 plus the 0.8 the drop's lit rim takes off in pixels at worst (measure.md
 // "Fix round": slot-6 chosen on #fff in dark, model 6.09, pixel 5.31). The floor that keeps the fill and the tone map
-// from drifting: without the tone map, or with a thinner fill, these rows fail.
+// from drifting: without the tone map, or with a thinner fill, these rows fail. The 0.8 is pixels, not this model: it
+// holds only for the drop's rim it was measured with (component.seat.rim-width, every primitive.lens.*.*.rim and
+// semantic.*.clear.rim, as GLASS_RIMS). When those change, re-measure the pixels (measure.md "Fix round", m1-tone) and update both;
+// the report prints a reminder until they agree.
 const GLASS_TEXT = 5.3;
+const GLASS_RIMS = '1.25px #FFE2EB #F3BB8E #B4F3C8 #9DF9FF #8FC9F6 #E0D4FF #D63D85 #914F01 #00921C #006F75 #0181C6 #7D4DBE #FFFFFF9E #16151380';
 
 // ---- 1. tokens.css: custom properties per block ----
 const SCOPES = [
@@ -226,4 +230,7 @@ list('Drift', drift);
 list('Unclaimed custom properties', unclaimed);
 console.log(`\n## Contrast (WCAG 2.x)\n\n| pair | dark | light | required | pass |\n|---|---|---|---|---|\n${rows.join('\n')}`);
 list('\nFailing ratios', failing);
+const rimsNow = [toCss(byPath.get('component.seat.rim-width').$value),
+  ...tokens.filter((t) => /^(primitive\.lens\.\w+\.[\w-]+|semantic\.\w+\.clear)\.rim$/.test(t.path)).map((t) => t.node.$value)].join(' ');
+if (rimsNow !== GLASS_RIMS) console.log(`\nReminder: the drop's rim tokens differ from the ones GLASS_TEXT was measured with; re-measure the pixels.\n- measured ${GLASS_RIMS}\n- now      ${rimsNow}`);
 process.exit(drift.length || unclaimed.length || failing.length ? 1 : 0);

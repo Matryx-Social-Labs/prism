@@ -62,7 +62,7 @@ of them, and a fine pointer adds the hover flood. The bottom Continue of the ref
 | default | hairline ink-3 edge, ink-2 word at 400, no fill | drawn (sheet: Chips) |
 | hover | the ink flood at `flood-reader`; gated to `(hover: hover) and (pointer: fine)` | in CSS; not drawn |
 | pressed | shrinks to `component.press.scale` while held, and takes the ink flood at once; under reduced motion the flood only, so a press always shows | the scale in CSS; the flood is phase 2a's fix to D (a11y L2) |
-| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`); the row's clip box leaves room for both | before phase 2a D clipped the ring on every side (a11y H1) |
+| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`); the row's clip box leaves room for both | drawn: ring and halo unclipped (measure.md "Fix round", G) |
 | disabled | does not apply: a chip exists only for a subject or kind the list has, so none is ever unavailable | |
 | busy | does not apply: a choice filters rows already loaded, at once | |
 | selected | 2 px ink edge, ink word at 600, the ink flood, `aria-pressed="true"`; exactly one chip in a row | drawn: chosen 2 px, resting 1 px, both 50.47 × 44 at weight 600, no shift (measure.md "After") |
@@ -153,4 +153,4 @@ Wrong:
 - The words "Filter" and "{n} more" are not from a spec; D's string table notes "Filter" was understood by 1 reader
   of 12 (T-046). Exclusive single-choice chips with `aria-pressed` are arguably a radio group: recheck with a screen
   reader (phase 4a).
-- Hover, pressed, focus, the result status and the All-alone empty case: not yet drawn in D: gallery, phase 4a.
+- Hover, pressed, the result status and the All-alone empty case: not yet drawn in D: gallery, phase 4a.

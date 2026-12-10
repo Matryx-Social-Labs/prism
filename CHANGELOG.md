@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.55] - 2026-12-11
+
+### Added — Design System v3, phase 2a: the seven frame component specs (T-082 phase 2a)
+- **Seven component specs in `docs/design/v3/components/`:** text styles, button, chip, navigation, the lens
+  switch and lens reading, sheet and toast. Each gives its anatomy, variants, nine states, sizes per size
+  class, content rules, accessibility, right and wrong, a native note and what is still open.
+- **Direction D's reference pages are brought in line with them:** the Policy lens is a hexagon; the lens bar
+  is a radio group with a compact form where the names do not fit; names on the glass hold at least 4.5:1 over
+  pure black and pure white through a tone-mapped backdrop; the focus ring stands on a halo of the ground;
+  sizes are in rem; nothing clips at 320 px or at 200% text.
+- **`node docs/design/v3/tokens-check.mjs` now guards glass contrast and the halo:** the names on the glass
+  over their worst backdrops, the focus ring on every surface it is drawn on, and a halo on every focus rule
+  that draws one (286 tokens, 68 pairs, all pass).
+- No reader-facing change: documents and reference files only; the live site is unchanged.
+
 ## [0.0.141.54] - 2026-12-11
 
 ### Added — one day replayed through both record-matching paths (T-010 phase 4)

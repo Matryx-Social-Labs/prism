@@ -72,7 +72,7 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`) outside it; nothing clips the ring | ring drawn; halo drawn on the destinations over the photograph (measure.md "After") |
 | disabled | does not apply: no destination, Menu or Share is ever unavailable in D | |
 | busy | does not apply: a destination navigates and the page it opens shows its own loading; Menu opens at once | |
-| selected | the current destination: `aria-current="page"`, ink, weight 600 and a 2 px ink edge, in every language; the same in Menu's sheet and on the rail's current item; never tone alone, never a side stripe | ink and weight drawn; the edge not yet drawn in D: gallery, phase 4a |
+| selected | the current destination: `aria-current="page"`, ink, weight 600 and a 2 px ink edge, in every language; the same in Menu's sheet and on the rail's current item; never tone alone, never a side stripe | drawn: ink, weight and the 2 px edge in the row, in Menu's sheet and on the story's rail |
 | empty | the top bar's middle is empty for a record outside the edition; a rail with nothing in it is not drawn | drawn (`record.html?one=1`) |
 | error | does not apply: the frame is not loaded data; a page's error sits in `main` while the frame stays usable | |
 
@@ -96,7 +96,7 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
 - The wordmark is never cut, never "Prism" alone. The scope may take two lines; "reads {k} of {n}" never splits.
 - The way back names its destination in full; it wraps inside its control rather than shrink below the target.
 - Following's count is printed as a number in the text voice, never capped ("9+") and never in mono.
-- **Scripts.** Kannada's five are the longest D carries (after phase 2a: three shown and Menu at 320 to 390). In
+- **Scripts.** Kannada's five are the longest D carries (after phase 2a: Today, Stories, Search and You shown, Following behind Menu, at 320 to 390). In
   Urdu every destination sets at 400, so the current one is told by its 2 px ink edge as well as ink and
   `aria-current`. Every label takes the script's leading under `:lang()` (README decision 12).
 - **Right to left.** The masthead and the top bar follow the page's direction; the back arrow mirrors, Share's icon
@@ -166,9 +166,7 @@ Wrong:
   when the current destination is behind it the row shows no current item. Its form is not decided (phase 4a, with
   the founder).
 - **A shorter Kannada "Following"** would keep it on the first screen at 320 (T-046).
-- **D differs from this spec:** D still caps Following's count at "9+" and sets it in mono; the current
-  destination's 2 px edge and Menu carrying the count are not drawn. Gallery, phase 4a.
-- No token for the press tone (11%), the destinations' side padding (10 px, 4 px), the top bar's control gap, the
+- No token for the press tone (11%), the destinations' side padding (7 px), the top bar's control gap, the
   wordmark's gap and mark (20 px) (phase 4a, with T-084).
 - The five's words over the photograph from 1024 are not measured; only the ring is (phase 4a).
 - Pressed and the focus halo on every placement: not yet drawn in D: gallery, phase 4a.

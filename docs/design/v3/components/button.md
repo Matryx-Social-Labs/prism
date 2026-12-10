@@ -65,7 +65,7 @@ the hover flood; nothing else changes.
 | default | as Anatomy | drawn (sheet: Main · secondary) |
 | hover | outlined and quiet only: the ink flood at `flood-reader`; gated to `(hover: hover) and (pointer: fine)`; the main button has none | in CSS; not drawn on the sheet |
 | pressed | shrinks to `component.press.scale` while held; outlined takes the 11% flood, main turns `ink-2`; under reduced motion colour only | drawn (sheet: Pressed) |
-| focus | the 2 px ink ring, offset 2 px, corners `primitive.radius.ring`, with its ground halo (`primitive.stroke.ring-halo`) outside it | ring drawn; the halo not yet drawn on the sheet: gallery, phase 4a |
+| focus | the 2 px ink ring, offset 2 px, corners `primitive.radius.ring`, with its ground halo (`primitive.stroke.ring-halo`) outside it | drawn, ring and halo (sheet: Focus) |
 | disabled | `aria-disabled="true"`: edge ink-3, word ink-2, no fill, no press; it stays focusable and its reason is visible text beside it, joined by `aria-describedby` | drawn (sheet: Unavailable, with its reason) |
 | busy | the word becomes the verb in progress ("Following…"), `aria-busy="true"`, the same box; no spinner | drawn (sheet: Busy) |
 | selected | a toggle that is on: its word says so ("Following"); the edge stays ink; a toast may confirm, since the word already shows the news in place | in the pages' behaviour (ui.js `follow`); not drawn on the sheet |
@@ -99,6 +99,9 @@ The word's size is rem, so the button grows with the reader's text size; its hei
 - **Role and name.** `<button type="button">`, or `<a href>` when it navigates. The name is the visible word; the
   icon is `aria-hidden`. A toggle's name is its changing word, with no `aria-pressed` (Variants). Busy carries
   `aria-busy="true"`.
+- **Share's result.** Share says what happened beside itself, never in a toast: an empty `role="status"` line is
+  drawn with the button, so its first change is announced; "Link copied" fills it, and a failed copy puts one line
+  in it with `role="alert"`. The next action empties it.
 - **Keyboard.** Enter and Space press a button; Enter follows a link. An unavailable button is reached by Tab and
   does nothing when pressed, so its reason can be read.
 - **Focus ring.** 2 px `semantic.{theme}.focus` (`primitive.stroke.ring`), offset `primitive.stroke.ring-offset`,
@@ -150,8 +153,7 @@ Wrong:
 - The interface icon's sizes (20 px, 16 px) and stroke (1.75) have no token (phase 4a).
 - **D differs from the token set:** the outlined button's pressed flood is a literal 11% in both themes, where the
   hover flood is `flood-reader` (11% dark, 7% light). Tokenise it, and measure ink on the light 11% flood (phase 4a).
-- **D differs from this spec:** D's Follow sets `aria-pressed` beside its changing word (gallery, phase 4a).
 - DESIGN.md lists the disabled state as undecided (Open items, phase 2b); this spec takes D's form (focusable,
   `aria-disabled`, reason beside it) for the founder to confirm in 2b.
-- Hover, selected (a toggle that is on), error and the focus halo: not yet drawn in D: gallery, phase 4a.
+- Hover, selected (a toggle that is on) and error: not yet drawn in D: gallery, phase 4a.
 - Button word lengths are not fixed until T-046 sets the strings.

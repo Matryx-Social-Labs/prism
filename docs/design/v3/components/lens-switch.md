@@ -286,8 +286,8 @@ Dynamic Type and font scale; 44 pt targets; the drop's rim against OLED black.
 
 1. **Slot shapes** (portrait and landscape rectangles) are ruled and open for the founder (DESIGN.md Open items).
    The hexagon is close to the circle at 12 to 14 px at 1x: keep a 1x render on the gallery's checklist (phase 4a).
-2. **The compact form and its sheet** follow DESIGN.md (Material). D's drawing of them, the chosen row's 2 px edge
-   and the locked word: not yet drawn in D: gallery, phase 4a.
+2. **The compact form and its sheet** follow DESIGN.md (Material) and are drawn in D, with the chosen row's 2 px
+   edge and the locked word (measure.md "Fix round", H3); their gallery cards are phase 4a.
 3. **Lens names** are drawn in English in D, against DESIGN.md's translated strings: T-046. Translated into Urdu, a
    chosen name loses weight 600 (Urdu is 400 at every role), and "{Lens} read" already breaks that rule in D
    (`.lread` at 600); D also sets it `white-space: nowrap`, which can overflow a row at 200%. Phase 2b.

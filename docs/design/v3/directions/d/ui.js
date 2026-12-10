@@ -110,6 +110,7 @@
       (o.busy ? ' aria-busy="true"' : '') + (o.disabled ? ' aria-disabled="true"' : '') + (o.attrs || '') + '>' +
       (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span>' + esc(label) + '</span></' + tag + '>';
   };
+  UI.shareSt = '<span class="share-st" role="status"></span>'; // drawn empty with Share, so its first line is announced
   UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow' }); }; // the label says the state (no aria-pressed too)
   UI.subjects = function (rows) { // All, then the subjects the rows have, most rows first
     var n = {};
@@ -247,7 +248,7 @@
         if (did) said += '<span class="vh" id="' + did + '">' + esc(dt('lensSpent', { lens: l.short })) + '</span>';
         return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
           (did ? ' aria-describedby="' + did + '"' : '') + (l.busy ? ' aria-busy="true"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
-          (l.locked ? icon('lock', 'i--s') + '<span class="lk-st">' + esc(dt('locked')) + '</span>' : '') + '</button>';
+          (l.locked ? '<span class="lk-st">' + esc(dt('locked')) + '</span>' + icon('lock', 'i--s') : '') + '</button>';
       }).join('') + '</div>' + said + (o.pick ? '<button type="button" class="lk-one" data-open="' + o.pick + '" aria-haspopup="dialog">' +
         '<span class="vh">' + esc(dt('lens')) + ' </span><span class="lk-one-l"></span>' + icon('chevron', 'i--s') + '</button>' : '') + '</div>';
   };
@@ -428,7 +429,7 @@
     return '<section class="end" aria-labelledby="end-h"><h2 id="end-h">' + esc(t('upToDate')) + '</h2>' +
       '<p class="facts">' + dots(figs(t('endCount', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p>' +
       '<p class="body">' + esc(t('followPrompt')) + '</p><div class="btn-row">' + UI.button(t('tellMe'), { main: true }) +
-      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + '</div></section>';
+      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + UI.shareSt + '</div></section>';
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
@@ -459,7 +460,7 @@
   // more: a Menu at the row's end for the destinations that do not fit (fitDests); the masthead's row only
   UI.dests = function (o, more) { // the five as words: under the wordmark on a phone, along the masthead from 1024
     return '<ul class="dests">' + DEST.map(function (d) {
-      var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? P.navCount(moved) : null;
+      var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? { visible: P.count(moved), name: P.navCount(moved).name } : null; // the number itself, never capped (DESIGN.md)
       return '<li><a class="dest' + (o.focus === d[0] ? ' is-focus' : '') + '" href="' + d[2] + '"' + (cur ? ' aria-current="page"' : '') +
         (c ? ' aria-label="' + esc(c.name) + '"' : '') + '>' + esc(t(d[1])) + (c ? '<span class="dest-n" aria-hidden="true" dir="ltr">' + esc(c.visible) + '</span>' : '') + '</a></li>';
     }).join('') + (more ? '<li class="dest-more" hidden><button type="button" class="dest" data-open="menu" aria-haspopup="dialog">' + icon('menu', 'i--s') + esc(t('menu')) +
@@ -481,7 +482,7 @@
     return UI.panel('menu', t('menu'), '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav>');
   };
   UI.tbar = function (o) { // a record's top: the way back (o.back, o.backHref), k of n (o.pos, markup), Share
-    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button></header>';
+    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</header>';
   };
   // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
@@ -621,8 +622,7 @@
   }
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
-    var st = el.nextElementSibling && el.nextElementSibling.classList.contains('share-st') ? el.nextElementSibling : null;
-    if (!st) { st = document.createElement('span'); st.className = 'share-st'; st.setAttribute('role', 'status'); el.after(st); }
+    var st = el.nextElementSibling;
     return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert">' + esc(dt('copyFailed')) + '</span>'; };
   }
   function share(el) {
@@ -632,7 +632,7 @@
   }
   function onClick(root, e, keep) {
     var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow]');
-    root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.remove(); });
+    root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.textContent = ''; });
     if (!el) return;
     if (el.classList.contains('lk')) { // a keyboard press (detail 0) swaps at once; in the sheet of lenses a tap, Enter or Space also closes it
       choose(el, e.detail === 0, keep);
@@ -676,16 +676,23 @@
   }
   // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways. Hidden from the end;
   // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu
+  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px): there the row sizes to the five
   function fitDests(d) {
     var more = d.querySelector('.dest-more'), menu = more && more.querySelector('.dest');
     if (!more) return;
-    var lis = [].slice.call(d.children).filter(function (li) { return li !== more; }), over = function () { return d.scrollWidth > d.clientWidth + 1; };
+    var lis = [].slice.call(d.children).filter(function (li) { return li !== more; }), cs = getComputedStyle(d);
+    // over: the shown items' span, in sub-pixels, leaves under FIT_GUARD of the row's content box (rounding never clips one)
+    var over = function () {
+      var r = [].filter.call(d.children, function (li) { return !li.hidden; }).map(function (li) { return li.getBoundingClientRect(); });
+      var span = Math.max.apply(0, r.map(function (x) { return x.right; })) - Math.min.apply(0, r.map(function (x) { return x.left; }));
+      return span > d.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - FIT_GUARD;
+    };
     var n = menu.querySelector('.dest-n');
     if (n) n.remove();
     menu.removeAttribute('aria-label');
     lis.forEach(function (li) { li.hidden = false; });
     more.hidden = true;
-    if (!over()) return;
+    if ((d.closest('.shell') || document.body).clientWidth >= DESK || !over()) return;
     more.hidden = false;
     for (var i = lis.length - 1; i >= 0 && over(); i--) lis[i].hidden = true;
     lis.forEach(function (li) { if (li.hidden) { li.hidden = false; if (over()) li.hidden = true; } });

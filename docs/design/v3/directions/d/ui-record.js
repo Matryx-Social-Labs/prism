@@ -55,7 +55,7 @@
       section('who', t('whoReported'), R.reports.length, t('figReports', { n: R.reports.length }), who(R)) +
       (R.quotes.length ? section('words', t('exactWords'), R.quotes.length, null, words(R)) : '') +
       (R.story ? section('story', t('partOf'), null, null, UI.storyBody(R.story, { label: false })) : '') +
-      '<div class="btn-row rc-acts">' + UI.button(t('ask'), { main: true }) + UI.button(t('share'), { icon: 'share', attrs: ' data-share' }) + '</div></article>';
+      '<div class="btn-row rc-acts">' + UI.button(t('ask'), { main: true }) + UI.button(t('share'), { icon: 'share', attrs: ' data-share' }) + UI.shareSt + '</div></article>';
     root.innerHTML = UI.page({ kind: 'record', current: 'today', back: 'backToday', pos: pos || '<span></span>', main: main });
     root.querySelector('.shell-grid').classList.add('no-detail');
     root.dataset.page = 'record';

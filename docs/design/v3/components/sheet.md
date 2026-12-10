@@ -75,7 +75,7 @@ rest: the chips behind "{n} more" as plain rows, the same group ([`chip.md`](chi
 | focus | the 2 px ink ring on the focused control, with its ground halo (`primitive.stroke.ring-halo`); the body region's ring sits inside its edge | keyboard |
 | disabled | does not apply: a sheet with nothing to do is not offered; its opener is not drawn | |
 | busy | the body holds the skeleton (`raised-2` blocks on `raised-2`; see Open), announced; the head and Close stay | its content is loading. Not yet drawn in D: gallery, phase 4a |
-| selected | choice sheet only: the chosen row with a 2 px ink edge, in ink and weight 600, `aria-checked="true"` (or `aria-pressed` for chips) | the current lens or chip. Not yet drawn in D: gallery, phase 4a |
+| selected | choice sheet only: the chosen row with a 2 px ink edge, in ink and weight 600, `aria-checked="true"` (or `aria-pressed` for chips) | the current lens or chip. Drawn in the sheet of lenses (2 px inset edge); a chip's sheet is not drawn (chip.md Open) |
 | empty | does not apply: a sheet is never opened empty; a part with no data is left out; a count not made yet prints `—` with "Not counted yet" (drawn) | |
 | error | one line saying what could not load, with Try again (`role="alert"`); nothing from the failed load drawn | not yet drawn in D: gallery, phase 4a |
 
@@ -193,7 +193,7 @@ on open and land back on the opener on close; 44 pt targets.
 2. **No token** for the sheet's maximum height (D: 85% of the viewport) or the head's allowance in the body's
    height (D: 72 px, which the Height rule above replaces). Phase 4a.
 3. **Closing on a tap on the scrim** is not in D. Phase 4a.
-4. The busy, error and selected rows: not yet drawn in D: gallery, phase 4a. The skeleton is `raised-2`, the same
+4. The busy and error rows: not yet drawn in D: gallery, phase 4a. The skeleton is `raised-2`, the same
    as the sheet's surface, so it would not show inside a sheet: phase 4a picks its tone.
 5. **D fades the sheet's opacity** as it slides; DESIGN.md's motion row says it slides in and leaves the same way.
    DESIGN.md stands and D's fade goes (gallery, phase 4a).

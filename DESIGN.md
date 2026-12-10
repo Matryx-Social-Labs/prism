@@ -350,7 +350,9 @@ forced colours use no backdrop filter at all.
   it: the tone map keeps a backdrop's shape and hue and clamps its extremes, so the glass still shows what is
   behind it. `tokens-check.mjs` applies the tone to black and white, composites the fill over the result, and fails
   when a name falls under 4.5 plus the margin the drop's lit rim takes off in pixels; the pixel measurement confirms
-  it (phase 2a: worst 5.31 dark, 5.05 light).
+  it (phase 2a: worst 5.31 dark, 5.05 light). That margin holds only for the rim it was measured with
+  (`component.seat.rim-width`, the lens rims, `clear.rim`): when one changes, the check prints a reminder and the
+  pixels are measured again.
 - **Where it sits.** On a phone it floats at the foot over the content, at most the screen less 12 px a side; the
   page's end padding clears the last row, and focus is never under it (Lines). On a screen under 480 px high it is
   not pinned at all. From 1024 it docks at the end of the masthead, at most `component.bar.max-width-desktop`

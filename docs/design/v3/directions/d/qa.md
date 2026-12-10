@@ -208,7 +208,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 
 ## Disposition in phase 2a (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2a/measure.md` (§5 to §7 and "After").
+Numbers from `.context/t082-2a/measure.md` (§5 to §7, "After" and "Fix round").
 
 - M10: closed by decision. The lens bar follows the masthead in the DOM and in focus order on every page, though on
   a phone it is drawn at the foot, because the lens changes how everything below it reads (DESIGN.md §Lens
@@ -218,11 +218,12 @@ Numbers from `.context/t082-2a/measure.md` (§5 to §7 and "After").
   bar after `main`, or call it an exception to "visual order follows the DOM") is not taken.
 - L1: closed by DESIGN.md §Size classes and the shell. The row no longer wraps (24 of 24 cases one row of 52 px);
   it scrolled instead in Kannada (1 hidden at 320 and 390, 2 at 320 with stress). Now destinations that do not fit
-  move behind Menu and any that fits is shown: Kannada 3 and Menu at 320 to 390, 2 and Menu at 195 css px; English
-  with stress 3 and Menu at 320; Hindi and Urdu all five; 0 cut, page scroll 0.
+  move behind Menu and any that fits is shown: Kannada 4 and Menu at 320 to 390 (Following behind it), 1 and Menu
+  at 195 css px; English with stress 3 and Menu at 320, Following's count on Menu; Hindi and Urdu all five; 0 cut,
+  page scroll 0.
 - L2: closed by DESIGN.md §Material (the compact form, by fit). For three lenses the finding was refuted: the bar is
   the viewport less 24 px (296, 310, 348 px at 320, 360, 390) and every label shows whole. With five lenses the
-  track scrolled (Health 55%, Policy 0% at 320). Now that set takes the compact form (one 95 × 46 control at 320,
+  track scrolled (Health 55%, Policy 0% at 320). Now that set takes the compact form (one control the bar's full width, 284 × 46 at 320,
   page scroll 0), and three lenses fit at 320 (track 277 of 277).
 - L4: closed by DESIGN.md §Lines and §Material. At rest the floating bar covered 57 of the first row's 140 px at
   390 (14 of its link's 92 px) and 38 of a link's 44 px at 768; docked at 1440 it covers nothing. Ruled: the bar

@@ -358,6 +358,7 @@
       "page-x": { "$value": { "value": 72, "unit": "px" }, "$description": "The page's side margin from 1024.", "$extensions": { "prism": { "css-var": "--page-x" } } },
       "masthead-height": { "$value": { "value": 3, "unit": "rem" }, "$description": "The masthead row up to 1023, and the record's top bar: a least height (48 px at 16), so larger text grows it.", "$extensions": { "prism": { "css-var": "--mast-h" } } },
       "masthead-height-desktop": { "$value": { "value": 5.5, "unit": "rem" }, "$description": "A least height (88 px at 16).", "$extensions": { "prism": { "css-var": "--mast-h-d" } } },
+      "topbar-padding": { "$value": { "value": 10, "unit": "px" }, "$description": "The top bar's side padding (back · {k} of {n} · Share).", "$extensions": { "prism": { "css-var": "--tbar-x" } } },
       "column": { "$value": { "value": 680, "unit": "px" }, "$description": "The reading measure.", "$extensions": { "prism": { "css-var": "--column" } } },
       "search-column": { "$value": { "value": 760, "unit": "px" }, "$description": "Search's column from 1024.", "$extensions": { "prism": { "css-var": "--col-search" } } },
       "rail": { "$value": { "value": 264, "unit": "px" }, "$extensions": { "prism": { "css-var": "--rail" } } },
@@ -375,6 +376,7 @@
       "$description": "A segment of the bar (.lk).",
       "width": { "$type": "dimension", "$value": { "value": 7, "unit": "rem" }, "$description": "112 px at 16; 5 rem (80 px) under 375 px wide, so three lenses fit at 320. Where the names still do not fit, the bar takes its compact form.", "$extensions": { "prism": { "css-var": "--lk-w", "overrides": { "narrow": "5rem" } } } },
       "height": { "$type": "dimension", "$value": { "value": 2.875, "unit": "rem" }, "$description": "46 px at 16.", "$extensions": { "prism": { "css-var": "--lk-h" } } },
+      "gap": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$description": "Between a lens's pane and its name: in a segment, in the compact control, and the name column of the sheet of lenses.", "$extensions": { "prism": { "css-var": "--lk-gap" } } },
       "radius": { "$type": "dimension", "$value": "{primitive.radius.seat}" },
       "pressed-pane-scale": { "$type": "number", "$value": 0.9, "$description": "A press on a segment that is not chosen shrinks its pane." }
     },

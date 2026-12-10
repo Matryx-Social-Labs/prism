@@ -113,8 +113,7 @@ On a screen under 480 px high, where the bar is not pinned, the toast keeps its 
 - **Name.** The words are the whole message; the check is `aria-hidden`.
 - **Keyboard.** None: it is not in the focus order.
 - **Targets.** None of its own; it takes no pointer, so it never covers a target.
-- **Gap.** At least `primitive.space.2` from the bar (measured 10 px at 320 and 390; the spec places it
-  `primitive.space.3` above, Open 6).
+- **Gap.** At least `primitive.space.2` from the bar; D places it `primitive.space.3` above, as Anatomy says.
 - **Focus not obscured (2.4.11).** It takes no pointer and no focus, and sits above the bar, never over a focused
   control's place in the page's end padding.
 - **Reflow and text (1.4.10, 1.4.12).** At 320 css px it is the screen less `primitive.space.3` a side and wraps;
@@ -173,6 +172,3 @@ drafted string with Dynamic Type at its largest; that VoiceOver and TalkBack rea
 4. **Under an open sheet** the toast is hidden by the modal's top layer ([`sheet.md`](sheet.md) Open 6). Phase 3.
 5. D's toast is `role="status"` with an explicit `aria-live="polite"`; the explicit attribute is redundant and
    harmless.
-6. **D differs from this spec:** D toasts "Link copied" after Share and swallows a failed copy; it leaves the
-   toast's words in the region after it hides; it sits 10 px above the bar, where this spec says
-   `primitive.space.3`. D follows this spec; what D does not yet draw is the gallery's, phase 4a.
