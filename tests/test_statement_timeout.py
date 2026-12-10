@@ -124,8 +124,15 @@ class _Redis:
     async def xadd(self, topic, fields, **kw):
         self.dead.append(topic)
 
-    async def xack(self, topic, group, entry_id):
+    async def zcard(self, key):
+        return 0  # not in an outage
+
+    def zrem(self, key, member):  # the ack leaves the outage set, in the ack's pipeline
+        self._queued.append(0)
+
+    def xack(self, topic, group, entry_id):  # sent in a pipeline
         self.acked.append(entry_id)
+        self._queued.append(1)
 
     def pipeline(self, transaction=False):
         self._queued = []  # a new pipeline, as in redis-py: nothing from an aborted one
