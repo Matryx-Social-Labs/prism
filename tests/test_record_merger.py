@@ -11,6 +11,7 @@ import uuid
 import pytest
 from structlog.testing import capture_logs
 
+from common.logging import get_logger
 from correlation import merge
 
 
@@ -213,6 +214,9 @@ async def test_the_worker_loop_survives_a_failing_pass(monkeypatch):
 
     monkeypatch.setattr(worker_main.asyncio, "sleep", sleep)
     monkeypatch.setattr(merge, "run_scheduled", run_scheduled)
+    # A throwaway logger: the module's own caches its processor list on first
+    # use, and a later setup_logging() would leave it outside capture_logs.
+    monkeypatch.setattr(worker_main, "logger", get_logger("worker"))
     with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
         await worker_main._record_merger()
 
