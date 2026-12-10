@@ -105,7 +105,7 @@ img { display: block; max-width: 100%; }
 .icon-opens { position: absolute; top: calc(var(--pad) + (var(--first-lh) - var(--icon-inline)) / 2); right: var(--pad);
   color: var(--ink-soft); transform: rotate(-90deg); pointer-events: none; }
 .icon-opens.is-rtl { right: auto; left: var(--pad); transform: rotate(90deg); }
-.sheet > :first-child { padding-right: calc(var(--icon-inline) + var(--space-2)); }
+.sheet:has(> .icon-opens) > :first-child { padding-right: calc(var(--icon-inline) + var(--space-2)); }
 .sheet:has(> .icon-opens.is-rtl) > :first-child { padding-right: 0; padding-left: calc(var(--icon-inline) + var(--space-2)); }
 /* a headline that runs the other way starts at the chevron's side: only its first line makes room, so the rest keep the block's edge */
 .sheet[data-edge]:has(> .icon-opens) > .hl:first-child { padding-inline: 0; text-indent: calc(var(--icon-inline) + var(--space-2)); }
@@ -120,9 +120,9 @@ img { display: block; max-width: 100%; }
 @media (hover: hover) { .sheet-link:hover::after { box-shadow: inset 0 0 0 100vmax var(--press); } }
 .sheet .lift { position: relative; z-index: 1; } /* what inside a sheet is its own target */
 .item > * + *, .row > * + * { margin-top: var(--space-2); }
-/* an edition item's chevron ends its count sentence, the way to every report of the event, centred on that line's first line */
-.item > .facts { display: flex; align-items: flex-start; gap: var(--space-2); }
-.item > .facts > .facts-row { flex: 1; min-width: 0; }
+/* an edition item's chevron (and a search result's) ends its count sentence, the way to every report of the event, centred on that line's first line */
+:is(.item, .row) > .facts:has(> .icon-opens) { display: flex; align-items: flex-start; gap: var(--space-2); }
+:is(.item, .row) > .facts > .facts-row { flex: 1; min-width: 0; }
 .facts > .icon-opens { position: static; margin-top: calc((1lh - var(--icon-inline)) / 2); }
 .pos { display: flex; align-items: center; gap: var(--space-3); min-height: 21px; }
 .read { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink-soft); }
@@ -372,7 +372,7 @@ button.fig { width: 100%; padding: 0; border: 0; background: none; text-align: s
 .dev { position: relative; }
 .dev > * + * { margin-top: var(--space-2); }
 .day { margin-block: var(--space-6) var(--space-3); }
-/* from expanded up a development's time stands in a gutter at the start, its headline beside it */
+/* from expanded up a development's time stands in a gutter at the start of its headline, the headline beside it */
 @media (min-width: 64em) {
   #unfolded .row { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); column-gap: var(--space-4); align-items: baseline;
     padding-inline-end: calc(var(--pad) + var(--icon-inline) + var(--space-2)); }
@@ -380,6 +380,10 @@ button.fig { width: 100%; padding: 0; border: 0; background: none; text-align: s
   #unfolded .row > .pos { grid-column: 1; padding: 0; justify-content: flex-start; }
   #unfolded .row > .pos:first-child + * { margin-top: 0; }
   #unfolded .row > .icon-opens { --first-lh: calc(var(--size-4) * var(--leading-head)); }
+  /* an entry whose headline runs the other way: its time stands in a gutter at that headline's start, so its lines share one edge */
+  #unfolded .row[data-edge] { grid-template-columns: minmax(0, 1fr) var(--rail); }
+  #unfolded .row[data-edge] > :not(svg) { grid-column: 1; }
+  #unfolded .row[data-edge] > .pos { grid-column: 2; grid-row: 1; justify-content: flex-end; }
 }
 .older { margin-top: var(--space-5); }
 /* search */

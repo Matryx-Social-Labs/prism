@@ -205,14 +205,15 @@
       testLabel(item.test || h.test) + whose(h, 'h2', 'h-item') + countFacts(item, true) +
       (o.photo && item.photo ? photo(item.photo) : '') + (item.quote ? quote(item.quote) : '') + (item.story ? partOf(item.story) : '') + '</li>';
   }
-  // o: read, focus. A row is its headline (the whole row is its target), one facts line, and its state in words.
+  // o: read, focus, count. A row is its headline (the whole row is its target), one facts line, and its state in words.
+  // count: the arrow ends the count sentence, as on an edition item (a search result).
   function row(item, o) {
     o = o || {};
     var h = P.headline(item);
     var state = (item.outlets === 1 ? '<span>' + esc(T('oneSource')) + '</span>' : '') + (o.read ? readMark() : '');
     return '<li class="row" data-subject="' + esc(P.subject(item.subject)) + '"' + edge(h.dir || P.dirOf(h.lang)) + '>' + testLabel(item.test || h.test) +
       '<h3 class="h-row"' + at(h.lang, h.text, h.dir) + '><a href="record.html"' + (o.focus ? ' class="is-focus"' : '') + '>' + esc(h.text) + '</a></h3>' +
-      countFacts(item) + (state ? '<p class="state">' + state + '</p>' : '') + opens() + '</li>';
+      countFacts(item, o.count) + (state ? '<p class="state">' + state + '</p>' : '') + (o.count ? '' : opens()) + '</li>';
   }
 
   // ---- Today ----
@@ -405,7 +406,7 @@
     if (st === 'error') return head() + message(T('searchError'), T('tryAgain'), true);
     if (st === 'loading') return head() + loading(true);
     return head(chips(kinds)) + '<div class="results">' + group('storiesRunning', kinds[1], S.stories.map(function (s) { return storyRow(D, s); })) +
-      group('reports', kinds[2], S.records.map(function (r) { return row(r); })) + '</div>';
+      group('reports', kinds[2], S.records.map(function (r) { return row(r, { count: true }); })) + '</div>';
   }
   function search(el) {
     var D = P.data();

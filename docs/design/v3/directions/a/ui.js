@@ -122,11 +122,12 @@
       UI.countFacts(it, it.latestPublishedAt, { href: 'record.html', head: hid }) + (o.photo && it.photo ? UI.photo(it.photo) : '') +
       (it.quote ? UI.quote(it.quote) : '') + (it.story ? UI.partOf(it.story) : '') + '</li>';
   };
-  UI.row = function (it, o) { // o: {read}
+  UI.row = function (it, o) { // o: {read, count}; count: the count line opens, as on an edition item (a search result)
     o = o || {};
-    var h = P.headline(it);
+    var h = P.headline(it), hid = o.count ? id('ih') : '';
     return '<li class="row" data-subject="' + esc(it.subject.split('.')[0]) + '"' + edge(h.lang) + '>' + UI.test(it, h) +
-      UI.headLink(h, 'h3', 'row-h', 'record.html') + UI.countFacts(it, it.latestPublishedAt) + (it.outlets === 1 ? UI.state(t('oneSource')) : '') +
+      (o.count ? '<h3 class="row-h" id="' + hid + '"' + la(h.lang) + '>' + esc(h.text) + '</h3>' : UI.headLink(h, 'h3', 'row-h', 'record.html')) +
+      UI.countFacts(it, it.latestPublishedAt, o.count ? { href: 'record.html', head: hid } : null) + (it.outlets === 1 ? UI.state(t('oneSource')) : '') +
       (o.read ? '<p>' + UI.readMark() + '</p>' : '') + '</li>';
   };
 
@@ -698,7 +699,7 @@
     var body = s === 'loading' ? '<section class="results">' + chips + UI.loading(3, true) + '</section>' : s === 'error' ? UI.error('searchError') :
       s === 'empty' ? UI.empty('searchEmpty', { q: D.searchEmpty.query }) :
       '<section class="results">' + chips + group('stories', 'storiesRunning', D.search.stories.map(foundStory)) +
-      group('reports', 'reports', D.search.records.map(function (r) { return UI.row(r); })) + '</section>';
+      group('reports', 'reports', D.search.records.map(function (r) { return UI.row(r, { count: true }); })) + '</section>';
     root.innerHTML = UI.page({ kind: 'app', current: 'search',
       main: '<div class="search">' + UI.field(s === 'empty' ? D.searchEmpty.query : D.search.query, '', true) + '</div>' + body });
     UI.wire(root);

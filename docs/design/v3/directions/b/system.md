@@ -9,7 +9,7 @@ with a WCAG relative-luminance script (checked: `#767676` on white = 4.54), prin
 2. **A sheet means "this opens", only.** Its page is that sheet, opened; what opens from there lies on the ground beneath it.
 3. **Two voices.** A serif at weight 400, set large, for the news's own words; Noto Sans for the product's. No monospace.
 4. **One hue, plum, on actions only.** No fill is tinted with it. Every state is a word. No red, green or amber.
-5. **Three signs for a tap:** a sheet, its first line (an edition item's count sentence) ending in a chevron, opens a page · an underline is a link · a capsule acts in place.
+5. **Three signs for a tap:** a sheet, its first line (an edition item's or a found report's count sentence) ending in a chevron, opens a page · an underline is a link · a capsule acts in place.
 
 ## 2. Palette, light and dark, with computed contrast
 
@@ -83,9 +83,9 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 - **A sheet:** 12 px corners, 16 px inside, one shadow in light. Its first line is a label (the position on an edition item,
   with a tick and `Read` beside it once read; the time on a development) or its headline, and it ends, at the far end, in the
   chevron: 20 px, `--ink-soft`, pointing the way the page reads, centred on that line; it takes no tap of its own. On an edition
-  item the chevron ends the count sentence instead, the way to every report of the event, so the outlet's headline above it is
+  item and a report found in search the chevron ends the count sentence instead, the way to every report of the event, so the outlet's headline above it is
   not taken for that outlet's article. From expanded up a development's time stands in an 88 px gutter at the sheet's start
-  (the rail's width), its headline beside it 16 px on, so the times read down one column. The rows of `Everything reported today` are 12 px inside and
+  (the rail's width), its headline beside it 16 px on, so the times read down one column; a development whose headline runs the other way has its gutter at the other side, where that headline starts. The rows of `Everything reported today` are 12 px inside and
   8 apart, so the list reads apart from the edition above it; every other sheet keeps 16. Inside a sheet there is never a sheet, a badge or a
   tile: its only fills are a filled capsule and, in an opened page, a reading's block; its only picture, one credited
   photograph. What cannot be opened is never a sheet: the edition head, the end block and headings are text on the ground.
@@ -117,7 +117,7 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 
 | Sign or state | Means | Where and how |
 |---|---|---|
-| A sheet | Opens a page. The whole sheet is its headline's target | On the ground only: an edition item, a row, a search result, a development, the story a record belongs to. Its first line ends in the chevron; an edition item's count sentence does |
+| A sheet | Opens a page. The whole sheet is its headline's target | On the ground only: an edition item, a row, a search result, a development, the story a record belongs to. Its first line ends in the chevron; an edition item's or a found report's count sentence does |
 | An underline | A link | 1 px `--accent`, always under what opens: the story link in an item, a report's headline as printed, each of the four figures, `Latest`'s and `Began`'s headlines. An outlet's name is never underlined. Inside a sheet, on the way back and in the footer the linked words are ink; the figures are accent. Inside a list of reports the underline is `--edge`, so a record's fifty do not rule it; `Latest`, `Began` and the story under `Part of` keep `--accent` |
 | A capsule | Acts in place. Filled `--accent`: the one main action of a page, and nothing else | Outlined, label in ink 600: `Follow` on an item, `Share`, a chip, the search field; `{n} more` is outlined with its label at 400, the unchosen chip's weight. Filled: Today `Tell me when tomorrow's edition is ready` · a record `Ask about this story` · a story `Follow` · an error `Try again` |
 | `Follow` and `Share` | — | On an item: the sheet's last row, the story link at its start and `Follow` at its end, outlined, each 44 high. In the story header: `Follow` filled, then `Share` outlined, one row closing the header. Once followed it reads `Following` with a tick and is outlined |

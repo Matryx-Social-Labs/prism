@@ -113,12 +113,13 @@
   };
   // A row: its headline, one line of facts with two items at most, its state in words (README §4 Today 5).
   // o.before: a first line (a development's time) · o.whose: whose headline it is · o.noCount: no count line (a development)
+  // o.count: the chevron ends the count sentence, as on an edition item (a search result)
   UI.row = function (it, o) {
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
     return '<li class="sheet row"' + edge(h.lang, L) + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
-      '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L)) +
-      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + opens(L, h.lang) + '</li>';
+      '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L, o.count ? opens(L) : '')) +
+      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + (o.count ? '' : opens(L, h.lang)) + '</li>';
   };
 
   // ---------- the chip row: the whole chips that fit, then `{n} more`, which opens the row ----------
@@ -396,7 +397,7 @@
   function results(S) {
     var chips = [{ label: t('all'), value: '', on: true }, { label: t('navStories'), value: 'stories' }, { label: t('reports'), value: 'reports' }];
     return '<section class="results" aria-labelledby="search-h">' + UI.chips(chips, LANG, 'group') + group('stories', 'storiesRunning', S.stories.map(storyFound)) +
-      group('reports', 'reports', S.records.map(function (r) { return UI.row(r); })) + '</section>';
+      group('reports', 'reports', S.records.map(function (r) { return UI.row(r, { count: true }); })) + '</section>';
   }
   UI.search = function (el) {
     var st = P.params.state, q = st === 'empty' ? D.searchEmpty.query : D.search.query;

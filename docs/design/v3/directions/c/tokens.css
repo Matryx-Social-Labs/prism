@@ -76,7 +76,7 @@ a:active { color: var(--action-press); }
 /* An item's headline link is a box 44 high or more whose margins give back its padding: the layout is the text's, and
    its focus ring is one box. */
 .h-item a { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); margin-block: calc((1lh - var(--target)) / 2); }
-.partof a, .partof-name a { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); }
+.partof a, .partof-name a { display: inline-block; min-height: var(--target); padding-block: calc((var(--target) - 1lh) / 2); } /* min-height: a fractional line (Nastaliq) rounds the padding under 44 */
 .partof-name a { font: var(--w-head) var(--text-4)/var(--lh-head) var(--font-headline); }
 .body { font-size: var(--fs-body); line-height: var(--lh-text); }
 .facts { font-size: var(--fs-small); line-height: var(--lh-text); color: var(--ink-2); margin-top: var(--space-1); }
@@ -189,6 +189,7 @@ a:active { color: var(--action-press); }
    Part of and Follow stay above it with their own taps. */
 .items > li { position: relative; }
 .items > li > .h-item a::after, .items > li > :is(.partof, .act) { z-index: 1; }
+.rows > li:has(> .facts > .opens) > .h-row a::after { z-index: 1; } /* a search result: the same, over its count line */
 .items > li > :is(.partof, .act) { position: relative; }
 .h-item:has(> .opens) a::after { content: ""; position: absolute; inset: 0; } /* the headline's whole box, arrow included, is its link */
 .opens { position: absolute; right: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); pointer-events: none; }
