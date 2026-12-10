@@ -351,9 +351,10 @@ backup** (the upload completes even when pg_dump dies; the counts are written on
 
 - **When.** Every 15 minutes 20:00–23:45 UTC (01:30–05:15 IST); the first tick that claims the night in Redis
   (`backup:<date>`) dumps, the rest return. A failed or cancelled run frees the claim at once, so the next
-  tick retries; a worker killed outright leaves it to expire (about 3 hours, longer than any run). It runs
-  in every worker process whatever `--stages` or `PRISM_INGESTION_ENABLED` say (its own scheduler in
-  `worker/__main__.py`).
+  tick retries. A worker killed hard (SIGKILL, an out-of-memory kill) leaves the claim held until it expires
+  (about 3 h 20 min, longer than any run), so a kill late in the window can cost that night's backup: the
+  `backup_overdue` email is what tells you. It runs in every worker process whatever `--stages` or
+  `PRISM_INGESTION_ENABLED` say (its own scheduler in `worker/__main__.py`).
 - **No migrations or `DROP`s between 20:00 and 23:45 UTC.** pg_dump holds ACCESS SHARE on every table while
   it runs; DDL queued behind it blocks every reader of that table until the dump ends.
 - **Variables, worker only:** `BACKUP_S3_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`),
@@ -368,11 +369,13 @@ backup** (the upload completes even when pg_dump dies; the counts are written on
   treat both tokens and any downloaded `.dump` as production data.
 - **Retention** is the bucket's own 14-day lifecycle rule; the job never deletes an object.
 - **Emails** (`common/alerts.py`, at most one per key per twelve hours): `backup_failed` with the error
-  (credentials masked) — later failures the same night are in the worker log only;
-  `backup_overdue` when, at any tick, the newest `.counts.json` is older than 30 hours or there is none —
-  so the **first night after the variables are set sends one**, expected; `backup_overdue_check_failed`
-  when the bucket cannot be listed (the dump still runs). None of them can see unset variables or a
-  worker that never started: before any table is dropped, run a drill from R2 that same day.
+  (credentials masked) — later failures the same night are in the worker log only. `backup_overdue` comes
+  from a separate check at minute 5 of every hour (UTC), kill switch or not: it emails within about an
+  hour of the newest `.counts.json` turning 30 hours old, or of there being none — so **within an hour of
+  the first deploy with the variables set, one arrives, expected** (no backup yet), and it repeats every
+  12 hours until a backup completes. `backup_overdue_check_failed` when the bucket cannot be listed (the
+  dump does not depend on the listing). None of them can see unset variables or a worker that never
+  started: before any table is dropped, run a drill from R2 that same day.
 - **Logs:** `backup_done` (stem, bytes, seconds, tables), `backup_failed`, `backup_overdue`,
   `backup_overdue_check_failed`, `backup_claim_release_failed`, `backup_done_mark_failed`.
 - **Size bound** (heap + TOAST; the 19 GB on disk includes indexes, which a dump does not carry):
@@ -381,6 +384,12 @@ backup** (the upload completes even when pg_dump dies; the counts are written on
   SELECT pg_size_pretty(sum(pg_table_size(c.oid))) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema');
   ```
+- **Every image build now reaches apt.postgresql.org** (for `postgresql-client-18`) and checks the PGDG
+  signing key file against a sha256 pinned in the `Dockerfile`. If PGDG re-signs or re-issues that file,
+  builds fail at that step; running services stay up on the image they have. To update the pin: download
+  `https://www.postgresql.org/media/keys/ACCC4CF8.asc`, confirm `gpg --show-keys` prints fingerprint
+  `B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8` (or the new one PGDG announces on postgresql.org), then put
+  its `sha256sum` in the `Dockerfile` line and in `tests/test_backup.py`.
 
 **Restore drill** — into a LOCAL Postgres 18 only, and only the disposable Docker server below:
 pg_restore executes whatever the dump holds. `scripts/restore_drill.py` refuses any other host before
@@ -390,21 +399,38 @@ difference, an empty counts file or a pg_restore error, 2 = a non-local target o
 dump other than its own. `--allow-restore-errors` is legitimate only when the target lacks an extension
 the source has (pg_cron, pgaudit): the errors are printed and the counts decide.
 
+Laptop set-up for the commands below: Docker, and this repo's image. On Linux add
+`--add-host=host.docker.internal:host-gateway` to every `docker run` that names `host.docker.internal`.
+
 ```bash
-docker run -d --name prism-drill -p 55432:5432 -e POSTGRES_PASSWORD=drill pgvector/pgvector:pg18
 docker build -t prism-backend .
-# from R2: BACKUP_S3_* in the environment, with a separate "Object Read" token
+docker run -d --name prism-drill -p 55432:5432 -e POSTGRES_PASSWORD=drill pgvector/pgvector:pg18 \
+  -c maintenance_work_mem=1GB
+# the drill's read-only R2 token ("Object Read" on prism-db-backups); placeholders:
+export BACKUP_S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com BACKUP_S3_BUCKET=prism-db-backups \
+  BACKUP_S3_ACCESS_KEY_ID=<read-only key id> BACKUP_S3_SECRET_ACCESS_KEY=<read-only secret>
 docker run --rm -e BACKUP_S3_ENDPOINT -e BACKUP_S3_BUCKET -e BACKUP_S3_ACCESS_KEY_ID -e BACKUP_S3_SECRET_ACCESS_KEY \
   prism-backend python scripts/restore_drill.py --target postgresql://postgres:drill@host.docker.internal:55432/postgres
-# done: DROP the scratch database it names, then: docker rm -f prism-drill
+# done: docker exec prism-drill psql -U postgres -c 'DROP DATABASE "<the name it printed>"'; docker rm -f prism-drill
 ```
 
-A local dump without R2 (no credentials): `python -m common.backup --once --dest /some/folder`, then the
-drill with `--source /some/folder`. `--scratch <name>` re-compares an already-restored database.
+A local dump without R2 (no credentials): `python -m common.backup --dest /some/folder`, then the drill
+with `--source /some/folder`. `--scratch <name>` re-compares an already-restored database.
 
-**To verify after a promote (three nights):** `rclone lsf r2:prism-db-backups --include '*.counts.json'`
-lists three nightly stems, the worker logged three `backup_done`, and one drill from R2 prints every table
-ok. Never run rclone against R2 with `-vv` or `--dump`: they print the request headers.
+**To verify after a promote (three nights):** the worker logged three `backup_done`, one drill from R2 (above)
+prints every table ok, and the bucket lists three nightly stems. The image carries rclone; the `r2` remote
+exists only through these variables (same read-only token):
+
+```bash
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_REGION=auto \
+  RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_ENDPOINT=https://<account>.r2.cloudflarestorage.com \
+  RCLONE_CONFIG_R2_ACCESS_KEY_ID=<read-only key id> RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<read-only secret>
+docker run --rm -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_REGION \
+  -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+  -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY prism-backend rclone lsf r2:prism-db-backups --include '*.counts.json'
+```
+
+Never run rclone against R2 with `-vv` or `--dump`: they print the request headers.
 
 ## Troubleshooting
 

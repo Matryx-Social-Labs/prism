@@ -33,7 +33,6 @@ import asyncpg
 from sqlalchemy.engine import make_url
 
 from common.backup import (
-    DUMP_TIMEOUT_S,
     count_rows,
     newest_counts,
     pg_env,
@@ -72,7 +71,7 @@ async def _restore(remote: str, env: dict[str, str], dump: str, target: str, all
     scratch_env = pg_env(make_url(target).set(database=name).render_as_string(hide_password=False))
     (src_rc, src_err), (rc, err) = await pipe(
         ["rclone", "cat", f"{remote}/{dump}"], env, ["pg_restore", "--no-owner", "--no-acl", "-d", name], scratch_env,
-        DUMP_TIMEOUT_S,
+        None,  # no timeout: a production-size restore builds HNSW indexes; waiting beats a traceback
     )
     if src_rc:
         print(f"rclone cat exited {src_rc}: {tail(src_err, env)}")
@@ -95,12 +94,18 @@ async def drill(args) -> int:
     if newest is None:
         print(f"no counts file in {remote}: no complete backup")
         return 1
-    expected = json.loads(await rclone(env, "cat", f"{remote}/{newest}"))
+    try:
+        expected = json.loads(await rclone(env, "cat", f"{remote}/{newest}"))
+    except ValueError:
+        expected = None
+    if not isinstance(expected, dict):
+        print(f"refusing: {newest} is not a JSON object")
+        return 2
     own = newest.removesuffix(".counts.json") + ".dump"
     if expected.get("dump") != own or not DUMP_NAME.match(own):
         print(f"refusing: {newest} names {expected.get('dump')!r}, not {own}")
         return 2
-    if not expected.get("tables"):
+    if not expected.get("tables") or not isinstance(expected["tables"], dict):
         print(f"{newest} lists no tables: not a backup")
         return 1
     name = args.scratch or await _restore(remote, env, own, args.target, args.allow_restore_errors)
@@ -112,7 +117,7 @@ async def drill(args) -> int:
     finally:
         await conn.close()
     rows = compare_counts(expected["tables"], actual)
-    print(f"{expected['dump']} ({expected['bytes']} bytes, taken {expected['taken_at']}) vs {name}")
+    print(f"{own} ({expected.get('bytes')} bytes, taken {expected.get('taken_at')}) vs {name}")
     print("table | dump | restored | ok")
     for table, want, got, ok in rows:
         print(f"{table} | {want} | {got} | {'ok' if ok else 'MISMATCH'}")

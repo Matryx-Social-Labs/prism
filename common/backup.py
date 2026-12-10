@@ -16,8 +16,8 @@ PGPASSWORD and the R2 keys to rclone as RCLONE_CONFIG_R2_*, each in its own proc
 environment, and any stderr quoted in an error is scrubbed of them. Never add -vv or
 --dump to an rclone call: those print the request headers.
 
-    python -m common.backup --once --dest /tmp/prism-backups   # a local folder, no R2
-    python -m common.backup --once                              # to R2, from BACKUP_S3_*
+    python -m common.backup --dest /tmp/prism-backups   # one backup now, to a local folder, no R2
+    python -m common.backup                              # one backup now, to R2, from BACKUP_S3_*
 """
 
 import argparse
@@ -139,7 +139,7 @@ async def _reap(*procs: asyncio.subprocess.Process) -> None:
 
 
 async def pipe(src: list[str], src_env: dict[str, str], dst: list[str], dst_env: dict[str, str],
-               timeout: float) -> list[tuple[int, bytes]]:
+               timeout: float | None) -> list[tuple[int, bytes]]:
     """Run `src | dst` with no shell; [(returncode, stderr)] for each. Both are killed on timeout."""
     PIPE = asyncio.subprocess.PIPE
     r, w = os.pipe()
@@ -180,7 +180,7 @@ def newest_counts_name(listing: str) -> str | None:
 
 
 async def newest_counts(remote: str, env: dict[str, str]) -> str | None:
-    return newest_counts_name(await rclone(env, "lsf", remote))
+    return newest_counts_name(await rclone(env, "lsf", remote, "--include", "*.counts.json"))
 
 
 async def run_backup(remote: str, env: dict[str, str]) -> dict:
@@ -202,7 +202,9 @@ async def run_backup(remote: str, env: dict[str, str]) -> dict:
             version = await conn.fetchval("SHOW server_version")
             counts = await count_rows(conn)  # before the dump: the session is then idle until it ends
             (dump_rc, dump_err), (up_rc, up_err) = await pipe(
-                ["pg_dump", "-Fc", "-Z", "zstd:3", f"--snapshot={snapshot}"], pg_env(url),
+                # pg_dump's own session: no parallel workers either (subprocess_env drops any inherited PGOPTIONS)
+                ["pg_dump", "-Fc", "-Z", "zstd:3", f"--snapshot={snapshot}"],
+                pg_env(url) | {"PGOPTIONS": "-c max_parallel_workers_per_gather=0"},
                 ["rclone", "rcat", "--s3-chunk-size", "32M", f"{remote}/{stem}.dump"], env,
                 DUMP_TIMEOUT_S,
             )
@@ -234,7 +236,13 @@ async def alert_if_overdue(remote: str, env: dict[str, str]) -> None:
                  "backup_* log lines; docs/DEPLOYMENT.md Part 6.")
 
 
-async def _check_overdue(remote: str, env: dict[str, str]) -> None:
+async def overdue_check() -> None:
+    """Hourly, independent of the kill switch and of the nightly tick: the email comes within
+    about an hour of the 30-hour mark. Never raises."""
+    dest = r2_destination(get_settings())
+    if dest is None:
+        return  # nothing to list; nightly_backup logs backup_not_configured
+    remote, env = dest
     try:
         await alert_if_overdue(remote, env)
     except Exception as exc:  # noqa: BLE001 — a failed check never stops the dump
@@ -261,8 +269,6 @@ async def nightly_backup() -> None:
             _warned_unconfigured = True
         return
     remote, env = dest
-    # Before the kill switch: switched off for a month must still say so after 30 hours.
-    await _check_overdue(remote, env)
     if not settings.prism_backup_enabled:
         if not _warned_disabled:
             logger.info("backup_disabled")
@@ -303,13 +309,16 @@ def start_scheduler() -> AsyncIOScheduler:
         nightly_backup, CronTrigger(hour="20-23", minute="*/15", timezone="UTC"), id="nightly_backup",
         max_instances=1, coalesce=True,
     )
+    scheduler.add_job(
+        overdue_check, CronTrigger(minute=5, timezone="UTC"), id="backup_overdue_check",
+        max_instances=1, coalesce=True,
+    )
     scheduler.start()
     return scheduler
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m common.backup")
-    parser.add_argument("--once", action="store_true", required=True, help="one backup now (no Redis, no schedule)")
+    parser = argparse.ArgumentParser(prog="python -m common.backup", description="One backup now (no Redis, no schedule).")
     parser.add_argument("--dest", help="a local folder instead of R2")
     args = parser.parse_args(argv)
     dest = (args.dest, {}) if args.dest else r2_destination(get_settings())

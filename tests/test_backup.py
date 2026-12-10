@@ -115,6 +115,7 @@ def night(monkeypatch):
 
     async def rclone(env, *args, **kw):
         state.listed += 1
+        state.list_args = args
         if isinstance(state.newest, Exception):
             raise state.newest
         return state.newest
@@ -141,6 +142,7 @@ def night(monkeypatch):
 async def test_nothing_runs_while_the_variables_are_unset(night):
     night.settings = _settings(backup_s3_bucket="")
     await backup.nightly_backup()
+    await backup.overdue_check()
     assert night.runs == [] and night.redis.keys == {} and night.listed == 0
 
 
@@ -155,7 +157,7 @@ async def test_nothing_runs_with_the_kill_switch_off(night):
 async def test_switched_off_but_configured_still_emails_when_30_hours_pass(night):
     night.settings = _settings(prism_backup_enabled=False)
     night.newest = f"{(night.now - timedelta(hours=31)):prism-%Y%m%dT%H%M%SZ}.counts.json\n"
-    await backup.nightly_backup()
+    await backup.overdue_check()
     assert night.notes == ["backup_overdue"] and night.runs == []
 
 
@@ -226,28 +228,46 @@ def test_the_claim_outlives_the_dump_timeout():
 
 # ── the 30-hour check ──
 
-async def test_no_counts_file_in_30_hours_emails_before_the_dump(night):
+async def test_no_counts_file_in_30_hours_emails(night):
     night.newest = f"{(night.now - timedelta(hours=31)):prism-%Y%m%dT%H%M%SZ}.counts.json\n"
-    await backup.nightly_backup()
+    await backup.overdue_check()
     assert night.notes == ["backup_overdue"]
-    assert night.runs  # the dump still runs
+    assert night.list_args[-2:] == ("--include", "*.counts.json")
 
 
 async def test_a_counts_file_inside_30_hours_sends_nothing(night):
-    await backup.nightly_backup()
-    assert night.notes == []
+    await backup.overdue_check()
+    assert night.notes == [] and night.listed == 1
 
 
-async def test_a_failure_to_list_the_bucket_emails_and_the_dump_still_runs(night):
+async def test_a_failure_to_list_the_bucket_emails_and_raises_nothing(night):
+    night.newest = RuntimeError("rclone lsf exited 1")
+    await backup.overdue_check()
+    assert night.notes == ["backup_overdue_check_failed"]
+
+
+async def test_the_nightly_dump_does_not_wait_on_the_bucket_listing(night):
     night.newest = RuntimeError("rclone lsf exited 1")
     await backup.nightly_backup()
-    assert night.notes == ["backup_overdue_check_failed"] and night.runs
+    assert night.runs and night.listed == 0 and night.notes == []
 
 
 async def test_an_empty_bucket_is_overdue(night):
     night.newest = "prism-20261210T200000Z.dump\n"  # a dump without its counts is not a backup
-    await backup.nightly_backup()
+    await backup.overdue_check()
     assert night.notes == ["backup_overdue"]
+
+
+async def test_the_schedule_dumps_20_to_23_45_utc_and_checks_hourly():
+    sched = backup.start_scheduler()
+    try:
+        nightly, check = sched.get_job("nightly_backup"), sched.get_job("backup_overdue_check")
+        assert str(nightly.trigger) == "cron[hour='20-23', minute='*/15']" and str(nightly.trigger.timezone) == "UTC"
+        assert nightly.func is backup.nightly_backup and nightly.max_instances == 1 and nightly.coalesce
+        assert str(check.trigger) == "cron[minute='5']" and check.func is backup.overdue_check
+        assert check.max_instances == 1 and check.coalesce
+    finally:
+        sched.shutdown(wait=False)
 
 
 # ── run_backup: fakes for asyncpg and the subprocesses ──
@@ -330,7 +350,9 @@ async def test_counts_are_taken_in_the_snapshot_before_the_dump_and_stored_besid
 
     ev = dump.events
     assert ev.index("count") < ev.index("spawn pg_dump -Fc") < ev.index("commit")
-    assert "SET idle_in_transaction_session_timeout = 0" in ev
+    for sql in ("SET statement_timeout = 0", "SET idle_in_transaction_session_timeout = 0",
+                "SET max_parallel_workers_per_gather = 0"):
+        assert sql in ev
     assert "begin {'isolation': 'repeatable_read', 'readonly': True}" in ev
     assert dump.uploaded["tables"] == {"public.events": 7}
     assert dump.uploaded["dump"] == f"{result['stem']}.dump" and dump.uploaded["bytes"] == 4096
@@ -338,6 +360,7 @@ async def test_counts_are_taken_in_the_snapshot_before_the_dump_and_stored_besid
     assert "--snapshot=00000003-1" in pg_argv
     assert all(PASSWORD not in a for argv, _ in dump.procs for a in argv)
     assert pg_env["PGPASSWORD"] == PASSWORD
+    assert pg_env["PGOPTIONS"] == "-c max_parallel_workers_per_gather=0"  # pg_dump's own session too
     assert dump.stdin["pg_dump -Fc"] == asyncio.subprocess.DEVNULL
     assert dump.stdin["rclone lsjson"] == asyncio.subprocess.DEVNULL
 
@@ -514,8 +537,27 @@ def _args(**kw):
                                "scratch": None, "allow_restore_errors": False} | kw))
 
 
-async def test_a_matching_drill_passes(drill):
+async def test_a_matching_drill_passes_and_the_restore_has_no_timeout(drill):
     assert await restore_drill.drill(_args()) == 0
+    assert drill.restored[0][-1] is None  # a production restore builds HNSW indexes: wait, never time out
+
+
+async def test_a_manifest_without_bytes_or_taken_at_still_compares(drill):
+    del drill.counts["bytes"], drill.counts["taken_at"]
+    assert await restore_drill.drill(_args()) == 0
+
+
+@pytest.mark.parametrize(("manifest", "code"), [("not json", 2), ("[1]", 2), ({"tables": ["public.a"]}, 1)])
+async def test_a_malformed_manifest_fails_before_the_restore(drill, monkeypatch, manifest, code):
+    if isinstance(manifest, dict):
+        drill.counts.update(manifest)
+    else:
+        async def raw(env, *args, **kw):
+            return manifest
+
+        monkeypatch.setattr(restore_drill, "rclone", raw)
+    assert await restore_drill.drill(_args()) == code
+    assert drill.restored == []
 
 
 async def test_a_pg_restore_error_fails_the_drill_even_when_the_counts_match(drill):
