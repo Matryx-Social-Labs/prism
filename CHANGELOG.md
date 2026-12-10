@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.21] - 2026-12-10
+
+### Fixed — a database outage no longer re-runs every held message's paid work every five minutes (T-025-d)
+- **While a topic is in an outage, one message per five minutes runs; the rest wait.** Before, every held
+  message re-ran its handler on each redelivery, and enrichment's handler pays for the extraction before the
+  write that fails. A simulated one-hour outage across twelve messages now makes 16 handler calls; it made 144.
+  When a message succeeds again, the others follow on their next redelivery.
+- **The same message is not tried twice in a row.** A message that fails for its own reason cannot keep the
+  one slot and hold healthy messages back.
+- **An outage ends after six hours.** Messages still failing then are dead-lettered, each with one error
+  line. More than three messages failing at once with a per-query resource error (Postgres 53400, 53200) were
+  held and re-run without end. The longest measured outage was 1 h 40 min.
+- **A message leaves the outage count whenever it is acknowledged**, so leftovers cannot make a later outage
+  inherit an old clock. The outage alert now starts ten minutes into an outage.
+- No setting, model call or API response changes. A topic that is not in an outage pays one extra Redis read
+  per message.
 ## [0.0.141.20] - 2026-12-10
 
 ### Changed — the Stories list reads counts and photos stored on the story row (T-007-b)
