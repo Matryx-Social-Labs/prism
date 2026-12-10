@@ -35,7 +35,7 @@ def test_the_runtime_only_variables_are_documented():
     """These are read via os.environ and never appear in Settings, so this file
     is the ONLY place they are written down."""
     for var in (
-        "PRISM_SERVICE_ROLE", "PRISM_STAGES",
+        "PRISM_SERVICE_ROLE",
         "PRISM_REQUIRE_DB", "LOG_LEVEL", "PORT",
     ):
         assert var in _declared(), f"{var} is read from os.environ but undocumented"

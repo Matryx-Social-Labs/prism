@@ -25,6 +25,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from classification.consumer import handle_raw_item
 from common import stream
+from common.config import get_settings
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
 from common.sentry import init as init_sentry
@@ -36,9 +37,9 @@ setup_logging()
 init_sentry("worker")
 logger = get_logger("worker")
 
-INGEST_INTERVAL_MINUTES = int(os.environ.get("PRISM_INGEST_INTERVAL_MINUTES", "5"))
-REQUEUE_INTERVAL_MINUTES = int(os.environ.get("PRISM_REQUEUE_INTERVAL_MINUTES", "10"))
-CONSUMER_NAME = os.environ.get("PRISM_CONSUMER_NAME", "worker-1")
+INGEST_INTERVAL_MINUTES = get_settings().prism_ingest_interval_minutes
+REQUEUE_INTERVAL_MINUTES = get_settings().prism_requeue_interval_minutes
+CONSUMER_NAME = get_settings().prism_consumer_name
 
 ALL_STAGES = ["ingestion", "classification", "enrichment", "correlation"]
 
@@ -47,7 +48,7 @@ def parse_stages() -> list[str]:
     parser = argparse.ArgumentParser(prog="python -m worker")
     parser.add_argument(
         "--stages",
-        default=os.environ.get("PRISM_STAGES", "all"),
+        default=get_settings().prism_stages,
         help="Comma-separated subset of: ingestion,classification,enrichment,correlation (default: all)",
     )
     args = parser.parse_args()
@@ -63,11 +64,11 @@ def parse_stages() -> list[str]:
 SWEEP_INTERVAL_S = 5
 
 
-BUDGET_INTERVAL_S = int(os.environ.get("PRISM_BUDGET_INTERVAL_S", "900"))
+BUDGET_INTERVAL_S = get_settings().prism_budget_interval_s
 # LLM calls in flight for enrichment. OpenRouter reserves each call's ceiling
 # against the balance, so this is also how hard the pipeline leans on it;
 # lower it (a redeploy) when the balance is thin.
-ENRICH_CONCURRENCY = int(os.environ.get("PRISM_ENRICH_CONCURRENCY", "12"))
+ENRICH_CONCURRENCY = get_settings().prism_enrich_concurrency
 
 
 async def _budget_watch() -> None:
@@ -92,7 +93,7 @@ async def _analysis_sweeper() -> None:
         await asyncio.sleep(SWEEP_INTERVAL_S)
 
 
-TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
+TRENDING_INTERVAL_S = get_settings().prism_trending_interval_s
 
 
 async def _trending_reconciler() -> None:
@@ -120,7 +121,7 @@ async def _trending_reconciler() -> None:
             logger.exception("breaking_marker_error")
 
 
-STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))
+STORY_MERGE_INTERVAL_S = get_settings().prism_story_merge_interval_s
 
 
 async def _story_merger() -> None:
@@ -150,7 +151,7 @@ async def _story_merger() -> None:
             logger.exception("story_merge_error")
 
 
-QUOTES_INTERVAL_S = int(os.environ.get("PRISM_QUOTES_INTERVAL_S", "900"))
+QUOTES_INTERVAL_S = get_settings().prism_quotes_interval_s
 
 
 async def _quote_reconciler() -> None:
@@ -172,7 +173,7 @@ async def _quote_reconciler() -> None:
             logger.exception("quote_reconciler_error")
 
 
-LENS_SWEEP_INTERVAL_S = int(os.environ.get("PRISM_LENS_SWEEP_INTERVAL_S", "300"))
+LENS_SWEEP_INTERVAL_S = get_settings().prism_lens_sweep_interval_s
 
 
 async def _lens_brief_sweeper() -> None:
@@ -214,7 +215,7 @@ async def _health_server() -> None:
 
 
 async def main(stages: list[str]) -> None:
-    statement_timeout = os.environ.get("PRISM_WORKER_STATEMENT_TIMEOUT") or WORKER_STATEMENT_TIMEOUT
+    statement_timeout = get_settings().prism_worker_statement_timeout or WORKER_STATEMENT_TIMEOUT
     set_default_statement_timeout(statement_timeout)
     logger.info("worker_starting", stages=stages, consumer=CONSUMER_NAME, statement_timeout=statement_timeout)
 
@@ -257,7 +258,7 @@ async def main(stages: list[str]) -> None:
         from xposts.runner import run_xposts
 
         scheduler.add_job(
-            run_xposts, IntervalTrigger(minutes=int(os.environ.get("PRISM_X_POLL_MINUTES", "10"))),
+            run_xposts, IntervalTrigger(minutes=get_settings().prism_x_poll_minutes),
             id="xposts", max_instances=1, coalesce=True,
             next_run_time=datetime.now(UTC) + timedelta(seconds=120),
         )

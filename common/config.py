@@ -2,7 +2,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -232,6 +232,32 @@ class Settings(BaseSettings):
     # tuned on 100–150-word windows; a post is 30–60 words — re-measure with
     # tools/gold_xposts before trusting it.
     prism_x_min_cos: float = 0.84
+    # What the API SERVES, apart from what the pipeline RUNS (T-003): read by
+    # api/routes/events.py and feed.py in place of the three flags above. Unset
+    # means that flag's value in this service, so nothing changes until one is set.
+    prism_quote_verdicts_serve: bool | None = None
+    prism_x_serve: bool | None = None
+    prism_podcasts_serve: bool | None = None
+
+    # The worker's schedule and process knobs (worker/__main__.py unless noted).
+    # Empty timeouts mean common/db.py's constants (WORKER_STATEMENT_TIMEOUT,
+    # MIGRATION_LOCK_TIMEOUT).
+    prism_stages: str = "all"
+    prism_consumer_name: str = "worker-1"
+    prism_ingest_interval_minutes: int = 5
+    prism_requeue_interval_minutes: int = 10
+    prism_budget_interval_s: int = 900
+    prism_enrich_concurrency: int = 12
+    prism_trending_interval_s: int = 600
+    prism_story_merge_interval_s: int = 3600
+    prism_quotes_interval_s: int = 900
+    prism_lens_sweep_interval_s: int = 300
+    prism_x_poll_minutes: int = 10
+    prism_worker_statement_timeout: str = ""
+    prism_migration_lock_timeout: str = ""  # common/db.py, alembic's connection
+    prism_embed_threads: int = 4  # common/embeddings.py
+    prism_stream_maxlen: int = 100_000  # common/stream.py
+    prism_model_transcribe: str = "openai/whisper-large-v3"  # podcasts/transcribe.py
 
     # Typed decisions on TypeSafe Jev through OpenRouter's Decisions API
     # (common/decisions.py). `off`: the LLM gate and classifier as before.
@@ -333,6 +359,16 @@ class Settings(BaseSettings):
 
     # Sources
     x_bearer_token: str = Field("", repr=False)  # X API app-only bearer (console.x.com), pay-per-use
+
+    @model_validator(mode="after")
+    def _serve_follows_pipeline(self) -> "Settings":
+        if self.prism_quote_verdicts_serve is None:
+            self.prism_quote_verdicts_serve = self.prism_quote_verdicts
+        if self.prism_x_serve is None:
+            self.prism_x_serve = self.prism_x_enabled
+        if self.prism_podcasts_serve is None:
+            self.prism_podcasts_serve = self.prism_podcasts_enabled
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

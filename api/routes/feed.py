@@ -192,7 +192,7 @@ async def attach_clip_shows(db: AsyncSession, page: list[FeedItem]) -> None:
     """"Heard on N shows" on a row: the podcast shows with a clip on the story,
     best first, at most three. One query for the page; nothing when the clips
     pipeline is off (see api.routes.events.event_clips)."""
-    if not page or not get_settings().prism_podcasts_enabled:
+    if not page or not get_settings().prism_podcasts_serve:
         return
     rows = (
         await db.execute(

@@ -1,0 +1,4 @@
+# The Dockerfile copies the whole build context; local env files carry real keys.
+.env
+.env.*
+!.env.example

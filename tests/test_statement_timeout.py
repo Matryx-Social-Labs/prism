@@ -219,10 +219,13 @@ async def test_migrations_connect_under_a_lock_timeout(env, expected, monkeypatc
         monkeypatch.delenv("PRISM_MIGRATION_LOCK_TIMEOUT", raising=False)
     else:
         monkeypatch.setenv("PRISM_MIGRATION_LOCK_TIMEOUT", env)
+    get_settings.cache_clear()
     # The same connect_args db/env.py hands alembic's engine.
-    engine = create_async_engine(
-        get_settings().database_url, poolclass=NullPool, connect_args=db.migration_connect_args()
-    )
+    try:
+        connect_args = db.migration_connect_args()
+    finally:
+        get_settings.cache_clear()
+    engine = create_async_engine(get_settings().database_url, poolclass=NullPool, connect_args=connect_args)
     try:
         async with engine.connect() as conn:
             assert (await conn.execute(text("SHOW lock_timeout"))).scalar() == expected
@@ -252,10 +255,14 @@ async def test_worker_startup_sets_the_statement_timeout(monkeypatch, env, expec
         monkeypatch.delenv("PRISM_WORKER_STATEMENT_TIMEOUT", raising=False)
     else:
         monkeypatch.setenv("PRISM_WORKER_STATEMENT_TIMEOUT", env)
+    get_settings.cache_clear()
 
     # Act
-    with pytest.raises(_StopMain):
-        await worker_main.main(["correlation"])
+    try:
+        with pytest.raises(_StopMain):
+            await worker_main.main(["correlation"])
+    finally:
+        get_settings.cache_clear()
 
     # Assert
     assert seen == [expected]

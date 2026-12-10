@@ -1,4 +1,3 @@
-import os
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -76,7 +75,7 @@ def server_settings() -> dict[str, str]:
 
 def migration_connect_args() -> dict:
     """connect_args for alembic's engine (db/env.py)."""
-    timeout = os.environ.get("PRISM_MIGRATION_LOCK_TIMEOUT") or MIGRATION_LOCK_TIMEOUT
+    timeout = get_settings().prism_migration_lock_timeout or MIGRATION_LOCK_TIMEOUT
     return {"server_settings": {"lock_timeout": _duration(timeout)}}
 
 
