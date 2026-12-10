@@ -15,8 +15,6 @@ from enrichment.claims import verify_claims
 from enrichment.schemas import (
     ARTICLE_FORMS,
     EVENT_TYPES,
-    FIGURE_BOUNDS,
-    IDENTIFIER_KINDS,
     ArticleExtraction,
     SharedExtraction,
 )
@@ -40,9 +38,16 @@ def pctl(values: list[float], q: float) -> float | None:
     return s[max(0, math.ceil(q * len(s)) - 1)]
 
 
+# common/llm.py's failures after every attempt answered (and was recorded). Any other failure (the
+# deadline, a raise before a response) may hold an attempt with no usage: its cost is unknown.
+ANSWERED_FAILURES = ("ValueError: structured_chat failed after", "LlmEmptyResponse:")
+
+
 def _unpriced(row: dict) -> bool:
-    """An attempt reported no cost: the row is left out of every cost figure, never counted as 0."""
-    return any(a["cost"] is None for a in row["attempts"])
+    """An attempt reported no cost, or a failed call may hold one that never answered: the row is
+    left out of every cost figure, never counted as 0."""
+    unanswered = not row["ok"] and not (row["error"] or "").startswith(ANSWERED_FAILURES)
+    return unanswered or any(a["cost"] is None for a in row["attempts"])
 
 
 def _cost(row: dict) -> float:
@@ -140,7 +145,7 @@ def _clean(x: dict, y: dict) -> str | None:
 
 
 def _every(x: dict, y: dict) -> str | None:
-    """Every paired article, ok or failed, as long as every attempt reported its cost."""
+    """Every paired article, ok or failed, as long as every attempt answered and reported its cost."""
     return "unpriced" if _unpriced(x) or _unpriced(y) else None
 
 
@@ -216,14 +221,15 @@ def _cost_table(calls: list[dict]) -> None:
             cached = f"{sum(a['cached_tokens'] for a in firsts) / prompt:.3f}" if prompt else "-"
             print(f"  {scope:4} {arm:4} mean {_mean(ok)} (n={len(ok)})  per call {_mean(every)} (n={len(every)})  "
                   f"cached/prompt {cached} (n={len(firsts)}){_unpriced_note(len(rs) - len(every))}")
+        mix = "  unweighted (sample mix, not production's language share)" if scope == "all" else ""
         for arm, ref in COST_PAIRS:
             p, e = paired(rows, arm, ref), paired(rows, arm, ref, keep=_every)
             if p["n"] or p["out"]:
                 print(f"  {scope:4} {arm}/{ref} {_ci(p)} (n={p['n']} articles; left out {p['out']['left_out']}: "
-                      f"another model or provider, or no cost; failed in either arm {p['out']['failed_either']})")
+                      f"another model or provider, or no cost; failed in either arm {p['out']['failed_either']}){mix}")
             if e["n"] or e["out"]:
                 print(f"  {scope:4} {arm}/{ref} every paired article {_ci(e)} (n={e['n']} articles, ok or failed; "
-                      f"left out for an unpriced attempt {e['out']['unpriced']})")
+                      f"left out for an unpriced or unanswered attempt {e['out']['unpriced']}){mix}")
 
 
 # --- items ---------------------------------------------------------------------
@@ -245,8 +251,9 @@ def _identifier_items(shared: SharedExtraction, folded: tuple[str, ...]) -> list
             passed += 1
             reason = "over_cap" if passed > facts.MAX_IDENTIFIERS else None
         shown = "[refused]" if reason == "identifier_sensitive" else ident.value  # never written where a person reads
-        kind = "other" if reason is None and ident.kind not in IDENTIFIER_KINDS else ident.kind  # as verify_facts stores it
-        out.append({"kind": "identifier", "identifier_kind": kind, "value": shown, "kept": reason is None,
+        # The model's own kind, kept or not (verify_facts stores an off-list one as "other"): a normalised
+        # value on kept rows only would tell the labeller which rows were kept.
+        out.append({"kind": "identifier", "identifier_kind": ident.kind, "value": shown, "kept": reason is None,
                     "reason": reason})
     return out
 
@@ -258,8 +265,6 @@ def _figure_items(shared: SharedExtraction, hay: tuple[str, ...]) -> list[dict]:
         if reason is None:
             passed += 1
             reason = "over_cap" if passed > facts.MAX_FIGURES else None
-        if reason is None and fig.bound not in FIGURE_BOUNDS:
-            fig = fig.model_copy(update={"bound": None})  # as verify_facts stores it
         out.append({"kind": "figure", **fig.model_dump(mode="json"), "kept": reason is None, "reason": reason})
     return out
 
@@ -275,7 +280,7 @@ def items(call_row: dict, article_row: dict) -> list[dict]:
     out = [*_identifier_items(shared, folded), *_figure_items(shared, hay)]
     if shared.place is not None:
         kept = facts._place(shared, folded, Counter())
-        out.append({"kind": "place", **(kept or shared.place).model_dump(mode="json"), "kept": kept is not None,
+        out.append({"kind": "place", **shared.place.model_dump(mode="json"), "kept": kept is not None,
                     "reason": None if kept else "place_not_verbatim"})
     if shared.occurred_at is not None:
         out.append({"kind": "date", "occurred_at": shared.occurred_at, "kept": True, "reason": None})

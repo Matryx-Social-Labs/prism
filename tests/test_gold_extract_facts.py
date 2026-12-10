@@ -69,7 +69,7 @@ def test_the_sheet_is_blind_and_holds_every_kept_item_and_capped_drops(run_dir):
 
     labels = run_dir / "labels"
     rows = _sheet_rows(labels / "sheet.csv")
-    key = json.loads((labels / "key.json").read_text())
+    key = json.loads((run_dir / "key.json").read_text())
     header = (labels / "sheet.csv").read_text(encoding="utf-8-sig").splitlines()[0].split(",")
     assert (labels / "sheet.csv").read_bytes().startswith(codecs.BOM_UTF8), "so a spreadsheet shows Indic titles"
     assert header == gx.COLUMNS
@@ -104,9 +104,9 @@ def test_a_sensitive_identifier_is_in_no_file_but_is_counted(run_dir):
     gx.sheet(run_dir, per_cell=15, force=False)
 
     labels = run_dir / "labels"
-    for path in [labels / "sheet.csv", labels / "key.json"]:
+    for path in [labels / "sheet.csv", run_dir / "key.json"]:
         assert SENSITIVE not in path.read_text() and "[refused]" not in path.read_text()
-    key = json.loads((labels / "key.json").read_text())
+    key = json.loads((run_dir / "key.json").read_text())
     assert "identifier_sensitive" not in {v["reason"] for v in key["rows"].values()}
     assert key["population"]["en|identifier|identifier_sensitive"] == 1
     assert key["population"]["en|identifier|identifier_not_verbatim"] == 3
@@ -141,7 +141,19 @@ def test_the_key_is_written_before_the_sheet(run_dir, monkeypatch):
 
     with pytest.raises(OSError):
         gx.sheet(run_dir, per_cell=15, force=False)
-    assert (run_dir / "labels" / "key.json").exists() and not (run_dir / "labels" / "sheet.csv").exists()
+    assert (run_dir / "key.json").exists() and not (run_dir / "labels" / "sheet.csv").exists()
+
+
+def test_the_key_sits_in_the_bench_folder_never_in_the_labellers_folder(run_dir, capsys, monkeypatch):
+    # F5 (final review): labels/ is handed to the labeller; key.json says which items were kept.
+    gx.sheet(run_dir, per_cell=15, force=False)
+
+    assert (run_dir / "key.json").exists() and not (run_dir / "labels" / "key.json").exists()
+    out = capsys.readouterr().out
+    assert (f"give the labeller {run_dir / 'labels' / 'sheet.csv'} and {run_dir / 'labels' / 'texts'}/ only; "
+            f"never {run_dir / 'key.json'}") in out
+    monkeypatch.setattr("sys.argv", ["gx", "score", str(run_dir / "labels" / "sheet.csv")])
+    assert gx.main() == 0, "score finds the key in the bench folder by default"
 
 
 def test_the_sheet_counts_calls_whose_article_is_missing(run_dir, capsys):
@@ -184,6 +196,15 @@ def test_the_audit_holds_every_n_and_a_random_draw_of_correct_kept_rows_per_kind
     assert [int(r["n"]) for r in _sheet_rows(tmp_path / "labels" / "audit.csv")] == ns, "seeded"
     gx.audit(sheet, tmp_path, force=True, per_kind=100)
     assert {int(r["n"]) for r in _sheet_rows(tmp_path / "labels" / "audit.csv")} == {*range(1, 34), *range(41, 52)}
+
+
+def test_the_audit_draws_from_the_feeds_stratum_and_keeps_every_n(tmp_path):
+    # F8 (final review): the draw is per kind from `feeds`; a row with an n is audited from any stratum.
+    sheet = _labelled(tmp_path, [_ident("y"), _ident("y", stratum="urls"), _ident("n", stratum="urls")])
+
+    gx.audit(sheet, tmp_path, force=False, per_kind=100)
+
+    assert [int(r["n"]) for r in _sheet_rows(tmp_path / "labels" / "audit.csv")] == [1, 3]
 
 
 def test_an_existing_audit_is_kept_unless_forced(tmp_path):
@@ -345,6 +366,7 @@ def test_the_audit_reads_both_directions_and_freeze_round_trips_without_text(tmp
     _write(tmp_path / "audit.csv", [{"n": 1, "article_id": "a0", "kind": "identifier", "is_identifier": "n"},
                                     {"n": 2, "article_id": "a0", "kind": "identifier", "is_identifier": "y"},
                                     {"n": 3, "article_id": "a0", "kind": "identifier", "is_identifier": "u"},
+                                    {"n": 4, "article_id": "a0", "kind": "identifier"},  # left blank
                                     {"n": 5, "article_id": "a0", "kind": "identifier", "is_identifier": "y"},
                                     {"n": 6, "article_id": "a0", "kind": "figure", "counts_ok": "n"},
                                     {"n": 7, "article_id": "a0", "kind": "identifier", "is_identifier": "n"}])
@@ -354,9 +376,10 @@ def test_the_audit_reads_both_directions_and_freeze_round_trips_without_text(tmp
 
     out = capsys.readouterr().out
     assert "AUDIT: 6 rows answered by the founder" in out and "kappa" not in out
-    assert "identifier random audited correct rows: founder confirmed 1 of 3" in out, "a dropped row is not drawn"
+    assert "identifier random audited correct rows: founder confirmed 1 of 4 (1 unanswered)" in out, \
+        "a dropped row is not drawn; a blank one is drawn and not confirmed"
     assert "identifier is_identifier flips {'n→y': 1, 'y→n': 2, 'y→u': 1}" in out
-    assert "figure     random audited correct rows: founder confirmed 0 of 1" in out
+    assert "figure     random audited correct rows: founder confirmed 0 of 1 (0 unanswered)" in out
     assert "figure     counts_ok     flips {'y→n': 1}" in out and "figure     unit_ok       flips {}" in out
     assert "identifier all  3 of 5" in out, "the audit's answers override the labeller's, both ways"
     lines = [json.loads(x) for x in frozen.read_text().splitlines()]
@@ -409,3 +432,32 @@ def test_an_audit_row_that_is_not_the_sheets_row_is_refused(tmp_path, field):
 
     with pytest.raises(SystemExit, match="audit row n=2: its article_id and kind are not the sheet's row n=2"):
         gx.score(sheet, tmp_path / "audit.csv", tmp_path / "key.json", None)
+
+
+def test_the_verdict_is_decided_on_the_lower_of_the_labellers_and_the_merged_precision(tmp_path, capsys):
+    # F1 (final review): the audit re-judges every n but only a draw of the y rows, so merged precision rises
+    # more easily than it falls; the gate reads the lower of the two.
+    specs = [_ident("n" if i % 4 == 0 else "y", article=f"a{i // 3}") for i in range(240)]  # 80 articles
+    sheet = _labelled(tmp_path, specs)
+    _write(tmp_path / "audit.csv", [{"n": n, "article_id": s["article_id"], "kind": "identifier", "is_identifier": "y"}
+                                    for n, s in enumerate(specs, 1) if s["is_identifier"] == "n"])
+
+    gx.score(sheet, tmp_path / "audit.csv", tmp_path / "key.json", None)
+
+    out = capsys.readouterr().out
+    assert "identifier all  1.000 [1.000, 1.000] (240 items, 80 articles" in out
+    assert "identifier labeller only 0.750 [" in out
+    assert "identifier VERDICT FAIL on the labeller only (the lower of merged and labeller only)" in out
+    assert "figure     VERDICT undecided" in out and "place      VERDICT" not in out
+
+
+def test_the_verdict_rule():
+    def p(k, n, articles, lo, hi):
+        return {"k": k, "n": n, "articles": articles, "lo": lo, "hi": hi}
+
+    assert gx.verdict(p(196, 200, 60, 0.92, 0.99)) == "PASS"
+    assert gx.verdict(p(196, 200, 59, 0.92, 0.99)) == "undecided", "too few articles"
+    assert gx.verdict(p(190, 199, 60, 0.92, 0.99)) == "undecided", "too few items"
+    assert gx.verdict(p(196, 200, 60, 0.91, 0.99)) == "undecided"
+    assert gx.verdict(p(180, 200, 60, 0.85, 0.949)) == "FAIL"
+    assert gx.verdict(p(5, 10, 5, None, None)) == "undecided", "no interval"

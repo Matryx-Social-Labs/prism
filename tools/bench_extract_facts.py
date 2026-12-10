@@ -24,6 +24,7 @@ validated output, so the report (and the label sheet) can be replayed after enri
 changes without paying again.
 
   uv run python -m tools.bench_extract_facts sample --per-language 5
+        (the TOTAL per language in the folder, not an increment: three sittings are 10, then 20, then 30)
   uv run python -m tools.bench_extract_facts run --arms base on --per-language 5 --budget 0.10
         (--budget caps the whole folder: calls from earlier runs count against it)
   uv run python -m tools.bench_extract_facts report
@@ -256,6 +257,9 @@ async def sample(per_language: int, languages: list[str] | None, urls: Path | No
         print(f"  {empty} articles with no text (the fetch failed) are left out: never paid for")
     _append(path, rows)
     print(f"  {len(rows)} new articles -> {path}; by language {dict(Counter(r['language'] for r in rows))}")
+    added = Counter(r["language"] for r in rows if r["stratum"] == "feeds")
+    for lang in sorted(have | added):
+        print(f"  {lang}: had {have[lang]}, added {added[lang]}, total {have[lang] + added[lang]}")
     print(f"  biases: {BIASES}")
     return 0
 
@@ -454,11 +458,19 @@ async def run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _positive(value: str) -> float:
+    if (x := float(value)) <= 0:
+        raise argparse.ArgumentTypeError(f"{value} is not above 0 (the budget reserves it per call in flight)")
+    return x
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("sample")
-    s.add_argument("--per-language", type=int, required=True)
+    s.add_argument("--per-language", type=int, required=True,
+                   help="the TOTAL per language in the folder's feeds sample, not an increment: three sittings "
+                        "are 10, then 20, then 30")
     s.add_argument("--languages", nargs="+")
     s.add_argument("--urls", type=Path, help="lines of url<TAB>language<TAB>group (group optional)")
     r = sub.add_parser("run")
@@ -467,7 +479,7 @@ def main() -> int:
     r.add_argument("--languages", nargs="+")
     r.add_argument("--stratum", nargs="+", choices=["feeds", "urls"])
     r.add_argument("--budget", type=float, required=True, help="USD for everything in --dir, earlier runs included; a hard stop")
-    r.add_argument("--ceiling", type=float, default=CEILING_USD, help="USD a failed or unpriced call counts at")
+    r.add_argument("--ceiling", type=_positive, default=CEILING_USD, help="USD a failed or unpriced call counts at")
     r.add_argument("--concurrency", type=int, default=4)
     rep = sub.add_parser("report")
     for p in (s, r, rep):
