@@ -3,9 +3,8 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.7] - 2026-12-10
+## [0.0.141.8] - 2026-12-10
 
-<<<<<<< HEAD
 ### Removed — the retired story layer's code (T-004)
 - **The Leiden story layer is deleted.** The partition, its veto and reconcile loops, the branch tree and the
   route map, their tools and their tests are gone: about 6,000 lines. The tables they wrote stay until a later
@@ -16,7 +15,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **The worker warns once when stories are not live** (`trending_not_live`): the story list does not move.
 - `igraph`, `leidenalg` and `networkx` are no longer dependencies. `make sweep` and `make score` are removed;
   `uv run python -m tools.score_clustering` still runs.
-=======
+
+## [0.0.141.7] - 2026-12-10
+
 ### Fixed — a stream message that keeps failing as a passing fault is no longer retried for ever in silence (T-025-b)
 - **A poisoned message is dead-lettered.** A message whose handler keeps failing with a passing fault (a
   timeout, a connection or OS error) was redelivered for ever, never dead-lettered, never reported. It is now
@@ -28,7 +29,6 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   disturb it. A Redis error leaves the message pending.
 - **A balance that cannot be read becomes an error.** The budget refresh logs an error on every 4th
   consecutive failure, once an hour, instead of a warning each time.
->>>>>>> origin/dev
 
 ## [0.0.141.6] - 2026-12-10
 
