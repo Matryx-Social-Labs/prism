@@ -472,9 +472,10 @@ async def _handle_one(r, topic: str, group: str, handler, message, consumer_name
     except asyncio.CancelledError:
         raise
     except Exception as exc:
+        cause = _is_transient(exc)
         if (
-            _is_transient(exc) or await _timed_out_early(r, topic, entry_id, exc)
-        ) and not await _transient_poisoned(r, topic, entry_id):
+            cause or await _timed_out_early(r, topic, entry_id, exc)
+        ) and not await _transient_poisoned(r, topic, entry_id, type(cause or exc).__name__):
             # Infrastructure is down, not the message: leave it pending so
             # XAUTOCLAIM redelivers it, and slow down instead of burning the
             # queue (a DB outage once acked-and-dropped 885 messages here).
@@ -513,7 +514,7 @@ async def _timed_out_early(r, topic: str, entry_id, exc: BaseException) -> bool:
     return int(timeouts) < STATEMENT_TIMEOUTS_BEFORE_DEAD
 
 
-async def _transient_poisoned(r, topic: str, entry_id) -> bool:
+async def _transient_poisoned(r, topic: str, entry_id, cause: str) -> bool:
     """True when this transient failure is the message's own: its TRANSIENT_FAILURES_BEFORE_DEAD-th,
     with at most TRANSIENT_POISON_MAX_MESSAGES of the topic's messages failing. More failing is
     an outage: reported once per TRANSIENT_OUTAGE_ALERT_S, never dead-lettered. A Redis
@@ -532,7 +533,7 @@ async def _transient_poisoned(r, topic: str, entry_id) -> bool:
             if failures >= TRANSIENT_OUTAGE_ALERT_AFTER and await asyncio.wait_for(
                 r.set(f"transient_alert:{topic}", 1, nx=True, ex=TRANSIENT_OUTAGE_ALERT_S), COUNT_TIMEOUT_S
             ):
-                logger.error("handler_transient_outage", topic=topic, failing=failing)
+                logger.error("handler_transient_outage", topic=topic, failing=failing, cause=cause)
             if failures > TRANSIENT_OUTAGE_ALERT_AFTER:
                 await asyncio.wait_for(r.set(key, TRANSIENT_OUTAGE_ALERT_AFTER, keepttl=True), COUNT_TIMEOUT_S)
             return False
@@ -554,17 +555,17 @@ async def _transient_poisoned(r, topic: str, entry_id) -> bool:
 _SERVER_UNAVAILABLE = (InsufficientResourcesError, AdminShutdownError, CrashShutdownError, CannotConnectNowError)
 
 
-def _is_transient(exc: BaseException | None) -> bool:
-    """Connection-level failures, or a server that cannot serve, anywhere in the
-    exception chain (SQLAlchemy's DBAPIError reaches the asyncpg error by __cause__)."""
+def _is_transient(exc: BaseException | None) -> BaseException | None:
+    """The connection-level failure, or the server that cannot serve, in the exception
+    chain (SQLAlchemy's DBAPIError reaches the asyncpg error by __cause__); None if none."""
     seen: set[int] = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
         if isinstance(exc, (ConnectionError, OSError, TimeoutError, *_SERVER_UNAVAILABLE)):
-            return True
+            return exc
         if getattr(exc, "connection_invalidated", False):  # sqlalchemy DBAPIError
-            return True
+            return exc
         if "connect" in type(exc).__name__.lower():  # asyncpg/redis *Connection* errors
-            return True
+            return exc
         exc = exc.__cause__ or exc.__context__
-    return False
+    return None

@@ -13,6 +13,7 @@ collected, paid for, and never enriched.
 
 import asyncio
 
+import asyncpg.exceptions as pg
 import pytest
 
 from common import stream
@@ -273,9 +274,11 @@ async def test_a_long_handler_renews_its_claim(monkeypatch):
 class _Log:
     def __init__(self):
         self.errors: list[str] = []
+        self.fields: list[dict] = []
 
     def error(self, name, **kw):
         self.errors.append(name)
+        self.fields.append(kw)
 
     exception = error
 
@@ -518,6 +521,8 @@ def _as_sqlalchemy_raises(exc):
     from sqlalchemy.dialects.postgresql.asyncpg import PGDialect_asyncpg
     from sqlalchemy.exc import DBAPIError
 
+    # Deliberately mirrors the dialect's raise-from shape, checked against a real engine:
+    # DBAPIError -> the dialect's Error (.orig) -> the asyncpg exception, by __cause__.
     table = PGDialect_asyncpg.import_dbapi()._asyncpg_error_translate
     adapted = next(table[c] for c in type(exc).__mro__ if c in table)(f"{type(exc)}: {exc}")
     adapted.sqlstate = exc.sqlstate
@@ -527,16 +532,13 @@ def _as_sqlalchemy_raises(exc):
     return wrapped
 
 
-def _raw(exc):
-    return exc
+_FORMS = pytest.mark.parametrize("form", [lambda e: e, _as_sqlalchemy_raises], ids=["raw", "wrapped"])
 
 
-@pytest.mark.parametrize("form", [_raw, _as_sqlalchemy_raises])
+@_FORMS
 async def test_a_full_disk_across_a_topic_dead_letters_nothing(harness, form):
-    from asyncpg.exceptions import DiskFullError
-
     async def disk_full(payload):
-        raise form(DiskFullError("could not resize shared memory segment: No space left on device"))
+        raise form(pg.DiskFullError("could not resize shared memory segment: No space left on device"))
 
     clock, log, fake = harness
     for _ in range(10):
@@ -544,24 +546,19 @@ async def test_a_full_disk_across_a_topic_dead_letters_nothing(harness, form):
         clock[0] += 30
     assert fake.dead == [] and fake.acked == []
     assert log.errors == ["handler_transient_outage"]
+    assert log.fields[0]["cause"] == "DiskFullError"
 
 
-def _server_errors(*names):
-    import asyncpg.exceptions as pg
-
-    return [getattr(pg, n)(n) for n in names]
-
-
-@pytest.mark.parametrize("form", [_raw, _as_sqlalchemy_raises])
-@pytest.mark.parametrize("exc", _server_errors(
-    "DiskFullError", "OutOfMemoryError", "TooManyConnectionsError", "ConfigurationLimitExceededError",
-    "InsufficientResourcesError", "CannotConnectNowError", "AdminShutdownError", "CrashShutdownError",
-), ids=type)
-async def test_a_server_that_cannot_serve_is_transient(exc, form):
-    assert stream._is_transient(form(exc))
+@_FORMS
+@pytest.mark.parametrize("cls", [
+    pg.DiskFullError, pg.OutOfMemoryError, pg.TooManyConnectionsError, pg.ConfigurationLimitExceededError,
+    pg.InsufficientResourcesError, pg.CannotConnectNowError, pg.AdminShutdownError, pg.CrashShutdownError,
+], ids=lambda c: c.__name__)
+async def test_a_server_that_cannot_serve_is_transient(cls, form):
+    assert stream._is_transient(form(cls("server unavailable")))
 
 
-@pytest.mark.parametrize("form", [_raw, _as_sqlalchemy_raises])
-@pytest.mark.parametrize("exc", _server_errors("QueryCanceledError", "UniqueViolationError"), ids=type)
-async def test_a_statement_timeout_or_a_bad_row_is_not_transient(exc, form):
-    assert not stream._is_transient(form(exc))
+@_FORMS
+@pytest.mark.parametrize("cls", [pg.QueryCanceledError, pg.UniqueViolationError], ids=lambda c: c.__name__)
+async def test_a_statement_timeout_or_a_bad_row_is_not_transient(cls, form):
+    assert not stream._is_transient(form(cls("the query's own fault")))
