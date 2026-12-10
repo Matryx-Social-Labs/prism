@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.52] - 2026-12-11
+
+### Changed — the worker's and the API's health checks fail when a consumer or the database is down (T-026 phase 1)
+- **The worker's `/healthz` says which consumer stopped.** It answered 200 whatever its consumers were doing;
+  it now answers 503 with each consumer silent for over two minutes (2 × `HEARTBEAT_S`) and how long. A consumer
+  shows life when Redis answers its reclaim pass (every minute), hands it messages, takes a long handler's claim
+  renewal, or after each message it handles. A worker that has started no consumer yet still answers 200.
+- **The API's `/healthz` is 503 when the database cannot serve.** No session, a failing `SELECT 1`, or a
+  freshness query that fails with a lost connection (SQLSTATE class 08) or a full disk (53100, the `/dev/shm`
+  outages, when `SELECT 1` still passed) answers `{"status":"error",…}`. A slow freshness query (statement
+  timeout) or too many connections still answers 200 with freshness "unavailable". A database-down answer is
+  kept 10 seconds, any other a minute.
+- **Railway reads these only while a deployment starts.** A red answer fails that new deployment and leaves a
+  running service alone; it never restarts one. Production `/healthz` must still answer 200 before a promote.
+- **A backlog threshold for the worker is deferred** until a week of `streams.*.waiting` readings sets the number.
+- Known false greens, listed in `docs/DEPLOYMENT.md`: the worker stays 200 while Postgres is down, and a
+  connection drop without a SQLSTATE during the freshness query stays 200.
+
 ## [0.0.141.51] - 2026-12-11
 
 ### Fixed — the backend suite gives the same result on a reused test database (T-032-d)
