@@ -238,6 +238,180 @@ async def _record(target, value):
     target.append(value)
 
 
+# A message misread as a passing fault (T-025-b): a TimeoutError raised by the
+# handler itself was retried for ever at warning level, never dead-lettered, never
+# reported. An outage must still never drain the queue.
+
+
+@pytest.fixture(autouse=True)
+def _fresh_transient_run(monkeypatch):
+    """The run of transient failures is process state: never carry it between tests."""
+    monkeypatch.setattr(stream, "_transient_since", None)
+    monkeypatch.setattr(stream, "_transient_alerted", False)
+
+
+class _Log:
+    def __init__(self):
+        self.errors: list[str] = []
+
+    def error(self, name, **kw):
+        self.errors.append(name)
+
+    exception = error
+
+    def warning(self, *a, **kw):
+        pass
+
+    info = warning
+
+
+class _Pipe:
+    def __init__(self, r):
+        self.r, self.keys = r, []
+
+    def incr(self, key):
+        self.keys.append(key)
+
+    def expire(self, key, ttl):
+        pass
+
+    async def execute(self):
+        if self.r.count_fails:
+            raise ConnectionError("redis down")
+        out = []
+        for key in self.keys:
+            self.r.counts[key] = self.r.counts.get(key, 0) + 1
+            out += [self.r.counts[key], True]
+        return out
+
+
+class _CountingRedis(FakeRedis):
+    def __init__(self, count_fails=False):
+        super().__init__([])
+        self.dead, self.counts, self.count_fails = [], {}, count_fails
+
+    def pipeline(self, transaction=False):
+        return _Pipe(self)
+
+    async def xpending_range(self, *a, **kw):
+        return [{"times_delivered": 1}]
+
+    async def xadd(self, topic, fields, **kw):
+        self.dead.append((topic, fields))
+
+
+@pytest.fixture
+def harness(monkeypatch):
+    """A clock the test moves, no 5 s sleeps, a recording logger, no alert or timing I/O."""
+    clock = [1000.0]
+    log = _Log()
+
+    async def nothing(*a, **kw):
+        return None
+
+    monkeypatch.setattr(stream.asyncio, "sleep", nothing)
+    monkeypatch.setattr(stream, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(stream, "logger", log)
+    monkeypatch.setattr(stream, "_alert_dead_letter", nothing)
+    from common import timings
+    monkeypatch.setattr(timings, "count", nothing)
+    return clock, log
+
+
+def _poison():
+    import json
+    return ("p-0", {"data": json.dumps({"poison": True})})
+
+
+async def _ok(payload):
+    return None
+
+
+async def test_a_handler_that_always_times_out_is_dead_lettered_after_the_limit(harness):
+    """Other messages succeed between its deliveries, so it is the message, not the infrastructure."""
+    clock, log = harness
+    fake = _CountingRedis()
+
+    async def handler(payload):
+        if payload.get("poison"):
+            raise TimeoutError("wait_for inside the handler")
+
+    for delivery in range(1, stream.TRANSIENT_FAILURES_BEFORE_DEAD + 1):
+        assert fake.dead == [], f"dead-lettered after {delivery - 1} deliveries"
+        await stream._handle_one(fake, "topic", "g", handler, _poison())
+        await stream._handle_one(fake, "topic", "g", handler, _msgs(1)[0])
+        clock[0] += 330  # redelivered only after STALE_CLAIM_IDLE_MS idle
+    assert [t for t, _ in fake.dead] == ["topic.dead"]
+    assert "TimeoutError" in fake.dead[0][1]["error"]
+    assert fake.acked.count("p-0") == 1
+    assert len(log.errors) == 1, log.errors
+
+
+async def test_an_outage_loses_nothing_and_is_reported_once_per_run(harness):
+    """Every delivery of every message fails, nothing succeeds: an outage, not poison."""
+    clock, log = harness
+    fake = _CountingRedis()
+
+    async def down(payload):
+        raise ConnectionError("database unavailable")
+
+    async def outage():
+        for _ in range(50):
+            for message in (_poison(), _msgs(1)[0]):
+                await stream._handle_one(fake, "topic", "g", down, message)
+            clock[0] += 30
+
+    await outage()  # 100 deliveries over 1500 s
+    assert fake.dead == [] and fake.acked == []
+    assert log.errors == ["handler_transient_outage"]
+
+    await stream._handle_one(fake, "topic", "g", _ok, _msgs(1)[0])  # recovery closes the run
+    await outage()
+    assert fake.dead == [] and fake.acked == ["0-0"]
+    assert log.errors == ["handler_transient_outage"] * 2
+
+
+async def test_an_uncountable_transient_failure_is_left_pending(harness):
+    """Redis cannot count it: not knowing is not a reason to drop it."""
+    clock, _ = harness
+    fake = _CountingRedis(count_fails=True)
+
+    async def handler(payload):
+        if payload.get("poison"):
+            raise TimeoutError("slow")
+
+    for _ in range(stream.TRANSIENT_FAILURES_BEFORE_DEAD * 2):
+        await stream._handle_one(fake, "topic", "g", handler, _poison())
+        await stream._handle_one(fake, "topic", "g", handler, _msgs(1)[0])
+        clock[0] += 330
+    assert fake.dead == []
+    assert "p-0" not in fake.acked
+
+
+async def test_a_held_extraction_claim_is_not_dead_lettered(harness):
+    """The lease is never renewed and lasts STALE_CLAIM_IDLE_MS, the same as the
+    redelivery idle, so one lease refuses this entry about once. Worst case: three
+    refusals in a row (a holder and twins taking successive leases), others
+    succeeding between them; then the lease is free and the item is extracted."""
+    from enrichment.consumer import ExtractionClaimHeld
+
+    clock, _ = harness
+    fake = _CountingRedis()
+    refusals = [3]
+
+    async def handler(payload):
+        if payload.get("poison") and refusals[0]:
+            refusals[0] -= 1
+            raise ExtractionClaimHeld("held")
+
+    for _ in range(4):
+        await stream._handle_one(fake, "topic", "g", handler, _poison())
+        await stream._handle_one(fake, "topic", "g", handler, _msgs(1)[0])
+        clock[0] += 330
+    assert fake.dead == []
+    assert fake.acked.count("p-0") == 1
+
+
 async def test_a_long_handler_renews_its_claim(monkeypatch):
     """While a handler runs past the idle threshold its message must not look
     abandoned: the heartbeat XCLAIMs it (JUSTID) on an interval."""

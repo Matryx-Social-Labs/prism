@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 from collections.abc import Awaitable, Callable
+from time import monotonic
 
 import redis.asyncio as aioredis
 
@@ -190,6 +191,18 @@ HEARTBEAT_MAX_S = 1800
 STATEMENT_TIMEOUTS_BEFORE_DEAD = 3
 STATEMENT_TIMEOUTS_TTL_S = 86400
 COUNT_TIMEOUT_S = 1.0  # the client has no read timeout; a stalled count leaves the entry pending
+# A transient failure is counted against its entry only when something succeeded
+# since the last one: then it is the message, not the infrastructure. A pending
+# entry is redelivered only after STALE_CLAIM_IDLE_MS (300 s) idle, so 6 counted
+# failures is at least 30 min of one message failing while others succeed.
+TRANSIENT_FAILURES_BEFORE_DEAD = 6
+# A run of transient failures with no success in between this long (two reclaim
+# cycles) is an outage, or a lone stuck message on a quiet worker: one error per run.
+TRANSIENT_OUTAGE_ALERT_S = 600
+_transient_since: float | None = None  # when the current run began; None after any success
+_transient_alerted = False
+
+
 async def consume(
     topic: str,
     group: str,
@@ -204,8 +217,8 @@ async def consume(
     Permanent failures are logged, copied to ``<topic>.dead``, and acked — the
     DB keeps the authoritative state, so a stage can be re-driven from persisted
     rows; poison messages must not wedge the stream. Transient infrastructure
-    failures remain pending regardless of delivery count and recover through
-    XAUTOCLAIM. Messages
+    failures remain pending and recover through XAUTOCLAIM, unless the same entry
+    keeps failing while others succeed (TRANSIENT_FAILURES_BEFORE_DEAD). Messages
     stranded in a dead consumer's pending list (e.g. after a restart under
     a different consumer name) are reclaimed via XAUTOCLAIM.
 
@@ -346,8 +359,8 @@ async def _heartbeat(r, topic: str, group: str, consumer_name: str, entry_id) ->
 
 # Dead letters per raw item, for ingestion/runner.requeue_stalled: a payload
 # that keeps failing permanently is given up rather than re-sent (and paid for)
-# every ten minutes. Transient failures never dead-letter, so an outage never
-# counts against an item.
+# every ten minutes. An outage never dead-letters (see _transient_poisoned), so it
+# never counts against an item.
 FAILURES_TTL_S = 14 * 86400
 
 
@@ -438,15 +451,19 @@ async def _alert_dead_letter(r, topic: str, error: str) -> None:
 
 
 async def _handle_one(r, topic: str, group: str, handler, message, consumer_name: str = "") -> None:
+    global _transient_since, _transient_alerted
     entry_id, fields = message
     beat = asyncio.create_task(_heartbeat(r, topic, group, consumer_name, entry_id)) if consumer_name else None
     try:
         payload = json.loads(fields["data"])
         await handler(payload)
+        _transient_since, _transient_alerted = None, False
     except asyncio.CancelledError:
         raise
     except Exception as exc:
-        if _is_transient(exc) or await _timed_out_early(r, topic, entry_id, exc):
+        if (
+            _is_transient(exc) or await _timed_out_early(r, topic, entry_id, exc)
+        ) and not await _transient_poisoned(r, topic, entry_id):
             # Infrastructure is down, not the message: leave it pending so
             # XAUTOCLAIM redelivers it, and slow down instead of burning the
             # queue (a DB outage once acked-and-dropped 885 messages here).
@@ -483,6 +500,30 @@ async def _timed_out_early(r, topic: str, entry_id, exc: BaseException) -> bool:
         logger.warning("statement_timeout_count_failed", topic=topic, entry_id=entry_id, error=str(exc_count)[:160])
         return True
     return int(timeouts) < STATEMENT_TIMEOUTS_BEFORE_DEAD
+
+
+async def _transient_poisoned(r, topic: str, entry_id) -> bool:
+    """A transient failure that is really the message's: its TRANSIENT_FAILURES_BEFORE_DEAD-th
+    counted one. Inside a run (nothing succeeded since) it is not counted: it may be an
+    outage, which must never drain the queue. Reports a run past TRANSIENT_OUTAGE_ALERT_S once."""
+    global _transient_since, _transient_alerted
+    now = monotonic()
+    if _transient_since is not None:
+        if not _transient_alerted and now - _transient_since >= TRANSIENT_OUTAGE_ALERT_S:
+            _transient_alerted = True
+            logger.error("handler_transient_outage", topic=topic, seconds=int(now - _transient_since))
+        return False
+    _transient_since = now
+    key = f"transient:{topic}:{entry_id}"
+    try:
+        pipe = r.pipeline(transaction=False)
+        pipe.incr(key)
+        pipe.expire(key, STATEMENT_TIMEOUTS_TTL_S)
+        failures, _ = await asyncio.wait_for(pipe.execute(), COUNT_TIMEOUT_S)
+    except Exception as exc_count:  # noqa: BLE001 — not knowing is not a reason to drop it
+        logger.warning("transient_count_failed", topic=topic, entry_id=entry_id, error=str(exc_count)[:160])
+        return False
+    return int(failures) >= TRANSIENT_FAILURES_BEFORE_DEAD
 
 
 def _is_transient(exc: BaseException | None) -> bool:
