@@ -15,6 +15,7 @@ import {
   setProfile,
   setWeeklyDigest,
   signInWithGoogle,
+  verifyCode,
   verifyMagicLink,
 } from "@/lib/session";
 
@@ -178,6 +179,39 @@ describe("verifyMagicLink and signInWithGoogle", () => {
     expect(localStorage.getItem(KEY)).toBeNull();
     serve("<html></html>", 502);
     await expect(signInWithGoogle("g-tok")).rejects.toThrow(/^Google sign-in failed$/);
+  });
+});
+
+describe("verifyCode (T-034 phase 2)", () => {
+  it("posts the email and code with credentials, so the browser keeps the cookie, and returns the session", async () => {
+    serve({ user_id: "u1", email: "a@b.c", needs_profile: true });
+    const r = await verifyCode("a@b.c", "123456");
+    const req = sent();
+    expect(req.url).toBe(`${API_URL}/api/v1/auth/verify-code`);
+    expect(req.method).toBe("POST");
+    expect(req.credentials).toBe("include");
+    expect(req.headers.get("Content-Type")).toBe("application/json");
+    expect(await bodyOf(req)).toBe('{"email":"a@b.c","code":"123456"}');
+    expect(r).toEqual({ session: { userId: "u1", email: "a@b.c" }, needsProfile: true });
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("carries the founder link's code", async () => {
+    serve({ user_id: "u1", email: "a@b.c", needs_profile: false });
+    await verifyCode("a@b.c", "123456", "L1");
+    expect(await bodyOf(sent())).toBe('{"email":"a@b.c","code":"123456","link":"L1"}');
+  });
+
+  it("throws the detail as verify does, with the status as its cause, so the page can tell a wrong code from too many tries", async () => {
+    serve({ detail: "invalid or expired code" }, 401);
+    const wrong = await verifyCode("a@b.c", "000000").catch((e: Error) => e);
+    expect(wrong).toBeInstanceOf(Error);
+    expect((wrong as Error).message).toBe("invalid or expired code");
+    expect((wrong as Error).cause).toBe(401);
+    serve({ detail: "too many" }, 429);
+    await expect(verifyCode("a@b.c", "000000")).rejects.toMatchObject({ cause: 429 });
+    serve("<html></html>", 502);
+    await expect(verifyCode("a@b.c", "000000")).rejects.toThrow(/^This code is invalid or expired$/);
   });
 });
 

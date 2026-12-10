@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.57] - 2026-12-11
+
+### Added — sign in with a 6-digit code from the email (T-034 phase 2)
+- **The sign-in email carries a 6-digit code beside the link.** Typing it signs in the same as tapping the
+  link, so a reader can open the email on one device and sign in on another. The code lives as long as the
+  link (15 minutes), and only the newest email's code works: asking again kills the earlier one.
+- **The sign-in page takes the code.** After asking for an email it offers a box for the code.
+- **`POST /api/v1/auth/verify-code`** takes the email and the code and starts the same session the link
+  does: a phone app gets the token and no cookie, a browser gets the cookie and no token. Every failure is
+  one identical 401, so a reply never says whether an address has an account or a live code.
+- **Guessing is capped.** 5 tries at one code; 10 an hour and 20 a day for one address, across all its
+  codes, and asking again resets neither; 30 an hour from one connection, refused before the database.
+  An address gets at most 10 sign-in emails an hour, and a request that arrives while that address's
+  email is still being sent is turned away at once. A turned-away request gets the same `{ok: true}` and
+  no email.
+- **The link keeps working when the code is used up.** Running out of guesses spends only the code; using
+  either the link or the code spends both.
+- Migration `d5f3de745023` adds two columns to `auth_tokens`: the code's keyed hash and the guess count.
+- `tools/signin_with_code.py` signs in with the code against a local API as the phone app would, reading
+  the code from the API's console-email log.
+
 ## [0.0.141.53] - 2026-12-11
 
 ### Added — sessions know their device, and a phone app can sign in and manage them (T-034 phase 1)

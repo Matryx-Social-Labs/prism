@@ -449,6 +449,9 @@ class AuthToken(TimestampMixin, Base):
     name: Mapped[str | None] = mapped_column(Text)
     profession: Mapped[str | None] = mapped_column(Text)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The emailed sign-in code, as an HMAC (common/auth.py); NULL on a link-only row.
+    code_hash: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
 
 class Session(TimestampMixin, Base):

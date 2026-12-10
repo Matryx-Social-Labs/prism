@@ -16,10 +16,11 @@ from common.config import get_settings
 from common.email_templates import magic_link_email, shell
 
 LINK = "https://parse.example/auth/verify?token=abc123"
+CODE = "048213"
 
 
 def _email() -> tuple[str, str]:
-    return magic_link_email(link=LINK, ttl_min=15, to="reader@example.com")
+    return magic_link_email(link=LINK, code=CODE, ttl_min=15, to="reader@example.com")
 
 
 def test_nothing_in_the_signin_email_still_says_parse():
@@ -44,7 +45,7 @@ def test_the_from_name_and_subject_carry_the_product_name():
 
 def test_the_link_is_escaped_into_both_the_href_and_the_visible_fallback():
     # A magic link is a credential; an unescaped one breaks out of the attribute.
-    _, html = magic_link_email(link='https://x.test/a?t=1"><script>alert(1)</script>', ttl_min=15, to="r@x.dev")
+    _, html = magic_link_email(link='https://x.test/a?t=1"><script>alert(1)</script>', code=CODE, ttl_min=15, to="r@x.dev")
     assert "<script>" not in html
     assert "&quot;" in html or "&#x27;" in html
 
@@ -123,22 +124,34 @@ def test_shell_escapes_every_part_it_is_handed():
 
 
 def test_the_plain_text_twin_is_the_same_email_in_the_design_txt_shape():
-    text, _ = magic_link_email(link=LINK, ttl_min=15, to="reader@example.com", now=datetime(2026, 9, 25, 8, 32, tzinfo=UTC))
+    text, _ = magic_link_email(link=LINK, code=CODE, ttl_min=15, to="reader@example.com", now=datetime(2026, 9, 25, 8, 32, tzinfo=UTC))
     assert text == (
         "Sign in to Prism\n\n"
-        "ONE-TIME LINK · 15 MIN\n\n"
-        "Use the button below to sign in as reader@example.com. The link works once and expires in 15 minutes, at 14:17 IST.\n\n"
+        "ONE-TIME LINK AND CODE · 15 MIN\n\n"
+        "Use the button below to sign in as reader@example.com, or type the code where you asked for it. "
+        "The link and the code are one sign-in: using either spends both. They expire in 15 minutes, at 14:17 IST.\n\n"
+        "Code: 048213\n"
         "Link: One-time · 15 minutes\n"
         f"If the button does not work: Paste this into your browser: {LINK}\n\n"
         f"Sign in to Prism: {LINK}\n\n"
-        "Did not ask for this? Ignore it. Nobody can sign in without this link.\n\n"
+        "Did not ask for this? Ignore it. Nobody can sign in without this link or code.\n\n"
         "—\nYou are getting this because someone asked to sign in to Prism with reader@example.com.\n\n"
         "Prism · Prism Media Intelligence LLP · Follow the story, not the headlines."
     )
 
 
 def test_the_reader_is_told_what_expires_and_why_they_got_it():
-    text, html = magic_link_email(link=LINK, ttl_min=7, to="reader@example.com")
+    text, html = magic_link_email(link=LINK, code=CODE, ttl_min=7, to="reader@example.com")
     assert "7 minutes" in text and "7 minutes" in html
     assert "reader@example.com" in html
     assert re.search(r"ignore it", text, re.I)
+
+
+def test_the_code_is_shown_plainly_in_both_bodies_and_never_in_the_preview():
+    text, html = _email()
+    assert "Code: 048213\n" in text
+    label = re.search(r"<td[^>]*>CODE</td><td[^>]*>048213</td>", html)
+    assert label, "the code is a fact row: a mono label and the digits, nothing decorative"
+    assert "spends both" in text and "spends both" in html
+    preheader = re.search(r'<div style="display:none;[^"]*">([^&]*)', html).group(1)
+    assert CODE not in preheader, "the inbox preview, like the subject, never shows the code"
