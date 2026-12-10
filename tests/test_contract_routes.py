@@ -85,6 +85,8 @@ QUERIES = {
     "/api/v1/search": {"q": "contract"},
     # The free lens, and no model call: what is written now, or `pending`.
     "/api/v1/events/{event_id}/brief": {"lens": "reader", "generate": "false"},
+    # Two of the world's four records, so the typed check sees a non-null `next_before`.
+    "/api/v1/entity/{slug}": {"limit": "2"},
 }
 
 

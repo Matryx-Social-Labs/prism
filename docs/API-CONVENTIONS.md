@@ -44,6 +44,9 @@ Every error body carries one envelope beside the old field (`api/errors.py`):
 - The precedent is `GET /api/v1/trending/{slug}/developments?before=`: each page returns `next_before`
   (null on the last page), and the rows are ordered by `(first_published_at, id)` descending
   (`correlation/threads.py`, `_TIMELINE_PAGE`).
+- `GET /api/v1/entity/{slug}?before=` pages an actor's records over the list's own order,
+  `(last_updated_at DESC, id)`, with the same opaque cursor and `next_before`. `offset` stays until the
+  web moves to the cursor (T-032); given both, the cursor applies first, then the offset.
 - The feed is a ranked window, not a paged list. It has no cursor.
 
 ## 4. Timestamps
