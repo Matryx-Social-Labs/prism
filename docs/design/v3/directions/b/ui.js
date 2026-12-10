@@ -41,7 +41,8 @@
   // other direction; every other line keeps the page's order and is moved by alignment to the edge the headline starts from.
   function edge(code, L) { var d = P.dirOf(code); return d !== P.dirOf(L || LANG) ? ' data-edge="' + (d === 'rtl' ? 'right' : 'left') + '"' : ''; }
   // The chevron that ends a sheet's first line: "this opens". It points the way the page reads, whatever the row's direction.
-  function opens(L) { return icon('chevron', 'icon-opens' + (P.dirOf(L || LANG) === 'rtl' ? ' is-rtl' : '')); }
+  // hl: the language of a headline that is the sheet's first line, so the chevron takes that line's height to centre on it
+  function opens(L, hl) { return icon('chevron', 'icon-opens' + (P.dirOf(L || LANG) === 'rtl' ? ' is-rtl' : '')).replace('<svg', hl ? '<svg lang="' + esc(hl) + '"' : '<svg'); }
 
   // ---------- small pieces ----------
   UI.wordmark = function () { return '<p class="wordmark"' + at('en') + '>' + esc(P.brand.address) + '</p>'; };
@@ -115,7 +116,7 @@
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
     return '<li class="sheet row"' + edge(h.lang, L) + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
       '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L)) +
-      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + opens(L) + '</li>';
+      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + opens(L, h.lang) + '</li>';
   };
 
   // ---------- the chip row: the whole chips that fit, then `{n} more`, which opens the row ----------
@@ -602,7 +603,7 @@
   }
   function storyRow(s, words, L, shown, before) {
     return '<li class="sheet row"' + edge('en', L) + '>' + (before || '') + '<h3 class="hl hl--3"' + at('en') + '><a class="sheet-link" href="story.html">' + esc(s.label) + '</a></h3>' +
-      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + opens(L) + '</li>';
+      words + (shown ? '<p class="facts-line soft">' + esc(t('stateShown', {}, L)) + '</p>' : '') + opens(L, 'en') + '</li>';
   }
   function storySheet(s, words, L, shown, before) { return '<ul class="rows">' + storyRow(s, words, L, shown, before) + '</ul>'; }
   // Whole days from a time to the pull (6.5 is 6): spec 06 calls a story quiet at seven.
@@ -637,7 +638,7 @@
   }
   function focusCell(L) {
     var it = D.chart[5], h = P.headline(it, L);
-    return '<ul class="rows"><li class="sheet row is-focus"' + edge(h.lang, L) + '><h3 class="hl hl--3"' + at(h.lang) + '><a class="sheet-link" href="record.html">' + esc(h.text) + '</a></h3>' + opens(L) + '</li></ul>' + cap('a sheet') +
+    return '<ul class="rows"><li class="sheet row is-focus"' + edge(h.lang, L) + '><h3 class="hl hl--3"' + at(h.lang) + '><a class="sheet-link" href="record.html">' + esc(h.text) + '</a></h3>' + opens(L, h.lang) + '</li></ul>' + cap('a sheet') +
       '<p><a class="link is-focus" href="#">' + esc(t('sources', {}, L)) + '</a></p>' + cap('a link') + UI.button(t('follow', {}, L), { cls: 'is-focus' }) + cap('a capsule') +
       '<div class="chips">' + '<button type="button" class="chip is-focus" aria-pressed="false"><span>' + esc(t('all', {}, L)) + '</span></button></div>' + cap('a chip') +
       UI.field({ L: L, id: 'ff-' + L, focus: true }) + cap('the field') + '<div class="lines"><div>' + UI.back('backToday', L).replace('class="back"', 'class="back is-focus"') +

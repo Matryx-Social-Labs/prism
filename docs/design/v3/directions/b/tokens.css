@@ -97,13 +97,15 @@ img { display: block; max-width: 100%; }
 /* Physical sides on purpose: it sits where the page's lines end, also on a sheet whose own text runs the other way (README §4). */
 /* centred on that line: a label's, or a row's 20 px headline */
 .sheet { --first-lh: calc(max(var(--size-2), var(--size-label)) * var(--leading-text)); }
-.sheet:has(> .hl:first-child) { --first-lh: calc(var(--size-4) * var(--leading-head)); }
+.sheet:has(> .hl:first-child) > .icon-opens { --first-lh: calc(var(--size-4) * var(--leading-head)); } /* the chevron carries the headline's lang */
 .sheet > .icon-opens { margin: 0; } /* not a line of the sheet: no gap above it */
 .icon-opens { position: absolute; top: calc(var(--pad) + (var(--first-lh) - var(--icon-inline)) / 2); right: var(--pad);
   color: var(--ink-soft); transform: rotate(-90deg); pointer-events: none; }
 .icon-opens.is-rtl { right: auto; left: var(--pad); transform: rotate(90deg); }
 .sheet > :first-child { padding-right: calc(var(--icon-inline) + var(--space-2)); }
 .sheet:has(> .icon-opens.is-rtl) > :first-child { padding-right: 0; padding-left: calc(var(--icon-inline) + var(--space-2)); }
+/* a headline that runs the other way starts at the chevron's side: only its first line makes room, so the rest keep the block's edge */
+.sheet[data-edge]:has(> .icon-opens) > .hl:first-child { padding-inline: 0; text-indent: calc(var(--icon-inline) + var(--space-2)); }
 .items, .rows { display: flex; flex-direction: column; gap: var(--field); }
 .chart .rows { gap: var(--space-2); }
 .chart .row { --pad: var(--space-3); }
@@ -346,6 +348,8 @@ html.nav-wrapped .nav-list { display: flex; }
 .report-n { font: var(--weight-text) var(--size-facts) var(--font-text); }
 /* the underline is on what opens: a report's headline, `Latest` and `Began`; ink, the accent underline clear of the marks below */
 .report-link, .hl-link { text-decoration: underline var(--outline) var(--accent); text-underline-offset: var(--underline-offset); }
+/* inside a list of reports the same 1 px underline in the quietest line colour B has, so fifty of them do not rule the list */
+.reports .report-link { text-decoration-color: var(--edge); }
 .report-link::after, .hl-link::after { content: ""; position: absolute; inset: 0; }
 .opened-page section > .quotes { margin-top: 0; }
 .quotes > .quote { margin-top: var(--space-5); }
