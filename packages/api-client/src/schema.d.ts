@@ -1558,13 +1558,26 @@ export interface components {
             /** Versions */
             versions?: string | null;
         };
-        /** CyberControl */
+        /**
+         * CyberControl
+         * @description Not `Stored`: every reply carries all three keys (a stored item missing one, never
+         *     seen in production, reads as "" instead of failing the record), so the schema says required.
+         */
         CyberControl: {
-            /** Control */
+            /**
+             * Control
+             * @default
+             */
             control: string;
-            /** Framework */
+            /**
+             * Framework
+             * @default
+             */
             framework: string;
-            /** Relevance */
+            /**
+             * Relevance
+             * @default
+             */
             relevance: string;
         };
         /** CyberCvss */

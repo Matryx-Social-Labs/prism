@@ -643,8 +643,8 @@ export async function fetchEvent(id: string, token?: string | null): Promise<Eve
   // An empty 2xx is an outage too: never hand a page `undefined` as a record.
   if (!response.ok || !data) throw new Error(`event failed: ${response.status}`);
   // openapi-fetch's reply type (Readable<T>) maps every array, so it widens a clip's `words`
-  // tuple to (string | number)[][]; the schema's own type is the true one.
-  return data as EventDetail;
+  // tuple to (string | number)[][]; the schema's own type is the true one. Only clips is cast.
+  return { ...data, clips: data.clips as EventDetail["clips"] };
 }
 
 export async function fetchQuestions(

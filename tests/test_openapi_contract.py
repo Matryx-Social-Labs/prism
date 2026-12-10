@@ -13,6 +13,7 @@ from fastapi import APIRouter
 
 from api import contract
 from api.main import ROUTERS, app
+from api.schemas import CyberFacts
 
 
 @pytest.fixture
@@ -218,6 +219,17 @@ def test_the_keys_every_reply_carries_are_required_and_never_null_where_never_st
         assert set(fields) <= set(schemas[name].get("required", [])), name
     for name, fields in NEVER_NULL.items():
         for field in fields:
-            prop = schemas[name]["properties"][field]
-            assert {"type": "null"} not in prop.get("anyOf", []), f"{name}.{field}"
+            prop = schemas[name]["properties"].get(field)
+            assert prop, f"{name}.{field} is gone"
+            branches = prop.get("anyOf", [prop])
+            assert all("type" in b or "$ref" in b for b in branches), f"{name}.{field} is untyped"
+            assert "null" not in [b.get("type") for b in branches], f"{name}.{field} is nullable"
+            assert field not in schemas[name].get("required", []), f"{name}.{field} can be absent"
     assert schemas["CorrectionOut"]["properties"]["reason"]["enum"] == ["source_correction", "prism_error"]
+
+
+def test_a_stored_control_missing_a_key_serves_it_empty_instead_of_failing_the_record():
+    facts = CyberFacts.model_validate({"control_mapping": [{"framework": "NIST CSF", "control": "PR.IP-12"}]})
+    assert facts.model_dump(mode="json") == {
+        "control_mapping": [{"framework": "NIST CSF", "control": "PR.IP-12", "relevance": ""}]
+    }

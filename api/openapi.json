@@ -1270,16 +1270,20 @@
         "type": "object"
       },
       "CyberControl": {
+        "description": "Not `Stored`: every reply carries all three keys (a stored item missing one, never\nseen in production, reads as \"\" instead of failing the record), so the schema says required.",
         "properties": {
           "control": {
+            "default": "",
             "title": "Control",
             "type": "string"
           },
           "framework": {
+            "default": "",
             "title": "Framework",
             "type": "string"
           },
           "relevance": {
+            "default": "",
             "title": "Relevance",
             "type": "string"
           }

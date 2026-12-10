@@ -6,7 +6,7 @@ source and main.py only wires the app. Pure Pydantic — no DB or app deps.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 from pydantic.json_schema import SkipJsonSchema
 
 # A key a Stored writer can leave out but never stores as null: optional in the schema, not nullable.
@@ -473,10 +473,15 @@ class CyberRemediation(Stored):
     workaround: str | None = None
 
 
-class CyberControl(Stored):
-    framework: str
-    control: str
-    relevance: str
+class CyberControl(BaseModel):
+    """Not `Stored`: every reply carries all three keys (a stored item missing one, never
+    seen in production, reads as "" instead of failing the record), so the schema says required."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    framework: str = ""
+    control: str = ""
+    relevance: str = ""
 
 
 class CyberFacts(Stored):
