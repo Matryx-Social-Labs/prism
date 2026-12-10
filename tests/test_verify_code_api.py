@@ -197,6 +197,25 @@ async def test_the_requested_email_carries_the_code_that_signs_in(db, monkeypatc
         await _cleanup(email)
 
 
+async def test_an_over_cap_request_answers_ok_and_sends_nothing(db, monkeypatch):
+    sender = _Sender()
+    monkeypatch.setattr(auth_routes, "get_email_sender", lambda: sender)
+    monkeypatch.setattr(get_settings(), "prism_magic_request_cooldown_s", 30)
+    email = _email()
+    try:
+        for _ in range(auth.CODE_SENDS_PER_HOUR):
+            await _issue(email)
+            async with session_scope() as s:  # past the cooldown, inside the hour
+                await s.execute(text("UPDATE auth_tokens SET created_at = created_at - interval '1 minute' "
+                                     "WHERE email = :e"), {"e": email})
+        async with _client() as c:
+            r = await c.post("/api/v1/auth/request", json={"email": email})
+        assert (r.status_code, r.json()) == (200, {"ok": True})
+        assert sender.sent == []
+    finally:
+        await _cleanup(email)
+
+
 async def test_a_malformed_code_is_refused_by_validation(db):
     async with _client() as c:
         for bad in ("12345", "1234567", "12a456", "١٢٣٤٥٦"):
