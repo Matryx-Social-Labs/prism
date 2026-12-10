@@ -818,18 +818,12 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         event_regions = list(event.regions or []) if event else []
         event_projection = dict(event.projection or {}) if event else {}
         # The marker the analysis writes, or rows an analysis wrote before it existed.
-        analysed = bool(
-            (
-                await session.execute(
-                    text(
-                        "SELECT COALESCE(projection ? 'analysed_members', false) "
-                        "OR EXISTS (SELECT 1 FROM perspectives WHERE event_id = :eid) "  # perspectives: dropped in T-028
-                        "FROM events WHERE id = :eid"
-                    ),
-                    {"eid": str(event_id)},
-                )
-            ).scalar()
-        )
+        analysed = "analysed_members" in event_projection or (
+            await session.execute(
+                text("SELECT 1 FROM perspectives WHERE event_id = :eid LIMIT 1"),  # perspectives: dropped in T-028
+                {"eid": str(event_id)},
+            )
+        ).first() is not None
     if not members:
         return False, False
 
@@ -934,9 +928,18 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
             )
             impact_ids.append(impact_id)
 
-        # An analysis that wrote nothing is not marked: the next member retries it,
-        # as it did when "analysed" meant "has perspectives rows".
-        if result.perspectives or result.impacts or briefs:
+    try:
+        await persist_briefs(event_id, briefs)
+    except Exception:
+        # Briefs are additive; never fail the correlation stage over them.
+        logger.exception("pipeline_briefs_failed", event_id=str(event_id))
+        return has_news, True  # unmarked: the next member retries the analysis
+    # Marked once everything it produced is stored, never when it produced nothing:
+    # an empty analysis retries on the next member. Unlike the old rows check, a
+    # result with impacts or briefs and no perspectives counts as analysed (it was
+    # re-bought on every member before).
+    if result.perspectives or result.impacts or briefs:
+        async with session_scope() as session:
             await session.execute(
                 text(
                     "UPDATE events SET projection = COALESCE(projection, '{}'::jsonb) "
@@ -944,12 +947,6 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
                 ),
                 {"n": len(members), "eid": str(event_id)},
             )
-
-    try:
-        await persist_briefs(event_id, briefs)
-    except Exception:
-        # Briefs are additive; never fail the correlation stage over them.
-        logger.exception("pipeline_briefs_failed", event_id=str(event_id))
     return has_news, True
 
 
