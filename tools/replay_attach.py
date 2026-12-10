@@ -1,6 +1,15 @@
 """Replay one UTC day of production articles through BOTH match paths (T-010 phase 4).
 
-  REPAIR_DATABASE_URL=<read-only> uv run python -m tools.replay_attach 2026-12-09 [--concurrency 4]
+  PROD_RO_DATABASE_URL=<read-only role> uv run python -m tools.replay_attach 2026-12-09 [--concurrency 4]
+
+It reads production only through PROD_RO_DATABASE_URL and refuses to run without it.
+
+WHAT THIS DOES NOT TEST. Articles go one at a time, so nothing can commit between the
+optimistic path's first transaction and its locked one: no membership ever has
+seq > s0, _rivals is always empty, and _judge_rivals, the retry, the still-racing
+ruling and the merged-target fold never run. Agreement here shows the two paths
+decide alike when nothing is racing. The race handling is covered by
+tests/test_optimistic_attach.py, not by this replay.
 
 Production is read once, read-only, into the local scratch schema
 (tools/scratch.build_scratch): the records alive at the day's start (founded before it,
@@ -23,11 +32,8 @@ so both paths take the same fallback. Every call goes through one oracle, so a m
 cannot make the paths differ unless one path asked a question the other did not.
 
 Compared per article: the record (by founding article; "new" when the article founded
-one) and the record a new one was linked to by _link_follow_up. Not reproduced, the
-same for both paths: the projection rebuild (a record founded in the replay has no CVE
-list), the HNSW index (scans are exact), and production's last_updated_at (today's,
-so the 4-day windows are generous). Floors and the escalate mode are this process's
-settings; the verify mode is forced to `confirm` (the optimistic path needs it).
+one) and the record a new one was linked to by _link_follow_up. NOT_REPRODUCED below
+lists what is not as production had it; all of it is the same for both paths.
 """
 
 from __future__ import annotations
@@ -35,6 +41,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextvars
+import os
+import re
 import uuid
 from collections import Counter
 from contextlib import asynccontextmanager
@@ -54,6 +62,16 @@ from correlation.verify import Verdict
 from tools import scratch
 
 S = scratch.SCRATCH
+NOT_REPRODUCED = (
+    "the projection rebuild: a record founded in the replay has no CVE list",
+    "the HNSW index: the gist and vector scans are exact",
+    "as-of record state: title, embedding, summary, last_updated_at, merged_into and the event_entities rows "
+    "are today's values, not the day's (so the 4-day windows are generous)",
+    "settings: the floors and the escalate mode printed above are this process's (local env), not read from "
+    "production; the verify mode is forced to confirm",
+    "verdicts: confirm-mode rows only; when two production records share a founding article, the last row "
+    "read per (article, founder) is the one kept",
+)
 DAY = "SELECT article_id FROM event_memberships WHERE created_at >= $1 AND created_at < $1 + interval '1 day'"
 ALIVE = "SELECT id FROM events WHERE first_seen_at < $1 AND last_updated_at >= $1 - interval '5 days'"
 MEMBERS = f"SELECT article_id FROM event_memberships WHERE created_at < $1 AND event_id IN ({ALIVE})"
@@ -101,7 +119,7 @@ VERDICTS = """
     FROM event_match_verdicts v
     LEFT JOIN LATERAL (SELECT article_id FROM event_memberships WHERE event_id = v.event_id AND match_type = 'new_event'
                        ORDER BY created_at LIMIT 1) f ON true
-    WHERE v.article_id = ANY($1::uuid[])
+    WHERE v.article_id = ANY($1::uuid[]) AND v.mode = 'confirm'
 """
 
 LEDE_EVENT: contextvars.ContextVar = contextvars.ContextVar("lede_event", default=None)
@@ -183,9 +201,10 @@ def differs(legacy: Outcome, optimistic: Outcome) -> str | None:
 
 async def _follow(conn, event_id) -> uuid.UUID | None:
     return (await conn.execute(
-        text("SELECT CASE WHEN from_event_id = :e THEN to_event_id ELSE from_event_id END FROM event_links "
-             "WHERE :e IN (from_event_id, to_event_id) AND method = 'verified'"), {"e": str(event_id)},
-    )).scalar_one_or_none()
+        text("SELECT CASE WHEN from_event_id = :e THEN to_event_id ELSE from_event_id END AS other FROM event_links "
+             "WHERE :e IN (from_event_id, to_event_id) AND method = 'verified' ORDER BY created_at, other"),
+        {"e": str(event_id)},
+    )).scalar()  # the first row's: _link_follow_up writes one, but never raise on more
 
 
 def _outcome(founders: dict, event_id, is_new: bool, follow, misses: int) -> Outcome:
@@ -234,9 +253,13 @@ async def _legacy(Session, oracle: Oracle, args: tuple) -> Outcome:
     """The legacy decision, committed: the state every later article sees."""
     before = oracle.misses
     async with Session() as s:
-        event_id, is_new = await consumer._attach(s, *args)
-        follow = await _follow(s, event_id) if is_new else None
-        await s.commit()
+        try:
+            event_id, is_new = await consumer._attach(s, *args)
+            follow = await _follow(s, event_id) if is_new else None
+            await s.commit()
+        except Exception as exc:  # noqa: BLE001 — reported per article as an outcome, not swallowed
+            await s.rollback()
+            return Outcome(f"error: {type(exc).__name__}: {str(exc)[:80]}", None, oracle.misses - before)
     if is_new:
         oracle.founders[event_id] = args[3]
     return _outcome(oracle.founders, event_id, is_new, follow, oracle.misses - before)
@@ -268,7 +291,7 @@ async def replay(prod, local, day: datetime, day_rows: list, verdicts: list[dict
     install(oracle)
     engine, Session = _engine()
     calls = Counter()
-    diffs, legacy_founded, same_as_prod = [], 0, 0
+    diffs, same_as_prod = [], 0
     try:
         for i, row in enumerate(day_rows, 1):
             args = await _inputs(Session, row["article_id"])
@@ -278,9 +301,11 @@ async def replay(prod, local, day: datetime, day_rows: list, verdicts: list[dict
             c1 = oracle.calls
             leg = await _legacy(Session, oracle, args)
             calls["legacy"] += oracle.calls - c1
-            calls["optimistic misses"] += opt.misses
-            calls["legacy misses"] += leg.misses
-            legacy_founded += leg.record == "new"
+            for path, o in (("legacy", leg), ("optimistic", opt)):
+                calls[f"{path} misses"] += o.misses
+                kind = "error" if o.record.startswith("error") else "founded" if o.record == "new" else "attached"
+                calls[f"{path} {kind}"] += 1
+                calls[f"{path} follow-up"] += o.follow is not None
             same_as_prod += leg.record == row["prod"]
             if (why := differs(leg, opt)) is not None:
                 diffs.append((row["article_id"], leg, opt, why))
@@ -291,9 +316,11 @@ async def replay(prod, local, day: datetime, day_rows: list, verdicts: list[dict
         await engine.dispose()
     n = len(day_rows)
     print(f"\narticles replayed: {n}")
-    print(f"oracle: legacy {calls['legacy']} judge calls, {calls['legacy misses']} misses; "
-          f"optimistic {calls['optimistic']} calls, {calls['optimistic misses']} misses")
-    print(f"legacy replay founded {legacy_founded} records; its record is production's for {same_as_prod} of {n} "
+    for path in ("legacy", "optimistic"):
+        print(f"{path:10}: attached {calls[f'{path} attached']}, founded {calls[f'{path} founded']}, "
+              f"errors {calls[f'{path} error']}; follow-up links {calls[f'{path} follow-up']}; "
+              f"judge calls {calls[path]}, oracle misses {calls[f'{path} misses']}")
+    print(f"legacy's record is production's for {same_as_prod} of {n} "
           f"(production's record today, by founding article; repairs and merges since move some)")
     print(f"differ: {len(diffs)} of {n} ({100 * len(diffs) / n:.2f}%)  "
           f"record {sum('record' in d[3] for d in diffs)}, follow-up {sum('follow' in d[3] for d in diffs)}")
@@ -301,7 +328,14 @@ async def replay(prod, local, day: datetime, day_rows: list, verdicts: list[dict
         print(f"  {k:>5}  {why}")
     for aid, leg, opt, why in diffs:
         print(f"  {aid}  legacy {leg.record} -> {leg.follow}  |  optimistic {opt.record} -> {opt.follow}  |  {why}")
-    return legacy_founded
+    print("\nNOT TESTED HERE: one article at a time, no membership ever has seq > s0, so the optimistic path's "
+          "rivals are always empty and its rival judge, retry, still-racing ruling and merged-target fold never ran. "
+          "This shows the paths agree when nothing is racing; the race handling is covered by "
+          "tests/test_optimistic_attach.py.")
+    print("not reproduced (the same for both paths):")
+    for item in NOT_REPRODUCED:
+        print(f"  - {item}")
+    return calls["legacy founded"]
 
 
 async def concurrent(prod, local, day: datetime, day_rows: list, verdicts: list[dict], workers: int,
@@ -330,6 +364,19 @@ async def concurrent(prod, local, day: datetime, day_rows: list, verdicts: list[
         await engine.dispose()
     print(f"\nconcurrency {workers}, optimistic only: {founded} records founded against the sequential legacy "
           f"replay's {legacy_founded}: {founded - legacy_founded} more")
+    print(f"  CAVEAT: a fresh scratch from live production (another snapshot), and {oracle.misses} of "
+          f"{oracle.calls} judge calls missed the oracle: a rival founded in this run was never judged against "
+          "this article in production, so its judgement times out. The difference measures that miss fallback, "
+          "not the algorithm.")
+
+
+def _prod_ro_url() -> str:
+    """The read-only role this tool was given, and nothing else: never scratch._prod_url's
+    fallback to production's full-privilege URL."""
+    raw = os.environ.get("PROD_RO_DATABASE_URL")
+    if not raw:
+        raise SystemExit("set PROD_RO_DATABASE_URL (production's read-only role); this tool reads no other URL")
+    return re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw)
 
 
 async def main(day: datetime, workers: int | None, limit: int | None = None) -> None:
@@ -339,7 +386,7 @@ async def main(day: datetime, workers: int | None, limit: int | None = None) -> 
     print(f"replay of {day:%Y-%m-%d} (UTC); verify {s.prism_event_verify}, escalate {s.prism_event_escalate}; floors: "
           f"gist-only {s.prism_event_verify_min}, proposal {s.prism_proposal_verify_min}, follow-up "
           f"{s.prism_follow_up_min}, escalate {s.prism_event_escalate_floor}/{s.prism_event_escalate_min}")
-    prod = await asyncpg.connect(scratch._prod_url(), timeout=60, command_timeout=120)  # a dropped link raises
+    prod = await asyncpg.connect(_prod_ro_url(), timeout=60, command_timeout=120)  # a dropped link raises
     await prod.execute("SET default_transaction_read_only = on")
     local = await asyncpg.connect(scratch._local_url(), timeout=60)
     try:
@@ -353,6 +400,8 @@ async def main(day: datetime, workers: int | None, limit: int | None = None) -> 
                     for r in rows][:limit]
         verdicts = [dict(r) for r in await prod.fetch(VERDICTS, [r["article_id"] for r in day_rows])]
         print(f"{len(day_rows)} articles correlated that day; {len(verdicts)} stored verdicts on them")
+        if not day_rows:
+            return
         legacy_founded = await replay(prod, local, day, day_rows, verdicts)
         if workers:
             await concurrent(prod, local, day, day_rows, verdicts, workers, legacy_founded)
