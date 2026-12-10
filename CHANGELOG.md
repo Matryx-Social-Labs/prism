@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.44] - 2026-12-10
+## [0.0.141.45] - 2026-12-10
 
 ### Security — tools refuse an unencrypted connection to a non-local database (T-026-b)
 - **Merge only after TLS is on.** This release does not turn TLS on; it makes the tools demand it. Until the
