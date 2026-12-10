@@ -505,3 +505,63 @@ async def test_a_transient_failure_redis_cannot_judge_is_left_pending(harness):
         await _deliver(fake, _fail, ["p-0"])
         clock[0] += 330
     assert fake.dead == [] and fake.acked == []
+
+
+# A full disk or /dev/shm (T-025-c): Postgres raised DiskFullError for every message
+# on 2026-10-16 and 2026-10-20, and each was dead-lettered on its first failure.
+# A server that cannot serve anyone is an outage, never the message's fault.
+
+
+def _as_sqlalchemy_raises(exc):
+    """The chain a handler sees: SQLAlchemy's DBAPIError from the asyncpg dialect's
+    translated error (the dialect's own table) from the driver's exception."""
+    from sqlalchemy.dialects.postgresql.asyncpg import PGDialect_asyncpg
+    from sqlalchemy.exc import DBAPIError
+
+    table = PGDialect_asyncpg.import_dbapi()._asyncpg_error_translate
+    adapted = next(table[c] for c in type(exc).__mro__ if c in table)(f"{type(exc)}: {exc}")
+    adapted.sqlstate = exc.sqlstate
+    adapted.__cause__ = exc
+    wrapped = DBAPIError.instance("SELECT 1", {}, adapted, Exception)
+    wrapped.__cause__ = adapted
+    return wrapped
+
+
+def _raw(exc):
+    return exc
+
+
+@pytest.mark.parametrize("form", [_raw, _as_sqlalchemy_raises])
+async def test_a_full_disk_across_a_topic_dead_letters_nothing(harness, form):
+    from asyncpg.exceptions import DiskFullError
+
+    async def disk_full(payload):
+        raise form(DiskFullError("could not resize shared memory segment: No space left on device"))
+
+    clock, log, fake = harness
+    for _ in range(10):
+        await _deliver(fake, disk_full, _MANY)
+        clock[0] += 30
+    assert fake.dead == [] and fake.acked == []
+    assert log.errors == ["handler_transient_outage"]
+
+
+def _server_errors(*names):
+    import asyncpg.exceptions as pg
+
+    return [getattr(pg, n)(n) for n in names]
+
+
+@pytest.mark.parametrize("form", [_raw, _as_sqlalchemy_raises])
+@pytest.mark.parametrize("exc", _server_errors(
+    "DiskFullError", "OutOfMemoryError", "TooManyConnectionsError", "ConfigurationLimitExceededError",
+    "InsufficientResourcesError", "CannotConnectNowError", "AdminShutdownError", "CrashShutdownError",
+), ids=type)
+async def test_a_server_that_cannot_serve_is_transient(exc, form):
+    assert stream._is_transient(form(exc))
+
+
+@pytest.mark.parametrize("form", [_raw, _as_sqlalchemy_raises])
+@pytest.mark.parametrize("exc", _server_errors("QueryCanceledError", "UniqueViolationError"), ids=type)
+async def test_a_statement_timeout_or_a_bad_row_is_not_transient(exc, form):
+    assert not stream._is_transient(form(exc))

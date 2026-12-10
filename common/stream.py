@@ -13,6 +13,12 @@ from collections.abc import Awaitable, Callable
 from time import time
 
 import redis.asyncio as aioredis
+from asyncpg.exceptions import (
+    AdminShutdownError,
+    CannotConnectNowError,
+    CrashShutdownError,
+    InsufficientResourcesError,
+)
 
 from common.config import get_settings
 from common.db import QUERY_CANCELED, sqlstate_in_chain
@@ -542,12 +548,19 @@ async def _transient_poisoned(r, topic: str, entry_id) -> bool:
     return True
 
 
+# The server cannot serve anyone right now: 53xxx (disk or /dev/shm full, out of memory,
+# too many connections) and 57P01-57P03 (shut down, crash recovery, starting up). Not the
+# rest of 57xxx: a statement timeout (57014) is the query's own, counted in _timed_out_early.
+_SERVER_UNAVAILABLE = (InsufficientResourcesError, AdminShutdownError, CrashShutdownError, CannotConnectNowError)
+
+
 def _is_transient(exc: BaseException | None) -> bool:
-    """Connection-level failures anywhere in the exception chain."""
+    """Connection-level failures, or a server that cannot serve, anywhere in the
+    exception chain (SQLAlchemy's DBAPIError reaches the asyncpg error by __cause__)."""
     seen: set[int] = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
-        if isinstance(exc, (ConnectionError, OSError, TimeoutError)):
+        if isinstance(exc, (ConnectionError, OSError, TimeoutError, *_SERVER_UNAVAILABLE)):
             return True
         if getattr(exc, "connection_invalidated", False):  # sqlalchemy DBAPIError
             return True
