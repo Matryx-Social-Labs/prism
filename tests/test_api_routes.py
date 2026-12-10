@@ -3,9 +3,16 @@
 Locks the router split (api/routes/*) against accidental drift — a moved or
 dropped route fails here instead of in production. Update EXPECTED deliberately
 when adding endpoints (auth/billing/watchlist land here in later freemium PRs).
+
+The surface is read from the routers the app includes (api/main.ROUTERS), not
+from `app.openapi()`: internal routes are served but left out of the schema, and
+FastAPI 0.139's `app.routes` no longer lists single routes.
 """
 
-from api.main import app
+from api.deps import docs_urls, is_local
+from api.main import ROUTERS, app, unique_id
+from api.routes.weekly_digest import HTML_ERROR
+from common.config import get_settings
 
 EXPECTED = {
     ("GET", "/healthz"),
@@ -130,10 +137,29 @@ EXPECTED = {
 }
 
 
+def _routes(tags=ROUTERS, in_schema_only: bool = False) -> set[tuple[str, str]]:
+    return {
+        (method, route.path_format)
+        for tag in tags
+        for router in ROUTERS[tag]
+        for route in router.routes
+        for method in route.methods
+        if route.include_in_schema or not in_schema_only
+    }
+
+
 def test_route_surface_matches_expected():
-    paths = app.openapi().get("paths", {})
-    served = {(method.upper(), path) for path, ops in paths.items() for method in ops}
+    served = _routes()
     assert served == EXPECTED, {"missing": EXPECTED - served, "extra": served - EXPECTED}
+
+
+def test_the_app_serves_only_the_routers_in_ROUTERS_and_its_docs():
+    # A router included, or a route added, on `app` outside ROUTERS would escape the surface test above.
+    included = [r.original_router for r in app.routes if hasattr(r, "original_router")]
+    loose = {r.path for r in app.routes if not hasattr(r, "original_router")}
+    assert sorted(map(id, included)) == sorted(id(router) for routers in ROUTERS.values() for router in routers)
+    docs = {app.openapi_url, app.docs_url, app.redoc_url, app.docs_url and app.swagger_ui_oauth2_redirect_url}
+    assert loose == docs - {None}
 
 
 def test_healthz_exposes_a_bounded_freshness_window():
@@ -149,3 +175,84 @@ def test_healthz_exposes_a_bounded_freshness_window():
         "default": 24,
         "title": "Freshness Window Hours",
     }
+
+
+PUBLISHED_TAGS = {"public", "reader", "metered"}
+
+
+def _operations() -> list[tuple[str, str, dict]]:
+    return [(m.upper(), path, op) for path, ops in app.openapi()["paths"].items() for m, op in ops.items()]
+
+
+def test_the_schema_publishes_every_route_but_the_internal_ones():
+    published = {(m, path) for m, path, _ in _operations()}
+    assert published == _routes(PUBLISHED_TAGS, in_schema_only=True)
+    assert not published & _routes(["internal"])
+    # An admin route on a public router (grievances) is hidden route by route.
+    assert not {(m, path) for m, path in published if "/admin/" in path}
+
+
+def test_every_published_operation_has_exactly_one_public_tag():
+    wrong = {(m, path): op.get("tags") for m, path, op in _operations() if len(op.get("tags", [])) != 1}
+    wrong |= {(m, path): op["tags"] for m, path, op in _operations() if op.get("tags", [None])[0] not in PUBLISHED_TAGS}
+    assert not wrong
+    assert {op["tags"][0] for _, _, op in _operations()} == PUBLISHED_TAGS
+
+
+def test_the_metered_reads_are_tagged_metered():
+    tags = {(m, path): op["tags"] for m, path, op in _operations()}
+    assert tags[("GET", "/api/v1/events/{event_id}")] == ["public"]
+    assert tags[("GET", "/api/v1/events/{event_id}/brief")] == ["metered"]
+    assert tags[("GET", "/api/v1/events/{event_id}/questions")] == ["metered"]
+    assert tags[("POST", "/api/v1/events/{event_id}/ask")] == ["metered"]
+
+
+def test_an_error_reply_is_documented_as_the_envelope_not_fastapis_422():
+    # The emailed unsubscribe link answers a bad token with a page (api/routes/weekly_digest.py).
+    html_pages = {("GET", "/api/v1/digest/unsubscribe"), ("POST", "/api/v1/digest/unsubscribe")}
+    for m, path, op in _operations():
+        responses = op["responses"]
+        assert "422" not in responses, (m, path)
+        content = responses["4XX"]["content"]
+        if (m, path) in html_pages:
+            assert content == HTML_ERROR["4XX"]["content"], (m, path)
+            continue
+        assert content == {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}, (m, path)
+
+
+def test_operation_ids_are_module_and_function_and_unique():
+    ids = [op["operationId"] for _, _, op in _operations()]
+    assert len(ids) == len(set(ids))
+    by_route = {(m, path): op["operationId"] for m, path, op in _operations()}
+    # Stable: named by code, not by path, so a moved path keeps its id.
+    assert by_route[("GET", "/api/v1/events/{event_id}")] == "events_get_event"
+    assert by_route[("GET", "/api/v1/events/{event_id}/brief")] == "events_get_brief"
+    assert by_route[("GET", "/api/v1/feed")] == "feed_get_feed"
+    assert by_route[("POST", "/api/v1/auth/verify")] == "auth_verify"
+    assert by_route[("POST", "/api/v1/billing/verify")] == "billing_verify"
+    # Unique over the internal routes too, which a later tag change could publish.
+    every = [unique_id(route) for tag in ROUTERS for router in ROUTERS[tag] for route in router.routes]
+    assert len(every) == len(set(every))
+
+
+def test_the_docs_close_outside_local_and_the_schema_stays():
+    settings = get_settings()
+    prod = settings.model_copy(update={"prism_web_url": "https://readprism.news"})
+    local = settings.model_copy(update={"prism_web_url": "http://localhost:3000"})
+    assert docs_urls(prod) == {"docs_url": None, "redoc_url": None}
+    assert docs_urls(local) == {"docs_url": "/api/docs", "redoc_url": "/redoc"}
+    assert (app.docs_url, app.redoc_url) == tuple(docs_urls(settings).values())
+    assert app.openapi_url == "/api/openapi.json"
+
+
+def test_local_is_the_hostname_not_a_substring():
+    settings = get_settings()
+
+    def local(url: str) -> bool:
+        return is_local(settings.model_copy(update={"prism_web_url": url}))
+
+    assert local("http://localhost:3000")
+    assert local("http://127.0.0.1:3000")
+    assert not local("https://localhost-preview.example.com")
+    assert not local("https://x.localhost.example")
+    assert not local("https://readprism.news/?next=http://localhost")

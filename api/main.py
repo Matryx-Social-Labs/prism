@@ -7,9 +7,11 @@ middleware, and routers. Response models live in api/schemas.py.
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 
+from api import errors
 from api.cache_headers import ErrorInsideCors, NoIndex, PublicCacheHeaders
-from api.deps import PREVIEW_ORIGIN, assert_admin_token_configured
+from api.deps import PREVIEW_ORIGIN, assert_admin_token_configured, docs_urls
 from api.routes import (
     admin,
     admin_controls,
@@ -43,15 +45,22 @@ from common.sentry import init as init_sentry
 setup_logging()
 init_sentry("api")
 
+
+def unique_id(route: APIRoute) -> str:
+    """Operation id `{router module}_{function}`: stable when a path moves; bare names collide (`verify`)."""
+    return f"{route.endpoint.__module__.rsplit('.', 1)[-1]}_{route.endpoint.__name__}"
+
+
+settings = get_settings()
 app = FastAPI(
     title="Prism API",
     version="0.1.0",
-    docs_url="/api/docs",
     openapi_url="/api/openapi.json",
+    generate_unique_id_function=unique_id,
+    **docs_urls(settings),  # closed outside local; the schema itself stays served
 )
-
-settings = get_settings()
 assert_admin_token_configured(settings)
+errors.install(app)  # every error body: `detail` as before, plus the `error` envelope
 # Added BEFORE CORS on purpose: each add_middleware wraps the ones added earlier, so this
 # sits inside CORS and an unhandled error's 500 still carries the allow-origin header.
 app.add_middleware(ErrorInsideCors)
@@ -68,34 +77,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# One router per concern. Paths are absolute in each router, so the app's
-# route set is identical to the pre-split single-file version.
 # Browser cache headers on the public reads (api/cache_headers.py).
 app.add_middleware(PublicCacheHeaders)
 # Every response, errors included: the API host is never a page (api/cache_headers.py).
 app.add_middleware(NoIndex)
 
-app.include_router(meta.router)
-app.include_router(auth.router)
-app.include_router(billing.router)
-app.include_router(feed.router)
-app.include_router(search.router)
-app.include_router(digest.router)
-app.include_router(events.router)
-app.include_router(corrections.router)
-app.include_router(grievances.router)
-app.include_router(entity.router)
-app.include_router(hubs.router)
-app.include_router(subject.router)
-app.include_router(trending.router)
-app.include_router(watchlist.router)
-app.include_router(weekly_digest.router)
-app.include_router(label.router)
-app.include_router(labeller.router)
-app.include_router(admin.router)
-app.include_router(admin_labellers.router)
-app.include_router(admin_controls.router)
-app.include_router(admin_metrics.router)
-app.include_router(admin_marketing.router)
-app.include_router(admin_stories.router)
-app.include_router(beacon.router)
+# One router per concern, grouped by who may call it (docs/API-CONVENTIONS.md). Paths are
+# absolute in each router; the route-surface test reads this mapping (tests/test_api_routes.py).
+ROUTERS = {
+    "public": [
+        meta.router, feed.router, search.router, digest.router, events.router, corrections.router,
+        grievances.router, entity.router, hubs.router, subject.router, trending.router, beacon.router,
+    ],
+    "reader": [auth.router, billing.router, watchlist.router, weekly_digest.router],
+    "metered": [events.metered],
+    "internal": [
+        label.router, labeller.router, admin.router, admin_labellers.router, admin_controls.router,
+        admin_metrics.router, admin_marketing.router, admin_stories.router,
+    ],
+}
+# Internal routes are served but left out of the schema; the rest document the error envelope
+# (it replaces FastAPI's default 422 body).
+for tag, routers in ROUTERS.items():
+    for router in routers:
+        app.include_router(
+            router, tags=[tag], include_in_schema=tag != "internal", responses={"4XX": {"model": errors.ErrorResponse}}
+        )

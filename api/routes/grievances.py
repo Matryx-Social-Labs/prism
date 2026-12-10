@@ -317,7 +317,7 @@ async def report(db: AsyncSession = Depends(get_db)):
     return {"since": REPORT_FROM.isoformat(), "decide_within_days": DECIDE_WITHIN_DAYS, "months": monthly(counted, usage.today())}
 
 
-@router.get("/api/v1/admin/grievances")
+@router.get("/api/v1/admin/grievances", include_in_schema=False)
 async def queue(
     response: Response,
     status: Literal["open", "resolved", "rejected"] | None = None,
@@ -335,7 +335,7 @@ async def queue(
         {**r, "decide_by": r["created_at"] + timedelta(days=DECIDE_WITHIN_DAYS)} for r in rows]}
 
 
-@router.patch("/api/v1/admin/grievances/{ref}")
+@router.patch("/api/v1/admin/grievances/{ref}", include_in_schema=False)
 async def decide(ref: str, body: Decision, actor: str = Depends(require_admin_user), db: AsyncSession = Depends(get_db)):
     """Open → resolved | rejected, once. Recorded against the founder in the
     same transaction, committed, and only then emailed to the complainant."""

@@ -67,17 +67,21 @@ async def _unsubscribe(t: str, db: AsyncSession) -> HTMLResponse:
     return _page("You are unsubscribed", "The week's record will not be sent to you again unless you turn it back on in your account.", 200)
 
 
+# These two answer an invalid link with a page, not the JSON error envelope (api/main.ROUTERS).
+HTML_ERROR = {"4XX": {"description": "An HTML page", "content": {"text/html": {"schema": {"type": "string"}}}}}
+
+
 # The link in the email only ASKS: mail scanners (Outlook Safe Links and the like)
 # open every link in a message, so a GET that withdrew consent would unsubscribe
 # readers who never clicked. The button POSTs; so does a mail client's one-click
 # (RFC 8058, List-Unsubscribe-Post), which never sees this page.
-@router.get("/api/v1/digest/unsubscribe", response_class=HTMLResponse)
+@router.get("/api/v1/digest/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
 async def unsubscribe_link(t: str = ""):
     if weekly_digest.verify_unsubscribe_token(t) is None:
         return _page("This link is not valid", "Nothing was changed. You can turn the week's record off in your account.", 400)
     return _page("Stop the week's record?", "One press and it stops. You can turn it back on in your account.", 200, confirm=t)
 
 
-@router.post("/api/v1/digest/unsubscribe", response_class=HTMLResponse)
+@router.post("/api/v1/digest/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
 async def unsubscribe_one_click(t: str = "", db: AsyncSession = Depends(get_db)):
     return await _unsubscribe(t, db)
