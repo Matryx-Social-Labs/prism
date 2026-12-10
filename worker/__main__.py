@@ -158,10 +158,11 @@ async def _record_merger() -> None:
 
     while True:
         await asyncio.sleep(get_settings().prism_record_merge_interval_s)
+        mode = get_settings().prism_record_merge
         try:
-            await run_scheduled(get_settings().prism_record_merge)
+            await run_scheduled(mode)
         except Exception:
-            logger.exception("record_merge_error")
+            logger.exception("record_merge_error", mode=mode)
 
 
 QUOTES_INTERVAL_S = int(os.environ.get("PRISM_QUOTES_INTERVAL_S", "900"))

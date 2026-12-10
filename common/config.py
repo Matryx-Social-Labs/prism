@@ -189,7 +189,7 @@ class Settings(BaseSettings):
     # first seen in the last two days, judged record to record, folded into one.
     # off | shadow (verdicts kept, merges logged, none folded) | live.
     prism_record_merge: Literal["off", "shadow", "live"] = "off"
-    prism_record_merge_interval_s: int = 3600
+    prism_record_merge_interval_s: int = Field(3600, ge=60)
     # Breaking (correlation/heat.py): a record first reported in the last 3 h
     # reaching >= min_outlets outlets within 2 h of its first report, in >= min_languages
     # languages, unless its story was already covered. off | shadow (computed and
