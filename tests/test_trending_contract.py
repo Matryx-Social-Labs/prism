@@ -68,7 +68,7 @@ def ts_fields(interface: str) -> set[str]:
     [
         (TrendingStoryOut, "TrendingStory"),
         (TrendingStoryDetail, "TrendingStoryDetail"),
-        (StoryDevelopmentOut, "StoryDevelopment"),
+        # StoryDevelopment is generated from openapi.json (api.contract --check + schema.d.ts staleness check guard it).
         (BranchNodeOut, "BranchNode"),
     ],
 )

@@ -31,7 +31,7 @@ const quoted = () =>
     sources: [src("a1", "Mint"), src("a2", "The Hindu"), src("a3", "Reuters")],
     lens_briefs: { reader: "The council voted to widen the road. Traders said they were not consulted. The decision matters because it reopens a 2019 plan." },
     lens_points: { reader: ["Whether the plan is notified"] },
-    claims: [{ speaker: "Anita Dipke", role: "Karnataka Urban Development Minister", claims: [{ quote_text: "We were receiving proposals from every ward", quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "https://m.example/a1", published_at: null }] }],
+    claims: [{ speaker: "Anita Dipke", role: "Karnataka Urban Development Minister", languages: [], claims: [{ id: "c1", quote_text: "We were receiving proposals from every ward", quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "https://m.example/a1", published_at: null, context_before: "", context_after: "", also_in: [], translated: false, speech: "direct" }] }],
   });
 
 beforeEach(() => {

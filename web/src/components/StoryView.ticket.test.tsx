@@ -226,7 +226,7 @@ describe("the record — the section nav reads in page order", () => {
   it("lists The record · What changed · Who said what · Story · Why it matters · Coverage · Ask in the order the sections appear", () => {
     render(<StoryView event={event({
       story_slug: "s",
-      claims: [{ speaker: "A", claims: [{ quote_text: "q", quote_start: 0, quote_end: 1, article_id: "a1", source_name: "The Hindu", url: null, published_at: null }] }],
+      claims: [{ speaker: "A", languages: [], claims: [{ id: "c1", quote_text: "q", quote_start: 0, quote_end: 1, article_id: "a1", source_name: "The Hindu", url: null, published_at: null, context_before: "", context_after: "", also_in: [], translated: false, speech: "direct" }] }],
       impacts: [{ id: "i1", entity_name: "Someone", effect: "loses", direction: "negative", horizon: "weeks", confidence: 0.5, parent_impact_id: null }],
     })} />);
     const nav = screen.getByRole("complementary", { name: "On this story" });

@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.40] - 2026-12-10
+
+### Changed — the web's record and feed types come from the API's own schema (T-032 phase 1)
+- **A new `packages/api-client` holds TypeScript types generated from `api/openapi.json`.** Regenerate them with
+  `npm run gen -w @prism/api-client`; the generated file is committed, and CI fails when it no longer matches
+  the schema.
+- **14 of the web's record and feed types are now aliases of the generated ones**, so `web/src/lib/api.ts` goes
+  from 1,471 lines to 1,365. What their fields mean stays as comments above each alias.
+- No reader-visible change and no runtime change.
+
 ## [0.0.141.39] - 2026-12-10
 
 ### Fixed — a production build that meets an erroring API fails instead of prerendering the state and archive pages empty (T-009-i)

@@ -9,6 +9,7 @@ export const API_URL =
     ""
   ) ?? "http://localhost:8000";
 
+import type { Schema } from "@prism/api-client";
 import { languagesOf, publishers } from "@/lib/coverage";
 import { spanDays } from "@/lib/spine";
 
@@ -60,11 +61,11 @@ export interface FeedItem {
   outlets?: OutletRef[];
 }
 
-export interface LensInfo {
-  slug: string;
-  name: string;
-  tagline: string;
-}
+// These types are the API's contract as of the committed schema (packages/api-client,
+// generated from api/openapi.json). The web can be deployed before the API, so a field
+// typed as required may still be absent at runtime on an older API: the existing
+// `??` and optional guards on such fields stay.
+export type LensInfo = Schema<"LensOut">;
 
 export interface SourceRef {
   article_id: string;
@@ -85,96 +86,38 @@ export interface SourceRef {
   funding: string | null;
 }
 
-export interface CoverageOut {
-  origins: Record<string, number>;
-  unknown: number;
-  single_origin: boolean;
-}
+export type CoverageOut = Schema<"CoverageOut">;
 
-export interface EntityOut {
-  name: string;
-  entity_type: string;
-  role: string;
-  /** The actor's page, where the server has one. Identity is the server's. */
-  slug?: string | null;
-  /** False when that page is a stub asking not to be indexed: link it nofollow. */
-  indexable?: boolean;
-}
+/** `slug`: the actor's page, where the server has one (identity is the server's).
+ *  `indexable` false: that page is a stub asking not to be indexed, so link it nofollow. */
+export type EntityOut = Schema<"EntityOut">;
 
-export interface PerspectiveOut {
-  label: string;
-  origin_country: string | null;
-  summary: string | null;
-  article_ids: string[];
-}
+export type PerspectiveOut = Schema<"PerspectiveOut">;
 
 /** One thing somebody said, as the article said it. VERIFIED fields only —
  *  the quote is checked verbatim at write time, the offsets are repaired from
  *  it, source and date come from raw_items. No stance, no said_at: those are
  *  model opinions and a guess must not sit beside a verified quote. */
 /** Another report that printed the same words as a quote row. */
-export interface QuoteSource {
-  id: string;
-  article_id: string;
-  source_name: string;
-  url: string | null;
-  published_at: string | null;
-}
+export type QuoteSource = Schema<"QuoteSource">;
 
-export interface ClaimOut {
-  /** The quote's address, /story/<event>/quote/<id>: its words, never its
-   *  position. Optional: an older payload (two deploy pipelines) has none. */
-  id?: string;
-  quote_text: string;
-  quote_start: number | null;
-  quote_end: number | null;
-  /** The article's own words either side of the quote; empty when the span could not be re-verified. */
-  context_before?: string;
-  context_after?: string;
-  article_id: string;
-  source_name: string;
-  url: string | null;
-  published_at: string | null;
-  /** The language the ARTICLE printed these words in — never a claim about the
-   *  language they were SPOKEN in. An outlet's own translation passes the
-   *  verbatim check, because that check asks whether the words are in THIS
-   *  ARTICLE. Printing the language is what keeps the card honest. */
-  lang?: string | null;
-  /** Quotes sharing an utterance are ONE statement printed in two languages;
-   *  at most one of them is the words as spoken. Null when alone or unjudged. */
-  utterance?: string | null;
-  /** The outlet's translation: a confident NO to "spoken in the language
-   *  printed?". False means not SHOWN to be one — never "the original". */
-  translated?: boolean;
-  /** The other reports that printed these words, earliest first; this row's
-   *  own report is the earliest of all. */
-  also_in?: QuoteSource[];
-  /** How the article gives the words: "direct", inside its quotation marks, or
-   *  "reported", an Indian-language article's "X said that…" — the article's
-   *  report of what was said, never printed inside quotation marks. Absent on
-   *  an older payload, which held only direct quotes. */
-  speech?: "direct" | "reported";
-}
+/** - `id`: the quote's address, /story/<event>/quote/<id> (its words, never its position);
+ *    an older payload (two deploy pipelines) has none.
+ *  - `context_before`/`context_after`: the article's own words either side; empty when the span could not be re-verified.
+ *  - `lang`: the language the ARTICLE printed these words in, never the language they were SPOKEN in
+ *    (an outlet's own translation passes the verbatim check, which asks only whether the words are in this article).
+ *  - `utterance`: quotes sharing one are ONE statement printed in two languages, at most one as spoken; null when alone or unjudged.
+ *  - `translated`: a confident "not spoken in the printed language"; false means not SHOWN to be one, never "the original".
+ *  - `also_in`: the other reports that printed these words, earliest first; this row's own report is the earliest.
+ *  - `speech`: "direct" (inside the article's quotation marks) or "reported" (an Indian-language article's
+ *    "X said that…", never printed as a quote); absent on an older payload, which held only direct quotes. */
+export type ClaimOut = Schema<"ClaimOut">;
 
-export interface SpeakerClaims {
-  speaker: string;
-  /** Who they are, as the articles put it ("Vice President of the United States"); null when no article said. */
-  role?: string | null;
-  claims: ClaimOut[];
-  /** Every language this speaker is quoted in, in the order `claims` is
-   *  interleaved. More than one is the case the card has to label. */
-  languages?: string[];
-}
+/** `role`: who they are as the articles put it; null when no article said. `languages`: every language the
+ *  speaker is quoted in, in the order `claims` is interleaved; more than one is the case the card must label. */
+export type SpeakerClaims = Schema<"SpeakerClaims">;
 
-export interface ImpactOut {
-  id: string;
-  entity_name: string | null;
-  effect: string;
-  direction: string | null;
-  horizon: string | null;
-  confidence: number | null;
-  parent_impact_id: string | null;
-}
+export type ImpactOut = Schema<"ImpactOut">;
 
 export interface CyberLens {
   cve_ids?: string[];
@@ -193,20 +136,10 @@ export interface FinanceLens {
   price_impact?: { direction?: string; magnitude?: string; confidence?: number };
 }
 
-export interface StoryDevelopment {
-  id: string;
-  title: string;
-  sector: string | null;
-  occurred_at: string | null;
-  /** When it was first reported; the developments come in this order. Older payloads omit it. */
-  first_published_at?: string | null;
-  image_url: string | null;
-  is_current: boolean;
-  why: string | null;
-  source_count?: number; // how many outlets filed it; older payloads omit it
-  /** What kind of development it is in its story (event, investigation, …); null until the record joins one. */
-  facet?: string | null;
-}
+/** `first_published_at`: when it was first reported; developments come in this order. `source_count`: how many
+ *  outlets filed it. `facet`: what kind of development it is in its story (event, investigation, …); null until
+ *  the record joins one. Older payloads omit the first two. */
+export type StoryDevelopment = Schema<"StoryDevelopmentOut">;
 export interface StoryTimelineData {
   developments: StoryDevelopment[];
   cast: string[];
@@ -285,20 +218,8 @@ export interface FollowUpRef {
 }
 
 /** A post from an official account on X about this story, as written. */
-export interface XPostOut {
-  post_id: string;
-  handle: string;
-  name: string;
-  tier: string;
-  profile_image_url: string | null;
-  /** The permalink on X. */
-  url: string;
-  text: string;
-  created_at: string;
-  /** url: the post links a report we hold · judge: a model read both. */
-  method: string;
-  score: number;
-}
+/** `url` is the permalink on X. `method`: "url" (the post links a report we hold) or "judge" (a model read both). */
+export type XPostOut = Schema<"XPostOut">;
 
 export interface ClipShow {
   slug: string;
@@ -338,35 +259,13 @@ export interface FeedQuery {
   limit?: number;
 }
 
-export interface RegionState {
-  code: string;
-  name: string;
-  covered: boolean;
-}
+export type RegionState = Schema<"RegionOut">;
 
 /** One monitored feed on the public source list (GET /api/v1/sources). */
-export interface MonitoredFeed {
-  slug: string;
-  name: string;
-  publisher: string;
-  code: string;
-  origin: string;
-  language: string | null;
-  state: string | null;
-  sector: string | null;
-  domain: string | null;
-  official: boolean;
-  checked_at: string | null;
-  ok_at: string | null;
-  reachable: boolean;
-}
+export type MonitoredFeed = Schema<"FeedOut">;
 
-export interface MonitoredSet {
-  /** Distinct publishers: what a story's "k of N monitored outlets" is out of. */
-  outlets: number;
-  checked_at: string | null;
-  feeds: MonitoredFeed[];
-}
+/** `outlets`: distinct publishers, what a story's "k of N monitored outlets" is out of. */
+export type MonitoredSet = Schema<"SourcesResponse">;
 
 /** A correction a founder recorded on a record (tools/correct_record.py). */
 export interface RecordCorrection {
@@ -378,12 +277,7 @@ export interface RecordCorrection {
 }
 
 /** One replaced version of a record: its headline, summary and free brief. */
-export interface RecordVersion {
-  replaced_at: string;
-  title: string | null;
-  summary: string | null;
-  brief: string | null;
-}
+export type RecordVersion = Schema<"RecordVersion">;
 
 export async function fetchVersions(eventId: string): Promise<{ versions: RecordVersion[]; corrections: RecordCorrection[] }> {
   const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(eventId)}/versions`);

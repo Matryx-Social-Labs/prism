@@ -136,10 +136,16 @@ jobs:
         working-directory: .
         run: npm test
 
-      - name: Core package (lint + typecheck without DOM types)
+      - name: Packages (lint + typecheck; core without DOM types)
         # packages/core is shared with the app: no React, Next or browser global.
         working-directory: .
-        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core
+        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core && npm run lint -w @prism/api-client && npm run typecheck -w @prism/api-client
+
+      - name: API types match api/openapi.json
+        # src/schema.d.ts is generated and committed (Vercel builds without
+        # Python). A schema change commits both: api.contract --write, then gen.
+        working-directory: .
+        run: npm run gen -w @prism/api-client && git diff --exit-code -- packages/api-client/src/schema.d.ts
 
       - name: Lint (eslint — rules-of-hooks and exhaustive-deps were never enforced before 0.0.86)
         run: npm run lint

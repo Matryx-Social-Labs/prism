@@ -7,7 +7,7 @@ vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api"
 
 import { Developments } from "@/components/reading/Developments";
 
-const dev = (id: string, title: string): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: "2026-09-22", image_url: null, is_current: false, why: null });
+const dev = (id: string, title: string): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: "2026-09-22", image_url: null, is_current: false, why: null, source_count: 1 });
 const page = (developments: StoryDevelopment[], next_before: string | null): StoryDevelopmentsPage => ({ developments, next_before });
 const titles = () => within(screen.getByRole("list")).getAllByRole("link").map((a) => a.textContent);
 const facets = [{ facet: "event", n: 3 }, { facet: "response", n: 2 }];
