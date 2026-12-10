@@ -173,6 +173,21 @@ Local dev can point at this same instance (put the three values in `.env`).
 - Auto-deploy: push any commit to `main` → both services rebuild (watch paths in
   `railway.json` skip rebuilds for `web/`-only changes).
 
+**What the health checks mean (T-026).** Railway calls `healthcheckPath` (`/healthz`) only while a
+new deployment starts, and moves traffic to it only on a 2xx within the window (300 s); after
+go-live nobody re-checks, and a red answer never restarts a running service (restarts come only
+from the restart policy, on process exit). So red fails the *next* deploy, and stops a release at the
+programme's healthz gate. The API's `/healthz` is 503 when `SELECT 1` fails, or when the freshness query fails
+with a connection error (SQLSTATE class 08) or a full disk (53100, the `/dev/shm` outages, where
+`SELECT 1` still passed); a statement timeout or any other freshness error stays 200 with
+`freshness.error: "unavailable"`. The worker's `/healthz` (on `$PORT`) is 503 with
+`{"stale": {"<topic>/<group>/<consumer>": age_s}}` when a consumer has not shown life for
+2 × `HEARTBEAT_S` (120 s): each beats after every Redis read (idle: every 5 s), every message,
+and every claim renewal of a long handler. A worker that has started no consumer yet answers 200.
+A backlog threshold for the worker is deferred: no measured number exists yet, and a red worker
+only fails its next deploy, which after an outage is exactly the deploy carrying the fix. It is
+decided from a week of `streams.*.waiting` readings in the API's `/healthz`.
+
 ---
 
 ## Part 3 — Web app on Vercel (CLI deploy from GitHub Actions)
