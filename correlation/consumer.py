@@ -644,7 +644,10 @@ async def _drain(key: str, logs: _QueueLogs, work: Callable[[uuid.UUID], Awaitab
         try:
             await work(uuid.UUID(eid))
         except asyncio.CancelledError:  # shutdown: the claimed item goes back, due now
-            await redis.zadd(key, {eid: time.time()}, nx=True)
+            try:
+                await redis.zadd(key, {eid: time.time()}, nx=True)
+            except Exception:  # noqa: BLE001 — the cancel must win, or shutdown hangs
+                logger.exception(logs.requeue_failed, event_id=eid, step="cancel")
             raise
         except Exception:
             logger.exception(logs.failed, event_id=eid)

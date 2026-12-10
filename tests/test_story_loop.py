@@ -284,6 +284,41 @@ async def test_a_sweep_cancelled_mid_work_puts_its_item_back(monkeypatch, keys):
     assert await r.zscore(consumer.STORY_KEY, eid) <= time.time(), "back, and due"
 
 
+class _RedisFailing:
+    """The real client, except that `method` raises: Redis going away mid-call."""
+
+    def __init__(self, method: str):
+        self.method, self.real = method, get_redis()
+
+    def __getattr__(self, name):
+        if name == self.method:
+
+            async def down(*_a, **_k):
+                raise ConnectionError("redis down")
+
+            return down
+        return getattr(self.real, name)
+
+
+async def test_a_cancelled_sweep_stays_cancelled_when_redis_cannot_take_the_item_back(
+    monkeypatch, keys
+):
+    started = asyncio.Event()
+
+    async def hang(_event_id):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(consumer, "_place_early", hang)
+    await get_redis().zadd(consumer.STORY_KEY, {str(uuid.uuid4()): time.time() - 60})
+    monkeypatch.setattr(consumer, "get_redis", lambda: _RedisFailing("zadd"))
+    sweep = asyncio.create_task(consumer.run_due_stories())
+    await asyncio.wait_for(started.wait(), LOCK_WAIT_S)
+    sweep.cancel()
+    with pytest.raises(asyncio.CancelledError):  # not the Redis error: shutdown must not hang
+        await sweep
+
+
 # ── T5: shadow decides, writes nothing, and is compared ──────────────────────
 
 
@@ -472,3 +507,21 @@ async def test_an_article_joining_an_existing_record_is_not_queued(
     [(founded, _)], [(joined, how)] = await _records_of(first), await _records_of(second)
     assert joined == founded and how == "url_exact"
     assert await get_redis().zcard(consumer.STORY_KEY) == 0
+
+
+async def test_in_shadow_an_unstored_decision_is_not_retried(
+    monkeypatch,
+    jev,  # noqa: F811
+    keys,
+):
+    """A retry would buy another judge call for a comparison only."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    _loop(monkeypatch, "shadow")
+    _, _, near, _ = await _story_and_neighbour(uuid.uuid4().hex[:6])
+    await get_redis().zadd(consumer.STORY_KEY, {str(near): time.time() - 1})
+    monkeypatch.setattr(stories, "get_redis", lambda: _RedisFailing("set"))
+
+    assert await consumer.run_due_stories() == 1
+    assert await get_redis().hget(f"{consumer.STORY_KEY}:attempts", str(near)) is None
+    assert await get_redis().zscore(consumer.STORY_KEY, str(near)) is None

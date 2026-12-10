@@ -497,8 +497,11 @@ async def decide_in_shadow(session: AsyncSession, event_id: uuid.UUID) -> None:
     except JudgeFailed as exc:
         logger.warning("story_shadow_judge_failed", event_id=str(event_id), error=str(exc))
         return
-    await get_redis().set(f"{SHADOW_PREFIX}{event_id}", str(d.story_id) if d.story_id else FOUNDS,
-                          ex=SHADOW_TTL_S)
+    try:
+        await get_redis().set(f"{SHADOW_PREFIX}{event_id}", str(d.story_id) if d.story_id else FOUNDS,
+                              ex=SHADOW_TTL_S)
+    except Exception as exc:  # noqa: BLE001 — a retry would pay the judge again for a comparison only
+        logger.warning("story_shadow_unstored", event_id=str(event_id), error=str(exc)[:160])
 
 
 async def _compare_with_early(event_id: uuid.UUID, late: uuid.UUID | None, *, judged: bool) -> None:
