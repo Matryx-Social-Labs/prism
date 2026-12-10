@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.22] - 2026-12-10
+
+### Fixed — the CI build says in one line that it has no API for the sitemap (T-009-d)
+- **A passing build no longer prints a stack trace for `sitemap.xml`.** CI builds the web with no API, so the
+  sitemap's story list is refused on every build. The log now says so in one line, with the reason:
+  `sitemap: no API at build time (fetch failed: ECONNREFUSED) — stories are added at the first hourly refresh`.
+- **Only a refused connection at build time gets that line.** An API that answers with an error during the
+  production build, which reads the live API, still prints the full error, and so does any failure while the
+  site is serving.
+- No route, cache window or sitemap content changes.
+
 ## [0.0.141.21] - 2026-12-10
 
 ### Fixed — a database outage no longer re-runs every held message's paid work every five minutes (T-025-d)
