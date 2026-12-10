@@ -17,6 +17,7 @@ const row = (id: string, subject_path: string) =>
     is_regional: false, coverage: null, event_type: null, source_count: 2, cvss_score: null, cvss_severity: null, kev_listed: false,
     cve_ids: [], tickers: [], catalyst: null, price_impact_direction: null, headline_lang: null, available_languages: ["en"],
     last_updated_at: "2026-09-27T10:00:00Z", latest_published_at: "2026-09-27T10:00:00Z", score: 0,
+    clip_shows: [],
     outlets: [{ slug: "a", publisher: "a", name: "A", code: "A", origin: "national", language: "en" }, { slug: "b", publisher: "b", name: "B", code: "B", origin: "national", language: "en" }],
   }) as FeedItem;
 

@@ -193,7 +193,7 @@ async def test_a_clip_word_that_cannot_be_typed_is_skipped_not_a_500():
         ["f", "2", "2.5"],  # numeric strings are numbers
     ]
     clip = ClipOut(
-        show=ClipShow(slug="s", name="n", publisher="p"), episode_title="t", episode_url=None, audio_url="u",
+        show=ClipShow(slug="s", name="n", publisher="p", art_url=None, site_url=None), episode_title="t", episode_url=None, audio_url="u",
         audio_duration_s=None, published_at="2026-12-01", start_s=0.0, end_s=5.0, text="t",
         words=clip_words(stored, 0.0, 5.0), score=1.0,
     )

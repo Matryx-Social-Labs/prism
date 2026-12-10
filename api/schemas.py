@@ -6,13 +6,18 @@ source and main.py only wires the app. Pure Pydantic — no DB or app deps.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic.json_schema import SkipJsonSchema
+
+# A key a Stored writer can leave out but never stores as null: optional in the schema, not nullable.
+Absent = SkipJsonSchema[None]
 
 
 class Stored(BaseModel):
     """A JSON object as a writer stored it: a key the writer left out stays out
     of the reply (never a null), so typing it leaves the payload as it was.
-    Every field is optional; the leaves a model (LLM) wrote stay `str`."""
+    Every field is optional; the leaves a model (LLM) wrote stay `str`. A key
+    never stored as null (counted in production, T-032-c) is `| Absent`."""
 
     @model_serializer(mode="wrap")
     def _as_stored(self, handler):
@@ -34,7 +39,7 @@ class OutletRef(BaseModel):
     name: str
     code: str
     origin: str  # national | intl | regional | wire
-    language: str | None = None
+    language: str | None
     domain: str | None = None  # the outlet's site, for its favicon
 
 
@@ -139,8 +144,8 @@ class ClipShow(BaseModel):
     slug: str
     name: str
     publisher: str
-    art_url: str | None = None
-    site_url: str | None = None
+    art_url: str | None
+    site_url: str | None
 
 
 class ClipOut(BaseModel):
@@ -190,7 +195,7 @@ class SourceRef(BaseModel):
     # No `stance`: the extraction's tone label (critical/neutral/supportive) never
     # reaches a reader. It had no published definition, and on a row it read as the
     # outlet rating Prism says it does not make (DESIGN.md D4; founder D-a 2026-09-24).
-    funding: str | None = None  # "state" | "public" | None — outlet transparency chip
+    funding: str | None  # "state" | "public" | None — outlet transparency chip
     code: str | None = None  # monogram, from common/outlets.py
     origin: str | None = None  # national | intl | regional | wire
     language: str | None = None
@@ -228,7 +233,7 @@ class SourcesResponse(BaseModel):
 
 class CorrectionOut(BaseModel):
     created_at: str
-    reason: str  # source_correction | prism_error
+    reason: Literal["source_correction", "prism_error"]
     note: str
     event_id: str | None = None  # on the public log only
     title: str | None = None
@@ -432,7 +437,7 @@ class FollowUpRef(BaseModel):
     title: str
     first_seen_at: str  # when Prism processed it; kept for older clients
     first_published_at: str | None = None  # when it was first reported, the order the lists use
-    source_count: int | None = None
+    source_count: int | None
 
 
 class FollowUps(BaseModel):
@@ -468,23 +473,28 @@ class CyberRemediation(Stored):
     workaround: str | None = None
 
 
-class CyberControl(Stored):
-    framework: str | None = None
-    control: str | None = None
-    relevance: str | None = None
+class CyberControl(BaseModel):
+    """Not `Stored`: every reply carries all three keys (a stored item missing one, never
+    seen in production, reads as "" instead of failing the record), so the schema says required."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    framework: str = ""
+    control: str = ""
+    relevance: str = ""
 
 
 class CyberFacts(Stored):
     """projection.cyber: the cyber lens's extracted facts, folded over the
     members (correlation/consumer.py; enrichment/schemas.CyberLens)."""
 
-    cve_ids: list[str] | None = None
-    cvss: CyberCvss | None = None
-    affected: list[CyberAffected] | None = None
-    exploitation: CyberExploitation | None = None
-    weakness: list[str] | None = None
-    remediation: CyberRemediation | None = None
-    control_mapping: list[CyberControl] | None = None
+    cve_ids: list[str] | Absent = None
+    cvss: CyberCvss | Absent = None
+    affected: list[CyberAffected] | Absent = None
+    exploitation: CyberExploitation | Absent = None
+    weakness: list[str] | Absent = None
+    remediation: CyberRemediation | Absent = None
+    control_mapping: list[CyberControl] | Absent = None
 
 
 class FinancePriceImpact(Stored):
@@ -496,10 +506,10 @@ class FinancePriceImpact(Stored):
 class FinanceFacts(Stored):
     """projection.finance: the markets lens's extracted facts (enrichment/schemas.FinanceLens)."""
 
-    tickers: list[str] | None = None
-    sector: str | None = None
-    catalyst: str | None = None
-    price_impact: FinancePriceImpact | None = None
+    tickers: list[str] | Absent = None
+    sector: str | Absent = None
+    catalyst: str | Absent = None
+    price_impact: FinancePriceImpact | Absent = None
 
 
 class ProjectionCoverage(Stored):
@@ -532,7 +542,7 @@ class EventProjection(Stored):
     correlation/briefs.py (lens_briefs, lens_points, lens_cites)."""
 
     coverage: ProjectionCoverage | None = None
-    source_count: int | None = None
+    source_count: int | Absent = None
     role_interests: list[str] | None = None
     event_type: str | None = None
     cyber: CyberFacts | None = None
