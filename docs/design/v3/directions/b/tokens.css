@@ -80,7 +80,10 @@ img { display: block; max-width: 100%; }
 .num { margin-inline-end: var(--space-1); } /* a figure before an Urdu word: Nastaliq would close the space */
 .facts [lang] { font-size: max(1em, var(--size-facts)); } /* one size in a line; a script's own floor where it is larger */
 .sep-in { display: inline-block; width: var(--sep); text-align: center; } /* a separator inside one part: the line's own width */
-@media (max-width: 37.49em) { .fact--tail { display: block; } } /* compact: a quote's outlet and time start their own line */
+/* compact: a quote's language, outlet and time start a line of their own; outlet · time never parts, a long name wraps inside itself */
+.facts-break { display: none; }
+@media (max-width: 37.49em) { .facts-break { display: block; } }
+.outlet-time { white-space: nowrap; } .outlet-time > bdi:first-child { white-space: normal; }
 /* one block, one edge: in a block whose headline or quote runs the other way, the page's lines keep their order and move by
    alignment to the edge that text starts from; a facts line then carries each separator after its part, clipped at that edge */
 [data-edge="left"] { text-align: left; } [data-edge="right"] { text-align: right; }
@@ -176,7 +179,8 @@ img { display: block; max-width: 100%; }
 .dest[aria-current] { color: var(--accent); }
 .dest[aria-current] .icon { stroke-width: var(--icon-stroke-current); }
 .dest[aria-current] .dest-name { font-weight: var(--weight-strong); }
-.count { position: absolute; top: -6px; inset-inline-start: calc(100% - 4px); font-size: var(--size-1); font-weight: var(--weight-strong); line-height: 1; color: var(--ink); }
+.count { position: absolute; top: -6px; inset-inline-start: calc(100% - 4px); font-size: var(--size-1); font-weight: var(--weight-strong); line-height: 1; color: var(--ink);
+  unicode-bidi: plaintext; } /* its side follows the page; plaintext keeps 9+ in order (no strong letter: left to right) */
 .nav-bottom { position: sticky; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2);
   min-height: var(--bar-bottom); padding: var(--space-1) var(--space-2); background: var(--ground); }
 .nav-bottom .dest, .nav-rail .dest { flex-direction: column; gap: 2px; }

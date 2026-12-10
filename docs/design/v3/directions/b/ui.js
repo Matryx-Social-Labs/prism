@@ -25,9 +25,10 @@
   // inside an Urdu line); the row is pulled back one separator's width at its starting edge and clipped there, so a separator
   // that lands at a line's start is not seen and none is left at a line's end. The first one is never seen, so it is not read.
   // tail: the last part (a quote's outlet and time) starts its own line at compact
-  function facts(parts, cls, tail) {
+  // tailAt: the index of the part that starts a line of its own at compact (a quote's language, outlet and time)
+  function facts(parts, cls, tailAt) {
     return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span class="facts-row">' + parts.map(function (p, i) {
-      return '<span class="fact' + (tail && i === parts.length - 1 ? ' fact--tail' : '') + '"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
+      return (i === tailAt ? '<span class="facts-break"></span>' : '') + '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
     }).join('') + '</span></p>';
   }
   // Nastaliq closes the space after a figure: in a part that holds Urdu, a figure followed by a word keeps 4 px after it.
@@ -76,15 +77,15 @@
   };
 
   // A quote with its line: speaker · role · language when not the interface's · outlet · time. Reported speech is never set as a quote.
-  // The language, the outlet and its time are one part, the line's last, so they never break apart; speaker and role wrap above.
+  // At compact the language, outlet and time start a line of their own. Outlet · time is one unit that never parts (a long name
+  // wraps inside itself, its time on its last line); where the three are wider than the line, the language stands above them.
   UI.quote = function (q, L, before) {
     L = L || LANG;
     var other = q.lang !== L ? P.langName(q.lang) : null, n = [q.speaker, q.role].filter(Boolean).length;
     var parts = P.quoteLine(q, L).map(function (p) { return p === other ? '<span' + at(q.lang) + '>' + esc(p) + '</span>' : esc(p); });
-    // inside the tail a separator is drawn as wide as the line's own, joined to its neighbours (U+2060) so the tail never breaks there
-    var tail = parts.slice(n).map(function (p) { return '<bdi>' + p + '</bdi>'; }).join('\u2060<span class="sep-in"> · </span>\u2060');
-    tail = tail && '<span dir="' + P.dirOf(L) + '">' + tail + '</span>'; // the tail's parts in the page's order
-    var line = facts(parts.slice(0, n).concat(tail ? [tail] : []), 'soft', !!tail);
+    var k = q.publishedAt ? 2 : 1, ot = '<span class="outlet-time" dir="' + P.dirOf(L) + '">' + parts.slice(-k).map(function (p) { return '<bdi>' + p + '</bdi>'; })
+      .join('<span class="sep-in"> · </span>') + '</span>'; // in the page's order
+    var line = facts(parts.slice(0, -k).concat([ot]), 'soft', n);
     var d = edge(q.lang, L);
     var text = q.speech === 'reported'
       ? '<p class="label"><bdi>' + esc(t('reportedSpeech', {}, L)) + '</bdi></p><p class="reported"' + at(q.lang) + '>' + esc(q.text) + '</p>'
@@ -154,7 +155,7 @@
     var c = d[0] === 'following' && count ? P.navCount(count).visible : '';
     return '<a class="dest" href="' + d[2] + '"' + (d[0] === cur ? ' aria-current="' + (came ? 'true' : 'page') + '"' : '') +
       (c ? ' aria-label="' + esc(t('followingMoved', { k: count }, L)) + '"' : '') + '><span class="dest-icon">' + icon(d[0]) +
-      (c ? '<span class="count" dir="ltr" aria-hidden="true">' + esc(c) + '</span>' : '') + '</span><span class="dest-name">' + esc(t(d[1], {}, L)) + '</span></a>';
+      (c ? '<span class="count" aria-hidden="true">' + esc(c) + '</span>' : '') + '</span><span class="dest-name">' + esc(t(d[1], {}, L)) + '</span></a>';
   }
   function navOf(cls, cur, L, count) {
     return '<nav class="' + cls + '" aria-label="' + esc(t('navLabel', {}, L)) + '">' + DESTS.map(function (d) { return dest(d, cur, L, count); }).join('') + '</nav>';
@@ -269,7 +270,7 @@
     }).join('') + '</ul></footer>';
   };
   UI.footline = function (L) {
-    return '<p class="footline">' + esc(t('footLine', { when: P.day(D.pulledAt, L || LANG) + ' ' + P.time(D.pulledAt, null, L) }, L)) + '</p>';
+    return '<p class="footline">' + esc(t('footLine', { when: P.day(D.pulledAt, L || LANG) + '\u00a0' + P.time(D.pulledAt, null, L) }, L)) + '</p>';
   };
   UI.fontWarning = function (missing) {
     var fams = missing.map(function (f) { return f.family; }).filter(function (f, i, a) { return a.indexOf(f) === i; });

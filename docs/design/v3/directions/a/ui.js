@@ -176,7 +176,7 @@
   var FOOT = ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'];
   UI.footLine = function () {
     var at = P.data().pulledAt;
-    return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + ' ' + P.time(at) })) + '</p>';
+    return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + '\u00a0' + P.time(at) })) + '</p>';
   };
   UI.footer = function () {
     return '<footer class="foot col"><ul class="foot-links">' + FOOT.map(function (k) { return '<li><a href="#">' + esc(t(k)) + '</a></li>'; }).join('') +

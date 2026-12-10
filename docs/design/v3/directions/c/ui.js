@@ -93,7 +93,7 @@
   }
   function footer() {
     var links = ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'].map(function (k) { return '<li><a href="#">' + esc(T(k)) + '</a></li>'; });
-    var when = P.day(P.data().pulledAt) + ' ' + P.time(P.data().pulledAt);
+    var when = P.day(P.data().pulledAt) + '\u00a0' + P.time(P.data().pulledAt);
     return '<footer class="col footer"><ul>' + links.join('') + '</ul><p class="facts footline">' + fig(T('footLine', { when: when }), true) +
       '</p><p class="warn facts" role="status" hidden></p></footer>';
   }
