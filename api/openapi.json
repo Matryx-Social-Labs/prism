@@ -1924,8 +1924,19 @@
         "type": "object"
       },
       "EventProjection": {
-        "description": "events.projection as stored. Written by correlation/consumer.py (the\ncomputed keys) and correlation/briefs.py (lens_briefs, lens_points, lens_cites).",
+        "description": "events.projection as stored. Written by correlation/consumer.py (the\ncomputed keys, and analysed_members after an analysis) and\ncorrelation/briefs.py (lens_briefs, lens_points, lens_cites).",
         "properties": {
+          "analysed_members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysed Members"
+          },
           "coverage": {
             "anyOf": [
               {

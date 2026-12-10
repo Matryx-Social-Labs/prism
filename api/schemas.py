@@ -525,7 +525,8 @@ class LensCite(Stored):
 
 class EventProjection(Stored):
     """events.projection as stored. Written by correlation/consumer.py (the
-    computed keys) and correlation/briefs.py (lens_briefs, lens_points, lens_cites)."""
+    computed keys, and analysed_members after an analysis) and
+    correlation/briefs.py (lens_briefs, lens_points, lens_cites)."""
 
     coverage: ProjectionCoverage | None = None
     source_count: int | None = None
@@ -540,6 +541,9 @@ class EventProjection(Stored):
     languages: list[str] | None = None
     latest_published_at: str | None = None
     lens_cites: dict[str, list[LensCite]] | None = None
+    # The members the last analysis that wrote something ran over; absent until then
+    # (correlation/consumer._analyze_event; tools/repair_attaches removes it).
+    analysed_members: int | None = None
 
 
 class EventDetail(BaseModel):

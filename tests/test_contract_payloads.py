@@ -5,9 +5,12 @@ prints `unknown`). Typing them must not change a byte of meaning: a key the
 writer left out stays out (not null), and every filled branch comes back as stored.
 """
 
+import ast
 import datetime as dt
 import json
+import re
 import uuid
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -37,7 +40,7 @@ FINANCE = {
     "catalyst": "rate_decision",
     "price_impact": {"direction": "down", "magnitude": "moderate", "confidence": 0.7},
 }
-# Production shape (correlation/consumer.py and correlation/briefs.py): all 13
+# Production shape (correlation/consumer.py and correlation/briefs.py): all 14
 # keys, every optional branch filled.
 PROJECTION = {
     "coverage": {"origins": {"IN": 3, "GB": 1}, "unknown": 1, "single_origin": False},
@@ -55,6 +58,7 @@ PROJECTION = {
     ],
     "languages": ["en", "hi"],
     "latest_published_at": "2026-12-01T10:00:00+00:00",
+    "analysed_members": 4,
     "lens_cites": {
         "reader": [{"text": "The reader read.", "cites": [str(uuid.UUID(int=1))], "method": "single", "supported": True}],
         "cyber": [{"text": "The cyber read.", "cites": [str(uuid.UUID(int=2))], "method": "single", "supported": False}],
@@ -130,16 +134,31 @@ async def test_the_brief_serves_a_sparse_lens_fact_without_nulls(world):
     assert body["facts"] == SPARSE["cyber"]
 
 
+def _writer_keys() -> set[str]:
+    """The keys the projection writers store, read off their source (no database):
+    the `computed` dict of the projection rebuild and the analysis marker's
+    jsonb_build_object in correlation/consumer.py, and persist_briefs's jsonb_set
+    paths in correlation/briefs.py (lens_briefs, lens_points, lens_cites)."""
+    root = Path(__file__).parents[1] / "correlation"
+    consumer, briefs = (root / "consumer.py").read_text(), (root / "briefs.py").read_text()
+    computed = next(
+        n.value for n in ast.walk(ast.parse(consumer))
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "computed" for t in n.targets)
+    )
+    sql = consumer + briefs
+    return {k.value for k in computed.keys} | set(re.findall(r"jsonb_build_object\('(\w+)'", sql)) | set(
+        re.findall(r"'\{(\w+)\}',", sql)
+    )
+
+
 async def test_the_projection_names_every_key_its_writers_store():
     """A key a writer adds that EventProjection does not name is dropped from the
     reply without a sound (`extra="allow"` would put additionalProperties in the
-    contract). The writers' keys are literals: the `computed` dict of the
-    projection rebuild in correlation/consumer.py, and persist_briefs's SQL in
-    correlation/briefs.py (lens_briefs, lens_points, lens_cites). Add a key there,
-    add it to PROJECTION above and to EventProjection."""
+    contract). A writer elsewhere than the two files `_writer_keys` reads is not
+    seen: add its key to PROJECTION and EventProjection by hand."""
     from api.schemas import EventProjection
 
-    assert set(EventProjection.model_fields) == set(PROJECTION)
+    assert set(EventProjection.model_fields) == _writer_keys() == set(PROJECTION)
 
 
 async def test_a_lens_that_is_not_served_is_still_a_422(world):
