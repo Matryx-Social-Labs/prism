@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.db import DB_DOWN_SQLSTATES, sqlstate_in_chain
 from common.logging import get_logger
 
 logger = get_logger(__name__)
@@ -295,9 +296,11 @@ async def pipeline_freshness(
     try:
         result = await db.execute(_FRESHNESS_SQL, {"window_hours": window_hours})
         row = result.mappings().one()
-    except Exception:  # noqa: BLE001 - a telemetry query cannot break liveness
+    except Exception as exc:  # noqa: BLE001 - a slow or failed telemetry query is not an outage
         logger.exception("pipeline_freshness_unavailable")
-        return {"ok": None, "window_hours": window_hours, "error": "unavailable"}
+        out = {"ok": None, "window_hours": window_hours, "error": "unavailable"}
+        # Unless the database is down: /healthz answers 503 on it (SELECT 1 passes while /dev/shm is full).
+        return {**out, "database_failed": True} if sqlstate_in_chain(exc, DB_DOWN_SQLSTATES) else out
 
     observed = _int(row, "observed_count")
     newest = _time(row, "latest_observed_at")

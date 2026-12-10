@@ -177,3 +177,54 @@ async def test_healthz_stays_ok_on_a_stalled_pipeline(monkeypatch):
     out = await meta.healthz(db=FakeSession({"observed_count": 0}), freshness_window_hours=WINDOW_HOURS)
     assert out["status"] == "ok"
     assert (out["freshness"]["ok"], out["freshness"]["stalled"]) == (False, True)
+
+
+class _PgError(Exception):
+    def __init__(self, sqlstate):
+        super().__init__(sqlstate)
+        self.sqlstate = sqlstate
+
+
+class _FreshnessFails(FakeSession):
+    """SELECT 1 answers; the freshness query (the one with params) raises."""
+
+    async def execute(self, statement, params=None):
+        if params is not None:
+            raise self.row
+        return FakeResult({})
+
+
+async def _healthz(db, monkeypatch):
+    from api.routes import meta
+
+    async def nothing(*_args, **_kwargs):
+        return {}
+
+    monkeypatch.setattr(meta, "backlog", nothing)
+    monkeypatch.setattr(meta, "check_corpus_model", nothing)
+    return await meta.healthz(db=db, freshness_window_hours=WINDOW_HOURS)
+
+
+async def test_healthz_is_503_when_the_database_does_not_answer(monkeypatch):
+    import json
+
+    out = await _healthz(FakeSession(ConnectionRefusedError("no route")), monkeypatch)
+    assert out.status_code == 503
+    assert json.loads(out.body) == {"status": "error", "database": "unreachable"}
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "fatal"),
+    [
+        ("53100", True),  # disk (/dev/shm) full: the 2026-10 outages, where SELECT 1 still passed
+        ("08006", True),  # connection failure
+        ("57014", False),  # statement timeout: slow, not down
+        ("53300", False),  # too many connections: transient, likeliest mid-deploy
+    ],
+)
+async def test_healthz_is_503_only_when_freshness_fails_because_the_database_is_down(sqlstate, fatal, monkeypatch):
+    out = await _healthz(_FreshnessFails(_PgError(sqlstate)), monkeypatch)
+    if fatal:
+        assert out.status_code == 503
+    else:
+        assert out["status"] == "ok" and out["freshness"]["error"] == "unavailable"

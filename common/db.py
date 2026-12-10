@@ -32,6 +32,9 @@ MIGRATION_LOCK_TIMEOUT = "5s"
 # cancel every statement after 120 ms. Only `0` (off) stands alone.
 _DURATION = re.compile(r"\d+(ms|s|min|h)|0")
 QUERY_CANCELED = "57014"  # SQLSTATE: statement_timeout (or a cancel) fired
+# The database itself cannot serve: class 08 (connection) and 53100 disk full (/dev/shm, the
+# 2026-10 outages). Not the rest of 53: 53300 too many connections passes, likeliest mid-deploy.
+DB_DOWN_SQLSTATES = {"08000", "08001", "08003", "08004", "08006", "08007", "08P01", "53100"}
 
 _engine = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None

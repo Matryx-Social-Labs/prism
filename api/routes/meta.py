@@ -5,6 +5,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,14 +58,27 @@ async def healthz(
     Never fails the check on a backlog. A deep queue is a capacity problem, not a
     liveness problem, and a health endpoint that goes red on one would take the
     API out of rotation for a condition the API cannot cause or fix.
+
+    503 when the database cannot serve: `SELECT 1` fails, or the freshness query
+    failed with a connection error or a full disk (DB_DOWN_SQLSTATES; cached 60 s
+    like the rest). A slow freshness query (statement timeout) stays 200. Railway
+    calls this only while a deployment starts, so red fails that deploy.
     """
-    await db.execute(text("SELECT 1"))
-    return {
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001 - reported as 503, not raised as a 500
+        logger.exception("healthz_database_unreachable")
+        return JSONResponse({"status": "error", "database": "unreachable"}, status_code=503)
+    fresh = await freshness.cached(db, window_hours=freshness_window_hours)
+    body = {
         "status": "ok",
         "streams": await backlog(),
-        "freshness": await freshness.cached(db, window_hours=freshness_window_hours),
+        "freshness": fresh,
         "embeddings": await check_corpus_model(db),
     }
+    if fresh.get("database_failed"):
+        return JSONResponse({**body, "status": "error"}, status_code=503)
+    return body
 
 
 @router.get("/api/v1/lenses", response_model=LensesResponse)
