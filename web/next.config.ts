@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
   // npm workspaces (root package.json): packages/* ship TypeScript source, so
   // Next compiles them, and file tracing starts at the repo root, where the one
   // lockfile and the hoisted node_modules live.
-  transpilePackages: ["@prism/core"],
+  transpilePackages: ["@prism/api-client", "@prism/core"],
   outputFileTracingRoot: path.join(__dirname, ".."),
   // Metadata is never streamed: every user agent gets title, canonical and
   // robots in <head>, where Google accepts a canonical at all. A route-level

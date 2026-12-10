@@ -35,6 +35,10 @@ A rule the web and the app must print identically (counts, datelines, languages,
 generic, an alias binding it to the API's type): edit the rule in core. Core
 may not import React, Next or `@/…`, nor use a browser or Node global (its lint and no-DOM typecheck
 run in `make web` and CI); it takes a structural type of the fields it reads, never the API's type.
+A new endpoint's types (and, from T-032 phase 2, its calls) come from `@prism/api-client`
+(`Schema<"Name">`, generated from `api/openapi.json`), never a hand-written type in `web/src/lib/api.ts`.
+After an API schema change run `uv run python -m api.contract --write`, then
+`npm run gen -w @prism/api-client`, and commit both; CI fails when `schema.d.ts` is stale.
 Backend tests: `uv run pytest -q`. The suite runs on `TEST_DATABASE_URL` when it is set (in
 the environment or `.env`) and hard-exits (code 2, not a skip) unless the database name ends
 in `_test`. The DB tests insert events and supersede partition runs, and this repo reaches prod

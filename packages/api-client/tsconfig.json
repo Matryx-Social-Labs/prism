@@ -1,0 +1,16 @@
+{
+  // Like packages/core's, but with DOM: the client's fetch types (Request,
+  // Response, RequestInit) come from it. No ambient @types, so process does not compile.
+  "compilerOptions": {
+    "strict": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}

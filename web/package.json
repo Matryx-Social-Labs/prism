@@ -15,6 +15,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@prism/api-client": "*",
     "@prism/core": "*",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",

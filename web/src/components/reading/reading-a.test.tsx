@@ -5,7 +5,7 @@ import { StoryArc } from "@/components/reading/StoryArc";
 import { fetchTrendingStory } from "@/lib/api";
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
 
-const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count });
+const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count }) as StoryDevelopment; // source_count left out = an older payload
 
 describe("Sources per day — uncounted days are never zero", () => {
   it("sums each day's sources, and leaves a day with no count as not counted", () => {
