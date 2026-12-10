@@ -15,29 +15,35 @@ outlet rating. Next the reader follows the story it belongs to, asks, shares, or
 
 ## Components
 
-**Top bar.** "← Back to Today · k of n · Share" (k of n only for a happening in the edition; the one-source
-record is from the chart, so the middle is empty). The back link keeps theme, language and lens.
+**Masthead and top bar.** The wordmark and **Menu** (the five destinations in a sheet) on a phone; the full
+masthead with the five from 1024. No scope line on a record (it counts a day's list, which is not on screen); a lens
+says what it does here by the count ("Markets read") and in the brief. Under it: "← Back to Today · k of n · Share"
+(k of n only for a happening in the edition; the one-source record is from the chart, so the middle is empty). The
+back link keeps theme, language and lens.
 
 **Header (`header.rc-top`).** Headline (`h1`), whose headline it is (outlet; "in Hindi" when the headline is not in
-the page's language), the count and its sentence, the languages in their own scripts, "Latest 14:01". One outlet:
+the page's language) tight under it and apart from the count, the count and its sentence (one image to a screen
+reader; in Hindi, Kannada and Urdu the figure follows the clause), the languages in their own scripts, "Latest 14:01". One outlet:
 "One source so far" in words and its ring mark, said once here and nowhere else on the page.
 
 **The brief.** Under Reader: "The brief", "Written by software from the 25 reports below", the summary. Under a
-lens that reads this happening: the lens's pane and name, its role line, "Written by software from the reports
-above", the reading, with the label and the 2 px rule in the lens hue and the prose in ink. A lens with no reading
+lens that reads this happening: the lens's pane and short name, "Written by software from the 6 reports below"
+(the reports are below it, in Who reported it), the reading, with the label and the 2 px rule in the lens hue and the prose in ink. A lens with no reading
 here: "No Markets reading for this happening." No brief in the data: nothing under Reader, the honest line under
 a lens. The flip between them is ui.js's mask reveal.
 
 **The photograph (`figure.rc-ph`).** After the brief on the phone (never before the headline): a 240 px band
-that dissolves into the ground at top and bottom, credited ("Photograph: The Indian Express"). On desktop it sits
-top right beside the headline and dissolves left and down.
+that dissolves into the ground at top and bottom. Its credit ("Photograph: The Indian Express") sits under the band
+on the ground, at the end of the line, never on the picture (worst pixel 8.37 dark, 6.85 light). On desktop it sits
+top right beside the headline, dissolves left and down, and the credit sits under it on the ground.
 
 **Who reported it (`#f-who`).** Section head with the report count; "21 of the 41 outlets Prism reads"; the split
 in words and counts ("13 Indian-language · 8 English national"); then every report in the data's order: time,
 outlet in ink with its citation number, the outlet's own headline in its script. One source: the single report.
 
-**The exact words (`#f-words`, when there are quotes).** The rule line, then every quote verbatim with speaker,
-role, outlet and time; reported speech is labelled "reported" and never set as a quote; a translation says so.
+**The exact words (`#f-words`, when there are quotes).** The rule line, then every quote verbatim, 40 px between
+quotes, each with one attribution form: the speaker in ink, their role, then the outlet and time; reported speech is
+labelled "reported" and never set as a quote; a translation says so.
 
 **The story it belongs to (`#f-story`).** "Part of" as the section head, the story's name (a 44 px link to the
 story), its developments in words and counts, and Follow (outlined, `aria-pressed`).
@@ -54,7 +60,8 @@ instantly). The photograph fades in (320 ms). The page adds no motion of its own
 No swipe on the record (it scrolls; stepping is Today's sequence). Focus order: top bar (back, Share), headline,
 the brief, the sections in order (each report link, each quote's source), story, Follow, Ask, Share, the bar.
 Section anchors (`#f-who`) are real targets: Today's "Who reported it" link lands on them. Every target 44 px or
-more at 390, measured.
+more at 390 and 1440, measured (each report's headline link has a 44 px hit area). Menu opens the five as a dialog;
+Escape closes it and returns focus to Menu.
 
 ## Right to left and scripts
 
@@ -71,7 +78,8 @@ no quotes, no section; one outlet, "One source so far"; no photograph, no band.
 
 ## Phone web, desktop web, the app
 
-- Phone web: one column: header, brief, photograph band, who reported it, the exact words, the story, actions.
+- Phone web: one column: wordmark and Menu, the top bar, header, brief, photograph band, who reported it, the
+  exact words, the story, actions. The bar is not pinned on a screen under 480 px high.
 - Desktop web (from 1024): two columns, 1.6 : 1. Left: header, the brief, the exact words, the story, actions,
   read top to bottom. Right: the photograph beside the headline, then who reported it as a ledger running the
   page's length. Why: the record pages in the references (Perplexity's sources strip beside the answer; Linear's

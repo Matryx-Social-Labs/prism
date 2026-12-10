@@ -7,41 +7,51 @@ README "Search results" and the fixed rules under it. Ruling 7 cuts the empty-fi
 
 A reader comes with a name or a phrase and wants to know whether Prism has it: a story that runs for days, or
 single reports. The hero is the field: it holds the query that was run, in the record's serif (Newsreader 500,
-26 px phone, 34 px desktop), on a solid raised capsule (64 px tall, 76 px desktop). It is not glass; only the
+28 px phone, 35 px desktop: steps 6 and 7), on a solid raised capsule (64 px tall, 76 px desktop). It is not glass; only the
 lens bar is. Its label is the page's `h1`, read but not shown, because the query itself says what the page is.
 
 ## Components
 
 **The field (`search.qbox`).** Input with a search icon and a Clear control (14 px, ink-2). The caret is ink.
-Empty, it takes focus so the phone's keyboard is already up; on a phone the placeholder steps down to 19 px so it reads whole. States: holding the query run; empty; focused
+Empty, it takes focus so the phone's keyboard is already up; on a phone the placeholder steps down to 19 px (step 4) so it reads whole. States: holding the query run; empty; focused
 (the base focus ring).
 
-**The filter.** One row of chips: All, Stories, Reports. Choosing one shows that group alone; All shows both.
-The base's chip handler hides rows by subject; this page undoes that and hides whole groups instead.
+**The filter.** One row of chips: `All` · `Stories 5` · `Reports 8`, each kind's count computed from the results
+(a figure in mono beside the word; All carries none, it is both). On a phone the first screen holds the field, the
+chips and the first stories; the chips' counts announce the reports below before any scroll (one cold reader in
+three told the kinds apart in the first build, none on a phone). Choosing one shows that group alone; All shows
+both. The base's chip handler hides whole groups when a page has them (`data-group`).
 
 **Page scope line.** Under a lens, from the reports found: "Markets reads k of the n shown here", or "No
-Markets reading here" (the fixture's case: no report found is read by a lens). Hidden under Reader.
+Markets reading here" (the fixture's case: no report found is read by a lens). Hidden under Reader. A result list
+is one of the two places a "k of n" belongs (ruling 3); the masthead keeps the day, not the edition's scope, so
+the page never prints two scopes at once.
 
-**Stories that run for days (`section.sg`).** Heading over the 2 px rule, its count as a figure. Each story
-sits on its own line: a hairline down the start edge with a filled node, the same mark the story page's
-timeline uses for "many". Then its name (21 px), "{d} developments", and "Latest" with the time in mono, or
-"Nothing new in {d} days." when quiet. Words and structure tell a story from a report; no hue does.
+**Two kinds, told apart in words and structure.** No hue tells them apart, and no figure that would mean
+something else: the large figure means outlets everywhere in D.
+- **Stories that run for days (`section.sg`).** Heading over the 2 px rule ("Stories that run for days"), its
+  count at the far end. A story reads as a story: a row with no figure leading, its name full width at row scale,
+  then one line, "{d} developments · Latest {time}" (the time in mono), or "{d} developments · Nothing new in {d}
+  days." when quiet. A hairline between rows. (The first build drew these on the story timeline's line and node;
+  that implied a sequence among unrelated stories and was dropped.)
+- **Reports (`section.sg`).** Heading "Reports" over the rule, its count at the far end. A report reads as a
+  happening: Today's row, unchanged (the count of outlets leading with its word, the headline, whose it is,
+  languages and time), a hairline between rows. A report a lens reads gets its count in the lens's hue and
+  "Markets read" in words. The lens marks; it never reorders or filters.
 
-**Reports (`section.sg`).** Today's row, unchanged: the count first, then the headline, outlet and time, a
-hairline between rows. A report a lens reads gets its count in the lens's hue and "Markets read" in words.
-The lens marks; it never reorders or filters.
-
-**The pane (from 1280).** The selected result, printed in: for a story, its name, the developments figure, its
-latest, and the found reports that belong to it; for a report, the base cover (the photograph dissolving into
-the ground, the count, the languages in their own scripts). The first story is selected on arrival. Clicking a
-result selects it instead of navigating; the selected row gets a 2 px ink bar and `aria-current`. Below 1280
-the pane is gone and a result opens its page.
+**The pane (from 1280).** The selected result, printed in: for a story, its name, its developments and latest
+in words (no figure), and the found reports that belong to it, as rows; for a report, the base cover (the
+photograph dissolving into the ground, the count, the languages in their own scripts). The first story is
+selected on arrival. Clicking a result selects it instead of navigating; the selected row is pressed, as a
+chosen chip is (the ink flood behind it, reaching 12 px into the page's margin, square-cut), and carries
+`aria-current`. No side stripe: the first build's 2 px bar hung 28 px outside the left margin and gave the
+section rule a second meaning. Below 1280 the pane is gone and a result opens its page.
 
 ## States (`state=`)
 
 | State | What shows |
 |---|---|
-| results (none) | field, chips, scope line, Stories, Reports; pane from 1280 |
+| results (none) | field, chips with counts, scope line, Stories, Reports; pane from 1280 |
 | `empty` | the field holding the query, and one serif sentence: "Nothing found for "{q}"." No chips, no groups, no pane |
 | `loading` | the field, then the base skeleton (three rows, announced) |
 | `error` | the field, then the base error line and Try again (`role="alert"`) |
@@ -64,20 +74,21 @@ Offline: no offline state in the base; a failed search shows `error`. Open quest
 Focus order: skip link, wordmark, destinations, lens bar (one stop, arrows choose, mirrored right to left),
 the field, Clear, the chips (All, Stories, Reports), each story, each report. Enter on a result with the pane
 on selects it without a fade; with the pane off it opens the page.
-Targets are 44 px; result headlines take their height from padding with an equal negative margin.
+Targets are 44 px; result headlines take their height from 11 px padding with an equal negative margin (10 px
+left a one-line headline at 43.9).
 
 ## Right to left and scripts
 
 A result whose headline runs the other way carries `dir` and `data-edge`, and its meta moves to that edge.
-The story line and node mirror (`border-inline-start`, `inset-inline-start`). Urdu: the input at 22 px with
+The selected row's flood mirrors (`inset` on both sides). Urdu: the input at 23 px (step 5) with
 line-height 1.9; mono falls back to Noto Nastaliq Urdu. Tested in Hindi, Kannada and Urdu at 390 dark.
 
 ## Phone web, desktop web, the app
 
-- **Phone (390).** The mast, the bar, then the field directly under them, the chips, the scope line, and the
-  first story. No pane; a result opens its page.
-- **Desktop (1440).** The field at 34 px over a 760 px column, results under it, the pane at right with the
-  first story printed in. No rail: search has no list of its own to hop between.
+- **Phone (390).** The mast, the bar, then the field directly under them, the chips with their counts, the scope
+  line, and the first four stories; the reports follow, announced by their chip. No pane; a result opens its page.
+- **Desktop (1440).** The field at 35 px over a 760 px column, the chips, the stories, then the reports; the pane
+  at right with the first story printed in, its row pressed. No rail: search has no list of its own to hop between.
 - **Why the pane earns its place.** Search is a choosing page: reading a result's shape before leaving the
   list saves a round trip, and the width is otherwise empty beside a 760 px column.
 - **App.** The field in the native navigation bar (iOS `.searchable`, Android `SearchBar`), results below;

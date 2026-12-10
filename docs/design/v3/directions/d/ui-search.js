@@ -1,9 +1,10 @@
 // UI.search — Direction D · Night edition: search results (README §4). The hero is the field: the query that was run,
 // set large in the record's voice, on a solid raised capsule (never glass: the bar is the only glass). Then the one
-// filter (All · Stories · Reports), then the results. A story that runs for days is drawn on the story's own line
-// (the hairline and node of its timeline) with its developments and its latest in words; a report is a row as on
-// Today, its count leading. From 1280 a pane shows the selected result: a story's figure and the reports found in it,
-// or a report's cover with its photograph dissolving into the ground. Page notes: docs/design/v3/pages/search.md.
+// filter, its chips carrying the count of each kind (All · Stories k · Reports n), so a phone that sees only stories
+// on its first screen is told the reports are there. Then the two kinds, told apart in words and structure: a story
+// that runs for days is its name over one line, "{d} developments · Latest {time}" (no figure leads: the large figure
+// means outlets); a report is a row as on Today, its count of outlets leading. From 1280 a pane shows the selected
+// result. Page notes: docs/design/v3/pages/search.md.
 // Parameters: README's `state` (loading · empty · error) and `field=empty` (the field before a query: nothing below).
 (function () {
   'use strict';
@@ -32,14 +33,12 @@
   }
 
   // ---- The results ----
-  function latestOf(s) { // Latest and its time (README: a moving story's time carries its word), or quiet in words
-    var at = s.latest_published_at || s.lastUpdatedAt, d = UI.quietDays(at);
-    return d ? UI.state(t('quiet', { d: d })) : '<p class="facts">' + dots([esc(t('latest')), '<span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>';
+  function latestOf(s) { // "{d} developments · Latest {time}" (README: a moving story's time carries its word), or quiet in words
+    var at = s.latest_published_at || s.lastUpdatedAt, d = UI.quietDays(at), n = figs(P.count(s.developments) + ' ' + t('figDevelopments', { n: s.developments }));
+    return '<p class="facts sf-d">' + dots([n, d ? figs(t('quiet', { d: d })) : esc(t('latest')) + ' <span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>';
   }
-  function storyFound(s, i) { // on the story's line: its name, its developments in words, its latest
-    return '<li class="found sf" data-sel="s' + i + '"' + U.edge('en') + '><span class="node" aria-hidden="true"></span>' +
-      UI.headline({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') +
-      '<p class="facts sf-d">' + figs(P.count(s.developments) + ' ' + t('figDevelopments', { n: s.developments })) + '</p>' + latestOf(s) + '</li>';
+  function storyFound(s, i) { // a story reads as a story: its name, then how much has happened and when it last moved
+    return '<li class="found sf" data-sel="s' + i + '"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') + latestOf(s) + '</li>';
   }
   function group(key, name, n, body) { // a heading over the 2 px rule, its count set apart at the far end
     return '<section class="sg" data-group="' + key + '" aria-labelledby="g-' + key + '">' +
@@ -48,7 +47,7 @@
   function results(R) {
     return group('stories', t('storiesRunning'), R.stories.length, '<ol class="sf-l">' + R.stories.map(storyFound).join('') + '</ol>') +
       group('reports', t('reports'), R.records.length, '<ol class="rf-l">' + R.records.map(function (r, i) {
-        return UI.row(r, { href: 'record.html' }).replace('<li class="ri row"', '<li data-sel="r' + i + '" class="found ri row"');
+        return UI.row(r, { href: 'record.html' }).replace(/^<li class="/, '<li data-sel="r' + i + '" class="found ');
       }).join('') + '</ol>');
   }
 
@@ -56,7 +55,6 @@
   function storyPane(s, R) {
     var mine = R.records.filter(function (r) { return r.story && r.story.slug === s.slug; });
     return '<article class="sp"' + U.edge('en') + '>' + UI.headline({ text: s.label, lang: 'en' }, 'h2', 'head', 'story.html') +
-      '<div class="fig-c"><span class="fig-n" dir="ltr">' + esc(P.count(s.developments)) + '</span><span class="fig-t">' + esc(t('figDevelopments', { n: s.developments })) + '</span></div>' +
       latestOf(s) + (mine.length ? '<h3 class="sh sp-h">' + esc(t('reports')) + '<span class="sh-n"><b class="fig" dir="ltr">' + esc(P.count(mine.length)) + '</b></span></h3>' +
         '<ol class="sp-l">' + mine.map(function (r) { return UI.row(r, { href: 'record.html' }); }).join('') + '</ol>' : '') + '</article>';
   }
@@ -79,18 +77,18 @@
     UI.setLens(shell, shell.dataset.cur, null, true); // the new markup takes the chosen lens at once
   }
 
+  function chips(R) { // the base's chips, each kind with its count from the data (All carries none: it is both)
+    var n = { stories: R.stories.length, reports: R.records.length };
+    return UI.chips([['stories', t('navStories')], ['reports', t('reports')]], 'all', t('filter')).replace(/data-subject="(stories|reports)"([^>]*)>([^<]*)</g, function (m, k, a, name) {
+      return 'data-subject="' + k + '"' + a + '>' + name + ' <b class="fig" dir="ltr">' + esc(P.count(n[k])) + '</b><';
+    });
+  }
   function body(D, s, blank) {
     if (blank) return '';
     if (s === 'loading') return UI.loading(3);
     if (s === 'error') return UI.error('searchError');
     if (s === 'empty') return '<p class="nothing">' + esc(t('searchEmpty', { q: D.searchEmpty.query })) + '</p>';
-    return UI.chips([['stories', t('navStories')], ['reports', t('reports')]], 'all', t('filter')) + pageScope(D.search.records) + results(D.search);
-  }
-  function filter(root, e) { // a chip shows its group alone, All both. The base's chip handler hides rows by subject;
-    var c = e.target.closest('.chip[data-subject]'); // these chips name kinds, so its row filter is undone here
-    if (!c) return;
-    root.querySelectorAll('.found[hidden]').forEach(function (r) { r.hidden = false; });
-    root.querySelectorAll('[data-group]').forEach(function (g) { g.hidden = c.dataset.subject !== 'all' && c.dataset.subject !== g.dataset.group; });
+    return chips(D.search) + pageScope(D.search.records) + results(D.search);
   }
   UI.search = function (root) {
     var D = P.data(), s = P.params.state, blank = !s && new URLSearchParams(location.search).get('field') === 'empty';
@@ -101,7 +99,6 @@
     UI.edgeBlocks(root);
     if (results) select(root, D.search, 's0', true);
     root.addEventListener('click', function (e) {
-      filter(root, e);
       var a = e.target.closest('.found a.open');
       if (!a || !results || !paneOn(root)) return;
       e.preventDefault();

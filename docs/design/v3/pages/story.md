@@ -6,51 +6,73 @@ Comp: `docs/design/v3/directions/d/story.html` (`ui-story.js`, `story.css`). Spe
 ## What the page is for, and its hero
 
 A reader comes here to learn where a story stands now and how it got there, then decide whether to follow it.
-The hero is the story's shape: its name, then two figures in the record's serif (how many days it has run, how
-many developments), set as large as Today's count, then where it stands now (`Latest`, loud; `Began`, quiet)
-with Follow beside it. There is no photograph in the data, so the header is the no-photo form: type on the
-ground, nothing standing in for a picture. The timeline under it is the page's body, not its hero.
+The page opens on the story's name in the record's serif at headline scale (35 px phone, 58 px desktop). Under it,
+the story's span is one line in the interface face: `70 days running · 98 developments · 27 outlets · 9
+languages`, the figures in the record's serif at the line's own size, never monuments. Follow ends that line. Then
+the hero, under the section rule: **Where it stands**, `Latest` loud (its headline at headline scale, whose it is,
+its count in words) and `Began` quiet (row scale, ink-2). There is no photograph in the data, so the header is type
+on the ground.
+
+**Why no large figure (decided in the fix round).** Everywhere else in D the large figure means outlets: Today's
+count, the record's count, a row's count. The fix round refused the first build's 2×2 of days, developments,
+outlets and languages ("big-number hero tiles", and its biggest figure meant days). One outlet count could have
+stood large, but neither earns it: the story's (27) is already in the span line, and the latest development's is
+often a giant "1" (it is here: Qaumi Awaz alone). The references agree that a running story leads with where it is
+now, not a metric (Shopee and Klarna tracking: the current state is the one loud line; Urban Outfitters: state
+beside the dated log). So the big number keeps one meaning across the product by not appearing here.
+
+**Follow with the name, not after Began.** Spec 06 lists the actions last. Here Follow ends the span line, so it is
+on the phone's first screen and sits where the references put it (Spotify, X topics, MLS: follow at the title).
+The reading order is unchanged otherwise.
 
 ## Components
 
-**Masthead and lens bar.** The wordmark shows on every page (ruling 4), so the phone keeps the mast on this
-record page; the destinations nav hides below 1024. The bar is the base's; this page only reads its lens.
+**Masthead and lens bar.** The base's: on a phone the wordmark and Menu above the record's top bar (ruling 9),
+from 1024 the masthead with the five. The base prints no lens scope on a record page: a story is not the day's
+edition, so the edition's "Markets reads k of n" is not printed here (ruling 3).
 
 **Header (`.st-head`).**
-- Subject line, provisional state in words ("Provisional grouping"), the name (`h1`, 38 px phone, 58 px
-  desktop), the provisional sentence, and "One source so far" when one outlet carries the story.
-- Figures (`ul.st-figs`): days running and developments at 120 px (176 px desktop), outlets and languages one
-  step down at 34 px. A figure of four or more characters spans the row. "Not counted yet" in words when absent.
-  Days opens the first record; developments jumps to "How it unfolded"; outlets and languages open the Who
-  reported it sheet (`aria-haspopup="dialog"`).
-- Where it stands now: `Latest` (headline 23 px, its time, outlets and languages) and `Began` when it differs.
-  A story quiet for days shows "Last development" with its date instead of `Latest`.
-- Follow (`aria-pressed`). Share lives in the top bar only (spec 06 rule 10).
-- States: moving, quiet, provisional, one source. Each in words and line form, never hue.
+- Identity (`.st-id`): the subject, the provisional state in words ("Provisional grouping"), the name (`h1`), the
+  provisional sentence, "One source so far" when one outlet carries the story.
+- The span (`.st-span`, a list in one line, ` · ` between items on a line): days running (opens the first record,
+  as Began), developments (`reports` while provisional; jumps to How it unfolded), outlets and languages (open the
+  Who reported it sheet, `aria-haspopup="dialog"`). Each item's name is its figure and label. A figure not counted
+  yet prints `—`, keeps its label, adds "Not counted yet" and is not a control. Four- and five-digit figures are
+  grouped (`5,695`) and wrap whole.
+- Follow (`aria-pressed`) at the end of the line; it wraps under the line on a phone. Share is in the top bar only
+  (spec 06 rule 10).
+- Quiet (7 days or more): "Nothing new in {d} days." under the line, and `Latest` becomes `Last development` with
+  its date.
+- Where it stands (`section.st-now`, the 2 px section rule and its name): `Latest` and its time, the headline
+  (`.head`, 28 px phone in English, a step under the name; 35 px desktop), whose headline it is tight under it, `{k} outlets · {l}
+  languages`, "One source so far" in words. `Began` and its date when it differs, at row scale in ink-2, a
+  hairline above it on a phone. From 1024 they stand side by side, now (7fr) | then (5fr).
+- States: moving, quiet, provisional, one source, not counted. Each in words and line form, never hue.
 
-**How it unfolded (`section.unf`).** Newest first (spec 02: new is at the top). The three newest entries
-stand without a date; the rest of the three most recent days sit under a date heading. Each entry: a node
-(ring for one source, filled for many), the count of outlets as a figure, the time in mono, the headline
-(opens its record), a count sentence for screen readers, whose line, and "One source so far" in words. "Older
-developments" loads the rest.
+**How it unfolded (`section.unf`).** Newest first (spec 02). The three newest entries stand without a date; the rest
+of the three most recent days sit under a date heading. Each entry is the base's timeline node (`UI.node`): the
+node on the line in ink (ring for one source, filled for many), the time in mono, the headline (opens its record),
+whose line, then the count sentence in words ("Reported by 21 outlets in 3 languages", or the outlets alone where
+the data has no languages) or "One source so far". No figure leads an entry. "Older developments" loads the rest.
 
-**Page scope line.** Under a lens: "Markets reads 1 of the 16 shown here", or "No Cyber reading here". Counted
-from what is drawn, so "k of n" stays true. Hidden under Reader.
+**Lens marking (ruling 2).** Nodes stay ink under every lens. A development the chosen lens reads (in the header or
+on the line) carries "Markets read" with the lens's mark, as a row does on Today; nothing else changes, nothing
+reorders. Ruling 3: no "k of n" on a story. If the lens reads nothing drawn here, one line says so under How it
+unfolded ("No Cyber reading here"); otherwise the marked entries speak and the line is absent. Hidden under Reader.
 
-**Lens marking.** A lens never reorders or hides entries. An entry the lens reads gets its count in the lens's
-hue and "Markets read" in words; every other entry is unchanged.
+**Rail (from 1024).** A `nav` named "Stories that run for days": each running story's name and developments (serif
+figures, `1,452`); this story carries `aria-current` and is set in ink and weight. No side stripe: the 2 px rule
+keeps its one meaning. Its title is a label, not a heading, so the page's first heading is the `h1`.
 
-**Rail (from 1024).** "Stories that run for days": each running story's name and developments; this story
-carries `aria-current` and a 2 px ink bar.
-
-**Who reported it (sheet).** The base's sheet: outlets split by kind, each with its count.
+**Who reported it (sheet).** The base's sheet: the count line, the split by kind in words and counts, then outlets
+grouped by language.
 
 ## Motion
 
 | Change | Duration, easing | Reduced motion |
 |---|---|---|
-| Figure press | `--t-press` 120 ms, `--ease-out`, scale 0.97; set on the rest state so release eases back | no scale |
-| Lens marks an entry | count colour over `--t-ink` 420 ms, `--ease-out`; scope line opacity `--t-scope` 260 ms | instant |
+| Follow press | the base button press | no scale |
+| Lens marks an entry | "Markets read" appears (`--t-scope` 260 ms opacity); the node stays ink | instant |
 | Who reported it opens | base sheet, `--t-sheet` 320 ms, `--ease-drawer` | instant |
 | Hover (underline, ink) | none, a state change | same |
 
@@ -58,11 +80,11 @@ Hovers are gated to `(hover: hover) and (pointer: fine)`, so a tap never leaves 
 
 ## Keyboard and focus
 
-Focus order: skip link, wordmark, lens bar (one stop; arrows move and choose, mirrored right to left; Home,
-End), back, Share, the figures (days, developments, outlets, languages), `Latest`, `Began`, Follow, each
-timeline headline in order, Older developments, then the rail (desktop). The sheet returns focus to what
-opened it. Every target is 44 px tall; the timeline headlines get their height from padding with an equal
-negative margin, so one-line headlines leave no gap.
+Focus order: skip link, wordmark, Menu (phone) or the five (desktop), lens bar (one stop; arrows move and choose,
+mirrored right to left; Home, End), back, Share, the span (days, developments, outlets, languages), Follow,
+`Latest`, `Began`, each timeline headline in order, Older developments, then the rail (desktop). The sheet returns
+focus to what opened it. Every target is 44 px tall: the span's items are 44 px line boxes; the headlines get
+their height from 11 px padding with an equal negative margin (10 px left a one-line headline at 43.9).
 
 ## Right to left and scripts
 
@@ -75,7 +97,7 @@ has a third of an em either side. Tested in Hindi, Kannada and Urdu at 390 dark,
 
 The contract names no `state=` for this page; its states are in the data. `stress=1` is the shot for the
 worst case: the languages figure is the contract's `—` with "Not counted yet", the name runs long, a figure
-of four digits spans the row.
+of four digits (`5,695 developments`) wraps whole in the span line.
 - Loading (for the build, not drawn in the comp): the base skeleton (`UI.loading`) in the timeline's place,
   announced; the header draws as soon as the story itself arrives.
 - Empty: a story always has one development; "Not counted yet" covers a missing figure.
@@ -85,12 +107,13 @@ of four digits spans the row.
 
 ## Phone web, desktop web, the app
 
-- **Phone (390).** One column: mast and bar, header, the figures in two columns, where it stands, Follow, then
-  the timeline. The first screen shows the name, both big figures and the start of `Latest`.
-- **Desktop (1440).** Rail at left; the header splits, the shape at 7fr and where it stands now at 5fr; the
-  timeline gets a 136 px date gutter. The first screen shows all of the header and Follow.
+- **Phone (390).** One column: mast and bar, the name, the span line, Follow, Where it stands (Latest, then
+  Began), then the timeline. The first screen shows the name, the span, Follow and `Latest`'s headline.
+- **Desktop (1440).** Rail at left; the name across the column at 58 px with the span and Follow on one line
+  under it; under the rule, Latest and Began side by side (now | then); the timeline gets a 136 px date gutter.
+  The first screen holds the whole header. Not a grid of figures.
 - **No detail pane.** At rest it would repeat `Latest`, which the header already prints; the contract does not
-  let Who reported it be drawn open; the width earns more as header-beside-state and the date gutter.
+  let Who reported it be drawn open; the width earns more as now-beside-then and the date gutter.
 - **App.** As the phone, with the native top bar and the bar as the native control below.
 
 ## For the mobile app
@@ -108,7 +131,7 @@ of four digits spans the row.
   hover state in the app.
 - **Swipe.** Back is the system edge swipe. No swipe on entries: a swipe that hides or reorders would break
   "a lens never reorders".
-- **Platform limits.** Dynamic Type: the 120 px figures do not scale with text size; the labels under them do.
+- **Platform limits.** Dynamic Type: the span line and both headlines scale with text size; the span wraps by item.
   Android has no system glass; the opaque bar is the design there, not a fallback.
-- **Re-measure on a device.** Figure sizes against the safe area at 375 and 430; Nastaliq line height in a
+- **Re-measure on a device.** The span line's wrap at 375 and 430; Nastaliq line height in a
   native text view; the press scale on a real finger; the bar's glass cost while the timeline scrolls.

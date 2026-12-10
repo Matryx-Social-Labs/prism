@@ -95,19 +95,25 @@ more vivid (rims only, never text).
 | the chosen name over the drop, over the photograph: glass / solid (Markets) | 7.54 / 10.13 | 5.17 / 7.16 |
 | the bar over the photograph, desktop: resting / chosen (before the drop) | 10.64 / 9.64 | 8.52 / 5.85 |
 | "1 of 6" over the dissolving photograph, phone | 7.97 | 5.37 |
-| the photograph's credit, phone / desktop | 6.61 / 8.32 | 5.39 / 6.49 |
+| the photograph's credit, phone / desktop (Today's cover and sequence, the record) | 6.68 / 8.37 | 5.39 / 6.85 |
 | the headline where the photograph dissolves | 15.95 | 15.32 |
 | the scope line, desktop masthead (under a lens) | 8.37 | 6.85 |
 
 **Worst measured:** dark, solid 5.01 (ink-3 on raised-2); the chosen name over the drop 7.54 (over the photograph,
-glass); over the photograph 6.61. Light, solid 4.94 (the Markets hue on the ground, used for the count and names: 4.5
-holds); the chosen name over the drop 5.17 (Markets, over the photograph, glass); over the photograph 5.37. Every text
-pair passes AA. The drop figures are the worst pixel behind the name with the name hidden (2026-12-10,
+glass); the photograph's credit 6.68. Light, solid 4.94 (the Markets hue on the ground, used for the count and names: 4.5
+holds); the chosen name over the drop 5.17 (Markets, over the photograph, glass); the credit 5.39 (Today's cover, phone,
+where the photograph dissolves). Every text pair passes AA. The credit figures are the worst pixel under the credit with
+the text hidden, re-measured in the fix round (2026-12-10, `.context/t081d/fix/cr.mjs`, every Today view and the record
+at 390 and 1440, dark and light, 32 page loads). That run flagged one item, and it is the method, not the page: the
+desktop record's 176 px Markets figure read 1.48 because a 176 px Newsreader text box is 440 px tall and takes in the
+green "Markets read" mark below the glyphs; the earlier table printed 6.61 / 5.39 for the phone
+and 8.32 / 6.49 for a desktop credit that has since moved. The drop figures are the worst pixel behind the name with the name hidden (2026-12-10,
 `.context/t081d/final/lensbar-shoot.mjs contrast`, the sheet's drop section). The light names keep the base's darker
 `--on-lens-*` step, not the study's hue-coloured ones (the study measured 4.70 for Markets on its own caustic in
 daylight). Two fixes came from measuring: the light chosen
 names were the hue itself on a hue flood (4.07 Markets, 4.72 Cyber) and now take the darker `--on-lens-*` step; the
-desktop photo credit sat on the photograph (2.6) and now sits where the photograph has dissolved into the ground.
+desktop photo credit sat on the photograph (2.6); it now sits on the ground beside "1 of 6" on Today's cover and under
+the photograph's band on the record.
 
 ## 3b. Colour-blind check of the lens hues
 
@@ -134,29 +140,41 @@ Three voices, kept: **Newsreader** and the per-script **Noto Serif** for the rec
 the brief), **Anek** for everything read or tapped, **Geist Mono** for provenance only (times, [n], k of n's digits).
 Urdu is **Noto Nastaliq Urdu** in both the record and the text voice. A file loads only when its script is drawn.
 
+**One scale, twelve steps, no size outside it in any file:** `--fs-1` 13 · `--fs-2` 15 · `--fs-3` 16 · `--fs-4` 19 ·
+`--fs-5` 23 · `--fs-6` 28 · `--fs-7` 35 · `--fs-8` 44 · `--fs-9` 58 · `--fs-hero` 120 · `--fs-hero-d` 176 ·
+`--fs-hero-bare` 184 (px). The role names the screens use (`--fs-meta`, `--fs-ui`, `--fs-head` and the rest) are aliases
+onto these steps, listed in `tokens.css`.
+
 | role | phone | desktop | weight / leading | class |
 |---|---|---|---|---|
 | the count (hero) | 120 (184 with no photograph) | 176 | Newsreader 300, opsz 72, −0.045em / 0.8 | `.fig-n` |
-| a happening's headline | 35 (38 with no photograph) | 58 | Newsreader 500, −0.014em / 1.08 | `.head` |
-| … in an Indian script · in Urdu | 27 · 25 | 44 · 40 | 500 / 1.42 (1.35) · 400 / 2 (1.9) | |
-| a quote | 21 | 24 | Newsreader italic 400 / 1.36, the opening mark hung −0.38em | `.qt blockquote` |
-| the brief | 18 | 18 | Newsreader 400 / 1.55 | `.bt` |
-| a row's headline | 19 | 19 | Newsreader 500 / 1.26 | `.row-h` |
-| a row's count | 34 | 34 | Newsreader 300 / 0.9 | `.ri-n` |
-| the count's sentence | 15 | 17 | Anek 400 / 1.3 | `.fig-t` |
-| body · a lens name in the bar | 16 · 15 | 16 · 15 | Anek 400 · 500 (600 chosen) | `.body`, `.lk` |
-| languages | 14 | 15 | Anek 400 / 1.8; Urdu never under 16 | `.langs` |
+| a happening's headline | 35 (35 with no photograph) | 58 | Newsreader 500, −0.014em / 1.08 | `.head` |
+| … in an Indian script · in Urdu | 28 · 28 | 44 · 44 | 500 / 1.42 · 400 / 2 | |
+| a quote | 23 | 23 | Newsreader italic 400 / 1.36, the opening mark hung −0.38em; another script upright at 19 | `.qt blockquote` |
+| the brief · a row's headline | 19 · 19 | 19 · 19 | Newsreader 400 / 1.55 · 500 / 1.26 (16 in another script) | `.bt`, `.row-h` |
+| a row's count, and its unit "outlets" | 35 · 13 | 35 · 13 | Newsreader 300 / 0.9 · Anek 400 | `.ri-n`, `.ri-u` |
+| the count's sentence · a lens name in the bar · controls | 15 | 15 | Anek 400 (600 a button, 600 the chosen lens) | `.fig-t`, `.lk`, `.btn` |
+| body | 16 | 16 | Anek 400 / 1.65 | `.body` |
+| languages | 15 | 15 | Anek 400 / 1.8 | `.langs` |
 | facts, labels, whose headline | 13 | 13 | Anek 400 · 600 | `.facts`, `.label`, `.whose` |
-| provenance | 12 (11 floor) | 12 | Geist Mono 500, tabular | `.mono`, `.fig` |
+| provenance | 13 | 13 | Geist Mono 500, tabular | `.mono`, `.fig` |
 
-Per script: Indian scripts set every Anek line at 1.6; Urdu at 1.9, 400 at every role (Nastaliq's joins break above
-it), and never under 16 px, figures in an Urdu line included. Italic is for Latin quotes only; a quote in another
-script is upright.
+**Script floors:** an Indian script is never under 14 px: on any element in Devanagari, Kannada, Tamil, Telugu,
+Bengali-Assamese, Gujarati, Gurmukhi, Malayalam or Odia the 13 px steps (`--fs-1` and its aliases) are re-declared to
+15, and every Anek line sets at 1.6. **Urdu is never under 16 px:** in Urdu the 13 and 15 px steps (`--fs-1`, `--fs-2`
+and their aliases) are 16, at 400 for every role (Nastaliq's joins break above it) and 1.9 leading; a time's weekday
+falls to the Urdu face (`--f-mono-ur`), never letter by letter in mono. A run in another script inside a line (a
+language's name, a quote's source) keeps its own floor (`max(1em, 15 px)`, `max(1em, 16 px)`). Measured in the fix
+round on every page, every view, hi, kn and ur, at 390: no text under its script's floor (`textUnderScriptMin` 0).
+Italic is for Latin quotes only.
 
 ## 5. Space and shape
 
 Space: **4 · 8 · 12 · 16 · 20 · 28 · 40 · 48 · 72**. Gutter 20 on a phone, 72 on desktop. Column 680, rail 264,
-detail pane 400, the cover's text column 620. Every target 44 × 44 or more (measured: the smallest is 44).
+detail pane 400, the cover's text column 620. Every target 44 × 44 or more, on the pages and on the component sheet
+(measured in the fix round at 390 and 1440: 0 under 44, the sheet's 800 controls included). A link that is a row's
+headline, a timeline entry's or a report's has a 44 px hit area from padding that a negative margin takes back, so the
+row's spacing is unchanged. A pressed button shrinks 3% only while it is held; the sheet shows the pressed colour.
 
 Shape: records square (2 px), a toast 12, a sheet 16 (top corners on a phone), controls and the bar's segments
 capsules (22–28). Lines: a 2 px ink rule heads a section; a 2 px lens rule heads that lens's brief; a 1 px hairline
@@ -166,11 +184,15 @@ drop's contact line on the bar.
 ## 6. Material: one glass object
 
 - **The lens bar is the only glass.** One row, a capsule, Reader then each lens in the API's order
-  (`/api/v1/lenses`), each segment 112 × 46 or wider, inside a 5 px glass rim (58 px tall). On a phone it floats at the
-  foot (sticky, so it never covers the last thing on the page), at most the screen less 12 px a side; from 1024 it
-  docks at the end of the masthead, over the cover photograph. One blurred surface per screen (the other copy is
-  `display: none`). Six lenses at 390: the row scrolls inside the glass (the segments keep 112 px and their names), a
-  20 px fade at an edge that hides more, and choosing a lens scrolls it toward the centre.
+  (`/api/v1/lenses`), each segment 112 × 46 or wider (80 under 375 px wide, so three lenses fit at 320), inside a
+  5 px glass rim (58 px tall). On a phone it floats at the foot (sticky, so it never covers the last thing on the page),
+  at most the screen less 12 px a side; on a screen under 480 px high it is not pinned at all and sits at the foot of
+  the page. From 1024 it docks at the end of the masthead, over the cover photograph, at most 404 px wide
+  (`--bar-max-d`): a longer set scrolls inside the glass, and the five destinations never wrap (measured with six
+  lenses at 1024, 1280, 1440 and 1920, left to right and right to left: one row, no sideways scroll; under 1280 the
+  scope line takes two lines beside them). One blurred surface per screen (the other copy is `display: none`). Six
+  lenses at 390: the row scrolls inside the glass (the segments keep 112 px and their names), a 20 px fade at an edge
+  that hides more, and choosing a lens scrolls it toward the centre.
 - **What must be behind it:** content (rows, a photograph). Over flat black, glass is grey mud, which is why it
   floats over the page instead of sitting in a band of its own.
 - **The panes inside it** are flat cut pieces of coloured glass in the lens's shape, 22 px: the hue at 38% (dark) /
@@ -188,8 +210,8 @@ drop's contact line on the bar.
      Never a uniform stroke.
   5. **Contact and cast:** `0 0 0 .6px var(--seat-contact)` (black 60% dark; ink 30% light), `0 4px 6px -4px` hue 45%
      (the light landing below it), `0 0 2px` hue 22% (the only bloom).
-  6. **Specular:** `::before`, a 9 × 3 px ellipse 14 px in and 6.5 px down, rotated −16°, white falling to 55% then
-     clear. It stays top left right to left: the light does not mirror.
+  6. **Specular:** `::before`, a 6 × 2 px ellipse 15 px in and 7 px down, rotated −16°, at 70%, white falling to 40%
+     then clear. It stays top left right to left: the light does not mirror.
   Under it the pane magnifies 12% and its fill rises 12 points, rim full. Reader's drop is clear: its rim is ink and
   its pane stays clear. The hue and rim reach the drop as two registered colours (`--seat-h`, `--seat-r`), so they can
   tween.
@@ -222,6 +244,7 @@ Transitions (not keyframes), so a second input retargets the first. Every durati
 | the brief's new reading | origin-aware reveal by a soft radial **mask** spreading from the chosen pane ("dye through water"), confined to the brief's own cell, so the layout never moves and no line is drawn | 560 ms · `cubic-bezier(.25,.6,.2,1)` | `--t-diffuse`, `--diffuse-edge` |
 | a sheet | slide in from the foot | 320 ms · drawer | `--t-sheet` |
 | a toast | fade and 12 px translate; leaves faster than it comes | 400 / 200 ms | `--t-toast-in`, `--t-toast-out` |
+| a step in the sequence | the next happening slides in 28 px from the side it comes from and fades up; a key steps instantly | 240 ms · ease-out | `--t-step` |
 | the End | fade in | 160 ms | `--t-fade` |
 
 A keyboard choice (arrows, Home, End, or Enter on a segment) is instant, with no stretch: the bar is used often and a
@@ -239,8 +262,10 @@ cheaper form, if a phone needs it, crossfades two pre-painted rim layers by opac
 - **Marks only.** A happening the lens reads shows its count in the lens hue and "<Lens> read" in words; one it does
   not read stays in Reader form. On the record the brief shows that lens's reading; with none, it says "No Markets
   reading for this happening. The Reader brief:" and shows the Reader brief.
-- **The scope is printed:** at rest the masthead says the day; under a lens it says "Markets reads 1 of 6", counted
-  from the edition. A lens with nothing today says "No Cyber reading today".
+- **The scope is printed, only where a day's list is on screen** (Today's cover and End, search): at rest the
+  masthead says the day; under a lens it says "Markets reads 1 of 6", counted from the edition. A lens with nothing
+  today says "No Cyber reading today". On a record and in the sequence the masthead carries the wordmark and Menu, and
+  the page says "Markets read" by the count, or "No Markets reading for this happening" in the brief.
 - **Keyboard and direction:** the bar is a radio group; arrows move and choose in reading order (mirrored right to
   left), Home and End jump; one segment is in the tab order. The bar's order follows the page's direction; shapes are
   never mirrored.
@@ -250,7 +275,7 @@ cheaper form, if a phone needs it, crossfades two pre-painted rim layers by opac
 ## 9. The cover with no photograph
 
 Half the happenings have no photograph. Then there is no plate, no placeholder and no gradient: the text starts
-36 px under the top, the headline goes to 38 px, and the count grows to 184 px into the space the photograph would
+36 px under the top, the headline keeps its 35 px, and the count grows to 184 px into the space the photograph would
 have taken. If a photograph fails to load, the cover turns into this form.
 
 ## 10. Kept, and new
@@ -285,8 +310,26 @@ glass bar, the cover, the type scale, the motion.
 
 All tokens are in [`tokens.css`](tokens.css): grounds and ink, the lens triplets and their short forms on any
 `[data-lens]` (`--lh` hue, `--lr` rim, `--lo` the chosen name), glass, the drop's light `--seat-*`, type sizes `--fs-*`, weights `--w-*`, space `--s-*`,
-radii `--r-*`, the pane sizes, motion `--t-*` and `--ease-*`. The screens' list of functions, classes and data
-attributes is in `.context/t081d/base-for-screens.md`.
+radii `--r-*`, the pane sizes, motion `--t-*` and `--ease-*`. Every piece of markup is a function on `UI` in
+[`ui.js`](ui.js):
+
+- **Frame:** `page` (the shell: masthead, the two bars, the menu), `mast`, `wordmark` (one link whose name is the
+  address; "read", "Prism" and ".news" are drawn from its attributes), `dests` and `menu` (the five destinations: in
+  the masthead on Today, and behind **Menu** on a record, the sequence and the End), `tbar`, `back` (keeps theme,
+  language and lens), `keep` (the page's own parameters, for any address), `footLine`, `footer`.
+- **The day and a lens:** `scope` (the day, or "Markets reads k of n"; Today, the End and search only), `scopeK`,
+  `lensSet`, `lensMark`, `lensBar`, `lensNow`, `lensRead`, `readingOf`, `readsOf`, `slotOf`, `setLens`.
+- **A happening:** `cover`, `photo`, `credit` (the "Photograph: outlet" line, the outlet isolated), `headline`,
+  `whose`, `count` (the figure and its sentence as one image with one label), `countFacts`, `langs`, `quote`, `said`,
+  `progress`, `row` (the figure, "outlets" under it, the headline, whose, one line of facts), `reportRow`, `reports`,
+  `outlets`, `brief`, `readingsOf`, `node`, `figures`, `seqFoot`, `endBlock`, `oneSource`, `readMark`.
+- **Sections and controls:** `section`, `sectionHead`, `sectionsOf`, `strip`, `moreLink` (a quiet link with its
+  arrow), `button`, `follow`, `chips`, `subjects`, `field`, `panel`, `whoBody`, `toast`.
+- **States:** `state`, `loading`, `empty`, `error`, `test`.
+- **Plumbing:** `util`, `dt`, `mark`, `icon`, `edgeBlocks`, `quietDays`, `fitChips`, `fit`, `wire`, `faces`, `done`.
+
+A page file adds one entry point: `UI.today` (ui-today.js), `UI.record` (ui-record.js), `UI.components`
+(ui-sheet.js); story and search add theirs. The chips filter rows, or `[data-group]` blocks where a page has them.
 
 ## Skills run and what each changed
 
@@ -356,3 +399,13 @@ Round one, kept where still true:
   (over 0.11 px/ms) steps as well as a 60 px swipe.
 - **mobile-app-ui-design**: Next and End sit at the foot in the thumb zone and the End is designed as the ending
   (peak-end). Tap targets measured at 390 on all five views; the story's name was 27 px tall and is now 44 px.
+
+### Fix round (review.md, qa.md and the orchestrator's rulings; base, Today and the record)
+
+- **ponytail** was the only skill loaded. What it changed: overrides the screens had written were folded into the
+  base once rather than patched per page (the 44 px row hit area, the scope wrapping, `.state.to-edge` right to left,
+  the Urdu mono face, the chips' group filter, the photograph in a detail pane, the field's placeholder, the sequence
+  foot), and the type tokens became twelve steps with the old role names kept as aliases, not renamed.
+- No other skill was run in this round. Every figure it changed was measured with the repo's own scripts
+  (`docs/design/v3/audit-data/measure.js`, `a11y.js`) and the QA harness in `.context/t081d/qa/`; the counts are in
+  [`scores.md`](scores.md).

@@ -1,7 +1,7 @@
 // UI.today — Direction D · Night edition · Today: the edition opened on its cover (the lead's photograph dissolving
 // into the ground, its headline, whose it is, the count as the hero, the languages; the rest of the day as rows the
 // count leads). Opening any happening enters the sequence, one at a time (?view=seq&i=k), then the End (?view=end).
-// Also UI.briefOf, UI.storyBody and UI.keep, which the record page uses. Builds on ui.js; sentences from P and UI.dt.
+// Also UI.briefOf and UI.storyBody, which the record page uses. Builds on ui.js; sentences from P and UI.dt.
 (function () {
   'use strict';
   var t = P.t, U = UI.util, esc = U.esc, la = U.la, figs = U.figs, dots = U.dots, dt = UI.dt;
@@ -9,14 +9,7 @@
   var seen = {};
   var NONE = ['No {lens} reading for this happening.', 'इस ख़बर की {lens} पढ़ाई नहीं।', 'ಈ ಸುದ್ದಿಗೆ {lens} ಓದು ಇಲ್ಲ.', 'اس خبر کا {lens} مطالعہ نہیں۔']; // ui.js noneHere, first sentence
 
-  // ---- Addresses: the page's own parameters (theme, lang, lens, stress, photo) go with every link ----
-  UI.keep = function (extra) {
-    var cur = new URLSearchParams(location.search), out = new URLSearchParams();
-    ['theme', 'lang', 'lens', 'stress', 'photo'].forEach(function (k) { if (cur.get(k)) out.set(k, cur.get(k)); });
-    Object.keys(extra || {}).forEach(function (k) { out.set(k, extra[k]); });
-    var s = out.toString();
-    return s ? '?' + s : '';
-  };
+  // ---- Addresses (UI.keep, ui.js, carries the page's own parameters) ----
   function where(search) {
     var q = new URLSearchParams(search), v = q.get('view'), n = P.data().edition.length;
     if (P.params.state || (v !== 'seq' && v !== 'end')) return { view: 'cover', i: 0 };
@@ -53,9 +46,16 @@
   // ---- The cover ----
   // A row of the edition: ui.js's row (two facts at most, README); its place is the order itself, the cover and the foot print k of n
   function row(it, k) { return UI.row(it, { href: esc(href('seq', k)), read: seen[k] }); }
-  function leadSummary(it) { // desktop only: the lead's Reader brief, who wrote it first (README), three lines
-    var R = fullOf(it);
-    return R ? '<div class="td-lb"><p class="bnote">' + figs(t('summaryNote', { k: R.reports.length })) + '</p><p class="td-lbt"' + la('en') + '>' + esc(R.summary) + '</p></div>' : '';
+  // "Who reported it · 21 outlets", a link on to the record's list (the reports a brief says are below)
+  function whoLink(it) {
+    var rec = recordHref(it), who = UI.sectionsOf(it)[0];
+    return UI.moreLink(esc(who.name) + ' · ' + figs(P.count(it.outlets) + ' ' + who.unit), esc(rec) + (rec === '#' ? '' : '#f-who'));
+  }
+  // desktop only: the lead's Reader brief, who wrote it first (README); its first sentence whole, never cut mid-word,
+  // then the way on to the reports it was written from
+  function leadSummary(it) {
+    var R = fullOf(it), first = R && (R.summary.match(/^[\s\S]+?[.!?](?=\s|$)/) || [R.summary])[0];
+    return R ? '<div class="td-lb"><p class="bnote">' + figs(t('summaryNote', { k: R.reports.length })) + '</p><p class="td-lbt"' + la('en') + '>' + esc(first) + '</p>' + whoLink(it) + '</div>' : '';
   }
   function front(D) {
     var E = D.edition, n = E.length, lead = E[0];
@@ -70,16 +70,16 @@
 
   // ---- The sequence: one happening open — its cover, its brief, the way to its record, its story ----
   function happening(D, k) {
-    var it = D.edition[k - 1], rec = recordHref(it), who = UI.sectionsOf(it)[0];
+    var it = D.edition[k - 1], rec = recordHref(it);
     return '<article class="td-seq" aria-label="' + esc(dt('kOfN', { k: k, n: D.edition.length })) + '">' +
       UI.cover(it, { photo: photoOn(it), quote: true, href: rec === '#' ? null : esc(rec) }) +
-      '<div class="td-more">' + UI.briefOf(it, 'h3') + UI.sectionHead(who, { href: esc(rec) + (rec === '#' ? '' : '#f-who') }) +
+      '<div class="td-more">' + UI.briefOf(it, 'h3') + '<p class="td-who">' + whoLink(it) + '</p>' +
       (it.story ? UI.storyBody(it.story) : '') + '</div></article>';
   }
   // Previous · k of n · Next, in the flow at the end; at the first the left goes back to the cover; after the last, End
   function foot(D, at) {
     var n = D.edition.length, k = at.i, back = { icon: 'back', flip: true };
-    if (at.view === 'cover') return '<nav class="seqfoot" hidden></nav>';
+    if (at.view === 'cover') return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '" hidden></nav>';
     var prev = k > 1 ? UI.button(dt('previous'), Object.assign({ href: esc(href('seq', k - 1)) }, back)) : UI.button(t('navToday'), Object.assign({ href: esc(href('cover')) }, back));
     var next = at.view === 'end' ? '<span class="td-gap"></span>' : UI.button(k >= n ? dt('end') : dt('next'), { main: true, href: esc(k >= n ? href('end') : href('seq', k + 1)) });
     return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '">' + prev + UI.progress(k, n, { tag: 'span' }) + next + '</nav>';
@@ -97,13 +97,14 @@
     if (at.view === 'seq') return h + happening(D, at.i);
     if (at.view === 'end') return h + end(D);
     if (s === 'loading') return h + UI.loading(3);
-    if (s) return h + (s === 'error' ? UI.error('editionError') : UI.empty('noEdition')) + chart(D);
+    if (s === 'error') return h + UI.error('editionError'); // nothing loaded: no list under it
+    if (s) return h + UI.empty('noEdition') + chart(D);
     return h + front(D) + chart(D);
   }
   // inside the edition the phone's top is the way back to the cover · where the reader is · Share
   function tbar(D, at) {
     var pos = at.view === 'cover' ? '' : UI.progress(at.i, D.edition.length, { tag: 'span' });
-    return UI.tbar({ pos: pos }).replace(/<a class="tb" href="[^"]*">([\s\S]*?)<span>[^<]*<\/span><\/a>/, '<a class="tb" href="' + esc(href('cover')) + '">$1<span>' + esc(t('navToday')) + '</span></a>');
+    return UI.tbar({ pos: pos, back: 'navToday', backHref: href('cover') });
   }
 
   var SWIPE = 60, FLICK = 0.11; // px; px per ms (a flick steps whatever its length)

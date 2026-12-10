@@ -15,14 +15,14 @@
   .sheet { max-width: 1440px; margin: 0 auto; padding: var(--s-5) var(--gutter) var(--s-8); }
   .sheet-head { display: grid; gap: var(--s-3); padding-bottom: var(--s-5); border-bottom: var(--rule) solid var(--ink); }
   .spec { padding: var(--s-7) 0 0; }
-  .spec > h2 { font: var(--w-strong) 22px/1.2 var(--f-text); }
+  .spec > h2 { font: var(--w-strong) var(--fs-5)/1.2 var(--f-text); }
   .spec > .note { margin-bottom: var(--s-4); }
-  .note { font: 400 13px/1.45 var(--f-text); color: var(--ink-2); }
+  .note { font: 400 var(--fs-1)/1.45 var(--f-text); color: var(--ink-2); }
   .note b { color: var(--ink); font-weight: 600; }
   .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s-6) var(--s-5); margin-bottom: var(--s-4); }
   .cells--1 { grid-template-columns: minmax(0, 1fr); }
   .cell { container: page / inline-size; min-width: 0; display: grid; gap: var(--s-5); align-content: start; padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); }
-  .st { display: grid; gap: var(--s-2); min-width: 0; }
+  .st { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); }
   .swatch i { display: block; height: 44px; border: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
   .scale > div { margin-bottom: var(--s-4); }
@@ -44,14 +44,14 @@
   .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: var(--img); }
   .stage .lroot { position: relative; display: contents; }
   .stage .bar { width: fit-content; }
-  .stage.phone { width: 390px; padding-inline: 12px; }
+  .stage.phone { width: min(390px, 100%); padding-inline: 12px; } /* a 390 phone; narrower only when the sheet is */
   .matrix { display: grid; grid-template-columns: 64px repeat(6, max-content); gap: 10px 14px; align-items: center; width: max-content; max-width: 100%;
     overflow-x: auto; margin: var(--s-2) 0 var(--s-5); padding: 14px 16px; border-radius: 14px; background: var(--ground); color: var(--ink); }
   .matrix.closeup { grid-template-columns: repeat(7, max-content); margin: 0; border-radius: 0; }
   .closeups { width: max-content; max-width: 100%; margin: var(--s-2) 0 var(--s-5); }
   .solo .bar { width: fit-content; }
   .solo-x, .solo--off .seat { display: none; }
-  .frame-wrap { overflow: hidden; }
+  .frame-wrap { overflow-x: auto; } /* a frame keeps its true size (its targets 44 px), and scrolls in a narrow cell */
   .frame { max-height: 900px; overflow: hidden; outline: var(--hairline) solid var(--hair); background: var(--ground); }
   .frame .shell { min-height: 0; }
   .frame .skip, .frame .toast { display: none; }

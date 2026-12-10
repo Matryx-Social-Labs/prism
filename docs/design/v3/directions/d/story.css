@@ -1,115 +1,98 @@
 /* Direction D · a running story: what the story page adds to tokens.css. No hue is named here; a lens's hue reaches
-   this page only as --lh on an entry the chosen lens reads (.lit) and in the page's scope line. */
+   this page only as the "<Lens> read" marker on what the chosen lens reads and in the page's own lens line. */
 
-/* Ruling 4: the wordmark is on every page. The base hides a record page's masthead on a phone; this page keeps its
-   first row (the wordmark and the day, or the lens's scope) and leaves the five to the masthead from 1024. */
-@container page (max-width: 1023px) {
-  .shell[data-kind="record"] .mast { display: block; }
-  .shell[data-kind="record"] .dests-nav { display: none; }
-  /* the base sets the scope on one line; at 320 beside the wordmark it ran off the screen. It wraps instead. */
-  .mast-row .scope { min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; }
-  .mast-row .scope > * { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
-}
-
-/* ---- The header: the story's shape (no photograph in the data, so the cover's no-photo form: text from the top) ---- */
+/* ---- The header: the name, its span as one line with Follow, then where it stands now ---- */
 .st-head { padding-top: var(--s-6); }
 .st-subj { color: var(--ink-2); }
 .st-name { margin-top: 10px; }
 .st-name:lang(en), :lang(en) > .st-name { font-size: var(--fs-head-bare); }
-.st-shape > .state, .st-shape > .body { margin-top: var(--s-3); }
+.st-id > .state, .st-id > .body { margin-top: var(--s-3); }
 
-/* Where it stands: the story over days is the hero pair, a figure with its label on the figure's baseline (as Today's
-   count); who reported it sits one step down, two small figures. One list, in spec 06's order. */
-.st-where { margin-top: var(--s-7); }
-.st-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-5); margin-top: var(--s-6); }
-.st-figs .wide { grid-column: 1 / -1; }
-.st-figs .figure { gap: var(--s-1); }
-.st-figs .big .fu { margin-top: -2px; }
-.st-figs .big .fn { font: var(--w-light) var(--fs-fig)/0.8 var(--f-record); font-variation-settings: "opsz" 72; letter-spacing: -0.045em;
-  margin-inline-start: -0.055em; font-variant-numeric: lining-nums; }
-.st-figs .big .fu { font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink); }
-.st-figs .small .fn { font: var(--w-light) var(--fs-row-n)/0.9 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.03em; }
-@media (hover: hover) and (pointer: fine) { .st-figs .figure:is(a, button):hover .fu { color: var(--ink); text-decoration-thickness: 2px; } }
-.st-figs .figure:is(a, button) { transition: transform var(--t-press) var(--ease-out); } /* on the rest state, so release eases back too */
-.st-figs .figure:is(a, button):active { transform: scale(var(--press-scale)); }
-.st-shape > .state:last-child { margin-top: var(--s-5); }
+/* The span: four counts in one line of the interface face, the figures in the record's serif at the line's own size;
+   each a link (days, developments) or the way to Who reported it (outlets, languages). Follow ends the line. */
+.st-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-5); margin-top: var(--s-4); }
+.st-span { flex: 1 1 20em; font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink-2); }
+.st-span .dp::before { top: 0; line-height: var(--target); }
+.sp-i { display: inline-block; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: var(--target); cursor: pointer; }
+.sp-i.nc { cursor: default; }
+.sp-n { font: var(--w-mid) 1em/1 var(--f-record); font-variant-numeric: lining-nums; color: var(--ink); }
+:is(a, button).sp-i .sp-u { text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 0.22em; }
+@media (hover: hover) and (pointer: fine) { :is(a, button).sp-i:hover .sp-u { color: var(--ink); text-decoration-color: currentColor; } }
+.sp-nc { color: var(--ink-3); }
+.st-line .btn { min-width: 132px; }
+.st-id > .state:last-child { margin-top: var(--s-3); }
 .state.to-edge { justify-content: flex-end; } /* the base sets the edge by text-align, which a flex line ignores */
 
-/* Where it stands now: Latest a step above Began (the current state loud, the past quiet) */
+/* Where it stands now, the hero: under the section rule, Latest loud (headline scale) and Began quiet (row scale) */
 .st-now { margin-top: var(--s-7); }
-.st-dev > * + * { margin-top: 6px; }
-.st-when .mono { color: var(--ink-2); }
-.st-dh { font: var(--w-mid) 23px/1.25 var(--f-record); text-wrap: balance; color: var(--ink); }
-.st-dh:not(:lang(en)) { font-size: 20px; line-height: 1.6; }
-.st-dh:lang(ur) { font-size: 19px; line-height: 2; font-weight: var(--w-text); }
-.st-began { margin-top: var(--s-6); }
-.st-began .st-dh { font-size: var(--fs-row); color: var(--ink-2); }
-.st-began .st-dh:lang(ur) { font-size: var(--fs-body); }
-.st-act { margin-top: var(--s-6); }
-.st-act .btn { min-width: 132px; }
+.st-devs { margin-top: var(--s-4); }
+.st-dev > * + * { margin-top: var(--s-2); }
+.st-dev > .whose { margin-top: var(--s-1); } /* ruling 4: whose headline it is sits tight under the headline */
+.st-when .mono { font-size: var(--fs-meta); color: var(--ink-2); }
+.st-latest .st-dh:lang(en) { font-size: var(--fs-6); line-height: 1.12; } /* a step under the name (35): the name titles, Latest leads */
+.st-began { margin-top: var(--s-6); padding-top: var(--s-5); border-top: var(--hairline) solid var(--hair); }
+.st-began .st-dh { color: var(--ink-2); }
+.st-dev .open { display: block; }
+.st-dev:not(.lit) .lreads, .tl-e:not(.lit) .lreads { display: none; }
 @media (hover: hover) and (pointer: fine) { a.open:hover .st-dh { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; } }
 
-/* ---- How it unfolded: the story's line in ink. A filled node: many outlets; a ring: one, with the words.
-   Each entry leads with its count (as a row on Today), then its time, its headline, whose it is. ---- */
+/* ---- How it unfolded: the story's line in ink (the base's .tl). A filled node: many outlets; a ring: one, with the
+   words. Each entry: its time, its headline, whose it is, its count in words. ---- */
 .unf { margin-top: var(--s-9); }
 .pscope { justify-items: start; margin-top: var(--s-3); white-space: normal; font-size: var(--fs-small); }
-.pscope > [data-l="reader"] { display: none; }
-.pscope:has(> [data-l="reader"].on) { display: none; }
+.pscope:has(> .on:empty) { display: none; }
 .unf .tl { margin-top: var(--s-4); }
 .tl-day { padding: var(--s-6) 0 var(--s-1); font: var(--w-mid) var(--fs-src)/1.3 var(--f-record); color: var(--ink); }
 .tl-day:first-child { padding-top: 0; }
-.tl-e { display: grid; grid-template-columns: 46px minmax(0, 1fr); padding: 14px 0; }
-.tl-e > * + * { margin-top: 0; }
-.tl-e .node { top: 18px; }
-.tl-n { justify-self: start; font: var(--w-light) var(--fs-row-n)/0.9 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.03em;
-  margin-inline-start: -0.04em; color: var(--ink); transition: color var(--t-ink) var(--ease-out); }
-.tl-e.lit .tl-n { color: var(--lh); }
-.tl-b > * + * { margin-top: var(--s-1); }
-.tl-at { color: var(--ink-2); }
-.tl-b .open { display: block; }
-.tl-b .whose { margin-top: 2px; }
-.tl-b .state { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
-.tl-b .state .ring { display: none; } /* the node on the line is the ring; the words stay */
-.tl-e:not(.lit) .ri-m { display: none; }
-.older { margin-top: var(--s-5); padding-inline-start: calc(var(--s-5) + 1px); }
+.tl-e { padding: 14px 0; }
+.tl-e > .facts.mono { color: var(--ink-2); }
+.tl-e .open { display: block; }
+.tl-e > .whose { margin-top: 2px; }
+.tl-e > .state { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.tl-e > .state .ring { display: none; } /* the node on the line is the ring; the words stay */
+.older { margin-top: var(--s-5); }
 
-/* ---- The rail from 1024: the other running stories, by name, with their developments ---- */
+/* ---- The rail from 1024: the other running stories, by name, with their developments; this one in ink and weight ---- */
 .rail-h { margin: var(--s-6) 0 var(--s-2); color: var(--ink-2); }
 .st-rail { display: grid; }
-.st-rail a { position: relative; display: grid; gap: 2px; min-height: var(--target); padding: 10px var(--s-4) 10px var(--s-3); color: var(--ink-2); }
+.st-rail a { display: grid; gap: 2px; min-height: var(--target); padding: 10px var(--s-4) 10px 0; color: var(--ink-2); }
 .st-rn { font: var(--w-mid) var(--fs-ui)/1.3 var(--f-record); }
-.st-rail .facts { font-size: var(--fs-mono); }
+.st-rail .facts .fig { font: inherit; font-family: var(--f-record); font-variant-numeric: lining-nums; } /* L3: a serif comma, not "1 , 452" */
 .st-rail a[aria-current] { color: var(--ink); }
-.st-rail a[aria-current]::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; width: var(--rule); background: var(--ink); }
+.st-rail a[aria-current] .st-rn { font-weight: var(--w-strong); }
 @media (hover: hover) and (pointer: fine) { .st-rail a:hover .st-rn { color: var(--ink); text-decoration: underline; text-underline-offset: 0.18em; } }
 
-/* ---- From 1024: the header splits, the shape | where it stands now; the days move into a gutter beside the line ---- */
+/* ---- From 1024: the name across the column, the span and Follow on one line under it, then Latest and Began side
+   by side under the rule (now | then); the days move into a gutter beside the line ---- */
 @container page (min-width: 1024px) {
-  .st-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-9); align-items: start; padding-top: var(--s-7); }
-  .st-name:lang(en), :lang(en) > .st-name { font-size: var(--fs-head-d); }
-  .st-now { margin-top: 0; padding-top: var(--s-8); }
-  .st-dh { font-size: 26px; }
-  .st-figs .big .fn { font-size: var(--fs-fig-d); }
-  .st-figs .big .fu { font-size: var(--fs-src); }
-  .st-figs { max-width: 560px; margin-top: var(--s-7); }
-  .st-figs .big .fn { line-height: 0.74; }
-  .st-dh:not(:lang(en)) { font-size: 22px; }
-  .unf { max-width: 920px; }
-  .unf .tl { display: grid; grid-template-columns: 136px minmax(0, 1fr); margin-top: var(--s-5); }
+  .st-head { padding-top: var(--s-7); }
+  .st-name:lang(en), :lang(en) > .st-name { font-size: var(--fs-head-d); max-width: 20ch; }
+  .st-line { margin-top: var(--s-5); }
+  .st-span { font-size: var(--fs-src); }
+  .st-now { margin-top: var(--s-8); }
+  .st-devs { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); align-items: start; margin-top: var(--s-5); }
+  .st-latest .st-dh { font-size: var(--fs-7); line-height: 1.12; }
+  .st-latest .st-dh:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.5; }
+  .st-latest .st-dh:lang(ur) { line-height: 1.9; }
+  .st-began { margin-top: 0; padding-top: 0; border-top: 0; }
+  .unf .tl, .unf .pscope { max-width: 920px; }
+  .unf .tl { display: grid; grid-template-columns: 136px minmax(0, 1fr); margin-top: var(--s-5); border: 0; padding: 0; }
   .unf .tl > .tl-l { grid-column: 2; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
   .unf .tl > .tl-day { grid-column: 1; padding: 14px var(--s-4) 0 0; font-size: var(--fs-row); }
-  .unf .tl { border: 0; padding: 0; }
   .older { padding-inline-start: calc(136px + var(--s-5) + 1px); }
-  .tl-e { grid-template-columns: 56px minmax(0, 1fr); }
 }
 
-/* A headline's link keeps a 44 px target without a gap: padding drawn back with a negative margin */
-.tl-b .open, .st-dev .open { padding-block: 10px; margin-block: -10px; }
+/* A headline's link keeps a 44 px target without a gap: padding drawn back with a negative margin (11 px: a one-line
+   19 px headline at 1.26 is 23.9 px, so 10 px left it at 43.9) */
+.tl-e .open, .st-dev .open { padding-block: 11px; margin-block: -11px; }
 
 /* Urdu: a time's weekday in Geist Mono fell back letter by letter and lost its joins; the Urdu face takes the letters.
-   A figure set before an Urdu word keeps a space from it (README, fixed after the tests). */
+   A figure set before an Urdu word keeps a space from it (README, fixed after the tests). Script floors (ruling 6):
+   this page's own lines at 16 px in Urdu. */
 :lang(ur) .mono { font-family: "Geist Mono", "Noto Nastaliq Urdu", serif; }
 :lang(ur) :is(.facts, .sh-n) .fig { margin-inline: 0.3em; }
+:lang(ur) :is(.st-span, .pscope) { font-size: var(--fs-body); }
 
 /* Browser surfaces in the palette (impeccable): the rail's scrollbar thin and quiet */
 .rail { scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+

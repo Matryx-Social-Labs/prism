@@ -14,12 +14,9 @@
 .td-front .cv:not(.cv--bare) .qt, .td-lb { display: none; }
 .td-side .rest { margin-top: var(--s-6); }
 .td-ed { margin-top: var(--s-4); }
-/* the whole row is the way in (the headline's link stretched over it), so a one-line headline keeps its facts close */
+/* the whole row is the way in (the headline's link stretched over it) */
 .ri { position: relative; }
-.ri a.open { min-height: 0; }
 .ri a.open::after { content: ""; position: absolute; inset: 0; }
-/* tokens.css sets the no-photograph figure's gap on .fig (the mono class); the figure is .fig-c */
-.cv--bare .fig-c { margin-top: var(--s-6); }
 
 /* ---- Everything reported today ---- */
 .td-all { margin-top: var(--s-9); }
@@ -33,46 +30,42 @@
 /* the story it belongs to: the name in the record voice, the developments, Follow in its place */
 .td-story > * + * { margin-top: var(--s-2); }
 .td-story .open { display: flex; align-items: center; min-height: var(--target); } /* a one-line story name is still a 44 px target */
-.st-n { font: var(--w-mid) 21px/1.3 var(--f-record); text-wrap: balance; color: var(--ink); }
+.td-who { margin-top: var(--s-5); }
+.st-n { font: var(--w-mid) var(--fs-5)/1.3 var(--f-record); text-wrap: balance; color: var(--ink); }
 .st-n:not(:lang(en)) { line-height: 1.6; }
 .td-story .btn { margin-top: var(--s-3); }
 /* a happening the data holds no brief for: under a lens, one honest line; under Reader, nothing */
 .td-none .layer:not(.on) { display: none; }
 .td-none:has(.layer.on[data-l="reader"]) { display: none; }
 .td-gap { min-width: var(--target); }
-/* base gap: the scope stacks every lens's line in one grid cell, so its width is the longest one, and at 320 that runs off the screen.
-   On a phone it may shrink and wrap to two lines inside the 48 px mast */
-@container page (max-width: 1023px) {
-  .mast-row .scope { min-width: 0; white-space: normal; text-align: end; grid-template-columns: minmax(0, 1fr); }
-  .mast-row .scope > * { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; }
-}
-.seqfoot { margin-inline: var(--gutter); } /* the foot sits after main, outside its padding (tokens.css gives it none) */
+/* the End holds the whole edition again, so its scope line is back in the masthead (ruling: where a list is on screen);
+   under 375 px it has no room beside the wordmark and Menu, and the End's own line carries the day */
+@container page (min-width: 375px) { [data-view="end"] .shell[data-kind="record"] .mast .scope { display: grid; } }
 
 /* ---- The End: the day closes on its own figures, every one it held, then a way on ---- */
 .td-end .end { border-top: 0; padding-top: var(--s-8); }
 .td-end .end h2 { font: var(--w-mid) var(--fs-head-bare)/1.06 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.016em; text-wrap: balance; }
-.td-end .end h2:not(:lang(en)) { font-size: 30px; line-height: 1.45; letter-spacing: 0; }
+.td-end .end h2:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; letter-spacing: 0; }
 .td-end .end .body { color: var(--ink-2); }
 .td-end .btn-row { margin-top: var(--s-5); }
 .td-recap { margin-top: var(--s-7); }
 
 /* ---- A step slides the next happening in from the side it comes from; the cover and the End just appear ---- */
-main.td-in { animation: td-step 240ms var(--ease-out) both; } /* a tap or swipe; a key steps instantly (ui-today.js) */
+main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap or swipe; a key steps instantly (ui-today.js) */
 @keyframes td-step { from { opacity: 0; transform: translateX(calc(var(--td-dx, 1) * var(--s-6))); } }
 @media (prefers-reduced-motion: reduce) { main.td-in { animation: none; } }
 
 /* ---- From 1024: the photograph lights the top right of the page, under the masthead ---- */
 @container page (min-width: 1024px) {
   .td-front .cv:not(.cv--bare) .qt { display: block; }
-  .seqfoot { margin-inline: var(--page-x); }
   .td-end .end { position: sticky; top: 0; }
   .td-seq .cv-img { top: calc(-1 * (var(--mast-h-d) + var(--td-tbar))); }
   .td-lb { display: block; margin-top: var(--s-6); max-width: 58ch; }
-  .td-lbt { margin-top: var(--s-2); font: var(--w-text) var(--fs-src)/1.55 var(--f-record); color: var(--ink-2);
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .td-lbt { margin-top: var(--s-2); font: var(--w-text) var(--fs-3)/1.6 var(--f-record); color: var(--ink-2); } /* its first sentence, whole */
+  .td-lb .more-link { margin-top: var(--s-2); }
   .td-side .rest { margin-top: var(--s-7); }
   .td-end .end h2 { font-size: var(--fs-head-d); }
-  .td-end .end h2:not(:lang(en)) { font-size: 44px; }
+  .td-end .end h2:not(:lang(en)) { font-size: var(--fs-8); }
 }
 /* From 1280: two parts. The lead (or the open happening) on the left, its photograph top right, and under the
    photograph the rest of the day (or the open happening's brief, its record and its story). The End: the closing
@@ -91,12 +84,9 @@ main.td-in { animation: td-step 240ms var(--ease-out) both; } /* a tap or swipe;
   .td-seq .td-more { display: contents; }
   .td-more > .brief { grid-column: 2; grid-row: 1 / span 3; padding-top: calc(var(--td-photo-h) - var(--mast-h-d) - var(--td-tbar)); }
   .td-seq:has(.cv--bare) .td-more > .brief { padding-top: 44px; }
-  .td-more > .sh { grid-column: 1; grid-row: 2; margin-top: var(--s-8); }
+  .td-more > .td-who { grid-column: 1; grid-row: 2; margin-top: var(--s-7); }
   .td-more > .td-story { grid-column: 1; grid-row: 3; }
   .td-recap { border-top: 0; }
-  /* the photograph's credit just above the rest of the day, where the photograph has gone dark */
-  .td-front .cv-cr { bottom: auto; top: calc(var(--mast-h-d) + var(--td-side-top) - var(--s-6)); }
-  .td-seq .cv-cr { bottom: auto; top: calc(var(--td-photo-h) - var(--s-6)); }
   .td-side .rest { margin-top: 0; }
   .td-recap { margin-top: 0; padding-top: var(--s-8); }
   .td-all .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-9); }

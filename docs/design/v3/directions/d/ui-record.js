@@ -30,7 +30,7 @@
   function photo(R) { // the outlet's photograph, credited; it dissolves into the ground like the cover's
     var on = R.photo && new URLSearchParams(location.search).get('photo') !== '0'; // ?photo=0: the no-photograph record, as Today's
     return on ? '<figure class="rc-ph"><img src="' + U.url(R.photo.url) + '" alt="" width="1200" height="800" onerror="this.parentNode.remove()">' +
-      '<figcaption class="facts">' + esc(t('photoCredit', { outlet: R.photo.creditOutlet })) + '</figcaption></figure>' : '';
+      '<figcaption class="facts">' + UI.credit(R.photo) + '</figcaption></figure>' : '';
   }
 
   // ---- The evidence ----
@@ -56,7 +56,6 @@
       (R.story ? section('story', t('partOf'), null, null, UI.storyBody(R.story, { label: false })) : '') +
       '<div class="btn-row rc-acts">' + UI.button(t('ask'), { main: true }) + UI.button(t('share'), { icon: 'share', attrs: ' data-share' }) + '</div></article>';
     root.innerHTML = UI.page({ kind: 'record', current: 'today', back: 'backToday', pos: k ? UI.progress(k, D.edition.length, { tag: 'span' }) : '<span></span>', main: main });
-    root.querySelector('.tbar a.tb').href = 'today.html' + UI.keep(); // the way back keeps the theme, language and lens
     root.querySelector('.shell-grid').classList.add('no-detail');
     root.dataset.page = 'record';
     UI.wire(root);
