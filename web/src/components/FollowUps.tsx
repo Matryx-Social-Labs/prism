@@ -12,7 +12,7 @@ import { SectionHead as Head } from "@/components/SectionHead";
  * story unfolded", and only once its boundary is verified. Absent, never
  * empty, when there are none (and on an older payload with no field).
  */
-export function FollowUps({ followUps, className }: { followUps: EventDetail["follow_ups"]; className?: string }) {
+export function FollowUps({ followUps, className }: { followUps?: EventDetail["follow_ups"]; className?: string }) {
   const { earlier, later } = followUps ?? { earlier: [], later: [] };
   if (!earlier.length && !later.length) return null;
   return (

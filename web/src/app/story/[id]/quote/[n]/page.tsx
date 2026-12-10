@@ -42,6 +42,7 @@ function rowOf(event: EventDetail): FeedItem {
   const latest = event.sources.map((s) => s.published_at).filter((t): t is string => Boolean(t)).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null;
   return {
     id: event.id,
+    indexable: true, // as before T-032-c, the row's link stays followed
     title: event.title,
     headline_lang: null,
     available_languages: [],
@@ -52,6 +53,7 @@ function rowOf(event: EventDetail): FeedItem {
     image_url: photo ? event.image_url : null,
     image_outlet: photo ? outlets.find((o) => o.slug === photo.source_slug) ?? null : null,
     is_regional: false,
+    clip_shows: [],
     coverage: event.coverage,
     event_type: event.projection?.event_type ?? null,
     source_count: event.projection?.source_count ?? event.sources.length,

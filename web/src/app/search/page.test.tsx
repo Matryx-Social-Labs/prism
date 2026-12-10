@@ -48,6 +48,9 @@ function item(over: Partial<FeedItem> = {}): FeedItem {
     price_impact_direction: null,
     last_updated_at: new Date().toISOString(),
     score: 1,
+    clip_shows: [],
+    indexable: true,
+    outlets: [],
     ...over,
   };
 }
