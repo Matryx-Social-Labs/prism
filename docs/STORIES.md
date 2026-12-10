@@ -129,7 +129,7 @@ All default to `off` in `common/config.py`. The programme's backend audit (2026-
 | `PRISM_STORY_MIN`, `PRISM_STORY_RUNNING_MIN` | float | Attach floors 0.70 and 0.60. |
 | `PRISM_TRENDING_INTERVAL_S`, `PRISM_STORY_MERGE_INTERVAL_S` | seconds | 600 and 3,600. |
 
-**Going live** (`tools/stories_live.py`), once `PRISM_STORIES=live` reaches the worker. One transaction, holding `stories.assign`: lists every judge-built story's records in `member_event_ids` (a shadow story turns dormant), runs `refresh_stories(everything=True)`, and redirects each anchorless story whose records sit at least half in one judge-built story (following absorptions) to it; the other anchorless stories go dormant. Without `--apply` it prints and rolls back. `--revert <journal>` puts the stories back in shadow and restores the rows it changed; run it once `PRISM_STORIES=shadow` has reached the worker.
+**Going live** (`tools/stories_live.py`), once `PRISM_STORIES=live` reaches the worker. One transaction, holding `stories.assign`: lists every judge-built story's records in `member_event_ids` (a shadow story turns dormant), runs `refresh_stories(everything=True)`, and redirects each anchorless story whose records sit at least half in one judge-built story (following absorptions) to it; the other anchorless stories go dormant. Without `--apply` it prints and rolls back. `--revert <journal>` puts the stories back in shadow and restores the rows it changed; run it once `PRISM_STORIES=shadow` has reached the worker; a journal written before 2026-12-10 uses an older key and can no longer be reverted by the tool (the layer it would restore is deleted).
 
 | Tool | Purpose |
 |---|---|
