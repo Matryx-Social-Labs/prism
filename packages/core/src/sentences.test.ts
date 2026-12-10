@@ -88,6 +88,8 @@ describe("sentences", () => {
     ["a run of full stops", `${".".repeat(50_000)}x`],
     ["a run of spaces after a full stop", `a.${" ".repeat(50_000)}X`],
     ["a stop after every letter", `${"a?".repeat(50_000)}.`],
+    ["a run of end marks", `${"!".repeat(50_000)}.`],
+    ["a run of initials", "A. ".repeat(16_667)],
   ])("is not slowed by %s", (_what, text) => {
     const started = performance.now();
     sentences(text);

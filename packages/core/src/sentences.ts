@@ -33,13 +33,15 @@ const ZONE = /^\p{Lu}{2,}(?!\p{Ll})/u;
 //   "2.5", "81,234.56" and "example.com" stay whole; and not when the next
 //   word is lower-case ("i.e. the repo rate", "Wait... what happened?").
 // - A line break ends one (sentences() cuts the lines first).
+// - A run of end marks is taken whole, never tried from inside: "!!!…!." was
+//   quadratic (7.8 s for 50,000).
 // No lookbehind (Safari before 16.4 cannot parse one and the module would not
 // load).
 const STOP = "!?।॥۔؟。！？";
 const CLOSE = `["'’”‘“)\\]]*`; // ‘ and “ close a quote in Urdu
 const CARRIES_ON = `${CLOSE}\\s[^A-Za-z0-9\\u00C0-\\u1FFF\\u2C00-\\uFFFF.${STOP}]*[a-z]`;
 const SENTENCE = new RegExp(
-  `\\S.*?(?:[${STOP}]+(?!${CLOSE}[.,;:${STOP}])${CLOSE}|\\.(?!${CARRIES_ON})${CLOSE}(?=\\s|$)|$)`,
+  `\\S(?:[^${STOP}]|[${STOP}]+(?![${STOP}]))*?(?:[${STOP}]+(?!${CLOSE}[.,;:${STOP}])${CLOSE}|\\.(?!${CARRIES_ON})${CLOSE}(?=\\s|$)|$)`,
   "g",
 );
 
