@@ -303,6 +303,17 @@ async def test_two_workers_founding_one_happening_make_one_record(monkeypatch, o
     rows = await _records_of(a, b)
     assert len({e for e, _ in rows}) == 1, f"one happening, one record: {rows}"
     assert sorted(t for _, t in rows) == ["new_event", "verified"]
+    async with session_scope() as s:
+        on_merged = (
+            await s.execute(
+                text(
+                    "SELECT count(*) FROM event_memberships m JOIN events e ON e.id = m.event_id "
+                    "WHERE m.article_id = ANY(CAST(:a AS uuid[])) AND e.merged_into IS NOT NULL"
+                ),
+                {"a": [str(a), str(b)]},
+            )
+        ).scalar_one()
+    assert on_merged == 0, "never an attach to a merged record"
     assert len(asked) == 1 and len(asked[0]) == 1, (
         "the retry asked Jev about the first worker's record only"
     )
@@ -380,7 +391,13 @@ async def test_the_same_article_delivered_twice_at_once_gets_one_membership(
     outcomes = await _race(race, px, dict(px))
 
     assert outcomes == [None, None], f"no delivery may fail: {outcomes}"
-    assert len(await _records_of(x)) == 1
+    async with session_scope() as s:
+        n = (
+            await s.execute(
+                text("SELECT count(*) FROM event_memberships WHERE article_id = :x"), {"x": str(x)}
+            )
+        ).scalar_one()
+    assert n == 1, "one membership, not one per delivery"
 
 
 async def test_still_racing_after_the_retry_attaches_to_the_verified_target_in_hand(
@@ -458,6 +475,40 @@ async def test_a_target_merged_before_the_last_attempt_lands_in_its_survivor(mon
     await _alone(monkeypatch, px, before)
 
     assert await _records_of(x) == [(survivor, "verified")]
+
+
+async def test_a_target_merged_meanwhile_stays_in_hand_when_the_rival_judge_fails(monkeypatch, optimistic):
+    """Final review 2026-12-10 (1). T1 verified T; before the first lock T is
+    folded into S and a rival appears; the retry's judge call fails. The
+    survivor stays the target in hand: the article lands in S, no new record."""
+    await _need_db()
+    _, answers, probes = optimistic
+    g, tag = _direction(), _tag()
+    t_title = f"Tanker runs aground off the coast {tag}"
+    answers[t_title] = YES
+    async with session_scope() as s:
+        target = await _record(s, t_title, _at(g, FLOOR / 2))
+        survivor = await _record(s, f"Oil spill spreads along the coast {tag}", _direction())
+    x, px = await _seeded(gist=g)
+    calls = {"n": 0}
+
+    async def the_retry_times_out() -> None:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise TimeoutError
+
+    probes.append(the_retry_times_out)
+
+    async def before(call: int) -> None:
+        if call == 1:
+            assert await merge.apply(
+                merge.Merge(absorbed=target, survivor=survivor, noul=0.95, via=None, whole=True)
+            )
+            await _rival_founds(f"Rival {tag}", _at(g, FLOOR / 3))
+
+    await _alone(monkeypatch, px, before)
+
+    assert [e for e, _ in await _records_of(x)] == [survivor]
 
 
 async def test_an_exact_key_target_is_kept_and_its_rivals_are_never_judged(monkeypatch, optimistic):

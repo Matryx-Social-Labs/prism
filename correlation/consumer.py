@@ -409,8 +409,7 @@ async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: di
     target still in hand. s0 stays T1's: a rival the judge answered on is out
     by `judged`, and one it never answered on must still count. On the last
     attempt it attaches to the verified, unmerged target in hand whatever is
-    still racing, and founds a record only when none is (ruling 2026-12-10);
-    a target merged away by then is followed to its survivor."""
+    still racing, and founds a record only when none is (ruling 2026-12-10)."""
     article_id = inputs["article_id"]
     session = None
     try:
@@ -423,7 +422,7 @@ async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: di
                 return (attached, False), [], match
             rivals = await _rivals(session, s0, gist=inputs["gist"], url=inputs["url"], cve_ids=inputs["cve_ids"],
                                    judged=judged)
-            rivals, match = await _target_in_hand(session, match, rivals, last=last)
+            rivals, match = await _target_in_hand(session, match, rivals)
             if rivals and not last:
                 return None, rivals, match
             event, is_new_event = await _write_attach(session, article, enrichment, shared, inputs, match)
@@ -438,12 +437,13 @@ async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: di
         await _record_match_lock(session, article_id)  # held_ms: this T2's SQL only
 
 
-async def _target_in_hand(session, match: Match | None, rivals: list[uuid.UUID], *,
-                          last: bool) -> tuple[list[uuid.UUID], Match | None]:
+async def _target_in_hand(session, match: Match | None,
+                          rivals: list[uuid.UUID]) -> tuple[list[uuid.UUID], Match | None]:
     """The rivals that still count and the target after any fold since T1. A
-    folded target's survivor is judged like a rival, except on the last attempt
-    or for an exact key, where the merge's word stands. An exact-key target
-    (legacy never asks Jev) outranks every rival, so none is judged."""
+    folded target is carried to its survivor on the merge's word, never
+    dropped: dropped, a failed rival judge left nothing in hand and the article
+    founded a duplicate. An exact-key target (legacy never asks Jev) outranks
+    every rival, so none is judged."""
     if match is None:
         return rivals, None
     survivor, seen = None, {match.event_id}
@@ -453,8 +453,6 @@ async def _target_in_hand(session, match: Match | None, rivals: list[uuid.UUID],
         survivor = nxt
         seen.add(nxt)
     if survivor is not None:
-        if not (last or match.match_type in EXACT_TIERS):
-            return list(dict.fromkeys([*rivals, survivor])), None
         match = Match(event_id=survivor, match_type=match.match_type, match_score=match.match_score)
     return ([] if match.match_type in EXACT_TIERS else rivals), match
 
