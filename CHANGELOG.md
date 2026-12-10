@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.14] - 2026-12-10
+
+### Changed — a record that has been analysed says so itself (T-004-b phase 1)
+- **The analysis writes `analysed_members` into the record's projection** once everything it produced is
+  stored. Between regeneration tiers a record is skipped when it carries the marker or, for records analysed
+  before today, perspectives rows. No model call, prompt or API response changes.
+- **A result with impacts or briefs and no perspectives now counts as analysed.** Before, such a record bought
+  the analysis again on every new report. An empty result, or one whose briefs could not be stored, is left
+  unmarked and retried.
+- **`tools/repair_attaches` clears the marker** where it deletes a record's perspectives, so the queued
+  re-analysis still runs.
+
 ## [0.0.141.13] - 2026-12-10
 
 ### Removed — the Leiden-era leftovers: field provenance, the headline tier and a dead switch (T-004 phase 2)
