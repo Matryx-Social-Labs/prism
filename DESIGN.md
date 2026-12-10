@@ -1,286 +1,559 @@
 ---
 name: Prism
 description: "Follow the story, not the headlines."
-world: "Design System v2 (2026-09-24, tokens 5.0.0; replaces Spectrum v4). Source: Claude Design project 'Prism Design System' (95aedb30-fd57-40e7-9d01-029b95a54b61)"
-tokens: design/tokens.json
-generated: web/src/app/globals.css (uv run python design/gen_css.py; --check in CI)
+world: "Design System v3 (2026-12-10): direction D, 'Night edition with glass lenses' (decision D-24). Source: docs/design/v3/directions/d/ (system.md, tokens.css, ui.js)"
+tokens: design/tokens.v3.json
+generated: "none yet: T-084 generates the web's CSS from the tokens. Until then node docs/design/v3/tokens-check.mjs checks the JSON against docs/design/v3/directions/d/tokens.css"
 colors:
-  # Light (default). Dark values, data palettes and roles live in design/tokens.json.
-  paper: "#F7F6F2"
-  surface: "#FFFFFF"
-  sunken: "#EEECE6"
-  elevated: "#FFFFFF"
-  ink: "#111317"
-  ink-2: "#3F434A"
-  ink-3: "#5B6069"
-  line: "#DFDDD6"
-  line-strong: "#8E8B82"
-  accent: "#0B57D0"
-  accent-strong: "#0842A0"
-  accent-soft: "#E3ECFB"
-  coverage-national: "#1E3A6E"
-  coverage-intl: "#1583A8"
-  coverage-regional: "#C4470F"
-  coverage-wire: "#767872"
-  lens-markets: "#117A48"
-  lens-cyber: "#7A3FC4"
-  lens-health: "#B8246B"
-  lens-policy: "#8A6100"
-  danger: "#B42318"
-  paper-dark: "#0F1114"
-  surface-dark: "#171A1F"
-  ink-dark: "#F2F1ED"
-  accent-dark: "#8AB4F8"
+  # Dark is the primary theme, light the second. Lens rims and on-colours, glass, alphas and the drop's light live in design/tokens.v3.json.
+  dark: { ground: "#0B0A09", raised: "#171614", raised-2: "#1E1C1A", ink: "#EEEBE5", ink-2: "#ADA8A0", ink-3: "#8F8B84" }
+  light: { ground: "#F3F2EF", raised: "#FBFAF8", raised-2: "#FFFFFF", ink: "#161513", ink-2: "#56534D", ink-3: "#67645E" }
+  lens-dark: { markets: "#67D98C", cyber: "#C7B1FA", health: "#FFC7DA", policy: "#DF8A3B" }
+  lens-light: { markets: "#007A19", cyber: "#7444B8", health: "#BA2B71", policy: "#6F3B00" }
 typography:
-  record: { fontFamily: "Newsreader, Noto Serif Devanagari/Kannada/Tamil/Telugu/Bengali/Gujarati, Noto Nastaliq Urdu, Georgia, serif", fontWeight: 600, quote: "italic 400" }
-  read: { fontFamily: "Anek Latin, Anek Devanagari/Kannada/Tamil/Telugu/Bangla/Gujarati, Noto Naskh Arabic, system-ui, sans-serif", fontWeight: 400 }
-  mono: { fontFamily: "Geist Mono, ui-monospace, Menlo, monospace", fontWeight: 400 }
-rounded: { record: "2px", control: "8px", sheet: "16px", pill: "9999px" }
-spacing: { 1: "4px", 2: "8px", 3: "12px", 4: "16px", 5: "20px", 6: "24px", 7: "32px", 8: "40px", 9: "48px", 10: "64px" }
+  record: { fontFamily: "Newsreader, Noto Serif Devanagari/Kannada/Tamil/Telugu/Bengali/Gujarati/Gurmukhi/Malayalam/Oriya, Noto Nastaliq Urdu, Georgia, serif", fontWeight: 500, figure: "300", quote: "italic 400, Latin only" }
+  read: { fontFamily: "Anek Latin, Anek Devanagari/Kannada/Tamil/Telugu/Bangla/Gujarati/Gurmukhi/Malayalam/Odia, Noto Nastaliq Urdu, sans-serif", fontWeight: 400 }
+  mono: { fontFamily: "Geist Mono, ui-monospace, Menlo, monospace", fontWeight: 500 }
+rounded: { record: "2px", toast: "12px", sheet: "16px", control: "22px", seat: "23px", bar: "28px" }
+spacing: { 1: "4px", 2: "8px", 3: "12px", 4: "16px", 5: "20px", 6: "28px", 7: "40px", 8: "48px", 9: "72px" }
 ---
 
-# Design System: Prism — v2
+# Design System: Prism, v3
 
-> **2026-09-24 — Design System v2 (tokens 5.0.0).** Designed in Claude Design (project "Prism Design
-> System"). `design/tokens.json` and the generated block of `web/src/app/globals.css` are the truth for
-> values. The system's own component classes live verbatim in `globals.css` (`.p-*` from its
-> `components/prism.css`, `.sc-*` from its `screens/screens.css`); the older shared classes (`.btn`,
-> `.chip`, `.card`, `.row-card`, `.covbar`, `.status-*` …) are restyled onto the same shapes, so a
-> component not yet rebuilt still paints in v2. Pages designed in v2: Landing, Today, Story (Pages v3),
-> the phone tabs (Stories, Search, Watchlist, You), Plus / Welcome / Account, the labeller workspace and
-> its story-boundary task, and the admin Overview and Controls. Everything else inherits the tokens and
-> classes and is on the missing list sent back to Claude Design.
+> **This is Design System v3**: direction D, "Night edition with glass lenses", chosen by the founder as
+> decision D-24 (2026-12-10). It binds all new design work. **The live site is v2 until T-084 switches it**;
+> its rules are [`docs/archive/DESIGN-v2.md`](docs/archive/DESIGN-v2.md) with `design/tokens.json`, and
+> fixes to the live site follow that file. A code comment citing "DESIGN.md §" written before 2026-12 means
+> the v2 file. Values live in [`design/tokens.v3.json`](design/tokens.v3.json), named here by their JSON
+> paths. `node docs/design/v3/tokens-check.mjs` checks three things: every token that names a custom property
+> matches it in D's CSS (`docs/design/v3/directions/d/tokens.css`), in every block that declares it; every custom
+> property in that file is claimed by a token or exempted by name; and the contrast table below, in both themes.
+> Tokens with no custom property (it prints how many) are not checked against the CSS.
 
-## Overview
+This file writes D down as it stands; D's own account and measurements are
+[`docs/design/v3/directions/d/system.md`](docs/design/v3/directions/d/system.md), its pages sit beside it, and
+the behaviour notes per page are in [`docs/design/v3/pages/`](docs/design/v3/pages/).
 
-Prism reads Indian news from many outlets in many languages and keeps **one record per event**: every
-outlet that reported it, in every language, with **who said what, word for word**, each quote checked
-against its article. A reader can re-read any story through a **lens**. Prism shows the record, not a
-verdict. The product speaks to the reader as *you*; on record surfaces Prism refers to itself as
-*Prism*, never *we* ("we" is allowed in account, legal and email copy).
+## Principles
 
-## Content rules (binding)
+1. **Black is the page and the type is the light.** The reader's eye goes to the words, the count and the
+   photograph, and nothing else.
+2. **A hue is a lens and nothing else.** Reader has no hue and no shape. The one exception is the band in the
+   wordmark's mark, which is fixed (D-25).
+3. **Subtract first.** The default answer to "should this element be here?" is no. An element, line or label
+   stays only when a first-time reader can say what it does without a key.
+4. **Words carry state.** A form may repeat what a word says; it never replaces the word, and one form never
+   means two things.
+5. **Dark and light are designed to the same standard**, and thirteen scripts are first-class.
 
-- **Counts are counts:** "9 outlets · 2 languages", "4 developments". Below 30 a share is "3 of 4", never
-  "75%"; a change off a small base is "+3 from 4". A figure not yet counted is "—" with "Not counted yet",
-  never 0 and never "no change".
-- **Provisional says so:** "Provisional grouping", "Grouping under review", "One source so far".
-- **Verbatim or nothing:** a quote in its exact words with speaker, outlet, time and "Open at the quote ↗";
-  a translation says "translation"; no paraphrased quotes.
-- **Never list lens names** in generic copy; pickers render the lens API.
-- **No placeholders in the product:** everything on screen is live data or real product copy. The design
-  mocks' ILLUSTRATION banners and sample data never ship; a section with no live data is left out.
-- **Errors in words** ("Today's record could not load") with one way on; empty states worded per filter
-  ("No Politics records today"); busy states replace the words ("Sending…"); no spinners on the record.
-- Sentence case everywhere. CAPS only in mono provenance strips (`UPDATED 12M AGO`) and eyebrow labels.
-  No emoji. Unicode arrows (→ ↗ ←) only inside link text; UI icons come from `web/src/components/icons.tsx`.
-  A middle dot " · " separates facts.
+**Fixed truths** (PLAYBOOK §5, audit §8). They hold on every surface and outrank every rule below.
 
-## The mark
-
-A 24×24 box: an equilateral prism, fill only, base 20 wide at y 19.5, apex at 2.18; the spectrum a band
-attached to the base, exactly its width, 2.75 tall, stops #EF4444 · #F59E0B · #06B6D4 · #8B5CF6. Geometry
-lives once in `web/src/lib/mark.ts`. The triangle takes `currentColor`; the band is the only gradient in
-the product — no background gradients, gradient text or gradient rules anywhere, the header included.
-
-## The wordmark
-
-The lockup is the address: the mark, then **readPrism.news** as one word in Newsreader — "read" and
-".news" at 400 in `--ink-3`, "Prism" at 600 in `--ink`; one size (0.95 × the mark), −0.01em, no spaces,
-0.42 × the mark to the mark. prism.news is not ours (parked, for sale), and a prefix the lockup hides is a
-prefix readers drop when they type (getdropbox.com), so the lockup spells what to type while the weight
-makes Prism what they remember. The link's name is its visible text — no aria-label. Mark sizes: desktop
-bar 24, phone masthead, admin and labeller 20, sign-in bar and email 22, share card 36, footer 18; below 16 the mark
-alone. Never cobalt, never a second line, never a space or capital R. In running text the name stays
-**Prism**; the address is written `readprism.news`, lowercase. Where the lockup already carries the host
-(share cards, email masthead) the mono line beside it prints the path only. Source: Claude Design ·
-screens/Wordmark.html.
-
-**The phone top bar** (below 640, the pages without the app masthead: the landing, /about, /plus and
-its welcome, the 404) is
-52 tall and holds the lockup at 20 and one control: the primary "Today's record" on the landing and
-/about, "Sign in" or the 34 avatar elsewhere; buttons are 36 inside a 44 link, the avatar sits in a
-44 box at every width. No theme toggle there: the theme follows the system and the control is the
-footer's Appearance row (System · Light · Dark), so the footer shows on a phone on exactly these pages.
-On the landing the bar's button waits until the hero's own button has scrolled out, then fades in
-(120ms): never two primaries while the hero's button is on screen. At 320 it leaves 3px. 640 and up keeps the bar as it was.
-Source: Claude Design · screens/PhoneBar.html (direction D).
-
-**Back bars** (a phone's bar on the record, a story arc, a quote, a topic or person page, Sources, legal,
-Corrections) are the way back as an arrow alone, a 44 target named "Back to …" for where it goes, and
-the lockup at 20 centred on the bar. The record is what gets screenshotted, so every one of these
-carries readPrism.news; a page's own action, if it has one, sits on the right.
+- The wordmark is the address **readPrism.news**: the mark, then "read" and ".news" quiet (`ink-2`, weight
+  400) around "Prism" (weight 600), in Newsreader; one link whose accessible name is the address. In running
+  text the name is Prism. Never "Prism" alone or "Prism.news" as the lockup.
+- Counts are counted and printed as numbers; below 30 a share is printed `{k} of {n}`.
+- Quotes are verbatim or absent.
+- Nothing the product writes is shown as fact unless checked, and what software wrote is labelled as such.
+  No outlet or tone ratings, and nothing that can be read as one.
+- One source versus many, moving versus gone quiet, and every other state are visible in words, never by hue
+  alone.
+- Thirteen scripts: the thirteen languages Prism reads, each in its own script's face, Urdu right to left.
+- AA contrast in both themes, measured over photographs and glass too.
+- Every target is at least 44 × 44 px.
+- Under reduced motion nothing moves.
+- No invented numbers, examples or sample data ship. D's fixture data and its `?stress=1` worst cases are
+  test content.
+- The promise is "Follow the story, not the headlines." `/` is the landing for a first visitor and sends a
+  returning reader to `/feed`.
 
 ## Colour
 
-Neutral warm paper and carbon ink; colour appears only where the prism "splits light":
-- the **coverage bar** — outlet origin in the fixed slot order English national (navy) · international
-  (blue-green) · Indian-language (orange) · wire (hatched grey); each ≥ 3:1 on paper, neighbours split by
-  hue AND a 2px gap, always with its count beside it;
-- a **lens** — one discrete hue AND one shape per lens (Markets green circle, Cyber violet square; Health
-  magenta diamond and Policy ochre triangle drafted; further lenses take the next free slot
-  `--lens-slot-5…8`); the Reader lens has no hue;
-- **one interactive accent**, cobalt `#0B57D0` (dark `#8AB4F8`), for links, the primary action, focus and
-  the current nav item.
+**Roles.** Each key exists under `semantic.dark` and `semantic.light`. Elevation is lightness: a surface nearer
+the reader is lighter in dark and whiter in light. Neutrals are warm (hue about 60°), so a lens hue is the only
+cool or saturated colour on a screen.
 
-Admin charts may use `--data-1…6` (Okabe–Ito, darkened) and the one-hue ramp `--seq-1…7`; an uncounted
-day or cell is hatched (`--data-uncounted`), never drawn as zero. Colour never carries meaning alone:
-every bar has its count, every pill its word, every dot its label. Floors: body text 4.5:1 on both
-grounds; tertiary ink `#5B6069` is 5.9:1; white on the accent fill 6.4:1.
+| key | dark | light | role |
+|---|---|---|---|
+| `ground` | `#0B0A09` | `#F3F2EF` | the page |
+| `raised` | `#171614` | `#FBFAF8` | a field |
+| `raised-2` | `#1E1C1A` | `#FFFFFF` | a sheet, a toast, a skeleton |
+| `ink` | `#EEEBE5` | `#161513` | headlines, figures, controls, the main action's fill, the focus ring |
+| `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
+| `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
+| `hair` | ink at 12% | ink at 12% | a hairline: separates rows; carries no state |
+| `scrim` | black at 66% | ink at 40% | behind an open sheet |
+| `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, blurred |
+| `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
+| `on-glass` · `on-glass-2` | `#EEEBE5` · `#CBC6BE` | `#161513` · `#4A4741` | a name on the bar: chosen Reader · resting |
 
-## Typography — three voices, three jobs
+**The lenses.** Three values per lens per theme (`semantic.dark.lens.markets.hue`, `.rim`, `.on`, and so on):
+the **hue** (the pane's fill, the count, the name, the brief's rule; text-safe on the grounds), the **rim** (the
+pane's 1 px edge and the drop's hot rim) and **on** (the chosen name under the drop). In dark, `on` is the rim;
+in light it is a darker step, because the drop can sit over a photograph under the glass. On a P3 screen the
+dark Markets and Cyber rims go a step more vivid (rims only, never text).
 
-- **Record** — Newsreader (drawn for news, optical sizes) with a Noto Serif per Indic script and Noto
-  Nastaliq for Urdu: headlines, titles, quotes (italic 400) and hero figures, set 600 with −0.02em at
-  display sizes. Never a button or a label.
-- **Reading/UI** — Anek (Ek Type), one Indic-first design across Latin, Devanagari, Kannada, Tamil, Telugu,
-  Bangla, Gujarati, Gurmukhi, Malayalam and Odia, plus Noto Naskh Arabic for Urdu: body, UI, labels, eyebrows (caps, 0.08em). Body
-  floor 14.5px; inputs 16px (no iOS zoom).
-- **Provenance** — Geist Mono, tabular: only times, counts, [n], outlet codes, tickers and CVE ids. Floor
-  11px. Never prose, never a heading.
+| lens | dark hue · rim · on | light hue · rim · on |
+|---|---|---|
+| markets | `#67D98C` · `#B4F3C8` · `#B4F3C8` | `#007A19` · `#00921C` · `#005F13` |
+| cyber | `#C7B1FA` · `#E0D4FF` · `#E0D4FF` | `#7444B8` · `#7D4DBE` · `#643A9E` |
+| health | `#FFC7DA` · `#FFE2EB` · `#FFE2EB` | `#BA2B71` · `#D63D85` · `#95225A` |
+| policy | `#DF8A3B` · `#F3BB8E` · `#F3BB8E` | `#6F3B00` · `#914F01` · `#6F3B00` |
+| slot-5 | `#36EDF7` · `#9DF9FF` · `#9DF9FF` | `#00565A` · `#006F75` · `#00565A` |
+| slot-6 | `#389EE3` · `#8FC9F6` · `#8FC9F6` | `#016BA4` · `#0181C6` · `#015683` |
 
-Scale (phone → desk ≥1024): display-xl 44/72, display-l 30/42, display-m 23/28, title 18/20, title-s 16.5,
-quote 18/19, body-l 17/18, body 16, body-s 14.5, ui 15, ui-s 13.5, label 12.5, mono 12, mono-s 11 —
-generated as `--t-*` font shorthands. All faces load through `next/font` on `<html>` (self-hosted; the
-Indic faces are unicode-ranged and fetched only when a glyph needs them). Every script Prism labels has a
-record face and a reading face.
+Slots 5 and 6 hold hues for lenses the registry does not know yet.
 
-## Layout
+**Rules.**
 
-4px spacing scale. The reading column is 640px and never grows; width buys evidence beside the record: a
-left rail (220 → 240 at ≥1536), an evidence rail (320 → 380), and two story columns on Today's desk. Top
-bar 60 (desk), masthead 52 and tab bar 58 (phone), touch targets 44+, gutter 16 / 24 / 32. Fixed chrome:
-the top bar or masthead (sticky, paper at 92% with a 12px blur) and the phone tab bar — or, on a story, the
-story's own Ask · Share bar so the two never overlap. No page scrolls sideways at any width.
+- **Colour at rest is the photograph and the lit lens panes, nothing else** (founder, D-24). With Reader chosen
+  the page is ink and photographs, and the bar's panes are the only colour. The band in the wordmark's mark is
+  the one hue that is not a lens's: the mark is fixed (D-25).
+- **A hue reaches only:** the lens's pane in the bar and beside its name; the words "{Lens} read" and the scope
+  line's lens name; the count figure of a happening the chosen lens reads (and of its row); the label and the
+  2 px top rule of that lens's brief. Never prose, a control, a state, a language, a timeline node or a section
+  rule. A page carries one lens hue at a time, the chosen one, so two hues never have to be told apart in content.
+- There is no accent, primary or semantic hue. The main action is filled ink; an error is words with
+  `role="alert"`.
+- Markets and Cyber share a lightness (system.md §3b), so a lens is never told by hue alone: shape and name.
+- **Light is the second theme, designed, not inverted** (`?theme=light`, `data-theme="light"`). Every rule in
+  this file holds in both themes and is measured in both.
+- **Photographs.** A publisher's photograph takes the theme's filter (`semantic.dark.img`, `semantic.light.img`)
+  and dissolves into the ground through a mask (`component.cover.dissolve`, from 1024
+  `component.cover.dissolve-desktop`, mirrored right to left). Its credit, "Photograph: {outlet}", sits on the
+  ground beside or under the picture, never on it. A photograph is content, not decoration: its `alt` is never
+  empty. The `alt` is the publisher's caption verbatim, with its `lang`; where there is none, "Photograph:
+  {outlet}"; never generated text. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
+  turns its block into the no-photograph form.
+- **More contrast** (`prefers-contrast: more`): `ink-3` steps up to `ink-2`; the bar becomes the ground with an
+  ink rim, ink names and a 1.5 px ink line inside the chosen segment: the chosen mark, not a focus ring. **Forced colours:** system colours only;
+  the bar is Canvas with a CanvasText rim, panes are CanvasText outlines, no drop is drawn, and the chosen
+  segment is Highlight with HighlightText, as a native radio.
 
-## Shape, rules and state
+**Contrast** (WCAG 2.x; produced by `node docs/design/v3/tokens-check.mjs` from the tokens, both themes). Text
+over the glass and over photographs is measured from pixels, worst pixel with the text hidden, in system.md §3;
+every text pair there passes AA as well.
 
-Records are cut square (2px), controls are pressed (8px), sheets are held (16px). Chips draw at 36px and
-ticker chips at 26px, but each carries an invisible 44px tap area (`.p-chip::after`, `.p-hit`). Sections sit under a 3px ink rule, newspaper style; the lead row carries the same rule.
-State is line form: solid = verified; dashed = provisional or one source; faded (62%) = stale; dashed +
-hatched = not counted. Shadows are almost none: `--shadow-1` marks a selected segment, `--shadow-2` is
-for sheets, drawers, popovers and toasts. No card lift on hover.
+| pair | dark | light | required | pass |
+|---|---|---|---|---|
+| ink on ground | 16.63 | 16.30 | 4.5 | yes |
+| ink on raised | 15.20 | 17.49 | 4.5 | yes |
+| ink on raised-2 | 14.28 | 18.25 | 4.5 | yes |
+| ink-2 on ground | 8.37 | 6.85 | 4.5 | yes |
+| ink-2 on raised | 7.65 | 7.35 | 4.5 | yes |
+| ink-2 on raised-2 | 7.19 | 7.66 | 4.5 | yes |
+| ink-3 on ground | 5.83 | 5.27 | 4.5 | yes |
+| ink-3 on raised | 5.33 | 5.65 | 4.5 | yes |
+| ink-3 on raised-2 | 5.01 | 5.90 | 4.5 | yes |
+| main button: ground on ink | 16.63 | 16.30 | 4.5 | yes |
+| main button pressed: ground on ink-2 | 8.37 | 6.85 | 4.5 | yes |
+| chosen name (Reader): on-glass on glass-solid | 14.28 | 18.25 | 4.5 | yes |
+| resting name: on-glass-2 on glass-solid | 10.00 | 9.26 | 4.5 | yes |
+| chosen name (Reader): on-glass on glass over ground | 15.63 | 17.16 | 4.5 | yes |
+| resting name: on-glass-2 on glass over ground | 10.94 | 8.70 | 4.5 | yes |
+| health hue on ground | 13.60 | 5.11 | 4.5 | yes |
+| health hue on raised | 12.43 | 5.48 | 4.5 | yes |
+| policy hue on ground | 7.38 | 8.15 | 4.5 | yes |
+| policy hue on raised | 6.75 | 8.75 | 4.5 | yes |
+| markets hue on ground | 11.19 | 4.94 | 4.5 | yes |
+| markets hue on raised | 10.23 | 5.30 | 4.5 | yes |
+| slot-5 hue on ground | 13.77 | 7.57 | 4.5 | yes |
+| slot-5 hue on raised | 12.58 | 8.12 | 4.5 | yes |
+| slot-6 hue on ground | 6.75 | 5.15 | 4.5 | yes |
+| slot-6 hue on raised | 6.17 | 5.53 | 4.5 | yes |
+| cyber hue on ground | 10.45 | 5.75 | 4.5 | yes |
+| cyber hue on raised | 9.56 | 6.17 | 4.5 | yes |
+| health chosen name on the drop, solid bar | 12.91 | 7.91 | 4.5 | yes |
+| policy chosen name on the drop, solid bar | 9.17 | 9.12 | 4.5 | yes |
+| markets chosen name on the drop, solid bar | 12.36 | 7.94 | 4.5 | yes |
+| slot-5 chosen name on the drop, solid bar | 12.98 | 8.47 | 4.5 | yes |
+| slot-6 chosen name on the drop, solid bar | 8.83 | 7.89 | 4.5 | yes |
+| cyber chosen name on the drop, solid bar | 11.19 | 7.95 | 4.5 | yes |
+| health chosen name on the drop, glass over ground | 14.32 | 7.44 | 4.5 | yes |
+| policy chosen name on the drop, glass over ground | 10.17 | 8.58 | 4.5 | yes |
+| markets chosen name on the drop, glass over ground | 13.71 | 7.46 | 4.5 | yes |
+| slot-5 chosen name on the drop, glass over ground | 14.40 | 7.96 | 4.5 | yes |
+| slot-6 chosen name on the drop, glass over ground | 9.79 | 7.42 | 4.5 | yes |
+| cyber chosen name on the drop, glass over ground | 12.42 | 7.48 | 4.5 | yes |
+| health rim on ground (non-text) | 16.32 | 3.86 | 3 | yes |
+| policy rim on ground (non-text) | 11.60 | 5.65 | 3 | yes |
+| markets rim on ground (non-text) | 15.63 | 3.66 | 3 | yes |
+| slot-5 rim on ground (non-text) | 16.42 | 5.31 | 3 | yes |
+| slot-6 rim on ground (non-text) | 11.17 | 3.78 | 3 | yes |
+| cyber rim on ground (non-text) | 14.16 | 5.10 | 3 | yes |
+| Reader clear rim on ground (non-text) | 7.74 | 3.38 | 3 | yes |
+| focus ring on ground (non-text) | 16.63 | 16.30 | 3 | yes |
 
-## Components
+## Type
 
-The system's components (Claude Design `components/<group>/`) and their app homes: chrome (TopBar =
-`SiteHeader` + `HeaderNav`, `Masthead`, `BottomTabBar`, `SectionHead` = `.p-sechead`, SubjectNav,
-ScopeChips, StepIndicator, ThemeToggle, SkipLink, the Footer in the root layout); record (`ChartRow` =
-StoryRow, `StoryCard`, `Coverage` = CoverageBar / Legend / OutletStack, `StatusPill`, MetaLine `.p-meta`,
-QuoteCard, ReportCard, ChangeTimeline, ImpactRow, EntityMark, LangTag, TickerChip, CveChips); lens
-(LensSwitch, LensBrief with the flip, BriefPlayer); ask (AskBar, AskAnswer, AskPanel, AskLimitNote,
-StoryActionBar, SelectionAskChip); media (PhotoDeck, PodcastClip, XPostCard, `PhotoImg`);
-structure (AttentionChart, MarketDigest, RelatedStories, RouteCard); money
-(PricingCard, BillingSwitch, CompareTable, FaqItem, TrustLine, PlanCard in 8 states, PaymentRow,
-CancelSheet, UpgradeSheet); label (TaskHeader, CandidateRow, AnswerButtons, BatchRow, QualifyRow, Verdict,
-GuideInShort, QuoteInContext, ResultScreen); admin (KpiTile, ChartPanel, TrendChart, StackedBars,
-RankedBars, DotPlot, Funnel, CohortGrid, NeedsYou, SwitchRow, AuditItem, DataTable, FilterSwitch, KofNBar,
-NetworkFrame); ui (Button, Chip, Segmented, TextField, SelectField, Checkbox, ToggleRow, Alert, Toast,
-Sheet, Skeleton, EmptyState, OnThisPage, SystemPage for 404 / error / offline).
+**Three voices.** Every family is a per-script stack (`primitive.fontFamily.record`, `.text`, `.mono`); a font
+file loads only when its script is drawn.
 
-### The story record (sections in this order)
+- **The record** (Newsreader and the per-script Noto Serif): headlines, the count, quotes, the brief, a row's
+  headline, the figures of a count.
+- **The text voice** (Anek): everything read or tapped: body, labels, controls, facts, the languages, the
+  count's sentence.
+- **Mono** (Geist Mono 500, tabular figures): provenance only: times, `[n]`, the digits of `{k} of {n}`. Never
+  prose, a heading, a label, or a count of outlets or developments (those are the record's figures). In an Urdu
+  page mono falls to `primitive.fontFamily.mono-urdu`, so a weekday keeps its joins.
+- Urdu is Noto Nastaliq Urdu in both the record and the text voice. Italic is for Latin quotes only.
 
-Header: status pill · updated · subject, the title (display-l), the summary with entity marks, the counted
-stats (outlets, languages, reports, quotes, developments — each jumps to its section), the hero coverage
-bar, the credited photo deck. Then **Brief** (lens switch "Read it as", the brief, Listen) → **What
-changed** → **Who said what** → **Heard on** → **On X** → **How it unfolded** (the developments + attention) →
-**Why it matters** → **Coverage** → the record's own extras (corrections and versions, "Something
-wrong?", related stories) → **Ask**. A section with no data is absent, never empty. Desk: "On this story"
-left nav with scroll-spy and counts; evidence rail with Reports and Named in the reports. Phone: back bar,
-sticky section tabs, read-progress line, the Ask · Share bar in the thumb zone.
+**The scale.** Twelve steps and no size outside them, in any file. Sizes are specified in **rem** at a 16 px
+root (`primitive.fontSize.*`), so a reader's own text size applies; D's CSS states the same steps in px.
+Weights: `primitive.fontWeight.light` 300, `.text` 400, `.mid` 500, `.strong` 600.
+
+Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 (19) · `5` 1.4375 (23) ·
+`6` 1.75 (28) · `7` 2.1875 (35) · `8` 2.75 (44) · `9` 3.625 (58) · `hero` 7.5 (120) · `hero-d` 11 (176) ·
+`hero-bare` 11.5 (184).
+
+**Roles** (aliases in `semantic.role.*`, each pointing at a step).
+
+| role | phone · desktop | face, weight / leading | token |
+|---|---|---|---|
+| the count | `hero` · `hero-d`; `hero-bare` with no photograph | record 300, opsz 72, −0.045em / 0.8 | `semantic.role.fig`, `fig-d`, `fig-bare` |
+| a headline | `7` · `9` | record 500, −0.014em / 1.08 (desktop −0.02em / 1.03) | `semantic.role.head`, `head-d` |
+| a headline in another script | `6` · `8` | 500 / 1.42 (desktop 1.35); Urdu 400 / 2 (desktop 1.9) | |
+| a quote | `5` | record italic 400 / 1.36, the opening mark hung −0.38em; another script upright at `4` / 1.6, Urdu / 2.15 | `semantic.role.quote` |
+| the brief | `4` | record 400 / 1.55 | `semantic.role.brief` |
+| a row's headline | `4`; another script `3` / 1.55, Urdu / 2 | record 500 / 1.26 | `semantic.role.row` |
+| a row's count · its unit "outlets" | `7` · `1` | record 300 / 0.9 · text 400 | `semantic.role.row-n`, `meta` |
+| a section's name | `4` | text 600 / 1.3 | `semantic.role.brief` |
+| the count's sentence, a lens name, controls | `2` | text 400; 600 a button and the chosen lens | `semantic.role.ui` |
+| body | `3` | text 400 / 1.65 | `semantic.role.body` |
+| the languages | `2` | text 400 / 1.8 | `semantic.role.small` |
+| facts, labels, whose headline | `1` | text 400 · 600 / 1.45 | `semantic.role.meta` |
+| provenance | `1` | mono 500, tabular | `semantic.role.mono` |
+
+**Floors and leading per script.**
+
+- Latin and mono: never under step `1` (13 px). There is no smaller mono floor.
+- **Indian scripts** (hi, mr, kn, or, as, bn, ta, te, ml, gu, pa): never under 14 px. On any element in one of
+  them step `1` and its aliases are re-declared to step `2` (15 px), and every text-voice line sets at
+  `primitive.lineHeight.indic` (1.6).
+- **Urdu**: never under 16 px. Steps `1` and `2` and their aliases become step `3`; weight 400 at every role
+  (Nastaliq's joins break above it); text-voice leading `primitive.lineHeight.urdu` (1.9).
+- A run in another script inside a line (a language's name, a quote's source) keeps its own script's floor.
+- Latin leading: `primitive.lineHeight.latin-page` 1.55, `latin-body` 1.65, `latin-meta` 1.45.
+- Every run of text not in the interface language carries `lang`, and `dir` where it runs the other way:
+  headlines, quotes, outlet names and each language's own name. No letter-spacing and no capitals on a non-Latin
+  script. Figures and times stay left to right; Latin names, digits and `[n]` inside Urdu are isolated.
+- The count never passes the screen's edge: its sentence wraps under the figure when the two do not fit, and the
+  bare figure shrinks below its step on a narrow screen. Headlines set with `text-wrap: balance`, prose with
+  `pretty`.
+
+## Spacing
+
+`primitive.space.1` to `.9`: **4 · 8 · 12 · 16 · 20 · 28 · 40 · 48 · 72**. The page's side margin is
+`component.shell.gutter` (20) on a phone and `component.shell.page-x` (72) from 1024. Quotes stand 40 apart
+(`primitive.space.7`), so one attribution never runs into the next opening mark.
+
+**Targets.** Every target is at least 44 × 44 (`primitive.size.target`) at every width, on the pages and on the
+component sheet. A link that is a headline (a row's, a timeline entry's, a report's) takes its 44 px from padding
+that an equal negative margin takes back, so the row's spacing is unchanged. A button or chip shrinks to
+`component.press.scale` only while it is held, so no frame holds a target under 44.
+
+## Shape
+
+Records are cut square: `primitive.radius.record` (2). A toast is `primitive.radius.toast` (12), a sheet
+`primitive.radius.sheet` (16; top corners only on a phone). Controls are capsules: `primitive.radius.control`
+(22); a bar segment and the drop over it `primitive.radius.seat` (23); the bar `primitive.radius.bar` (28).
+
+No cards: no fill behind a row, no box around a record. The capsule is a control's shape and nothing else's.
+
+## Elevation and layering
+
+Elevation is lightness: `ground`, then `raised` (a field), then `raised-2` (a sheet, a toast, a skeleton). The
+only shadows are the bar's own under the glass (`semantic.dark.drop`, `semantic.light.drop`) and the drop's
+contact line on the bar. An open sheet has `scrim` behind it.
+
+Stacking, low to high (`primitive.z.*`): `seat`, `lens-key` and `brief-layer`, `masthead`, `dock` (the floating
+bar), `toast` (above the bar), `skip-link`.
+
+## Lines
+
+Every line is solid. The audit's count of kinds of line (audit limit 7: at most two) finds two: 1 px and 2 px.
+
+| line | token | what it means |
+|---|---|---|
+| hairline, `hair` | `primitive.stroke.hairline` | separates rows, reports, a sheet's head, the footer, the detail pane. It carries no state |
+| section rule, 2 px ink | `primitive.stroke.rule` | a section starts here (a section's name, the End) |
+| lens rule, 2 px in the lens hue | `primitive.stroke.rule` | the top of that lens's brief, and nothing else |
+| the timeline, 1 px `ink-3` | `primitive.stroke.hairline` | one story's developments in order; its node is a ring for one source and filled for many, always beside the words |
+
+- A section rule always has content under it. A way to more is a quiet link with its arrow, never a heading
+  with nothing under it.
+- The current item in a list (the story rail, a selected search result) is marked by ink and weight, or by the
+  pressed flood a chosen chip has. Never by a side stripe: the 2 px rule keeps its one meaning.
+- The timeline line is drawn only under one story's developments. A list of unrelated items is rows.
+- A control's edge is not a line: a button's 1.5 px outline (`primitive.stroke.outline`), a chip's and a
+  field's hairline in `ink-3`.
+- **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
+  (`primitive.stroke.ring-offset`), in both themes, at 3:1 or more against what is under it at its worst pixel.
+  In the lens bar it is drawn inside the segment, clear of the drop's lit rim. Focus is never hidden under the bar.
+- The ring is an `outline` (D: `var(--ring) solid var(--ink)`, offset `var(--ring-offset)`, corners 6 px), never a
+  box shadow, so it survives forced colours; under forced colours it is `outline: 2px solid Highlight`.
+- The page's `scroll-padding-block-end` is the floating bar's height (`component.lens-key.height` plus twice
+  `component.bar.padding` plus its two hairlines: 58 px) plus its offset from the foot (16 px or the safe-area
+  inset, whichever is larger), so a focused control is never behind the bar. D does not set it yet.
+- A link inside prose is underlined, as D's text links are (`.more-link`, `.linkish`).
+
+## Material
+
+**The lens bar is the only glass** (`component.bar`). One capsule: Reader, then each lens in the order the API
+returns them (`/api/v1/lenses`). Each segment is `component.lens-key.width` × `component.lens-key.height`
+(at least 112 wide, growing with its name, by 46 high; at least 80 wide under 375 px), inside a `component.bar.padding` (5) glass rim. The glass is `glass.fill`
+blurred by `primitive.blur.glass` (18) and saturated by `component.bar.saturate` (1.5), with a hairline rim,
+an inset top light and a faint sheen.
+
+- **Where it sits.** On a phone it floats at the foot, sticky, so it never covers the last thing on the page,
+  at most the screen less 12 px a side; on a screen under 480 px high it is not pinned at all. From 1024 it
+  docks at the end of the masthead, at most `component.bar.max-width-desktop` (404) wide. A set wider than the
+  bar scrolls inside the glass with a `component.bar.fade-edge` (20) fade at the edge that hides more, and
+  choosing a lens scrolls it toward the centre.
+- **What must be behind it is content**, rows or a photograph: over flat black, glass is grey mud. Content
+  passing behind the floating bar is the material working, not a defect, and no fade, band or scrim is added
+  behind it. The bar never hides the control that has focus (spec 05, rule 5).
+- **The panes** are flat cut pieces of coloured glass in the lens's shape, `component.pane.size` (22): the hue
+  at `semantic.dark.alpha.pane` (0.38; light 0.20), a 1 px rim at `component.pane.rim-opacity`, one soft
+  diagonal highlight. No sphere, no specular and no glow on a pane.
+- **The chosen lens is a drop** (construction C; the founder kept it, D-24): one seat the size of the segment,
+  clear glass lying on the bar, lit from the top left in every theme and direction (`semantic.dark.seat`,
+  `semantic.light.seat`). Its rim (`component.seat.rim-width`) is lit hottest at the lower-right cap, never a
+  uniform stroke; its one specular stays top left right to left. Under it the pane magnifies to
+  `component.pane.magnify` and its fill rises by `component.pane.chosen-fill-rise`. Reader's drop is clear with
+  an ink rim. The layers are the "SEAM (chosen state)" block of D's `tokens.css` and system.md §6.
+- **Fallbacks, in order:** solid (`glass.solid`) by default; glass only where `backdrop-filter` is supported;
+  solid again under `prefers-reduced-transparency: reduce`. The drop is drawn, not sampled, so it is unchanged
+  in both.
+- **Glass is forbidden everywhere else:** sheets, toasts, fields (the search field included), the masthead,
+  rows, the photograph and its credit. Never decorative glass. In the app the bar is iOS 26's glass effect;
+  where there is no system glass it is the solid bar, which is the design there and not a fallback.
+
+## Iconography
+
+**Lens shapes** (`primitive.lens.shape.*`). A lens's hue, shape and name always appear together: in the bar,
+the scope line, the "{Lens} read" marker and the brief's label.
+
+**Markets a circle · Cyber a square · Health a diamond · Policy a hexagon · Reader none.** The triangle is
+retired so that no lens echoes the mark (founder, D-24). Reader's segment carries its name and no shape.
+
+- A fifth lens's shape is not drawn until that lens exists. Slot 5 has none (the hexagon it had is Policy's);
+  slot 6's wide bar is D's placeholder, not a decided shape.
+- Shapes are never mirrored. Sizes: 22 in the bar, `component.pane.size-small` (14) inline,
+  `component.pane.size-brief` (18) beside a brief's label.
+
+**Interface icons** are line drawings at 20 px (16 small), stroke 1.75, round caps and joins, in the text's
+colour; a directional icon mirrors in a right-to-left page. An icon never stands in for a word a reader needs.
+The mark (its triangle and its band) belongs to the wordmark alone.
 
 ## Motion
 
-Quiet by default: micro 140ms, standard 220ms, ease `cubic-bezier(.2,.7,.2,1)`. Rows print in (200ms,
-40ms stagger); blocks reveal once on first view; the hero coverage bar draws in once; sheets arrive from
-their edge. **Images:** a publisher photo fades in over its sunken placeholder (320ms) with the credit
-already on it; the story's photo deck advances in 480ms `cubic-bezier(.2,.8,.2,1)` — the front photo
-leaves sideways with a 5° tilt as the next rises from 94% — and follows a drag at 1° per 40px (past 60px
-advances, else springs back). (The photo pile the design still ships is unused: the v3 Stories list draws
-no photographs, 2026-09-25.) **The lens flip** is the only signature motion: a 2px scan line in the lens hue sweeps the brief
-while a paper veil lifts on the same clock, paced by the block's height (900–1800ms); never a crossfade,
-and layout never moves. Reduced motion collapses everything to an instant change.
+Transitions wherever a second input can arrive, so it retargets the first. **Every duration is a token and is 0 under
+`prefers-reduced-motion: reduce`**, which makes every change instant; nothing in the product transitions on an
+untokened duration.
 
-## Do's and Don'ts
+| motion | purpose | duration · easing | reduced motion |
+|---|---|---|---|
+| the drop travels to the chosen lens | continuity: the choice moves, a second tap retargets it | `primitive.duration.seat` (346 ms on the spring, 380 fallback) · `primitive.easing.seat`, no overshoot | placed at once |
+| the drop stretches on its way, volume kept | the travel reads as liquid | `primitive.duration.seat` | none |
+| its hue and rim arrive, from 30% of the travel | the colour lands with the drop | `primitive.duration.hue` · CSS `ease-out` (the keyword, not `primitive.easing.out`) | instant |
+| the chosen name lights, from 35% of the travel | | `primitive.duration.hue` · CSS `ease-out` | instant |
+| the pane under it magnifies | | `primitive.duration.magnify` · `primitive.easing.magnify` | instant |
+| a press on the chosen segment (the drop squashes) or on another (its pane shrinks) | press feedback | `primitive.duration.squash` · `primitive.easing.out` | none |
+| a press on a button or a chip | press feedback, to `component.press.scale` | `primitive.duration.press` · `primitive.easing.out` | colour only |
+| a press on a link, a destination, a row | the buttons' tone over the target | instant | the same |
+| the scope line's words change | a crossfade of words in one place | `primitive.duration.scope` · `primitive.easing.out` | instant |
+| the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
+| "{Lens} read" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
+| the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
+| a sheet | slides in from the foot, leaves the same way | `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
+| a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
+| a step in the edition's sequence | the next happening slides `primitive.space.6` (28 px) in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
+| the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` · `primitive.easing.out` (the bar's names and panes: CSS `ease`) | instant |
+| choosing a lens in a bar that scrolls brings it to the centre | the choice stays in view | the browser's smooth scroll | instant |
 
-Do: print counts, keep quotes verbatim, mark provisional, use tokens for every colour so both themes hold,
-keep 44px targets, keep the reading column at 640. Don't: add a gradient, set prose, headings or labels in
-mono, colour-code without a word, invent a number or an example, list lens names in prose, put a card lift
-on hover, or ship a mock's placeholder.
+- A keyboard choice in the bar (arrows, Home, End, Enter) and an arrow-key step are instant, with no stretch:
+  a repeated key wants an answer.
+- Hover is gated to `(hover: hover) and (pointer: fine)`; a tap never leaves a hover state behind.
+- Nothing loops, nothing shimmers, nothing advances by itself.
 
-## Decisions Log
+## Lens behaviour
 
-Historical entries were written under whichever name and world was current; the design decision each records is unaffected. Entries before 2026-09-18 describe the retired Reservation Chart and, before 2026-09-15, the ivory broadsheet; they are kept as history.
+- **A reading mode for the day.** A lens, once chosen, sets the whole page and stays chosen for the rest of the
+  day's visit: in the address (`?lens=`) and in session storage keyed by the edition's day, so a new edition's
+  day finds nothing stored and opens in Reader. Every way back keeps it.
+- **It marks, never rearranges.** A happening the lens reads shows its count in the lens hue and "{Lens} read"
+  in words with the pane, under the count and never inside the count's sentence. One it does not read stays in
+  Reader form. A lens never reorders, filters or hides anything: **the reader sees the same order with or
+  without a lens** (spec 01, rule 17; founder, D-24).
+- **The scope is printed only where a list is on screen.** Today's cover and End: the day at rest; under a lens
+  `{Lens} reads {k} of {n}`, counted from the edition, or `No {Lens} reading today`. Search results:
+  `{Lens} reads {k} of the {n} shown here` or `No {Lens} reading here`. A record, a story and the sequence print
+  no scope: there the count says "{Lens} read", the brief says `No {Lens} reading for this happening.` and then
+  shows the Reader brief, and a story with nothing read says `No {Lens} reading here`. One scope is on a page at
+  a time; it is one status message, and the words going out are hidden from assistive technology.
+- **The brief under a lens** is that lens's reading: its pane and name as the label, the 2 px rule in its hue,
+  the prose in ink.
+- **Names.** A lens's name is always printed beside its pane, and lens names are translated with the
+  interface. Generic and marketing copy never lists the lenses: the set grows.
+- **Keyboard and direction.** The bar is a radio group with one stop in the tab order; arrows move and choose
+  in reading order (mirrored right to left); Home and End jump. The bar's order follows the page's direction.
+- **Locked and busy.** A lens whose free readings are spent shows a lock beside its name and, chosen, its brief
+  says what is missing and offers sign-in. A reading being written says so and shows the skeleton.
 
-| Date | Decision | Rationale |
-|------|----------|-----------|
-| 2026-09-28 | Back bars carry the lockup centred, and the way back becomes an arrow alone (named "Back to …") | Marketing screenshots the record on a phone, and its bar showed only "← Today"; founder picked the centred lockup (B) over a labelled back link with the lockup on the right (A) |
-| 2026-09-28 | The phone top bar on the landing, /about and /plus is lockup · one control: the theme toggle leaves it for a footer Appearance row (the footer now shows on a phone there), and the landing's bar button waits for the hero's button to scroll out | The readPrism.news lockup left no room for lockup, toggle and "Today's record" at 320–360; founder sent it back to Claude Design (PhoneBar board, five directions measured at five widths) rather than shorten the label; consumer sites follow the system theme and keep the control out of the bar |
-| 2026-09-28 | The wordmark becomes the address, readPrism.news (tonal frame: read and .news regular ink-3, Prism semibold ink); phone masthead mark 22 → 20 and its dateline steps down by the masthead's content width (≥420 full · 340–419 · <340) instead of clipping; share cards and the email masthead drop the host the lockup now spells | prism.news is parked and for sale ($6.5k) and readers who remember only "Prism" type the bare name; Claude Design's Wordmark board judged six directions on nine surfaces and this was the only one that passed all four tests (typeable at a glance, Prism remembered, holds at 20px and 320, inside the rules) |
-| 2026-09-28 | Reported speech on the record, Indian-language articles only: words an article attributes with a speech verb ("X ने कहा कि…", "…ಎಂದು X ಹೇಳಿದರು") and no quotation marks are printed upright in the reading voice on a dashed rule, never inside quotation marks or in the record's italic; "reported" in the provenance line; counted apart ("2 quotes · 1 reported"); the quote page and share card say "the article's report of what was said, not a quote"; showcases stay quotes | Founder decision (option c, 28 Sep): direct-only dropped 55% of Indian-language claims against 16% of English. "Verbatim or nothing" stands for quotes; a report is shown as what it is, in line form and words, never styled as a quote |
-| 2026-09-27 | Market Pulse is a ticker board, not an essay: a counted line (companies named · market stories · outlets · last 24 hours), "Companies in today's reporting" as record rows (the ticker chip and exchange in mono, the company in the reading voice, the Prism headline linking to the story, the catalyst in words, "Prism's reading" as a word and its confidence in words (low below 0.5, moderate below 0.75, high; the model's number is never printed, here or in the story's Markets facts) — never a price — "Why notice", outlets and time, a dashed rule for one source, Follow on each), "Market-wide" rows beside them on a desk, and the model's three lines, when it wrote any, last as "The read". The essay card and the "Your tickers" rail are gone | Founder decision 1 (audit 2026-09-27): the essay named one ticker from 12 unwindowed stories; a markets reader needs the companies and what happened, counted and sourced, with the read subordinate to the rows |
-| 2026-09-25 | Wave 2 from the Claude Design flow boards (Reading, Accounts, Money, Legal, Labeller, Admin, emails, share cards, icons): every remaining route built state by state; lens-mark shapes (circle · square · diamond · triangle) and Today's "Has a professional read" filter ADOPTED (the design adopted both on 25 Sep); Gurmukhi, Malayalam and Odia faces added; chips keep 36px but get a 44px tap area; the record's own 404 and error pages (SystemPage) replace Next's; the favicon is the design's adaptive SVG; Stories rows follow the v3 board — developing-story rows with a one-ink bar and no photo pile (reverses 2026-09-21). Still not built: the onboarding languages step and the offline page (PROPOSED in the design), and anything a board draws that the product has no data for | Founder asked for every unplaced design component used and the whole product designed; the design's own adoption log decided the two PROPOSED items that 2026-09-24 had left out |
-| 2026-09-24 | Design System v2 adopted from Claude Design: cobalt accent, Newsreader / Anek / Geist Mono, records 2px · controls 8px · sheets 16px, navy · blue-green · orange · grey coverage, the system's `.p-*` classes verbatim in globals.css; the header spectrum line and the ruled page ground removed; the design's ILLUSTRATION banners and sample data never ship; lens-mark shapes and the "Has a professional read" filter (both PROPOSED in the design) not adopted | Founder asked for the whole product redesigned on the Claude Design system, with anything the system lacks noted rather than invented (the gap list went back to Claude Design) |
-| 2026-09-18 | New world "Spectrum": Newsreader / Hind / JetBrains Mono, near-white ground, brand violet accent, soft radii, cards for rows | Founder brief: the chart read as dull and un-navigable; readers could not see what Prism does. The prism's own metaphor — white light in, spectrum out — now sets where colour appears |
-| 2026-09-18 | Colour rule widened: coverage hues + lens hues + one accent (was: lenses only) | The coverage bar makes "one story from many reports" visible on every row; the accent makes interaction legible in a mobile app |
-| 2026-09-18 | Coverage bar order national · international · regional · wire, palette validated in both modes | Red and amber are indistinguishable for deutan readers when adjacent; the order keeps them apart and the count text is the legend |
-| 2026-09-21 | "On X" record section: the official accounts' posts, as written, after Heard on; signal never counted as coverage; X's display rules met inside the monochrome (greyscale avatar, the X mark in the stroke set, View on X); "First on X" as one mono line, strict, never for a link-post | Founder decision to read X as a signal tier, official bodies only, the story never created by a post; a post is the institution speaking in its own name, which the verbatim rule already knows how to print. Speed is not the promise; provenance is |
-| 2026-09-21 | Billing dates print the IST calendar day everywhere, tagged IST on a device elsewhere | Razorpay bills on IST; the web used the browser's zone and the emails UTC, so one cycle end read as three different dates and disagreed with the receipt |
-| 2026-09-21 | Cancelling a monthly opens one sheet — the truth, an optional reason, ONE offer matched to it (pause 1–3 months, or the yearly saving starting when the month ends), "Cancel anyway" beside it at equal weight; the 7-day refund is one click on the card; Payments lists every Razorpay invoice; the checkout email is locked to the account | Founder asked for retention "instead of letting them cancel directly" and for history, invoices and refunds. India's dark-pattern guidelines forbid a subscription trap and Razorpay cannot discount a UPI mandate, so the pause (the strongest lever in the data) and an honest yearly switch are the offers; a receipt went to a typed-in address, so the address is no longer typed |
-| 2026-09-21 | Every email in the record's voices: masthead with the mark, mono meta line, Newsreader title, Hind body, facts on hairlines with mono labels, one accent button, mono footer; the three-hue bar removed | The shell still wore the retired world (Fraunces, Plex, ivory, the lens bar) three days after the change; the One Gradient Rule applies in the inbox too |
-| 2026-09-21 | Share cards redrawn in the record's voices (Newsreader · Hind · JetBrains Mono, the coverage bar in slot colours) and a quote card with its own address per quote; the now-playing bar docks into the record's foot above the Ask bar on a desk | Founder: the cards were still the Reservation Chart's; the player lay over the Ask drawer. A sentence someone said is the most shared thing on WhatsApp — it deserves its own card |
-| 2026-09-21 | The subscription's whole life on one plan card; `/plus/welcome` as the landing after paying; a declined card no longer ends the purchase; `completed` (paid up) stays active | The first real test purchase: a declined card ended our flow, the UPI success went unheard, no webhook landed, and a one-charge yearly plan read as 'expired'. Truth now arrives three ways and the reader always knows where they stand |
-| 2026-09-21 | Stories rows carry a photo pile: up to three of the developments' photographs fanned, the front one credited, "+N" for the rest; legal pages take the record's three-column shape with "In short" per section | Founder: the story of many reports should look like many pictures; a policy should read like the product. Same credit rule, same kill switch |
-| 2026-09-23 | A quote prints the language it was PRINTED in whenever its card holds more than one (`ಕನ್ನಡ · Prajavani` in the provenance voice), the card counts languages the way the coverage bar does, no language can be pushed out of the two-quote fold, a signed-in reader's own language leads the rotation with the other rendering beside it, and the share card's honesty line reads VERBATIM IN <LANGUAGE> · outlet · date | Verbatim is checked against the ARTICLE (`enrichment/claims.py`), not against the speaker, so an outlet's own translation passes it — and speaker names are canonicalised to English, which puts the translation on the same card as the original. Measured: 93 speaker cards mix scripts and the fold held whichever outlet published last, with nothing saying a language was missing. Same rule the role already follows one line above: say what the article supports, never more |
-| 2026-09-23 | One statement printed in two languages is one quote with the other rendering beside it ("at most one is the words as spoken"); an outlet's translation is labelled `<language> translation` and its share card says TRANSLATED, never VERBATIM | The fold was spending both places on one thing a speaker said, and a lone Kannada rendering of an English sentence printed as the speaker's words. Founder D-quote-2/3/4: the original WITH the translation, renderings printed but labelled, a model may only downgrade |
-| 2026-09-23 | The founders' dashboard (`/admin`) is "the ledger": hairline tables, ink only, the accent only on what acts; every figure followed by its source and the day counting began; a day not counted is empty, never zero; below 30 a share prints as a count ("3 of 4"); daily strips are ink (the latest day full ink, the rest `ink-3`) with a day-by-day table beneath; a "Needs you" row first, which says "could not check" rather than "nothing" when it fails | Founders will show these numbers to investors. A figure that cannot say where it came from, or a percentage of four readers, reads as a claim about a market; the record's own rule — counts as counts, nothing invented — applied to Prism itself |
-| 2026-09-24 | Every count prints its denominator: "k of N monitored outlets · checked Xm ago" on the record header and the landing, linking **`/sources`** — the monitored set in public, by language (English first, then the most-read Indian languages), each feed with its origin, state desk, single-topic or official note and "Read 3m ago" / "Not reached since 2d ago" in words, a feed silent for an hour on a dashed rule, and "Not read yet" naming the most-read Indian languages with no outlet. Nothing operational (no feed URL, no error text) | Strategy report: "2 outlets" read as everyone who covered it; the record's promise is corroboration, so the denominator and its freshness must be visible. Line form and words, never colour (The Legend Rule) |
-| 2026-09-24 | The tone label is gone from report cards and the payload; single-source reads "Single source · not yet corroborated"; the brief's hint and `/about` no longer claim "nothing unsourced" — why-it-matters is labelled Prism's reading; `/about` gains "The words on a record" (a plain glossary) and the structured report links; the landing leads with the evidence and states that the evidence is free | Founder D-a and the strategy report: 76 of 76 live source rows carried an undefined LLM tone word beside a page saying Prism rates no outlet, and "nothing unsourced" sat beside a brief that infers. Claim what the page can show |
-| 2026-09-24 | `/admin` becomes charts, an admin-only exception to the reader rules: bordered panels in a grid (V2); one categorical palette `--viz-1..6` plus a one-hue ramp, validated for colour-blind readers on both grounds (`app/admin/admin.css`, V3); Recharts loaded on `/admin` only, checked in CI (`scripts/check-admin-only.mjs`, V1); one 3D view, the coverage network, loaded only when opened with its tables beside it (V4). The ledger's honesty rules stand: source behind an ⓘ on every panel, every chart turns into its table, days not counted shaded and never drawn as zero, "k of n" below 30, change as "+3 from 4" off a small base, state in words and line form (ON solid, OFF dashed) and never red/green | Founder: "everything is in prose". A dashboard is read at a glance and compared over time, which prose and hairline tables do not serve; colour is needed there to tell series apart, so it is confined to `/admin` and checked rather than guessed. 3D earns its place only where the shape is the finding (language islands in who-covers-with-whom); every number stays 2D |
-| 2026-09-23 | Labelling guides are served, not shipped: `GuideView` renders what the API sends — the question as title, reading time as a mono line under it (no eyebrow), "In short" first, Do / Do not and examples on hairlines, each verdict a word with a Check or Dash, ILLUSTRATION on an invented example; the red rule on Do not is gone | Founder: do not leak the guides to outsiders — a client component is public JavaScript. `danger` is for destructive actions only; a verdict is a word first (the Legend Rule) |
-| 2026-09-23 | The labeller workspace (`/label`, `/label/learn/<kind>`) is set as the task page is — rules and type, no cards, one ink pill for the primary action, mono only for counts; right and wrong in practice are the words "Right." / "Not quite." carried by rule weight, never a colour; the result screen lists the reasons for what was missed | A labelling tool that paints answers green spends the product's one colour rule on a checkbox, and the Legend Rule forbids state by colour alone. Founder decisions 2026-09-23: apply + approval, language gating, a 90% test per kind |
-| 2026-09-20 | Photographs return, credited: a thumbnail on every story row, a photo deck (stage + stack + filmstrip) on the record; placeholders recognised by repetition and never shown; the wide desk gets a two-column chart and wider rails | Founder: images are what make a reader tap a story; the desktop was leaving half the screen empty. The legal posture holds — every picture is the outlet's own, credited, and opens or belongs to its report; the kill switch remains |
-| 2026-09-20 | Plus page in the shape every subscription page shares (hero · period control · three cards, recommended marked · side-by-side · FAQ · trust line) and a counted upgrade sheet at the limit | Founder: the first draft read as prose; readers recognise the pricing pattern and it converts (annual default with the saving shown; one primary; FAQ answers the objections). Same ink, same parts, one accent |
-| 2026-09-20 | Ask: persistent bar riding the reading column + selection/quote/entity entry points; the sheet is a right drawer on a desk | Founder: a reader had to scroll to the foot to learn Ask existed, and the panel was a plain transcript; Perplexity/Particle put the question within reach of the line that prompted it |
-| 2026-09-18 | Publisher photographs retired as Prism's own images; allowed only as credited link previews of the report they came from, behind a kill switch | Indian fair dealing does not cover a whole photograph and the feed T&Cs forbid republication; a credited preview that opens the outlet's page is the search-engine norm and the least exposed use. Founder ask after the Particle comparison; the design still stands without them |
-| 2026-09-18 | Bottom tabs Today · Stories · Search · Watchlist · You; Pulse becomes a module on Today and a route | Five tabs is the ceiling; "Stories" (developing arcs) is a reader's word and "Trending" implies popularity theatre |
-| 2026-09-18 | Record sections fixed: The record · What changed · Who said what · Coverage · Why it matters · Ask | Same order on phone, desktop rail and share card; a reader learns it once |
-| 2026-09-18 | Tokens live in design/tokens.json; web CSS and the future React Native theme are generated from it | One source of truth for two platforms |
-| 2026-09-18 | Entity marks in the record's prose: thin accent underline, first mention only, a hover/tap card with kind · quotes · one action | Founder ask for rich text on the entities; NN/G: links read by contrast, not by painting the paragraph blue |
-| 2026-09-18 | Reports as cards with the outlet's favicon, name, time and its own headline; the timeline keeps the sequence view | Founder ask (Particle's articles rail); a reader recognises a masthead by its mark faster than by its initials |
-| Date | Decision | Rationale |
-|------|----------|-----------|
-| 2026-09-18 | Landing promise narrowed to “Follow the story, not the headlines”; public copy says monitored outlets, not every source | The visible promise now matches what the ingestion and quality system can verify today |
-| 2026-09-18 | Desktop feed, trending and search use one responsive subject navigation as a left rail; mobile keeps the same DOM as a horizontal strip | Particle's root news product demonstrated the value of a persistent desktop topic edge, while a single DOM avoids duplicate keyboard and screen-reader controls |
-| 2026-09-18 | Public/app shells move to 1400px; story keeps a 604px reading measure inside a fluid three-column field | Wider screens buy simultaneous navigation and evidence, never longer prose; the fluid grid also removes the old 1376px overflow at 1024px |
-| 2026-09-18 | Story boundary status is printed in plain language once loaded | A reader must be able to distinguish verified chronological developments from a provisional coverage grouping before interpreting the route |
-| 2026-09-17 | Plain words on reader surfaces | The railway metaphor (route, station, main line, branch line, satellite, trunk, ticket, lens board) stays in code and design notes; the page says *How this story unfolded · All developments · Main story / All · Branched off · Also reported · First / Latest / You are here · Read this development · Related stories · Read it as*. A first-time reader should not have to learn a vocabulary to read the news |
-| 2026-07-19 | Initial DESIGN.md via /design-consultation | Live research + outside voice + approved interactive preview |
-| 2026-07-19 | Memorable thing = the lens flip | Founder choice (D2) |
-| 2026-07-19 | Keep light+dark, keep lens hues, keep WebGL prism hero | Founder's prior explicit calls; contrarian "Night Desk" dark-only direction declined |
-| 2026-07-19 | Space Grotesk → General Sans; add IBM Plex Mono provenance layer | Anti-convergence + both design voices agreed |
-| 2026-07-23 | Feed v3: remove feed lens pills; scope selector + language chip replace them; Trending joins the nav | Lens is a per-story flip, not a feed filter; quieter chrome at rest |
-| 2026-07-23 | No global lens switcher in the header chrome | Founder call (B): lens is set in "Your Prism" and flipped per-story |
-| 2026-07-23 | Content shells unified to 1240px (header/footer 1280px) | Column left-edges line up across landing/feed/sector/story |
-| 2026-07-25 | App surfaces rebuilt mobile-first: bottom tab bar is the nav spine on phones; global brand header hidden on app routes | A phone reader was getting a shrunk desktop site with two stacked headers |
-| 2026-07-25 | On Story, the lens rail + Share/Ask pin to the thumb zone | The flip has to be reachable one-handed |
-| 2026-07-25 | Desktop width rule: extra width buys simultaneity (ambient evidence), not longer lines | Reading measure is already correct |
-| 2026-07-25 | Feed is a ruled editorial river, never a card grid | Prism sells canonical understanding, not abundance |
-| 2026-07-25 | Desktop lens control lives on the lens brief's top edge, never in the header or rail | The flip needs proximity, not size |
-| 2026-07-25 | Storyline Map (branch tree): monochrome, status by line style not colour, branch re-typesets in place | Branches are partitions of ONE canonical story; colour stays reserved for lenses |
-| 2026-07-25 | Desktop direction "The Stone": mono ledger rail outside the field; provenance evicted from prose into the margin | One place on screen means "is this true?" |
-| 2026-07-25 | No cards on desktop app surfaces — rules and type only | A card is a mobile tap target; at 1440px it is a box around whitespace |
-| 2026-07-25 | Desktop flip: keys 1/2/3, scan line spans the field, ledger rail re-inks; a key press does not scroll | Repeatability, not proximity; "layout never moves" |
-| 2026-07-25 | Branch tree ships a computed shape readout, not an LLM branch summary | Countable structure should be counted |
-| 2026-07-25 | Renamed to Parse; prism triangle → bracketed record | Name collision and SEO ceiling |
-| 2026-07-28 | Renamed back to Prism (v0.0.78.0); the triangle-on-spectrum mark returns | `readprism.news` secured; the mark reverted with the name while everything else stood still |
-| 2026-09-15 | New world: "The Reservation Chart" replaces the ivory broadsheet. Grounds #f2f4ee / #141613, one ink, Teko / Hind (six scripts) / Martian Mono replace Fraunces / General Sans / IBM Plex Mono; cards, panel radii and the spectrum hairline above the header retired | The category default (cream, serif lead, cards) was indistinguishable from competitors; the chart is a form the subject already owns. Seed key 31b3f17c, candidate 6 of 7 |
-| 2026-09-15 | D1: the general reader leads | The chart is the same list for everyone; professional reads are one tap deep, marked by a dot |
-| 2026-09-15 | D2: Today + For you are the only chart tabs | The day is the unit; personalisation re-sorts, never hides |
-| 2026-09-15 | D3: six sectors as the subject nav, no "Other" | Every story has a code; a chart has no miscellaneous coach |
-| 2026-09-15 | D4: Perspectives cards retired | Replaced by the passenger list (verbatim quotes) and the coaches (sources); an LLM's stance never reaches the payload |
-| 2026-09-15 | State is line form: solid live, dashed single-source, half-weight stale | Colour is spent on lenses; the reader sees the thinness of the evidence before the headline |
-| 2026-09-15 | `--ink-faint` #8a8d85 → #6d7068 (light) / #82867f (dark) | The label grid prints on every row at 11px; the chart's faded grey sat at 3.0:1 |
-| 2026-09-16 | D5 (revised): `/` is the landing for a first visitor and the chart once reached (cookie); `/feed` is always the chart; `/about` is the landing's permanent address | A returning reader must land on the list; a first visitor needs the pitch once |
-| 2026-09-16 | D6: bottom bar Today · Trending · Pulse · Search · You; the sector strip is the subject nav on every surface | Navigation by destination in the bar, by subject in the strip; neither carries a lens |
-| 2026-09-16 | Finish review returned `ship`; DESIGN.md rewritten from the shipped code | Unreviewed and undocumented is unfinished |
+## Size classes and the shell
+
+The size classes are spec 05's: compact under 600, medium 600 to 1023, expanded from 1024; width alone decides.
+**The full layout system is specified later in `docs/design/v3/layouts/` (phase 3).** Here is only what D has
+built and measured from 320 to 1920, in English, Hindi, Kannada and Urdu, with normal and worst-case data:
+nothing scrolls sideways.
+
+- **Under 375 px wide:** the five destinations sit closer and the bar's segments narrow, so both fit at 320.
+- **Up to 1023:** a 48 px masthead row. On a page that lists the day: the wordmark, the day or the lens's scope
+  (it may wrap to two lines; "reads {k} of {n}" never splits), and the five, which never wrap: a longer set
+  scrolls inside its row with the bar's edge fade. On a record page (a record, a story, one happening of the
+  edition, the End): the wordmark and **Menu**, which opens the five in a sheet, then the top bar
+  (back · `{k} of {n}` · Share).
+- **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day
+  or the scope, the five and the bar. A rail of `component.shell.rail` (264) where a page has one.
+- **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
+  takes one line.
+- **Every page** has one `h1`, which is its first heading (a rail's title is a label, not a heading); one
+  `main`; a skip link first; and an accessible name on every `nav`. A field's placeholder text is never its label.
+- D designs no form of its own for medium: it uses the phone form up to 1023, which spec 05 rule 8 does not
+  allow. Phase 3 designs it.
+
+## Reading measure
+
+Prose never runs wider than `component.shell.column` (680): body copy, the brief and its points. On a cover
+from 1024 the text column is `component.cover.text-width` (620). The count's sentence holds at most 15 characters
+a line beside its figure (22 in another script or right to left).
+
+## Density
+
+The audit's limits (§6.1) bind every screen:
+
+- the first headline starts in the top 40% of the screen (Today, a record, search);
+- one count is printed once in a screenful, unless a spec prints it again;
+- one line of facts per row, with at most two items; a state is separate from it and never cut short;
+- at most two kinds of line in the whole system (Lines);
+- at most one chip row on a screen, on one line (it may wrap only at 200% text or 320 px wide);
+- no control covers another, and no separator is stranded at the end or start of a wrapped line;
+- at most two pinned bars at once, together at most 128 px of a 360 × 640 screen, and nothing pinned under
+  480 px high. The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
+  over it is measured (system.md §3).
+
+The aims (audit §6.2) and the orchestrator's ruling 7 (at most 6 sizes and 9 styles on a first screen; Today at
+390 at 38 pieces of text or fewer) are scored for every screen. Where D stands (scores.md, 390 × 844): Today 37
+pieces of text (aim 24: missed; ruling 7: met), 12 controls (aim 12: met), 9 type styles (aim 8: missed on Today
+and the story), 6 sizes (aim 5: missed on Today and the record), one pinned bar of 58 px (met); the first
+headline at 35.4% (met), but at 46.7% on Today at 360 × 640 (missed). The whole scale has twelve steps against
+the audit's aim of eight. The misses are phase 3's.
+
+## Numbers, coverage and state
+
+- **Counts.** Counted, printed as numbers; below 30 a share is `{k} of {n}`. Four- and five-digit figures are
+  grouped and wrap whole. A figure not counted yet prints `—` with "Not counted yet", keeps its label and is not
+  a control.
+- **The large figure means outlets, everywhere** (Today's cover and rows, a record, search's reports). A story
+  leads with where it stands, not a figure; its days and developments are figures at the line's own size.
+- **A count says what it counts.** A row's figure has "outlets" under it; the cover's has its sentence. To a
+  screen reader the figure and its sentence are one image with one label.
+- **Coverage** is a count and a sentence. There is no coverage bar. Inside a record, "Who reported it" gives the
+  split by kind of outlet in words and counts, then every report.
+- **One source versus many** is told without colour: "One source so far" in words with its ring mark (an
+  unfilled 1.5 px ring), said once on a record; on the timeline a ring node for one source and a filled node
+  for many, always beside the words.
+- **Moving versus gone quiet**: `Nothing new in {d} days.` and `Last development` (spec 06: no development in 7
+  days or more). **Provisional**: "Provisional grouping" with its sentence. **Read**: "Read" on an item opened
+  in this visit. Every state is words; a mark may repeat a word and never replaces it.
+- **Loading** is the skeleton (`raised-2` blocks, cut square), announced. **Empty** is one honest sentence.
+  **Error** is one line with Try again (`role="alert"`), and nothing from the failed load is drawn as if it
+  were true.
+- **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
+  hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
+  then the language's own name when it is not the interface language, the outlet and the time. Reported speech
+  is labelled "reported" and never set as a quote; a translation says so.
+- **On a phone, Today's cover drops the lead's quote when the lead has a photograph**, so the second story stays
+  on the first screen; the quote is one tap away in the sequence and shows on desktop (founder, D-24; spec 01,
+  Decided #2).
+- **What software wrote is labelled:** "Written by software from the {k} reports below" over a brief, and the way
+  to those reports follows it.
+
+## Voice and the reader vocabulary
+
+Only what D and the page notes already fix. The full vocabulary comes with the component specs (phase 2) and
+T-046's words.
+
+- The nouns: a **report** is one article by one outlet; an **outlet** is a publisher; a **story** runs over
+  days; a **development** is one dated entry in a story. "Record" is retired from reader labels.
+- Strings D prints, as templates: `{Outlet}'s headline` · `{k} of the {N} outlets Prism reads` · "outlets"
+  under a row's figure · "Photograph: {outlet}" · "Written by software from the {k} reports below" ·
+  "Who reported it" · "One source so far" · "Provisional grouping" · "Latest" · "Began" · "Part of" ·
+  "Follow" · "Stories that run for days" · "Reports" · "You're up to date" · "Menu"; the state strings and the
+  lens strings are under their sections above.
+- The count's sentence follows its language's order: where the sentence ends on the figure (Hindi, Kannada,
+  Urdu), the clause comes first. The Indian-language strings are drafts until T-046.
+- Professional terms stay inside a professional reading, never on a general row or chip.
+
+## What the system deliberately does not contain
+
+- **Literal prism imagery:** beams, rays, split lines, spectrum bands, a drawn prism, or any shape echoing the
+  logo (hence Policy's hexagon).
+- **Decorative dashed, dotted or hatched devices**, and any line used as decoration.
+- **Gradients other than D's own:** the mark's band, the photograph's dissolve, the glass's sheen, the drop's
+  light, the pane's highlight, the edge fade of a scrolling row and the brief's reveal mask. Nothing else.
+- **Side stripes.**
+- **A crossfade between two readings or two headlines.** The brief changes by a mask reveal; the scope line's
+  words, in one place, are the only crossfade. Never two headlines at once, never a scan line.
+- Lens-coloured fog or washes; glossy beads; a glowing, spherical or specular pane; a lens hue on prose; an
+  accent, primary or semantic hue; one colour for "a reading" as such.
+- Cards, a fill behind a row, shadows other than the bar's, and glass anywhere but the lens bar.
+- Eyebrows, hero-metric tiles, a mono costume on prose, a dash used as decoration.
+- A placeholder, plate or gradient where a photograph is missing.
+- A badge for the normal state, a coverage bar, outlet logos without names, language codes, anything that
+  loops or shimmers, anything that means something only on hover.
+
+## Open items
+
+1. **The founder's phone test of the droplet** on a mid-range Android: its cost there is unmeasured (system.md
+   §7). If a phone needs it, the cheaper form crossfades two pre-painted rim layers by opacity.
+2. **Still to come, by phase** (T-082): 2a frame components; 2b reading components; 2c partly built
+   components; 2d new components; 3 layouts and templates (`docs/design/v3/layouts/`); 4a the gallery
+   (`docs/design/v3/gallery/`); 4b the reviews and the reshoot.
+3. **Known differences between D's static pages and this file**, fixed in phase 2a (the pages are not changed in
+   phase 1): `ui.js` still draws Policy as a triangle, slot 5 as a hexagon and Reader as a tall clear rectangle;
+   it prints lens names in English in every language; D's CSS states sizes in px, not rem; the cover's and the
+   record's photograph have an empty `alt`. `tokens-check.mjs` allows the three shape differences by name.
+4. **Undefined in D**, to settle in the phase named:
+   - the medium size class (phase 3);
+   - the 8 px gap between targets (audit §8), not measured in D (phase 2a);
+   - the count's wording: D prints `{k} of the {N} outlets Prism reads` with the languages on their own line,
+     where spec 01 gives `Reported by {k} outlets in {l} languages` (T-046, phase 2b);
+   - the page notes mention a photograph fade-in (320 ms) and a "scan" in the lens flip; neither is in D's CSS
+     or system.md, so the motion table above, which has neither, stands until phase 2b decides;
+   - values in D's CSS with no token: the field's radius (24 px), the focus ring's radius (6 px), the masthead
+     row (48 px), the timeline node (11 px), search's 760 px column, the cover photograph's height (248 px on a
+     phone, 540 px from 1024), the sheet's width (520 px), the toast's width (420 px), the reports' time gutter
+     (52 px) (phase 2a);
+   - Markets and Cyber share a lightness (system.md §12, question 5): the founder has not ruled; shape and name
+     carry them meanwhile;
+   - the live API's lens ranking must not reorder anything once a lens is chosen: logged as a T-084 blocker.
+5. **To measure or settle** (review of T-082), each in the phase named:
+   - (2a) the contrast of names on glass over the worst backdrops (pure black, pure white) is not measured: measure
+     it, and raise `glass.fill`'s alpha if any pair falls under 4.5;
+   - (2a) the focus ring over photographs, panes and the drop: measure 3:1 at the worst pixel, add a ground halo if
+     it fails, and add ring rows to the contrast table for `raised`, `raised-2` and the glass;
+   - (2a) a chosen chip's pressed flood is low contrast on its own: confirm what else marks it chosen (weight,
+     outline, `aria-pressed`);
+   - (2a) the lens bar's semantics: a radio group named "Lens", each radio named by its visible lens name, the
+     shape hidden from assistive technology, its busy and locked states; and the bar at 320 px and at 200% text,
+     where the fixed px widths (lens key, a row's figure column, the masthead) must become rem or minimum sizes;
+   - (2a) a lens without a shape does not ship: slots 5 and 6 need shapes before a fifth lens is registered;
+   - (2a) the bar covering row tap targets at rest (qa L4);
+   - (2b, with T-046) "read" means two things on one row: the read mark against "{Lens} read", and
+     `{k} of {n} read` against `{Lens} reads {k} of {n}`;
+   - (2b) D's rows are count first, where spec 01 Decided #1 puts the headline first; the founder chose D's
+     screens, and spec 01 is reconciled in 2b;
+   - (2b) Indian-script headline leading (1.42, desktop 1.35) to be checked in Kannada, Malayalam and Telugu; the
+     disabled state; the toast's role and timing; logical properties for right to left; focus order follows the
+     DOM order.

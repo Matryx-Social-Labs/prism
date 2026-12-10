@@ -13,7 +13,8 @@ re-pointed so they still open. They are kept because the reasoning and the measu
 | [FEATURES](./FEATURES.md) | the feature inventory of 2026-09-17 (story spine and branches, magic-link sign-in only, no checkout) | [`PRODUCT.md`](../../PRODUCT.md), [`CHANGELOG.md`](../../CHANGELOG.md) |
 | [STORYLINE-DESIGN](./STORYLINE-DESIGN.md) | the 2026-07-24 proposal for the Leiden story layer: global partition, branches, veto | [STORIES](../STORIES.md) |
 | [STORY-GRAPH](./STORY-GRAPH.md) | the 2026-07-30 on-read story graph | [STORIES](../STORIES.md) |
-| [desktop-design-brief](./desktop-design-brief.md) | the 2026-07-25 desktop brief for the first design system | [`DESIGN.md`](../../DESIGN.md) for the live site; [`design/v3/`](../design/v3/) for new work |
+| [desktop-design-brief](./desktop-design-brief.md) | the 2026-07-25 desktop brief for the first design system | [DESIGN-v2](./DESIGN-v2.md) for the live site; [`DESIGN.md`](../../DESIGN.md) (v3) and [`design/v3/`](../design/v3/) for new work |
+| [DESIGN-v2](./DESIGN-v2.md) | Design System v2 (2026-09-24, tokens 5.0.0), the root `DESIGN.md` until T-082 (moved 2026-12-10). **It still describes the live site until T-084**: live-site fixes follow it, with `design/tokens.json` | [`DESIGN.md`](../../DESIGN.md), Design System v3 (direction D, D-24), for new design work |
 | [PLAN-LAUNCH](./PLAN-LAUNCH.md) | the launch plan of 2026-09-20; its status blocks are stale | [`marketing/MARKETING-PLAN.md`](../marketing/MARKETING-PLAN.md); prices in `common/billing.py` |
 | [REBUILD-ISSUES](./REBUILD-ISSUES.md) | the defect log of the v2 rebuild; many rows fixed or superseded | the programme's task board |
 | [AUDIT-2026-09](./AUDIT-2026-09.md) | the September hardening audit and what shipped (moved here in T-004) | the programme's task board |

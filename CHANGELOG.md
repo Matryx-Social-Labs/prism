@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.48] - 2026-12-10
+
+### Changed — Design System v3 is written down: a new DESIGN.md and its token file (T-082 phase 1)
+- **`DESIGN.md` is now Design System v3**, written from the chosen direction D, "Night edition with glass
+  lenses" (D-24). The live site stays on v2 until T-084; its rules moved, unchanged, to
+  `docs/archive/DESIGN-v2.md`, and `CLAUDE.md`, the READMEs, `docs/FRONTEND.md`, `docs/HOWTO.md` and
+  `docs/API.md` point live-site work there.
+- **`design/tokens.v3.json`** holds the values in the design-tokens format (primitive, semantic for dark and
+  light, component): 271 tokens. Values only; nothing reads it yet (the build is T-040).
+- **`node docs/design/v3/tokens-check.mjs`** proves the token file agrees with direction D's CSS and prints the
+  contrast table for both themes (47 pairs, all pass). It is run by hand until T-040 wires it.
+- **The founder's answers on D are applied:** the Policy lens's shape is a hexagon; a lens stays chosen for the
+  day, marks the stories it reads and never reorders (spec 01, rule 17); the lead may carry its credited
+  photograph, and on a phone the cover then drops the lead's quote (spec 01, note under Decided #2).
+- Every open finding from D's review and QA is either closed by a rule in `DESIGN.md` or assigned to a later
+  phase (`docs/design/v3/directions/d/review.md`, `qa.md`).
+- No reader-facing change: documents and reference files only.
 ## [0.0.141.47] - 2026-12-10
 
 ### Changed — the labeller's internal routes have their own file (T-032 phase 5b)

@@ -3,7 +3,7 @@
 Audience: a full-stack developer working on `web/`. This describes the Next.js
 App Router codebase as of 2026-09-25 (Design System v2, "Wave 2", 2026-09-24).
 Facts below were read directly from source; nothing here is inferred from
-naming conventions alone. See `DESIGN.md` and `PRODUCT.md` at the repo root for
+naming conventions alone. See `docs/archive/DESIGN-v2.md` (the live web's system until T-084) and `PRODUCT.md` for
 the product/design decisions this code implements, and `docs/API.md` for the backend it talks to.
 
 ## 1. Stack and scripts
@@ -190,7 +190,7 @@ Every regression test should be mutation-verified: reintroduce the bug, confirm 
 
 ## 7. Design System v2 — pointer
 
-`DESIGN.md` (repo root) is the source of truth; do not restate its values in code comments — point back to the file. Summary for orientation only:
+The live web's rules are `docs/archive/DESIGN-v2.md` until T-084 switches the site to v3; the root `DESIGN.md` is now Design System v3 (D-24). In this file, `DESIGN.md` below means the v2 file. It is the source of truth for the live web; do not restate its values in code comments — point back to the file. Summary for orientation only:
 
 - **Chrome**: neutral warm paper (`--paper #F7F6F2`) + carbon ink (`--ink #111317`), one interactive accent — cobalt (`--accent #0B57D0`, dark `--accent-dark #8AB4F8`). Colour otherwise appears only in the coverage bar (fixed slot order: navy national, blue-green international, orange Indian-language, hatched grey wire — always paired with its count) and in a lens's own hue+shape (Markets = green circle, Cyber = violet square; Health = magenta diamond and Policy = ochre triangle are drafted, not fully adopted as of 2026-09-25). The mark's spectrum band is the only gradient anywhere.
 - **Three type voices**, generated onto `:root` from `design/tokens.json` via `uv run python design/gen_css.py` (checked with `--check` in CI): "the record" (Newsreader + per-script Noto Serif/Nastaliq, weight 600) for headlines/titles/quotes/hero figures; "read/UI" (Anek per script + Noto Naskh Arabic) for everything tapped or read, including eyebrows; "provenance" (Geist Mono, 11px floor) for counts/times/codes/`[n]`/tickers/CVE ids only — never prose, a heading, or a label. 4.5:1 contrast floor on both grounds.
