@@ -10,7 +10,7 @@ offline.
 
 WHAT IS EXPORTED, and why this particular slice: the events named in
 tools/gold_stories + tools/gold_labels, plus everything needed to reconstruct
-them. That means a fresh clone can run `make seed && make score` and reproduce
+them. That means a fresh clone can run `make seed` and `tools.score_clustering` and reproduce
 the exact numbers this repo argues about, with no API key and no spend.
 
 Enrichments ARE included and embeddings are NOT, on purpose. Enrichment output

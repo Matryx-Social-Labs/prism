@@ -1,12 +1,10 @@
 import Link from "next/link";
 
 import { Attention } from "@/components/Attention";
-import { BranchTree } from "@/components/BranchTree";
 import { CoverageBar, CoverageLegend, OutletIcon } from "@/components/Coverage";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import { Rail } from "@/components/Rail";
 import { RelatedRoutes } from "@/components/RelatedRoutes";
-import { RouteMap } from "@/components/RouteMap";
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
 import type { StoryDevelopment, StoryOutlet, TrendingStoryDetail } from "@/lib/api";
@@ -14,7 +12,6 @@ import { publishers } from "@/lib/coverage";
 import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
-import { spineLength } from "@/lib/spine";
 import { Developments } from "./Developments";
 import { notHere, plural, reach } from "./figures";
 import { WhereItStands } from "./WhereItStands";
@@ -30,7 +27,7 @@ import { WhereItStands } from "./WhereItStands";
  * figures open. Who is in it follows.
  *
  * A server component: the parts that move (the figures' panel, the paged list,
- * the map, the tree, the chart's table toggle, Share) are client components.
+ * the chart's table toggle, Share) are client components.
  */
 
 function RailHead({ id, children }: { id: string; children: React.ReactNode }) {
@@ -104,13 +101,8 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
 
 export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const verified = s.boundary_status === "verified";
-  // The tree, like the rail's chart, only when the page holds the whole story.
-  const whole = s.developments.length >= s.counts.developments;
-  const tree = verified && whole && s.branches && s.branches.nodes.length > 0 ? s.branches : null;
   // No development is "here" on the story's own page: that mark belongs to a record.
   const developments = s.developments.map(notHere);
-  // A main line of one or two stations has nothing to fold: open the list on everything.
-  const openAll = !tree || spineLength(tree) < 3;
   const photos = s.photos ?? [];
   const list = (mode: "timeline" | "related") => (
     // Keyed on the newest row: a revalidated page with a new latest starts the list over.
@@ -119,29 +111,10 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   );
 
   const route = verified ? (
-    <>
-      {tree && (
-        <section aria-labelledby="route-title">
-          <SectionHead
-            id="route-title"
-            title="How it unfolded"
-            sub={[plural(tree.shape.developments, "development", "developments"), plural(tree.shape.branches, "branch", "branches"), ...(tree.shape.satellites ? [`${tree.shape.satellites} also reported`] : [])].join(" · ")}
-          />
-          <div className="mt-2"><RouteMap tree={tree} developments={developments} /></div>
-        </section>
-      )}
-      {tree ? (
-        <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
-          <SectionHead id="developments-title" title="All developments" sub="main line and branches" />
-          <div className="mt-2"><BranchTree tree={tree} developments={developments} defaultAll={openAll} readout={false} /></div>
-        </section>
-      ) : (
-        <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
-          <SectionHead id="developments-title" title="All developments" />
-          <div className="mt-2">{list("timeline")}</div>
-        </section>
-      )}
-    </>
+    <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
+      <SectionHead id="developments-title" title="All developments" />
+      <div className="mt-2">{list("timeline")}</div>
+    </section>
   ) : (
     <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
       <h2 id="developments-title" className="sr-only">Related reporting</h2>

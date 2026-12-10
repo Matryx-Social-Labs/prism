@@ -96,23 +96,21 @@ TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
 
 
 async def _trending_reconciler() -> None:
-    """Reconcile trending stories on an interval, off the ingest path. Keeps the
-    /trending slugs stable (see correlation/trending.py)."""
+    """Refresh the live stories /trending lists (correlation/stories.py) on an
+    interval, off the ingest path. Off or shadow, there is nothing to refresh."""
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
     from correlation.heat import mark_breaking
     from correlation.stories import refresh_stories
-    from correlation.trending import reconcile_stories
 
+    if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
+        logger.warning("trending_not_live", mode=mode)
     while True:
         await asyncio.sleep(TRENDING_INTERVAL_S)
         try:
-            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
-                # Live, the persistent stories are what /trending lists; Leiden rests.
-                if get_settings().prism_stories == "live":
+            if get_settings().prism_stories == "live":
+                async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
                     await refresh_stories(session)
-                else:
-                    await reconcile_stories(session)
         except Exception:
             logger.exception("trending_reconciler_error")
         try:  # what is breaking, on the same 10-minute clock (PRISM_BREAKING)
@@ -150,44 +148,6 @@ async def _story_merger() -> None:
                             parts=m["parts"])
         except Exception:
             logger.exception("story_merge_error")
-
-
-PARTITION_INTERVAL_S = int(os.environ.get("PRISM_PARTITION_INTERVAL_S", "900"))  # base L2 pass (cheap)
-VETO_INTERVAL_S = int(os.environ.get("PRISM_VETO_INTERVAL_S", "3600"))  # overlay veto pass (LLM)
-
-
-async def _partition_reconciler() -> None:
-    """Republish the global storyline partition (base L2) on an interval — the
-    consistent boundary every story_timeline reads (correlation/partition.py). Cheap,
-    no LLM; the veto refines it separately below."""
-    from common.config import get_settings
-    from correlation.partition import persist_base_run
-
-    while True:
-        await asyncio.sleep(PARTITION_INTERVAL_S)
-        if get_settings().prism_stories == "live":  # nothing reads the partition once stories are live
-            continue
-        try:
-            await persist_base_run()
-        except Exception:
-            logger.exception("partition_reconciler_error")
-
-
-async def _veto_reconciler() -> None:
-    """Refine the current base run with the grounded LLM veto on a slower cadence,
-    publishing an overlay run only if its base is still current (correlation/
-    partition.py::persist_veto_overlay)."""
-    from common.config import get_settings
-    from correlation.partition import persist_veto_overlay
-
-    while True:
-        await asyncio.sleep(VETO_INTERVAL_S)
-        if get_settings().prism_stories == "live":  # an LLM pass over a partition nothing reads
-            continue
-        try:
-            await persist_veto_overlay()
-        except Exception:
-            logger.exception("veto_reconciler_error")
 
 
 QUOTES_INTERVAL_S = int(os.environ.get("PRISM_QUOTES_INTERVAL_S", "900"))
@@ -433,8 +393,6 @@ async def main(stages: list[str]) -> None:
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))
-        tasks.append(asyncio.create_task(_partition_reconciler()))
-        tasks.append(asyncio.create_task(_veto_reconciler()))
         tasks.append(asyncio.create_task(_quote_reconciler()))
         tasks.append(asyncio.create_task(_lens_brief_sweeper()))
 

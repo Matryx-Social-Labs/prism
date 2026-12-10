@@ -2,8 +2,9 @@
 
     uv run python -m tools.snapshot_l2      # pull from production, READ-ONLY
 
-`tools/sweep_partition.py` already snapshots a graph, but not one this can use. It
-stores the ENTITY edge list and no embeddings, because v1's story layer is built
+v1's partition sweep (retired with the partition in T-004) snapshotted a graph, but
+not one this can use. It stored the ENTITY edge list and no embeddings, because v1's
+story layer was built
 from IDF-weighted shared actors — the very representation the rebuild exists to
 replace (Nallapati CIKM 2004: person-name overlap made news clustering worse,
 0.50 -> 0.45 F1; our own entity-only story layer plateaus at F1 0.47).

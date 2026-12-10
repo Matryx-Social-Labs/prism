@@ -79,7 +79,7 @@ async def test_the_served_model_and_the_typescript_agree(model, interface):
     )
 
 
-async def test_the_branch_tree_matches_too():
+async def test_the_branches_shape_matches_too():
     """`BranchTreeData` nests `shape` inline rather than naming an interface, so it
     is compared in two pieces."""
     assert set(BranchTreeOut.model_fields) == ts_fields("BranchTreeData")
@@ -98,14 +98,6 @@ async def test_every_field_the_timeline_produces_survives_the_model():
     omits is dropped on the way out — the failure mode this file exists for."""
     produced = {"id", "title", "sector", "occurred_at", "image_url", "is_current", "why"}
     assert produced <= set(StoryDevelopmentOut.model_fields)
-
-
-async def test_every_field_the_branch_tree_produces_survives_the_model():
-    assert {"root_id", "nodes", "shape"} <= set(BranchTreeOut.model_fields)
-    assert {"id", "parent_id", "off_spine", "depth"} <= set(BranchNodeOut.model_fields)
-    assert {"developments", "branches", "satellites", "max_depth"} <= set(
-        BranchShapeOut.model_fields
-    )
 
 
 # --- served for real, over HTTP -----------------------------------------------

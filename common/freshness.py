@@ -48,11 +48,13 @@ _FRESHNESS_SQL = text(
     ),
     journeys AS (
         SELECT r.*, a.article_id, a.fetched_at, m.event_id, m.event_at,
-               e.story_visible_at
+               se.created_at AS story_at
         FROM recent_raw r
         LEFT JOIN first_article a ON a.raw_item_id = r.id
         LEFT JOIN first_membership m ON m.article_id = a.article_id
-        LEFT JOIN events e ON e.id = m.event_id
+        -- story_events is keyed on event_id: one row per event, never a fan-out.
+        LEFT JOIN (story_events se JOIN stories st ON st.id = se.story_id AND st.status <> 'shadow')
+               ON se.event_id = m.event_id
     )
     SELECT
         count(*)::int AS observed_count,
@@ -121,35 +123,35 @@ _FRESHNESS_SQL = text(
             ORDER BY extract(epoch FROM (event_at - observed_at))
         ) FILTER (WHERE event_at >= observed_at) AS observed_event_p95_s,
 
-        count(*) FILTER (WHERE event_at IS NOT NULL AND story_visible_at IS NOT NULL)::int
+        count(*) FILTER (WHERE event_at IS NOT NULL AND story_at IS NOT NULL)::int
             AS story_visible_count,
-        count(*) FILTER (WHERE event_at IS NOT NULL AND story_visible_at IS NULL)::int
+        count(*) FILTER (WHERE event_at IS NOT NULL AND story_at IS NULL)::int
             AS story_pending,
-        count(*) FILTER (WHERE story_visible_at IS NOT NULL)::int AS story_samples,
-        max(story_visible_at) AS latest_story_visible_at,
+        count(*) FILTER (WHERE story_at IS NOT NULL)::int AS story_samples,
+        max(story_at) AS latest_story_at,
         percentile_cont(0.5) WITHIN GROUP (
-            ORDER BY extract(epoch FROM (greatest(story_visible_at, event_at) - event_at))
-        ) FILTER (WHERE story_visible_at IS NOT NULL) AS story_p50_s,
+            ORDER BY extract(epoch FROM (greatest(story_at, event_at) - event_at))
+        ) FILTER (WHERE story_at IS NOT NULL) AS story_p50_s,
         percentile_cont(0.95) WITHIN GROUP (
-            ORDER BY extract(epoch FROM (greatest(story_visible_at, event_at) - event_at))
-        ) FILTER (WHERE story_visible_at IS NOT NULL) AS story_p95_s,
+            ORDER BY extract(epoch FROM (greatest(story_at, event_at) - event_at))
+        ) FILTER (WHERE story_at IS NOT NULL) AS story_p95_s,
         extract(epoch FROM (
             now() - min(event_at) FILTER (
-                WHERE event_at IS NOT NULL AND story_visible_at IS NULL
+                WHERE event_at IS NOT NULL AND story_at IS NULL
             )
         )) AS oldest_story_pending_s,
         count(*) FILTER (
-            WHERE story_visible_at IS NOT NULL AND event_at >= observed_at
+            WHERE story_at IS NOT NULL AND event_at >= observed_at
         )::int AS observed_story_samples,
         percentile_cont(0.5) WITHIN GROUP (
-            ORDER BY extract(epoch FROM (greatest(story_visible_at, event_at) - observed_at))
+            ORDER BY extract(epoch FROM (greatest(story_at, event_at) - observed_at))
         ) FILTER (
-            WHERE story_visible_at IS NOT NULL AND event_at >= observed_at
+            WHERE story_at IS NOT NULL AND event_at >= observed_at
         ) AS observed_story_p50_s,
         percentile_cont(0.95) WITHIN GROUP (
-            ORDER BY extract(epoch FROM (greatest(story_visible_at, event_at) - observed_at))
+            ORDER BY extract(epoch FROM (greatest(story_at, event_at) - observed_at))
         ) FILTER (
-            WHERE story_visible_at IS NOT NULL AND event_at >= observed_at
+            WHERE story_at IS NOT NULL AND event_at >= observed_at
         ) AS observed_story_p95_s,
         count(*) FILTER (
             WHERE event_at >= published_at
@@ -171,23 +173,23 @@ _FRESHNESS_SQL = text(
               AND published_at <= observed_at + interval '5 minutes'
         ) AS published_event_p95_s,
         count(*) FILTER (
-            WHERE story_visible_at IS NOT NULL
+            WHERE story_at IS NOT NULL
               AND event_at >= published_at
               AND published_at >= observed_at - interval '7 days'
               AND published_at <= observed_at + interval '5 minutes'
         )::int AS published_story_samples,
         percentile_cont(0.5) WITHIN GROUP (
-            ORDER BY extract(epoch FROM (greatest(story_visible_at, event_at) - published_at))
+            ORDER BY extract(epoch FROM (greatest(story_at, event_at) - published_at))
         ) FILTER (
-            WHERE story_visible_at IS NOT NULL
+            WHERE story_at IS NOT NULL
               AND event_at >= published_at
               AND published_at >= observed_at - interval '7 days'
               AND published_at <= observed_at + interval '5 minutes'
         ) AS published_story_p50_s,
         percentile_cont(0.95) WITHIN GROUP (
-            ORDER BY extract(epoch FROM (greatest(story_visible_at, event_at) - published_at))
+            ORDER BY extract(epoch FROM (greatest(story_at, event_at) - published_at))
         ) FILTER (
-            WHERE story_visible_at IS NOT NULL
+            WHERE story_at IS NOT NULL
               AND event_at >= published_at
               AND published_at >= observed_at - interval '7 days'
               AND published_at <= observed_at + interval '5 minutes'
@@ -342,7 +344,7 @@ async def pipeline_freshness(
             "completed": _int(row, "story_visible_count"),
             "pending": _int(row, "story_pending"),
             "oldest_pending_s": _float(row, "oldest_story_pending_s"),
-            "latest_at": _time(row, "latest_story_visible_at"),
+            "latest_at": _time(row, "latest_story_at"),
             "latency": _latency(row, "story", _int(row, "story_samples")),
         },
         "end_to_end": {

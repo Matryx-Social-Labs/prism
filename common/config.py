@@ -244,7 +244,7 @@ class Settings(BaseSettings):
     #
     # Turned OFF in production 2026-07-30 because the pass pays for itself roughly
     # never. Two independent losses: persist_veto_overlay does its LLM work, then
-    # publishes only if its base run is STILL current (correlation/partition.py:683)
+    # publishes only if its base run is STILL current (the partition, retired in T-004)
     # — with a 15-minute base cadence and a ~13-minute veto it loses that race about
     # half the time. And when it DOES win, persist_base_run unconditionally
     # republishes with veto_state='pending' on the next tick, so the refinement is

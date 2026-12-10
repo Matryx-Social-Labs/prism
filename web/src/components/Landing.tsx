@@ -2,7 +2,6 @@ import Link from "next/link";
 import { CoverageBar, CoverageLegend, MonogramStack } from "@/components/Coverage";
 import { LensRegistry } from "@/components/LensRegistry";
 import { Reveal } from "@/components/Reveal";
-import { RouteMap } from "@/components/RouteMap";
 import { Said } from "@/components/Said";
 import { StoryCard } from "@/components/StoryCard";
 import { PlanCards, StatusColumns } from "@/components/StatusGrid";
@@ -17,10 +16,8 @@ import {
   fetchEvent,
   fetchFeed,
   fetchSources,
-  fetchTrendingStory,
   type EventDetail,
   type FeedItem,
-  type TrendingStoryDetail,
 } from "@/lib/api";
 import { LENS_READS, fetchPlans, rupees } from "@/lib/billing";
 import { chartOrder } from "@/lib/chart";
@@ -30,17 +27,16 @@ import { LEGAL_ENTITY } from "@/lib/legal";
 import { faqLd, jsonLd } from "@/lib/seo";
 import { showcaseQuote } from "@/lib/quotes";
 import { indexSources } from "@/lib/sources";
-import { spanDays, spineLength } from "@/lib/spine";
 import { Ago } from "@/components/Ago";
 
 /**
  * The landing (Design System v2 · screens/LandingPage, "Pages v3"): a product
  * page built from the product's own components on today's record. The promise
  * beside the live lead row; the record, not a verdict, on one real story (what
- * changed, a verified quote, who covered it); four more live stories; the route
- * of a verified developing story; the lens flip on a real brief; what is live,
+ * changed, a verified quote, who covered it); four more live stories; the lens
+ * flip on a real brief; what is live,
  * validated and next; one final call. Nothing here is written for the page:
- * every headline, count, quote, brief and route comes from the API, and a
+ * every headline, count, quote and brief comes from the API, and a
  * section whose data is missing is left out rather than filled in.
  */
 const CTA = "Read today’s record";
@@ -53,7 +49,6 @@ type Evidence = {
   /** The one story the proof cards are built from. */
   proof: EventDetail | null;
   lens: EventDetail | null;
-  route: { event: EventDetail; story: TrendingStoryDetail } | null;
   outlets: number;
   languages: number;
   /** How many of the newest stories `outlets` and `languages` were counted over. */
@@ -72,15 +67,6 @@ async function loadEvidence(): Promise<Evidence | null> {
       await Promise.all(rows.slice(0, 16).map((item) => fetchEvent(item.id).catch(() => null)))
     ).filter((event): event is EventDetail => event !== null);
 
-    let route: Evidence["route"] = null;
-    for (const event of events.slice(0, 8)) {
-      if (!event.story_slug) continue;
-      const story = await fetchTrendingStory(event.story_slug).catch(() => null);
-      if (story?.boundary_status === "verified" && story.branches && spineLength(story.branches) >= 3) {
-        route = { event, story };
-        break;
-      }
-    }
     const quoted = (e: EventDetail) => (e.claims ?? []).length > 0;
     const briefed = (e: EventDetail) => usableBrief(e) !== null;
     // Counted from the window, never typed: distinct mastheads and languages
@@ -92,7 +78,6 @@ async function loadEvidence(): Promise<Evidence | null> {
       lead,
       proof: events.find((e) => quoted(e) && e.sources.length >= 3) ?? events.find(quoted) ?? lead,
       lens: events.find((e) => briefed(e) && (e.available_lenses ?? []).length > 1) ?? events.find(briefed) ?? null,
-      route,
       outlets: new Set(outletRefs.map((o) => o.publisher)).size,
       window: all.length,
       languages: new Set(outletRefs.map((o) => o.language ?? "en")).size,
@@ -128,7 +113,6 @@ export async function Landing() {
       </section>
 
       <LiveNow evidence={evidence} />
-      {evidence?.route && <Unfolded route={evidence.route} />}
       <Signature event={evidence?.lens ?? null} />
 
       {/* ── Free and Plus ─────────────────────────────────────────── */}
@@ -298,28 +282,6 @@ function LiveNow({ evidence }: { evidence: Evidence | null }) {
           {evidence ? "Nothing else is on today’s record yet." : "The live record cannot be reached right now."}
         </p>
       )}
-    </section>
-  );
-}
-
-/* ── See what changed: a verified developing story as a route ────── */
-function Unfolded({ route }: { route: { event: EventDetail; story: TrendingStoryDetail } }) {
-  const { event, story } = route;
-  const devs = story.branches!.shape.developments;
-  const days = spanDays(story.developments);
-  const title = `One story, ${devs} ${devs === 1 ? "development" : "developments"}${days ? `, ${days} ${days === 1 ? "day" : "days"}` : ""}.`;
-  return (
-    <section className="sc-shell py-10" aria-labelledby="route-title">
-      <Reveal>
-        <p className="p-eyebrow">Stories that run for days</p>
-        <h2 id="route-title" className="mt-2" style={{ font: "var(--t-display-m)" }}>{title}</h2>
-        <p className="mt-1.5 max-w-[60ch]" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-          <Link href={`/story/${event.id}`} className="p-link">{event.title}</Link>
-        </p>
-      </Reveal>
-      <Reveal delay={100} className="mt-[18px] min-w-0">
-        <RouteMap tree={story.branches!} developments={story.developments} currentId={event.id} />
-      </Reveal>
     </section>
   );
 }

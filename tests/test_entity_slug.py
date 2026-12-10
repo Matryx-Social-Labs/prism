@@ -126,7 +126,7 @@ def test_story_slugs_stay_ascii_while_entity_slugs_do_not():
     line noise. A fully non-Latin label degrades to the `story-<id>` fallback."""
     import uuid
 
-    from correlation.trending import story_slug
+    from correlation.stories import story_slug
 
     sid = uuid.UUID(int=0)
     assert story_slug("दिल्ली में प्रदर्शन", sid) == "story-000000"

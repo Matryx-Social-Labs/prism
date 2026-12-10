@@ -72,7 +72,7 @@ async def test_reports_each_pipeline_clock_and_backlog_age():
         "story_visible_count": 47,
         "story_pending": 1,
         "story_samples": 47,
-        "latest_story_visible_at": now,
+        "latest_story_at": now,
         "story_p50_s": 30,
         "story_p95_s": 800,
         "oldest_story_pending_s": 900,

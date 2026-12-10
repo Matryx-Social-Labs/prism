@@ -170,7 +170,7 @@ StoryRow, `StoryCard`, `Coverage` = CoverageBar / Legend / OutletStack, `StatusP
 QuoteCard, ReportCard, ChangeTimeline, ImpactRow, EntityMark, LangTag, TickerChip, CveChips); lens
 (LensSwitch, LensBrief with the flip, BriefPlayer); ask (AskBar, AskAnswer, AskPanel, AskLimitNote,
 StoryActionBar, SelectionAskChip); media (PhotoDeck, PodcastClip, XPostCard, `PhotoImg`);
-structure (RouteMap, BranchTree, AttentionChart, MarketDigest, RelatedStories, RouteCard); money
+structure (AttentionChart, MarketDigest, RelatedStories, RouteCard); money
 (PricingCard, BillingSwitch, CompareTable, FaqItem, TrustLine, PlanCard in 8 states, PaymentRow,
 CancelSheet, UpgradeSheet); label (TaskHeader, CandidateRow, AnswerButtons, BatchRow, QualifyRow, Verdict,
 GuideInShort, QuoteInContext, ResultScreen); admin (KpiTile, ChartPanel, TrendChart, StackedBars,
@@ -183,7 +183,7 @@ Sheet, Skeleton, EmptyState, OnThisPage, SystemPage for 404 / error / offline).
 Header: status pill · updated · subject, the title (display-l), the summary with entity marks, the counted
 stats (outlets, languages, reports, quotes, developments — each jumps to its section), the hero coverage
 bar, the credited photo deck. Then **Brief** (lens switch "Read it as", the brief, Listen) → **What
-changed** → **Who said what** → **Heard on** → **On X** → **How it unfolded** (route map + attention) →
+changed** → **Who said what** → **Heard on** → **On X** → **How it unfolded** (the developments + attention) →
 **Why it matters** → **Coverage** → the record's own extras (corrections and versions, "Something
 wrong?", related stories) → **Ask**. A section with no data is absent, never empty. Desk: "On this story"
 left nav with scroll-spy and counts; evidence rail with Reports and Named in the reports. Phone: back bar,

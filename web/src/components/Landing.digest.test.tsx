@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 // unticked box (/account#digest). It must never subscribe anyone by itself.
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, fetchFeed: vi.fn().mockResolvedValue([]), fetchSources: vi.fn().mockResolvedValue(null), fetchEvent: vi.fn(), fetchTrendingStory: vi.fn() };
+  return { ...actual, fetchFeed: vi.fn().mockResolvedValue([]), fetchSources: vi.fn().mockResolvedValue(null), fetchEvent: vi.fn() };
 });
 vi.mock("@/lib/billing", async () => {
   const actual = await vi.importActual<typeof import("@/lib/billing")>("@/lib/billing");

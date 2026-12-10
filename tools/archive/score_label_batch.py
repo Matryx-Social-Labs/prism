@@ -127,6 +127,7 @@ async def main(batch: str | None, as_of: str | None, resolution: float | None,
     os.environ["DATABASE_URL"] = _prod_url()
 
     import correlation.partition as P
+
     from common.db import session_scope
 
     when = datetime.fromisoformat(as_of).replace(tzinfo=UTC) if as_of else None

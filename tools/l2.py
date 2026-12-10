@@ -1,6 +1,5 @@
 """L2 story layer: rebuild the boundary on embeddings, and prove it beats v1.
 
-    uv run python -m tools.l2 --baseline     # reproduce v1 on this corpus
     uv run python -m tools.l2 --sweep        # embedding + time-decay agglomerative
     uv run python -m tools.l2 --cv           # cross-validated, both fold directions
 
@@ -141,8 +140,8 @@ construction. Its own docstring says never to quote it as story accuracy.
 The winner sits on a shelf, not a spike: F1 stays 0.54-0.61 across resolution
 0.15-0.25 and entity weight 1.5-3.0.
 
-NOT SHIPPED. This is a measured recommendation for correlation/partition.py's
-edge builder, not a change to it.
+NOT SHIPPED. This was a measured recommendation for the partition's edge
+builder, which T-004 retired; stories are now joined in correlation/stories.py.
 """
 
 from __future__ import annotations
@@ -192,62 +191,6 @@ def load() -> Snap:
         actors=d["actors"],
         idf={k: 1.0 / v for k, v in d["df"].items() if v},
     )
-
-
-# ── v1 reproduction ──────────────────────────────────────────────────────────
-
-def entity_edges(
-    snap: Snap, *, min_shared: int = 2, min_weight: float = 0.30, max_dist: float = 0.55
-) -> list[tuple[str, str, float]]:
-    """v1's edge rule, computed from the snapshot instead of SQL.
-
-    Every event pair sharing >= min_shared person/org actors, weighted by the sum
-    of 1/df over the shared ones, kept when that sum clears min_weight and the two
-    embeddings sit within max_dist. Mirrors `_GRAPH_EDGES_SQL`.
-    """
-    postings: dict[str, list[int]] = defaultdict(list)
-    for i, acts in enumerate(snap.actors):
-        for a in acts:
-            postings[a].append(i)
-
-    shared: dict[tuple[int, int], list[float]] = defaultdict(list)
-    for slug, evs in postings.items():
-        w = snap.idf.get(slug)
-        if w is None or len(evs) < 2:
-            continue
-        for x in range(len(evs)):
-            for y in range(x + 1, len(evs)):
-                shared[(evs[x], evs[y])].append(w)
-
-    out: list[tuple[str, str, float]] = []
-    for (i, j), ws in shared.items():
-        if len(ws) < min_shared:
-            continue
-        w = float(sum(ws))
-        if w < min_weight:
-            continue
-        if 1.0 - float(snap.emb[i] @ snap.emb[j]) > max_dist:
-            continue
-        out.append((snap.ids[i], snap.ids[j], w))
-    return out
-
-
-def baseline(snap: Snap, *, resolution: float = 0.020, content_gate: bool = True) -> dict[str, int]:
-    """v1 end to end: IDF actor edges -> content gate -> Leiden CPM."""
-    from correlation.partition import Node, filter_edges_on_content, leiden_partition
-
-    nodes = {
-        eid: Node(
-            id=eid, title=snap.titles[i], sector=None, regions=[],
-            occurred_at=None, source_count=1,
-            actors={a: 1.0 / snap.idf[a] for a in snap.actors[i] if a in snap.idf},
-        )
-        for i, eid in enumerate(snap.ids)
-    }
-    edges = entity_edges(snap)
-    if content_gate:
-        edges = filter_edges_on_content(edges, nodes)
-    return leiden_partition(nodes, edges, resolution)
 
 
 # ── v2: embeddings first, time as a feature ──────────────────────────────────
@@ -326,78 +269,6 @@ def agglomerative(
     return {eid: int(labels[i]) for i, eid in enumerate(snap.ids)}
 
 
-def hybrid(
-    snap: Snap, *, resolution: float = 0.020, tau_days: float | None = None,
-    weight: str = "embed", min_weight: float = 0.30, max_dist: float = 0.55,
-    knn: int = 0,
-) -> dict[str, int]:
-    """Entity graph for SPARSITY, embedding for the DECISION.
-
-    This is the correction the measurements forced. The plan assumed embeddings
-    could carry L2 alone, with entities demoted to a confirm. Two results say they
-    cannot, at least not with this encoder:
-
-      * Unconstrained average linkage produced groups of 638-1164 at any threshold
-        with recall, and a kNN connectivity graph made it worse (max 5,334 of
-        5,413) because a kNN graph over a dense corpus is ONE connected component
-        and therefore adds no sparsity at all.
-      * The arithmetic says why. Roughly 5,413 events across ~1,500 stories give on
-        the order of 0.1% of the 14.6M possible pairs as true siblings. Separating
-        that base rate needs a false-positive rate near 1e-3 at useful recall; the
-        embedding's pairwise AUC is 0.8087. Good signal, nowhere near good enough
-        to define a boundary unaided.
-
-    What the entity graph actually supplies is not similarity — Nallapati is right
-    that shared actors are a topic signal — it is CANDIDATE GENERATION. It cuts
-    14.6M pairs to a sparse set with a workable base rate. So keep it for
-    connectivity and let the embedding decide, which is the opposite assignment
-    to v1: v1 weights those same edges by shared-actor IDF, i.e. it decides with
-    the topic signal and merely gates on the embedding.
-
-    `weight` picks what the community detector optimises over the same edges:
-      idf     v1's behaviour — the shared-actor weight
-      embed   embedding similarity (optionally time-decayed)
-      product both, so an edge needs actors AND closeness to count
-    """
-    from correlation.partition import Node, filter_edges_on_content, leiden_partition
-
-    nodes = {
-        eid: Node(
-            id=eid, title=snap.titles[i], sector=None, regions=[],
-            occurred_at=None, source_count=1,
-            actors={a: 1.0 / snap.idf[a] for a in snap.actors[i] if a in snap.idf},
-        )
-        for i, eid in enumerate(snap.ids)
-    }
-    edges = entity_edges(snap, min_weight=min_weight, max_dist=max_dist)
-    if knn:
-        # Union, not replacement. The entity graph and the embedding graph miss
-        # different pairs: entity edges need two shared distinctive actors, which
-        # cross-language coverage of one event often will not produce, while kNN
-        # needs closeness, which a terse follow-up dispatch may not have. Either
-        # alone leaves a component unconnected that the other would join.
-        have = {(a, b) for a, b, _ in edges} | {(b, a) for a, b, _ in edges}
-        edges = edges + [e for e in knn_edges(snap, knn, max_dist=max_dist)
-                         if (e[0], e[1]) not in have]
-    edges = filter_edges_on_content(edges, nodes)
-
-    out: list[tuple[str, str, float]] = []
-    for a, b, w in edges:
-        i, j = snap.index[a], snap.index[b]
-        sim = float(snap.emb[i] @ snap.emb[j])
-        if tau_days:
-            ta, tb = snap.ts[i], snap.ts[j]
-            if np.isfinite(ta) and np.isfinite(tb):
-                sim *= float(np.exp(-abs(ta - tb) / DAY / tau_days))
-        if weight == "idf":
-            out.append((a, b, w))
-        elif weight == "embed":
-            out.append((a, b, max(sim, 0.0)))
-        else:
-            out.append((a, b, w * max(sim, 0.0)))
-    return leiden_partition(nodes, out, resolution)
-
-
 def candidate_recall(snap: Snap, edges: list[tuple[str, str, float]], tag: str) -> None:
     """What fraction of gold same-story pairs the candidate set proposes DIRECTLY.
 
@@ -419,31 +290,6 @@ def candidate_recall(snap: Snap, edges: list[tuple[str, str, float]], tag: str) 
     hit = sum(1 for a, b in pos if (a, b) in have)
     print(f"  {tag:38} direct {hit}/{len(pos)} gold pairs ({hit / len(pos):.1%})"
           f"   edges {len(edges)}")
-
-
-def knn_edges(snap: Snap, k: int, *, max_dist: float) -> list[tuple[str, str, float]]:
-    """Mutual-kNN embedding edges: each event's k nearest, kept when mutual.
-
-    MUTUAL, not one-directional. A hub event (a roundup naming twenty actors) is
-    in hundreds of other events' neighbour lists while none of them is in its own;
-    keeping those one-sided edges is how a kNN graph becomes one connected blob,
-    which is exactly what happened when this was tried as a connectivity
-    constraint (max group 5,334 of 5,413).
-    """
-    from sklearn.neighbors import NearestNeighbors
-
-    nn = NearestNeighbors(n_neighbors=min(k + 1, len(snap.ids)), metric="cosine").fit(snap.emb)
-    dist, idx = nn.kneighbors(snap.emb)
-    near = {i: set(row[1:]) for i, row in enumerate(idx)}   # drop self
-    out: list[tuple[str, str, float]] = []
-    for i, js in near.items():
-        for j in js:
-            if j <= i or i not in near[j]:
-                continue
-            d = 1.0 - float(snap.emb[i] @ snap.emb[j])
-            if d <= max_dist:
-                out.append((snap.ids[i], snap.ids[j], 1.0 - d))
-    return out
 
 
 def _actor_confirm(snap: Snap, floor: float) -> np.ndarray:
@@ -584,7 +430,6 @@ def separation(snap: Snap, tag: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--baseline", action="store_true")
     ap.add_argument("--sweep", action="store_true")
     ap.add_argument("--cv", action="store_true")
     ap.add_argument("--reembed", metavar="MODEL")
@@ -608,37 +453,19 @@ def main() -> None:
     if missing:
         raise SystemExit("gold set is not fully covered — every score would be on a slice")
 
-    if a.baseline or not (a.sweep or a.cv or a.separation):
-        print("\nv1 reproduced on THIS corpus (the number the rebuild must beat):")
-        line("cpm 0.020 + content gate", baseline(snap))
-        line("cpm 0.020, no content gate", baseline(snap, content_gate=False))
-
     if a.sweep:
         q = gold_quantiles(snap)
         grid = [round(float(np.percentile(q, pc)), 3) for pc in (25, 50, 65, 75, 85, 90)]
-        gate = round(float(np.percentile(q, 97)), 3)
         print(f"\nthreshold grid from the gold same-pair distribution: {grid}")
-        print(f"candidate-edge embedding gate (p97 of same-pairs): {gate}")
 
         print("\nagglomerative — embedding only, average linkage:")
         for th in grid:
             line(f"threshold {th:.3f}", agglomerative(snap, threshold=th))
 
-        print("\nhybrid — entity graph for sparsity, embedding for the decision:")
-        for w in ("idf", "embed", "product"):
-            for res in (0.010, 0.020, 0.040):
-                line(f"{w:<8} cpm {res:.3f}",
-                     hybrid(snap, resolution=res, weight=w, max_dist=gate))
-        print("\n...with time decay on the embedding term:")
-        for tau in (7.0, 14.0, 30.0):
-            for res in (0.020, 0.040):
-                line(f"embed cpm {res:.3f} tau {tau:g}d",
-                     hybrid(snap, resolution=res, weight="embed", tau_days=tau, max_dist=gate))
-
     if a.cv:
         fa, fb = folds()
         print(f"\ncross-validation: {len(fa)} / {len(fb)} gold stories per fold")
-        cfgs: list[tuple[str, object]] = [("v1 baseline", lambda: baseline(snap))]
+        cfgs: list[tuple[str, object]] = []
         for tau in (None, 7.0):
             for th in (0.25, 0.30, 0.35, 0.40):
                 cfgs.append((

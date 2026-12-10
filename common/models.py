@@ -193,9 +193,6 @@ class Event(TimestampMixin, Base):
     breaking_outlets: Mapped[int | None] = mapped_column(Integer, deferred=True)
     breaking_languages: Mapped[int | None] = mapped_column(Integer, deferred=True)
     breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)  # the judge's reading (heat.py)
-    # First instant a published partition made this event addressable as part of
-    # a story (including a singleton story). NULL means not yet published.
-    story_visible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     projection: Mapped[dict | None] = mapped_column(JSONB)  # promoted shared + lens fields for serving
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
     # Set when this record was folded into another it duplicates
@@ -312,10 +309,9 @@ class EventEntity(TimestampMixin, Base):
 
 
 class Story(TimestampMixin, Base):
-    """A trending community promoted to a durable, shareable identity. See
-    correlation/trending.py for how the reconciliation pass keeps `slug` stable
-    across coverage growth (match by overlap; merges point `merged_into` at the
-    oldest; stops-trending → status='dormant', never deleted)."""
+    """A durable, shareable story; `slug` is frozen at creation. Records join one
+    at birth in correlation/stories.py; a merge points `merged_into` at the
+    survivor (correlation/story_merge.py); a story is never deleted."""
 
     __tablename__ = "stories"
 
@@ -343,65 +339,6 @@ class Story(TimestampMixin, Base):
     scope: Mapped[str | None] = mapped_column(Text)
     # A founder's pin on /trending (api/routes/admin_stories.py): leads the list until then.
     pinned_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class PartitionRun(TimestampMixin, Base):
-    """One global storyline-partition pass (see correlation/partition.py).
-
-    A *base* run (base_run_id NULL) is the cheap, frequent Leiden L2 boundary; an
-    *overlay* run (base_run_id set) is the slow grounded-veto refinement of a base.
-    Runs are immutable once written — the veto publishes a NEW overlay run and flips
-    `status` to 'current' only if its base is still current (compare-and-swap). A
-    partial-unique index (see the migration) enforces exactly one status='current';
-    readers join `event_story` to that run. Old runs go 'superseded', pruned by a
-    retention pass (keep last K)."""
-
-    __tablename__ = "partition_runs"
-
-    id: Mapped[uuid.UUID] = uuid_pk()
-    base_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("partition_runs.id"))  # NULL = base run
-    status: Mapped[str] = mapped_column(Text, default="building", nullable=False)  # building|current|superseded
-    veto_state: Mapped[str] = mapped_column(Text, default="pending", nullable=False)  # pending|applied
-    resolution: Mapped[float | None] = mapped_column(Float)
-    stats: Mapped[dict | None] = mapped_column(JSONB)  # {events, edges, stories, veto_calls}
-
-
-class EventStory(Base):
-    """An event's story membership within one partition run. Written en masse per
-    run; readers select WHERE run_id = <the current run>. `story_label` is a per-run
-    Leiden label — ephemeral, never a cross-run identity. `branch_parent_id` +
-    `off_spine` carry the L3 branch tree, persisted ahead of the UI that renders it."""
-
-    __tablename__ = "event_story"
-
-    run_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("partition_runs.id", ondelete="CASCADE"), primary_key=True
-    )
-    event_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("events.id", ondelete="CASCADE"), primary_key=True
-    )
-    story_label: Mapped[int] = mapped_column(Integer, nullable=False)
-    branch_parent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
-    off_spine: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-
-
-class StoryVeto(TimestampMixin, Base):
-    """A cached grounded-veto verdict, reused across runs while a story's identity is
-    unchanged (skips re-calling the LLM — see correlation/partition.py). `signature`
-    is the versioned, label-INDEPENDENT story identity (root + recurring cast + config:
-    algo·prompt·model·resolution·window·stoplist); reuse keys on (signature,
-    candidate_event_id). `base_run_id`/`version` are provenance for audit."""
-
-    __tablename__ = "story_veto"
-
-    id: Mapped[uuid.UUID] = uuid_pk()
-    signature: Mapped[str] = mapped_column(Text, nullable=False)
-    candidate_event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    same_story: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    confidence: Mapped[float | None] = mapped_column(Float)
-    reason: Mapped[str | None] = mapped_column(Text)
-    base_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("partition_runs.id", ondelete="SET NULL"))
-    version: Mapped[str] = mapped_column(Text, nullable=False)  # config/prompt version tag
 
 
 class Perspective(TimestampMixin, Base):
