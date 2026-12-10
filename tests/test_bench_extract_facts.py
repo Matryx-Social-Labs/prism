@@ -480,6 +480,47 @@ async def test_sample_queues_a_link_once_even_when_repeated_or_given_by_a_feed(m
         bench.article_id("https://a.test/1"), bench.article_id("https://a.test/2")]
 
 
+@pytest.mark.asyncio
+async def test_sample_tops_each_language_up_to_a_total_and_says_so(monkeypatch, tmp_path, capsys):
+    # F2 (final review): --per-language is the TOTAL in the folder, so a second sitting at 10 adds nothing.
+    async def entries(client, url):
+        return [{"url": f"https://a.test/{n}", "title": "t", "body": None, "published_at": None} for n in range(5)]
+
+    async def row(url, source, language, title, body, published_at, stratum, group=None):
+        return {**_article(0, stratum=stratum), "id": bench.article_id(url), "words": 9}
+
+    monkeypatch.setattr(bench, "FEEDS", [SimpleNamespace(enabled=True, slug="thehindu", url="https://feed.test")])
+    monkeypatch.setattr(bench, "SOURCES", [{"slug": "thehindu", "language": "en"}])
+    monkeypatch.setattr(bench, "_feed_entries", entries)
+    monkeypatch.setattr(bench, "article_row", row)
+
+    await bench.sample(2, None, None, tmp_path)
+    await bench.sample(2, None, None, tmp_path)
+    await bench.sample(3, None, None, tmp_path)
+
+    out = capsys.readouterr().out
+    assert [x.strip() for x in out.splitlines() if x.strip().startswith("en:")] == [
+        "en: had 0, added 2, total 2", "en: had 2, added 0, total 2", "en: had 2, added 1, total 3"]
+    monkeypatch.setattr("sys.argv", ["bench", "sample", "--help"])
+    with pytest.raises(SystemExit):
+        bench.main()
+    assert "the TOTAL per language" in " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.parametrize("ceiling", ["0", "-0.01"])
+def test_run_refuses_a_ceiling_that_is_not_positive(ceiling, monkeypatch, capsys):
+    # F9 (final review): a ceiling of 0 would reserve nothing per call in flight.
+    async def no_run(args):
+        return 0
+
+    monkeypatch.setattr(bench, "run", no_run)
+    monkeypatch.setattr("sys.argv", ["bench", "run", "--arms", "on", "--budget", "1", "--ceiling", ceiling])
+
+    with pytest.raises(SystemExit) as e:
+        bench.main()
+    assert e.value.code == 2 and "--ceiling" in capsys.readouterr().err
+
+
 def test_a_urls_line_without_a_language_names_the_line(tmp_path):
     urls = tmp_path / "urls.tsv"
     urls.write_text("https://a.test/1\ten\nhttps://a.test/2\n")
@@ -497,7 +538,7 @@ def _call(article: str, arm: str, cost: float | None, *, cached: int = 0, model:
     attempt = {"prompt_tokens": prompt, "cached_tokens": cached, "output_tokens": 50, "cost": cost,
                "provider": provider, "served_model": model, "finish_reason": "stop"}
     return {"article": article, "language": language, "stratum": "feeds", "arm": arm, "model": MODEL,
-            "providers": PIN, "warmup": warmup, "ok": ok, "error": None if ok else "ValueError: x", "secs": 1.0,
+            "providers": PIN, "warmup": warmup, "ok": ok, "error": None if ok else "ValueError: structured_chat failed after 3 attempts: x", "secs": 1.0,
             "attempts": [attempt],
             "output": {"shared": {"headline_summary": "x", "entities": [{"name": "Kochi"}], **shared}}}
 
@@ -542,11 +583,16 @@ def test_every_paired_article_keeps_failures_and_leaves_out_only_the_unpriced():
         _call("c", "on", 0.050, model="z-ai/glm-5.3-flash"), _call("c", "base", 0.001),  # another model: kept
         _call("d", "on", None), _call("d", "base", 0.001),  # unpriced: left out, counted
         _call("e", "on", 0.001),  # base not run
+        # F3 (final review): a failure with an attempt that never answered (the deadline, or raised before a
+        # response) has no usage for that attempt: unpriced, never 0.
+        {**_call("f", "on", 0.0, ok=False), "attempts": [], "error": "TimeoutError: "}, _call("f", "base", 0.001),
+        {**_call("g", "on", 0.001, ok=False), "error": "APIConnectionError: reset"}, _call("g", "base", 0.001),
+        {**_call("h", "on", 0.002, ok=False), "error": "LlmEmptyResponse: empty"}, _call("h", "base", 0.001),
     ]
 
     e = rep.paired(calls, "on", keep=rep._every)
 
-    assert (e["ratio"], e["n"], e["out"]) == (pytest.approx(0.058 / 0.003), 3, {"unpriced": 1})
+    assert (e["ratio"], e["n"], e["out"]) == (pytest.approx(0.060 / 0.004), 4, {"unpriced": 3})
     assert rep.paired(calls, "on")["n"] == 1
 
 
@@ -566,9 +612,13 @@ def test_the_cost_table_prints_every_pair_per_call_cost_and_the_cached_share(tmp
     assert "all  base modal 25  min prompt 100" in out and "all  on   modal 50  min prompt 100" in out
     assert "all  on/base 2.000 [2.000, 2.000] (n=1 articles;" in out
     assert "all  on/base every paired article 2.500 [2.000, 3.000] (n=2 articles, ok or failed; " \
-           "left out for an unpriced attempt 0)" in out
+           "left out for an unpriced or unanswered attempt 0)" in out
     assert "all  on/off 2.000" in out and "all  on/off every paired article 2.500" in out
     assert "all  off/base 1.000" in out
+    # F4 (final review): the overall ratio is the sample's language mix, not production's.
+    label = "unweighted (sample mix, not production's language share)"
+    ratio_lines = [x for x in out.splitlines() if "on/base" in x and "entities" not in x]
+    assert [label in x for x in ratio_lines] == [True, True, False, False], "the all lines, not the en lines"
     # C1 (round 3): base2 runs in its own pass, so no cost ratio is printed for it; the served fields keep it.
     assert "base2/base 0." not in out and "base2/base every" not in out and "all  base2/base entities/article" in out
     get_settings.cache_clear()
@@ -752,13 +802,19 @@ def test_items_keeps_exactly_what_verify_facts_keeps(case, facts_on):
     def kept(kind):
         return [i for i in its if i["kind"] == kind and i["kept"]]
 
-    assert [(i["value"], i["identifier_kind"]) for i in kept("identifier")] == [
-        (x.value, x.kind) for x in verified.identifiers]
-    assert [(i["quantity"], i["span"], i["bound"]) for i in kept("figure")] == [
-        (f.quantity, f.span, f.bound) for f in verified.figures]
-    place = kept("place")
-    expected = verified.place.model_dump(mode="json") if verified.place else None
-    assert ({k: place[0][k] for k in ("name", "level", "district", "state")} if place else None) == expected
+    assert [i["value"] for i in kept("identifier")] == [x.value for x in verified.identifiers]
+    assert [(i["quantity"], i["span"]) for i in kept("figure")] == [(f.quantity, f.span) for f in verified.figures]
+    assert [i["name"] for i in kept("place")] == ([verified.place.name] if verified.place else [])
+
+
+def test_items_show_the_models_own_value_kept_or_dropped(facts_on):
+    # F7 (final review): a normalised value on kept rows only would tell the labeller which rows were kept.
+    its, _ = _items_and_verified(CASES["duplicate_sensitive_not_verbatim"])
+    figs, _ = _items_and_verified(CASES["figures"])
+
+    assert next(i for i in its if i.get("value") == "12951")["identifier_kind"] == "rail"
+    assert next(i for i in figs if i.get("quantity") == 174)["bound"] == "roughly"
+    assert next(i for i in its if i["kind"] == "place")["state"] == "Kerala"
 
 
 def test_items_names_each_reason_and_refuses_a_sensitive_value(facts_on):

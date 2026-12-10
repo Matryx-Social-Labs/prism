@@ -3,10 +3,13 @@
 Reads a tools/bench_extract_facts run (its `on` arm's stored outputs); calls no model, spends
 nothing, touches no database.
 
-  uv run python -m tools.gold_extract_facts sheet                       # DIR/labels/sheet.csv, key.json, texts/
+  uv run python -m tools.gold_extract_facts sheet                       # DIR/labels/sheet.csv + texts/, DIR/key.json
   uv run python -m tools.gold_extract_facts sheet --audit DIR/labels/sheet.csv [--per-kind 100]  # the founder's check
   uv run python -m tools.gold_extract_facts score DIR/labels/sheet.csv --audit DIR/labels/audit.csv \\
       --freeze tools/gold_extract_facts.jsonl
+
+labels/ (sheet.csv and texts/) goes to the labeller; key.json, which says which items were kept, sits
+in DIR and never goes with it.
 
 The sheet holds every kept identifier, figure, place and date, plus up to 15 dropped ones per
 (language, kind, reason), shuffled. It does not say which were kept. Read the article in
@@ -14,9 +17,15 @@ texts/<article_id>.txt (exactly what the model saw) and answer y / n / u (unsure
 does not apply to the row's kind. A deciding `n` or `u` makes the row wrong; otherwise a blank
 deciding cell leaves it unlabelled (left out, and counted).
 
-The audit sheet holds every answered row with an `n` in any column, plus, per kind, up to --per-kind
-rows drawn at random from the kept rows the labeller judged correct with no `n` anywhere (the rows
-with an `n` are all audited already). It is blind and in the sheet's order.
+The audit sheet holds every answered row with an `n` in any column (any stratum), plus, per kind, up
+to --per-kind rows drawn at random from the `feeds` stratum's kept rows the labeller judged correct
+with no `n` anywhere (the rows with an `n` are all audited already). It is blind and in the sheet's
+order. A drawn row the founder leaves blank counts as not confirmed.
+
+Precision is printed twice per kind and stratum: the labeller's answers alone, and with the audit's
+answers over them. The audit re-judges every `n` but only a draw of the `y` rows, so the merged figure
+rises more easily than it falls: the verdict (identifiers and figures, `feeds` stratum) is read on the
+lower of the two.
 
   identifier
     is_identifier  the article prints this exact code and it identifies a specific thing (a flight, train,
@@ -70,6 +79,9 @@ ANSWERS = {"y", "n", "u"}
 DROPPED_PER_CELL = 15
 AUDIT_PER_KIND = 100
 NEVER_WRITTEN = "identifier_sensitive"
+# The decision rule, fixed in the task file before any label exists. Place and date are reported, not gated.
+GATED = ("identifier", "figure")
+PASS_POINT, PASS_LOWER, PASS_ITEMS, PASS_ARTICLES = 0.95, 0.92, 200, 60
 
 
 def _status(item: dict) -> str:
@@ -135,9 +147,12 @@ def sheet(out_dir: Path, per_cell: int, force: bool) -> int:
     population = Counter(f"{a['language']}|{i['kind']}|{_status(i)}" for a, i in pairs)
     key = {"seed": bench.SEED, "created": datetime.now(UTC).isoformat(), "rows": key_rows,
            "population": dict(sorted(population.items()))}
-    (labels / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False), encoding="utf-8")  # first: no sheet without its key
+    key_path = out_dir / "key.json"  # never in labels/, the folder the labeller gets
+    key_path.write_text(json.dumps(key, indent=1, ensure_ascii=False), encoding="utf-8")  # first: no sheet without its key
     _write_csv(labels / "sheet.csv", rows)
-    print(f"  {len(rows)} rows -> {labels / 'sheet.csv'}; key.json is kept from the labeller")
+    print(f"  {len(rows)} rows -> {labels / 'sheet.csv'}")
+    print(f"  give the labeller {labels / 'sheet.csv'} and {labels / 'texts'}/ only; never {key_path} "
+          "(it says which items were kept)")
     print(f"  by kind: {dict(Counter(r['kind'] for r in rows))}")
     return 0
 
@@ -191,19 +206,20 @@ def audit(sheet_path: Path, out_dir: Path, force: bool, per_kind: int = AUDIT_PE
     if path.exists() and not force:
         raise SystemExit(f"{path} exists (the audit's answers may be typed in it); --force to overwrite")
     every = read_sheet(sheet_path)
-    key_path = sheet_path.parent / "key.json"
+    key_path = out_dir / "key.json"
     key = key_of(every, read_key(key_path), key_path, sheet_path.name)
     rows = [r for r in every if _answered(r)]
     chosen = {r["n"] for r in rows if _has_n(r)}
     rng = random.Random(bench.SEED)
     for kind in LABELLED_KINDS:
-        pool = [r["n"] for r in rows if r["kind"] == kind and key[r["n"]]["kept"] and correct(r) and not _has_n(r)]
+        pool = [r["n"] for r in rows if r["kind"] == kind and key[r["n"]]["kept"] and key[r["n"]]["stratum"] == "feeds"
+                and correct(r) and not _has_n(r)]
         chosen |= set(rng.sample(pool, min(per_kind, len(pool))))
     out = [{**r, **dict.fromkeys(ANSWER_FIELDS, ""), "note": ""} for r in rows if r["n"] in chosen]  # sheet order
     path.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(path, out)
     print(f"  {len(out)} rows ({sum(map(_has_n, rows))} with an n, the rest drawn up to {per_kind} per kind from "
-          f"kept rows judged correct) of {len(rows)} answered -> {path}")
+          f"`feeds` kept rows judged correct) of {len(rows)} answered -> {path}")
     return 0
 
 
@@ -225,15 +241,18 @@ def merge(rows: list[dict], audit_rows: list[dict]) -> dict[str, dict]:
     return before
 
 
-def _print_audit(rows: list[dict], before: dict[str, dict]) -> None:
-    """Both directions: how many random labeller-correct rows the founder confirmed, and every flip."""
+def _print_audit(rows: list[dict], before: dict[str, dict], audit_rows: list[dict]) -> None:
+    """Both directions: how many random labeller-correct rows the founder confirmed (a drawn row he
+    left blank counts in n, never as confirmed), and every flip."""
     print(f"\n  AUDIT: {len(before)} rows answered by the founder")
     by_n = {r["n"]: r for r in rows}
     for kind in LABELLED_KINDS:
         mine = [(b, by_n[n]) for n, b in before.items() if b["kind"] == kind]
-        drawn = [r for b, r in mine if b["kept"] and correct(b) and not _has_n(b)]
-        print(f"  {kind:10} random audited correct rows: founder confirmed "
-              f"{sum(correct(r) is True for r in drawn)} of {len(drawn)}")
+        drawn = [a["n"] for a in audit_rows if a["kind"] == kind and (b := before.get(a["n"], by_n[a["n"]]))["kept"]
+                 and correct(b) and not _has_n(b)]
+        confirmed = sum(n in before and correct(by_n[n]) is True for n in drawn)
+        print(f"  {kind:10} random audited correct rows: founder confirmed {confirmed} of {len(drawn)} "
+              f"({sum(n not in before for n in drawn)} unanswered)")
         for col in CORRECT_WHEN_ALL_Y[kind]:
             flips = Counter(f"{b[col]}→{r[col]}" for b, r in mine if b[col] and r[col] and b[col] != r[col])
             print(f"  {kind:10} {col:13} flips {dict(sorted(flips.items()))}")
@@ -298,17 +317,30 @@ def score(sheet_path: Path, audit_path: Path | None, key_path: Path, freeze: Pat
     print(f"  {len(rows)} sheet rows; blank rows (left out) by kind {dict(sorted(blank.items()))}")
     before: dict[str, dict] = {}
     if audit_path:
-        before = merge(rows, read_sheet(audit_path))
-        _print_audit(rows, before)
+        audit_rows = read_sheet(audit_path)
+        before = merge(rows, audit_rows)
+        _print_audit(rows, before, audit_rows)
     rows = [r for r in rows if _answered(r)]
     print(f"  {len(rows)} labelled rows")
-    _print_scores(rows, key["population"])
+    _print_scores(rows, key["population"], {r["n"]: before.get(r["n"], r) for r in rows})
     if freeze:
         _freeze(rows, set(before), freeze)
     return 0
 
 
-def _print_scores(rows: list[dict], population: dict[str, int]) -> None:
+def verdict(p: dict) -> str:
+    """PASS at point >= 0.95 and lower bound >= 0.92 with >= 200 items in >= 60 articles; FAIL at upper
+    bound < 0.95; anything else (no interval included) undecided."""
+    if p["lo"] is None:
+        return "undecided"
+    if (p["k"] / p["n"] >= PASS_POINT and p["lo"] >= PASS_LOWER and p["n"] >= PASS_ITEMS
+            and p["articles"] >= PASS_ARTICLES):
+        return "PASS"
+    return "FAIL" if p["hi"] < PASS_POINT else "undecided"
+
+
+def _print_scores(rows: list[dict], population: dict[str, int], labeller: dict[str, dict]) -> None:
+    """`labeller`: each row as the labeller answered it, before the audit's answers."""
     print("\n  PRECISION of kept items (correct: " + "; ".join(
         f"{k} = {' and '.join(v)} all y" for k, v in CORRECT_WHEN_ALL_Y.items()) + ")")
     kept = [r for r in rows if r["kept"]]
@@ -321,6 +353,12 @@ def _print_scores(rows: list[dict], population: dict[str, int]) -> None:
                 distinct = (len({r["item"]["value"].casefold() for r in these if correct(r) is not None})
                             if kind == "identifier" else None)
                 print(f"  {kind:10} {scope:4} {_precision_text(precision(these), distinct)}")
+            merged, alone = precision(mine), precision([labeller[r["n"]] for r in mine])
+            print(f"  {kind:10} labeller only {_precision_text(alone)}")
+            if stratum == "feeds" and kind in GATED:
+                which, p = min((("merged", merged), ("labeller only", alone)),
+                               key=lambda x: x[1]["k"] / x[1]["n"] if x[1]["n"] else 0)
+                print(f"  {kind:10} VERDICT {verdict(p)} on the {which} (the lower of merged and labeller only)")
     print("\n  DROPPED items in fact correct (k of n labelled; estimated in the population)")
     for kind, reason in sorted({(r["kind"], r["reason"]) for r in rows if not r["kept"]}):
         k, n, est, pop, unlabelled = dropped_estimate(
@@ -365,12 +403,12 @@ def main() -> int:
     sc = sub.add_parser("score")
     sc.add_argument("sheet", type=Path)
     sc.add_argument("--audit", type=Path)
-    sc.add_argument("--key", type=Path, help="default: key.json beside the sheet")
+    sc.add_argument("--key", type=Path, help="default: key.json in the bench folder (the sheet's folder's parent)")
     sc.add_argument("--freeze", type=Path)
     a = ap.parse_args()
     if a.cmd == "sheet":
         return audit(a.audit, a.dir, a.force, a.per_kind) if a.audit else sheet(a.dir, a.dropped_per_cell, a.force)
-    return score(a.sheet, a.audit, a.key or a.sheet.parent / "key.json", a.freeze)
+    return score(a.sheet, a.audit, a.key or a.sheet.parent.parent / "key.json", a.freeze)
 
 
 if __name__ == "__main__":
