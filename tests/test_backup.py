@@ -10,6 +10,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import quote
 
 import pytest
 
@@ -39,6 +40,11 @@ def test_pg_env_maps_the_url_and_keeps_the_password_out_of_everything_but_pgpass
     assert env == {"PGHOST": "db.internal", "PGPORT": "5433", "PGUSER": "prism",
                    "PGPASSWORD": PASSWORD, "PGDATABASE": "prism"}
     assert all(PASSWORD not in v for k, v in env.items() if k != "PGPASSWORD")
+
+
+def test_pg_env_carries_sslmode_and_ignores_other_query_keys():
+    env = backup.pg_env(URL + "?sslmode=require&application_name=x")
+    assert env["PGSSLMODE"] == "require" and "application_name" not in str(env)
 
 
 def test_pg_env_drops_inherited_libpq_variables(monkeypatch):
@@ -85,15 +91,18 @@ class FakeRedis:
         self.keys[key] = ex
         return True
 
-    async def expire(self, key, seconds):
-        self.keys[key] = seconds
-        return True
+    async def delete(self, key):
+        if self.fail_delete:
+            raise ConnectionError("redis down")
+        self.keys.pop(key, None)
+
+    fail_delete = False
 
 
 @pytest.fixture
 def night(monkeypatch):
     """nightly_backup with everything outside it faked; returns what it did."""
-    state = SimpleNamespace(settings=_settings(), runs=[], notes=[], redis=FakeRedis(),
+    state = SimpleNamespace(settings=_settings(), runs=[], notes=[], redis=FakeRedis(), logs=[], listed=0,
                             now=datetime(2026, 12, 11, 20, 0, tzinfo=UTC), newest="")
 
     async def run_backup(remote, env):
@@ -105,7 +114,13 @@ def night(monkeypatch):
         return True
 
     async def rclone(env, *args, **kw):
+        state.listed += 1
+        if isinstance(state.newest, Exception):
+            raise state.newest
         return state.newest
+
+    def log(level):
+        return lambda event, **kw: state.logs.append((level, event))
 
     monkeypatch.setattr(backup, "get_settings", lambda: state.settings)
     monkeypatch.setattr(backup, "get_redis", lambda: state.redis)
@@ -113,6 +128,10 @@ def night(monkeypatch):
     monkeypatch.setattr(backup, "notify", notify)
     monkeypatch.setattr(backup, "rclone", rclone)
     monkeypatch.setattr(backup, "_now", lambda: state.now)
+    monkeypatch.setattr(backup, "logger", SimpleNamespace(info=log("info"), warning=log("warning"),
+                                                         exception=log("exception")))
+    monkeypatch.setattr(backup, "_warned_unconfigured", False)
+    monkeypatch.setattr(backup, "_warned_disabled", False)
     state.newest = f"{(state.now - timedelta(hours=24)):prism-%Y%m%dT%H%M%SZ}.counts.json\n"
     return state
 
@@ -122,13 +141,22 @@ def night(monkeypatch):
 async def test_nothing_runs_while_the_variables_are_unset(night):
     night.settings = _settings(backup_s3_bucket="")
     await backup.nightly_backup()
-    assert night.runs == [] and night.redis.keys == {}
+    assert night.runs == [] and night.redis.keys == {} and night.listed == 0
 
 
 async def test_nothing_runs_with_the_kill_switch_off(night):
     night.settings = _settings(prism_backup_enabled=False)
     await backup.nightly_backup()
+    await backup.nightly_backup()
     assert night.runs == [] and night.redis.keys == {}
+    assert night.logs.count(("info", "backup_disabled")) == 1  # once a process, not every tick
+
+
+async def test_switched_off_but_configured_still_emails_when_30_hours_pass(night):
+    night.settings = _settings(prism_backup_enabled=False)
+    night.newest = f"{(night.now - timedelta(hours=31)):prism-%Y%m%dT%H%M%SZ}.counts.json\n"
+    await backup.nightly_backup()
+    assert night.notes == ["backup_overdue"] and night.runs == []
 
 
 # ── 4. once a night ──
@@ -153,7 +181,47 @@ async def test_a_failed_backup_emails_the_founders_and_does_not_raise(night, mon
     monkeypatch.setattr(backup, "run_backup", boom)
     await backup.nightly_backup()
     assert night.notes == ["backup_failed"]
-    assert night.redis.keys == {"backup:2026-12-11": backup.CLAIM_S}  # a later tick tonight retries
+    assert night.redis.keys == {}  # claim freed: the next tick retries
+    await backup.nightly_backup()
+    assert night.notes == ["backup_failed", "backup_failed"]  # notify's own 12 h throttle keeps it to one email
+
+
+async def test_a_deploy_kill_frees_the_claim_and_is_not_swallowed(night, monkeypatch):
+    async def killed(remote, env):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(backup, "run_backup", killed)
+    with pytest.raises(asyncio.CancelledError):
+        await backup.nightly_backup()
+    assert night.redis.keys == {} and night.notes == []
+
+
+async def test_a_redis_failure_freeing_the_claim_is_logged_not_raised(night, monkeypatch):
+    async def boom(remote, env):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(backup, "run_backup", boom)
+    night.redis.fail_delete = True
+    await backup.nightly_backup()
+    assert ("exception", "backup_claim_release_failed") in night.logs
+    assert night.notes == ["backup_failed"]
+
+
+async def test_a_failure_to_mark_the_night_done_still_reports_the_backup_done(night):
+    real_set = night.redis.set
+
+    async def set_(key, value, nx=False, ex=None):
+        if ex == backup.DONE_S:
+            raise ConnectionError("redis down")
+        return await real_set(key, value, nx=nx, ex=ex)
+
+    night.redis.set = set_
+    await backup.nightly_backup()
+    assert ("info", "backup_done") in night.logs and night.notes == []
+
+
+def test_the_claim_outlives_the_dump_timeout():
+    assert backup.CLAIM_S > backup.DUMP_TIMEOUT_S
 
 
 # ── the 30-hour check ──
@@ -168,6 +236,12 @@ async def test_no_counts_file_in_30_hours_emails_before_the_dump(night):
 async def test_a_counts_file_inside_30_hours_sends_nothing(night):
     await backup.nightly_backup()
     assert night.notes == []
+
+
+async def test_a_failure_to_list_the_bucket_emails_and_the_dump_still_runs(night):
+    night.newest = RuntimeError("rclone lsf exited 1")
+    await backup.nightly_backup()
+    assert night.notes == ["backup_overdue_check_failed"] and night.runs
 
 
 async def test_an_empty_bucket_is_overdue(night):
@@ -194,7 +268,8 @@ class FakeProc:
 
 @pytest.fixture
 def dump(monkeypatch):
-    state = SimpleNamespace(events=[], procs=[], rc={"pg_dump": 0}, uploaded={})
+    state = SimpleNamespace(events=[], procs=[], rc={"pg_dump": 0}, uploaded={}, stdin={},
+                            lsjson=b'[{"Size": 4096}]')
 
     class Tx:
         async def __aenter__(self):
@@ -231,7 +306,8 @@ def dump(monkeypatch):
     async def spawn(*argv, stdin=None, stdout=None, stderr=None, env=None):
         state.events.append(f"spawn {argv[0]} {argv[1] if len(argv) > 1 else ''}")
         state.procs.append((argv, env))
-        out = b'[{"Size": 4096}]' if "lsjson" in argv else b""
+        state.stdin[argv[0] + " " + argv[1]] = stdin
+        out = state.lsjson if "lsjson" in argv else b""
         proc = FakeProc(argv, state.rc.get(argv[0], 0), out)
         if "rcat" in argv and argv[-1].endswith(".counts.json"):
             orig = proc.communicate
@@ -262,6 +338,16 @@ async def test_counts_are_taken_in_the_snapshot_before_the_dump_and_stored_besid
     assert "--snapshot=00000003-1" in pg_argv
     assert all(PASSWORD not in a for argv, _ in dump.procs for a in argv)
     assert pg_env["PGPASSWORD"] == PASSWORD
+    assert dump.stdin["pg_dump -Fc"] == asyncio.subprocess.DEVNULL
+    assert dump.stdin["rclone lsjson"] == asyncio.subprocess.DEVNULL
+
+
+@pytest.mark.parametrize("listing", [b"[]", b'[{"Size": 0}]'])
+async def test_a_missing_or_empty_upload_is_not_a_backup(dump, listing):
+    dump.lsjson = listing
+    with pytest.raises(RuntimeError, match="missing or empty"):
+        await backup.run_backup("/tmp/b", {})
+    assert not any(argv[-1].endswith(".counts.json") for argv, _ in dump.procs)
 
 
 # ── 6. a failed pg_dump is not a backup ──
@@ -286,6 +372,57 @@ def test_error_text_is_scrubbed_of_credentials():
     assert PASSWORD not in tail and SECRET not in tail
 
 
+def test_a_secret_is_masked_url_quoted_and_across_the_truncation_point():
+    odd = "p@ss/w:rd-secret"
+    env = {"PGPASSWORD": odd}
+    quoted = backup.tail(f"postgresql://u:{quote(odd, safe='')}@h/db".encode(), env)
+    assert quote(odd, safe="") not in quoted
+    # the secret straddles the cut: truncating first would leave its last characters
+    cut = backup.tail(("x" * 1000 + odd + "y" * (backup.TAIL_CHARS - 6)).encode(), env)
+    assert odd[-6:] not in cut
+
+
+# ── a timed-out child is killed and reaped ──
+
+async def test_rclone_kills_and_reaps_on_timeout(monkeypatch):
+    class Hung:
+        returncode = None
+        killed = waited = False
+
+        async def communicate(self, input=None):
+            await asyncio.sleep(60)
+
+        def kill(self):
+            self.killed = True
+
+        async def wait(self):
+            self.waited = True
+
+    proc = Hung()
+
+    async def spawn(*a, **kw):
+        return proc
+
+    monkeypatch.setattr(backup.asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(backup, "RCLONE_TIMEOUT_S", 0.05)
+    with pytest.raises(TimeoutError):
+        await backup.rclone({}, "lsf", "/b")
+    assert proc.killed and proc.waited
+
+
+async def test_pipe_kills_and_reaps_both_on_timeout(monkeypatch):
+    real, procs = asyncio.create_subprocess_exec, []
+
+    async def spawn(*a, **kw):
+        procs.append(await real(*a, **kw))
+        return procs[-1]
+
+    monkeypatch.setattr(backup.asyncio, "create_subprocess_exec", spawn)
+    with pytest.raises(TimeoutError):
+        await backup.pipe(["sleep", "30"], {}, ["cat"], {}, timeout=0.2)
+    assert len(procs) == 2 and all(p.returncode is not None for p in procs)
+
+
 # ── the pipe closes: rclone must see EOF when pg_dump ends ──
 
 async def test_the_pipe_ends_when_the_writer_exits(tmp_path):
@@ -301,6 +438,8 @@ def test_the_newest_counts_file_wins_and_an_orphan_dump_is_ignored():
     listing = "prism-20261209T200000Z.dump\nprism-20261209T200000Z.counts.json\n" \
               "prism-20261210T200000Z.counts.json\nprism-20261210T200000Z.dump\nprism-20261211T200000Z.dump\n"
     assert backup.newest_counts_name(listing) == "prism-20261210T200000Z.counts.json"
+    assert backup.newest_counts_name(listing + "zzz.counts.json\nprism-later.counts.json\n") == \
+        "prism-20261210T200000Z.counts.json"  # a name that does not parse is ignored
 
 
 # ── 8. the drill's target guard ──
@@ -334,11 +473,75 @@ def test_compare_counts_flags_every_kind_of_difference():
     assert all(ok for *_, ok in restore_drill.compare_counts({"a": 1}, {"a": 1}))
 
 
+# ── the drill's verdict ──
+
+@pytest.fixture
+def drill(monkeypatch):
+    state = SimpleNamespace(restore_rc=0, restored=[], actual={"public.a": 1}, counts={
+        "dump": "prism-20261210T200000Z.dump", "bytes": 9, "taken_at": "t", "tables": {"public.a": 1}})
+
+    async def newest(remote, env):
+        return "prism-20261210T200000Z.counts.json"
+
+    async def rclone(env, *args, **kw):
+        return json.dumps(state.counts)
+
+    class Conn:
+        async def execute(self, sql):
+            pass
+
+        async def close(self):
+            pass
+
+    async def connect(dsn):
+        return Conn()
+
+    async def pipe(*a, **kw):
+        state.restored.append(a)
+        return [(0, b""), (state.restore_rc, b"ERROR: extension x is not available")]
+
+    async def count_rows(conn):
+        return state.actual
+
+    for name, fake in {"newest_counts": newest, "rclone": rclone, "pipe": pipe, "count_rows": count_rows}.items():
+        monkeypatch.setattr(restore_drill, name, fake)
+    monkeypatch.setattr(restore_drill.asyncpg, "connect", connect)
+    return state
+
+
+def _args(**kw):
+    return SimpleNamespace(**({"source": "/b", "target": "postgresql://postgres:d@localhost:55432/postgres",
+                               "scratch": None, "allow_restore_errors": False} | kw))
+
+
+async def test_a_matching_drill_passes(drill):
+    assert await restore_drill.drill(_args()) == 0
+
+
+async def test_a_pg_restore_error_fails_the_drill_even_when_the_counts_match(drill):
+    drill.restore_rc = 1
+    assert await restore_drill.drill(_args()) == 1
+    assert await restore_drill.drill(_args(allow_restore_errors=True)) == 0
+
+
+async def test_a_counts_file_with_no_tables_fails(drill):
+    drill.counts["tables"], drill.actual = {}, {}
+    assert await restore_drill.drill(_args()) == 1
+
+
+@pytest.mark.parametrize("dump", ["../../etc/x.dump", "prism-20261209T200000Z.dump", "prism-20261210T200000Z.dump; x"])
+async def test_a_dump_name_that_is_not_the_counts_file_s_own_is_refused(drill, dump):
+    drill.counts["dump"] = dump
+    assert await restore_drill.drill(_args()) == 2
+    assert drill.restored == []
+
+
 # ── 10. the image ──
 
 def test_the_image_has_a_pg18_client_and_a_pinned_rclone():
     src = "\n".join(ln for ln in (ROOT / "Dockerfile").read_text().splitlines() if not ln.lstrip().startswith("#"))
     assert "postgresql-client-18" in src
+    assert "0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76  /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc\" | sha256sum -c -" in src
     assert "rclone/rclone:" in src and "@sha256:" in src.split("rclone/rclone:")[1].split()[0]
 
 
