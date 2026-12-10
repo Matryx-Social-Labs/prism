@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.6] - 2026-12-10
+
+### Fixed — a brief is cut into points by one rule on every engine (T-064-d)
+- **Initials and dotted abbreviations are no longer cut in two.** "M.K. Stalin", "B.R. Ambedkar" and
+  "The U.S. President" were two points each, the name or the phrase split at its stop. Two or more single
+  letters, each with its stop, in any script, now never end a point. Measured on 332,813 distinct stored
+  briefs: 16,024 are cut differently from what the web showed.
+- **A sentence that starts with a figure is its own point.** "Five died. 12 were hurt." was one point; a
+  figure after a full stop now starts a new one, unless the word before the stop numbers it ("Sec. 144",
+  "Art. 370", "No. 12").
+- **One rule on every engine.** The `Intl.Segmenter` branch is gone: the web and the app (Hermes, which has
+  none) now use the same regex.
+
+### Known trades
+- About 5 briefs where a sentence really ends in "U.S." stay joined to the next sentence.
+- Lower-case "train no. 20608" is cut after "no." (2 briefs); it cannot be told from "He said no. 12 were hurt."
+
 ## [0.0.141.5] - 2026-12-10
 
 ### Fixed — the sitemap offers every story that asks to be indexed, not the first 50 (T-009-c)
