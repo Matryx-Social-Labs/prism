@@ -65,27 +65,32 @@ def _start_from_no_records(refuse_non_test_database: None) -> None:
     a reused database and passed in CI (T-032-d). Starting every run where CI
     starts makes run N the same as run 1, whichever test leaks next.
 
-    Only ever a `_test` database: this depends on the guard above. Two suites
-    running at once on one test database will lose each other's rows.
+    Only ever a `_test` database: this depends on the guard above. Any pytest
+    start empties it, so two runs at once on one test database (a single file
+    included) lose each other's rows.
     """
     import asyncio
 
     from sqlalchemy import text
-    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.exc import InterfaceError, OperationalError
 
     from common.db import get_engine, session_scope
 
     async def clear() -> None:
         try:
             async with session_scope() as s:
+                await s.execute(text("SELECT 1"))
+        except (OperationalError, InterfaceError, OSError):
+            # No database answers: the DB tests skip themselves, or fail under PRISM_REQUIRE_DB.
+            return
+        try:
+            async with session_scope() as s:
+                # ponytail: no lock between suites. Another suite's open transaction makes
+                # this fail after 10 s rather than hang; an advisory lock if overlap is real.
+                await s.execute(text("SET LOCAL lock_timeout = '10s'"))
                 await s.execute(text("TRUNCATE events CASCADE"))
-        except (SQLAlchemyError, OSError):
-            # No database: the DB tests skip themselves, or fail under PRISM_REQUIRE_DB.
-            pass
         finally:
-            engine = get_engine()
-            if engine is not None:
-                await engine.dispose()  # the pool belongs to this loop, not a test's
+            await get_engine().dispose()  # the pool belongs to this loop, not a test's
 
     asyncio.run(clear())
 

@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.51] - 2026-12-11
+
+### Fixed — the backend suite gives the same result on a reused test database (T-032-d)
+- **Every run starts with no records.** `tests/conftest.py` empties `events`, and the tables that hang off
+  it, once before the first test — only ever on a database whose name ends in `_test`. DB tests left
+  about 160 records a run; the feed keeps the newest 120 a sector, so after a few runs
+  `test_geo::test_feed_state_tiering` and then `test_atom_feed` failed locally and passed in CI.
+  Two pytest runs at once on one test database now lose each other's rows.
+- **The entity page tests remove the actors and records they seed.**
+- **The Ask route test no longer spends the real limits.** Each run used one of the address's 60 anonymous
+  questions a day in Redis; it now replaces the two brakes and asserts the route still calls them.
+- Tests only; nothing a reader or the API sees changes.
+
 ## [0.0.141.50] - 2026-12-11
 
 ### Changed — the API's schema says which record and feed keys every reply carries (T-032-c)

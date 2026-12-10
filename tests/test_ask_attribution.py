@@ -145,12 +145,17 @@ async def test_the_ASK_ROUTE_actually_passes_the_user_through(monkeypatch):
 
     # The Redis-side brakes count for real: each run spent one of the address's 60
     # anonymous questions a day and a little of the day's spend ceiling, until a
-    # reused workspace answered 429 (T-032-d). They have their own tests.
-    async def unthrottled(*a, **kw):
-        return None
+    # reused workspace answered 429 (T-032-d). The route must still ask them.
+    brakes = []
+
+    async def unthrottled(identity, ip, anonymous):
+        brakes.append(("burst", anonymous))
+
+    async def unspent(plan):
+        brakes.append(("spend", plan))
 
     monkeypatch.setattr(events, "ask_burst_ok", unthrottled)
-    monkeypatch.setattr(events, "ask_record_spend", unthrottled)
+    monkeypatch.setattr(events, "ask_record_spend", unspent)
 
     # The event lookup is the only database touch left on this path.
     async def fake_db():
@@ -190,5 +195,6 @@ async def test_the_ASK_ROUTE_actually_passes_the_user_through(monkeypatch):
                              json={"question": "who said it?"})
             assert r.status_code == 200, "anonymous Ask must keep working"
             assert seen["user_ref"] is None
+            assert brakes == [("burst", False), ("spend", "free"), ("burst", True), ("spend", "free")]
     finally:
         app.dependency_overrides.pop(events.get_db, None)
