@@ -452,9 +452,10 @@ class AuthToken(TimestampMixin, Base):
 
 
 class Session(TimestampMixin, Base):
-    """Bearer session. The client holds the raw token; we store its SHA-256 hash.
-    Bearer (not cookie) so there is no CSRF surface (N3). Revocable by deleting
-    the row."""
+    """A session. The client holds the raw token (Bearer header or HttpOnly
+    cookie); we store its SHA-256 hash. Revocable by deleting the row. A native
+    app's session names its device and slides its expiry on use; a web session
+    leaves the device fields empty and keeps its fixed expiry."""
 
     __tablename__ = "sessions"
 
@@ -462,6 +463,10 @@ class Session(TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    device_id: Mapped[str | None] = mapped_column(Text)
+    platform: Mapped[str | None] = mapped_column(Text)
+    app_version: Mapped[str | None] = mapped_column(Text)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LensUnlock(TimestampMixin, Base):

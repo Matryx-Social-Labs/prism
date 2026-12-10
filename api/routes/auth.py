@@ -5,15 +5,18 @@ console sender, so the flow works end-to-end in dev with no provider configured.
 """
 
 import re
+from datetime import datetime
+from typing import Literal
 from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import clear_session_cookie, get_current_user, session_token, set_session_cookie
+from api.schemas import Absent
 from common import auth, share_links
 from common.billing import plan_for
 from common.config import get_settings
@@ -26,6 +29,7 @@ from common.professions import grouped, is_valid_profession
 
 router = APIRouter()
 logger = get_logger(__name__)
+PRIVATE = "private, no-store"
 
 
 async def _welcome(email: str) -> None:
@@ -57,9 +61,18 @@ def safe_next(value: str | None) -> str | None:
     return value
 
 
+class DeviceIn(BaseModel):
+    """The native app install signing in (common/auth.Device)."""
+
+    id: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9._-]+$")
+    platform: Literal["ios", "android"]
+    app_version: str | None = Field(default=None, max_length=32, pattern=r"^[A-Za-z0-9.+-]+$")
+
+
 class VerifyRequest(BaseModel):
     token: str
     link: str | None = None
+    device: DeviceIn | None = None
 
 
 class ProfileRequest(BaseModel):
@@ -71,11 +84,36 @@ class ProfileRequest(BaseModel):
 
 
 class SessionResponse(BaseModel):
-    # No token: the session is the HttpOnly cookie set on this response, and a
-    # credential handed to page script is exactly what audit C5 retired.
+    # No token for the web: its session is the HttpOnly cookie set on this
+    # response, and a credential handed to page script is exactly what audit C5
+    # retired. Only a native sign-in (_native_device) gets the key.
     user_id: str
     email: str
     needs_profile: bool  # true → route the reader to onboarding
+    token: str | Absent = None
+
+
+def _native_device(request: Request, device: DeviceIn | None) -> auth.Device | None:
+    """The device to bind the session to, only for the native app. A browser
+    always sends Origin or Sec-Fetch-Site on a fetch POST, so a web page that
+    sends `device` still gets the cookie and is never handed a token to store.
+    So a native client must send neither Origin nor Sec-Fetch-Site, or it is
+    treated as a browser: it gets the cookie and no token."""
+    if device is None or "origin" in request.headers or "sec-fetch-site" in request.headers:
+        return None
+    return auth.Device(id=device.id, platform=device.platform, app_version=device.app_version)
+
+
+async def _start_session(db: AsyncSession, request: Request, response: Response, user_id: UUID,
+                         device: DeviceIn | None) -> str | None:
+    """Issue the session: a native device's token for the body, else the web cookie (None)."""
+    response.headers["Cache-Control"] = PRIVATE  # a credential: never a shared cache's to keep
+    native = _native_device(request, device)
+    token = await auth.create_session(db, user_id, native)
+    if native is not None:
+        return token
+    set_session_cookie(response, token)
+    return None
 
 
 class MeResponse(BaseModel):
@@ -149,8 +187,8 @@ async def request_link(body: MagicLinkRequest, db: AsyncSession = Depends(get_db
     return {"ok": True}
 
 
-@router.post("/api/v1/auth/verify", response_model=SessionResponse)
-async def verify(body: VerifyRequest, response: Response, background: BackgroundTasks,
+@router.post("/api/v1/auth/verify", response_model=SessionResponse, response_model_exclude_none=True)
+async def verify(body: VerifyRequest, request: Request, response: Response, background: BackgroundTasks,
                  db: AsyncSession = Depends(get_db)):
     verified = await auth.consume_magic_token(db, body.token)
     if verified is None:
@@ -159,13 +197,12 @@ async def verify(body: VerifyRequest, response: Response, background: Background
     if created:  # first verify only: a later sign-in finds the account and sends nothing
         background.add_task(_welcome, verified)
         await share_links.count_account(db, body.link)
-    token = await auth.create_session(db, user_id)
+    token = await _start_session(db, request, response, user_id, body.device)
     email = (
         await db.execute(text("SELECT email FROM users WHERE id = :i"), {"i": str(user_id)})
     ).scalar_one()
     needs_profile = not await auth.profile_complete(db, user_id)
-    set_session_cookie(response, token)
-    return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile)
+    return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile, token=token)
 
 
 class GoogleSignIn(BaseModel):
@@ -174,10 +211,11 @@ class GoogleSignIn(BaseModel):
     credential: str | None = None
     access_token: str | None = None
     link: str | None = None  # as MagicLinkRequest.link
+    device: DeviceIn | None = None  # as VerifyRequest.device
 
 
-@router.post("/api/v1/auth/google", response_model=SessionResponse)
-async def google_sign_in(body: GoogleSignIn, response: Response, background: BackgroundTasks,
+@router.post("/api/v1/auth/google", response_model=SessionResponse, response_model_exclude_none=True)
+async def google_sign_in(body: GoogleSignIn, request: Request, response: Response, background: BackgroundTasks,
                          db: AsyncSession = Depends(get_db)):
     """A Google ID token from the button or One Tap → the same session a
     consumed magic link gets. The verified email is the identity, so an address
@@ -195,10 +233,9 @@ async def google_sign_in(body: GoogleSignIn, response: Response, background: Bac
     if created:
         background.add_task(_welcome, email.strip().lower())
         await share_links.count_account(db, body.link)
-    token = await auth.create_session(db, user_id)
+    token = await _start_session(db, request, response, user_id, body.device)
     needs_profile = not await auth.profile_complete(db, user_id)
-    set_session_cookie(response, token)
-    return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile)
+    return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile, token=token)
 
 
 @router.post("/api/v1/auth/profile", response_model=MeResponse)
@@ -260,3 +297,52 @@ async def me(user_id: UUID = Depends(get_current_user), db: AsyncSession = Depen
         await db.execute(text("SELECT email FROM users WHERE id = :i"), {"i": str(user_id)})
     ).scalar_one()
     return MeResponse(plan=await plan_for(db, user_id), user_id=str(user_id), email=email)
+
+
+class SessionOut(BaseModel):
+    id: UUID
+    platform: str | None  # ios | android; null for a web session
+    app_version: str | None
+    last_seen_at: datetime | None
+    created_at: datetime
+    current: bool  # the session making this request
+
+
+class SessionsResponse(BaseModel):
+    sessions: list[SessionOut]
+
+
+class RevokedResponse(BaseModel):
+    revoked: int
+
+
+def _presented(request: Request, authorization: str = Header(default=""),
+               user_id: UUID = Depends(get_current_user)) -> tuple[UUID, str]:
+    """The signed-in reader and the session token they presented (401 without one)."""
+    return user_id, session_token(request, authorization) or ""
+
+
+@router.get("/api/v1/me/sessions", response_model=SessionsResponse)
+async def list_sessions(response: Response, me: tuple[UUID, str] = Depends(_presented),
+                        db: AsyncSession = Depends(get_db)):
+    """The reader's signed-in devices and browsers, newest first."""
+    response.headers["Cache-Control"] = PRIVATE
+    return {"sessions": await auth.list_sessions(db, *me)}
+
+
+@router.delete("/api/v1/me/sessions/{session_id}", status_code=204)
+async def revoke_session(session_id: UUID, me: tuple[UUID, str] = Depends(_presented),
+                         db: AsyncSession = Depends(get_db)) -> Response:
+    """Sign one of the reader's sessions out. 404 alike for another reader's
+    session and for none, so an id never reveals whether it exists."""
+    if not await auth.revoke_session_id(db, me[0], session_id):
+        raise HTTPException(status_code=404, detail="no such session")
+    return Response(status_code=204, headers={"Cache-Control": PRIVATE})
+
+
+@router.delete("/api/v1/me/sessions", response_model=RevokedResponse)
+async def revoke_other_sessions(response: Response, me: tuple[UUID, str] = Depends(_presented),
+                                db: AsyncSession = Depends(get_db)):
+    """Sign out everywhere but here: every other session of the reader's is revoked."""
+    response.headers["Cache-Control"] = PRIVATE
+    return {"revoked": await auth.revoke_other_sessions(db, *me)}
