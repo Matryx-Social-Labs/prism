@@ -10,7 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
-from api.routes.entity import INDEXABLE_MIN_RECORDS, indexable_sql, schema_type
+from api.queries.entities import INDEXABLE_MIN_RECORDS, indexable_sql
+from api.routes.entity import schema_type
 from common.db import session_scope
 from common.models import Entity, Event, EventEntity
 
@@ -202,7 +203,7 @@ async def test_a_record_tells_the_page_which_of_its_actors_are_stubs():
 async def test_a_storys_cast_says_which_actors_are_stubs():
     if not await _db_reachable():
         pytest.skip("no database")
-    from api.routes.trending import _cast_refs
+    from api.queries.stories import _cast_refs
 
     tag = uuid.uuid4().hex[:8]
     await _seed_actor(f"Fat {tag}", [], extra=INDEXABLE_MIN_RECORDS)

@@ -15,7 +15,7 @@ would re-roll the model and could drop quotes the row already has.
 Only `shared_fields.claims` is written (jsonb_set). Summary, entities, lens
 fields, tickers, cyber facts and the raw output are not read or written. No
 projection is rebuilt: an event's projection holds no claims — the record reads
-them from the enrichments on each request (api/routes/events.group_claims).
+them from the enrichments on each request (api/queries/records.group_claims).
 
     DATABASE_URL=postgresql+asyncpg://… uv run python -m tools.backfill_reported_claims            # dry run
     DATABASE_URL=postgresql+asyncpg://… uv run python -m tools.backfill_reported_claims --apply

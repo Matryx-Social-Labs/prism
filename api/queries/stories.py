@@ -9,7 +9,8 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.serialization import outlet_refs
+from api.queries.entities import indexable_sql
+from api.serialization import outlet_refs
 from common import outlets
 from common.db import wait_for_xact_lock
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
@@ -574,3 +575,21 @@ async def membership_drift(db: AsyncSession) -> tuple[int, int]:
         """
     ))).one()
     return drifted, compared
+
+
+async def _cast_refs(db: AsyncSession, names: list[str]) -> list[dict]:
+    """[{name, slug, indexable}] for the cast, slug omitted where no entity row matches."""
+    if not names:
+        return []
+    rows = (
+        await db.execute(
+            text(f"SELECT en.name, en.slug, {indexable_sql('en.id')} FROM entities en WHERE en.name = ANY(CAST(:names AS text[]))"),
+            {"names": names},
+        )
+    ).all()
+    by_name = {r[0]: (r[1], r[2]) for r in rows}
+    refs = []
+    for n in names:
+        slug, indexable = by_name.get(n, (None, False))
+        refs.append({"name": n, "slug": slug, "indexable": indexable})
+    return refs

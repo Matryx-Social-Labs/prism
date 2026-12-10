@@ -33,11 +33,10 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.entity import indexable_sql, speaker_fold, speaker_keys
-from api.routes.events import event_claim_verdicts, group_claims
-from api.routes.feed import CVE_ONLY_JSON
-from api.routes.serialization import build_feed_item
+from api.queries.entities import indexable_sql, speaker_fold, speaker_keys
+from api.queries.records import CVE_ONLY_JSON, event_claim_verdicts, group_claims
 from api.schemas import ArchiveDay, ArchiveIndex, FeedItem, StateHubPage, StateHubs
+from api.serialization import build_feed_item
 from common import outlets
 from common.db import get_db
 from common.images import placeholders, report_photo_join

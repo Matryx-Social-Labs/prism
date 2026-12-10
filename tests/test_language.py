@@ -7,7 +7,7 @@ ranks preferred-language coverage up.
 
 from datetime import UTC, datetime
 
-from api.routes.serialization import _pick_headline
+from api.serialization import _pick_headline
 from common.lenses import get_lens
 from personalization.ranking import score_event
 

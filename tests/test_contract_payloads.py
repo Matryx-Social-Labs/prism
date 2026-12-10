@@ -179,7 +179,7 @@ async def test_a_lens_whose_facts_were_never_written_has_none(world):
 async def test_a_clip_word_that_cannot_be_typed_is_skipped_not_a_500():
     """ClipOut.words is (str, float, float); the stored words are JSON a
     transcriber wrote, so the producer drops what does not fit."""
-    from api.routes.events import clip_words
+    from api.queries.records import clip_words
     from api.schemas import ClipOut, ClipShow
 
     stored = [

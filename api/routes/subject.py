@@ -9,14 +9,13 @@ the path is a dotted string with a `text_pattern_ops` index.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.serialization import build_feed_item
+from api.queries.records import subject_counts, subject_record_count, subject_records
 from api.schemas import SubjectNode, SubjectPage, SubjectTree
+from api.serialization import build_feed_item
 from common import outlets, subjects
 from common.db import get_db
-from common.images import placeholders, report_photo_join
 from common.lenses import get_lens
 
 router = APIRouter()
@@ -47,19 +46,7 @@ async def get_subjects(response: Response, db: AsyncSession = Depends(get_db)) -
     node's own page counts its whole archive instead; the two numbers answer
     different questions and are deliberately not the same."""
     response.headers["Cache-Control"] = TREE_CACHE
-    rows = (
-        await db.execute(
-            text(
-                """
-                SELECT subject_path, count(*) AS n FROM events
-                WHERE subject_path IS NOT NULL AND merged_into IS NULL
-                  AND COALESCE(jsonb_array_length(projection->'source_slugs'), 0) > 0
-                  AND last_updated_at > now() - interval '30 days'
-                GROUP BY subject_path
-                """
-            )
-        )
-    ).all()
+    rows = await subject_counts(db)
     # A story on a leaf counts for every ancestor: `civic` holds what
     # `civic.crime.violent` holds.
     counts: dict[str, int] = {}
@@ -87,47 +74,9 @@ async def get_subject(
         raise HTTPException(status_code=404, detail="no such subject")
     response.headers["Cache-Control"] = NODE_CACHE
 
-    rows = (
-        await db.execute(
-            text(
-                f"""
-                SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.regions,
-                       img.image_url AS image_url, e.projection, e.last_updated_at,
-                       e.occurred_at, img.slug AS image_source_slug
-                FROM events e
-                {report_photo_join("e")}
-                -- The node AND everything under it: `civic.crime` is the violent,
-                -- the property and the ones we could not split.
-                WHERE (e.subject_path = :path OR e.subject_path LIKE :prefix)
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-                  AND e.merged_into IS NULL
-                ORDER BY e.last_updated_at DESC
-                LIMIT :limit
-                """
-            ),
-            {"path": path, "prefix": f"{path}.%", "limit": limit,
-             "placeholders": list(await placeholders(db))},
-        )
-    ).mappings().all()
+    rows = await subject_records(db, path, limit)
 
-    total = (
-        await db.execute(
-            text(
-                """
-                -- No window: this counts what the page LISTS, and the page lists
-                -- the archive newest first. The tree's own counts are windowed
-                -- because they answer a different question (is this node alive
-                -- now), and a page that said "0 stories" above two stories is
-                -- the bug that taught us to keep the two apart.
-                SELECT count(*) FROM events
-                WHERE (subject_path = :path OR subject_path LIKE :prefix)
-                  AND COALESCE(jsonb_array_length(projection->'source_slugs'), 0) > 0
-                  AND merged_into IS NULL
-                """
-            ),
-            {"path": path, "prefix": f"{path}.%"},
-        )
-    ).scalar_one()
+    total = await subject_record_count(db, path)
 
     registry = await outlets.registry(db)
     active_lens = get_lens(lens)
