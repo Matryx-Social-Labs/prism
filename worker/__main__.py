@@ -150,6 +150,20 @@ async def _story_merger() -> None:
             logger.exception("story_merge_error")
 
 
+async def _record_merger() -> None:
+    """Fold duplicate records into one (correlation/merge.run_scheduled), the
+    safety net under the live attach. PRISM_RECORD_MERGE; off does nothing."""
+    from common.config import get_settings
+    from correlation.merge import run_scheduled
+
+    while True:
+        await asyncio.sleep(get_settings().prism_record_merge_interval_s)
+        try:
+            await run_scheduled(get_settings().prism_record_merge)
+        except Exception:
+            logger.exception("record_merge_error")
+
+
 QUOTES_INTERVAL_S = int(os.environ.get("PRISM_QUOTES_INTERVAL_S", "900"))
 
 
@@ -393,6 +407,7 @@ async def main(stages: list[str]) -> None:
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))
+        tasks.append(asyncio.create_task(_record_merger()))
         tasks.append(asyncio.create_task(_quote_reconciler()))
         tasks.append(asyncio.create_task(_lens_brief_sweeper()))
 

@@ -540,3 +540,31 @@ async def record_pairs(judged: list[tuple[uuid.UUID, list[tuple[Candidate, float
     async with session_scope() as s:
         for founder, scored, model in judged:
             await record(s, article_id=founder, scored=scored, model=model, mode=PAIR_MODE)
+
+
+async def run_scheduled(mode: str, days: int = 2) -> int:
+    """The worker's hourly pass (PRISM_RECORD_MERGE). Shadow and live both keep
+    this run's answers, so the next run asks Jev only about pairs it never
+    answered (_known); shadow logs each would-be merge, live folds each. Returns
+    the merges planned (shadow) or applied (live)."""
+    if mode not in ("shadow", "live"):
+        return 0
+    plan = await plan_events(days=days)
+    await record_pairs(plan.judged)
+    logger.info("record_merge_planned", mode=mode, merges=len(plan.merges), records=plan.records,
+                calls=plan.calls, reused=plan.reused, failed=plan.failed, unasked=plan.unasked, cost=plan.cost)
+    if mode == "shadow":
+        for m in plan.merges:
+            logger.info("record_merge_shadow", absorbed=str(m.absorbed), survivor=str(m.survivor), noul=m.noul)
+        return len(plan.merges)
+    applied = 0
+    for m in plan.merges:
+        try:
+            if not await apply(m):
+                continue
+        except Exception:  # one fold failing must not stop the rest; the next run plans it again
+            logger.exception("record_merge_failed", absorbed=str(m.absorbed), survivor=str(m.survivor))
+            continue
+        applied += 1
+        logger.info("record_merge_applied", absorbed=str(m.absorbed), survivor=str(m.survivor), noul=m.noul)
+    return applied
