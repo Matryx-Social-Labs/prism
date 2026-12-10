@@ -3,6 +3,14 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.47] - 2026-12-10
+
+### Changed — the labeller's internal routes have their own file (T-032 phase 5b)
+- **No change to what runs.** The labelling types and the five labelling calls (join a batch, the guide, a
+  batch, a task, an answer) moved unchanged from `web/src/lib/api.ts` to `web/src/lib/label-api.ts`. They call
+  internal routes that are not in the published schema, so they stay hand-written; everything left in
+  `api.ts` that calls a published route goes through the generated client. `api.ts` is 971 lines (was 1,224).
+
 ## [0.0.141.46] - 2026-12-10
 
 ### Changed — briefs, sign-in, billing, watchlist and grievance calls are read through the generated API client (T-032 phase 5a)
