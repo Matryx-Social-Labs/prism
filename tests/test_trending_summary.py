@@ -86,3 +86,99 @@ async def test_an_unlisted_story_loses_its_summary(world):  # noqa: F811
     await _refresh()
     async with session_scope() as s:
         assert (await s.execute(text("SELECT summary FROM stories WHERE id = :i"), {"i": str(sid)})).scalar() is None
+
+
+async def _story_with(world, s, n: int, source_count: int) -> str:  # noqa: F811
+    """A listed story of `n` records, one report each from one feed, the first with a photo."""
+    feed = await world.source(s, f"m{n}", "en")
+    sid = await world.story_row(s)
+    members = [await world.record(s, T0 + timedelta(days=k), story=sid, facet="event") for k in range(n)]
+    for ev in members:
+        await world.report(s, ev, feed, T0)
+    await s.execute(text("UPDATE raw_items SET image_url = :u WHERE id = :r"),
+                    {"u": f"https://example.org/{world.tag}-{n}.jpg", "r": str(world.raws[-n])})
+    return await world.attach(s, sid, members, source_count=source_count)
+
+
+async def test_a_page_of_stored_and_live_rows_gives_each_story_its_own(world):  # noqa: F811
+    async with session_scope() as s:
+        slugs = [await _story_with(world, s, n, 50 - n) for n in (1, 2, 3)]  # listed in this order
+    await _refresh()
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET summary = NULL WHERE slug = :s"), {"s": slugs[1]})
+    listed = [await _listed(slug) for slug in slugs]
+    assert [x["developments"] for x in listed] == [1, 2, 3]
+    assert [[p["url"] for p in x["photos"]] for x in listed] == [
+        [f"https://example.org/{world.tag}-{n}.jpg"] for n in (1, 2, 3)]
+
+
+async def test_a_summary_missing_a_key_is_counted_live(world):  # noqa: F811
+    slug = await _seeded(world)
+    await _refresh()
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET summary = summary - 'filed' WHERE slug = :s"), {"s": slug})
+    listed = await _listed(slug)
+    assert (listed["developments"], listed["days"], listed["source_count"]) == (3, 4, 2)
+    page = (await _get(f"/api/v1/trending/{slug}")).json()
+    assert page["counts"]["developments"] == 3
+
+
+async def _xmin(slug: str) -> str:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT xmin::text FROM stories WHERE slug = :s"), {"s": slug})).scalar()
+
+
+async def test_an_unchanged_story_is_not_rewritten(world):  # noqa: F811
+    slug = await _seeded(world)
+    await _refresh()
+    before = await _xmin(slug)
+    await _refresh()
+    assert await _xmin(slug) == before
+
+
+async def test_a_failing_summary_writer_is_logged_and_the_tick_goes_on(monkeypatch):
+    """The writer raises: logged at error with the exception, the next tick still runs,
+    and its transaction is held to a 30 s statement timeout."""
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    from structlog.testing import capture_logs
+
+    from api.routes import trending
+    from common import db
+    from common.config import get_settings
+    from correlation import heat, stories
+    from worker import __main__ as worker_main
+
+    calls: list[str] = []
+    timeouts: list[str | None] = []
+
+    @asynccontextmanager
+    async def scope(statement_timeout=None):
+        timeouts.append(statement_timeout)
+        yield None
+
+    async def refresh(session, **kwargs):
+        calls.append("refresh_stories")
+        if calls.count("refresh_stories") == 2:
+            raise asyncio.CancelledError
+
+    async def breaking(session):
+        calls.append("breaking")
+
+    async def summaries(session):
+        calls.append("summaries")
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(db, "session_scope", scope)
+    monkeypatch.setattr(stories, "refresh_stories", refresh)
+    monkeypatch.setattr(heat, "mark_breaking", breaking)
+    monkeypatch.setattr(trending, "refresh_summaries", summaries)
+    monkeypatch.setattr(get_settings(), "prism_stories", "live")
+    monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
+    with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
+        await worker_main._trending_reconciler()
+    assert calls == ["refresh_stories", "breaking", "summaries", "refresh_stories"]
+    assert timeouts[2] == "30s"
+    said = [x for x in logs if x["event"] == "story_summaries_error"]
+    assert [(x["log_level"], x.get("exc_info")) for x in said] == [("error", True)]

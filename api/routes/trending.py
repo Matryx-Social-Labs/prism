@@ -21,7 +21,7 @@ from api.routes.entity import indexable_sql
 from api.routes.serialization import outlet_refs
 from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDetail
 from common import outlets
-from common.db import get_db
+from common.db import get_db, wait_for_xact_lock
 from common.images import REAL_PHOTO_SQL, hi_res, placeholders
 from common.stories import boundary_status, listed_sql, story_indexable
 from common.taxonomy import TAXONOMY
@@ -58,7 +58,8 @@ async def trending(
                 SELECT st.slug, st.label, st."cast" AS cast, st.source_count, st.velocity,
                        st.sector, st.regions, st.hero_event_id, st.summary,
                        -- the members only where they are counted live: 13k ids are not detoasted
-                       CASE WHEN st.summary IS NULL THEN st.member_event_ids END AS member_event_ids,
+                       CASE WHEN st.summary ?& CAST(:summary_keys AS text[]) THEN NULL
+                            ELSE st.member_event_ids END AS member_event_ids,
                        st.first_seen_at, st.last_updated_at, st.anchor_event_id,
                        coalesce(st.pinned_until > now(), false) AS pinned,
                        e.title AS hero_title, e.image_url AS hero_image
@@ -75,7 +76,8 @@ async def trending(
                 LIMIT :lim
                 """
             ),
-            {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit},
+            {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit,
+             "summary_keys": list(SUMMARY_KEYS)},
         )
     ).mappings().all()
     counts, photos = await _list_counts_and_photos(db, rows)
@@ -298,7 +300,7 @@ async def _photo_rows(db: AsyncSession, member_ids_per_story: list[list], limit:
                     OFFSET 0
                 ) ri
                 WHERE {REAL_PHOTO_SQL}
-                ORDER BY ri.published_at DESC NULLS LAST
+                ORDER BY ri.published_at DESC NULLS LAST, ri.url  -- a fixed order: refresh_summaries rewrites only on change
                 """
             ),
             {"ids": all_ids, "placeholders": furniture},
@@ -329,6 +331,14 @@ def _photos_out(rows: list[dict], reg: dict) -> list[dict]:
     ]
 
 
+SUMMARY_KEYS = ("n", "first", "last", "filed", "photos")
+
+
+def stored_summary(s) -> dict | None:
+    """A summary the list can serve, else None (counted live): one missing a key is treated as absent."""
+    return s if isinstance(s, dict) and all(k in s for k in SUMMARY_KEYS) else None
+
+
 def from_summary(s: dict, reg: dict) -> tuple[dict, list[dict]]:
     """A stored summary (refresh_summaries) as the counts and photos the live path prints."""
     span = (s["n"], datetime.fromisoformat(s["first"]), datetime.fromisoformat(s["last"])) if s["n"] else None
@@ -337,13 +347,13 @@ def from_summary(s: dict, reg: dict) -> tuple[dict, list[dict]]:
 
 async def _list_counts_and_photos(db: AsyncSession, rows: list) -> tuple[list[dict], list[list[dict]]]:
     """The list's counts and photos: from the stored summary, else (none yet) live."""
-    live = [r for r in rows if r.get("summary") is None]
-    live_counts = iter(await story_counts(db, [story_members(r) for r in live]))
-    live_photos = iter(await story_photos(db, [r["member_event_ids"] or [] for r in live]))
+    live = [i for i, r in enumerate(rows) if stored_summary(r.get("summary")) is None]
+    counts = await story_counts(db, [story_members(rows[i]) for i in live])
+    photos = await story_photos(db, [rows[i]["member_event_ids"] or [] for i in live])
+    by_row = dict(zip(live, zip(counts, photos, strict=True), strict=True))
     reg = await outlets.registry(db) if len(live) < len(rows) else {}
-    stored = [(next(live_counts), next(live_photos)) if r.get("summary") is None else from_summary(r["summary"], reg)
-              for r in rows]
-    return [c for c, _ in stored], [p for _, p in stored]
+    out = [by_row[i] if i in by_row else from_summary(r["summary"], reg) for i, r in enumerate(rows)]
+    return [c for c, _ in out], [p for _, p in out]
 
 
 SUMMARY_CHUNK = 50  # stories per refresh_summaries batch
@@ -352,7 +362,9 @@ SUMMARY_CHUNK = 50  # stories per refresh_summaries batch
 async def refresh_summaries(db: AsyncSession) -> int:
     """Write `summary` for every listed story (common/stories.listed_sql) and clear it on
     the rest, so no unserved story keeps stale inputs. The worker's trending tick, after
-    refresh_stories commits. `summary` is this function's alone: a whole-value write."""
+    refresh_stories commits. `summary` is this function's alone: a whole-value write.
+    Accepted bound: stored values lag membership by at most one tick; a newly listed story
+    is computed live until the next tick. Returns the rows rewritten (unchanged ones are not)."""
     rows = (await db.execute(text(
         f"SELECT id, member_event_ids, hero_event_id FROM stories st WHERE {listed_sql('st')}"
     ))).mappings().all()
@@ -363,12 +375,15 @@ async def refresh_summaries(db: AsyncSession) -> int:
         photos = await _photo_rows(db, [r["member_event_ids"] or [] for r in chunk], STORY_PHOTOS)
         out += [{"id": str(r["id"]), "summary": _summary(span, filed, pics)}
                 for r, (span, filed), pics in zip(chunk, inputs, photos, strict=True)]
-    await db.execute(text(
+    # The story writers' lock (assign_story, apply_merges), taken after the reads: the UPDATEs
+    # lock story rows, and taking them in another order than those writers could deadlock.
+    await wait_for_xact_lock(db, "stories.assign")
+    written = await db.execute(text(
         "UPDATE stories SET summary = x.summary FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(id uuid, summary jsonb) "
-        "WHERE stories.id = x.id"
+        "WHERE stories.id = x.id AND stories.summary IS DISTINCT FROM x.summary"
     ), {"rows": json.dumps(out)})
     await db.execute(text(f"UPDATE stories st SET summary = NULL WHERE st.summary IS NOT NULL AND NOT {listed_sql('st')}"))
-    return len(out)
+    return written.rowcount
 
 
 def _summary(span: tuple | None, filed: dict, photos: list[dict]) -> dict:
@@ -531,7 +546,7 @@ async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: lis
     in one story_counts call. The whole story's come from its stored summary when it has
     one, as the list's do; the ends are always counted live."""
     end_ids = [[d["id"]] for d in ends]
-    if summary is None:
+    if stored_summary(summary) is None:
         whole, *per_end = await story_counts(db, [members, *end_ids])
     else:
         whole, per_end = from_summary(summary, await outlets.registry(db))[0], await story_counts(db, end_ids)

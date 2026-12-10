@@ -93,6 +93,8 @@ async def _analysis_sweeper() -> None:
 
 
 TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
+# refresh_summaries' slowest statement measured on production is 0.8 s: not the tick's 600 s.
+SUMMARIES_STATEMENT_TIMEOUT = "30s"
 
 
 async def _trending_reconciler() -> None:
@@ -124,7 +126,7 @@ async def _trending_reconciler() -> None:
         # hold the row locks refresh_stories took (assign_story's _join waits on them).
         try:
             if get_settings().prism_stories == "live":
-                async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
+                async with session_scope(SUMMARIES_STATEMENT_TIMEOUT) as session:
                     await refresh_summaries(session)
         except Exception:
             logger.exception("story_summaries_error")
