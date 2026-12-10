@@ -26,10 +26,11 @@
   // that lands at a line's start is not seen and none is left at a line's end. The first one is never seen, so it is not read.
   // tail: the last part (a quote's outlet and time) starts its own line at compact
   // tailAt: the index of the part that starts a line of its own at compact (a quote's language, outlet and time)
-  function facts(parts, cls, tailAt) {
+  // end: markup set after the line, at its far end (an edition item's chevron)
+  function facts(parts, cls, tailAt, end) {
     return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span class="facts-row">' + parts.map(function (p, i) {
       return (i === tailAt ? '<span class="facts-break"></span>' : '') + '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
-    }).join('') + '</span></p>';
+    }).join('') + '</span>' + (end || '') + '</p>';
   }
   // Nastaliq closes the space after a figure: in a part that holds Urdu, a figure followed by a word keeps 4 px after it.
   function clear(html) {
@@ -67,8 +68,8 @@
     var name = '<bdi' + (h.outletLang ? at(h.outletLang) : '') + '>' + esc(h.outlet) + '</bdi>';
     return '<p class="facts-line soft"><bdi>' + esc(h.line).replace(esc(h.outlet), function () { return name; }) + '</bdi></p>';
   };
-  UI.countFacts = function (item, L) {
-    return facts([esc(P.countLine(item, L || LANG).sentence), timeTag(item.latestPublishedAt, L)]);
+  UI.countFacts = function (item, L, end) {
+    return facts([esc(P.countLine(item, L || LANG).sentence), esc(t('latest', {}, L)) + ' ' + timeTag(item.latestPublishedAt, L)], '', null, end);
   };
   function sheetLink(h, href) { return '<a class="sheet-link" href="' + (href || 'record.html') + '">' + esc(h.text) + '</a>'; }
   UI.photo = function (ph, L) {
@@ -105,10 +106,10 @@
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2', d = edge(h.lang, L);
     return '<li class="sheet item"' + d + '><p class="pos label">' + esc(P.count(i + 1)) + (o.read ? UI.readMark(L) : '') + '</p>' +
       (isTest(it) ? UI.testLabel(L) : '') +
-      '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L) +
+      '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L, opens(L)) +
       (o.photo && it.photo ? UI.photo(it.photo, L) : '') +
       (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L) : '') +
-      (it.story ? UI.belongs(it.story, L) : '') + opens(L) + '</li>';
+      (it.story ? UI.belongs(it.story, L) : '') + '</li>';
   };
   // A row: its headline, one line of facts with two items at most, its state in words (README §4 Today 5).
   // o.before: a first line (a development's time) · o.whose: whose headline it is · o.noCount: no count line (a development)

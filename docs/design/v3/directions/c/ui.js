@@ -145,13 +145,17 @@
   // A line of parts. Each part carries its " · " before it (drawn by CSS), and the line clips the one that lands at a
   // line's start, so a dot is drawn only between two parts that share a line.
   function partsOf(parts) { return '<span class="parts">' + parts.map(function (p) { return '<span class="part">' + p + '</span>'; }).join('') + '</span>'; }
-  function facts(parts, tag, cls) {
+  // tail: markup after the parts (an edition item's arrow at the end of its count line).
+  function facts(parts, tag, cls, tail) {
     tag = tag || 'p';
-    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '">' + partsOf(parts) + '</' + tag + '>';
+    return '<' + tag + ' class="facts' + (cls ? ' ' + cls : '') + '">' + partsOf(parts) + (tail || '') + '</' + tag + '>';
   }
   // A sentence from P that holds " · ", as a line of parts; each part escaped by f (glue, or fig for figures).
   function factsOf(s, f, tag, cls) { return facts(String(s).split(' · ').map(function (p) { return (f || glue)(p); }), tag, cls); }
-  function countFacts(item) { return facts([fig(P.countLine(item).sentence), fig(P.time(item.latestPublishedAt), true)]); }
+  // The count sentence, then `Latest` and the time of the latest report; go: the arrow that says the item opens.
+  function countFacts(item, go) {
+    return facts([fig(P.countLine(item).sentence), esc(T('latest')) + ' ' + fig(P.time(item.latestPublishedAt), true)], 'p', '', go ? opens() : '');
+  }
   // A block's lines share the edge its headline or quote starts at (README §4): `end` where that text runs the other
   // way from the page. Each string keeps its own dir.
   function edge(dir) { return ' data-edge="' + (dir === P.dirOf(P.params.lang) ? 'start' : 'end') + '"'; }
@@ -198,7 +202,7 @@
     o = o || {};
     var h = P.headline(item);
     return '<li class="item"' + edge(h.dir || P.dirOf(h.lang)) + '><p class="pos facts"><span class="fig">' + pos + '</span>' + (o.read ? readMark() : '') + '</p>' +
-      testLabel(item.test || h.test) + whose(h, 'h2', 'h-item', false, true) + countFacts(item) +
+      testLabel(item.test || h.test) + whose(h, 'h2', 'h-item') + countFacts(item, true) +
       (o.photo && item.photo ? photo(item.photo) : '') + (item.quote ? quote(item.quote) : '') + (item.story ? partOf(item.story) : '') + '</li>';
   }
   // o: read, focus. A row is its headline (the whole row is its target), one facts line, and its state in words.

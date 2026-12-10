@@ -9,7 +9,7 @@ with a WCAG relative-luminance script (checked: `#767676` on white = 4.54), prin
 2. **A sheet means "this opens", only.** Its page is that sheet, opened; what opens from there lies on the ground beneath it.
 3. **Two voices.** A serif at weight 400, set large, for the news's own words; Noto Sans for the product's. No monospace.
 4. **One hue, plum, on actions only.** No fill is tinted with it. Every state is a word. No red, green or amber.
-5. **Three signs for a tap:** a sheet, its first line ending in a chevron, opens a page · an underline is a link · a capsule acts in place.
+5. **Three signs for a tap:** a sheet, its first line (an edition item's count sentence) ending in a chevron, opens a page · an underline is a link · a capsule acts in place.
 
 ## 2. Palette, light and dark, with computed contrast
 
@@ -82,7 +82,10 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
   162 px (19% of 844; 25% of 640). With a four-line headline and a three-line quote, sheet two starts at 559: 229 px of it show.
 - **A sheet:** 12 px corners, 16 px inside, one shadow in light. Its first line is a label (the position on an edition item,
   with a tick and `Read` beside it once read; the time on a development) or its headline, and it ends, at the far end, in the
-  chevron: 20 px, `--ink-soft`, pointing the way the page reads, centred on that line; it takes no tap of its own. The rows of `Everything reported today` are 12 px inside and
+  chevron: 20 px, `--ink-soft`, pointing the way the page reads, centred on that line; it takes no tap of its own. On an edition
+  item the chevron ends the count sentence instead, the way to every report of the event, so the outlet's headline above it is
+  not taken for that outlet's article. From expanded up a development's time stands in an 88 px gutter at the sheet's start
+  (the rail's width), its headline beside it 16 px on, so the times read down one column. The rows of `Everything reported today` are 12 px inside and
   8 apart, so the list reads apart from the edition above it; every other sheet keeps 16. Inside a sheet there is never a sheet, a badge or a
   tile: its only fills are a filled capsule and, in an opened page, a reading's block; its only picture, one credited
   photograph. What cannot be opened is never a sheet: the edition head, the end block and headings are text on the ground.
@@ -102,7 +105,7 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 
 | Thing | How B shows it |
 |---|---|
-| The count; how widely, on a row | The sentence `Reported by {k} outlets in {l} languages · {time}`, once an item, plain: facts-line type, one weight, in ink. Nothing else says it: no bar, no logos, no language codes, no tiles |
+| The count; how widely, on a row | The sentence `Reported by {k} outlets in {l} languages · Latest {time}`, once an item, plain: facts-line type, one weight, in ink. Nothing else says it: no bar, no logos, no language codes, no tiles |
 | How widely, inside a record | `Who reported it`: `{k} of the {N} outlets Prism reads`, then the split as labelled counts in words, one kind a line (a kind with no outlets is not printed), then one row a report: the outlet's name and its time, plain facts type; the headline as printed, with its `lang`, underlined, since it opens the report; `[n]`, tied to the headline's last word, 14 px Noto Sans in every script. No bar is drawn at any count |
 | One source or many | `One source so far`, words in ink at the facts line's size and weight, on its own line under the count. Many sources is the ordinary state and says nothing |
 | Moving or gone quiet | Every story row says which, in words: `Latest` before its time, or `Nothing new in {d} days.` in ink. On the story: `Last development`. Nothing is faded |
@@ -114,14 +117,14 @@ Seven sizes, whole px: **12 · 14 · 16 · 20 · 24 · 30 · 38**. The serif is 
 
 | Sign or state | Means | Where and how |
 |---|---|---|
-| A sheet | Opens a page. The whole sheet is its headline's target | On the ground only: an edition item, a row, a search result, a development, the story a record belongs to. Its first line ends in the chevron |
+| A sheet | Opens a page. The whole sheet is its headline's target | On the ground only: an edition item, a row, a search result, a development, the story a record belongs to. Its first line ends in the chevron; an edition item's count sentence does |
 | An underline | A link | 1 px `--accent`, always under what opens: the story link in an item, a report's headline as printed, each of the four figures, `Latest`'s and `Began`'s headlines. An outlet's name is never underlined. Inside a sheet, on the way back and in the footer the linked words are ink; the figures are accent. Inside a list of reports the underline is `--edge`, so a record's fifty do not rule it; `Latest`, `Began` and the story under `Part of` keep `--accent` |
 | A capsule | Acts in place. Filled `--accent`: the one main action of a page, and nothing else | Outlined, label in ink 600: `Follow` on an item, `Share`, a chip, the search field; `{n} more` is outlined with its label at 400, the unchosen chip's weight. Filled: Today `Tell me when tomorrow's edition is ready` · a record `Ask about this story` · a story `Follow` · an error `Try again` |
 | `Follow` and `Share` | — | On an item: the sheet's last row, the story link at its start and `Follow` at its end, outlined, each 44 high. In the story header: `Follow` filled, then `Share` outlined, one row closing the header. Once followed it reads `Following` with a tick and is outlined |
 | Selected chip | One of a row is chosen | Outlined like the rest, a tick before its label, the label 600: the form `Following` has. Unselected: outlined, label in ink 400 |
 | Busy · unavailable · an input in error | — | Busy: the words change as the spec gives them (`Following…` / `Unfollowing…`), `--press` is held on it until the answer, and it is `aria-busy` and `aria-disabled`, never `disabled`; nothing spins. Unavailable: outlined, label 400 in `--ink-soft`, the reason as a facts line beside it; never filled, never faded. In error: the outline stays 1 px `--edge`; the message is a label in ink, 14 px 600, on its own line under the field (`role="alert"`, `aria-describedby`, `aria-invalid`); no colour, icon or heavier outline says it |
-| A panel | Something opened in place that blocks the page | `--sheet` over `--scrim`, 12 px corners, its title a product heading at the top start, a `Close` capsule at the top end, its list scrolling inside. Compact: full width from the bottom edge, 85% of the height at most. From medium up: centred, 560 px wide, 24 px inside, 80% of the height at most, no motion |
-| Toast | A brief confirmation, not a control | An inset: 8 px corners, `--ink` fill, label in `--ground`, 16 px above the bottom bar; it leaves after 4 s, and a tap does nothing |
+| A panel | Something opened in place that blocks the page | `--sheet` over `--scrim`, 12 px corners, its title a product heading at the top start, a `Close` capsule at the top end, its list scrolling inside. Compact: full width from the bottom edge, 85% of the height at most. From medium up: a side panel at the end edge, 560 px wide, the full height, 12 px corners on its start side, 24 px inside, no motion; the page it was opened from stays in view beside it |
+| Toast | A brief confirmation, not a control | An inset: 8 px corners, `--ink` fill, label in `--ground`, 16 px above the bottom bar; it leaves after 4 s, and a tap does nothing. It has no close: it leaves on its own and `Link copied` has nothing to undo |
 
 ## 8. Navigation at each width, for both kinds of page
 
@@ -185,7 +188,7 @@ logos · badges · red, green or amber · an accent-tinted fill · a count in a 
 
 | Question | B's answer |
 |---|---|
-| The count sentence on a row, once | Under the headline and whose headline it is: plain Noto Sans 400, 14 px, ink, with its time. Printed nowhere else on the row |
+| The count sentence on a row, once | Under the headline and whose headline it is: plain Noto Sans 400, 14 px, ink, with `Latest` and its time. Printed nowhere else on the row |
 | One source or many, moving or quiet, in greyscale | Words in ink on a line of their own: `One source so far`; `Latest` before a time, or `Nothing new in {d} days.` No colour, fade or line form takes part |
 | Today's first screen; where the first headline starts | The wordmark row, `Today · {date}` at 16 px, one facts line, then sheet one whole and the top of sheet two, over the bottom bar. The first headline, 30 px, starts at 162 px: 19% of 844, 25% of 640 (§5) |
 | The lead item with and without a photograph | Without: sheet one differs from the rest only by its 30 px headline. With: the photograph sits inside the sheet after the count sentence, 326 px wide at 390, 8 px corners, its credit under it. The headline does not move |
