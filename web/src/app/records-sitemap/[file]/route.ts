@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 import { lastmodTag, unavailable, xmlResponse } from "@/lib/sitemapXml";
 
@@ -12,11 +12,11 @@ const MONTH_FILE = /^(\d{4}-(?:0[1-9]|1[0-2]))\.xml$/;
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }): Promise<Response> {
   const month = MONTH_FILE.exec((await params).file)?.[1];
   if (!month) return new Response("not found", { status: 404 });
-  let records: { id: string; lastmod?: string | null }[];
+  let records;
   try {
-    const res = await fetch(`${API_URL}/api/v1/sitemap/records?month=${month}`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`api ${res.status}`);
-    records = (await res.json()).records ?? [];
+    const { data, response } = await api.GET("/api/v1/sitemap/records", { params: { query: { month } }, cache: "no-store" });
+    if (!response.ok || !data) throw new Error(`api ${response.status}`);
+    records = data.records ?? [];
   } catch {
     return unavailable();
   }

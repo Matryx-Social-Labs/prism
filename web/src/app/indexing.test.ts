@@ -9,6 +9,7 @@ import SubjectPageRoute, { generateMetadata as subjectMetadata } from "@/app/sub
 import { generateMetadata as entityMetadata } from "@/app/entity/[slug]/page";
 import { generateMetadata as arcMetadata } from "@/app/trending/[slug]/page";
 import { renderToString } from "react-dom/server";
+import { API_URL } from "@/lib/api";
 
 // What Search Console reported (2026-09-21: 4 of 36 pages indexed, 29 "crawled -
 // currently not indexed") and the crawl of our own sitemaps found (2026-09-27,
@@ -169,6 +170,15 @@ describe("records and stories that should not be indexed say so", () => {
     }));
     const entry = (await sitemap()).find((e) => e.url.endsWith("/story/multi"));
     expect(entry?.lastModified).toBe(rebuilt);
+  });
+
+  it("the news sitemap asks the API's news query, never cached", async () => {
+    const f = vi.fn<(input: string | Request) => Promise<Response>>(async () => Response.json({ records: [] }));
+    vi.stubGlobal("fetch", f);
+    expect((await newsSitemap()).status).toBe(200);
+    const req = f.mock.calls[0][0];
+    expect(typeof req === "string" ? req : req.url).toBe(`${API_URL}/api/v1/sitemap/news`);
+    expect((req as Request).cache).toBe("no-store");
   });
 
   it("the news sitemap is a 503 to come back to when the API is down, never an empty file", async () => {
