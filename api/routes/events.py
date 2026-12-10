@@ -26,8 +26,10 @@ from api.schemas import (
     ClaimOut,
     ClipOut,
     ClipShow,
+    CyberFacts,
     EntityOut,
     EventDetail,
+    FinanceFacts,
     FollowUpRef,
     FollowUps,
     ImpactOut,
@@ -93,6 +95,8 @@ router = APIRouter()
 # The reads a lens quota or the Ask cap meters: their own router, tagged `metered` (api/main.ROUTERS).
 metered = APIRouter()
 
+# The model of each projection key a paid lens's facts live under (PAID_LENS_FIELDS).
+FACTS_MODEL = {"cyber": CyberFacts, "finance": FinanceFacts}
 
 CONTEXT_CHARS = 220
 
@@ -724,12 +728,14 @@ async def _brief_of(db: AsyncSession, event_id: uuid.UUID, lens: str) -> BriefRe
         raise HTTPException(status_code=404, detail="event not found")
     projection = row["projection"] or {}
     facts_key = PAID_LENS_FIELDS.get(lens)
+    facts = (projection.get(facts_key) or None) if facts_key else None
     return BriefResponse(
         lens=lens,
         brief=(projection.get("lens_briefs") or {}).get(lens) or None,
         points=(projection.get("lens_points") or {}).get(lens) or [],
         cached=True,
-        facts=(projection.get(facts_key) or None) if facts_key else None,
+        # The lens says which facts these are; never matched on their keys.
+        facts=FACTS_MODEL[facts_key].model_validate(facts) if facts else None,
     )
 
 

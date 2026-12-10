@@ -6,7 +6,17 @@ source and main.py only wires the app. Pure Pydantic — no DB or app deps.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
+
+
+class Stored(BaseModel):
+    """A JSON object as a writer stored it: a key the writer left out stays out
+    of the reply (never a null), so typing it leaves the payload as it was.
+    Every field is optional; the leaves a model (LLM) wrote stay `str`."""
+
+    @model_serializer(mode="wrap")
+    def _as_stored(self, handler):
+        return {k: v for k, v in handler(self).items() if k in self.model_fields_set}
 
 
 class CoverageOut(BaseModel):
@@ -148,7 +158,7 @@ class ClipOut(BaseModel):
     start_s: float
     end_s: float
     text: str
-    words: list[list] = []  # [word, start_s, end_s]
+    words: list[tuple[str, float, float]] = []  # [word, start_s, end_s]
     score: float
 
 
@@ -431,6 +441,107 @@ class FollowUps(BaseModel):
     later: list[FollowUpRef] = []
 
 
+class CyberCvss(Stored):
+    score: float | None = None
+    vector: str | None = None
+    severity: str | None = None
+
+
+class CyberAffected(Stored):
+    vendor: str | None = None
+    product: str | None = None
+    versions: str | None = None
+
+
+class CyberExploitation(Stored):
+    known_exploited: bool | None = None
+    kev_listed: bool | None = None
+    poc_public: bool | None = None
+
+
+class CyberRemediation(Stored):
+    fix_available: bool | None = None
+    action: str | None = None
+    workaround: str | None = None
+
+
+class CyberControl(Stored):
+    framework: str | None = None
+    control: str | None = None
+    relevance: str | None = None
+
+
+class CyberFacts(Stored):
+    """projection.cyber: the cyber lens's extracted facts, folded over the
+    members (correlation/consumer.py; enrichment/schemas.CyberLens)."""
+
+    cve_ids: list[str] | None = None
+    cvss: CyberCvss | None = None
+    affected: list[CyberAffected] | None = None
+    exploitation: CyberExploitation | None = None
+    weakness: list[str] | None = None
+    remediation: CyberRemediation | None = None
+    control_mapping: list[CyberControl] | None = None
+
+
+class FinancePriceImpact(Stored):
+    direction: str | None = None
+    magnitude: str | None = None
+    confidence: float | None = None
+
+
+class FinanceFacts(Stored):
+    """projection.finance: the markets lens's extracted facts (enrichment/schemas.FinanceLens)."""
+
+    tickers: list[str] | None = None
+    sector: str | None = None
+    catalyst: str | None = None
+    price_impact: FinancePriceImpact | None = None
+
+
+class ProjectionCoverage(Stored):
+    origins: dict[str, int] | None = None
+    unknown: int | None = None
+    single_origin: bool | None = None
+
+
+class Headline(Stored):
+    """The newest member's headline in one language."""
+
+    lang: str | None = None
+    title: str | None = None
+    source_slug: str | None = None
+    published_at: str | None = None
+
+
+class LensCite(Stored):
+    """One line of a lens brief and the reports it came from (correlation/cites.py)."""
+
+    text: str | None = None
+    cites: list[str] | None = None
+    method: str | None = None
+    supported: bool | None = None
+
+
+class EventProjection(Stored):
+    """events.projection as stored. Written by correlation/consumer.py (the
+    computed keys) and correlation/briefs.py (lens_briefs, lens_points, lens_cites)."""
+
+    coverage: ProjectionCoverage | None = None
+    source_count: int | None = None
+    role_interests: list[str] | None = None
+    event_type: str | None = None
+    cyber: CyberFacts | None = None
+    source_slugs: list[str] | None = None
+    finance: FinanceFacts | None = None
+    lens_briefs: dict[str, str] | None = None
+    lens_points: dict[str, list[str]] | None = None
+    headlines: list[Headline] | None = None
+    languages: list[str] | None = None
+    latest_published_at: str | None = None
+    lens_cites: dict[str, list[LensCite]] | None = None
+
+
 class EventDetail(BaseModel):
     id: str
     # Asks to be indexed: two outlets or more (common/outlets.record_indexable).
@@ -452,7 +563,7 @@ class EventDetail(BaseModel):
     # record's window (correlation/chronology.py), else when Prism first saw it.
     first_published_at: str | None = None
     last_updated_at: str
-    projection: dict | None
+    projection: EventProjection | None
     lens_briefs: dict[str, str]
     lens_points: dict[str, list[str]]
     available_lenses: list[str]
@@ -510,7 +621,7 @@ class BriefResponse(BaseModel):
     # The lens's extracted facts (tickers, catalyst, CVSS, KEV, affected
     # products): projection.finance / projection.cyber, which the record strips
     # for anyone who has not opened the lens. Served here, behind the same gate.
-    facts: dict | None = None
+    facts: CyberFacts | FinanceFacts | None = None  # chosen by the lens (events._brief_of)
     # Asked with generate=false and nothing written yet: the facts are here,
     # the prose comes from a second request that writes it.
     pending: bool = False
