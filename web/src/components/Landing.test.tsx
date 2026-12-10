@@ -14,7 +14,7 @@ const fetchEvent = vi.hoisted(() => vi.fn());
 const fetchPlans = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, fetchFeed, fetchSources, fetchEvent, fetchTrendingStory: vi.fn() };
+  return { ...actual, fetchFeed, fetchSources, fetchEvent };
 });
 vi.mock("@/lib/billing", async () => {
   const actual = await vi.importActual<typeof import("@/lib/billing")>("@/lib/billing");

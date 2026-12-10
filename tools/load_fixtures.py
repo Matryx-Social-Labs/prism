@@ -176,7 +176,7 @@ async def load() -> None:
                 payload.append(item)
             await s.execute(sql, payload)
             print(f"  {table:20} {len(payload):5} rows")
-    print("\nfixtures loaded. try:  make score")
+    print("\nfixtures loaded. try:  uv run python -m tools.score_clustering")
 
 
 if __name__ == "__main__":

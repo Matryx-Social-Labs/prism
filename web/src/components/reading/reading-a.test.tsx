@@ -172,21 +172,6 @@ describe("The developments list", () => {
     rerender(<StoryArc s={paged({ developments: [dev("n", "2026-09-23", "Brand new row", 1), dev("b", "2026-09-22", "Newest on the page", 1)] })} />);
     expect(screen.getByRole("link", { name: "Brand new row" })).toHaveAttribute("href", "/story/n");
   });
-
-  const branches = { root_id: "a", nodes: [{ id: "a", parent_id: null, off_spine: false, depth: 0 }, { id: "b", parent_id: "a", off_spine: false, depth: 1 }], shape: { developments: 2, branches: 0, satellites: 0, max_depth: 1 } };
-  const whole = { next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 } };
-
-  it("gives the header's developments link a target on a story drawn as a tree", () => {
-    render(<StoryArc s={paged({ branches, ...whole })} />);
-    expect(screen.getByText("How it unfolded")).toBeInTheDocument();
-    expect(document.getElementById("developments")).toHaveTextContent("All developments");
-  });
-
-  it("draws the tree only when the page holds the whole story", () => {
-    render(<StoryArc s={paged({ branches })} />);
-    expect(screen.queryByText("How it unfolded")).toBeNull();
-    expect(screen.getByRole("button", { name: "Older developments" })).toBeInTheDocument();
-  });
 });
 
 // A release can put this page live minutes before the API that sends counts

@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from common.db import session_scope
-from correlation.trending import _community_facts
+from correlation.stories import _community_facts
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 

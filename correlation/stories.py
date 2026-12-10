@@ -1,6 +1,6 @@
 """Stories that persist: a record joins one story at birth, on the judge's word.
 
-WHY NOT A PARTITION. The story layer was a global Leiden partition rebuilt every
+WHY NOT A PARTITION. The old story layer was a global partition rebuilt every
 15 minutes and kept only while a story trended. CPM over a mutual-kNN graph
 (k=4) caps a community near 25 records, so a developing story of 100 shatters:
 on 2026-10-01 the Iran war's 360 records sat in 198 groups and Flydubai's 102 in
@@ -36,7 +36,7 @@ from common.config import get_settings
 from common.db import wait_for_xact_lock
 from common.decisions import Choice, ChoiceAnswer, Noul, NoulAnswer, decide
 from common.logging import get_logger
-from correlation.trending import _community_facts, _label, story_slug
+from common.text import detect_script, slugify
 from correlation.verify import FACETS, PART_OF_STORY, VERIFY_TIMEOUT_S, ann_scan
 
 logger = get_logger(__name__)
@@ -56,6 +56,122 @@ ANN = 200  # nearest in-window founder gists the index scan returns before group
 
 def _vec(v) -> str:
     return "[" + ",".join(f"{float(x):.7f}" for x in v) + "]"
+
+
+async def _community_facts(session: AsyncSession, member_ids: list[str]) -> dict:
+    """Aggregate the display + ranking facts for a community from its members."""
+    agg = (
+        await session.execute(
+            text(
+                f"""
+                SELECT count(DISTINCT COALESCE(s.publisher, s.slug)) AS total_sources,
+                       count(DISTINCT COALESCE(s.publisher, s.slug)) FILTER (
+                           WHERE em.created_at > now() - interval '{HEAT_H} hours'
+                       ) AS recent_sources
+                FROM event_memberships em
+                JOIN articles a ON a.id = em.article_id
+                JOIN raw_items ri ON ri.id = a.raw_item_id
+                JOIN sources s ON s.id = ri.source_id AND s.source_type = 'rss'
+                WHERE em.event_id = ANY(CAST(:ids AS uuid[]))
+                """
+            ),
+            {"ids": member_ids},
+        )
+    ).mappings().one()
+    cast = (
+        await session.execute(
+            text(
+                """
+                SELECT ent.name, count(DISTINCT ee.event_id) n
+                FROM event_entities ee
+                JOIN entities ent ON ent.id = ee.entity_id AND ent.entity_type IN ('person', 'organization')
+                WHERE ee.event_id = ANY(CAST(:ids AS uuid[]))
+                GROUP BY ent.name HAVING count(DISTINCT ee.event_id) >= 2
+                ORDER BY n DESC LIMIT 8
+                """
+            ),
+            {"ids": member_ids},
+        )
+    ).scalars().all()
+    # Hero = the most-covered, most-recent member (the card's title + image + regions/sector).
+    hero = (
+        await session.execute(
+            text(
+                """
+                SELECT e.id, e.title, e.sector, e.regions,
+                       (SELECT h->>'title'
+                        FROM jsonb_array_elements(
+                                 CASE WHEN jsonb_typeof(e.projection->'headlines') = 'array'
+                                      THEN e.projection->'headlines' ELSE '[]'::jsonb END) h
+                        WHERE h->>'lang' = 'en' AND coalesce(h->>'title', '') <> ''
+                        LIMIT 1) AS en_title
+                FROM events e
+                LEFT JOIN (SELECT event_id, count(*) c FROM event_memberships GROUP BY 1) m ON m.event_id = e.id
+                WHERE e.id = ANY(CAST(:ids AS uuid[]))
+                ORDER BY coalesce(m.c, 0) DESC, e.last_updated_at DESC LIMIT 1
+                """
+            ),
+            {"ids": member_ids},
+        )
+    ).mappings().first()
+    regions = (
+        await session.execute(
+            text(
+                "SELECT DISTINCT r FROM events e, unnest(e.regions) r "
+                "WHERE e.id = ANY(CAST(:ids AS uuid[])) AND r IS NOT NULL"
+            ),
+            {"ids": member_ids},
+        )
+    ).scalars().all()
+    return {
+        "cast": list(cast),
+        "total_sources": int(agg["total_sources"] or 0),
+        "recent_sources": int(agg["recent_sources"] or 0),
+        "hero_event_id": str(hero["id"]) if hero else None,
+        "hero_title": hero["title"] if hero else None,
+        "hero_en_title": hero["en_title"] if hero else None,
+        "sector": hero["sector"] if hero else None,
+        "regions": sorted(regions),
+    }
+
+
+def _label(cast: list[str], hero_title: str | None, hero_en_title: str | None = None) -> str:
+    """The story's headline, not its cast list.
+
+    This used to return the top three protagonists and fall back to the headline
+    only when the cast was empty — backwards. Trending read as
+    "BJP · Amit Shah · Asom Gana Parishad" where the news belonged
+    ("Assam flood toll rises: 21 killed in a day; over 5.6 lakh affected"). The
+    cast names who is involved and never says what happened, and the fallback was
+    effectively dead: 0 of 27 active stories had an empty cast.
+
+    The hero's own title is Prism's headline and leads when it is readable. The
+    English headline in the projection is an OUTLET's, clickbait and all ("…Here's
+    all you need to know", audit 2026-09-27), so it is only the fallback for a
+    title in a script the English-only page cannot show: 5 of the 10 most
+    trending heroes once carried Devanagari or Kannada titles. Cast survives as
+    the last resort for the 3-of-24 case where the hero has neither, since three
+    readable names beat an unreadable sentence.
+    """
+    if hero_title and detect_script(hero_title) == "latin":
+        return hero_title
+    if hero_en_title:
+        return hero_en_title
+    return " · ".join(cast[:3]) if cast else (hero_title or "Developing story")
+
+
+def story_slug(label: str, sid: uuid.UUID) -> str:
+    """A shareable story URL: readable prefix + id suffix for uniqueness.
+
+    ASCII-restricted, unlike an ENTITY slug. The two are different jobs sharing one
+    normaliser: an entity slug is an IDENTITY and must keep its script, or names in
+    eight languages collapse into a single row. A story slug is a URL, and a
+    Devanagari label here would produce a percent-encoded link that reads as line
+    noise. Stripping leaves the fallback intact, so a fully non-Latin label
+    degrades to `story-<id>` — readable, and still unique.
+    """
+    prefix = "".join(ch for ch in slugify(label) if ch.isascii())[:48].strip("-")
+    return f"{prefix or 'story'}-{sid.hex[:6]}"
 
 
 async def _record(session: AsyncSession, event_id: uuid.UUID):
@@ -395,7 +511,7 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
 # Live serving (prism_stories=live): what /trending lists and in what order.
 LISTED_FOR_H = 24  # a story is listed while its newest record was first reported within a day
 RUNNING_LISTED_FOR_H = 72  # a running story, three days
-HEAT_H = 6  # velocity: distinct outlets reporting on the story within six hours (as trending's)
+HEAT_H = 6  # velocity: distinct outlets reporting on the story within six hours
 RELABEL_MIN = 20  # stories joined since: label, cast and hero re-read (the pass runs every 10 minutes)
 
 _REFRESH = f"""
@@ -442,8 +558,7 @@ RETURNING st.status
 
 
 async def refresh_stories(session: AsyncSession, *, everything: bool = False) -> int:
-    """The live stories' counts and state, replacing the Leiden pass
-    (trending.reconcile_stories). Listed (active): two or more records from two or
+    """The live stories' counts and state. Listed (active): two or more records from two or
     more outlets, the newest first reported within LISTED_FOR_H; a running story,
     any record within RUNNING_LISTED_FOR_H. Velocity counts outlets by their own
     publication time, so a backlog cannot fake heat. A story joined since the last

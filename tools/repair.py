@@ -676,7 +676,7 @@ async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
 # guessing this order is how a delete half-completes and rolls back after an hour.
 _CVE_ARTICLE_CHILDREN = ("article_chunks", "article_entities", "event_memberships")
 _CVE_EVENT_CHILDREN = (
-    "event_entities", "event_story", "impacts", "perspectives", "agent_sessions",
+    "event_entities", "impacts", "perspectives", "agent_sessions",
 )
 
 

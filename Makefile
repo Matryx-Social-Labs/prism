@@ -7,7 +7,7 @@
 # There was no task runner before this; every command was a hand-typed
 # `uv run ...`, which is how the CI job and the local habit drifted apart.
 
-.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed sweep score clean promote
+.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -107,16 +107,6 @@ promote:  ## Ship dev to main (prod) by FAST-FORWARD — main can never lead dev
 
 seed:  ## Load the offline fixture corpus into the DEV db (no API keys, no LLM spend)
 	uv run python -m tools.load_fixtures
-
-sweep:  ## Offline story-layer sweep against the snapshot (zero LLM cost)
-	uv run python -m tools.sweep_partition --cv
-
-score:  ## Score against the gold sets. L1 is faithful on fixtures; L2 needs the full corpus.
-	uv run python -m tools.score_clustering
-	@echo ""
-	@echo "  NOTE: score_stories (L2) is only meaningful against the FULL corpus."
-	@echo "  On the fixture subset, 1/df inflates and it over-merges by construction."
-	@echo "  Use: make sweep   (snapshot of production, read-only, zero LLM cost)"
 
 clean:  ## Remove caches
 	find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true

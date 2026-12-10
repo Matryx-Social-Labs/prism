@@ -27,8 +27,6 @@ SCALED = {
     "ENTITY_MATCH_NEAR_DISTANCE": ("correlation/clustering.py", "entity_near"),
     "ENTITY_MATCH_LOOSE_DISTANCE": ("correlation/clustering.py", "entity_loose"),
     "EMBED_FAR": ("correlation/threads.py", "embed_far"),
-    "STORY_MAX_EMBED_DIST": ("correlation/threads.py", "story_max"),
-    "STORY_EMBED_EDGE_MAX_DIST": ("correlation/partition.py", "story_edge_max"),
 }
 
 

@@ -3,7 +3,7 @@
 DRY RUN BY DEFAULT, on a read-only connection. Finds every group of live
 person/organisation entities whose names share a key (same entity_type), keeps the
 pairs with evidence that both name one thing — the same record, records joined
-by a verified follow-up link, or one story of the current partition — asks Jev
+by a verified follow-up link, or one story — asks Jev
 about each (one headline per name for context), and writes a CSV to .context/.
 
   --apply         record every answer in entity_variant_verdicts and fold the
@@ -95,7 +95,7 @@ def groups(names: list[Name]) -> list[list[Name]]:
 async def evidence(c, gs: list[list[Name]]) -> dict[frozenset, tuple[str, str, str]]:
     """(kind, variant headline, survivor headline) per (variant, survivor) pair
     with evidence, strongest kind first: the same record, then a verified link,
-    then one story of the current partition."""
+    then one story."""
     ids = [n.id for g in gs for n in g]
     events: dict[uuid.UUID, set] = {}
     for r in await c.fetch("SELECT entity_id, event_id FROM event_entities WHERE entity_id = ANY($1::uuid[])", ids):
@@ -110,10 +110,8 @@ async def evidence(c, gs: list[list[Name]]) -> dict[frozenset, tuple[str, str, s
     ):
         linked.setdefault(r["from_event_id"], set()).add(r["to_event_id"])
         linked.setdefault(r["to_event_id"], set()).add(r["from_event_id"])
-    story = {r["event_id"]: r["story_label"] for r in await c.fetch(
-        "SELECT es.event_id, es.story_label FROM event_story es "
-        "JOIN partition_runs pr ON pr.id = es.run_id AND pr.status = 'current' "
-        "WHERE es.event_id = ANY($1::uuid[])", evs)}
+    story = {r["event_id"]: r["story_id"] for r in await c.fetch(
+        "SELECT event_id, story_id FROM story_events WHERE event_id = ANY($1::uuid[])", evs)}
 
     out: dict[frozenset, tuple[str, str, str]] = {}
     for g in gs:
