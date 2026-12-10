@@ -26,10 +26,15 @@ logger = get_logger(__name__)
 
 KEY = "budget:openrouter"
 CREDITS_URL = "https://openrouter.ai/api/v1/credits"
+# Consecutive unread balances before an error: 4 x the worker's 900 s interval =
+# one an hour while it lasts. A balance never read leaves the floor switched off.
+REFRESH_FAILURES_BEFORE_ERROR = 4
+_refresh_failures = 0
 
 
 async def refresh() -> dict | None:
     """Ask OpenRouter; record {balance, credits, usage, at}; return it. None when unreachable."""
+    global _refresh_failures
     settings = get_settings()
     if settings.llm_provider != "openrouter" or not settings.openrouter_api_key:
         return None
@@ -39,8 +44,13 @@ async def refresh() -> dict | None:
             r.raise_for_status()
             d = r.json()["data"]
     except Exception as e:  # noqa: BLE001 — a balance we cannot read is not a balance of zero
-        logger.warning("budget_refresh_failed", error=str(e)[:200])
+        _refresh_failures += 1
+        if _refresh_failures % REFRESH_FAILURES_BEFORE_ERROR == 0:
+            logger.error("budget_refresh_failing", failures=_refresh_failures, error=str(e)[:200])
+        else:
+            logger.warning("budget_refresh_failed", error=str(e)[:200])
         return None
+    _refresh_failures = 0
     rec = {
         "credits": float(d["total_credits"]),
         "usage": float(d["total_usage"]),

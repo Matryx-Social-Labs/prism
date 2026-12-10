@@ -5,6 +5,7 @@ and for 37 hours the only trace was a log line every five minutes. /healthz
 stayed green. Readers found out first, from day-old news on every row.
 """
 
+import httpx
 import pytest
 
 from common import alerts, budget
@@ -119,6 +120,61 @@ async def test_the_runway_counts_todays_pace_after_a_pause(monkeypatch, mail):
     monkeypatch.setattr(budget.spend, "days", _ledger(6.0, None, None))  # $6 by noon = $12/day
     await budget.warn_if_low({"balance": 5.0 + 15.0, "at": 0})
     assert mail.sent and "days of LLM credit" in mail.sent[0][1]
+
+
+@pytest.mark.asyncio
+async def test_a_balance_that_cannot_be_read_becomes_an_error(monkeypatch):
+    """A bad key or a changed API turned the floor off with only warnings."""
+    from common.config import get_settings
+
+    class _Log:
+        def __init__(self):
+            self.errors = []
+
+        def error(self, name, **kw):
+            self.errors.append((name, kw.get("failures")))
+
+        def warning(self, *a, **kw):
+            pass
+
+        info = warning
+
+    class _Http:
+        ok = False
+
+        def __init__(self, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, *a, **kw):
+            if not _Http.ok:
+                raise RuntimeError("401")
+            return httpx.Response(200, json={"data": {"total_credits": 10, "total_usage": 1}},
+                                  request=httpx.Request("GET", budget.CREDITS_URL))
+
+    log = _Log()
+    monkeypatch.setattr(budget, "_refresh_failures", 0)
+    monkeypatch.setattr(budget, "logger", log)
+    monkeypatch.setattr(budget.httpx, "AsyncClient", _Http)
+    monkeypatch.setattr(budget, "get_redis", lambda: _Redis())
+    monkeypatch.setattr(get_settings(), "llm_provider", "openrouter")
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "k")
+
+    for _ in range(budget.REFRESH_FAILURES_BEFORE_ERROR - 1):
+        assert await budget.refresh() is None
+    _Http.ok = True
+    assert await budget.refresh()  # a read resets the count
+    _Http.ok = False
+    for _ in range(budget.REFRESH_FAILURES_BEFORE_ERROR - 1):
+        await budget.refresh()
+    assert log.errors == []
+    await budget.refresh()
+    assert log.errors == [("budget_refresh_failing", 4)]
 
 
 @pytest.mark.asyncio

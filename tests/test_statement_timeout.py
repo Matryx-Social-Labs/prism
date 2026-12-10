@@ -128,6 +128,7 @@ class _Redis:
         self.acked.append(entry_id)
 
     def pipeline(self, transaction=False):
+        self._queued = []  # a new pipeline, as in redis-py: nothing from an aborted one
         return self
 
     def incr(self, key):
