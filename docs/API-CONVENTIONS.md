@@ -63,14 +63,14 @@ Every router carries exactly one tag, set in `api/main.ROUTERS`:
 
 | Tag | Routers |
 |---|---|
-| `public` | meta, feed, search, digest, events (the record), corrections, grievances, entity, hubs, subject, trending, beacon |
+| `public` | meta, feed, search, digest, events (the record), corrections, grievances, entity, hubs, subject, trending, beacon, links |
 | `reader` | auth, billing, watchlist, weekly_digest |
 | `metered` | events' brief, questions and Ask |
-| `internal` | label, labeller, admin, admin_labellers, admin_controls, admin_metrics, admin_marketing, admin_stories |
+| `internal` | label, labeller, admin, admin_labellers, admin_controls, admin_metrics, admin_marketing, admin_stories, grievances' founder routes |
 
-`internal` routes are served but left out of the published schema. An admin route on a public router is
-hidden on its own (`include_in_schema=False`, the grievances queue); no path containing `/admin/` is
-published (`tests/test_api_routes.py`).
+`internal` routes are served but left out of the published schema; an admin route sits on an internal
+router (the grievances queue and decision are `grievances.admin`), never hidden on a public one. No path
+containing `/admin/` is published (`tests/test_api_routes.py`).
 
 `/api/openapi.json` is served everywhere. `/api/docs` and `/redoc` answer only when the app is local
 (its web URL's host is `localhost` or `127.0.0.1`) and are closed everywhere else.
@@ -101,8 +101,8 @@ so a route that sends something else declares it (`response_class=`, as Ask does
 model. Hiding a route is no way round that: `--check` also fails when a route on a public, reader or
 metered router is left out of the schema (`include_in_schema=False`) without its method and path
 (`"POST /api/v1/billing/razorpay/webhook"`) in `HIDDEN`, or when a `HIDDEN` entry is gone. Keyed by
-path, not by function, so a second path stacked on a named function is caught. Four are named:
+path, not by function, so a second path stacked on a named function is caught. Two are named:
 Razorpay's webhook (a payment provider's signed callback) and `GET /healthz` (the deploy's probe), which
-no client of ours calls, and the two founder grievance routes, admin-only on the public grievances router.
+no client of ours calls.
 After changing a route or a model, regenerate and commit the snapshot:
 `uv run python -m api.contract --write`.

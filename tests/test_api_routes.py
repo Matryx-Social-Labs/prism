@@ -193,7 +193,7 @@ def test_the_schema_publishes_every_route_but_the_internal_ones():
     published = {(m, path) for m, path, _ in _operations()}
     assert published == _routes(PUBLISHED_TAGS, in_schema_only=True)
     assert not published & _routes(["internal"])
-    # An admin route on a public router (grievances) is hidden route by route.
+    # Admin routes sit on internal routers (grievances.admin for the grievance queue).
     assert not {(m, path) for m, path in published if "/admin/" in path}
 
 
