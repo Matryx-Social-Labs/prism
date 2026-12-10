@@ -3,12 +3,26 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.28] - 2026-12-10
+## [0.0.141.30] - 2026-12-10
 
 ### Fixed — a passing web test run prints no stack trace (T-009-e)
 - **The sitemap's "API down" test captures the error it provokes** and checks that it was logged, so the
   CI Test step no longer shows `sitemap: the story list failed Error: api down` with a stack on a green run.
 - Test only: no page, route or reply changes.
+## [0.0.141.29] - 2026-12-10
+
+### Added — the attach labels tool can measure what the embedding and entity proposers add (T-010 phase 3)
+- **`tools/gold_attaches --tier-recall`** reads, for each pair of the attach sample, the stored verdict and
+  whether the gist top 5 held its record when the article arrived (an exact search over what existed then,
+  so it is generous to the gist). It prints recall with every proposer and without the embedding and entity
+  tiers, overall and per language, with counts. No model call.
+- **Labels were unreachable** (the read-only role cannot read the labelling tables; the sheets are blank), so
+  the run used the stored verdict as a stand-in and says so on the table. On it, the gist top 5 reaches
+  118 of 119 tier attaches whose stored verdict passes 0.65 (the one miss is Kannada). The tiers' effect is
+  the lower floor: 43 of the 119 sit between 0.65 and 0.85, 33 of them proposed by the embedding or entity
+  tier, and a record only the gist found needs 0.85.
+- The tiers stay; nothing in the pipeline changes.
+
 ## [0.0.141.27] - 2026-12-10
 
 ### Changed — story queries live in their own module (T-031 phase 2)
