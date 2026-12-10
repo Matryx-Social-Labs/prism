@@ -186,6 +186,11 @@ describe("fetchTrending", () => {
     empty200();
     await expect(fetchTrending()).resolves.toEqual([]);
   });
+
+  it("a 2xx without stories answers no stories", async () => {
+    serve({});
+    await expect(fetchTrending()).resolves.toEqual([]);
+  });
 });
 
 describe("fetchTrendingStory", () => {
@@ -194,11 +199,6 @@ describe("fetchTrendingStory", () => {
     await fetchTrendingStory("a b");
     expect(sent(f).url).toBe(`${API_URL}/api/v1/trending/a%20b`);
     expect(nextOf(sent(f))?.revalidate).toBe(120);
-  });
-
-  it("an empty 2xx is a failure, never an undefined story", async () => {
-    empty200();
-    await expect(fetchTrendingStory("s")).rejects.toThrow("trending story failed: 200");
   });
 });
 
@@ -209,11 +209,14 @@ describe("fetchStoryDevelopments", () => {
     expect(sent(f).url).toBe(`${API_URL}/api/v1/trending/s/developments?before=c%2Fur%20sor&facet=investigation`);
     expect(nextOf(sent(f))?.revalidate).toBe(120);
   });
+});
 
-  it("an empty 2xx is a failure, never an undefined page", async () => {
-    empty200();
-    await expect(fetchStoryDevelopments("s")).rejects.toThrow("failed: 200");
-  });
+it.each([
+  ["fetchTrendingStory", () => fetchTrendingStory("s")],
+  ["fetchStoryDevelopments", () => fetchStoryDevelopments("s")],
+])("%s: an empty 2xx is a failure, never an undefined answer", async (_name, call) => {
+  empty200();
+  await expect(call()).rejects.toThrow("failed: 200");
 });
 
 describe("fetchSubject", () => {
@@ -225,6 +228,13 @@ describe("fetchSubject", () => {
     const g = serve({});
     await fetchSubject("a b/c&d");
     expect(sent(g).url).toBe(`${API_URL}/api/v1/subject/a%20b/c%26d`);
+  });
+
+  it("a 404 is null; a 500 throws, so the page is a 5xx and not a 404", async () => {
+    serve({ detail: "nope" }, 404);
+    await expect(fetchSubject("politics")).resolves.toBeNull();
+    serve("<html>oops</html>", 500);
+    await expect(fetchSubject("politics")).rejects.toThrow("subject failed: 500");
   });
 });
 

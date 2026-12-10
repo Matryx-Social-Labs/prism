@@ -491,7 +491,7 @@ export async function fetchTrending(
   });
   if (!response.ok || !data) return [];
   // T-032-c: TrendingStory carries OutletRef, which drifts from the schema.
-  return (data as { stories: TrendingStory[] }).stories;
+  return (data as { stories?: TrendingStory[] }).stories ?? [];
 }
 
 /** One node of a branch tree. The API serves `branches` as null, so none is drawn. */
@@ -701,9 +701,6 @@ export async function fetchDigest(): Promise<MarketDigest | null> {
 }
 
 /** Two or more matches that belong to one story, collapsed under it (api/schemas.SearchStoryOut). */
-/** `developments`: every record in the story, matched or not. `latest_published_at`: its newest record, by first report.
- *  `event_ids`: the matching records (all in `items`), in the order they were first reported.
- *  `boundary_status`: "provisional" until the story evaluation passes: the group says so and counts records. */
 export type SearchStory = Schema<"SearchStoryOut">;
 
 export interface SearchResult {
