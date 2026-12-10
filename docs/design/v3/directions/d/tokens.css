@@ -1,0 +1,279 @@
+/* Direction D · The beam. system.md §14 as custom properties, then every style of the direction.
+   A hue means one face of a happening and nothing else; ink is the happening itself. Hue lives in solid bands,
+   4 px edges and figures, never in a tinted card. Every value here is measured in system.md §2. */
+:root {
+  /* ground and ink */
+  --ground: #F8F8F6; --raised: #FFFFFF; --ink: #111114; --ink-2: #55555C; --edge: #76767D; --hair: #DCDCD7;
+  --scrim: rgb(17 17 20 / 0.5);
+  /* the four faces, from the mark's band: band = a solid fill that carries its own words; -text = the hue as
+     text, a 4 px edge or a figure (4.5:1 on ground and raised); on- = text on the band */
+  --who: #0193AC;     --who-text: #006F82;     --on-who: #111114;
+  --words: #F29F22;   --words-text: #8D5800;   --on-words: #111114;
+  --story: #3E177E;   --story-text: #6E51B9;   --on-story: #FFFFFF;
+  --reading: #9B2023; --reading-text: #B33937; --on-reading: #FFFFFF;
+  /* type: three voices, one list each; a file loads only when its script is drawn */
+  --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali",
+    "Noto Serif Gujarati", "Noto Serif Gurmukhi", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Tamil", "Anek Telugu", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi",
+    "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", system-ui, sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --t-1: 12px; --t-2: 14px; --t-3: 16px; --t-4: 18px; --t-5: 22px; --t-6: 28px; --t-7: 36px; --t-8: 56px;
+  --w-text: 400; --w-mid: 500; --w-strong: 600;
+  --lh-figure: 1; --lh-head: 1.15; --lh-row: 1.35; --lh-text: 1.5; --lh-indic: 1.6; --lh-urdu: 1.9;
+  /* space, shape, line */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
+  --r-control: 4px; --r-sheet: 0; /* controls only are rounded, and only by 4 px */
+  --band: 4px;  /* the one counted line: solid, 4 px; its colour says what it marks (system.md §5) */
+  --hairline: 1px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px;
+  --target: 44px; --band-h: 44px; --block: 12px; --block-gap: 3px; --mark: 12px;
+  --column: 680px; --rail: 264px; --detail: 400px; --gutter: 16px;
+  /* the one motion: the split */
+  --split: 320ms; --split-step: 60ms; --split-ease: cubic-bezier(0.2, 0, 0, 1); --fade: 160ms;
+}
+[data-theme="dark"] {
+  --ground: #0E0E12; --raised: #1A1A20; --ink: #F1F1EE; --ink-2: #A3A3AB; --edge: #7A7A83; --hair: #2E2E36;
+  --scrim: rgb(0 0 0 / 0.7);
+  --who: #02AAC6;     --who-text: #03A3BE;     --on-who: #0E0E12;
+  --words: #FFAE40;   --words-text: #CF8402;   --on-words: #0E0E12;
+  --story: #7155BD;   --story-text: #9D83F0;   --on-story: #FFFFFF;
+  --reading: #D95D57; --reading-text: #EC6D66; --on-reading: #0E0E12;
+}
+@media (prefers-reduced-motion: reduce) { :root { --split: 0ms; --split-step: 0ms; --fade: 0ms; } }
+
+/* Per-script settings (system.md §4). Every element sets them from its own language. */
+:root, :lang(en) { --lh-h: var(--lh-head); --lh-r: var(--lh-row); --lh-b: var(--lh-text); --w-h: var(--w-strong); --fs-small: var(--t-2); --fs-body: var(--t-3); }
+:lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa) {
+  --lh-h: var(--lh-indic); --lh-r: var(--lh-indic); --lh-b: var(--lh-indic); --w-h: var(--w-mid);
+}
+/* Nastaliq is 400 at every role (its joins break above it), one size up below 16, and set tall */
+:lang(ur) { --lh-h: var(--lh-urdu); --lh-r: var(--lh-urdu); --lh-b: var(--lh-urdu); --w-h: var(--w-text); --fs-small: var(--t-3); --fs-body: var(--t-4); }
+:lang(ur) :is(b, strong, .band-name, .btn, .chip, .dest, .state) { font-weight: var(--w-text); }
+
+/* ---- Ground ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: var(--w-text) var(--fs-body)/var(--lh-b) var(--f-text); }
+h1, h2, h3, h4, p, ol, ul, li, figure, blockquote { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+svg { flex: none; }
+.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.i--s { width: 16px; height: 16px; }
+.i--flip:dir(rtl) { transform: scaleX(-1); }
+:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 4; padding: var(--s-3); background: var(--raised); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+
+/* ---- Type roles ---- */
+.head, .beam-h { font: var(--w-h) var(--t-6)/var(--lh-h) var(--f-record); text-wrap: pretty; }
+.beam--compact .beam-h { font-size: var(--t-5); font-weight: var(--w-mid); }
+:lang(ur) .beam--compact .beam-h, .beam--compact .beam-h:lang(ur) { font-weight: var(--w-text); }
+.row-h { font: var(--w-mid) var(--t-4)/var(--lh-r) var(--f-record); }
+.row-h:lang(ur), :lang(ur) > .row-h { font-weight: var(--w-text); }
+.sec-h { font: var(--w-strong) var(--t-4)/1.3 var(--f-text); }
+.body { font: var(--w-text) var(--fs-body)/var(--lh-b) var(--f-text); max-width: var(--column); }
+.facts { font: var(--w-text) var(--fs-small)/var(--lh-b) var(--f-text); color: var(--ink-2); }
+.label { font: var(--w-strong) var(--fs-small)/var(--lh-b) var(--f-text); }
+.mono, .fig { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: max(var(--t-1), 0.86em); font-weight: var(--w-mid); color: var(--ink); }
+:lang(ur) .fig { font-size: var(--t-3); margin-inline: 0.25em; }
+.state { display: flex; align-items: center; gap: var(--s-2); font: var(--w-strong) var(--fs-small)/var(--lh-b) var(--f-text); color: var(--ink); }
+.state .ring { width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; flex: none; }
+@container page (min-width: 1024px) { .head, .beam:not(.beam--compact) .beam-h { font-size: var(--t-7); } }
+
+/* A line of parts: a ` · ` stands only between two parts on one line (the box clips the separator at its start) */
+.dots { display: block; overflow: hidden; }
+.dl { display: block; margin-inline-start: -1em; }
+.dp { display: inline-block; max-width: 100%; padding-inline-start: 1em; position: relative; }
+.dp::before { content: "·"; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
+.to-edge { text-align: end; }
+
+/* ---- The wordmark: the mark (its band is the one gradient) + readPrism.news ---- */
+.wm { display: inline-flex; align-items: center; gap: 8px; min-height: var(--target); text-decoration: none; color: var(--ink);
+  font: var(--w-strong) 20px/1 "Newsreader", Georgia, serif; white-space: nowrap; }
+.wm .q { font-weight: var(--w-text); color: var(--ink-2); }
+.wm svg { width: 22px; height: 22px; }
+
+/* ---- Navigation: words along the top on a phone, a rail from 1024 ---- */
+.shell { container: page / inline-size; min-height: 100vh; }
+.top { padding: 0 var(--gutter); border-bottom: var(--hairline) solid var(--hair); background: var(--ground); }
+.dests { display: flex; flex-wrap: wrap; column-gap: var(--s-1); margin-inline-start: calc(-1 * var(--s-1)); }
+.dest { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: var(--target); min-width: var(--target); padding: 0 var(--s-1); /* tight: the five fit one 390 line in Kannada */
+  text-decoration: none; color: var(--ink-2); font: var(--w-text) var(--t-3)/1.2 var(--f-text); }
+.dest.is-current { color: var(--ink); font-weight: var(--w-strong); }
+.dest.is-current::after { content: ""; position: absolute; inset-inline: var(--s-1); bottom: 0; height: var(--band); background: var(--ink); }
+.dest-n { font: var(--w-mid) var(--t-1)/1 var(--f-mono); color: var(--ink); }
+.back { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
+.page { padding: var(--s-5) var(--gutter) var(--s-7); min-width: 0; }
+.page > * + * { margin-top: var(--s-6); }
+.detail { display: none; }
+@container page (min-width: 1024px) {
+  .shell-grid { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
+  .top { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; padding: var(--s-5); border-bottom: 0; border-inline-end: var(--hairline) solid var(--hair); }
+  .top .dests { flex-direction: column; margin: var(--s-5) 0 0; }
+  .top .dest { width: 100%; padding: 0 var(--s-3); }
+  .top .dest.is-current::after { inset-block: 0; inset-inline: 0 auto; width: var(--band); height: auto; }
+  .rail-more { margin-top: var(--s-6); }
+  .page { padding: var(--s-6) var(--s-7) var(--s-8); max-width: calc(var(--column) + 2 * var(--s-7)); }
+}
+@container page (min-width: 1280px) {
+  .shell-grid { grid-template-columns: var(--rail) minmax(0, 1fr) var(--detail); }
+  .detail { display: block; position: sticky; top: 0; height: 100vh; overflow: auto; padding: var(--s-6) var(--s-5); border-inline-start: var(--hairline) solid var(--hair); }
+}
+.rail-more:empty { display: none; }
+@container page (max-width: 1023px) { .rail-more { display: none; } }
+
+/* ---- Controls: square-cut, 4 px, ink. Filled ink is the main action and nothing else ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4);
+  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: transparent; color: var(--ink);
+  font: var(--w-strong) var(--t-3)/1.2 var(--f-text); cursor: pointer; text-align: center; }
+.btn--main { background: var(--ink); color: var(--ground); }
+.btn:active, .btn.is-pressed { background: var(--hair); }
+.btn--main:active, .btn--main.is-pressed { background: var(--ink-2); border-color: var(--ink-2); }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-disabled="true"] { border-color: var(--edge); color: var(--ink-2); background: transparent; cursor: not-allowed; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.btn-row > a:not(.btn) { display: inline-flex; align-items: center; min-height: var(--target); }
+.linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); max-height: var(--target); overflow: hidden; }
+.chips[data-wrap] { max-height: none; }
+.chip { position: relative; min-height: var(--target); padding: 0 var(--s-3); border: var(--outline) solid var(--edge); border-radius: var(--r-control);
+  background: transparent; font: var(--w-text) var(--fs-small)/1.2 var(--f-text); cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { border-color: var(--ink); font-weight: var(--w-strong); }
+.chip[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: -1px; bottom: -1px; height: var(--band); background: var(--ink); }
+.chip[hidden] { display: none; }
+.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-3) 0; border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: var(--raised); }
+.field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--t-4); outline: none; }
+.field:focus-within, .field.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
+.field .linkish { min-width: var(--target); padding: 0 var(--s-3); }
+.field-error { border-color: var(--ink); border-width: 3px; }
+
+/* ---- Rows: a happening not opened is ink; a hairline is "the next one" ---- */
+.rows > li { padding: var(--s-4) 0; border-top: var(--hairline) solid var(--hair); }
+.rows > li:first-child { border-top: 0; }
+.row a.open, .beam a.open, .tl-e a.open { text-decoration: none; display: block; min-height: var(--target); }
+.row a.open:hover .row-h, .beam a.open:hover .beam-h { text-decoration: underline; text-decoration-thickness: 1px; }
+.row > * + *, .beam > * + * { margin-top: var(--s-1); }
+.read { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
+
+/* ---- Faces: the face mark (shape), the band, the strip ---- */
+.fm { width: var(--mark); height: var(--mark); fill: currentColor; stroke: none; }
+.band { --c: var(--who); --on: var(--on-who); display: flex; align-items: center; gap: var(--s-2); min-height: var(--band-h); padding: 0 var(--s-3);
+  background: var(--c); color: var(--on); text-decoration: none; font: var(--w-strong) var(--fs-small)/1.25 var(--f-text); }
+.band-name { flex: 1; min-width: 0; }
+.band .fig { color: inherit; font-size: var(--t-2); }
+a.band:hover .band-name { text-decoration: underline; }
+[data-face="words"] { --c: var(--words); --on: var(--on-words); --ct: var(--words-text); }
+[data-face="who"] { --c: var(--who); --on: var(--on-who); --ct: var(--who-text); }
+[data-face="story"] { --c: var(--story); --on: var(--on-story); --ct: var(--story-text); }
+[data-face="reading"] { --c: var(--reading); --on: var(--on-reading); --ct: var(--reading-text); }
+/* the split: ink line in, the prism, one coloured line out per face, each landing on its band */
+.split { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: stretch; }
+.fan { width: 56px; height: 100%; overflow: visible; }
+.fan:dir(rtl) { transform: scaleX(-1); }
+.fan .in { stroke: var(--ink); } .fan .tri { fill: var(--ink); }
+.bands { display: grid; gap: var(--s-1); }
+/* the strip under a compact beam: each face its name's mark, its figure and a 4 px band of its hue; widths say nothing */
+.strip { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+.tag { display: inline-flex; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: var(--band) solid var(--c); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
+.tag .fm { color: var(--ct); }
+/* a section that is a face: its band heads it, a 4 px edge of its hue runs beside it */
+.face { border-inline-start: var(--band) solid var(--c); }
+.face > .band { margin-inline-start: calc(-1 * var(--band)); }
+.face-body { padding: var(--s-4) 0 0; padding-inline-start: var(--s-4); }
+.face-body > * + * { margin-top: var(--s-4); }
+
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-5); margin-top: var(--s-2); }
+.figure { display: flex; flex-direction: column; gap: var(--s-1); min-height: var(--target); text-decoration: none; color: var(--ink); }
+a.figure .count-u { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.photo img { aspect-ratio: 3 / 2; object-fit: cover; background: var(--hair); }
+.photo figcaption { margin-top: var(--s-1); }
+.col { min-width: 0; }
+/* the count figure: the reach, printed */
+.count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-5); }
+.count-f { display: inline-flex; align-items: baseline; gap: var(--s-2); }
+.count-n { font: var(--w-mid) var(--t-8)/var(--lh-figure) var(--f-record); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.count-n--s { font-size: var(--t-7); }
+.count-u { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
+.nc { color: var(--ink-2); }
+/* outlet blocks: one block per outlet, in the who hue, the count printed beside them */
+.blocks { display: flex; flex-wrap: wrap; gap: var(--block-gap); max-width: calc(25 * (var(--block) + var(--block-gap))); }
+.blocks i { width: var(--block); height: var(--block); background: var(--who); }
+
+/* quotes: the words in the record voice, a 4 px edge of the words hue; reported speech has neither */
+.quote { padding-inline-start: var(--s-4); border-inline-start: var(--band) solid var(--words-text); }
+.quote blockquote { font: var(--w-text) var(--t-4)/1.45 var(--f-record); }
+.quote blockquote:lang(ur) { font-size: var(--t-4); line-height: var(--lh-urdu); }
+.quote > * + *, .said > * + * { margin-top: var(--s-2); }
+.said .body { font-style: normal; }
+
+/* timeline: the story's line, a ring for one source, a filled node for many */
+.tl { position: relative; border-inline-start: var(--band) solid var(--story-text); padding-inline-start: var(--s-5); }
+.tl-day { padding: var(--s-5) 0 var(--s-2); }
+.tl-e { position: relative; padding: var(--s-3) 0; }
+.tl-e > * + * { margin-top: var(--s-1); }
+.node { --off: calc(-1 * var(--s-5) - var(--band) / 2 - 7px); position: absolute; top: calc(var(--s-3) + 4px); width: 14px; height: 14px; border-radius: 50%;
+  background: var(--story-text); border: 3px solid var(--story-text); }
+.node--one { background: var(--ground); }
+/* the line is on the list's side even when an entry runs the other way (its edge), so the node follows the list */
+.tl:dir(ltr) .node { left: var(--off); }
+.tl:dir(rtl) .node { right: var(--off); }
+
+/* the edition: progress rail (k of n, then End) and the foot (Previous · k of n · Next) */
+.progress { display: flex; gap: var(--s-1); }
+.seg { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: var(--target); min-width: 0; text-decoration: none;
+  font: var(--w-mid) var(--t-1)/1 var(--f-mono); color: var(--ink-2); }
+.seg::after { content: ""; height: var(--band); background: var(--hair); }
+.seg.is-read::after { background: var(--ink-2); }
+.seg[aria-current]::after { background: var(--ink); }
+.seg[aria-current] { color: var(--ink); }
+.seg--end { flex: 0 0 auto; padding-inline: var(--s-2); }
+.seqfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  min-height: 60px; padding: var(--s-2) var(--gutter); background: var(--ground); border-top: var(--hairline) solid var(--hair); }
+.seqfoot .pos { font: var(--w-mid) var(--t-2)/1 var(--f-mono); }
+.end { padding: var(--s-6) 0; border-top: var(--band) solid var(--ink); }
+.end > * + * { margin-top: var(--s-3); }
+.end h2 { font: var(--w-strong) var(--t-6)/var(--lh-h) var(--f-record); }
+
+/* a reading's points; the professional reading's face body */
+.points { display: grid; gap: var(--s-3); }
+.points li { padding-inline-start: var(--s-4); position: relative; }
+.points li::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.6em; width: 6px; height: 6px; background: var(--reading-text); }
+
+/* ---- Panel (a sheet), toast, loading, error ---- */
+.panel { width: min(100%, 520px); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet);
+  background: var(--raised); color: var(--ink); }
+.panel::backdrop { background: var(--scrim); }
+.panel--static { position: static; display: block; margin: 0; max-height: 420px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--hairline) solid var(--hair); }
+.panel-body { overflow: auto; max-height: calc(85vh - 72px); padding: var(--s-4); }
+.panel--static .panel-body { max-height: 340px; }
+.panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); }
+.group + .group { margin-top: var(--s-5); }
+.group li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
+.toast { position: fixed; inset-inline: var(--s-3); bottom: var(--s-3); z-index: 5; display: flex; align-items: center; gap: var(--s-2); max-width: 420px;
+  min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised); border: var(--hairline) solid var(--ink); color: var(--ink);
+  font: var(--w-text) var(--fs-small)/1.3 var(--f-text); opacity: 0; pointer-events: none; transition: opacity var(--fade) linear; }
+.toast.is-on, .toast--static { opacity: 1; }
+.toast--static { position: static; }
+.loading { display: grid; gap: var(--s-3); }
+.ph { display: block; height: 1em; background: var(--hair); }
+.msg { display: grid; gap: var(--s-3); justify-items: start; }
+
+/* ---- The one motion: the split. The fan draws, then each band prints out from the prism, in face order ---- */
+.split[data-in] .fan .out { stroke-dasharray: 200; animation: draw var(--split) var(--split-ease) both; }
+.split[data-in] .fan .in { stroke-dasharray: 60; animation: draw calc(var(--split) / 2) linear both; }
+.split[data-in] .band { animation: print var(--split) var(--split-ease) backwards; animation-delay: calc(var(--split) / 2 + var(--i, 0) * var(--split-step)); }
+@keyframes draw { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
+/* the band is uncovered from its start, never scaled, so its words never squash; no fill after, so a focus ring is not clipped */
+@keyframes print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes print-rtl { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+.split[data-in] .band:dir(rtl) { animation-name: print-rtl; }
+
+/* ---- Footer ---- */
+.foot { padding: var(--s-6) var(--gutter); border-top: var(--hairline) solid var(--hair); }
+.foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); margin-bottom: var(--s-3); }
+.foot-links a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--fs-small); }
+.font-warn:empty { display: none; }
+a.band:active, .band.is-pressed { box-shadow: inset 0 0 0 3px var(--on); }
