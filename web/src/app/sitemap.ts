@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { fetchArchive, fetchFeed, fetchStateHubs, fetchStorySitemap, fetchSubjects } from "@/lib/api";
 import { SECTOR_GROUPS, sectorPageFor } from "@/lib/sectors";
 import { SITE_URL } from "@/lib/site";
@@ -78,7 +79,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   } catch (e) {
     // As above, but said out loud: this hour's sitemap offers no story at all.
-    console.error("sitemap: the story list failed", e);
+    // At build (CI has no API) one line with the reason, not a stack that reads as a failure.
+    if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) {
+      const code = (e as { cause?: { code?: string } })?.cause?.code;
+      const reason = `${e instanceof Error ? e.message : String(e)}${code ? `: ${code}` : ""}`;
+      console.log(`sitemap: no API at build time (${reason}) — stories are added at the first hourly refresh`);
+    } else {
+      console.error("sitemap: the story list failed", e);
+    }
   }
 
   // The state hubs and the day archive (audit 02, P1): their indexes always,

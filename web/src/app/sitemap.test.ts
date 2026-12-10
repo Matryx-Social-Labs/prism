@@ -12,7 +12,11 @@ vi.mock("@/lib/api", () => ({
 
 import sitemap from "./sitemap";
 
-afterEach(() => fetchStorySitemap.mockReset());
+afterEach(() => {
+  fetchStorySitemap.mockReset();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 // The arcs came from /api/v1/trending?limit=100, which the API clamps to 50, then
 // filtered here: stories that asked to be indexed past the fiftieth were never offered.
@@ -27,11 +31,31 @@ describe("sitemap.xml stories", () => {
     }
   });
 
-  it("still serves the static pages when the story list fails", async () => {
-    fetchStorySitemap.mockRejectedValue(new Error("/api/v1/sitemap/stories failed: 500"));
+  it("still serves the static pages when the story list fails, and says so with the error", async () => {
+    const down = new Error("/api/v1/sitemap/stories failed: 500");
+    fetchStorySitemap.mockRejectedValue(down);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toContain(`${SITE_URL}/`);
     expect(urls).toContain(`${SITE_URL}/about`);
     expect(urls.some((u) => u.includes("/trending/"))).toBe(false);
+    // At request time it is a real outage: the error object (and its stack) is kept.
+    expect(error).toHaveBeenCalledWith("sitemap: the story list failed", down);
+  });
+
+  // CI builds with no API, so the build-time fetch is refused on every passing build:
+  // one line, with the reason, and no stack that reads as a failure.
+  it("says in one line, with the reason, that the build had no API", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    fetchStorySitemap.mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls).toContain(`${SITE_URL}/`);
+    expect(error).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]).toEqual([
+      "sitemap: no API at build time (fetch failed: ECONNREFUSED) — stories are added at the first hourly refresh",
+    ]);
   });
 });
