@@ -28,7 +28,7 @@ async def test_the_stories_sitemap_lists_every_story_whose_page_asks_to_be_index
     plan = {
         "dormant": {"records": ("x", "y"), "status": "dormant"},
         "merged": {"records": ("x", "y"), "merged": True, "ago": 3},
-        "leiden": {"records": ("x", "y"), "judged": False, "ago": 5},
+        "unjudged": {"records": ("x", "y"), "judged": False, "ago": 5},
         "shadow": {"records": ("x", "y"), "status": "shadow", "ago": 8},
         "second": {"records": ("x", "y"), "ago": 10},
         "one_masthead": {"records": ("x", "x"), "ago": 15},
@@ -46,12 +46,12 @@ async def test_the_stories_sitemap_lists_every_story_whose_page_asks_to_be_index
 async def test_the_list_and_the_page_say_whether_the_story_asks_to_be_indexed():
     await _skip_without_db()
     plan = {"yes": {"records": ("x", "y")}, "one_masthead": {"records": ("x", "x")},
-            "leiden": {"records": ("x", "y"), "judged": False}}
+            "unjudged": {"records": ("x", "y"), "judged": False}}
     async with seeded_stories(plan) as slugs:
         listing = await _get("/api/v1/trending?limit=50")
         pages = {k: await _get(f"/api/v1/trending/{slug}") for k, slug in slugs.items()}
     served = {s["slug"]: s for s in listing["stories"]}
-    expected = {"yes": True, "one_masthead": False, "leiden": False}
+    expected = {"yes": True, "one_masthead": False, "unjudged": False}
     for k, slug in slugs.items():
         row, page = served[slug], pages[k]
         assert row["indexable"] is expected[k], k

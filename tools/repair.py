@@ -610,7 +610,7 @@ async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
     async with c.transaction():
         await c.execute("DELETE FROM event_memberships WHERE event_id = ANY($1::uuid[])", dissolve)
         await c.execute("DELETE FROM event_memberships WHERE article_id = ANY($1::uuid[])", arts)
-        await c.execute("DELETE FROM field_provenance WHERE enrichment_id IN "
+        await c.execute("DELETE FROM field_provenance WHERE enrichment_id IN "  # dropped in T-028
                         "(SELECT id FROM enrichments WHERE article_id = ANY($1::uuid[]))", arts)
         await c.execute("DELETE FROM enrichments WHERE article_id = ANY($1::uuid[])", arts)
         await c.execute("DELETE FROM article_chunks WHERE article_id = ANY($1::uuid[])", arts)
@@ -741,7 +741,7 @@ async def drop_cve(c: asyncpg.Connection, *, write: bool) -> None:
         return
 
     async with c.transaction():
-        await c.execute(f"DELETE FROM field_provenance WHERE enrichment_id IN "
+        await c.execute(f"DELETE FROM field_provenance WHERE enrichment_id IN "  # dropped in T-028
                         f"(SELECT id FROM enrichments WHERE article_id IN ({art}))")
         await c.execute(f"DELETE FROM enrichments WHERE article_id IN ({art})")
         for t in _CVE_ARTICLE_CHILDREN:

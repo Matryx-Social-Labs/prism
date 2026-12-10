@@ -560,7 +560,7 @@ async def get_event(
     # No story_timeline() call here: the arc belongs to /trending/{slug}, which
     # builds it from the story's frozen member set. Serving it from here as well
     # meant two member sets for one story. Dropping it also takes a Redis lookup
-    # and a partition/BFS assembly off the most-viewed route.
+    # and a timeline assembly off the most-viewed route.
     #
     # The story page still needs to FIND that owner, so this is the one thing it
     # gets: the canonical (unmerged) story whose frozen member set holds this
@@ -571,8 +571,8 @@ async def get_event(
     # A judge-built story first (correlation/stories.py; a primary-key lookup), and
     # only when it holds two or more records: a story of one is the record itself,
     # and its page would print an empty "verified" section. A record placed in a
-    # judge-built story never falls back to a Leiden grouping. Unplaced (stories
-    # in shadow): the Leiden-era owner, as before.
+    # judge-built story never falls back to an older grouping. Unplaced (stories
+    # in shadow): the anchorless story that holds it, grouped before the judge.
     story = (
         await db.execute(
             text(

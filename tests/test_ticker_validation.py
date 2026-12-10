@@ -383,12 +383,6 @@ async def _cleanup(made) -> None:
     async with session_scope() as s:
         for sid, rid, _aid, _eid in made:
             await s.execute(
-                text("DELETE FROM field_provenance WHERE enrichment_id IN "
-                     "(SELECT e.id FROM enrichments e JOIN articles a ON a.id = e.article_id "
-                     " WHERE a.raw_item_id = :r)"),
-                {"r": str(rid)},
-            )
-            await s.execute(
                 text("DELETE FROM article_chunks WHERE article_id IN "
                      "(SELECT id FROM articles WHERE raw_item_id = :r)"),
                 {"r": str(rid)},

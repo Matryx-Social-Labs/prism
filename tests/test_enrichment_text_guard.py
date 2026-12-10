@@ -64,8 +64,6 @@ async def _article(s, rid, body):
 async def _purge(sid):
     async with session_scope() as s:
         arts = "SELECT a.id FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id WHERE ri.source_id = :s"
-        await s.execute(text(f"DELETE FROM field_provenance WHERE enrichment_id IN "
-                             f"(SELECT id FROM enrichments WHERE article_id IN ({arts}))"), {"s": str(sid)})
         await s.execute(text(f"DELETE FROM enrichments WHERE article_id IN ({arts})"), {"s": str(sid)})
         await s.execute(text(f"DELETE FROM article_chunks WHERE article_id IN ({arts})"), {"s": str(sid)})
         await s.execute(text(f"DELETE FROM articles WHERE id IN ({arts})"), {"s": str(sid)})

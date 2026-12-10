@@ -4,13 +4,12 @@ Match cascade (strongest first), all persisted in the match trail:
   1. cve_id     — shared CVE identifier (the canonical key for the cyber beachhead)
   2. url_exact  — an article for the same URL already belongs to an event
   3. title_time — trigram title similarity within a time window (pg_trgm)
-  4. headline_xlang — extracted English headline vs Prism headlines (off: threshold 0)
-  5. embedding  — cosine similarity to the event embedding (pgvector)
-  6. entity_overlap — shared IDF-weighted actors inside a looser embedding band
-  7. verified   — gist-embedding candidates judged by Jev (correlation/verify.py),
+  4. embedding  — cosine similarity to the event embedding (pgvector)
+  5. entity_overlap — shared IDF-weighted actors inside a looser embedding band
+  6. verified   — gist-embedding candidates judged by Jev (correlation/verify.py),
                   for an article every tier above refused; flag prism_event_verify
 
-With prism_event_verify=confirm, tiers 3-6 only PROPOSE: their events join the
+With prism_event_verify=confirm, tiers 3-5 only PROPOSE: their events join the
 gist candidates, and Jev's answer decides every attach (_verified). Tiers 1-2 are
 exact and still attach on their own.
 
@@ -62,12 +61,9 @@ TIME_WINDOW_DAYS = 4
 # Keyed by model so the two can never drift apart. Derived by matching PERCENTILES
 # of the pairwise distance distribution (tools/tune_embed_threshold), not by a
 # constant ratio — the distributions differ in shape as well as width.
-# EVERY cosine distance in the correlation layer lives here. Three of them did;
-# four did not, and stayed raw mpnet numbers through a model swap:
-# threads.EMBED_NEAR / EMBED_FAR / STORY_MAX_EMBED_DIST and
-# partition.STORY_EMBED_EDGE_MAX_DIST. The last was added with the v2 story layer
-# after tools/tune_embed_threshold was written, so it was not even on that tool's
-# list of what a swap invalidates.
+# EVERY cosine distance in the correlation layer lives here, threads.EMBED_NEAR /
+# EMBED_FAR included: constants kept outside it stayed raw mpnet numbers through
+# a model swap.
 #
 # The failure would have been silent and severe: mE5's same-event median distance
 # is 0.063 against mpnet's 0.195, so a 0.50 edge cutoff admits nearly every pair,
@@ -76,22 +72,10 @@ TIME_WINDOW_DAYS = 4
 # mE5 values are PERCENTILE-matched against mpnet's distribution by
 # tools/tune_embed_threshold, not rescaled by a constant ratio — the two
 # distributions differ in shape as well as width.
-#
-# `story_edge_max` IS THE EXCEPTION, and its meaning changed with the mechanism.
-# It used to be the primary criterion for a story edge, tuned as a threshold. It
-# is now a SANITY FLOOR under mutual-kNN, so it is set to each model's
-# DIFFERENT-EVENT MEDIAN (mpnet 0.656, mE5 0.145, both from
-# tools/tune_embed_threshold): do not link a pair that is further apart than a
-# typical UNRELATED pair. That has a meaning a percentile map does not, and the
-# percentile map produced 0.115, which cut 72% of the live window's edges and
-# cost real recall on the labelled snapshot (F1 0.7104 -> 0.6816) for no gain
-# the samples could justify.
 _SCALE = {
     "sentence-transformers/paraphrase-multilingual-mpnet-base-v2": {
         "embedding": 0.12, "entity_near": 0.25, "entity_loose": 0.45,
-        "embed_far": 0.45, "story_max": 0.55,
-        # DIFFERENT-EVENT MEDIAN, not a tuned cutoff — see the note below.
-        "story_edge_max": 0.656,
+        "embed_far": 0.45,
         # The verified tier's gist floor was measured on mE5 only: off here.
         "gist_candidate": None,
         # The identical-body guard was measured on mE5 only: off here.
@@ -99,7 +83,7 @@ _SCALE = {
     },
     "intfloat/multilingual-e5-base": {
         "embedding": 0.050, "entity_near": 0.079, "entity_loose": 0.106,
-        "embed_far": 0.106, "story_max": 0.127, "story_edge_max": 0.145,
+        "embed_far": 0.106,
         # The same TEXT, not the same story: measured on production 2026-09-27,
         # 76 embedding-tier joins sat under this, 43 of them byline bios or site
         # navigation at exactly 0 and three more unrelated Aaj Tak pages at
@@ -231,7 +215,6 @@ async def find_event(
     published_at,
     embedding: list[float] | None,
     entity_slugs: list[str] | None = None,
-    english_title: str | None = None,
     gist: list[float] | None = None,
     verify_block: str | None = None,
     article_id: uuid.UUID | None = None,
@@ -255,15 +238,6 @@ async def find_event(
     if match and not confirm:
         return match
     proposals += [match] if match else []
-
-    # Cross-language, on the one field every article now carries in one
-    # voice: the extractor's English headline against the events' Prism
-    # headlines. Off until its threshold is set from labels.
-    if english_title and get_settings().prism_headline_tier_threshold > 0:
-        match = await _match_by_headline(session, english_title, published_at)
-        if match and not confirm:
-            return match
-        proposals += [match] if match else []
 
     # Distance alone is only evidence where the model's subspace for this script
     # isn't collapsed (see EMBEDDING_TRUSTED_SCRIPTS). Where it is, skipping
@@ -450,8 +424,8 @@ async def _match_by_title_cosine(
               AND (CAST(:published_at AS timestamptz) IS NULL
                    OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
             -- Ordered so a tie between two equally-scoring events resolves the
-            -- same way every run. Leiden's order-sensitivity already cost this
-            -- repo a silently-varying boundary on identical data.
+            -- same way every run: an order-dependent pick moves the boundary
+            -- on identical data.
             ORDER BY e.id
             """
         ),
@@ -503,59 +477,6 @@ async def _match_by_title_cosine(
 # The mechanism is compounding, which no pairwise measurement can see: a rejected
 # merge does not merely fail to merge, it CREATES a new event, and that event is
 # then a smaller, wronger candidate for the next article. Leave this off.
-# IDF over the in-window English event headlines, rebuilt every ten minutes in
-# process. No file, no table: the window is ~2k titles and the whole point is
-# that a deploy carries nothing but code.
-_HEADLINE_IDF: tuple[float, dict[str, float]] = (0.0, {})
-HEADLINE_IDF_TTL_S = 600
-
-
-def headline_best(english_title: str, rows: list[tuple[object, str]], idf: dict[str, float]) -> tuple[object | None, float]:
-    """The in-window event whose Prism headline is nearest to the article's
-    extracted English headline, by IDF word-cosine; deterministic on ties."""
-    from tools.title_cosine import cosine
-
-    best, best_score = None, 0.0
-    for eid, ev_title in rows:
-        score = cosine(english_title, ev_title, idf)
-        if score > best_score:
-            best, best_score = eid, score
-    return best, best_score
-
-
-async def _match_by_headline(session: AsyncSession, english_title: str, published_at) -> Match | None:
-    """The cross-language tier. Measured 2026-09-17: 19% of the non-English
-    articles that founded an event had an English twin at >= 0.39 on this
-    score; above 0.55 every pair read was the same happening, in 0.39-0.50
-    about half were not. The threshold comes from labels (gold_crosslingual)."""
-    global _HEADLINE_IDF
-    import time
-
-    from tools.title_cosine import build_idf
-
-    rows = (await session.execute(
-        text(
-            f"""
-            SELECT e.id, e.title
-            FROM events e
-            WHERE e.headline_by = 'prism' AND e.title <> '' AND e.merged_into IS NULL
-              AND (CAST(:published_at AS timestamptz) IS NULL
-                   OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
-            ORDER BY e.id
-            """
-        ),
-        {"published_at": published_at},
-    )).all()
-    if not rows:
-        return None
-    built_at, idf = _HEADLINE_IDF
-    if not idf or time.monotonic() - built_at > HEADLINE_IDF_TTL_S:
-        idf = build_idf([r.title for r in rows])
-        _HEADLINE_IDF = (time.monotonic(), idf)
-    best, score = headline_best(english_title, [(r.id, r.title) for r in rows], idf)
-    if best is None or score < get_settings().prism_headline_tier_threshold:
-        return None
-    return Match(event_id=best, match_type="headline_xlang", match_score=score)
 
 
 TITLE_COSINE_GATE: float | None = None
@@ -821,7 +742,7 @@ async def _gist_candidates(
 
 
 # The proposals that still attach when Jev cannot answer.
-UNJUDGED_FALLBACK = frozenset({"title_time", "headline_xlang"})
+UNJUDGED_FALLBACK = frozenset({"title_time"})
 
 
 def _attaches(v: Verdict, proposed: set[uuid.UUID]) -> bool:

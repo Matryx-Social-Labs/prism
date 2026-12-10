@@ -21,7 +21,7 @@ API_STATEMENT_TIMEOUT = "30s"
 # worker statement has a measured duration near it; it exists so that none can
 # run unbounded, as the API's could until 2026-10-16.
 WORKER_STATEMENT_TIMEOUT = "120s"
-# Periodic whole-window passes (trending, story merge, partition) run every 10-60
+# Periodic whole-window passes (trending, story merge) run every 10-60
 # minutes off the ingest path; still bounded, which is the point.
 RECONCILER_STATEMENT_TIMEOUT = "600s"
 # A migration that cannot get its lock in this long fails the deploy instead of

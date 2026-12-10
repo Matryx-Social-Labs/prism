@@ -208,7 +208,7 @@ async def indexable_stories(db: AsyncSession, rows: list) -> list:
     counted as the page counts them: the one statement of the rule over rows, read by the
     stories sitemap and IndexNow. Rows carry member_event_ids, hero_event_id,
     anchor_event_id and source_count."""
-    # A Leiden-era row can never pass: do not count it.
+    # An anchorless row (grouped before the judge) can never pass: do not count it.
     verified = [r for r in rows if boundary_status(r["anchor_event_id"]) == "verified"]
     out = []
     for i in range(0, len(verified), STORY_COUNTS_CHUNK):
@@ -582,8 +582,8 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
 
     timeline: dict = {"developments": [], "cast": [], "more": False}
     if story["hero_event_id"]:
-        # Pin the share view to the member set this slug EARNED, not the live global
-        # partition — a shared link keeps its identity as coverage/boundaries shift.
+        # Pin the share view to the member set this slug EARNED, so a shared link
+        # keeps its identity as coverage and boundaries shift.
         timeline = await story_timeline_from_members(uuid.UUID(str(story["hero_event_id"])), members, limit=limit,
                                                      session=db)
     related = await _related_stories(db, story["id"], story["member_event_ids"] or [], story["cast"] or [])
@@ -596,8 +596,8 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
     return {
         "photos": photos,
         "outlets": counts["outlets"],
-        # A judge-built story is verified (common/stories.boundary_status); a Leiden
-        # grouping fails closed: related coverage, never verified chronology.
+        # A judge-built story is verified (common/stories.boundary_status); an anchorless
+        # one fails closed: related coverage, never verified chronology.
         "boundary_status": boundary_status(story["anchor_event_id"]),
         "indexable": story_indexable(boundary_status(story["anchor_event_id"]), counts["developments"],
                                      served_source_count(counts, story["source_count"])),

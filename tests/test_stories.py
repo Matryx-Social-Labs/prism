@@ -1,7 +1,7 @@
 """Stories that persist: a record joins one story at birth, on the judge's word.
 
 Measured 2026-10-01 (docs/archive/plans/stories-breaking-segments.plan.md §2.3): the
-global Leiden partition held 102 Flydubai records in 35 groups; proposing the
+earlier global grouping held 102 Flydubai records in 35 groups; proposing the
 stories of a record's gist neighbours and asking Jev "part of this story?"
 (star to the story, never record-to-record chaining) put 92% in one story, at
 attach precision 0.92-0.97 on 60 read.
@@ -337,13 +337,13 @@ async def test_a_running_story_stays_listed_for_three_days_and_a_lone_record_is_
 
 
 async def test_a_judge_built_story_is_served_verified_running_first_and_owns_its_records():
-    """Live: the API reads the judge-built story as verified (a Leiden grouping
+    """Live: the API reads the judge-built story as verified (an anchorless story
     stays provisional), a running story leads the list, and a record's page
     finds its story through story_events."""
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
-    ev, run, leiden = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    ev, run, older = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     try:
         async with session_scope() as s:
             await s.execute(text("INSERT INTO events (id, title, sector) VALUES (:i, 'Strikes on Isfahan', 'other')"),
@@ -354,27 +354,27 @@ async def test_a_judge_built_story_is_served_verified_running_first_and_owns_its
                             {"i": str(run), "sl": f"run-{tag}", "e": str(ev), "m": f'["{ev}", "{uuid.uuid4()}"]'})
             await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
                             {"e": str(ev), "s": str(run)})
-            # A Leiden story holding the same record, refreshed later: the old lookup's pick.
+            # An anchorless story holding the same record, refreshed later: the old lookup's pick.
             await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, source_count, "
-                                 "velocity, status, last_updated_at) VALUES (:i, :sl, 'Leiden', '[]'::jsonb, "
+                                 "velocity, status, last_updated_at) VALUES (:i, :sl, 'Older', '[]'::jsonb, "
                                  "CAST(:m AS jsonb), 9, 99, 'active', now() + interval '1 minute')"),
-                            {"i": str(leiden), "sl": f"leiden-{tag}", "m": f'["{ev}"]'})
+                            {"i": str(older), "sl": f"older-{tag}", "m": f'["{ev}"]'})
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
             listed = (await ac.get("/api/v1/trending?limit=50")).json()["stories"]
             order = [x["slug"] for x in listed]
-            assert order.index(f"run-{tag}") < order.index(f"leiden-{tag}"), "a running story leads"
+            assert order.index(f"run-{tag}") < order.index(f"older-{tag}"), "a running story leads"
             status = {x["slug"]: x["boundary_status"] for x in listed}
-            assert (status[f"run-{tag}"], status[f"leiden-{tag}"]) == ("verified", "provisional")
+            assert (status[f"run-{tag}"], status[f"older-{tag}"]) == ("verified", "provisional")
             detail = (await ac.get(f"/api/v1/trending/run-{tag}")).json()
             assert detail["boundary_status"] == "verified" and detail["branches"] is None
             assert (await ac.get(f"/api/v1/events/{ev}")).json()["story_slug"] == f"run-{tag}"
-            # A story of one is the record itself: no story section, and no Leiden grouping instead.
+            # A story of one is the record itself: no story section, and no anchorless story instead.
             await _drop_to_one(ev, run)
             assert (await ac.get(f"/api/v1/events/{ev}")).json()["story_slug"] is None
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM story_events WHERE event_id = :e"), {"e": str(ev)})
-            await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [str(run), str(leiden)]})
+            await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [str(run), str(older)]})
             await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(ev)})
 
 

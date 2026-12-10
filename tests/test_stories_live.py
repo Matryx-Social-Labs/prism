@@ -1,5 +1,5 @@
 """Turning the persistent stories live (tools/stories_live): every judge-built
-story lists its records, and a Leiden story whose records sit at least half in
+story lists its records, and an anchorless story whose records sit at least half in
 one judge-built story redirects there, so an old shared link opens the new
 story. --revert undoes both."""
 
@@ -16,15 +16,15 @@ from tools import stories_live
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
-async def _leiden(s, members: list[uuid.UUID]) -> uuid.UUID:
+async def _anchorless(s, members: list[uuid.UUID]) -> uuid.UUID:
     sid = uuid.uuid4()
     await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, status) VALUES "
-                         "(:i, :sl, 'Leiden', '[]'::jsonb, CAST(:m AS jsonb), 'active')"),
+                         "(:i, :sl, 'Older', '[]'::jsonb, CAST(:m AS jsonb), 'active')"),
                     {"i": str(sid), "sl": f"fx-{sid.hex[:12]}", "m": "[" + ",".join(f'"{m}"' for m in members) + "]"})
     return sid
 
 
-async def test_go_live_lists_records_redirects_majority_leiden_stories_and_reverts():
+async def test_go_live_lists_records_redirects_majority_anchorless_stories_and_reverts():
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:6]
@@ -33,8 +33,8 @@ async def test_go_live_lists_records_redirects_majority_leiden_stories_and_rever
         v3 = await _story_of_records(s, recs[:2])
         await s.execute(text("UPDATE stories SET status = 'shadow', member_event_ids = '[]'::jsonb WHERE id = :i"),
                         {"i": str(v3)})
-        half = await _leiden(s, [recs[0], recs[1], recs[2], recs[3]])  # 2 of 4 in the v3 story: redirects
-        minority = await _leiden(s, [recs[0], recs[2], recs[3]])  # 1 of 3: stays
+        half = await _anchorless(s, [recs[0], recs[1], recs[2], recs[3]])  # 2 of 4 in the v3 story: redirects
+        minority = await _anchorless(s, [recs[0], recs[2], recs[3]])  # 1 of 3: stays
         journal: dict = {}
         await stories_live.go_live(s, journal)
         row = (await s.execute(text("SELECT status, member_event_ids FROM stories WHERE id = :i"), {"i": str(v3)})).one()
@@ -42,7 +42,7 @@ async def test_go_live_lists_records_redirects_majority_leiden_stories_and_rever
         moved = {r.id: (r.merged_into, r.status) for r in (await s.execute(
             text("SELECT id, merged_into, status FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),
             {"i": [str(half), str(minority)]})).all()}
-        # The minority story stays resolvable but leaves the list: nothing refreshes it once Leiden rests.
+        # The minority story stays resolvable but leaves the list: nothing refreshes an anchorless story.
         assert moved == {half: (v3, "dormant"), minority: (None, "dormant")}
         await stories_live.revert(s, journal)
         back = dict((await s.execute(text("SELECT id, status FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),

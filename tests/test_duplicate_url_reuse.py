@@ -59,7 +59,6 @@ async def _enriched(s, url, tag, body="the body"):
 async def _cleanup(made):
     async with session_scope() as s:
         for sid, rid, aid, eid in made:
-            await s.execute(text("DELETE FROM field_provenance WHERE enrichment_id = :i"), {"i": str(eid)})
             await s.execute(text("DELETE FROM enrichments WHERE id = :i"), {"i": str(eid)})
             await s.execute(text("DELETE FROM articles WHERE id = :i"), {"i": str(aid)})
             await s.execute(text("DELETE FROM raw_items WHERE id = :i"), {"i": str(rid)})
@@ -216,9 +215,6 @@ async def test_the_handler_does_not_call_the_model_for_a_url_it_already_extracte
         async with session_scope() as s:
             await s.execute(text("DELETE FROM article_chunks WHERE article_id IN "
                                  "(SELECT id FROM articles WHERE raw_item_id = :r)"), {"r": str(rid2)})
-            await s.execute(text("DELETE FROM field_provenance WHERE enrichment_id IN "
-                                 "(SELECT e.id FROM enrichments e JOIN articles a ON a.id = e.article_id "
-                                 " WHERE a.raw_item_id = :r)"), {"r": str(rid2)})
             await s.execute(text("DELETE FROM enrichments WHERE article_id IN "
                                  "(SELECT id FROM articles WHERE raw_item_id = :r)"), {"r": str(rid2)})
             await s.execute(text("DELETE FROM articles WHERE raw_item_id = :r"), {"r": str(rid2)})

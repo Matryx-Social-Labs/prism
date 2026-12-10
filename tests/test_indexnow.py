@@ -175,7 +175,7 @@ async def test_changed_urls_announce_a_story_exactly_when_its_page_asks_to_be_in
         monkeypatch,
     )
     assert story["a"] in urls, "a judge-built story with two developments from two outlets is announced"
-    assert story["b"] not in urls, "a Leiden-era story is provisional and asks not to be indexed"
+    assert story["b"] not in urls, "an anchorless story is provisional and asks not to be indexed"
     assert story["c"] not in urls, "one masthead is one outlet, whatever the feed count"
     assert story["d"] not in urls, "a story that did not move in the window is not announced"
     assert story["e"] not in urls, "one development is a record, not a story, however many outlets report it"

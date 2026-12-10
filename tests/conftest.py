@@ -1,9 +1,7 @@
 """Run the DB-backed tests only on a database whose name ends in _test.
 
-Several tests here are destructive by nature: they INSERT events, publish
-partition runs, and run
-`UPDATE partition_runs SET status='superseded' WHERE status='current'`, which
-detaches every live storyline.
+Several tests here are destructive by nature: they INSERT and DELETE events,
+stories and their links, so a live database would lose real records.
 
 Each workspace has its own test database, `prism_<workspace>_test`, created by
 `scripts/workspace_setup.sh` and named in `.env` as `TEST_DATABASE_URL`. This
@@ -41,7 +39,7 @@ def database_refusal(url: str) -> str | None:
     return (
         f"Refusing to run tests against database {name!r} on {parsed.hostname!r}: "
         "its name does not end in _test.\n"
-        "These tests insert events and supersede partition runs — they would corrupt it.\n"
+        "These tests insert and delete events and stories — they would corrupt it.\n"
         "Run `bash scripts/workspace_setup.sh` to create this workspace's test database, "
         "or set TEST_DATABASE_URL to a database whose name ends in _test."
     )

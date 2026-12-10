@@ -16,6 +16,7 @@ re-pointed so they still open. They are kept because the reasoning and the measu
 | [desktop-design-brief](./desktop-design-brief.md) | the 2026-07-25 desktop brief for the first design system | [`DESIGN.md`](../../DESIGN.md) for the live site; [`design/v3/`](../design/v3/) for new work |
 | [PLAN-LAUNCH](./PLAN-LAUNCH.md) | the launch plan of 2026-09-20; its status blocks are stale | [`marketing/MARKETING-PLAN.md`](../marketing/MARKETING-PLAN.md); prices in `common/billing.py` |
 | [REBUILD-ISSUES](./REBUILD-ISSUES.md) | the defect log of the v2 rebuild; many rows fixed or superseded | the programme's task board |
+| [AUDIT-2026-09](./AUDIT-2026-09.md) | the September hardening audit and what shipped (moved here in T-004) | the programme's task board |
 | [todos](./todos.md) | the root `todos.md`: the 2026-09-15 redesign notes, July deferrals, finished items | the programme's task board |
 
 ## Plans (`plans/`, from `.claude/plans/`)
@@ -28,7 +29,7 @@ Each of these shipped or was superseded. An open tail, where one exists, is carr
 | [crosslingual-merge](./plans/crosslingual-merge.plan.md) | shipped as the verified matching tier ([CANONICALIZATION](../CANONICALIZATION.md)) |
 | [jev-decisions](./plans/jev-decisions.plan.md) | shipped |
 | [labeller-workspace](./plans/labeller-workspace.plan.md) | shipped (`/label`) |
-| [product-hardening](./plans/product-hardening.plan.md) | shipped; the audit it answers is [AUDIT-2026-09](../AUDIT-2026-09.md) |
+| [product-hardening](./plans/product-hardening.plan.md) | shipped; the audit it answers is [AUDIT-2026-09](./AUDIT-2026-09.md) |
 | [trust-india-indic](./plans/trust-india-indic.plan.md) | shipped in part; the rest is in the programme |
 | [stories-breaking-segments](./plans/stories-breaking-segments.plan.md) | its first two phases shipped as persistent stories ([STORIES](../STORIES.md)); the later phases were superseded by the programme plan |
 

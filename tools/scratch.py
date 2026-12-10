@@ -51,10 +51,6 @@ OVER_MERGE_MIN = 20
 # scratch has no `sources` table, and a foreign key to one would be a copy of
 # production's shape rather than of its behaviour.
 COLUMNS = {
-    # headline_by is what makes an event visible to the cross-language headline
-    # tier (`_match_by_headline` reads only `headline_by = 'prism'`). Without it
-    # that tier found zero rows in every replay, so it could never be measured
-    # here — scored "on" and "off" it produced identical numbers.
     "events": "id, title, headline_by, sector, occurred_at, last_updated_at, embedding, projection",
     "entities": "id, slug, name, entity_type",
     "event_entities": "id, event_id, entity_id, role",
@@ -215,7 +211,6 @@ async def replay(prod: asyncpg.Connection, local_url: str, event_id, vectors: di
                     published_at=m["published_at"],
                     embedding=vec,
                     entity_slugs=slugs or None,
-                    english_title=m["xh"] or None,
                     gist=(gists or {}).get(str(m["aid"])),
                     verify_block=article_block(
                         source=m["src"], published_at=m["published_at"],

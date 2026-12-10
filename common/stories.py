@@ -14,7 +14,7 @@ STORY_BOUNDARY_STATUS = "provisional"
 def boundary_status(anchor_event_id) -> str:
     """A story the judge built (correlation/stories.py: every record confirmed part
     of it at birth; 0.93-0.98 of joins right on 60 read blind, 2026-10-02) is
-    verified. A Leiden grouping keeps STORY_BOUNDARY_STATUS."""
+    verified. An anchorless story, grouped before the judge, keeps STORY_BOUNDARY_STATUS."""
     return "verified" if anchor_event_id else STORY_BOUNDARY_STATUS
 
 

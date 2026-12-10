@@ -44,8 +44,8 @@ def test_it_covers_both_gold_sets(corpus):
 
 
 def test_events_carry_embeddings(corpus):
-    """The partition gates edges on cosine distance. With NULL embeddings that
-    gate passes every pair, so a local partition would not resemble production."""
+    """Matching and story placement gate on cosine distance. With NULL embeddings
+    that gate passes every pair, so a local run would not resemble production."""
     with_vec = [e for e in corpus["events"] if e.get("embedding")]
     assert len(with_vec) > len(corpus["events"]) * 0.9
 

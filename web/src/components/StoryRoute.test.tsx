@@ -1,6 +1,6 @@
 /**
- * The route section on a record page. A story the judge built (verified) carries
- * no branch tree: that was the Leiden partition's. Before 0.0.130.0 the section
+ * The route section on a record page. The API serves every story with `branches`
+ * null, so the section prints from the developments. Before 0.0.130.0 the section
  * returned nothing for it, so every live story would have vanished from its
  * records' pages; it now prints the story's developments by day, this one marked.
  */

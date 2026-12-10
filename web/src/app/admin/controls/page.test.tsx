@@ -15,7 +15,7 @@ const flags = (collecting: boolean) => ({
   seen_by: "api",
   flags: [
     { name: "PRISM_INGESTION_ENABLED", value: collecting, does: "Collect new reports" },
-    { name: "PRISM_HEADLINE_TIER_THRESHOLD", value: 0, does: "Match stories across languages by headline (0: off)" },
+    { name: "PRISM_INGEST_MAX_ARTICLES", value: 0, does: "Stop collecting after this many reports in all (0: no cap)" },
   ],
 });
 
@@ -70,7 +70,7 @@ describe("controls", () => {
     expect(await screen.findByText(/^0 OF 1 ON/)).toBeInTheDocument();
     expect(screen.getByText("OFF").style.borderStyle).toBe("dashed");
     const limits = within(screen.getByRole("heading", { name: "Limits" }).closest("section")!);
-    expect(limits.getByText("Match stories across languages by headline (0: off)")).toBeInTheDocument();
+    expect(limits.getByText("Stop collecting after this many reports in all (0: no cap)")).toBeInTheDocument();
   });
 
   it("lists today's changes from the audit log, and says when it could not look", async () => {

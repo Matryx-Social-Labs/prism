@@ -144,16 +144,6 @@ class Enrichment(TimestampMixin, Base):
     model: Mapped[str | None] = mapped_column(Text)  # provider + model id, for auditability
 
 
-class FieldProvenance(TimestampMixin, Base):
-    __tablename__ = "field_provenance"
-
-    id: Mapped[uuid.UUID] = uuid_pk()
-    enrichment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrichments.id"), nullable=False)
-    field_path: Mapped[str] = mapped_column(Text, nullable=False)  # e.g. impacts[0].effect
-    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), nullable=False)
-    confidence: Mapped[float | None] = mapped_column(Float)
-
-
 # ── Canonical event layer ────────────────────────────────────────────
 
 

@@ -21,7 +21,7 @@ from common.imagehash import fetch_dhash
 from common.images import hi_res
 from common.llm import REASONING_OFF, structured_chat
 from common.logging import get_logger
-from common.models import Article, ArticleChunk, Enrichment, FieldProvenance, RawItem, Source
+from common.models import Article, ArticleChunk, Enrichment, RawItem, Source
 from common.observability import fetch_prompt, observe
 from common.schemas import EnrichedItemMessage
 from common.securities import article_tickers
@@ -214,7 +214,7 @@ async def handle_classified_item(payload: dict) -> None:
     vectors = await embed_texts(chunks + ([gist] if gist else []))
     embeddings, gist_vector = (vectors[:-1], vectors[-1]) if gist else (vectors, None)
 
-    # 4. Persist article, chunks, enrichment, provenance
+    # 4. Persist article, chunks, enrichment
     article_id = uuid.uuid4()
     enrichment_id = uuid.uuid4()
     shared = extraction.shared
@@ -287,28 +287,6 @@ async def handle_classified_item(payload: dict) -> None:
                 model=model_used,
             )
         )
-        # Field-level provenance: single-source extraction in the prototype,
-        # so every populated top-level field points at this item's source.
-        populated = [
-            f"shared.{name}"
-            for name, value in shared.model_dump().items()
-            if value not in (None, [], {})
-        ]
-        for lens_slug, lens_dump in lens_fields.items():
-            populated += [
-                f"{lens_slug}.{name}"
-                for name, value in lens_dump.items()
-                if value not in (None, [], {})
-            ]
-        for field_path in populated:
-            session.add(
-                FieldProvenance(
-                    enrichment_id=enrichment_id,
-                    field_path=field_path,
-                    source_id=source_id,
-                    confidence=None,
-                )
-            )
 
     # Redis, so outside the transaction above.
     await _count_facts(shared, fact_rejects, language)
