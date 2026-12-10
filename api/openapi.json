@@ -1,6 +1,272 @@
 {
   "components": {
     "schemas": {
+      "ArchiveDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "multi_outlet": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multi Outlet"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "next_is_today": {
+            "title": "Next Is Today",
+            "type": "boolean"
+          },
+          "prev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read From"
+          },
+          "read_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read To"
+          },
+          "records": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Records"
+          },
+          "settled": {
+            "title": "Settled",
+            "type": "boolean"
+          },
+          "single_source": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Single Source"
+          },
+          "whole_day": {
+            "title": "Whole Day",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "read",
+          "whole_day",
+          "read_from",
+          "read_to",
+          "settled",
+          "records",
+          "multi_outlet",
+          "indexable",
+          "floor",
+          "prev",
+          "next",
+          "next_is_today",
+          "single_source",
+          "languages",
+          "items"
+        ],
+        "title": "ArchiveDay",
+        "type": "object"
+      },
+      "ArchiveIndex": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveReading"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "today": {
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_day",
+          "today",
+          "floor",
+          "days"
+        ],
+        "title": "ArchiveIndex",
+        "type": "object"
+      },
+      "ArchiveReading": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "multi_outlet": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multi Outlet"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read From"
+          },
+          "read_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read To"
+          },
+          "records": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Records"
+          },
+          "settled": {
+            "title": "Settled",
+            "type": "boolean"
+          },
+          "whole_day": {
+            "title": "Whole Day",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "read",
+          "whole_day",
+          "read_from",
+          "read_to",
+          "settled",
+          "records",
+          "multi_outlet",
+          "indexable"
+        ],
+        "title": "ArchiveReading",
+        "type": "object"
+      },
       "AskRequest": {
         "properties": {
           "question": {
@@ -184,8 +450,10 @@
           "facts": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/CyberFacts"
+              },
+              {
+                "$ref": "#/components/schemas/FinanceFacts"
               },
               {
                 "type": "null"
@@ -484,7 +752,19 @@
           "words": {
             "default": [],
             "items": {
-              "items": {},
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
               "type": "array"
             },
             "title": "Words",
@@ -636,6 +916,294 @@
           "origins"
         ],
         "title": "CoverageOut",
+        "type": "object"
+      },
+      "CyberAffected": {
+        "properties": {
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versions"
+          }
+        },
+        "title": "CyberAffected",
+        "type": "object"
+      },
+      "CyberControl": {
+        "properties": {
+          "control": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control"
+          },
+          "framework": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framework"
+          },
+          "relevance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relevance"
+          }
+        },
+        "title": "CyberControl",
+        "type": "object"
+      },
+      "CyberCvss": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          }
+        },
+        "title": "CyberCvss",
+        "type": "object"
+      },
+      "CyberExploitation": {
+        "properties": {
+          "kev_listed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kev Listed"
+          },
+          "known_exploited": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Exploited"
+          },
+          "poc_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poc Public"
+          }
+        },
+        "title": "CyberExploitation",
+        "type": "object"
+      },
+      "CyberFacts": {
+        "description": "projection.cyber: the cyber lens's extracted facts, folded over the\nmembers (correlation/consumer.py; enrichment/schemas.CyberLens).",
+        "properties": {
+          "affected": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CyberAffected"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affected"
+          },
+          "control_mapping": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CyberControl"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control Mapping"
+          },
+          "cve_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cve Ids"
+          },
+          "cvss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CyberCvss"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exploitation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CyberExploitation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remediation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CyberRemediation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weakness": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weakness"
+          }
+        },
+        "title": "CyberFacts",
+        "type": "object"
+      },
+      "CyberRemediation": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "fix_available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix Available"
+          },
+          "workaround": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workaround"
+          }
+        },
+        "title": "CyberRemediation",
         "type": "object"
       },
       "DigestResponse": {
@@ -1233,14 +1801,12 @@
           "projection": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/EventProjection"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Projection"
+            ]
           },
           "quote_aliases": {
             "additionalProperties": {
@@ -1355,6 +1921,191 @@
           "claims"
         ],
         "title": "EventDetail",
+        "type": "object"
+      },
+      "EventProjection": {
+        "description": "events.projection as stored. Written by correlation/consumer.py (the\ncomputed keys, and analysed_members after an analysis) and\ncorrelation/briefs.py (lens_briefs, lens_points, lens_cites).",
+        "properties": {
+          "analysed_members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysed Members"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectionCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cyber": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CyberFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "finance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinanceFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headlines": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Headline"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headlines"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "latest_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Published At"
+          },
+          "lens_briefs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Briefs"
+          },
+          "lens_cites": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "$ref": "#/components/schemas/LensCite"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Cites"
+          },
+          "lens_points": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Points"
+          },
+          "role_interests": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Interests"
+          },
+          "source_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Count"
+          },
+          "source_slugs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Slugs"
+          }
+        },
+        "title": "EventProjection",
         "type": "object"
       },
       "FacetCountOut": {
@@ -1780,6 +2531,98 @@
         "title": "FeedResponse",
         "type": "object"
       },
+      "FinanceFacts": {
+        "description": "projection.finance: the markets lens's extracted facts (enrichment/schemas.FinanceLens).",
+        "properties": {
+          "catalyst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst"
+          },
+          "price_impact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinancePriceImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "tickers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tickers"
+          }
+        },
+        "title": "FinanceFacts",
+        "type": "object"
+      },
+      "FinancePriceImpact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude"
+          }
+        },
+        "title": "FinancePriceImpact",
+        "type": "object"
+      },
       "FollowRequest": {
         "properties": {
           "kind": {
@@ -1959,6 +2802,115 @@
         "title": "GrievanceIn",
         "type": "object"
       },
+      "Headline": {
+        "description": "The newest member's headline in one language.",
+        "properties": {
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Slug"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "Headline",
+        "type": "object"
+      },
+      "HubDesk": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "publisher",
+          "name",
+          "language"
+        ],
+        "title": "HubDesk",
+        "type": "object"
+      },
+      "HubSpeaker": {
+        "properties": {
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "records",
+          "indexable"
+        ],
+        "title": "HubSpeaker",
+        "type": "object"
+      },
       "ImpactOut": {
         "properties": {
           "confidence": {
@@ -2035,6 +2987,60 @@
           "parent_impact_id"
         ],
         "title": "ImpactOut",
+        "type": "object"
+      },
+      "LensCite": {
+        "description": "One line of a lens brief and the reports it came from (correlation/cites.py).",
+        "properties": {
+          "cites": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cites"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "supported": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supported"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "LensCite",
         "type": "object"
       },
       "LensOut": {
@@ -2291,6 +3297,48 @@
           "profession"
         ],
         "title": "ProfileRequest",
+        "type": "object"
+      },
+      "ProjectionCoverage": {
+        "properties": {
+          "origins": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origins"
+          },
+          "single_origin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Single Origin"
+          },
+          "unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown"
+          }
+        },
+        "title": "ProjectionCoverage",
         "type": "object"
       },
       "PulseCompany": {
@@ -3091,6 +4139,170 @@
         "title": "SpeakerClaims",
         "type": "object"
       },
+      "StateHubCount": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "multi_outlet": {
+            "title": "Multi Outlet",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "slug",
+          "multi_outlet",
+          "indexable"
+        ],
+        "title": "StateHubCount",
+        "type": "object"
+      },
+      "StateHubPage": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "desks": {
+            "items": {
+              "$ref": "#/components/schemas/HubDesk"
+            },
+            "title": "Desks",
+            "type": "array"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "indexable": {
+            "title": "Indexable",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "multi_outlet": {
+            "title": "Multi Outlet",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qid"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/HubSpeaker"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "speakers_window": {
+            "title": "Speakers Window",
+            "type": "integer"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectCount"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "slug",
+          "multi_outlet",
+          "indexable",
+          "qid",
+          "window_days",
+          "floor",
+          "records",
+          "subjects",
+          "languages",
+          "desks",
+          "speakers",
+          "speakers_window",
+          "items"
+        ],
+        "title": "StateHubPage",
+        "type": "object"
+      },
+      "StateHubs": {
+        "properties": {
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateHubCount"
+            },
+            "title": "States",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "floor",
+          "window_days",
+          "states"
+        ],
+        "title": "StateHubs",
+        "type": "object"
+      },
       "StoryCountsOut": {
         "description": "The whole story's counts, whatever page is served (api/routes/trending.story_counts).",
         "properties": {
@@ -3449,6 +4661,24 @@
           "url"
         ],
         "title": "StoryPhoto",
+        "type": "object"
+      },
+      "SubjectCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "count"
+        ],
+        "title": "SubjectCount",
         "type": "object"
       },
       "SubjectNode": {
@@ -4203,7 +5433,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveIndex"
+                }
               }
             },
             "description": "Successful Response"
@@ -4244,7 +5476,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveDay"
+                }
               }
             },
             "description": "Successful Response"
@@ -6083,7 +7317,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StateHubs"
+                }
               }
             },
             "description": "Successful Response"
@@ -6124,7 +7360,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StateHubPage"
+                }
               }
             },
             "description": "Successful Response"

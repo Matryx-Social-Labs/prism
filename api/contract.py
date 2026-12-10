@@ -22,8 +22,7 @@ PATH = Path(__file__).with_name("openapi.json")
 REGENERATE = "uv run python -m api.contract --write"
 
 # Published operations whose 2xx JSON reply is still untyped. The list only shrinks: --check fails
-# when an entry is gone or typed. T-030 phase 2 removes the record, archive and hub operations
-# (events_get_event, events_get_brief, hubs_*); T-031 the rest.
+# when an entry is gone or typed. What remains is T-031's.
 UNTYPED = (
     "auth_languages",
     "auth_professions",
@@ -39,14 +38,8 @@ UNTYPED = (
     "billing_resume",
     "billing_verify",
     "entity_sitemap_entities",
-    "events_get_brief",
-    "events_get_event",
     "grievances_file_grievance",
     "grievances_report",
-    "hubs_archive_day",
-    "hubs_archive_index",
-    "hubs_state_hub",
-    "hubs_state_hubs",
     "meta_get_regions",
     "meta_healthz",
     "meta_sitemap_atom",
@@ -83,7 +76,7 @@ def loose(node: dict | bool, components: dict, where: str = "", seen: frozenset[
         return where or "/"
     if node.get("type") == "array" and not ({"items", "prefixItems"} & node.keys()):
         return where or "/"
-    children = [(f"{where}/{name}", child) for name, child in node.get("properties", {}).items()]
+    children = [(f"{where}/{name}", child) for key in ("properties", "patternProperties") for name, child in node.get(key, {}).items()]
     children += [(f"{where}/{key}", node[key]) for key in NESTED_ONE if isinstance(node.get(key), (dict, bool))]
     children += [(f"{where}/{key}/{i}", child) for key in NESTED_MANY for i, child in enumerate(node.get(key, []))]
     return next((spot for path, child in children if (spot := loose(child, components, path, seen))), None)

@@ -26,8 +26,10 @@ from api.schemas import (
     ClaimOut,
     ClipOut,
     ClipShow,
+    CyberFacts,
     EntityOut,
     EventDetail,
+    FinanceFacts,
     FollowUpRef,
     FollowUps,
     ImpactOut,
@@ -93,6 +95,9 @@ router = APIRouter()
 # The reads a lens quota or the Ask cap meters: their own router, tagged `metered` (api/main.ROUTERS).
 metered = APIRouter()
 
+# The model of each projection key a paid lens's facts live under (PAID_LENS_FIELDS).
+FACTS_MODEL = {"cyber": CyberFacts, "finance": FinanceFacts}
+assert set(FACTS_MODEL) == set(PAID_LENS_FIELDS.values()), "a paid lens's facts key has no model in FACTS_MODEL"
 
 CONTEXT_CHARS = 220
 
@@ -163,6 +168,22 @@ async def event_x_posts(db: AsyncSession, event_id: uuid.UUID) -> list[XPostOut]
     ]
 
 
+def clip_words(stored, start_s, end_s) -> list[tuple[str, float, float]]:
+    """The stored [word, start_s, end_s] inside the clip, each exactly
+    (str, float, float) as ClipOut types it; a word that is not is skipped."""
+    out = []
+    for w in stored or []:
+        if not (isinstance(w, list) and len(w) == 3 and isinstance(w[0], str)):
+            continue
+        try:
+            start, end = float(w[1]), float(w[2])
+        except (TypeError, ValueError):
+            continue
+        if start_s <= start <= end_s:
+            out.append((w[0], start, end))
+    return out
+
+
 async def event_clips(db: AsyncSession, event_id: uuid.UUID) -> list[ClipOut]:
     """The podcast clips on this story, best first. Off (empty) unless the
     pipeline is enabled on this service — the gate that says the matches are
@@ -191,7 +212,7 @@ async def event_clips(db: AsyncSession, event_id: uuid.UUID) -> list[ClipOut]:
     for r in rows:
         # A merged clip spans several windows; the row carries the best window's
         # words, trimmed to the clip — enough for read-along on what plays first.
-        words = [w for w in (r["words"] or []) if isinstance(w, list) and len(w) == 3 and r["start_s"] <= float(w[1]) <= r["end_s"]]
+        words = clip_words(r["words"], r["start_s"], r["end_s"])
         out.append(
             ClipOut(
                 show=ClipShow(slug=r["slug"], name=r["name"], publisher=r["publisher"], art_url=r["art_url"], site_url=r["site_url"]),
@@ -621,6 +642,9 @@ async def get_event(
         safe_projection["lens_briefs"] = briefs
     if "lens_points" in safe_projection:
         safe_projection["lens_points"] = points
+    # A lens's cited lines are its brief again, line by line (correlation/cites.py).
+    if "lens_cites" in safe_projection:
+        safe_projection["lens_cites"] = {k: v for k, v in (projection.get("lens_cites") or {}).items() if k in allowed}
     # THE FACTS, NOT JUST THE PROSE. projection.cyber / projection.finance hold
     # CVSS, KEV status, tickers and the catalyst — what the desktop rail renders
     # when a lens is selected. The flip to a LOCKED lens is allowed (it is the
@@ -724,12 +748,14 @@ async def _brief_of(db: AsyncSession, event_id: uuid.UUID, lens: str) -> BriefRe
         raise HTTPException(status_code=404, detail="event not found")
     projection = row["projection"] or {}
     facts_key = PAID_LENS_FIELDS.get(lens)
+    facts = (projection.get(facts_key) or None) if facts_key else None
     return BriefResponse(
         lens=lens,
         brief=(projection.get("lens_briefs") or {}).get(lens) or None,
         points=(projection.get("lens_points") or {}).get(lens) or [],
         cached=True,
-        facts=(projection.get(facts_key) or None) if facts_key else None,
+        # The lens says which facts these are; never matched on their keys.
+        facts=FACTS_MODEL[facts_key].model_validate(facts) if facts else None,
     )
 
 

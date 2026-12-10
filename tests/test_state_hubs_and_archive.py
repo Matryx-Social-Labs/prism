@@ -8,8 +8,11 @@ nothing; a day after which Prism stopped reading is not settled.
 import datetime as dt
 import json
 import uuid
+from types import SimpleNamespace
 
 import pytest
+from fastapi import Response
+from fastapi.encoders import jsonable_encoder
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,7 +30,7 @@ from api.routes.hubs import (
     reading,
 )
 from common import outlets
-from common.db import session_scope
+from common.db import get_db, session_scope
 from common.regions import HUB_SLUGS, HUB_STATES, state_slug
 
 # ── Pure rules ──────────────────────────────────────────────────────────────
@@ -398,3 +401,203 @@ async def test_an_absurd_date_is_a_404_not_a_500():
     for day in ("9999-12-31", "0001-01-01"):
         r = await _get(f"/api/v1/archive/{day}")
         assert r.status_code == 404, (day, r.status_code)
+
+
+# ── The typed replies serve the handler's dict unchanged (T-030 phase 2) ────
+# A response model silently drops a key it does not know, and would add a null
+# for one the handler leaves out: the raw dict (`__wrapped__` skips the ttl
+# cache) must equal the HTTP JSON, with every optional branch filled and empty.
+
+
+async def _served_as_returned(path: str, handler, **args) -> dict:
+    import api.routes.hubs as hubs
+
+    hubs._memo.clear()
+    async with session_scope() as s:
+        raw = await handler.__wrapped__(response=Response(), db=s, **args)
+    served = await _get(path)
+    assert served.status_code == 200, served.text
+    assert served.json() == jsonable_encoder(raw), path
+    return raw
+
+
+async def _quoted_record(s, seed: Seed, sid: uuid.UUID, speaker: tuple[str, str], code: str) -> None:
+    """A record placed in the state from two outlets, whose report quotes the
+    speaker word for word, and which names the speaker."""
+    eid = await seed.record(s, 2, dt.datetime.now(dt.UTC), ["IN", code])
+    rid, art = uuid.uuid4(), uuid.uuid4()
+    quote = "We will open the new bridge before the monsoon."
+    body = f"The minister spoke on Monday. “{quote}”"
+    await s.execute(
+        text(
+            "INSERT INTO raw_items (id, source_id, external_id, title, raw, relevance, observed_at, url) "
+            "VALUES (:i, :s, :e, 'h', '{}'::jsonb, 'relevant', now(), :u)"
+        ),
+        {"i": str(rid), "s": str(sid), "e": f"ext-{rid}", "u": f"https://zz.example/{rid}"},
+    )
+    await s.execute(
+        text(
+            "INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count, created_at, fetched_at) "
+            "VALUES (:i, :r, :t, 'rss', 9, now(), now())"
+        ),
+        {"i": str(art), "r": str(rid), "t": body},
+    )
+    claim = {"speaker": speaker[1], "quote_text": quote, "quote_start": body.index(quote)}
+    await s.execute(
+        text(
+            "INSERT INTO enrichments (id, article_id, summary, shared_fields) VALUES (:i, :a, 's', CAST(:c AS jsonb))"
+        ),
+        {"i": str(uuid.uuid4()), "a": str(art), "c": json.dumps({"claims": [claim]})},
+    )
+    await s.execute(
+        text(
+            "INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) "
+            "VALUES (gen_random_uuid(), :e, :a, 'new_event', true)"
+        ),
+        {"e": eid, "a": str(art)},
+    )
+    link = str(uuid.uuid4())
+    seed.links.append(link)
+    await s.execute(
+        text(
+            "INSERT INTO event_entities (id, event_id, entity_id, role) VALUES (:l, :e, :n, 'subject')"
+        ),
+        {"l": link, "e": eid, "n": speaker[0]},
+    )
+
+
+async def _insert_absent(s, sql: str, params: dict) -> str | None:
+    """Insert unless a row with this slug exists; the id when inserted (to remove)."""
+    row = (await s.execute(text(sql + " ON CONFLICT (slug) DO NOTHING RETURNING id"), params)).scalar_one_or_none()
+    return str(row) if row else None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_typed_hub_replies_are_the_handlers_dicts(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import api.routes.hubs as hubs
+
+    seed = Seed()
+    code, empty = "IN-KA", "IN-SK"  # Karnataka has desks in ingestion/rss.py; Sikkim none
+    added_sources: list[str] = []
+    own_desks: set[tuple[str, str | None]] = set()  # (name, language) of the desks this test inserted
+    try:
+        async with session_scope() as s:
+            # The state's desks, one with a language and one without.
+            for slug, lang in (("prajavani", None), ("tv9kannada", "kn")):
+                sid_ = await _insert_absent(
+                    s,
+                    "INSERT INTO sources (id, slug, name, source_type, language) VALUES (gen_random_uuid(), :s, :s, 'rss', :l)",
+                    {"s": slug, "l": lang},
+                )
+                if sid_:
+                    added_sources.append(sid_)
+                    own_desks.add((slug, lang))
+            state = await _insert_absent(
+                s,
+                "INSERT INTO entities (id, slug, name, entity_type, qid) VALUES (gen_random_uuid(), 'karnataka', 'Karnataka', 'place', 'Q1185')",
+                {},
+            )
+            if state:
+                seed.entities.append(state)
+            speaker = (str(uuid.uuid4()), f"Zz Speaker {seed.tag}")
+            seed.entities.append(speaker[0])
+            await s.execute(
+                text("INSERT INTO entities (id, slug, name, entity_type) VALUES (:i, :s, :n, 'person')"),
+                {"i": speaker[0], "s": f"zz-{seed.tag}-speaker", "n": speaker[1]},
+            )
+            sid = await seed.source(s)
+            for _ in range(hubs.MIN_QUOTED):
+                await _quoted_record(s, seed, sid, speaker, code)
+        outlets.reset_cache()
+        monkeypatch.setattr(outlets, "_monitored_cache", None)
+
+        index = await _served_as_returned("/api/v1/regions/hubs", hubs.state_hubs)
+        full = await _served_as_returned(f"/api/v1/regions/{code}", hubs.state_hub, code=code)
+        bare = await _served_as_returned(f"/api/v1/regions/{empty}", hubs.state_hub, code=empty)
+    finally:
+        async with session_scope() as s:
+            await s.execute(
+                text("DELETE FROM event_memberships WHERE event_id = ANY(CAST(:e AS uuid[]))"),
+                {"e": seed.events},
+            )
+            await s.execute(
+                text(
+                    "DELETE FROM enrichments WHERE article_id IN (SELECT a.id FROM articles a JOIN raw_items ri "
+                    "ON ri.id = a.raw_item_id JOIN sources src ON src.id = ri.source_id WHERE src.slug LIKE :p)"
+                ),
+                {"p": f"zz_{seed.tag}_%"},
+            )
+            await s.execute(
+                text("DELETE FROM sources WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": added_sources}
+            )
+        await seed.teardown()
+        monkeypatch.setattr(outlets, "_monitored_cache", None)
+
+    assert {h["code"]: h["multi_outlet"] for h in index["states"]}[code] == hubs.MIN_QUOTED
+    # Every optional branch filled ...
+    assert full["qid"] and full["subjects"] and full["languages"] and full["items"]
+    # The desks are real feeds (ingestion/rss.py), so a row already there is not
+    # the test's: only the rows it inserted are held to what it wrote.
+    assert full["desks"]
+    assert {(d["name"], d["language"]) for d in full["desks"]} >= own_desks
+    assert [sp["name"] for sp in full["speakers"]] == [speaker[1]]
+    # ... and empty.
+    assert bare["qid"] is None and bare["records"] == 0
+    assert bare["subjects"] == bare["languages"] == bare["desks"] == bare["speakers"] == bare["items"] == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_typed_archive_replies_are_the_handlers_dicts():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import api.routes.hubs as hubs
+
+    seed = Seed()
+    gap, listed, after = (FIRST + dt.timedelta(days=n) for n in (1, 2, 3))
+    async with session_scope() as s:
+        sid = await seed.source(s)
+        for day in (FIRST, listed, after):  # read on these; not on `gap`
+            await seed.article(s, sid, _at(day, 0, 5))
+            await seed.article(s, sid, _at(day, 16, 0))
+        await seed.record(s, 2, _at(listed, 12, 0), ["IN"])
+        await seed.record(s, 1, _at(listed, 13, 0), ["IN"])
+    outlets.reset_cache()
+    try:
+        index = await _served_as_returned("/api/v1/archive", hubs.archive_index)
+        day = await _served_as_returned(f"/api/v1/archive/{listed}", hubs.archive_day, day=listed.isoformat())
+        unread = await _served_as_returned(f"/api/v1/archive/{gap}", hubs.archive_day, day=gap.isoformat())
+    finally:
+        await seed.teardown()
+
+    days = {d["date"]: d for d in index["days"]}
+    assert days[listed.isoformat()]["read_from"] and days[gap.isoformat()]["records"] is None
+    assert day["prev"] == FIRST.isoformat() and day["next"] == after.isoformat()
+    assert day["read_from"] and day["records"] == 2 and day["single_source"] == 1
+    assert day["languages"] and day["items"]
+    assert unread["read_from"] is None and unread["records"] is None and unread["items"] == []
+
+
+class _NothingRead:
+    """A database Prism has never read into: the archive's first-day branch."""
+
+    async def execute(self, *_a, **_k):
+        return SimpleNamespace(all=lambda: [])
+
+
+async def test_the_typed_archive_index_of_a_database_never_read_is_the_handlers_dict():
+    import api.routes.hubs as hubs
+
+    async def nothing_read():
+        yield _NothingRead()
+
+    hubs._memo.clear()
+    raw = await hubs.archive_index.__wrapped__(response=Response(), db=_NothingRead())
+    app.dependency_overrides[get_db] = nothing_read
+    try:
+        served = await _get("/api/v1/archive")
+    finally:
+        app.dependency_overrides.pop(get_db)
+    assert raw["first_day"] is None and raw["days"] == []
+    assert served.json() == jsonable_encoder(raw)
