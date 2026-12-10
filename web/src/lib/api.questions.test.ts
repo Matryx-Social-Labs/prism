@@ -15,13 +15,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The typed client (T-032) hands fetch one Request carrying the init, `next` included.
+type Sent = Request & { next?: { revalidate: number } };
 function stubFetch() {
-  const calls: Array<{ url: string; init: RequestInit }> = [];
+  const calls: Sent[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url, init });
-      return { ok: true, json: async () => ({ questions: ["q"] }) };
+    vi.fn(async (request: Sent) => {
+      calls.push(request);
+      return Response.json({ questions: ["q"] });
     }),
   );
   return calls;
@@ -31,26 +33,26 @@ describe("fetchQuestions", () => {
   it("sends the bearer token when the reader is signed in", async () => {
     const calls = stubFetch();
     await fetchQuestions("e1", "cyber", "tok");
-    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    expect(calls[0].headers.get("Authorization")).toBe("Bearer tok");
   });
 
   it("sends no Authorization header when anonymous", async () => {
     const calls = stubFetch();
     await fetchQuestions("e1", "cyber");
-    expect(calls[0].init.headers).toEqual({});
+    expect(calls[0].headers.get("Authorization")).toBeNull();
   });
 
   it("stays uncached, so identity can never be shared through a cache entry", async () => {
     const calls = stubFetch();
     await fetchQuestions("e1", "cyber", "tok");
-    expect(calls[0].init.cache).toBe("no-store");
-    expect((calls[0].init as { next?: unknown }).next).toBeUndefined();
+    expect(calls[0].cache).toBe("no-store");
+    expect(calls[0].next).toBeUndefined();
   });
 
   it("caches the anonymous questions, the same for everyone, so /about can be cached", async () => {
     const calls = stubFetch();
     await fetchQuestions("e1");
-    expect(calls[0].init.cache).toBeUndefined();
-    expect((calls[0].init as { next?: { revalidate: number } }).next?.revalidate).toBe(300);
+    expect(calls[0].cache).not.toBe("no-store");
+    expect(calls[0].next?.revalidate).toBe(300);
   });
 });

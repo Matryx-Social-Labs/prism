@@ -35,7 +35,8 @@ const story = (slug: string, boundary_status: string) => ({
 });
 
 function stubApi() {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | Request) => {
+    const url = typeof input === "string" ? input : input.url; // the typed client (T-032) sends a Request
     if (url.includes("/api/v1/subjects")) return json({ nodes: [node("business"), node("business.markets"), node("civic"), node("education")] });
     // The API applies the indexable rule and the 48-hour bound (tests/test_site_architecture.py).
     if (url.includes("/api/v1/sitemap/news")) return json({ records: [{ id: "multi", title: "Record multi", published_at: new Date().toISOString() }] });
@@ -161,7 +162,8 @@ describe("records and stories that should not be indexed say so", () => {
   // lastmod must never pass its own rebuild (the API's sitemaps clamp the same).
   it("never dates a record after its own last rebuild", async () => {
     const rebuilt = "2026-09-28T02:11:00+00:00";
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string | Request) => {
+      const url = typeof input === "string" ? input : input.url;
       if (url.includes("/api/v1/feed")) return json({ items: [{ ...record("multi", true), last_updated_at: rebuilt, latest_published_at: "2031-01-01T00:00:00+00:00" }] });
       return json({ nodes: [], stories: [] });
     }));

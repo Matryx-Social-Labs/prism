@@ -12,5 +12,7 @@
     "moduleResolution": "bundler",
     "skipLibCheck": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Importing vitest pulls in @types/node; tsconfig.test.json checks tests separately.
+  "exclude": ["src/**/*.test.ts"]
 }

@@ -9,12 +9,17 @@
   "scripts": {
     "gen": "openapi-typescript ../../api/openapi.json -o src/schema.d.ts",
     "lint": "eslint src",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@typescript-eslint/parser": "^8.70.1",
     "eslint": "^9.39.5",
     "openapi-typescript": "7.13.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
   }
 }

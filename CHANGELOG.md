@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.41] - 2026-12-10
+
+### Changed — the feed and a record are read through the generated API client (T-032 phase 2)
+- **Five reads now go through one typed client** (`createApiClient` in `packages/api-client`, built on
+  `openapi-fetch` 0.17.0): the feed, a record, its versions, its questions, and the corrections list. Paths,
+  parameters and replies are checked against the API's schema at compile time.
+- Caching is unchanged: a signed-in read of a record is never shared, an anonymous one is cached for 60 seconds.
+  A missing record is still a 404 and an outage still a 5xx.
+- An empty reply from the API for a record is now treated as a failure rather than parsed.
+- No reader-visible change. A feed address with no parameters loses its trailing `?`, so cached feed reads are
+  fetched once more after the deploy.
+
 ## [0.0.141.40] - 2026-12-10
 
 ### Changed — the web's record and feed types come from the API's own schema (T-032 phase 1)
