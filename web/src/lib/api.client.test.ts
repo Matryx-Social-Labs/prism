@@ -354,14 +354,13 @@ describe("the soft reads", () => {
     ["fetchTaxonomy", fetchTaxonomy],
     ["fetchProfessions", fetchProfessions],
     ["fetchLenses", fetchLenses],
-  ])("%s answers [] on a 500", async (_name, call) => {
+  ])("%s answers [] on a 500 and on an empty 200, and throws on a thrown fetch", async (_name, call) => {
     serve("x", 500);
     await expect(call()).resolves.toEqual([]);
-  });
-
-  it("fetchRegions still throws when the fetch itself throws", async () => {
+    empty200();
+    await expect(call()).resolves.toEqual([]);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
-    await expect(fetchRegions()).rejects.toThrow("fetch failed");
+    await expect(call()).rejects.toThrow("fetch failed");
   });
 
   it("fetchProfessions fills lens and interests from the table, keeping the API's own", async () => {
