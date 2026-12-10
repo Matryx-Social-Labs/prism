@@ -362,6 +362,8 @@ async def test_the_backup_job_is_scheduled_with_ingestion_off_and_no_ingestion_s
     monkeypatch.setattr(backup, "start_scheduler", spy)
     monkeypatch.setattr(worker_main, "_health_server", idle)
     monkeypatch.setattr(worker_main, "set_default_statement_timeout", lambda v: None)
+    # A real log call would cache the worker's logger and blind later tests' capture_logs.
+    monkeypatch.setattr(worker_main, "logger", SimpleNamespace(info=lambda *a, **kw: None))
     monkeypatch.setattr(worker_main.stream, "consume", idle)
     try:
         await worker_main.main(["classification"])
