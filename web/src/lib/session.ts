@@ -118,6 +118,19 @@ export async function verifyMagicLink(token: string, link?: string | null): Prom
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }
 
+/** The 6-digit code the same email carries → the session the link gives. Throws as verifyMagicLink,
+ *  with the HTTP status as the error's `cause` (401 wrong/expired/used, 429 too many tries). `link` as verifyMagicLink's. */
+export async function verifyCode(email: string, code: string, link?: string | null): Promise<VerifyResult> {
+  const { data: d, error, response } = await api.POST("/api/v1/auth/verify-code", {
+    credentials: "include",
+    body: { email, code, link: link ?? undefined },
+  });
+  if (!response.ok || !d) throw new Error(detailOf(error, "This code is invalid or expired"), { cause: response.status });
+  // The email's way in, as the link is: common/usage.SIGNIN_METHODS keeps only "link" and "google".
+  track("Sign in", { method: "link" });
+  return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
+}
+
 /** A Google OAuth access token (from our button's token flow) → the same session a magic link gives.
  *  `link` as requestMagicLink's. */
 export async function signInWithGoogle(accessToken: string, link?: string | null): Promise<VerifyResult> {
