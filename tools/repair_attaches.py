@@ -268,6 +268,8 @@ async def move(r: dict, same: float, story: float | None) -> tuple[uuid.UUID, bo
         await _prune(s, r["event_id"], r["article_id"])
         # Its briefs and perspectives were written with the article that left.
         await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(r["event_id"])})
+        await s.execute(text("UPDATE events SET projection = projection - 'analysed_members' WHERE id = :e"),
+                        {"e": str(r["event_id"])})
         article = await s.get(Article, r["article_id"])
         enrichment = (await s.execute(
             select(Enrichment).where(Enrichment.article_id == r["article_id"]).order_by(Enrichment.created_at.desc())

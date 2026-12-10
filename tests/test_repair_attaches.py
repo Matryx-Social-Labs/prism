@@ -95,6 +95,9 @@ async def test_a_swept_in_follow_up_founds_its_own_record_linked_back(monkeypatc
                          model="typesafe/jev-test")
 
     monkeypatch.setattr(verify, "decide", jev)
+    async with session_scope() as s:  # analysed with the follow-up in it
+        await s.execute(text("UPDATE events SET projection = '{\"analysed_members\": 2}'::jsonb WHERE id = :e"),
+                        {"e": str(row["event_id"])})
     landed, founded = await repair_attaches.move(row, 0.1, 0.92)
     assert founded and landed != row["event_id"]
 
@@ -113,6 +116,9 @@ async def test_a_swept_in_follow_up_founds_its_own_record_linked_back(monkeypatc
         actors = (await s.execute(text("SELECT count(*) FROM event_entities WHERE event_id = :e AND entity_id = :n"),
                                   {"e": str(row["event_id"]), "n": str(actor)})).scalar_one()
         assert actors == 0
+        marker = (await s.execute(text("SELECT projection ? 'analysed_members' FROM events WHERE id = :e"),
+                                  {"e": str(row["event_id"])})).scalar_one()
+        assert not marker, "the analysis was written with the article that left; the queued re-analysis must run"
         same = (await s.execute(text("SELECT noul FROM event_match_verdicts WHERE article_id = :a AND event_id = :e"),
                                 {"a": str(row["article_id"]), "e": str(row["event_id"])})).scalar_one()
         assert same < get_settings().prism_event_verify_min, "why it left is on record"
