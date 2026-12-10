@@ -10,13 +10,16 @@ Discipline (eng-review N3):
   cookie (cookie writes are origin-checked in api/deps.py), revocable by row delete.
 """
 
+import asyncio
 import hashlib
 import hmac
 import secrets
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import jwt
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -259,6 +262,56 @@ async def verify_google_access_token(access_token: str) -> str:
     if int(info.get("expires_in") or 0) <= 0:
         raise GoogleTokenInvalid("token expired")
     return str(info["email"])
+
+
+APPLE_ISS = "https://appleid.apple.com"
+APPLE_JWKS = "https://appleid.apple.com/auth/keys"
+APPLE_TOKEN_MAX_AGE_S = 600
+APPLE_LEEWAY_S = 60
+# Apple's keys, cached per kid; an unknown kid refetches the set (PyJWT's cooldown
+# stops a stream of junk kids from hammering Apple).
+_apple_jwks = jwt.PyJWKClient(APPLE_JWKS, cache_keys=True, timeout=5)
+
+
+class AppleTokenInvalid(ValueError):
+    pass
+
+
+class AppleUnavailable(Exception):
+    """Apple's key set could not be fetched: a retry may work, the token may be fine."""
+
+
+async def verify_apple_id_token(id_token: str, nonce: str) -> dict:
+    """Sign in with Apple hands the app a signed ID token; the app hands it to us
+    with the raw nonce it hashed into the request. We check the RS256 signature
+    against Apple's published key, OUR audience, Apple's issuer, expiry, a fresh
+    iat, and that the token carries sha256(nonce) (replay). Returns the claims."""
+    audiences = get_settings().apple_audiences
+    if not audiences:
+        raise AppleTokenInvalid("apple sign-in is not configured")
+    try:
+        key = await asyncio.to_thread(_apple_jwks.get_signing_key_from_jwt, id_token)
+        claims = jwt.decode(
+            id_token,
+            key.key,
+            algorithms=["RS256"],
+            audience=list(audiences),
+            issuer=APPLE_ISS,
+            leeway=APPLE_LEEWAY_S,
+            options={"require": ["exp", "iat", "sub", "nonce"]},
+        )
+    except jwt.PyJWKClientConnectionError as e:
+        raise AppleUnavailable("apple keys unreachable") from e
+    except jwt.PyJWTError as e:
+        raise AppleTokenInvalid("token rejected") from e
+    if time.time() - int(claims["iat"]) > APPLE_TOKEN_MAX_AGE_S + APPLE_LEEWAY_S:
+        raise AppleTokenInvalid("token too old")
+    if not isinstance(claims["sub"], str) or not claims["sub"]:
+        raise AppleTokenInvalid("no subject")
+    expected = hashlib.sha256(nonce.encode()).hexdigest()
+    if not hmac.compare_digest(str(claims["nonce"]).encode(), expected.encode()):
+        raise AppleTokenInvalid("nonce mismatch")
+    return claims
 
 
 async def profile_complete(session: AsyncSession, user_id: UUID) -> bool:
