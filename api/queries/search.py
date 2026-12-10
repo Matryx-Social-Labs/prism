@@ -3,7 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.queries.stories import members_sql, story_members_sql
+from api.queries.stories import story_members_sql
 from api.schemas import SearchStoryOut
 from common.images import placeholders, report_photo_join
 from common.stories import boundary_status
@@ -89,7 +89,7 @@ async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
             text(
                 f"""
                 SELECT o.event_id, o.slug, o.label, o.anchor_event_id,
-                       jsonb_array_length({members_sql("o")}) AS developments,
+                       (SELECT count(*) FROM {story_members_sql("a.id = o.id")} m) AS developments,
                        (SELECT max(COALESCE(e.first_published_at, e.first_seen_at)) FROM events e
                         WHERE e.id IN (SELECT m.event_id FROM {story_members_sql("a.id = o.id")} m)
                        ) AS latest

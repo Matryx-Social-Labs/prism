@@ -19,7 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import require_admin_user
-from api.queries.stories import members_sql
+from api.queries.stories import story_members_sql
 from common.admin_audit import audit
 from common.db import get_db
 
@@ -31,7 +31,7 @@ PIN_DAYS_MAX = 30
 _COLUMNS = f"""
     st.slug, st.label, st.status, st.source_count, st.velocity, st.last_updated_at, st.pinned_until,
     st.scope IS NOT NULL AS running, coalesce(st.pinned_until > now(), false) AS pinned,
-    jsonb_array_length({members_sql("st")}) AS developments
+    (SELECT count(*) FROM {story_members_sql("a.id = st.id")} m) AS developments
 """
 
 

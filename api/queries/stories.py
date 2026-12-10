@@ -110,7 +110,8 @@ def story_members_sql(where: str) -> str:
     as membership_drift counts them) is read from its story_events rows, in join order; an
     anchorless one has none by design and is read from its frozen member_event_ids, in list
     order, repeats kept. A shadow story keeps that list empty and is never served: the list
-    too. `where` is applied inside both branches so the planner can drive either from its index."""
+    too. `where` is applied inside both branches so the planner can drive either from its index.
+    `where` is interpolated: a literal SQL fragment written in code, never request input."""
     return f"""(
         SELECT se.story_id, se.event_id, se.created_at AS ord
         FROM story_events se JOIN stories a ON a.id = se.story_id
@@ -380,7 +381,7 @@ async def _related_stories(db: AsyncSession, story_id, member_ids: list, cast: l
                     GROUP BY st.id
                 )
                 SELECT st.slug, st.label, st.source_count, st.velocity, st.last_updated_at,
-                       jsonb_array_length({members_sql("st")}) AS developments,
+                       (SELECT count(*) FROM {story_members_sql("a.id = st.id")} m) AS developments,
                        COALESCE(sh.names, ARRAY[]::text[]) AS shared_cast,
                        (ca.id IS NOT NULL) AS causal
                 FROM stories st

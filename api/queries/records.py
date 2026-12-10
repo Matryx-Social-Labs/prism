@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.entities import indexable_sql
-from api.queries.stories import members_sql
+from api.queries.stories import story_members_sql
 from api.schemas import (
     ClaimOut,
     ClipOut,
@@ -503,7 +503,7 @@ async def event_story_slug(db: AsyncSession, event_id: uuid.UUID):
             text(
                 f"""
                 WITH v3 AS (
-                    SELECT st.slug, jsonb_array_length({members_sql("st")}) AS n
+                    SELECT st.slug, (SELECT count(*) FROM (SELECT FROM {story_members_sql("a.id = st.id")} m LIMIT 2) two) AS n
                     FROM story_events se JOIN stories st ON st.id = se.story_id
                     WHERE se.event_id = :eid AND st.status <> 'shadow'
                 )
