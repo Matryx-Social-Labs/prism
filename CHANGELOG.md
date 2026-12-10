@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.32] - 2026-12-10
+
+### Changed — entity and hub queries leave the route handlers; short links are a public route (T-031 phase 3b)
+- **Moved, word for word:** the SQL of `api/routes/entity.py` and `hubs.py` now lives in `api/queries/entities.py`
+  and the new `api/queries/hubs.py` (the hubs memo stays on the handlers); the helpers `label.py` shared with
+  `labeller.py` are in the new `api/labelling.py`. No route module imports another route module.
+- **`GET /api/v1/links/{code}` is in the published schema** (new `api/routes/links.py`, reply model `ShortLink`):
+  same path, body, 404 and cache header as before; it reads only the five columns it uses.
+- **The two founder grievance routes sit on an internal router**, still behind the admin check, so the list of
+  routes hidden from the schema by name is down to the payment webhook and `/healthz`.
+
 ## [0.0.141.31] - 2026-12-10
 
 ### Changed — record, feed, search and subject queries leave the route handlers (T-031 phase 3a)
