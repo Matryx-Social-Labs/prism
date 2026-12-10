@@ -10,7 +10,7 @@ import asyncio
 import json
 import os
 from collections.abc import Awaitable, Callable
-from time import time
+from time import monotonic, time
 
 import redis.asyncio as aioredis
 from asyncpg.exceptions import (
@@ -225,6 +225,21 @@ REDELIVERY_S = STALE_CLAIM_IDLE_MS // 1000
 OUTAGE_MAX_S = 6 * 3600
 _RECOVERED = "recovered"  # the canary slot's value for one window after a canary succeeds
 
+# The worker's /healthz reads these: when each consumer last showed it is alive (monotonic s),
+# keyed "topic/group/consumer". In-process only; a consumer never started is never stale.
+_beats: dict[str, float] = {}
+
+
+def beat(topic: str, group: str, consumer_name: str) -> None:
+    _beats[f"{topic}/{group}/{consumer_name}"] = monotonic()
+
+
+def stale_consumers() -> dict[str, float]:
+    """Consumers silent for over 2 x HEARTBEAT_S, with their age in seconds. A live one beats
+    after every read (idle: every block_ms), every message and every claim renewal."""
+    now, limit = monotonic(), 2 * HEARTBEAT_S  # at call time: tests shrink HEARTBEAT_S
+    return {k: round(now - t, 1) for k, t in _beats.items() if now - t > limit}
+
 
 async def consume(
     topic: str,
@@ -284,6 +299,7 @@ async def consume(
             message = await queue.get()
             try:
                 await _handle_one(r, topic, group, handler, message, consumer_name)
+                beat(topic, group, consumer_name)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -339,11 +355,13 @@ async def consume(
             except aioredis.TimeoutError:
                 # Benign: redis-py's client-side read timeout races the server's
                 # BLOCK expiry on idle streams. No data either way — just re-poll.
-                continue
+                entries = []
             except Exception:
                 logger.exception("stream_read_failed", topic=topic, retry_in_s=5)
                 await asyncio.sleep(5)
                 continue
+            # Redis answered: alive. A read that hangs (Redis paused) or keeps failing goes stale.
+            beat(topic, group, consumer_name)
 
             if not entries:
                 continue
@@ -374,6 +392,7 @@ async def _heartbeat(r, topic: str, group: str, consumer_name: str, entry_id) ->
     without counting as a delivery. Bounded by HEARTBEAT_MAX_S."""
     for _ in range(int(HEARTBEAT_MAX_S // HEARTBEAT_S)):  # int: tests shrink HEARTBEAT_S
         await asyncio.sleep(HEARTBEAT_S)
+        beat(topic, group, consumer_name)  # a long handler is busy, not dead
         try:
             await r.xclaim(topic, group, consumer_name, min_idle_time=0, message_ids=[entry_id], justid=True)
         except Exception:  # noqa: BLE001 — a missed heartbeat is the old behaviour, not a failure

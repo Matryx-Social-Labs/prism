@@ -17,6 +17,7 @@ replicas): give each replica a unique PRISM_CONSUMER_NAME.
 
 import argparse
 import asyncio
+import json
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -223,12 +224,28 @@ async def _lens_brief_sweeper() -> None:
             logger.exception("lens_brief_sweeper_error")
 
 
+def _health_reply() -> bytes:
+    """200 "ok", or 503 naming each consumer silent past 2 x HEARTBEAT_S with its age.
+    No I/O: a paused Redis must not hang the answer."""
+    stale = stream.stale_consumers()
+    if not stale:
+        return b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    logger.warning("worker_consumers_stale", stale=stale)
+    body = json.dumps({"stale": stale}).encode()
+    return (
+        b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
+        + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode()
+        + body
+    )
+
+
 async def _health_server() -> None:
-    """Minimal HTTP 200 responder on $PORT.
+    """Minimal HTTP responder on $PORT: 200 while every consumer heartbeats.
 
     Railway applies railway.json's healthcheckPath to every service built
     from it; without this the worker (no HTTP surface) is killed as FAILED
-    even while processing fine. Serves any path, so /healthz passes.
+    even while processing fine. Serves any path, so /healthz passes. Railway
+    calls it only while a new deployment starts: a 503 fails that deploy.
     """
     port = int(os.environ.get("PORT", "0"))
     if not port:
@@ -237,7 +254,7 @@ async def _health_server() -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             await reader.read(2048)
-            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+            writer.write(_health_reply())
             await writer.drain()
         finally:
             writer.close()
