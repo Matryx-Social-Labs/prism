@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.38] - 2026-12-10
+
+### Changed — an entity page counts its records in one read (T-031-b)
+- **`GET /api/v1/entity/{slug}`:** the count behind `record_count` and `indexable` reads the actor's records once
+  and stops checking the outlet rule at the fourth indexed record, which is all `indexable` asks. The reply is
+  unchanged. Measured on production (read-only), an actor of 15,619 records, warm: 450–620 ms before, about
+  220 ms after (335–390 ms if fewer than four of its records were indexed). 517 records: 15 ms to 12 ms.
+  About 200 ms of what remains is reading the 15,619 records themselves; a stored count is T-033's.
+- **Story pages always plan for their own members.** From the sixth call on a pooled connection the database
+  switched the timeline statement to a generic plan: on a story of 6,099 records the first page went from
+  50–70 ms to 90–180 ms. It now stays at 52–70 ms, the same fix the entity records took in 0.0.141.37.
+
 ## [0.0.141.37] - 2026-12-10
 
 ### Added — an entity's records can be paged by cursor (T-031 phase 5)

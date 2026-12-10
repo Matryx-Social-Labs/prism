@@ -121,17 +121,25 @@ async def entity_by_slug(db: AsyncSession, slug: str):
 
 
 async def entity_record_counts(db: AsyncSession, entity_id: Any):
-    """(records served, of them indexable)."""
+    """(records served, of them indexable — counted only as far as INDEXABLE_MIN_RECORDS).
+
+    One read of the actor's records; the outlet rule stops at the floor instead of running on
+    every record (T-031-b, prod, 15,619 records: 450-620 ms → about 220 ms). event_entities is
+    unique on (event_id, entity_id), so rows are records: no DISTINCT, no sort."""
     return (
         await db.execute(
             text(
                 f"""
-                SELECT count(DISTINCT ee.event_id),
-                       count(DISTINCT ee.event_id) FILTER (WHERE {record_indexable_sql("e")})
-                FROM event_entities ee
-                JOIN events e ON e.id = ee.event_id
-                WHERE ee.entity_id = :eid
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+                WITH mine AS MATERIALIZED (
+                    SELECT jsonb_build_object('source_slugs', e.projection->'source_slugs') AS projection
+                    FROM event_entities ee
+                    JOIN events e ON e.id = ee.event_id
+                    WHERE ee.entity_id = :eid
+                      AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+                )
+                SELECT (SELECT count(*) FROM mine),
+                       (SELECT count(*) FROM (SELECT 1 FROM mine m WHERE {record_indexable_sql("m")}
+                                              LIMIT {INDEXABLE_MIN_RECORDS}) floor)
                 """
             ),
             {"eid": entity_id},
