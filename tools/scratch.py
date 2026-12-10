@@ -104,15 +104,26 @@ async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, tar
     where = where or {}
     for t, cols in columns.items():
         await local.execute(f"CREATE TABLE {SCRATCH}.{t} (LIKE public.{t} INCLUDING DEFAULTS)")
-        rows = await prod.fetch(f"SELECT {cols} FROM {t} {where.get(t, '')}", *([arg] if t in where else []))
+        # A declared cursor, so each FETCH is its own statement: a read-only role's
+        # statement timeout (30 s) then caps a batch, not a whole table, which took 22 s.
+        # Named per table: asyncpg caches a statement, result shape included, by its text.
+        names = [c.strip() for c in cols.split(",")]
+        # Vectors travel as binary real[], a third of their text form.
+        select = ", ".join(f"{n}::real[] AS {n}" if n in VECTOR_COLUMNS else n for n in names)
+        rows: list = []
+        async with prod.transaction(readonly=True):
+            await prod.execute("SET LOCAL cursor_tuple_fraction = 1")  # plan for every row, as a plain SELECT does
+            await prod.execute(f"DECLARE copy_{t} NO SCROLL CURSOR FOR SELECT {select} FROM {t} {where.get(t, '')}",
+                               *([arg] if t in where else []))
+            while batch := await prod.fetch(f"FETCH 1000 FROM copy_{t}"):
+                rows += batch
         if not rows:
             continue
-        names = [c.strip() for c in cols.split(",")]
-        # asyncpg surfaces vector/jsonb as text; cast them back on the way in.
+        # asyncpg surfaces jsonb as text; cast it and the vectors back on the way in.
         casts = []
         for n in names:
             if n in VECTOR_COLUMNS:
-                casts.append(f"${len(casts)+1}::vector")
+                casts.append(f"${len(casts)+1}::real[]::vector")
             elif n in JSONB_COLUMNS:
                 casts.append(f"${len(casts)+1}::jsonb")
             else:

@@ -338,7 +338,7 @@ async def main(day: datetime, workers: int | None, limit: int | None = None) -> 
     print(f"replay of {day:%Y-%m-%d} (UTC); verify {s.prism_event_verify}, escalate {s.prism_event_escalate}; floors: "
           f"gist-only {s.prism_event_verify_min}, proposal {s.prism_proposal_verify_min}, follow-up "
           f"{s.prism_follow_up_min}, escalate {s.prism_event_escalate_floor}/{s.prism_event_escalate_min}")
-    prod = await asyncpg.connect(scratch._prod_url(), timeout=60)
+    prod = await asyncpg.connect(scratch._prod_url(), timeout=60, command_timeout=120)  # a dropped link raises
     await prod.execute("SET default_transaction_read_only = on")
     local = await asyncpg.connect(scratch._local_url(), timeout=60)
     try:
