@@ -24,9 +24,24 @@ const CASES: [string, string[]][] = [
   ["Sec. 144 in the district was imposed.", ["Sec. 144 in the district was imposed."]],
   ["Art. 370 was abrogated in 2019. The court upheld it.", ["Art. 370 was abrogated in 2019.", "The court upheld it."]],
   ["Rs. 500 was paid.", ["Rs. 500 was paid."]],
-  // "No." keeps its figure only when capitalised: a lower-case "no." is an ordinary word.
+  // "No." keeps its figure only when capitalised: a lower-case "no." is an ordinary word. The trade:
+  // "train no. 20608" is cut (2 of 332,813 distinct stored briefs), as it cannot be told from this.
   ["No. 12 was sealed.", ["No. 12 was sealed."]],
   ["He said no. 12 Indians were hurt.", ["He said no.", "12 Indians were hurt."]],
+  // A listed abbreviation may follow a hyphen or a sign.
+  ["A sub-Rs. 500 crore fund and ~Rs. 200 more were set up.", ["A sub-Rs. 500 crore fund and ~Rs. 200 more were set up."]],
+  // A single capital is an initial only after a space: these end a sentence.
+  ["It struck down Section 66A. The case ended.", ["It struck down Section 66A.", "The case ended."]],
+  ["It is not about M&A. It fell to 10°C. The rest is noise.", ["It is not about M&A.", "It fell to 10°C.", "The rest is noise."]],
+  ["Researchers at KMC-R.I. Hospital spoke.", ["Researchers at KMC-R.I. Hospital spoke."]],
+  // A clock time ends a point before a capital, unless an all-capitals zone follows. Upper-case "A.M."
+  // and "P.M." stay initials ("P.M. Prasanna").
+  ["It ended at 5 p.m. Police said.", ["It ended at 5 p.m.", "Police said."]],
+  ["It opens at 9 a.m. ET on Monday. Fans can watch.", ["It opens at 9 a.m. ET on Monday.", "Fans can watch."]],
+  ["It ended at 5 p.m. on Friday.", ["It ended at 5 p.m. on Friday."]],
+  ["Minister P.M. Prasanna spoke.", ["Minister P.M. Prasanna spoke."]],
+  // A Han full stop, exclamation or question mark ends a point with no space after it.
+  ["北京宣布新政策。市场上涨！投资者满意吗？是的。", ["北京宣布新政策。", "市场上涨！", "投资者满意吗？", "是的。"]],
   // A dotted abbreviation (two or more single letters, each with its stop, in any script) never ends a point.
   ["The U.S. President said so.", ["The U.S. President said so."]],
   ["The U.S. 10-year Treasury yield rose. Stocks fell.", ["The U.S. 10-year Treasury yield rose.", "Stocks fell."]],
@@ -35,8 +50,9 @@ const CASES: [string, string[]][] = [
   ["पी.वी. सिंधु ने जीता। वह खुश हैं।", ["पी.वी. सिंधु ने जीता।", "वह खुश हैं।"]],
   ["45.6 मि.मी. बारिश हुई।", ["45.6 मि.मी. बारिश हुई।"]],
   ["மு.க. ஸ்டாலின் பேசினார். கூட்டம் முடிந்தது.", ["மு.க. ஸ்டாலின் பேசினார்.", "கூட்டம் முடிந்தது."]],
-  // The chosen trade: a sentence that really ends on one stays joined to the next. In 579 real briefs
-  // 16 had a name cut at its initials ("V.M. | Sudheeran") and none had this (T-064-d).
+  // The chosen trade: a sentence that really ends on one stays joined to the next. Of 332,813 distinct
+  // stored briefs, 15,894 had initials or a dotted abbreviation cut before; of 323 U.S./U.K./U.N. joins
+  // about 5 are a real sentence end (T-064-d).
   ["It happened in the U.S. India replied.", ["It happened in the U.S. India replied."]],
   ["Wait... what happened? Nothing.", ["Wait... what happened?", "Nothing."]],
   ["He said (why?). Nobody knew.", ["He said (why?).", "Nobody knew."]],
@@ -63,8 +79,6 @@ describe("sentences", () => {
     ["no space after a full stop: one point", "It was passed in 2019.The court upheld it.", ["It was passed in 2019.The court upheld it."]],
     ["a dash after a full stop: two points", "He won. — The end.", ["He won.", "— The end."]],
     ["a closing quote with no space after: one point", "“No.”She left.", ["“No.”She left."]],
-    // 0 of 579 real briefs; a dotted pair cannot be told from a name's initials ("B.R. Ambedkar").
-    ["a.m./p.m. before a capital: one point", "It ended at 5 p.m. Police said.", ["It ended at 5 p.m. Police said."]],
   ])("records today's cut for %s", (_what, text, expected) => {
     expect(sentences(text)).toEqual(expected);
   });
