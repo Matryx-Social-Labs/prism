@@ -300,8 +300,8 @@ or `prefer`, and a stricter `verify-ca`/`verify-full` is kept. The tools on the 
 rule from `tools/__init__.py`, which adds `ssl=require` to a non-local `DATABASE_URL` (from the
 environment or `.env`) before any engine is built. asyncpg treats `require` as mandatory, so a
 server that does not offer TLS is an error ("rejected SSL upgrade"), never a plaintext
-fallback. `localhost`, `127.0.0.1`, `::1`, unix sockets and `*.railway.internal` are left as they
-were; a list of hosts counts as local only when every host in it is.
+fallback. `localhost`, `127.0.0.1`, `::1`, the docker compose names `db` and `postgres`, unix sockets
+and `*.railway.internal` are left as they were; a list of hosts counts as local only when every host in it is.
 
 ---
 

@@ -41,6 +41,8 @@ def test_a_proxy_url_requires_tls(url, expected):
         "postgresql://prism:pw@postgres.railway.internal:5432/railway",
         "postgresql://prism:pw@localhost:5432/prism?sslmode=disable",
         "postgresql+asyncpg://prism:pw@localhost:5432/prism",
+        "postgresql://prism:pw@db:5432/prism",
+        "postgresql://prism:pw@postgres:5432/prism",
     ],
 )
 def test_a_local_or_private_url_is_unchanged(url):
@@ -252,3 +254,65 @@ def test_importing_tools_applies_the_rule_before_any_engine(monkeypatch):
     code = "import tools; from common.config import get_settings; print(get_settings().database_url)"
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout
     assert out.strip().endswith("?ssl=require")
+
+
+# --- the two layers meet: DATABASE_URL already rewritten by `import tools` ------
+
+
+def _asyncpg_params(dsn):
+    from asyncpg.connect_utils import _parse_connect_dsn_and_args
+
+    none = dict.fromkeys(
+        ["host", "port", "user", "password", "passfile", "database", "ssl", "service", "servicefile",
+         "direct_tls", "server_settings", "target_session_attrs", "krbsrvname", "gsslib"]
+    )
+    return _parse_connect_dsn_and_args(dsn=dsn, **none)[1]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (PROXY + "?ssl=require", PROXY + "?sslmode=require"),
+        (PROXY + "?ssl=disable", PROXY + "?sslmode=require"),
+        (PROXY + "?ssl=verify-full", PROXY + "?sslmode=verify-full"),
+        (PROXY + "?ssl=require&sslmode=verify-ca", PROXY + "?sslmode=verify-ca"),
+    ],
+)
+def test_the_other_dialects_key_is_dropped(url, expected):
+    out = require_tls(url)
+    assert out == expected
+    if expected.endswith("=require"):  # verify-* would need a root.crt on this machine to parse
+        params = _asyncpg_params(out)
+        assert not params.server_settings
+        assert params.ssl and params.sslmode == params.sslmode.require
+
+
+def test_the_app_form_drops_sslmode():
+    assert require_tls(PROXY + "?sslmode=verify-full", key="ssl") == PROXY + "?ssl=verify-full"
+    assert require_tls(PROXY + "?sslmode=disable", key="ssl") == PROXY + "?ssl=require"
+
+
+def test_an_engine_from_an_ssl_url_requires_tls():
+    out, connect_args = engine_tls(PROXY + "?ssl=require")
+    assert out == PROXY.replace("postgresql://", "postgresql+asyncpg://")
+    assert connect_args == {"ssl": "require"}
+
+
+def test_builders_after_import_tools_give_asyncpg_a_clean_dsn():
+    import json
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if k != "REPAIR_DATABASE_URL"}
+    env["DATABASE_URL"] = PROXY.replace("postgresql://", "postgresql+asyncpg://")
+    code = (
+        "import json, tools; from tools import snapshot_l2, link_entities;"
+        "print(json.dumps([snapshot_l2._prod_url(), link_entities._db_url()]))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout
+    for dsn in json.loads(out):
+        query = dsn.partition("?")[2].split("&")
+        assert "sslmode=require" in query
+        assert not any(kv.startswith("ssl=") for kv in query)
+        assert not _asyncpg_params(dsn).server_settings

@@ -15,7 +15,7 @@ import argparse
 import os
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "db", "postgres"}  # the last two: docker compose
 PRIVATE_NETWORK = ".railway.internal"
 STRICT_MODES = {"require", "verify-ca", "verify-full"}
 
@@ -48,18 +48,23 @@ def _all_local(parts, query: dict) -> bool:
 def require_tls(url: str, key: str = "sslmode") -> str:
     """The URL, carrying ``<key>=require`` when any of its hosts is not local.
 
-    ``key`` is ``sslmode`` for asyncpg DSNs and ``ssl`` for SQLAlchemy URLs.
+    ``key`` is ``sslmode`` for asyncpg DSNs and ``ssl`` for SQLAlchemy URLs. The
+    other dialect's key is dropped (its strict mode carried across): asyncpg reads
+    an unknown ``ssl`` in a DSN as a server setting and the login fails.
     Usable as an argparse ``type=``: a malformed URL is reported without echoing
     it (it holds a password).
     """
     try:
         parts = urlsplit(url)
         query = dict(parse_qsl(parts.query))
-        if _all_local(parts, query) or query.get(key) in STRICT_MODES:
+        if _all_local(parts, query):
             return url
     except ValueError:
         raise argparse.ArgumentTypeError("invalid database URL") from None
-    return _with_query(url, {**query, key: "require"})
+    other = query.pop("ssl" if key == "sslmode" else "sslmode", None)
+    if query.get(key) in STRICT_MODES:
+        return url if other is None else _with_query(url, query)
+    return _with_query(url, {**query, key: other if other in STRICT_MODES else "require"})
 
 
 def engine_tls(url: str) -> tuple[str, dict]:
