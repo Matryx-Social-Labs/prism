@@ -9,7 +9,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,19 +84,52 @@ class MeResponse(BaseModel):
     plan: str = "free"  # free | plus (common/billing.plan_for)
 
 
-@router.get("/api/v1/professions")
+class _Reply(BaseModel):
+    model_config = ConfigDict(strict=True)  # the handler's values pass as they are, never coerced
+
+
+class ProfessionOption(_Reply):
+    slug: str
+    label: str
+
+
+class ProfessionGroup(_Reply):
+    group: str
+    options: list[ProfessionOption]
+
+
+class ProfessionsResponse(_Reply):
+    groups: list[ProfessionGroup]
+
+
+class LanguageOption(_Reply):
+    code: str
+    name: str
+    native: str
+
+
+class LanguagesResponse(_Reply):
+    languages: list[LanguageOption]
+    default: list[str]
+
+
+class OkResponse(_Reply):
+    ok: bool
+
+
+@router.get("/api/v1/professions", response_model=ProfessionsResponse)
 async def professions():
     """Sign-up dropdown vocabulary (grouped by domain)."""
     return {"groups": grouped()}
 
 
-@router.get("/api/v1/languages")
+@router.get("/api/v1/languages", response_model=LanguagesResponse)
 async def languages():
     """Onboarding language picker vocabulary (native-script labels)."""
     return {"languages": offered(), "default": DEFAULT_LANGUAGES}
 
 
-@router.post("/api/v1/auth/request")
+@router.post("/api/v1/auth/request", response_model=OkResponse)
 async def request_link(body: MagicLinkRequest, db: AsyncSession = Depends(get_db)):
     if "@" not in body.email or len(body.email) > 320:
         raise HTTPException(status_code=422, detail="invalid email")
