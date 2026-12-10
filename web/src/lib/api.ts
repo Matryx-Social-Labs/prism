@@ -11,6 +11,8 @@ export const API_URL =
 
 import { createApiClient, type Schema } from "@prism/api-client";
 
+import { lensSession } from "./lensSession";
+
 // The arrow looks fetch up per call, so Next's patched fetch and a test's stub both apply.
 // Exported so the route handlers read through the same client (T-032 phase 4).
 export const api = createApiClient(API_URL, (r) => fetch(r));
@@ -760,41 +762,14 @@ export async function fetchLenses(): Promise<LensInfo[]> {
  *  are the meter the server counted (common/quota.py), null when it gave none.
  */
 export type BriefResult =
-  | {
-      state: "ok";
-      lens: string;
-      brief: string | null;
-      points?: string[];
-      cached: boolean;
-      /** The lens's facts (projection.finance / .cyber), which the record strips. */
+  | ({ state: "ok" } & Omit<Schema<"BriefResponse">, "facts"> & {
+      /** The lens's facts (projection.finance / .cyber), which the record strips.
+       *  T-032-c: hand-typed until CyberLens/FinanceLens alias the schema's facts. */
       facts?: CyberLens | FinanceLens | null;
-      /** Asked with generate=false and nothing written yet: ask again to write it. */
-      pending?: boolean;
-    }
+    })
   | { state: "signin_required"; used: number | null; limit: number | null }
   | { state: "limit"; used: number | null; limit: number | null }
   | { state: "unavailable" };
-
-const LENS_SESSION = "prism.lensSession";
-let lensSessionFallback: string | null = null;
-
-/** This browser session's anonymous id for the lens meter (common/quota.py): a
- *  few lens reads a session without an account. sessionStorage, so it ends with
- *  the session; a fresh id is no fresh allowance past the server's per-address
- *  ceiling. Where storage is refused, one id for the life of the page. */
-function lensSession(): string {
-  try {
-    let id = sessionStorage.getItem(LENS_SESSION);
-    if (!id) {
-      id = crypto.randomUUID();
-      sessionStorage.setItem(LENS_SESSION, id);
-    }
-    return id;
-  } catch {
-    lensSessionFallback ??= crypto.randomUUID();
-    return lensSessionFallback;
-  }
-}
 
 /** Bearer header, or nothing. Kept in one place so no caller invents its own. */
 export function authHeaders(token?: string | null): Record<string, string> {
@@ -854,9 +829,11 @@ export async function fetchBrief(
   generate = true,
 ): Promise<BriefResult> {
   try {
-    const params = new URLSearchParams({ lens, generate: String(generate) });
-    if (!token) params.set("anon_session", lensSession());
-    const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(eventId)}/brief?${params}`, {
+    const { data, error, response } = await api.GET("/api/v1/events/{event_id}/brief", {
+      params: {
+        path: { event_id: eventId },
+        query: { lens, generate, anon_session: token ? undefined : lensSession() },
+      },
       cache: "no-store",
       headers: authHeaders(token),
       credentials: "include",
@@ -865,16 +842,17 @@ export async function fetchBrief(
     // return null` collapsed them into "no brief", so a reader who needed to
     // sign in, and one who had run out of reads, both saw an empty panel with
     // no way forward. The paywall would have been invisible.
-    if (res.status === 401) return { state: "signin_required", used: null, limit: null };
-    if (res.status === 402) {
-      const body = await res.json().catch(() => ({}));
-      const d = body?.detail ?? {};
+    if (response.status === 401) return { state: "signin_required", used: null, limit: null };
+    if (response.status === 402) {
+      // The client already read the body: `error` is it, parsed (raw text when not JSON).
+      const d = (error as { detail?: { used?: unknown; limit?: unknown; signin_helps?: unknown } } | undefined)?.detail ?? {};
       const used = typeof d.used === "number" ? d.used : null;
       const limit = typeof d.limit === "number" ? d.limit : null;
       return d.signin_helps ? { state: "signin_required", used, limit } : { state: "limit", used, limit };
     }
-    if (!res.ok) return { state: "unavailable" };
-    return { state: "ok", ...(await res.json()) };
+    if (!response.ok || !data) return { state: "unavailable" };
+    // T-032-c: facts is CyberFacts | FinanceFacts in the schema, CyberLens | FinanceLens here.
+    return { state: "ok", ...(data as Omit<typeof data, "facts"> & { facts?: CyberLens | FinanceLens | null }) };
   } catch {
     return { state: "unavailable" };
   }
@@ -937,7 +915,7 @@ export async function askQuestion(
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify({ question, session_id: sessionId }),
+    body: JSON.stringify({ question, session_id: sessionId } satisfies Schema<"AskRequest">),
     signal,
   });
   if (!res.ok || !res.body) {

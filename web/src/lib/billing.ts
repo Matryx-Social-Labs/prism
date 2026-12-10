@@ -3,7 +3,8 @@
 // (checkout.js), opened with a subscription id the server made at today's
 // price; its success callback is sent back to /billing/verify, which is the
 // only thing that turns Plus on.
-import { API_URL, authHeaders } from "@/lib/api";
+import type { Schema } from "@prism/api-client";
+import { api, authHeaders } from "@/lib/api";
 import { track } from "@/lib/analytics";
 
 /** Free lens readings: per browser session without an account, per day with
@@ -16,44 +17,13 @@ export const LENS_READS = { anon: 3, free: 10 } as const;
  *  PLUS_ASK_PER_DAY, for copy that speaks before the server has counted. */
 export const ASK_QUESTIONS = { anon: 3, free: 10, plus: 100 } as const;
 
-export interface PlanOut {
-  plan: "plus_monthly" | "plus_yearly" | "founding" | string;
-  label: string;
-  amount_paise: number;
-  period: "month" | "year";
-}
-export interface PlansOut {
-  offer: boolean;
-  offer_ends: string | null;
-  founding_left: number;
-  plans: PlanOut[];
-  checkout_ready: boolean;
-  key_id: string | null;
-}
-export interface MySubscription {
-  plan: string;
-  status?: string;
-  current_period_end?: string | null;
-  cancel_at?: string | null;
-  price_paise?: number | null;
-  /** While set and in the future, the Refund policy's 7 days are open on this charge. */
-  refundable_until?: string | null;
-  /** Razorpay's rfnd_… once the reader took the refund; the row is then cancelled. */
-  refund_id?: string | null;
-  /** Paused: the day the worker resumes it (paid time runs to current_period_end first). */
-  paused_until?: string | null;
-  /** A plan authorised to begin later — the yearly taken from the cancel sheet. */
-  next?: { plan: string; starts_at: string | null; price_paise: number | null } | null;
-}
-export interface Payment {
-  paid_at: string | null;
-  plan: string;
-  amount_paise: number;
-  status: "paid" | "refunded";
-  invoice_url: string | null;
-  invoice_id: string | null;
-  payment_id: string | null;
-}
+export type PlanOut = Schema<"PlanPrice">;
+export type PlansOut = Schema<"PlansOut">;
+/** refundable_until: while in the future, the Refund policy's 7 days are open on this charge.
+ *  refund_id: Razorpay's rfnd_… once taken; paused_until: the day the worker resumes it;
+ *  next: a plan authorised to begin later — the yearly taken from the cancel sheet. */
+export type MySubscription = Schema<"BillingMe">;
+export type Payment = Schema<"BillingPayment">;
 export type CancelReason = "not-using" | "too-expensive" | "missing-something" | "other";
 
 /** "₹1,199", and paise only when there are some: "₹126.27". */
@@ -76,56 +46,48 @@ export const gstIncluded = (paise: number) => `including ${gstBreakup(paise).gst
 /** Uncached by default: what checkout sells is the price of the moment. The
  *  landing passes a clock — it only prints "from ₹149", and an uncached fetch
  *  would make Next render `/` on every hit instead of prerendering it. */
+// The typed client adds Content-Type: application/json only with a body, so
+// resume and refund still send neither. An empty 2xx is that call's failure.
 export async function fetchPlans(revalidate?: number): Promise<PlansOut> {
-  const r = await fetch(`${API_URL}/api/v1/billing/plans`, revalidate ? { next: { revalidate } } : { cache: "no-store" });
-  if (!r.ok) throw new Error(`plans ${r.status}`);
-  return r.json();
+  const { data, response } = await api.GET("/api/v1/billing/plans", revalidate ? { next: { revalidate } } : { cache: "no-store" });
+  if (!data) throw new Error(`plans ${response.status}`);
+  return data;
 }
 
 export async function fetchMySubscription(token?: string | null): Promise<MySubscription> {
-  const r = await fetch(`${API_URL}/api/v1/billing/me`, { headers: authHeaders(token), credentials: "include", cache: "no-store" });
-  if (!r.ok) throw new Error(`billing/me ${r.status}`);
-  return r.json();
+  const { data, response } = await api.GET("/api/v1/billing/me", { headers: authHeaders(token), credentials: "include", cache: "no-store" });
+  if (!data) throw new Error(`billing/me ${response.status}`);
+  return data;
 }
 
-export async function cancelSubscription(token?: string | null, why?: { reason?: CancelReason; comment?: string }): Promise<{ access_until: string | null }> {
-  const r = await fetch(`${API_URL}/api/v1/billing/cancel`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify(why ?? {}),
-  });
-  if (!r.ok) throw new Error(`cancel ${r.status}`);
-  return r.json();
+export async function cancelSubscription(token?: string | null, why?: { reason?: CancelReason; comment?: string }): Promise<Schema<"CancelOut">> {
+  const { data, response } = await api.POST("/api/v1/billing/cancel", { body: why ?? {}, headers: authHeaders(token), credentials: "include" });
+  if (!data) throw new Error(`cancel ${response.status}`);
+  return data;
 }
 
-export async function pauseSubscription(token: string | null | undefined, months: 1 | 2 | 3): Promise<{ paused_until: string; paid_until: string | null }> {
-  const r = await fetch(`${API_URL}/api/v1/billing/pause`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify({ months }),
-  });
-  if (!r.ok) throw new Error(r.status === 409 ? "unavailable" : `pause ${r.status}`);
-  return r.json();
+export async function pauseSubscription(token: string | null | undefined, months: 1 | 2 | 3): Promise<Schema<"PauseOut">> {
+  const { data, response } = await api.POST("/api/v1/billing/pause", { body: { months }, headers: authHeaders(token), credentials: "include" });
+  if (!data) throw new Error(response.status === 409 ? "unavailable" : `pause ${response.status}`);
+  return data;
 }
 
-export async function resumeSubscription(token?: string | null): Promise<{ status: string }> {
-  const r = await fetch(`${API_URL}/api/v1/billing/resume`, { method: "POST", headers: authHeaders(token), credentials: "include" });
-  if (!r.ok) throw new Error(`resume ${r.status}`);
-  return r.json();
+export async function resumeSubscription(token?: string | null): Promise<Schema<"ResumeOut">> {
+  const { data, response } = await api.POST("/api/v1/billing/resume", { headers: authHeaders(token), credentials: "include" });
+  if (!data) throw new Error(`resume ${response.status}`);
+  return data;
 }
 
 export async function fetchPayments(token?: string | null): Promise<Payment[]> {
-  const r = await fetch(`${API_URL}/api/v1/billing/history`, { headers: authHeaders(token), credentials: "include", cache: "no-store" });
-  if (!r.ok) throw new Error(`history ${r.status}`);
-  return ((await r.json()) as { payments: Payment[] }).payments;
+  const { data, response } = await api.GET("/api/v1/billing/history", { headers: authHeaders(token), credentials: "include", cache: "no-store" });
+  if (!data) throw new Error(`history ${response.status}`);
+  return data.payments;
 }
 
-export async function refundSubscription(token?: string | null): Promise<{ refund_id: string; amount_paise: number; ended_at: string }> {
-  const r = await fetch(`${API_URL}/api/v1/billing/refund`, { method: "POST", headers: authHeaders(token), credentials: "include" });
-  if (!r.ok) throw new Error(`refund ${r.status}`);
-  return r.json();
+export async function refundSubscription(token?: string | null): Promise<Schema<"RefundOut">> {
+  const { data, response } = await api.POST("/api/v1/billing/refund", { headers: authHeaders(token), credentials: "include" });
+  if (!data) throw new Error(`refund ${response.status}`);
+  return data;
 }
 
 declare global {
@@ -145,11 +107,7 @@ function loadCheckoutJs(): Promise<void> {
   });
 }
 
-export interface Subscribed {
-  plan: string;
-  status: string;
-  entitled: boolean;
-}
+export type Subscribed = Schema<"VerifyOut">;
 
 /**
  * Subscribe: make the subscription, open Razorpay's sheet, verify the callback.
@@ -168,17 +126,16 @@ export async function subscribe(
   opts: { startAfterCurrent?: boolean } = {},
 ): Promise<Subscribed> {
   track("Subscribe", { plan, stage: "checkout" });
-  const r = await fetch(`${API_URL}/api/v1/billing/checkout`, {
-    method: "POST",
+  const { data: order, error, response } = await api.POST("/api/v1/billing/checkout", {
+    body: { plan, start_after_current: !!opts.startAfterCurrent },
+    headers: authHeaders(token),
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify({ plan, start_after_current: !!opts.startAfterCurrent }),
   });
-  if (!r.ok) {
-    const d = await r.json().catch(() => ({}));
-    throw new Error(typeof d.detail === "string" ? d.detail : d.detail?.error ?? `checkout ${r.status}`);
+  if (!order) {
+    // `error` is the parsed reply: an object, the raw text of an HTML page, or nothing.
+    const d = (error ?? {}) as { detail?: string | { error?: string } };
+    throw new Error(typeof d.detail === "string" ? d.detail : d.detail?.error ?? `checkout ${response.status}`);
   }
-  const order = (await r.json()) as { subscription_id: string; key_id: string; label: string; amount_paise: number };
   await loadCheckoutJs();
   const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#141414";
   const paid = await new Promise<{ razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }>((resolve, reject) => {
@@ -210,16 +167,11 @@ export async function subscribe(
     });
     rz.open();
   });
-  const v = await fetch(`${API_URL}/api/v1/billing/verify`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify(paid),
-  });
-  if (!v.ok) {
+  const { data: verified } = await api.POST("/api/v1/billing/verify", { body: paid, headers: authHeaders(token), credentials: "include" });
+  if (!verified) {
     track("Subscribe", { plan, stage: "unverified" });
     throw new Error(`We could not confirm the payment (ref ${paid.razorpay_payment_id}). It is recorded on Razorpay's side; write to us with that reference and we will set it right.`);
   }
   track("Subscribe", { plan, stage: "paid" });
-  return (await v.json()) as Subscribed;
+  return verified;
 }

@@ -29,9 +29,9 @@ function stubFetch(status = 200, body: unknown = { lens: "markets", brief: "b", 
   const urls: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
-      urls.push(url);
-      return { ok: status < 400, status, json: async () => body };
+    vi.fn(async (input: string | Request) => {
+      urls.push(typeof input === "string" ? input : input.url);
+      return new Response(JSON.stringify(body), { status });
     }),
   );
   return urls;
