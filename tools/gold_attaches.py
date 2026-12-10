@@ -282,12 +282,13 @@ def tier_recall(rows: list[dict], population: dict[tuple[str, str], int]) -> lis
     without the tiers as production would judge it, a gist-only record needing
     prism_event_verify_min rather than the proposal floor.
 
-    rows: every labelled pair — tier, same, follows (the stored verdict), lang,
+    rows: every labelled pair — tier, band (the key's: what the sample was
+    stratified on), same, follows (the stored verdict), lang,
     top5 (in the gist top 5 as of the attach), truth (the agreed label)."""
-    cell = Counter((r["tier"], band(r["same"])) for r in rows)
+    cell = Counter((r["tier"], r["band"]) for r in rows)
 
     def w(r: dict) -> float:
-        c = (r["tier"], band(r["same"]))
+        c = (r["tier"], r["band"])
         return population.get(c, 0) / cell[c]
 
     def rate(hit: list[dict], of: list[dict]) -> tuple[float | None, int]:
@@ -380,7 +381,7 @@ async def tier_recall_run(labels: list[dict[str, str]], key: dict) -> None:
         f = found.get(p, {})
         same = f.get("same") if f.get("same") is not None else k["same"]
         follows = f.get("follows") if f.get("same") is not None else k["follows"]
-        rows.append({"pair": p, "tier": k["tier"], "same": same, "follows": follows, "lang": f.get("lang", "?"),
+        rows.append({"pair": p, "tier": k["tier"], "band": band(k["same"]), "same": same, "follows": follows, "lang": f.get("lang", "?"),
                      "top5": f.get("top5", False), "truth": truth.get(p)})
     if truth:
         labelled = [r for r in rows if r["truth"]]

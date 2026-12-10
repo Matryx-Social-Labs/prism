@@ -40,7 +40,7 @@ def test_tier_recall_reweights_to_the_window_and_drops_only_the_removed_tiers(mo
                   ("title_time", "same"): 10, ("entity_overlap", "different"): 50}
 
     def pair(tier, same, lang, top5, truth="same"):
-        return {"tier": tier, "same": same, "follows": 0.1, "lang": lang, "top5": top5, "truth": truth}
+        return {"tier": tier, "band": gold_attaches.band(same), "same": same, "follows": 0.1, "lang": lang, "top5": top5, "truth": truth}
 
     rows = [pair("embedding", 0.9, "kn", False),          # only the tier reached it
             pair("embedding", 0.9, "kn", True),           # the gist top 5 reached it too
