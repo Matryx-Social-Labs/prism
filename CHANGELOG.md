@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.54] - 2026-12-11
+
+### Added — one day replayed through both record-matching paths (T-010 phase 4)
+- **`tools/replay_attach.py`** runs a day of production articles, read once through the read-only role
+  into a local scratch schema, through the legacy path and the optimistic path (`PRISM_MATCH`), and
+  prints every article whose record or follow-up link differs. The judge is an oracle over the stored
+  verdicts: no model key, and a verdict production never asked for is a timeout on both paths.
+- **Result for 2026-12-09 UTC: 0 of 4,826 articles differ** (1,385 attached, 3,441 founded and 272
+  follow-up links on each path). Articles go one at a time, so nothing races: the replay shows the two
+  paths decide alike when nothing is racing, and the race handling stays covered by
+  `tests/test_optimistic_attach.py`.
+- `tools/scratch.build_scratch` takes optional per-table columns and a filter, and copies through a
+  cursor so each batch stays under the read-only role's 30 s limit. Existing callers are unchanged.
+- No runtime change: `PRISM_MATCH` stays `legacy`.
+
 ## [0.0.141.51] - 2026-12-11
 
 ### Fixed — the backend suite gives the same result on a reused test database (T-032-d)
