@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.12] - 2026-12-10
+
+### Fixed — a full disk or a server that cannot serve no longer dead-letters every message at once (T-025-c)
+- **A server-wide fault is held as an outage.** When Postgres ran out of disk or shared memory, every stream
+  message failed and each was dead-lettered on its first failure, draining the queue. A full disk, running out
+  of memory, too many connections, or a server shutting down, recovering from a crash or starting up is now
+  treated like a lost connection: the messages stay pending and are retried, and only the existing outage rule
+  applies.
+- **The outage error names its cause.** The one error-level line per topic per 10 minutes now carries the
+  failing exception's class (for a full disk, `DiskFullError`), so error tracking says what the outage is.
+- **A statement timeout is unchanged.** It is still the query's own fault and is dead-lettered at the third.
+
 ## [0.0.141.11] - 2026-12-10
 
 ### Changed — one error shape, a published schema and its check, for every reader of `/api/v1` (T-030)
