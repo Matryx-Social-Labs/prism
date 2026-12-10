@@ -32,6 +32,7 @@ describe("sitemap.xml stories", () => {
   });
 
   it("still serves the static pages when the story list fails, and says so with the error", async () => {
+    vi.stubEnv("NEXT_PHASE", "");
     const down = new Error("/api/v1/sitemap/stories failed: 500");
     fetchStorySitemap.mockRejectedValue(down);
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -57,5 +58,18 @@ describe("sitemap.xml stories", () => {
     expect(log.mock.calls[0]).toEqual([
       "sitemap: no API at build time (fetch failed: ECONNREFUSED) — stories are added at the first hourly refresh",
     ]);
+  });
+
+  // The production build reads the live API: an answer it cannot use is a real
+  // problem there, and "no API" would be the wrong words for it.
+  it("keeps the error at build time when the API answered but failed", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    const down = new Error("/api/v1/sitemap/stories failed: 500");
+    fetchStorySitemap.mockRejectedValue(down);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await sitemap();
+    expect(error).toHaveBeenCalledWith("sitemap: the story list failed", down);
+    expect(log).not.toHaveBeenCalled();
   });
 });

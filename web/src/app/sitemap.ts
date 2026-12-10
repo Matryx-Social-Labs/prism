@@ -79,10 +79,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   } catch (e) {
     // As above, but said out loud: this hour's sitemap offers no story at all.
-    // At build (CI has no API) one line with the reason, not a stack that reads as a failure.
-    if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) {
-      const code = (e as { cause?: { code?: string } })?.cause?.code;
-      const reason = `${e instanceof Error ? e.message : String(e)}${code ? `: ${code}` : ""}`;
+    // A refused connection at build (CI has no API) is one line with the reason, not
+    // a stack that reads as a failure. Anything else, at build too, is a real error.
+    const cause = e instanceof Error ? e.cause : undefined;
+    const code = typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
+    if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD && typeof code === "string") {
+      const reason = `${e instanceof Error ? e.message : e}: ${code}`.replace(/\s+/g, " ");
       console.log(`sitemap: no API at build time (${reason}) — stories are added at the first hourly refresh`);
     } else {
       console.error("sitemap: the story list failed", e);
