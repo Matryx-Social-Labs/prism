@@ -13,9 +13,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 # Nightly backup (common/backup.py): pg_dump/pg_restore of the SERVER's major (18) —
 # Debian's own client is older and pg_dump refuses a newer server — from PGDG,
 # tests/test_backup.py checks the major. rclone streams the dump to R2; pinned by digest.
+# The PGDG key is trusted only if its bytes match: sha256 of the .asc whose fingerprint is
+# B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8 (read with `gpg --show-keys`, 2026-12-11; the
+# slim image has no gpg). A changed key file fails the build: re-check the fingerprint, re-pin.
 RUN . /etc/os-release \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76  /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc" | sha256sum -c - \
     && printf 'Types: deb\nURIs: https://apt.postgresql.org/pub/repos/apt\nSuites: %s-pgdg\nComponents: main\nSigned-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc\n' "$VERSION_CODENAME" > /etc/apt/sources.list.d/pgdg.sources \
     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 \
     && rm -rf /var/lib/apt/lists/*

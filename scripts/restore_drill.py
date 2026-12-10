@@ -3,8 +3,14 @@
 A backup nobody has restored from is a hope, not a backup (T-026). This takes the newest
 `<stem>.counts.json` (a .dump without one is not a backup), creates `prism_drill_<UTC
 time>` on the target server, streams `rclone cat <dump> | pg_restore` into it, counts the
-same tables and prints `table | dump | restored | ok`. Exit 0 when every count matches,
-1 on any difference, missing or extra table, 2 when the target is not local.
+same tables and prints `table | dump | restored | ok`. Exit 0 when every count matches
+and pg_restore exited 0; 1 on any difference, missing or extra table, an empty counts
+file or a pg_restore error; 2 when the target is not local or the counts file names a
+dump other than its own (the file is untrusted).
+
+Run it only against a disposable Docker server: pg_restore executes whatever the dump
+holds. `--allow-restore-errors` is for one case: the target lacks an extension the
+source has (pg_cron, pgaudit). The errors are then printed and the counts decide.
 
 The target must be a local Postgres 18 (a dump is not promised to load into an older
 major); the guard refuses anything else BEFORE connecting, so this can never touch
@@ -20,6 +26,7 @@ production. It keeps the scratch database and prints the line that drops it.
 import argparse
 import asyncio
 import json
+import re
 from datetime import UTC, datetime
 
 import asyncpg
@@ -39,6 +46,7 @@ from common.backup import (
 from common.config import get_settings
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
+DUMP_NAME = re.compile(r"^prism-\d{8}T\d{6}Z\.dump$")
 
 
 def is_local(url: str) -> bool:
@@ -52,8 +60,8 @@ def compare_counts(expected: dict[str, int], actual: dict[str, int]) -> list[tup
             for t in sorted(expected.keys() | actual.keys())]
 
 
-async def _restore(remote: str, env: dict[str, str], dump: str, target: str) -> str | None:
-    """Create the scratch database and restore into it; its name, or None when the stream failed."""
+async def _restore(remote: str, env: dict[str, str], dump: str, target: str, allow_errors: bool) -> str | None:
+    """Create the scratch database and restore into it; its name, or None when the restore failed."""
     name = f"prism_drill_{datetime.now(UTC):%Y%m%d%H%M%S}"
     conn = await asyncpg.connect(plain_dsn(target))
     try:
@@ -69,8 +77,12 @@ async def _restore(remote: str, env: dict[str, str], dump: str, target: str) -> 
     if src_rc:
         print(f"rclone cat exited {src_rc}: {tail(src_err, env)}")
         return None
-    if rc:  # a missing extension and the like: the counts decide
-        print(f"pg_restore exited {rc} (errors below; the counts decide):\n{tail(err, scratch_env)}")
+    if rc and not allow_errors:
+        print(f"pg_restore exited {rc}: the drill fails (--allow-restore-errors if the target only lacks an "
+              f"extension). Scratch database: {name}\n{tail(err, scratch_env)}")
+        return None
+    if rc:
+        print(f"!!! pg_restore exited {rc}; ERRORS ALLOWED, the counts decide !!!\n{tail(err, scratch_env)}")
     return name
 
 
@@ -84,7 +96,14 @@ async def drill(args) -> int:
         print(f"no counts file in {remote}: no complete backup")
         return 1
     expected = json.loads(await rclone(env, "cat", f"{remote}/{newest}"))
-    name = args.scratch or await _restore(remote, env, expected["dump"], args.target)
+    own = newest.removesuffix(".counts.json") + ".dump"
+    if expected.get("dump") != own or not DUMP_NAME.match(own):
+        print(f"refusing: {newest} names {expected.get('dump')!r}, not {own}")
+        return 2
+    if not expected.get("tables"):
+        print(f"{newest} lists no tables: not a backup")
+        return 1
+    name = args.scratch or await _restore(remote, env, own, args.target, args.allow_restore_errors)
     if name is None:
         return 1
     conn = await asyncpg.connect(plain_dsn(make_url(args.target).set(database=name).render_as_string(hide_password=False)))
@@ -107,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", help="a local backup folder (default: R2 from BACKUP_S3_*)")
     parser.add_argument("--target", required=True, help="a LOCAL Postgres 18 URL; the scratch database is made there")
     parser.add_argument("--scratch", help="compare this already-restored database again (no restore)")
+    parser.add_argument("--allow-restore-errors", action="store_true",
+                        help="only when the target lacks an extension the source has; the counts then decide")
     args = parser.parse_args(argv)
     if not is_local(args.target):
         print("refusing: the target must be a local database (localhost, 127.0.0.1, ::1, host.docker.internal)")
