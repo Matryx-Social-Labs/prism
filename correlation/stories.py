@@ -36,6 +36,7 @@ from common.config import get_settings
 from common.db import wait_for_xact_lock
 from common.decisions import Choice, ChoiceAnswer, Noul, NoulAnswer, decide
 from common.logging import get_logger
+from common.stream import get_redis
 from common.text import detect_script, slugify
 from correlation.verify import FACETS, PART_OF_STORY, VERIFY_TIMEOUT_S, ann_scan
 
@@ -373,13 +374,17 @@ async def _found(session: AsyncSession, rec, status: str) -> uuid.UUID:
         {"id": str(sid), "slug": story_slug(label, sid), "label": label,
          "members": "[]" if status == "shadow" else f'["{rec.id}"]', "e": str(rec.id), "status": status},
     )
-    await session.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
+    # clock_timestamp, not now(): the placement is visible when it is written, after
+    # the judge, and story_visibility (common/freshness) measures exactly that.
+    await session.execute(text("INSERT INTO story_events (event_id, story_id, facet, created_at) "
+                               "VALUES (:e, :s, 'event', clock_timestamp())"),
                           {"e": str(rec.id), "s": str(sid)})
     return sid
 
 
 async def _join(session: AsyncSession, rec, story_id: uuid.UUID, noul: float, facet: str) -> None:
-    await session.execute(text("INSERT INTO story_events (event_id, story_id, noul, facet) VALUES (:e, :s, :n, :f)"),
+    await session.execute(text("INSERT INTO story_events (event_id, story_id, noul, facet, created_at) "
+                               "VALUES (:e, :s, :n, :f, clock_timestamp())"),
                           {"e": str(rec.id), "s": str(story_id), "n": noul, "f": facet})
     await session.execute(
         text("UPDATE stories SET member_event_ids = CASE WHEN status = 'shadow' THEN member_event_ids "
@@ -388,42 +393,99 @@ async def _join(session: AsyncSession, rec, story_id: uuid.UUID, noul: float, fa
     )
 
 
+def _placeable(rec) -> bool:
+    return rec is not None and rec.merged_into is None and not rec.placed
+
+
+async def _decide(session: AsyncSession, rec) -> tuple[uuid.UUID | None, float | None, str | None, list[dict]]:
+    """The story the record joins (None: it founds one), the judge's score and
+    facet for it, and the verdict rows to keep. Reads and the judge; no writes."""
+    candidates = await _candidates(session, rec)
+    if not candidates:
+        return None, None, None, []
+    blocks = [await _story_block(session, sid, rec) for sid, _ in candidates]
+    try:
+        answers, model = await _judge(rec, blocks)
+    except Exception as exc:  # noqa: BLE001 — an unjudged record founds its own story; the merge pass folds it later
+        logger.warning("story_assign_failed", event_id=str(rec.id), error=str(exc)[:160])
+        return None, None, None, []
+    verdicts = [{"e": str(rec.id), "s": str(sid), "n": n, "f": f, "d": d, "m": model}
+                for (sid, d), (n, f) in zip(candidates, answers, strict=True)]
+    meta = await _meta(session, [sid for sid, _ in candidates])
+    passing = [(sid, n, f) for (sid, _), (n, f) in zip(candidates, answers, strict=True)
+               if sid in meta and n >= join_floor(meta[sid].scope)]
+    if not passing:
+        return None, None, None, verdicts
+    sid, noul, facet = _established(meta, passing)
+    return sid, noul, facet, verdicts
+
+
 async def assign_story(session: AsyncSession, event_id: uuid.UUID) -> uuid.UUID | None:
     """Place one record in exactly one story (prism_stories shadow|live). Returns
     the story, or None when off, merged away or already placed. Serialised: two
     records of one new story arriving together must not found two stories."""
-    settings = get_settings()
-    mode = settings.prism_stories
+    mode = get_settings().prism_stories
     if mode not in ("shadow", "live"):
         return None
-    await wait_for_xact_lock(session, "stories.assign")
-    rec = await _record(session, event_id)
-    if rec is None or rec.merged_into is not None or rec.placed:
+    # Read before the lock too: a record the story loop placed returns at once
+    # instead of queueing behind another record's judge.
+    if not _placeable(await _record(session, event_id)):
         return None
-    candidates = await _candidates(session, rec)
-    if candidates:
-        blocks = [await _story_block(session, sid, rec) for sid, _ in candidates]
-        try:
-            answers, model = await _judge(rec, blocks)
-        except Exception as exc:  # noqa: BLE001 — an unjudged record founds its own story; the merge pass folds it later
-            logger.warning("story_assign_failed", event_id=str(event_id), error=str(exc)[:160])
-        else:
-            await session.execute(
-                text("INSERT INTO story_verdicts (event_id, story_id, noul, facet, distance, model) "
-                     "VALUES (:e, :s, :n, :f, :d, :m) ON CONFLICT (event_id, story_id) DO UPDATE "
-                     "SET noul = EXCLUDED.noul, facet = EXCLUDED.facet, model = EXCLUDED.model"),
-                [{"e": str(event_id), "s": str(sid), "n": n, "f": f, "d": d, "m": model}
-                 for (sid, d), (n, f) in zip(candidates, answers, strict=True)],
-            )
-            meta = await _meta(session, [sid for sid, _ in candidates])
-            passing = [(sid, n, f) for (sid, _), (n, f) in zip(candidates, answers, strict=True)
-                       if sid in meta and n >= join_floor(meta[sid].scope)]
-            if passing:
-                sid, noul, facet = _established(meta, passing)
-                await _join(session, rec, sid, noul, facet)
-                return sid
+    await wait_for_xact_lock(session, "stories.assign")
+    # Again under the lock (a fresh snapshot: _record is a plain SELECT): the other
+    # path may have placed it while this one waited.
+    rec = await _record(session, event_id)
+    if not _placeable(rec):
+        return None
+    sid, noul, facet, verdicts = await _decide(session, rec)
+    if get_settings().prism_story_loop == "shadow":
+        await _compare_with_early(event_id, sid)
+    if verdicts:
+        await session.execute(
+            text("INSERT INTO story_verdicts (event_id, story_id, noul, facet, distance, model) "
+                 "VALUES (:e, :s, :n, :f, :d, :m) ON CONFLICT (event_id, story_id) DO UPDATE "
+                 "SET noul = EXCLUDED.noul, facet = EXCLUDED.facet, model = EXCLUDED.model"),
+            verdicts,
+        )
+    if sid is not None:
+        await _join(session, rec, sid, noul, facet)
+        return sid
     # Live, a new story waits unlisted until refresh_stories finds it earned (two records, two outlets).
     return await _found(session, rec, "shadow" if mode == "shadow" else "dormant")
+
+
+# PRISM_STORY_LOOP=shadow: the loop's early decision, kept for the debounced assign to compare.
+SHADOW_KEY = "stories:shadow"
+SHADOW_TTL_S = 86_400
+FOUNDS = "found"
+
+
+async def decide_in_shadow(session: AsyncSession, event_id: uuid.UUID) -> None:
+    """Decide the record's story now, with no lock and no writes, and remember it."""
+    if get_settings().prism_stories not in ("shadow", "live"):
+        return
+    rec = await _record(session, event_id)
+    if not _placeable(rec):
+        return
+    sid, *_ = await _decide(session, rec)
+    redis = get_redis()
+    await redis.hset(SHADOW_KEY, str(event_id), str(sid) if sid else FOUNDS)
+    await redis.expire(SHADOW_KEY, SHADOW_TTL_S)
+
+
+async def _compare_with_early(event_id: uuid.UUID, late: uuid.UUID | None) -> None:
+    """One story_loop_shadow line: did the early decision match this one?"""
+    try:
+        redis = get_redis()
+        early = await redis.hget(SHADOW_KEY, str(event_id))
+        if early is None:
+            return  # the loop has not decided it (behind, or abandoned)
+        await redis.hdel(SHADOW_KEY, str(event_id))
+    except Exception:  # noqa: BLE001 — a comparison is never worth a placement
+        logger.exception("story_loop_shadow_unreadable", event_id=str(event_id))
+        return
+    late_s = str(late) if late else FOUNDS
+    logger.info("story_loop_shadow", event_id=str(event_id), early=early, late=late_s, same=early == late_s)
 
 
 def join_floor(scope: str | None) -> float:
