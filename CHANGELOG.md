@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.16] - 2026-12-10
+
+### Changed — the record, the brief, the state hubs and the day archive are typed in the API document; the feed reads faster (T-030 phase 2)
+- **The record's `projection` and the brief's `facts` have real types** in `api/openapi.json`, as do the four
+  state-hub and day-archive replies. Generated TypeScript for these seven operations (the feed included) has
+  no `unknown` in a reply. Every payload is JSON-equal to before: a key a record does not hold stays absent.
+  All 223,692 stored projections and 33,749 brief facts in production were checked against the new types
+  through the read-only role, with 0 failures.
+- **The record serves `lens_cites` only for the lenses the reader has**, as it already did briefs and points.
+  Production holds only the free reader's cites today, so no reply changes.
+- **The feed fetches photos for the page it serves, not for every candidate, and no longer scans for the
+  sector list.** On production (median of 3): 335 ms before, 111 ms after; the photo lookup runs 30 times,
+  not 1,200. Items, order and photos are the same.
+- **A podcast clip's words are served only as `[word, start, end]`**; a malformed stored word is skipped.
+- **The list of untyped operations shrinks from 29 to 23** (the rest are T-031's), and the check now reads
+  `patternProperties`.
+
 ## [0.0.141.14] - 2026-12-10
 
 ### Changed — a record that has been analysed says so itself (T-004-b phase 1)
