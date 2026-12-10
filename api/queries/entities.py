@@ -3,8 +3,14 @@ stories and the state hubs. Moved out of api/routes/entity.py (T-031)."""
 
 import re
 from collections.abc import Sequence
+from typing import Any
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from common.images import placeholders, report_photo_join
 from common.outlets import record_indexable_sql
+from common.regions import HUB_SLUGS
 from enrichment.claims import speaker_key
 
 # Below this an entity page exists but asks not to be indexed: a stub would
@@ -17,6 +23,7 @@ from enrichment.claims import speaker_key
 # rewrites, and Search Console held 7,953 pages discovered but never crawled.
 # Indexable actors 27,824 -> 9,200. The page still lists every served record.
 INDEXABLE_MIN_RECORDS = 4
+MAX_RECORDS = 60
 
 
 def speaker_fold(name: str) -> str:
@@ -52,3 +59,125 @@ def indexable_sql(id_column: str) -> str:
         SELECT 1 FROM event_entities ee_i JOIN events e_i ON e_i.id = ee_i.event_id
         WHERE ee_i.entity_id = {id_column} AND {record_indexable_sql("e_i")}
         LIMIT {INDEXABLE_MIN_RECORDS}) indexed) >= {INDEXABLE_MIN_RECORDS}"""
+
+
+# The story page's article rows (api/routes/events.get_event), for each of the
+# entity's newest records whose stored claims name it. The speaker test here is
+# only a pre-filter (Postgres lower() is not Python's casefold): entity_quotes
+# decides, and a speaker the filter misses loses a quote, never gains one.
+_QUOTED_RECORD_SOURCES = text(
+    """
+    WITH recent AS MATERIALIZED (
+        SELECT e.id, e.title, e.last_updated_at
+        FROM event_entities ee JOIN events e ON e.id = ee.event_id
+        WHERE ee.entity_id = :eid
+          AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+        ORDER BY e.last_updated_at DESC
+        LIMIT :window
+    ), said AS MATERIALIZED (
+        SELECT r.id AS event_id, r.title, r.last_updated_at, em.article_id,
+               CASE WHEN jsonb_typeof(en.shared_fields -> 'claims') = 'array'
+                    THEN en.shared_fields -> 'claims' END AS claims
+        FROM recent r
+        JOIN event_memberships em ON em.event_id = r.id
+        LEFT JOIN enrichments en ON en.article_id = em.article_id
+    ), quoted AS (
+        SELECT DISTINCT s.event_id FROM said s, jsonb_array_elements(COALESCE(s.claims, '[]'::jsonb)) c
+        WHERE lower(regexp_replace(c ->> 'speaker', '[.\\s]+', '', 'g')) = ANY(:keys)
+    )
+    SELECT s.event_id, s.title AS event_title,
+           a.id AS article_id, src.name AS source_name, ri.url, ri.url_canonical,
+           ri.published_at, ri.language AS lang, s.claims,
+           CASE WHEN jsonb_array_length(s.claims) > 0 THEN a.clean_text END AS clean_text
+    FROM said s
+    JOIN quoted q ON q.event_id = s.event_id
+    JOIN articles a ON a.id = s.article_id
+    JOIN raw_items ri ON ri.id = a.raw_item_id
+    JOIN sources src ON src.id = ri.source_id
+    ORDER BY s.last_updated_at DESC, s.event_id, ri.published_at DESC NULLS LAST, a.id
+    """
+)
+
+
+async def _quoted_records(db: AsyncSession, entity_id: Any, keys: set[str]) -> list[tuple[str, str, list]]:
+    rows = (
+        await db.execute(_QUOTED_RECORD_SOURCES, {"eid": entity_id, "window": MAX_RECORDS, "keys": sorted(keys)})
+    ).mappings().all()
+    records: dict[str, tuple[str, list]] = {}
+    for r in rows:
+        records.setdefault(str(r["event_id"]), (r["event_title"], []))[1].append(r)
+    return [(eid, title, rs) for eid, (title, rs) in records.items()]
+
+
+async def entity_by_slug(db: AsyncSession, slug: str):
+    return (
+        await db.execute(
+            text("SELECT id, slug, name, entity_type, aliases, qid FROM entities WHERE slug = :slug"),
+            {"slug": slug},
+        )
+    ).mappings().first()
+
+
+async def entity_record_counts(db: AsyncSession, entity_id: Any):
+    """(records served, of them indexable)."""
+    return (
+        await db.execute(
+            text(
+                f"""
+                SELECT count(DISTINCT ee.event_id),
+                       count(DISTINCT ee.event_id) FILTER (WHERE {record_indexable_sql("e")})
+                FROM event_entities ee
+                JOIN events e ON e.id = ee.event_id
+                WHERE ee.entity_id = :eid
+                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+                """
+            ),
+            {"eid": entity_id},
+        )
+    ).one()
+
+
+async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: int):
+    return (
+        await db.execute(
+            text(
+                f"""
+                SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.regions,
+                       img.image_url AS image_url, e.projection, e.last_updated_at,
+                       e.occurred_at, img.slug AS image_source_slug
+                FROM event_entities ee
+                JOIN events e ON e.id = ee.event_id
+                {report_photo_join("e")}
+                WHERE ee.entity_id = :eid
+                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+                ORDER BY e.last_updated_at DESC, e.id
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            {"eid": entity_id, "limit": limit, "offset": offset, "placeholders": list(await placeholders(db))},
+        )
+    ).mappings().all()
+
+
+async def sitemap_entity_rows(db: AsyncSession):
+    """(slug, last change, indexed records) per actor at the floor, not a state's own name."""
+    return (
+        await db.execute(
+            text(
+                f"""
+                WITH indexed AS (SELECT e.id, e.last_updated_at FROM events e WHERE {record_indexable_sql("e")})
+                SELECT en.slug, max(e.last_updated_at) AS last_updated_at,
+                       count(DISTINCT e.id) AS n
+                FROM entities en
+                JOIN event_entities ee ON ee.entity_id = en.id
+                JOIN indexed e ON e.id = ee.event_id
+                WHERE en.slug <> ALL(:state_hubs)
+                GROUP BY en.slug
+                HAVING count(DISTINCT e.id) >= :floor
+                ORDER BY n DESC
+                LIMIT 50000
+                """
+            ),
+            {"floor": INDEXABLE_MIN_RECORDS, "state_hubs": sorted(HUB_SLUGS)},
+        )
+    ).all()

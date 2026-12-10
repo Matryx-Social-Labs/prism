@@ -30,16 +30,27 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.queries.entities import indexable_sql, speaker_fold, speaker_keys
-from api.queries.records import CVE_ONLY_JSON, event_claim_verdicts, group_claims
+from api.queries.entities import speaker_fold, speaker_keys
+from api.queries.hubs import (
+    day_records,
+    entity_qid,
+    feed_item_rows,
+    first_seen_days,
+    indexable_slugs,
+    placed_records,
+    read_days,
+    reading_window,
+    recent_hub_records,
+    record_cast,
+    record_sources,
+)
+from api.queries.records import event_claim_verdicts, group_claims
 from api.schemas import ArchiveDay, ArchiveIndex, FeedItem, StateHubPage, StateHubs
 from api.serialization import build_feed_item
 from common import outlets
 from common.db import get_db
-from common.images import placeholders, report_photo_join
 from common.lenses import get_lens
 from common.outlets import monitored, record_indexable
 from common.regions import HUB_STATES, state_slug
@@ -105,12 +116,6 @@ ARCHIVE_CACHE = "public, s-maxage=3600, stale-while-revalidate=7200"
 _HUB_NAMES = dict(HUB_STATES)
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
-# A served record, as the feed serves it: not merged away, from at least one
-# report, and not wholly a raw-record feed (api/routes/feed._WINDOW_FILTERS).
-_SERVED = """e.merged_into IS NULL
-    AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-    AND NOT ((e.projection->'source_slugs') <@ CAST(:cve_only AS jsonb))"""
-
 
 # ── State hubs ──────────────────────────────────────────────────────────────
 
@@ -122,21 +127,7 @@ async def state_hubs(response: Response, db: AsyncSession = Depends(get_db)):
     whether that clears the floor: the /state index, the sitemap and the record
     page's region chips read this. In the ISO order, never ranked."""
     response.headers["Cache-Control"] = HUB_CACHE
-    rows = (
-        await db.execute(
-            text(
-                f"""
-                SELECT DISTINCT e.id, r.code, e.projection->'source_slugs' AS slugs
-                FROM events e CROSS JOIN LATERAL unnest(e.regions) AS r(code)
-                WHERE r.code = ANY(:codes)
-                  AND e.first_seen_at >= now() - make_interval(days => :days)
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) >= 2
-                  AND {_SERVED}
-                """
-            ),
-            {"codes": list(_HUB_NAMES), "days": HUB_WINDOW_DAYS, "cve_only": CVE_ONLY_JSON},
-        )
-    ).all()
+    rows = await recent_hub_records(db, list(_HUB_NAMES), HUB_WINDOW_DAYS)
     reg = await outlets.registry(db)
     multi = Counter(code for _, code, slugs in rows if record_indexable(slugs or [], reg))
     return {
@@ -167,30 +158,7 @@ async def state_hub(code: str, response: Response, db: AsyncSession = Depends(ge
     if name is None:
         raise HTTPException(status_code=404, detail="no such state")
     response.headers["Cache-Control"] = HUB_CACHE
-    rows = (
-        (
-            await db.execute(
-                text(
-                    # The state and the window first: the projection is TOASTed,
-                    # and unpacking it for every event is most of a scan's cost.
-                    f"""
-                WITH placed AS MATERIALIZED (
-                    SELECT e.id, e.subject_path, e.first_seen_at, e.merged_into, e.projection FROM events e
-                    WHERE :code = ANY(e.regions) AND e.first_seen_at >= now() - make_interval(days => :days)
-                )
-                SELECT e.id, e.subject_path, e.projection->'source_slugs' AS slugs,
-                       e.projection->'languages' AS langs
-                FROM placed e
-                WHERE {_SERVED}
-                ORDER BY e.first_seen_at DESC
-                """
-                ),
-                {"code": code, "days": HUB_WINDOW_DAYS, "cve_only": CVE_ONLY_JSON},
-            )
-        )
-        .mappings()
-        .all()
-    )
+    rows = await placed_records(db, code, HUB_WINDOW_DAYS)
     reg = await outlets.registry(db)
     multi = [r for r in rows if record_indexable(r["slugs"] or [], reg)]
     roots = Counter((r["subject_path"] or "").split(".")[0] for r in multi)
@@ -203,9 +171,7 @@ async def state_hub(code: str, response: Response, db: AsyncSession = Depends(ge
         }.values()
     )
     slug = state_slug(name)
-    qid = (
-        await db.execute(text("SELECT qid FROM entities WHERE slug = :s"), {"s": slug})
-    ).scalar_one_or_none()
+    qid = await entity_qid(db, slug)
     window = [str(r["id"]) for r in multi[:QUOTE_WINDOW]]
     return {
         "code": code,
@@ -235,25 +201,7 @@ async def _feed_items(db: AsyncSession, ids: list[str], reg: dict) -> list[FeedI
     """The feed's rows for these records, with their report photographs."""
     if not ids:
         return []
-    rows = (
-        (
-            await db.execute(
-                text(
-                    f"""
-                SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
-                       img.image_url AS image_url, e.projection, e.last_updated_at, e.occurred_at,
-                       img.slug AS image_source_slug
-                FROM events e
-                {report_photo_join("e")}
-                WHERE e.id = ANY(CAST(:ids AS uuid[]))
-                """
-                ),
-                {"ids": ids, "placeholders": list(await placeholders(db))},
-            )
-        )
-        .mappings()
-        .all()
-    )
+    rows = await feed_item_rows(db, ids)
     lens = get_lens(None)
     return [build_feed_item(r, lens, None, None, reg) for r in rows]
 
@@ -266,27 +214,6 @@ def by_outlets(items: list[FeedItem]) -> list[FeedItem]:
     )
 
 
-# Every report of the given records with its stored claims, as the story page
-# reads them (api/routes/entity._QUOTED_RECORD_SOURCES); the text only where
-# there are claims to check against it.
-_RECORD_SOURCES = text(
-    """
-    SELECT em.event_id, a.id AS article_id, src.name AS source_name, ri.url, ri.url_canonical,
-           ri.published_at, ri.language AS lang, c.claims,
-           CASE WHEN jsonb_array_length(c.claims) > 0 THEN a.clean_text END AS clean_text
-    FROM event_memberships em
-    JOIN articles a ON a.id = em.article_id
-    JOIN raw_items ri ON ri.id = a.raw_item_id
-    JOIN sources src ON src.id = ri.source_id
-    LEFT JOIN enrichments en ON en.article_id = a.id
-    CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(en.shared_fields -> 'claims') = 'array'
-                                    THEN en.shared_fields -> 'claims' END AS claims) c
-    WHERE em.event_id = ANY(CAST(:ids AS uuid[]))
-    ORDER BY em.event_id, ri.published_at DESC NULLS LAST, a.id
-    """
-)
-
-
 async def _speakers(db: AsyncSession, event_ids: list[str]) -> list[dict[str, Any]]:
     """Who is quoted, word for word, in these records: the entities named in a
     record whose name (or a full alias) is the speaker of a direct quote the
@@ -296,22 +223,10 @@ async def _speakers(db: AsyncSession, event_ids: list[str]) -> list[dict[str, An
     if not event_ids:
         return []
     sources: dict[str, list] = {}
-    for r in (await db.execute(_RECORD_SOURCES, {"ids": event_ids})).mappings().all():
+    for r in await record_sources(db, event_ids):
         sources.setdefault(str(r["event_id"]), []).append(r)
     cast: dict[str, list] = {}
-    for r in (
-        (
-            await db.execute(
-                text(
-                    "SELECT ee.event_id, en.slug, en.name, en.aliases FROM event_entities ee "
-                    "JOIN entities en ON en.id = ee.entity_id WHERE ee.event_id = ANY(CAST(:ids AS uuid[]))"
-                ),
-                {"ids": event_ids},
-            )
-        )
-        .mappings()
-        .all()
-    ):
+    for r in await record_cast(db, event_ids):
         cast.setdefault(str(r["event_id"]), []).append(
             (r["slug"], r["name"], speaker_keys(r["name"], r["aliases"]))
         )
@@ -333,16 +248,7 @@ async def _speakers(db: AsyncSession, event_ids: list[str]) -> list[dict[str, An
     )[:MAX_SPEAKERS]
     if not top:
         return []
-    indexable = dict(
-        (
-            await db.execute(
-                text(
-                    f"SELECT en.slug, {indexable_sql('en.id')} FROM entities en WHERE en.slug = ANY(:s)"
-                ),
-                {"s": [slug for slug, _ in top]},
-            )
-        ).all()
-    )
+    indexable = dict(await indexable_slugs(db, [slug for slug, _ in top]))
     return [
         {"slug": s, "name": names[s], "records": n, "indexable": bool(indexable.get(s))}
         for s, n in top
@@ -417,14 +323,7 @@ async def archive_index(response: Response, db: AsyncSession = Depends(get_db)):
     its reading and, for a day it read, its records and those from two or more
     outlets. A day it did not read carries no counts at all."""
     response.headers["Cache-Control"] = ARCHIVE_CACHE
-    read_rows = (
-        await db.execute(
-            text(
-                "SELECT (created_at AT TIME ZONE 'Asia/Kolkata')::date AS day, min(created_at), max(created_at) "
-                "FROM articles GROUP BY 1"
-            )
-        )
-    ).all()
+    read_rows = await read_days(db)
     today = ist_today()
     if not read_rows:
         return {"first_day": None, "today": today.isoformat(), "floor": DAY_FLOOR, "days": []}
@@ -432,19 +331,7 @@ async def archive_index(response: Response, db: AsyncSession = Depends(get_db)):
     last_read = max(last for _, last in read.values())
     # Records per first-seen day; only a record with two or more slugs can be
     # from two or more outlets, so only those carry their slugs out.
-    rec_rows = (
-        await db.execute(
-            text(
-                f"""
-                SELECT (e.first_seen_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
-                       CASE WHEN jsonb_array_length(e.projection->'source_slugs') >= 2
-                            THEN e.projection->'source_slugs' END AS slugs
-                FROM events e WHERE {_SERVED}
-                """
-            ),
-            {"cve_only": CVE_ONLY_JSON},
-        )
-    ).all()
+    rec_rows = await first_seen_days(db)
     reg = await outlets.registry(db)
     served: Counter[dt.date] = Counter(d for d, _ in rec_rows)
     multi: Counter[dt.date] = Counter(
@@ -487,25 +374,7 @@ async def archive_day(day: str, response: Response, db: AsyncSession = Depends(g
     if when is None or when < EARLIEST_DAY or when >= ist_today():
         raise HTTPException(status_code=404, detail="not a date in the archive")
     start, end = day_bounds(when)
-    agg = (
-        (
-            await db.execute(
-                text(
-                    """
-                SELECT min(created_at) AS first_ever,
-                       min(created_at) FILTER (WHERE created_at >= :start AND created_at < :end) AS first,
-                       max(created_at) FILTER (WHERE created_at >= :start AND created_at < :end) AS last,
-                       max(created_at) FILTER (WHERE created_at < :start) AS prev_read,
-                       min(created_at) FILTER (WHERE created_at >= :end) AS next_read
-                FROM articles
-                """
-                ),
-                {"start": start, "end": end},
-            )
-        )
-        .mappings()
-        .one()
-    )
+    agg = await reading_window(db, start, end)
     today = ist_today()
     if (
         agg["first_ever"] is None
@@ -533,17 +402,7 @@ async def archive_day(day: str, response: Response, db: AsyncSession = Depends(g
     }
     if not status["read"]:
         return out
-    rows = (
-        await db.execute(
-            text(
-                f"""
-                SELECT e.id, e.projection->'source_slugs' AS slugs FROM events e
-                WHERE e.first_seen_at >= :start AND e.first_seen_at < :end AND {_SERVED}
-                """
-            ),
-            {"start": start, "end": end, "cve_only": CVE_ONLY_JSON},
-        )
-    ).all()
+    rows = await day_records(db, start, end)
     reg = await outlets.registry(db)
     listed = [str(i) for i, slugs in rows if record_indexable(slugs or [], reg)]
     items = by_outlets(await _feed_items(db, listed, reg))

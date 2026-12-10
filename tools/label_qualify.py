@@ -38,7 +38,7 @@ A POOL A CONSTANT STRATEGY CAN PASS IS REFUSED (common/label_scoring).
 
 HIDDEN CHECKS (--seed-checks, phase 5). Copies a round's items — with their
 answers — into a WORK batch, one in every N tasks, indistinguishable from the
-rest. api/routes/labeller.recheck watches each account's accuracy on them and
+rest. api/labelling.recheck watches each account's accuracy on them and
 withdraws the kind below LIVE_MIN. Refuses a work batch that already has
 answers: it renumbers positions, and nobody may have answered against the old
 order. A labeller who missed an item on their test saw its explanation, so a

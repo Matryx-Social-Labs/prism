@@ -891,7 +891,7 @@ writes an audit row in the same transaction (`common/label_ops.py`).
 
 **Founders label without an approval or a test** (0.0.119.0): an account on
 `PRISM_ADMIN_EMAILS` is active on applying, qualified for every kind, and never
-withdrawn by live checks (`api/routes/labeller.is_founder`). **`attach_identity`**
+withdrawn by live checks (`api/labelling.is_founder`). **`attach_identity`**
 is the article-vs-record check behind confirm mode: the record's founding headline
 and summary against one report put in it, answered same / follow-up / different /
 not sure (`choice` on the answer, stored in `selected`). No test exists for it, so

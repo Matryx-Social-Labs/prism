@@ -58,7 +58,7 @@ async def labellers(db: DB) -> list[dict[str, Any]]:
 async def board(db: DB) -> list[dict[str, Any]]:
     """Every labeller's standing per kind: passed (by test or grant), best score,
     attempts, and accuracy on their last CHECK_WINDOW definite answers to hidden
-    checks — the numbers api/routes/labeller.recheck acts on."""
+    checks — the numbers api/labelling.recheck acts on."""
     quals = (await db.execute(text(
         """
         SELECT u.email, l.status, q.user_id, q.kind, q.passed_at, q.best_score, q.attempts, q.granted_by

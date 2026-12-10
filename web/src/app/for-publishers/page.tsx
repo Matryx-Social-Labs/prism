@@ -15,7 +15,7 @@ import { social } from "@/lib/seo";
 //              and the question box (agent/rag.py); no page prints the article
 //   shows      headline, outlet, time, link (components/SourceList.tsx); a quote
 //              only when verbatim, with at most CONTEXT_CHARS (220) either side
-//              (api/routes/events.py quote_context), opening the article at the
+//              (api/queries/records.py quote_context), opening the article at the
 //              line (lib/quoteLink.ts); the photo from the outlet's own server,
 //              credited, beside "Their report" (PhotoImg, PhotoDeck), behind
 //              the switch (lib/images.ts REPORT_IMAGES), never on a share card

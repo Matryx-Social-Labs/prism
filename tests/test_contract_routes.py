@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from api.main import ROUTERS, app, unique_id
 from api.routes import hubs
-from common import auth, outlets
+from common import auth, outlets, share_links
 from common.config import get_settings
 from common.db import session_scope
 
@@ -54,6 +54,7 @@ PATHS = {
     "/api/v1/subject/{path}": "/api/v1/subject/{subject}",
     "/api/v1/trending/{slug}": "/api/v1/trending/{story}",
     "/api/v1/trending/{slug}/developments": "/api/v1/trending/{story}/developments",
+    "/api/v1/links/{code}": "/api/v1/links/{link}",
 }
 # Lists served with at least one item from the rows `world` writes, so their item models are checked
 # on a real item. Not here, and why: the market digest (Redis board or an LLM read), a hub's speakers
@@ -105,7 +106,7 @@ async def world(monkeypatch):
     record_ids = [str(e) for e in (event, sibling, *extra)]
     person, tag = f"Contract Person {entity.hex[:8]}", f"cr-{event.hex[:10]}"
     names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}",
-             "subject": "politics", "day": YESTERDAY_NOON.date().isoformat()}
+             "subject": "politics", "day": YESTERDAY_NOON.date().isoformat(), "link": share_links.new_code()}
     try:
         async with session_scope() as s:
             # Two unregistered outlets make the record indexable: it is listed on its state's hub and its day,
@@ -176,6 +177,9 @@ async def world(monkeypatch):
             await s.execute(text("INSERT INTO watchlist (id, user_id, kind, value) VALUES (gen_random_uuid(), :u, 'sector', 'technology')"),
                             {"u": uid})
             token = await auth.create_session(s, uid)
+            await s.execute(text("INSERT INTO share_links (code, path, kind, platform, medium, campaign, created_by) "
+                                 "VALUES (:c, :p, 'story', 'whatsapp', 'message', 'contract', 'cr')"),
+                            {"c": names["link"], "p": f"/story/{event}"})
         outlets.reset_cache()  # the registry and the hubs keep what they read for minutes
         hubs._memo.clear()
         yield names, token
@@ -184,6 +188,7 @@ async def world(monkeypatch):
             for table in ("watchlist", "usage_quota", "sessions"):
                 await s.execute(text(f"DELETE FROM {table} WHERE user_id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
+            await s.execute(text("DELETE FROM share_links WHERE code = :c"), {"c": names["link"]})
             await s.execute(text("DELETE FROM podcast_shows WHERE slug = :t"), {"t": tag})  # cascades to the clip
             await s.execute(text("DELETE FROM x_accounts WHERE handle = :t"), {"t": tag})  # and to the post
             await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(story)})
