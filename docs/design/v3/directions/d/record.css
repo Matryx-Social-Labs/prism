@@ -1,0 +1,24 @@
+/* Direction D · a record: screen layout only. Tokens from tokens.css; a face's colour comes from its data-face. */
+.rec-beam > * + * { margin-top: var(--s-2); }
+.rec-beam > .count { margin-top: var(--s-4); }
+.rec-top > .split { margin-top: var(--s-5); }
+.rec-sum > * + * { margin-top: var(--s-2); }
+.rec-sum .body { margin-top: var(--s-3); }
+.rec-mid > * + * { margin-top: var(--s-5); }
+.faces { display: grid; gap: var(--s-7); }
+.face { scroll-margin-top: var(--s-4); }
+.quotes > * + * { margin-top: var(--s-5); }
+.face .rows > li:first-child { padding-top: var(--s-2); }
+
+/* Desktop: the beam beside its split; summary beside the photograph; then one column per face */
+@container page (min-width: 1024px) {
+  [data-page="record"] .page { max-width: 1280px; }
+  .rec-top { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-7); align-items: center; }
+  .rec-top > .split { margin-top: 0; }
+  .rec-mid > * + * { margin-top: 0; }
+  .rec-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; }
+  .faces { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: var(--s-5); align-items: start; }
+  .face .head, .face .row-h { overflow-wrap: anywhere; }
+}
+/* the story's column is short: it stays in view beside the long ones, Follow with it */
+@container page (min-width: 1024px) { .faces > .face[data-face="story"] { position: sticky; top: var(--s-6); } }

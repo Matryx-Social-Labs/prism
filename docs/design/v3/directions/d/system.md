@@ -265,3 +265,28 @@ All in [`tokens.css`](tokens.css) `:root` and `[data-theme="dark"]`: `--ground -
 - **design-contrast-ratio:** measured every text / ground and text / band pair, light and dark (§2); retuned dark
   red (on-band 4.53 to 5.19) and dark violet (against raised 2.76 to 3.08); the light amber band under 3:1 is
   recorded as a risk rather than darkened into brown.
+
+### Story and search (step c)
+
+- **design-html** (gstack): plan-driven mode (the task's decision and spec 06 are the source; no mockup). Pretext and
+  its CDN were not added: README §3 allows only the fonts and a photograph from the network, and the kit's own
+  ResizeObserver (`UI.fit`) already reflows. It set the checks run: semantic regions (`search`, `header`, one `h1`),
+  reduced motion through the tokens, and shots at 390, 1100, 1440 and 320 before calling a screen done.
+- **design-taste-frontend**: read as product UI, mostly out of its scope; what applied: no card fills, one radius
+  rule, a hairline (not a 4 px rule) under the Reports heading so ink bars keep one meaning, no visible dashes of our
+  own (the `—` for a figure not counted is spec 06's and stays).
+- **mobile-app-ui-design**: values over labels (the four figures at 36, their labels at 14); the search field moved
+  into the navigation under the five so it sits where the thumb already is; "never a blank search": with the field
+  empty (`field=empty`, not in the contract) the page lists the stories that run for days instead of nothing.
+
+### Today and the record (screen coder b)
+
+- **design-taste-frontend:** read as an editorial product page in a fixed system, so its stack and font rules were
+  skipped; its "the hero fits the first viewport" check moved the lead's photograph after the split (cover and
+  sequence), so the split stays on the first screen with or without it, at 390 and 1440. No change of palette or type.
+- **design-html:** its generator (Pretext, a new finalized page) was skipped, since the kit is static and fixed; its
+  checks were kept: one h1 a page (the rail's labels stopped being h2s that came before the h1, now labelled
+  landmarks), and no sideways scroll at 320, 375, 768, 1024, 1180, 1280 and 1440 on every view (`.context/t081d/tr/widths.mjs`).
+- **mobile-app-ui-design:** thumb zone, targets and the peak-end check: Next is the filled control at the foot's
+  reading end, the End is a real ending; the dead `Previous` on the first happening became `Today`, the way back to
+  the cover within the thumb's reach. Targets measured at 44 px or more on the record (`.context/t081d/tr/flow.mjs`).

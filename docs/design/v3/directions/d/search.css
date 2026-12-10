@@ -1,0 +1,45 @@
+/* Direction D · search results: what the search page adds to tokens.css. No hue is named here: a face's colour is
+   --c / --ct, set by [data-face] in tokens.css. */
+
+/* The field is part of the navigation: under the five on a phone, under them in the rail from 1024 */
+.navsearch { display: block; padding-bottom: var(--s-3); }
+@container page (min-width: 1024px) { .navsearch { padding: var(--s-4) 0 0; } }
+
+/* The two groups: stories that run for days are the story face (its band heads them); reports are ink */
+.group-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--band-h);
+  border-bottom: var(--hairline) solid var(--hair); font: var(--w-strong) var(--fs-small)/1.25 var(--f-text); }
+.group-h .fig { font-size: var(--t-2); }
+.group-face .face-body { padding-top: 0; }
+.found .beam > * + * { margin-top: var(--s-2); }
+.found .beam > .facts:last-child { margin-top: var(--s-1); }
+[data-group][hidden] { display: none; }
+.page > h1.vh + * { margin-top: 0; }
+
+/* From 1280 the results are a list and the pane its detail: the selected result carries the ink bar */
+@container page (min-width: 1280px) {
+  .rows > li.found { padding-inline-start: var(--s-3); border-inline-start: var(--band) solid transparent; }
+  .rows > li.found.is-sel { border-inline-start-color: var(--ink); }
+  .no-pane .shell-grid { grid-template-columns: var(--rail) minmax(0, 1fr); }
+}
+.no-pane .detail { display: none; }
+
+/* The detail pane: the result as a beam, opened into its split */
+.pane > .count, .pane > .split { margin-top: var(--s-4); }
+.detail .pane .beam-h { font-size: var(--t-6); }
+
+/* The rail from 1024: the edition's contents, each by its position and headline */
+.rail-h { margin: var(--s-5) 0 var(--s-2); color: var(--ink-2); }
+.rail-list { display: grid; gap: var(--s-1); }
+.rail-it { display: flex; align-items: baseline; gap: var(--s-2); min-height: var(--target); padding: var(--s-2) var(--s-3);
+  color: var(--ink); text-decoration: none; font: var(--w-text) var(--t-2)/1.35 var(--f-text); }
+.rail-it .mono { color: var(--ink-2); }
+.rail-it:hover .rail-name { text-decoration: underline; }
+
+/* Base fix (ui.js edges + tokens.css .dots): a line set to the far edge keeps the dot that the start-clip hides;
+   the first part has none. Orchestrator: move to tokens.css */
+.to-edge .dp:first-child::before { content: none; }
+.to-edge-block:is(.strip, .count) { justify-content: flex-end; }
+.to-edge-block.outlets .blocks { justify-content: flex-end; margin-inline-start: auto; }
+/* Base fix (tokens.css): every target 44 wide as well as tall (a one-figure count, the chip `All`, a short footer link) */
+.figure, .chip, .foot-links a { min-width: var(--target); }
+.foot-links a { justify-content: center; }

@@ -1,0 +1,70 @@
+/* Direction D · a running story: what the story page adds to tokens.css. No hue is named here: a face's colour is
+   --c / --ct, set by [data-face] in tokens.css. */
+
+/* The header: the story is the story face opened, so its edge runs beside its name */
+.st-head { padding-inline-start: var(--s-4); border-inline-start: var(--band) solid var(--ct); }
+.st-head > * + * { margin-top: var(--s-3); }
+.st-head > .where, .st-head > .devs, .st-head > .btn-row { margin-top: var(--s-5); }
+
+/* Where it stands: the four figures in two faces, each its band (name) and its edge beside its figures */
+.where-faces { display: grid; gap: var(--s-4); margin-top: var(--s-2); }
+.st-face { border-inline-start: var(--band) solid var(--c); }
+.st-face > .band { margin-inline-start: calc(-1 * var(--band)); }
+.st-face .figs { margin: 0; padding: var(--s-3) 0 var(--s-1); padding-inline-start: var(--s-4); }
+button.band { width: calc(100% + var(--band)); border: 0; cursor: pointer; text-align: start; }
+button.figure { padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+button.figure .count-u { text-decoration: underline; text-underline-offset: 0.2em; color: var(--ink); }
+
+/* Latest and Began: an ink headline each, the record voice one step under the story's name */
+.devs { display: grid; gap: var(--s-5); }
+.dev > * + * { margin-top: var(--s-1); }
+.dev-h { font: var(--w-mid) var(--t-5)/var(--lh-h) var(--f-record); }
+.dev-h:lang(ur), :lang(ur) > .dev-h { font-weight: var(--w-text); }
+.dev a.open { text-decoration: none; display: block; min-height: var(--target); }
+.dev a.open:hover .dev-h { text-decoration: underline; text-decoration-thickness: 1px; }
+
+/* How it unfolded: the band heads it, the story's line drops from the band's start */
+.unf > .band + .tl { margin-top: 0; }
+.tl { padding-top: var(--s-2); }
+.tl-list .row-h { margin-top: var(--s-1); }
+.tl-e .strip { margin-top: var(--s-2); }
+.older { margin-top: var(--s-4); }
+
+@container page (min-width: 1024px) {
+  .where-faces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .devs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* From 1280 the timeline is a list and the pane its detail: the selected entry carries the ink bar, "the current one" */
+@container page (min-width: 1280px) {
+  .tl-e { padding-inline-start: var(--s-3); border-inline-start: var(--band) solid transparent; }
+  .tl-e .node { --off: calc(-1 * var(--s-5) - var(--band) / 2 - 7px - var(--band)); }
+  .tl-e.is-sel { border-inline-start-color: var(--ink); }
+}
+
+/* The detail pane: the entry as a beam, its split, then who reported it opened */
+.detail > * + * { margin-top: var(--s-6); }
+.pane > .count, .pane > .split { margin-top: var(--s-4); }
+.detail .pane .beam-h { font-size: var(--t-6); }
+.detail .face-body .rows > li { padding: var(--s-3) 0; }
+
+/* The rail from 1024: the stories that run for days, each by its name with the story face's mark */
+.rail-h { margin-bottom: var(--s-2); color: var(--ink-2); }
+.rail-list { display: grid; gap: var(--s-1); }
+.rail-it { position: relative; display: flex; align-items: flex-start; gap: var(--s-2); min-height: var(--target); padding: var(--s-2) var(--s-3);
+  color: var(--ink-2); text-decoration: none; font: var(--w-text) var(--t-2)/1.35 var(--f-text); }
+.rail-it .fm { color: var(--ct); margin-top: 0.2em; }
+.rail-name { display: block; color: var(--ink); }
+.rail-it .facts { display: block; font-size: var(--t-1); }
+.rail-it[aria-current] .rail-name { font-weight: var(--w-strong); }
+.rail-it[aria-current]::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--band); background: var(--ink); }
+.rail-it:hover .rail-name { text-decoration: underline; }
+
+/* Base fix (ui.js edges + tokens.css .dots): a line set to the far edge keeps the dot that the start-clip hides;
+   the first part has none. Orchestrator: move to tokens.css */
+.to-edge .dp:first-child::before { content: none; }
+.to-edge-block:is(.strip, .count) { justify-content: flex-end; }
+.to-edge-block.outlets .blocks { justify-content: flex-end; margin-inline-start: auto; }
+/* Base fix (tokens.css): every target 44 wide as well as tall (a one-figure count, the chip `All`, a short footer link) */
+.figure, .chip, .foot-links a { min-width: var(--target); }
+.foot-links a { justify-content: center; }
