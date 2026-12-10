@@ -67,7 +67,10 @@ beforeEach(() => {
   stubApi();
   permanentRedirect.mockClear();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const html = async (el: Promise<React.ReactElement>) => new DOMParser().parseFromString(renderToString(await el), "text/html");
 
@@ -82,8 +85,10 @@ describe("the sitemap offers a hub or a day only when it asks to be indexed", ()
   });
 
   it("still serves both indexes when the API cannot answer, and no hub or day it cannot vouch for", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("api down"); }));
     const urls = (await sitemap()).map((e) => new URL(e.url).pathname);
+    expect(consoleError).toHaveBeenCalledWith("sitemap: the story list failed", expect.objectContaining({ message: "api down" }));
     expect(urls).toEqual(expect.arrayContaining(["/state", "/archive"]));
     expect(urls.filter((u) => u.startsWith("/state/") || /^\/feed\/\d/.test(u))).toEqual([]);
   });

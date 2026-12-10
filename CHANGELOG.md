@@ -3,6 +3,12 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.30] - 2026-12-10
+
+### Fixed — a passing web test run prints no stack trace (T-009-e)
+- **The sitemap's "API down" test captures the error it provokes** and checks that it was logged, so the
+  CI Test step no longer shows `sitemap: the story list failed Error: api down` with a stack on a green run.
+- Test only: no page, route or reply changes.
 ## [0.0.141.29] - 2026-12-10
 
 ### Added — the attach labels tool can measure what the embedding and entity proposers add (T-010 phase 3)
