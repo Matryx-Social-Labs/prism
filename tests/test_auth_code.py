@@ -5,6 +5,7 @@ and only the newest request's code is ever checked.
 Runs the logic layer (common/auth.py) against the test database, like test_auth_sessions.py.
 """
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from datetime import timedelta
@@ -223,3 +224,17 @@ async def test_the_statement_timeout_survives_a_wrong_guess(emails):
         await s.execute(text("SET LOCAL statement_timeout = '7s'"))
         assert await auth.verify_code(s, emails[0], WRONG) is None
         assert (await s.execute(text("SELECT current_setting('statement_timeout')"))).scalar() == "7s"
+
+
+async def test_concurrent_requests_for_one_email_send_one_code(emails):
+    # The first request holds its transaction open (as the route does across the send);
+    # a second one on another connection must wait for it, then see its row and be
+    # limited — not count zero rows and insert a second code.
+    async with session_scope() as first:
+        await auth.request_magic_link(first, emails[0], code=CODE)
+        second = asyncio.create_task(_request(emails[0]))
+        done, _ = await asyncio.wait({second}, timeout=1)
+        assert not done, "the second request did not wait for the first"
+    with pytest.raises(auth.RateLimited):
+        await second
+    assert len(await _attempts(emails[0])) == 1
