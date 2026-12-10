@@ -553,3 +553,22 @@ async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str]
              "summary_keys": list(SUMMARY_KEYS)},
         )
     ).mappings().all()
+
+
+async def membership_drift(db: AsyncSession) -> tuple[int, int]:
+    """(drifted, compared): the listed stories with an anchor, and how many of them have a
+    `story_events` set that is not their `member_event_ids` set (order and repeats ignored).
+    Anchorless stories have no story_events rows by design and are not compared. Serving
+    reads member_event_ids until T-031 phase 4 moves it to story_events: this is the gap."""
+    drifted, compared = (await db.execute(text(
+        f"""
+        SELECT count(*) FILTER (WHERE NOT (listed @> joined AND joined @> listed)), count(*)
+        FROM (
+            SELECT ARRAY(SELECT jsonb_array_elements_text(st.member_event_ids)::uuid) AS listed,
+                   ARRAY(SELECT se.event_id FROM story_events se WHERE se.story_id = st.id) AS joined
+            FROM stories st
+            WHERE {listed_sql("st")} AND st.anchor_event_id IS NOT NULL
+        ) sets
+        """
+    ))).one()
+    return drifted, compared

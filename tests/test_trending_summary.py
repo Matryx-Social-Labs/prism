@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
-from api.queries.stories import refresh_summaries
+from api.queries.stories import membership_drift, refresh_summaries
 from common.db import session_scope
 from tests.test_feed_curation import _captured_sql
 from tests.test_story_paging import T0, _get, world  # noqa: F401 — world is a fixture
@@ -182,3 +182,96 @@ async def test_a_failing_summary_writer_is_logged_and_the_tick_goes_on(monkeypat
     assert timeouts[2] == "30s"
     said = [x for x in logs if x["event"] == "story_summaries_error"]
     assert [(x["log_level"], x.get("exc_info")) for x in said] == [("error", True)]
+
+
+async def _drift() -> tuple[int, int]:
+    async with session_scope() as s:
+        return await membership_drift(s)
+
+
+async def _story_of(world, joined: list[bool], listed: list[int], *, anchored: bool = True,  # noqa: F811
+                    shown: bool = True) -> None:
+    """Records r0..rn, r_i in story_events when joined[i]; member_event_ids lists r_i for i in `listed`."""
+    async with session_scope() as s:
+        sid = await world.story_row(s)
+        recs = [await world.record(s, T0, story=sid if j else None, facet="event") for j in joined]
+        await world.attach(s, sid, [recs[i] for i in listed])
+        await s.execute(text("UPDATE stories SET anchor_event_id = :a WHERE id = :i"),
+                        {"a": str(recs[0]) if anchored else None, "i": str(sid)})
+        if not shown:
+            await s.execute(text("UPDATE stories SET status = 'dormant', pinned_until = NULL WHERE id = :i"),
+                            {"i": str(sid)})
+
+
+async def test_membership_drift_counts_listed_anchored_stories_whose_two_member_sets_differ(world):  # noqa: F811
+    """Serving moves from member_event_ids to story_events (T-031 phase 4): the worker logs how
+    many listed stories the two disagree on, compared as sets. Anchorless stories have no
+    story_events rows by design and unlisted ones are not served: neither is counted."""
+    drifted, compared = await _drift()
+    cases = [  # (name, story, (drifted, compared) it adds)
+        ("same set", {"joined": [True, True], "listed": [0, 1]}, (0, 1)),
+        ("member missing from story_events", {"joined": [True, True, False], "listed": [0, 1, 2]}, (1, 1)),
+        ("extra story_events row", {"joined": [True, True, True], "listed": [0, 1]}, (1, 1)),
+        ("same set, reordered and repeated", {"joined": [True, True], "listed": [1, 0, 1]}, (0, 1)),
+        ("anchorless", {"joined": [True, False], "listed": [0, 1], "anchored": False}, (0, 0)),
+        ("unlisted", {"joined": [True, False], "listed": [0, 1], "shown": False}, (0, 0)),
+    ]
+    for name, story, (d, c) in cases:
+        await _story_of(world, **story)
+        now = await _drift()
+        assert now == (drifted + d, compared + c), name
+        drifted, compared = now
+
+
+@pytest.mark.parametrize("fails", [False, True])
+async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(monkeypatch, fails):
+    """After the summaries: `story_membership_drift` with the count, or the error logged
+    with its exception; the summaries are refreshed either way and the next tick runs."""
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    from structlog.testing import capture_logs
+
+    from api.queries import stories as queries
+    from common import db
+    from common.config import get_settings
+    from correlation import heat, stories
+    from worker import __main__ as worker_main
+
+    calls: list[str] = []
+
+    @asynccontextmanager
+    async def scope(statement_timeout=None):
+        yield None
+
+    async def refresh(session, **kwargs):
+        calls.append("refresh_stories")
+        if calls.count("refresh_stories") == 2:
+            raise asyncio.CancelledError
+
+    async def nothing(session):
+        calls.append("breaking")
+
+    async def summaries(session):
+        calls.append("summaries")
+
+    async def drift(session):
+        calls.append("drift")
+        if fails:
+            raise RuntimeError("boom")
+        return 3, 10
+
+    monkeypatch.setattr(db, "session_scope", scope)
+    monkeypatch.setattr(stories, "refresh_stories", refresh)
+    monkeypatch.setattr(heat, "mark_breaking", nothing)
+    monkeypatch.setattr(queries, "refresh_summaries", summaries)
+    monkeypatch.setattr(queries, "membership_drift", drift)
+    monkeypatch.setattr(get_settings(), "prism_stories", "live")
+    monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
+    with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
+        await worker_main._trending_reconciler()
+    assert calls == ["refresh_stories", "breaking", "summaries", "drift", "refresh_stories"]
+    said = [(x["event"], x["log_level"], x.get("drifted"), x.get("compared"), x.get("exc_info"))
+            for x in logs if x["event"].startswith("story_membership_drift")]
+    assert said == ([("story_membership_drift_error", "error", None, None, True)] if fails
+                    else [("story_membership_drift", "info", 3, 10, None)])
