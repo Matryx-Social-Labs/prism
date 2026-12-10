@@ -8,7 +8,7 @@ moving or removing a route means updating its `EXPECTED` set in the same change.
 - **Base URL (prod):** `https://api.readprism.news`.
 - **Base URL (local):** `http://localhost:8000`.
 - **Content type:** `application/json` unless noted (the Ask endpoint streams `text/event-stream`; one admin metrics route streams `text/csv`).
-- **OpenAPI:** the app is `FastAPI(title="Prism API", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")`.
+- **OpenAPI:** the app is `FastAPI(title="Prism API", version="0.1.0", openapi_url="/api/openapi.json", **docs_urls(settings))`. `/api/openapi.json` is served everywhere; `/api/docs` and `/redoc` answer only when the web URL's host is `localhost` or `127.0.0.1` (`api/deps.py`).
 - **CORS:** `allow_origins = settings.cors_origin_list`, plus an `allow_origin_regex` matching `https://prism-[a-z0-9-]+-matrixsociallabs-projects\.vercel\.app` (deliberately narrower than a wildcard `*.vercel.app`, which is a shared, publicly-registrable suffix). `allow_credentials=True`.
 - **Rate limiting:** there is no framework-level limiter (no slowapi/starlette-limiter). Every limit in the app is hand-rolled per route — Redis counters, a Postgres advisory lock, or an in-process window — noted per route below.
 

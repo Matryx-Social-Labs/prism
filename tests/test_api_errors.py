@@ -103,6 +103,15 @@ async def test_a_merge_redirect_keeps_its_location(monkeypatch):
     assert r.json()["error"]["code"] == "permanent_redirect"
 
 
+@pytest.mark.parametrize("status", [204, 304])
+async def test_a_status_that_allows_no_body_sends_none_and_keeps_its_headers(monkeypatch, status):
+    _lenses_raise(monkeypatch, HTTPException(status, detail="unused", headers={"ETag": '"v1"'}))
+    r = await _get("/api/v1/lenses")
+    assert r.status_code == status
+    assert r.headers["etag"] == '"v1"'
+    assert r.content == b""
+
+
 async def test_an_error_carries_the_allow_origin_header():
     origin = get_settings().cors_origin_list[0]
     r = await _get(f"/api/v1/events/{uuid.uuid4()}", headers={"Origin": origin})

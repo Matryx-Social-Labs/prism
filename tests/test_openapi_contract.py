@@ -52,15 +52,15 @@ def test_an_untyped_error_reply_fails_even_on_an_allowlisted_operation(schema):
 
 
 def test_an_allowlisted_operation_that_is_gone_fails(schema):
-    gone = "events_get_event"
+    gone = "meta_get_regions"
     assert gone in contract.UNTYPED
-    del schema["paths"]["/api/v1/events/{event_id}"]["get"]
+    del schema["paths"]["/api/v1/regions"]["get"]
     found = contract.problems(schema, contract.render(schema))
     assert any(gone in p and "UNTYPED" in p for p in found), found
 
 
 def test_an_allowlisted_operation_that_is_now_typed_fails(schema):
-    typed = "events_get_event"
+    typed = "meta_get_regions"
     _json_2xx(_operation(schema, typed))["schema"] = {"type": "string"}
     found = contract.problems(schema, contract.render(schema))
     assert any(typed in p and "UNTYPED" in p for p in found), found
@@ -109,6 +109,7 @@ COMPONENTS = {
         {"$ref": "#/components/schemas/Cycle"},
         {"type": "array", "items": True},
         {"type": "array", "items": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
+        {"type": "object", "patternProperties": {"^x-": {}}},
     ],
 )
 def test_the_walker_finds_what_openapi_typescript_prints_as_unknown(node):
@@ -125,6 +126,7 @@ def test_the_walker_finds_what_openapi_typescript_prints_as_unknown(node):
         {"enum": ["a", "b"]},
         {"const": 1},
         {"type": "object", "properties": {"a": {"type": "string"}}, "additionalProperties": False},
+        {"type": "object", "patternProperties": {"^x-": {"type": "string"}}},
     ],
 )
 def test_the_walker_passes_a_fully_typed_schema(node):
