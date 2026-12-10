@@ -1,9 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { sentences } from "./sentences";
 
-// Hermes (the app) and Firefox before 125 have no Intl.Segmenter, so they take
-// the regex. A reader must get the same points from either.
-const SAME_ON_EVERY_ENGINE: [string, string[]][] = [
+// One rule on every engine (no Intl.Segmenter), so the web and the app cut a brief into the same points.
+const CASES: [string, string[]][] = [
   ["Retail inflation rose 2.5 per cent in May. Food prices fell.", ["Retail inflation rose 2.5 per cent in May.", "Food prices fell."]],
   ["The index closed at 81,234.56 points. It grew 7.8%. That beat forecasts.", ["The index closed at 81,234.56 points.", "It grew 7.8%.", "That beat forecasts."]],
   ["He scored 3.5 runs an over (the best of 2026). Others managed 2.9.", ["He scored 3.5 runs an over (the best of 2026).", "Others managed 2.9."]],
@@ -19,10 +18,25 @@ const SAME_ON_EVERY_ENGINE: [string, string[]][] = [
   ["महंगाई दर 2.5 प्रतिशत रही। खाद्य कीमतें गिरीं।", ["महंगाई दर 2.5 प्रतिशत रही।", "खाद्य कीमतें गिरीं।"]],
   ["ಸರ್ಕಾರ ಹೊಸ ನೀತಿಯನ್ನು ಘೋಷಿಸಿತು. ವಿರೋಧ ಪಕ್ಷ ವಿರೋಧಿಸಿತು.", ["ಸರ್ಕಾರ ಹೊಸ ನೀತಿಯನ್ನು ಘೋಷಿಸಿತು.", "ವಿರೋಧ ಪಕ್ಷ ವಿರೋಧಿಸಿತು."]],
   ["حکومت نے نئی پالیسی کا اعلان کیا۔ اپوزیشن نے مخالفت کی۔", ["حکومت نے نئی پالیسی کا اعلان کیا۔", "اپوزیشن نے مخالفت کی۔"]],
-  // A full stop carries on to a lower-case word across figures: the commonest abbreviations in Indian news.
+  // A full stop before a figure ends a point, unless the word before it numbers what follows.
+  ["Five died. 12 were hurt. Rescue continues.", ["Five died.", "12 were hurt.", "Rescue continues."]],
   ["Police imposed Sec. 144 in the district. Schools shut.", ["Police imposed Sec. 144 in the district.", "Schools shut."]],
+  ["Sec. 144 in the district was imposed.", ["Sec. 144 in the district was imposed."]],
   ["Art. 370 was abrogated in 2019. The court upheld it.", ["Art. 370 was abrogated in 2019.", "The court upheld it."]],
+  ["Rs. 500 was paid.", ["Rs. 500 was paid."]],
+  ["He was ranked no. 1 in the world. He lost.", ["He was ranked no. 1 in the world.", "He lost."]],
+  ["See para. 12 of the order.", ["See para. 12 of the order."]],
+  // A dotted abbreviation (two or more single letters, each with its stop, in any script) never ends a point.
+  ["The U.S. President said so.", ["The U.S. President said so."]],
   ["The U.S. 10-year Treasury yield rose. Stocks fell.", ["The U.S. 10-year Treasury yield rose.", "Stocks fell."]],
+  ["Senior Congress leader V.M. Sudheeran said so. He left.", ["Senior Congress leader V.M. Sudheeran said so.", "He left."]],
+  ["Leaders of the I.N.D.I.A. Bloc met. It agreed.", ["Leaders of the I.N.D.I.A. Bloc met.", "It agreed."]],
+  ["पी.वी. सिंधु ने जीता। वह खुश हैं।", ["पी.वी. सिंधु ने जीता।", "वह खुश हैं।"]],
+  ["45.6 मि.मी. बारिश हुई।", ["45.6 मि.मी. बारिश हुई।"]],
+  ["மு.க. ஸ்டாலின் பேசினார். கூட்டம் முடிந்தது.", ["மு.க. ஸ்டாலின் பேசினார்.", "கூட்டம் முடிந்தது."]],
+  // The chosen trade: a sentence that really ends on one stays joined to the next. In 579 real briefs
+  // 16 had a name cut at its initials ("V.M. | Sudheeran") and none had this (T-064-d).
+  ["It happened in the U.S. India replied.", ["It happened in the U.S. India replied."]],
   ["Wait... what happened? Nothing.", ["Wait... what happened?", "Nothing."]],
   ["He said (why?). Nobody knew.", ["He said (why?).", "Nobody knew."]],
   ["महंगाई बढ़ी।खाद्य कीमतें गिरीं।", ["महंगाई बढ़ी।", "खाद्य कीमतें गिरीं।"]],
@@ -33,18 +47,17 @@ const SAME_ON_EVERY_ENGINE: [string, string[]][] = [
   ["", []],
 ];
 
-describe.each([
-  ["with Intl.Segmenter", false],
-  ["without Intl.Segmenter", true],
-])("sentences, %s", (_engine, removed) => {
-  beforeEach(() => {
-    if (!removed) return;
-    vi.stubGlobal("Intl", Object.create(Intl, { Segmenter: { value: undefined } }));
-    expect(() => new Intl.Segmenter("en")).toThrow(TypeError);
+describe("sentences", () => {
+  it.each(CASES)("%s", (text, expected) => {
+    expect(sentences(text)).toEqual(expected);
   });
-  afterEach(() => vi.unstubAllGlobals());
 
-  it.each(SAME_ON_EVERY_ENGINE)("%s", (text, expected) => {
+  // Recorded behaviour, not a requirement: written down so a change to it is seen.
+  it.each([
+    ["no space after a full stop: one point", "It was passed in 2019.The court upheld it.", ["It was passed in 2019.The court upheld it."]],
+    ["a dash after a full stop: two points", "He won. — The end.", ["He won.", "— The end."]],
+    ["a closing quote with no space after: one point", "“No.”She left.", ["“No.”She left."]],
+  ])("records today's cut for %s", (_what, text, expected) => {
     expect(sentences(text)).toEqual(expected);
   });
 
