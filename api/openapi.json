@@ -4740,6 +4740,28 @@
         "title": "SessionResponse",
         "type": "object"
       },
+      "ShortLink": {
+        "description": "The page a short link opens and the UTM tags it carries.",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "object"
+          }
+        },
+        "required": [
+          "path",
+          "tags"
+        ],
+        "title": "ShortLink",
+        "type": "object"
+      },
       "SitemapEntities": {
         "properties": {
           "entities": {
@@ -8163,6 +8185,49 @@
           }
         },
         "summary": "Get Lenses",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/links/{code}": {
+      "get": {
+        "description": "Where /go/<code> sends a reader: the page and its tags. An archived link\nstill resolves; a posted link must keep working.",
+        "operationId": "links_resolve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Resolve",
         "tags": [
           "public"
         ]

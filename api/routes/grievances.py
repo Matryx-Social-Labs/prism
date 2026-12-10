@@ -37,6 +37,7 @@ from common.logging import get_logger
 from common.stream import get_redis
 
 router = APIRouter()
+admin = APIRouter()  # the founders' two routes; internal in api/main.ROUTERS
 logger = get_logger(__name__)
 PRIVATE = {"Cache-Control": "no-store"}
 
@@ -338,7 +339,7 @@ async def report(db: AsyncSession = Depends(get_db)):
     return {"since": REPORT_FROM.isoformat(), "decide_within_days": DECIDE_WITHIN_DAYS, "months": monthly(counted, usage.today())}
 
 
-@router.get("/api/v1/admin/grievances", include_in_schema=False)
+@admin.get("/api/v1/admin/grievances")
 async def queue(
     response: Response,
     status: Literal["open", "resolved", "rejected"] | None = None,
@@ -356,7 +357,7 @@ async def queue(
         {**r, "decide_by": r["created_at"] + timedelta(days=DECIDE_WITHIN_DAYS)} for r in rows]}
 
 
-@router.patch("/api/v1/admin/grievances/{ref}", include_in_schema=False)
+@admin.patch("/api/v1/admin/grievances/{ref}")
 async def decide(ref: str, body: Decision, actor: str = Depends(require_admin_user), db: AsyncSession = Depends(get_db)):
     """Open → resolved | rejected, once. Recorded against the founder in the
     same transaction, committed, and only then emailed to the complainant."""

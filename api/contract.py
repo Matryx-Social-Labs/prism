@@ -29,9 +29,7 @@ UNTYPED: tuple[str, ...] = ()
 # path stacked on a named function is caught). Hiding is no way round typing: --check fails on any
 # other hidden route there, and on an entry here that is gone.
 HIDDEN = (
-    "GET /api/v1/admin/grievances",  # founders' grievance queue, admin-only on the public grievances router
     "GET /healthz",  # the deploy's liveness probe
-    "PATCH /api/v1/admin/grievances/{ref}",  # a founder's decision on a grievance, admin-only as above
     "POST /api/v1/billing/razorpay/webhook",  # Razorpay's callback, checked by its signature; no client of ours calls it
 )
 PUBLISHED_TAGS = ("public", "reader", "metered")

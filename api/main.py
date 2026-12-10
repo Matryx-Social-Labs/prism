@@ -31,6 +31,7 @@ from api.routes import (
     hubs,
     label,
     labeller,
+    links,
     meta,
     search,
     subject,
@@ -88,12 +89,13 @@ ROUTERS = {
     "public": [
         meta.router, feed.router, search.router, digest.router, events.router, corrections.router,
         grievances.router, entity.router, hubs.router, subject.router, trending.router, beacon.router,
+        links.router,
     ],
     "reader": [auth.router, billing.router, watchlist.router, weekly_digest.router],
     "metered": [events.metered],
     "internal": [
         label.router, labeller.router, admin.router, admin_labellers.router, admin_controls.router,
-        admin_metrics.router, admin_marketing.router, admin_stories.router,
+        admin_metrics.router, admin_marketing.router, admin_stories.router, grievances.admin,
     ],
 }
 # Internal routes are served but left out of the schema; the rest document the error envelope
