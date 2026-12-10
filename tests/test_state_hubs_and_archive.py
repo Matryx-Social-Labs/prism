@@ -272,6 +272,34 @@ async def test_the_day_archive_lists_what_was_first_seen_and_says_when_prism_was
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_the_archive_index_counts_skip_merged_cve_only_and_sourceless_records():
+    """T-031 phase 5: first_seen_days reads each projection once (a CTE); the served
+    rule it inlines must still drop a merged record, a CVE-feed-only one and one of no source."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.records import CVE_ONLY_SOURCES
+
+    day = dt.date(2020, 2, 10)
+    seed = Seed()
+    async with session_scope() as s:
+        await seed.article(s, await seed.source(s), _at(day, 11, 0))
+        served = await seed.record(s, 2, _at(day, 12, 0), ["IN"])
+        merged, cve, empty = [await seed.record(s, 2, _at(day, 12, 0), ["IN"]) for _ in range(3)]
+        await s.execute(text("UPDATE events SET merged_into = :t WHERE id = :i"), {"t": served, "i": merged})
+        for eid, slugs in ((cve, sorted(CVE_ONLY_SOURCES)[:1]), (empty, [])):
+            await s.execute(
+                text("UPDATE events SET projection = CAST(:p AS jsonb) WHERE id = :i"),
+                {"p": json.dumps({"source_slugs": slugs}), "i": eid},
+            )
+    outlets.reset_cache()
+    try:
+        days = {d["date"]: d for d in (await _get("/api/v1/archive")).json()["days"]}
+    finally:
+        await seed.teardown()
+    assert (days[day.isoformat()]["records"], days[day.isoformat()]["multi_outlet"]) == (1, 1)
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_a_state_hub_counts_its_records_and_asks_to_be_indexed_from_the_floor():
     if not await _db_reachable():
         pytest.skip("no database")
