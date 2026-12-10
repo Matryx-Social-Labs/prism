@@ -49,13 +49,13 @@
   function pos(k) { return '<p class="cv-pos"><b class="fig" dir="ltr">' + esc(P.count(k)) + '</b>' + (seen[k] ? UI.readMark() : '') + '</p>'; }
   function bandHrefs(it, k) {
     var o = {};
-    UI.facesOf(it).forEach(function (f) { o[f.k] = esc(href('seq', k)) + '#f-' + f.k; });
+    UI.sectionsOf(it).forEach(function (f) { o[f.k] = esc(href('seq', k)) + '#f-' + f.k; });
     return o;
   }
   function cover(D) {
-    var E = D.edition, lead = UI.beam(E[0], { lead: true, photo: P.params.photo, href: esc(href('seq', 1)), hrefs: bandHrefs(E[0], 1) });
+    var E = D.edition, lead = UI.cover(E[0], { href: esc(href('seq', 1)) });
     return '<ol class="cv" aria-label="' + esc(t('listName', { n: E.length })) + '"><li class="cv-lead">' + pos(1) + lead + '</li>' +
-      E.slice(1).map(function (it, j) { return '<li class="cv-item">' + pos(j + 2) + UI.beam(it, { href: esc(href('seq', j + 2)) }) + '</li>'; }).join('') + '</ol>';
+      E.slice(1).map(function (it, j) { return '<li class="cv-item">' + pos(j + 2) + UI.row(it, { tag: 'div', href: esc(href('seq', j + 2)) }) + '</li>'; }).join('') + '</ol>';
   }
   function chart(D) {
     return '<section class="chart" aria-labelledby="all-h"><h2 class="sec-h" id="all-h">' + esc(t('everythingToday')) + '</h2>' +
@@ -77,12 +77,12 @@
     return f.k === 'story' ? UI.storyBody(it.story, true) : '';
   }
   function happening(D, k) {
-    var it = D.edition[k - 1], h = P.headline(it), faces = UI.facesOf(it, { hero: true }), hrefs = {};
+    var it = D.edition[k - 1], h = P.headline(it), faces = UI.sectionsOf(it, { hero: true }), hrefs = {};
     faces.forEach(function (f) { hrefs[f.k] = '#f-' + f.k; });
     return '<article class="sq" aria-labelledby="sq-h"><div class="sq-beam"' + U.edge(h.lang) + '>' + UI.test(it, h) +
       '<a class="open" href="record.html"><h2 class="head" id="sq-h"' + la(h.lang) + '>' + esc(h.text) + '</h2></a>' + UI.whose(h) + UI.count(it) +
       '<p class="facts mono">' + esc(P.time(it.latestPublishedAt)) + '</p>' + (it.outlets === 1 ? UI.oneSource() : '') + '</div>' +
-      '<div class="sq-faces">' + UI.split(faces, { hrefs: hrefs }) + (k === 1 && P.params.photo && it.photo ? UI.photo(it.photo) : '') + faces.map(function (f) { return UI.face(f, faceBody(f, it, D), { id: 'f-' + f.k }); }).join('') +
+      '<div class="sq-faces">' + UI.strip(faces, { hrefs: hrefs }) + (k === 1 && P.params.photo && it.photo ? UI.photo(it.photo) : '') + faces.map(function (f) { return UI.section(f, faceBody(f, it, D), { id: 'f-' + f.k }); }).join('') +
       '</div></article>';
   }
   // Previous · k of n · Next, pinned at the foot inside the edition; after the last, Next is End; at the first, Today

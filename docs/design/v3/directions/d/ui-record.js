@@ -25,7 +25,7 @@
     var h = P.headline(R), hrefs = {};
     faces.forEach(function (f) { hrefs[f.k] = '#f-' + f.k; });
     return '<header class="rec-top"><div class="rec-beam"' + U.edge(h.lang) + '>' + UI.test(R, h) + '<h1 class="head"' + la(h.lang) + '>' + esc(h.text) + '</h1>' +
-      UI.whose(h) + UI.count(R) + '<p class="facts mono">' + esc(P.time(R.latestPublishedAt)) + '</p>' + (R.outlets === 1 ? UI.oneSource() : '') + '</div>' + UI.split(faces, { hrefs: hrefs }) + '</header>';
+      UI.whose(h) + UI.count(R) + '<p class="facts mono">' + esc(P.time(R.latestPublishedAt)) + '</p>' + (R.outlets === 1 ? UI.oneSource() : '') + '</div>' + UI.strip(faces, { hrefs: hrefs }) + '</header>';
   }
   function summary(R) { // who wrote it comes before what it says
     if (!R.summary) return '';
@@ -63,10 +63,10 @@
   }
 
   UI.record = function (root) {
-    var D = P.data(), R = pick(D), faces = UI.facesOf(R, { hero: true });
+    var D = P.data(), R = pick(D), faces = UI.sectionsOf(R, { hero: true });
     var mid = summary(R) + (R.photo ? UI.photo(R.photo) : '');
     var main = top(R, faces) + (mid ? '<div class="rec-mid">' + mid + '</div>' : '') +
-      '<div class="faces">' + faces.map(function (f) { return UI.face(f, faceBody(f, R, D), { id: 'f-' + f.k }); }).join('') + '</div>' +
+      '<div class="faces">' + faces.map(function (f) { return UI.section(f, faceBody(f, R, D), { id: 'f-' + f.k }); }).join('') + '</div>' +
       '<div class="btn-row rec-acts">' + UI.button(t('ask'), { main: true }) + UI.button(t('share'), { icon: 'share', attrs: ' data-share' }) + '</div>';
     root.innerHTML = UI.page({ kind: 'record', current: 'today', back: 'backToday', main: main, rail: UI.todayRail(0) });
     root.querySelector('.shell-grid').classList.add('no-detail');

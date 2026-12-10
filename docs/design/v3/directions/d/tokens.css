@@ -1,337 +1,451 @@
-/* Direction D · The beam. system.md §14 as custom properties, then every style of the direction.
-   A hue means a lens and nothing else: white light (ink) is the record everyone reads, a lens refracts it into one
-   colour. Who reported it, the exact words and the story over days are ink and greys. Values measured in system.md §2. */
+/* Direction D · Night edition with glass lenses. Lifted from concepts/v2/4-night-glass.html; system.md says why.
+   Black is the page and the type is the light. One glass object, the lens bar. A hue is a lens and nothing else: it
+   reaches the lens panes and names, the count of a happening that lens reads, and the label and 2 px rule of that
+   lens's brief. Never prose. Dark is the primary theme; light is the second (data-theme, set from ?theme=). */
+@property --r { syntax: "<length>"; inherits: false; initial-value: 0px; } /* the brief's diffusion radius */
+
 :root {
-  /* ground and ink */
-  --ground: #F8F8F6; --raised: #FFFFFF; --ink: #111114; --ink-2: #55555C; --edge: #76767D; --hair: #DCDCD7;
-  --scrim: rgb(17 17 20 / 0.5);
-  /* the lenses: six slots on the band's sweep, rose · ochre · green · teal · blue · violet, lightness alternated so
-     neighbours part in grey and for colour-blind readers (system.md §2b). Per lens: --lens-x, the shape and
-     the 4 px line (3:1 on ground and raised); -text, the hue as words (4.5:1); --on-lens-x, words on a fill of it.
-     A fifth and a sixth lens take slot-5 and slot-6; a seventh is ink with its name until the set is revisited. */
-  --lens-reader: var(--ink);  --lens-reader-text: var(--ink); --on-lens-reader: var(--ground);
-  --lens-health: #DC5B92;  --lens-health-text: #BE4079;  --on-lens-health: #111114;
-  --lens-policy: #7A4202;  --lens-policy-text: #7A4202;  --on-lens-policy: #FFFFFF;
-  --lens-markets: #00921C; --lens-markets-text: #008118; --on-lens-markets: #111114;
-  --lens-slot-5: #035E63;  --lens-slot-5-text: #035E63;  --on-lens-slot-5: #FFFFFF;
-  --lens-slot-6: #0F97E5;  --lens-slot-6-text: #0473B1;  --on-lens-slot-6: #111114;
-  --lens-cyber: #7D4DBE;   --lens-cyber-text: #7D4DBE;   --on-lens-cyber: #FFFFFF;
   /* type: three voices, one list each; a file loads only when its script is drawn */
   --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali",
     "Noto Serif Gujarati", "Noto Serif Gurmukhi", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
   --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Tamil", "Anek Telugu", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi",
-    "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", system-ui, sans-serif;
+    "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", sans-serif;
   --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
-  --t-1: 12px; --t-2: 14px; --t-3: 16px; --t-4: 18px; --t-5: 22px; --t-6: 28px; --t-7: 36px; --t-8: 56px;
-  --w-text: 400; --w-mid: 500; --w-strong: 600;
-  --lh-figure: 1; --lh-head: 1.15; --lh-row: 1.35; --lh-text: 1.5; --lh-indic: 1.6; --lh-urdu: 1.9;
-  /* space, shape, line */
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
-  --r-control: 4px; --r-sheet: 0; /* controls only are rounded, and only by 4 px */
-  --band: 4px;  /* the one counted line, solid: ink = the current one; a lens hue = that lens speaking (system.md §5) */
-  --hairline: 1px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --tl-line: 2px;
-  --target: 44px; --block: 12px; --block-gap: 3px; --mark: 12px;
-  --column: 680px; --rail: 264px; --detail: 400px; --gutter: 16px;
-  /* motion (system.md §10): each explains one change of state; transitions, so a second input retargets the first */
-  --ease-out: cubic-bezier(0.2, 0, 0, 1); --ease-move: cubic-bezier(0.4, 0, 0.2, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --press: 120ms; --press-scale: 0.97; --press-scale-row: 0.98;
-  --pager: 300ms; --pager-shift: 32px; --sheet: 320ms; --sheet-shift: 100%;
-  --toast-in: 400ms; --toast-out: 200ms; --toast-shift: 12px; --focus-t: 160ms; --print: 220ms; --print-shift: 4px; --end: 200ms; --fade: 160ms;
+  /* the comp's sizes, by role (system.md §4) */
+  --fs-mono-min: 11px; --fs-mono: 12px; --fs-meta: 13px; --fs-small: 14px; --fs-ui: 15px; --fs-body: 16px; --fs-src: 17px;
+  --fs-brief: 18px; --fs-row: 19px; --fs-quote: 21px; --fs-row-n: 34px; --fs-head-rec: 32px; --fs-head: 35px; --fs-head-bare: 38px;
+  --fs-fig: 120px; --fs-fig-bare: 184px;
+  --fs-quote-d: 24px; --fs-head-d: 58px; --fs-fig-d: 176px; /* desktop */
+  --w-light: 300; --w-text: 400; --w-mid: 500; --w-strong: 600;
+  /* space: the comp's steps */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
+  --gutter: 20px; --page-x: 72px; --mast-h: 92px; --mast-h-d: 88px;
+  --column: 680px; --rail: 264px; --detail: 400px; --cover-t: 620px;
+  /* shape */
+  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px;
+  --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --target: 44px;
+  --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 104px; --lk-h: 46px; --bar-pad: 5px;
+  /* the one glass: the lens bar (fallback order: solid, then glass under @supports, solid again for reduced transparency) */
+  --blur: 18px; --glass-sat: 1.5;
+  /* motion (system.md §9): transitions, so a second input retargets the first */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); --ease-diffuse: cubic-bezier(0.25, 0.6, 0.2, 1);
+  --t-press: 120ms; --t-seat: 300ms; --t-tint: 240ms; --t-scope: 260ms; --t-lread: 300ms; --t-ink: 420ms; --t-diffuse: 560ms;
+  --t-sheet: 320ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms;
+  --press-scale: 0.97; --sheet-shift: 100%; --toast-shift: 12px; --diffuse-edge: 72px;
 }
-[data-theme="dark"] {
-  --ground: #0E0E12; --raised: #1A1A20; --ink: #F1F1EE; --ink-2: #A3A3AB; --edge: #7A7A83; --hair: #2E2E36;
-  --scrim: rgb(0 0 0 / 0.7);
-  --lens-health: #EA689F;  --lens-health-text: #EA689F;  --on-lens-health: #0E0E12;
-  --lens-policy: #FEAC65;  --lens-policy-text: #FEAC65;  --on-lens-policy: #0E0E12;
-  --lens-markets: #2C9934; --lens-markets-text: #2C9934; --on-lens-markets: #0E0E12;
-  --lens-slot-5: #1FDAE3;  --lens-slot-5-text: #1FDAE3;  --on-lens-slot-5: #0E0E12;
-  --lens-slot-6: #71A4FD;  --lens-slot-6-text: #71A4FD;  --on-lens-slot-6: #0E0E12;
-  --lens-cyber: #9163D5;   --lens-cyber-text: #9C6EE1;   --on-lens-cyber: #0E0E12;
-}
-/* Reduced motion: nothing travels or scales; colour and opacity may still change, briefly */
-@media (prefers-reduced-motion: reduce) {
-  :root { --press-scale: 1; --press-scale-row: 1; --pager-shift: 0px; --pager: 120ms;
-    --sheet-shift: 0px; --sheet: 150ms; --toast-shift: 0px; --focus-t: 0ms; --print: 0ms; --print-shift: 0px; --end: 0ms; }
-}
-/* A lens's hue as three short names, set wherever data-lens is: --lh (shape, line), --lt (words), --lo (on a fill) */
-[data-lens] { --lh: var(--lens-reader); --lt: var(--lens-reader-text); --lo: var(--on-lens-reader); }
-[data-lens="health"] { --lh: var(--lens-health); --lt: var(--lens-health-text); --lo: var(--on-lens-health); }
-[data-lens="policy"] { --lh: var(--lens-policy); --lt: var(--lens-policy-text); --lo: var(--on-lens-policy); }
-[data-lens="markets"] { --lh: var(--lens-markets); --lt: var(--lens-markets-text); --lo: var(--on-lens-markets); }
-[data-lens="slot-5"] { --lh: var(--lens-slot-5); --lt: var(--lens-slot-5-text); --lo: var(--on-lens-slot-5); }
-[data-lens="slot-6"] { --lh: var(--lens-slot-6); --lt: var(--lens-slot-6-text); --lo: var(--on-lens-slot-6); }
-[data-lens="cyber"] { --lh: var(--lens-cyber); --lt: var(--lens-cyber-text); --lo: var(--on-lens-cyber); }
 
-/* Per-script settings (system.md §4). Every element sets them from its own language. */
-:root, :lang(en) { --lh-h: var(--lh-head); --lh-r: var(--lh-row); --lh-b: var(--lh-text); --w-h: var(--w-strong); --fs-small: var(--t-2); --fs-body: var(--t-3); }
-:lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa) {
-  --lh-h: var(--lh-indic); --lh-r: var(--lh-indic); --lh-b: var(--lh-indic); --w-h: var(--w-mid);
+/* ---- Dark, the primary theme: warm near-black, text steps by lightness, elevation by lightness ---- */
+:root, [data-theme="dark"] {
+  --ground: #0B0A09; --raised: #171614; --raised-2: #1E1C1A; --ink: #EEEBE5; --ink-2: #ADA8A0; --ink-3: #8F8B84;
+  --hair: rgb(238 235 229 / 0.12); --scrim: rgb(0 0 0 / 0.66); --img: brightness(0.86) saturate(0.92);
+  /* the lenses: each its hue (pane fill at --pane-a, the count, the name, the rule; ≥4.5:1 on the ground, so also its
+     text), a brighter rim, and the name on its own flood in the bar. Lightness alternates so neighbours part in grey. */
+  --lens-health: #FFC7DA; --lens-health-rim: #FFE2EB; --on-lens-health: #FFE2EB;
+  --lens-policy: #DF8A3B; --lens-policy-rim: #F3BB8E; --on-lens-policy: #F3BB8E;
+  --lens-markets: #67D98C; --lens-markets-rim: #B4F3C8; --on-lens-markets: #B4F3C8;
+  --lens-slot-5: #36EDF7; --lens-slot-5-rim: #9DF9FF; --on-lens-slot-5: #9DF9FF;
+  --lens-slot-6: #389EE3; --lens-slot-6-rim: #8FC9F6; --on-lens-slot-6: #8FC9F6;
+  --lens-cyber: #C7B1FA; --lens-cyber-rim: #E0D4FF; --on-lens-cyber: #E0D4FF;
+  --clear-rim: rgb(255 255 255 / 0.62); --clear-fill: #FFFFFF;
+  --pane-a: 0.38; --clear-a: 0.10; --hi-a: 0.6;
+  --glass: rgb(24 22 20 / 0.72); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
+  --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
+  --flood: 18%; --flood-reader: 11%;
+  color-scheme: dark;
 }
-/* Nastaliq is 400 at every role (its joins break above it), one size up below 16, and set tall */
-:lang(ur) { --lh-h: var(--lh-urdu); --lh-r: var(--lh-urdu); --lh-b: var(--lh-urdu); --w-h: var(--w-text); --fs-small: var(--t-3); --fs-body: var(--t-4); }
-:lang(ur) :is(b, strong, .sh-name, .btn, .chip, .dest, .state, .lens-key) { font-weight: var(--w-text); }
+/* ---- Light, the second theme: the comp's daylight frame ---- */
+[data-theme="light"] {
+  --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
+  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.4); --img: saturate(0.96);
+  /* on a flood the name is a step darker than the hue: the flood can sit over a photograph under the glass */
+  --lens-health: #BA2B71; --lens-health-rim: #D63D85; --on-lens-health: #95225A;
+  --lens-policy: #6F3B00; --lens-policy-rim: #914F01; --on-lens-policy: #6F3B00;
+  --lens-markets: #007A19; --lens-markets-rim: #00921C; --on-lens-markets: #005F13;
+  --lens-slot-5: #00565A; --lens-slot-5-rim: #006F75; --on-lens-slot-5: #00565A;
+  --lens-slot-6: #016BA4; --lens-slot-6-rim: #0181C6; --on-lens-slot-6: #015683;
+  --lens-cyber: #7444B8; --lens-cyber-rim: #7D4DBE; --on-lens-cyber: #643A9E;
+  --clear-rim: rgb(22 21 19 / 0.5); --clear-fill: #000000;
+  --pane-a: 0.20; --clear-a: 0.05; --hi-a: 0.85;
+  --glass: rgb(251 250 248 / 0.72); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
+  --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
+  --flood: 16%; --flood-reader: 7%;
+  color-scheme: light;
+}
+/* P3 screens: the rims only, never text */
+@media (color-gamut: p3) { :root:not([data-theme="light"]), [data-theme="dark"] { --lens-markets-rim: color(display-p3 0.72 0.96 0.78); --lens-cyber-rim: color(display-p3 0.88 0.83 1); } }
+/* Reduced motion: every change is instant */
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-press: 0ms; --t-seat: 0ms; --t-tint: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms; --t-diffuse: 0ms;
+    --t-sheet: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; }
+}
+
+/* A lens as short names, set wherever data-lens is: --lh the hue (fill, figure, name, rule), --lr the rim, --lo on its flood */
+[data-lens] { --lh: var(--ink); --lr: var(--clear-rim); --lo: var(--on-glass); }
+[data-lens="health"] { --lh: var(--lens-health); --lr: var(--lens-health-rim); --lo: var(--on-lens-health); }
+[data-lens="policy"] { --lh: var(--lens-policy); --lr: var(--lens-policy-rim); --lo: var(--on-lens-policy); }
+[data-lens="markets"] { --lh: var(--lens-markets); --lr: var(--lens-markets-rim); --lo: var(--on-lens-markets); }
+[data-lens="slot-5"] { --lh: var(--lens-slot-5); --lr: var(--lens-slot-5-rim); --lo: var(--on-lens-slot-5); }
+[data-lens="slot-6"] { --lh: var(--lens-slot-6); --lr: var(--lens-slot-6-rim); --lo: var(--on-lens-slot-6); }
+[data-lens="cyber"] { --lh: var(--lens-cyber); --lr: var(--lens-cyber-rim); --lo: var(--on-lens-cyber); }
+
+/* Per script (system.md §4): Indian scripts set taller and lighter; Nastaliq is 400 at every role and never under 16 */
+:lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa) { --lh-b: 1.6; }
+:lang(ur) { --lh-b: 1.9; }
+:lang(ur) :is(b, strong, .dest, .btn, .chip, .sh, .bl, .state, .label) { font-weight: var(--w-text); }
 
 /* ---- Ground ---- */
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; }
-body { margin: 0; font: var(--w-text) var(--fs-body)/var(--lh-b) var(--f-text); }
+html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: var(--w-text) var(--fs-body)/var(--lh-b, 1.55) var(--f-text); }
 h1, h2, h3, h4, p, ol, ul, li, figure, blockquote { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 button, input { font: inherit; color: inherit; }
-a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a { color: inherit; text-decoration: none; }
 svg { flex: none; }
-.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+::selection { background: var(--ink); color: var(--ground); }
+.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .i--s { width: 16px; height: 16px; }
 .i--flip:dir(rtl) { transform: scaleX(-1); }
-:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
+:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: 6px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 4; padding: var(--s-3); background: var(--raised); transform: translateY(-200%); }
+.skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 9; padding: var(--s-3); background: var(--raised-2); transform: translateY(-200%); }
 .skip:focus { transform: none; }
+.snap, .snap * { transition: none !important; }
 
 /* ---- Type roles ---- */
-.head, .beam-h { font: var(--w-h) var(--t-6)/var(--lh-h) var(--f-record); text-wrap: pretty; }
-.beam--compact .beam-h { font-size: var(--t-5); font-weight: var(--w-mid); }
-:lang(ur) .beam--compact .beam-h, .beam--compact .beam-h:lang(ur) { font-weight: var(--w-text); }
-.row-h { font: var(--w-mid) var(--t-4)/var(--lh-r) var(--f-record); }
-.row-h:lang(ur), :lang(ur) > .row-h { font-weight: var(--w-text); }
-.sec-h { font: var(--w-strong) var(--t-4)/1.3 var(--f-text); }
-.body { font: var(--w-text) var(--fs-body)/var(--lh-b) var(--f-text); max-width: var(--column); }
-.facts { font: var(--w-text) var(--fs-small)/var(--lh-b) var(--f-text); color: var(--ink-2); }
-.label { font: var(--w-strong) var(--fs-small)/var(--lh-b) var(--f-text); }
-.mono, .fig { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: max(var(--t-1), 0.86em); font-weight: var(--w-mid); color: var(--ink); }
-:lang(ur) .fig { font-size: var(--t-3); margin-inline: 0.25em; }
-.state { display: flex; align-items: center; gap: var(--s-2); font: var(--w-strong) var(--fs-small)/var(--lh-b) var(--f-text); color: var(--ink); }
-.state .ring { width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; flex: none; }
-@container page (min-width: 1024px) { .head, .beam:not(.beam--compact) .beam-h { font-size: var(--t-7); } }
+.mono, .fig { font: var(--w-mid) var(--fs-mono)/1.3 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+:lang(ur) .fig, :lang(ur) .mono { font-size: var(--fs-body); }
+.head { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.014em; text-wrap: balance; color: var(--ink); }
+.head:not(:lang(en)) { font-size: 27px; line-height: 1.42; letter-spacing: 0; }
+.head:lang(ur) { font-size: 25px; line-height: 2; font-weight: var(--w-text); }
+.row-h { font: var(--w-mid) var(--fs-row)/1.26 var(--f-record); text-wrap: balance; color: var(--ink); }
+.row-h:not(:lang(en)) { font-size: 17px; line-height: 1.55; }
+.row-h:lang(ur) { font-size: var(--fs-body); line-height: 2; font-weight: var(--w-text); }
+.sec-h { font: var(--w-strong) var(--fs-brief)/1.3 var(--f-text); }
+.body { font: var(--w-text) var(--fs-body)/var(--lh-b, 1.65) var(--f-text); max-width: var(--column); }
+.facts { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-3); }
+.label { font: var(--w-strong) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); }
+.whose { margin-top: 10px; font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
+.state { display: flex; align-items: center; gap: var(--s-2); font: var(--w-strong) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); color: var(--ink); }
+.state .ring { width: 10px; height: 10px; border: var(--outline) solid currentColor; border-radius: 50%; flex: none; }
+.read { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
+@container page (min-width: 1024px) {
+  .head { font-size: var(--fs-head-d); line-height: 1.03; letter-spacing: -0.02em; font-variation-settings: "opsz" 72; }
+  .head:not(:lang(en)) { font-size: 44px; line-height: 1.35; letter-spacing: 0; }
+  .head:lang(ur) { font-size: 40px; line-height: 1.9; }
+}
 
-/* A line of parts: a ` · ` stands only between two parts on one line (the box clips the separator at its start) */
+/* A line of parts: a ` · ` stands only between two parts on one line */
 .dots { display: block; overflow: hidden; }
 .dl { display: block; margin-inline-start: -1em; }
 .dp { display: inline-block; max-width: 100%; padding-inline-start: 1em; position: relative; }
 .dp::before { content: "·"; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
 
-/* ---- The wordmark: the mark (its band is the one gradient) + readPrism.news ---- */
-.wm { display: inline-flex; align-items: center; gap: 8px; min-height: var(--target); text-decoration: none; color: var(--ink);
-  font: var(--w-strong) 20px/1 "Newsreader", Georgia, serif; white-space: nowrap; }
+/* ---- The wordmark (kept: web/src/lib/mark.ts; the band is the mark's own gradient) ---- */
+.wm { display: inline-flex; align-items: center; gap: 7px; min-height: var(--target); color: var(--ink); font: var(--w-strong) var(--fs-row)/1 "Newsreader", Georgia, serif; white-space: nowrap; }
 .wm .q { font-weight: var(--w-text); color: var(--ink-2); }
-.wm svg { width: 22px; height: 22px; }
+.wm svg { width: 20px; height: 20px; }
 
-/* ---- Navigation: words along the top on a phone, a rail from 1024 ---- */
+/* ---- The shell: masthead (wordmark, the day or the lens's scope, the five as words), then rail · page · detail ---- */
 .shell { container: page / inline-size; min-height: 100vh; }
-.top { padding: 0 var(--gutter); border-bottom: var(--hairline) solid var(--hair); background: var(--ground); }
-.dests { display: flex; flex-wrap: wrap; column-gap: var(--s-1); margin-inline-start: calc(-1 * var(--s-1)); }
-.dest { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: var(--target); min-width: var(--target); padding: 0 var(--s-1); /* tight: the five fit one 390 line in Kannada */
-  text-decoration: none; color: var(--ink-2); font: var(--w-text) var(--t-3)/1.2 var(--f-text); }
-.dest.is-current { color: var(--ink); font-weight: var(--w-strong); }
-.dest.is-current::after { content: ""; position: absolute; inset-inline: var(--s-1); bottom: 0; height: var(--band); background: var(--ink); }
-.dest-n { font: var(--w-mid) var(--t-1)/1 var(--f-mono); color: var(--ink); }
-.back { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
-.page { padding: var(--s-5) var(--gutter) var(--s-7); min-width: 0; }
-.page > * + * { margin-top: var(--s-6); }
+.mast { position: relative; z-index: 2; padding: 0 var(--gutter); }
+.mast-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: 48px; }
+.dests { display: flex; flex-wrap: wrap; column-gap: 2px; margin-inline-start: -10px; }
+.dest { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); min-width: var(--target); padding: 0 10px;
+  color: var(--ink-2); font: var(--w-text) var(--fs-ui)/1.2 var(--f-text); }
+.dest[aria-current] { color: var(--ink); font-weight: var(--w-strong); }
+.dest-n { font: var(--w-mid) var(--fs-mono-min)/1 var(--f-mono); color: var(--ink); }
+.mast-bar { display: none; }
+/* the day at rest; under a lens, its scope. One line each, stacked; the chosen one shows */
+.scope { display: grid; justify-items: end; font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); white-space: nowrap; }
+.scope > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden;
+  transition: opacity var(--t-scope) var(--ease-out), visibility var(--t-scope); }
+.scope > .on { opacity: 1; visibility: visible; }
+.scope b:not(.fig) { font-weight: var(--w-strong); color: var(--lh); }
+.scope .mono { font-size: var(--fs-meta); }
+/* a record's top on a phone: the way back · k of n · Share */
+.tbar { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px; }
+.tb { display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); min-width: var(--target); padding: 0 10px; border: 0; background: none;
+  color: var(--ink); font: var(--w-text) var(--fs-ui)/1.2 var(--f-text); cursor: pointer; }
+.kn { color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
+.shell[data-kind="record"] .mast { display: none; }
+.rail { padding: 0 var(--gutter); }
+.rail-more { display: none; }
+.page { padding: 0 var(--gutter) var(--s-8); min-width: 0; }
 .detail { display: none; }
+.col { min-width: 0; }
+/* the bar floats at the foot of the column on a phone: sticky, so it never covers the last thing on the page */
+.dock { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; margin-top: var(--s-4); pointer-events: none; }
+.dock > * { pointer-events: auto; max-width: calc(100% - 2 * var(--gutter)); }
 @container page (min-width: 1024px) {
-  .shell-grid { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
-  .top { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; padding: var(--s-5); border-bottom: 0; border-inline-end: var(--hairline) solid var(--hair); }
-  .top .dests { flex-direction: column; margin: var(--s-5) 0 0; }
-  .top .dest { width: 100%; padding: 0 var(--s-3); }
-  .top .dest.is-current::after { inset-block: 0; inset-inline: 0 auto; width: var(--band); height: auto; }
-  .rail-more { margin-top: var(--s-6); }
-  .page { padding: var(--s-6) var(--s-7) var(--s-8); max-width: calc(var(--column) + 2 * var(--s-7)); }
+  .mast { display: flex; align-items: center; gap: var(--s-7); height: var(--mast-h-d); padding: 0 var(--page-x); }
+  .shell[data-kind="record"] .mast { display: flex; }
+  .mast-row { display: contents; }
+  .mast .wm { order: 0; } .dests-nav { order: 1; } .scope { order: 2; justify-items: start; margin-inline-end: auto; font-size: var(--fs-ui); }
+  .mast-bar { order: 3; display: block; }
+  .dest { font-size: var(--fs-body); }
+  .dock { display: none; }
+  .tbar { padding: 0 calc(var(--page-x) - 20px); }
+  .page { padding: 0 var(--page-x) var(--s-9); }
+  .shell-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .shell-grid:has(.rail-more:not(:empty)) { grid-template-columns: var(--rail) minmax(0, 1fr); }
+  .rail-more { display: block; }
+  .rail:has(.rail-more:empty) { display: none; }
+  .rail { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: var(--s-4) 0 var(--s-6) var(--page-x); }
 }
 @container page (min-width: 1280px) {
-  .shell-grid { grid-template-columns: var(--rail) minmax(0, 1fr) var(--detail); }
-  .detail { display: block; position: sticky; top: 0; height: 100vh; overflow: auto; padding: var(--s-6) var(--s-5); border-inline-start: var(--hairline) solid var(--hair); }
-}
-.rail-more:empty { display: none; }
-@container page (max-width: 1023px) { .rail-more { display: none; } }
-
-/* ---- Controls: square-cut, 4 px, ink. Filled ink is the main action and nothing else ---- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4);
-  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: transparent; color: var(--ink); text-decoration: none;
-  font: var(--w-strong) var(--t-3)/1.2 var(--f-text); cursor: pointer; text-align: center; }
-.btn--main { background: var(--ink); color: var(--ground); }
-.btn:active, .btn.is-pressed { background: var(--hair); }
-.btn--main:active, .btn--main.is-pressed { background: var(--ink-2); border-color: var(--ink-2); }
-.btn[aria-busy="true"] { cursor: progress; }
-.btn[aria-disabled="true"] { border-color: var(--edge); color: var(--ink-2); background: transparent; cursor: not-allowed; }
-.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-.btn-row > a:not(.btn) { display: inline-flex; align-items: center; min-height: var(--target); }
-.linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
-.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); max-height: var(--target); overflow: hidden; }
-.chips[data-wrap] { max-height: none; }
-.chip { position: relative; min-height: var(--target); min-width: var(--target); padding: 0 var(--s-3); border: var(--outline) solid var(--edge); border-radius: var(--r-control);
-  background: transparent; font: var(--w-text) var(--fs-small)/1.2 var(--f-text); cursor: pointer; white-space: nowrap; }
-.chip[aria-pressed="true"] { border-color: var(--ink); font-weight: var(--w-strong); }
-.chip[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: -1px; bottom: -1px; height: var(--band); background: var(--ink); }
-.chip[hidden] { display: none; }
-.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-3) 0; border: var(--outline) solid var(--edge); border-radius: var(--r-control);
-  background: var(--raised); transition: border-color var(--focus-t) var(--ease-out); }
-.field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--t-4); outline: none; }
-.field:focus-within, .field.is-focus { border-color: var(--ink); outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
-.field .linkish { min-width: var(--target); padding: 0 var(--s-3); }
-.field-error { border-color: var(--ink); border-width: 3px; }
-/* every target 44 wide as well as tall: a one-figure count, the chip `All`, a short footer link */
-.figure, .foot-links a { min-width: var(--target); }
-button.figure { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
-button.figure .count-u, a.figure .count-u { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
-
-/* ---- Press, hover: a press scales a little and darkens; hover only with a fine pointer (system.md §10) ---- */
-.btn, .chip, .lens-key { transition: background-color var(--press) var(--ease-out), border-color var(--press) var(--ease-out), color var(--press) var(--ease-out),
-  transform var(--press) var(--ease-out); }
-.btn:active, .chip:active, .lens-key:active, .lens-key.is-pressed { transform: scale(var(--press-scale)); }
-a.open { transition: transform var(--press) var(--ease-out); }
-a.open:active { transform: scale(var(--press-scale-row)); }
-@media (hover: hover) and (pointer: fine) {
-  .chip:hover, .btn:not(.btn--main):not([aria-disabled="true"]):hover { border-color: var(--ink); background: var(--hair); }
-  .lens-key:hover { color: var(--ink); }
+  /* the detail pane only where a screen puts something in it */
+  .shell-grid:not(.no-detail):has(> .detail:not(:empty)) { grid-template-columns: minmax(0, 1fr) var(--detail); }
+  .shell-grid:not(.no-detail):has(> .detail:not(:empty)):has(.rail-more:not(:empty)) { grid-template-columns: var(--rail) minmax(0, 1fr) var(--detail); }
+  .shell-grid:not(.no-detail) > .detail:not(:empty) { display: block; position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto;
+    padding: var(--s-6) var(--page-x) var(--s-6) var(--s-6); border-inline-start: var(--hairline) solid var(--hair); }
 }
 
-/* ---- Rows: a happening not opened is ink; a hairline is "the next one". A headline that opens is never underlined until hovered ---- */
-.rows > li { padding: var(--s-4) 0; border-top: var(--hairline) solid var(--hair); }
-.rows > li:first-child { border-top: 0; }
-a.open { text-decoration: none; display: block; min-height: var(--target); }
-a.open:hover :is(.head, .beam-h, .row-h, .dev-h) { text-decoration: underline; text-decoration-thickness: 1px; }
-.row > * + *, .beam > * + * { margin-top: var(--s-1); }
-.read { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
+/* ---- The pane: a flat cut piece of coloured glass in the lens's own shape; Reader is a clear sheet.
+   SEAM (lens object): drawn by UI.lensMark in ui.js; restyle here and in the chosen-segment block below only. ---- */
+.pane { width: var(--pane); height: var(--pane); overflow: visible; shape-rendering: geometricPrecision; }
+.pane.s { width: var(--pane-s); height: var(--pane-s); }
+.pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; }
+.pane .ph { fill: url(#pane-hi); opacity: var(--hi-a); }
+.pane[data-lens="reader"] .pb, .pane[data-lens="ink"] .pb { fill: var(--clear-fill); fill-opacity: var(--clear-a); }
+.pane.s .ph { display: none; }
 
-/* ---- Sections of a record: who reported it, the exact words, the story over days. Ink: a name, a figure, a hairline ---- */
-.sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-bottom: var(--s-2);
-  border-bottom: var(--hairline) solid var(--hair); color: var(--ink); text-decoration: none; font: var(--w-strong) var(--t-4)/1.3 var(--f-text); }
-a.sh { min-height: var(--target); align-items: center; }
-a.sh:hover .sh-name { text-decoration: underline; }
-.sh-n { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
-.sh-n .fig { color: var(--ink); font-size: var(--t-2); }
-.sec-body { padding-top: var(--s-4); }
+/* ---- The lens bar: the one glass object. One row, a capsule; Reader then each lens as the API returns them ---- */
+.bar { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); padding: var(--bar-pad); border-radius: var(--r-bar);
+  background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop);
+  overflow-x: auto; scrollbar-width: none; } /* ponytail: a set past the phone's width scrolls inside the bar; a second row if the set grows past ~6 */
+.bar::-webkit-scrollbar { display: none; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bar { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)); }
+}
+.bar--solid { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-transparency: reduce) { .bar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-contrast: more) {
+  .bar { background: var(--ground); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--ink); }
+  .lk { color: var(--ink); }
+}
+.lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); height: var(--lk-h); min-width: var(--target);
+  padding: 0 var(--s-3) 0 10px; border: 0; border-radius: var(--r-seat); background: none; color: var(--on-glass-2); white-space: nowrap;
+  font: var(--w-mid) var(--fs-ui)/1 var(--f-text); cursor: pointer; transition: color var(--t-tint) ease, transform var(--t-press) var(--ease-out); }
+.lk:active, .lk.is-pressed { transform: scale(var(--press-scale)); }
+.lk:focus-visible, .lk.is-focus { outline-offset: -3px; border-radius: var(--r-seat); }
+/* SEAM (chosen state): the seat that slides under the chosen segment and floods with its tint, and the chosen name.
+   Driven only by --lh / --lr / --lo (the --lens-* tokens). Swap this block to change the chosen object. */
+.seat { position: absolute; left: 0; top: var(--bar-pad); bottom: var(--bar-pad); border-radius: var(--r-seat); pointer-events: none;
+  background: color-mix(in oklab, var(--lh) var(--flood), transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lr) 42%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.10); }
+.bar[data-lens="reader"] .seat { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+.bar.placed .seat { transition: transform var(--t-seat) var(--ease-drawer), background-color var(--t-tint) ease, box-shadow var(--t-tint) ease; }
+.lk[aria-checked="true"] { color: var(--lo); font-weight: var(--w-strong); }
+/* end of the chosen-state seam */
+
+/* ---- The cover: the photograph dissolves into the ground; the record's voice over it ---- */
+.cv { position: relative; }
+.cv-img { position: relative; height: 248px; margin: -10px calc(-1 * var(--gutter)) 0; }
+.cv-img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; filter: var(--img);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
+.cv-cr { display: none; }
+.cv-t { position: relative; margin-top: -58px; }
+.pos { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-bottom: 10px; font: var(--w-text) var(--fs-mono)/1.3 var(--f-text); color: var(--ink-2); }
+.cv--bare .cv-t { margin-top: 0; padding-top: 36px; }
+.cv--bare .head:lang(en) { font-size: var(--fs-head-bare); }
+.cv--bare .fig { margin-top: var(--s-6); }
+.cv--bare .fig-n { font-size: var(--fs-fig-bare); }
+@container page (min-width: 1024px) {
+  .cv { min-height: 540px; }
+  .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: 540px; margin: 0; }
+  .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent);
+    -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent); mask-composite: intersect; }
+  .cv-img img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent);
+    mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 62%, rgb(0 0 0 / 0.12) 80%, transparent); }
+  .cv-cr { display: block; position: absolute; inset-inline-end: var(--page-x); bottom: 10px; font: var(--w-text) var(--fs-mono)/1.3 var(--f-text); color: var(--ink-2); } /* where the photograph has dissolved: on the ground */
+  .cv-t { width: var(--cover-t); max-width: 100%; margin-top: 0; padding-top: 44px; }
+  .cv .pos .cr { display: none; }
+  .cv--bare .cv-t { padding-top: 44px; }
+  .cv--bare .fig-n, .fig-n { font-size: var(--fs-fig-d); }
+}
+
+/* ---- The count: the hero figure, Newsreader Light; its sentence on the figure's baseline ---- */
+.fig-c { display: flex; align-items: last baseline; gap: 14px; margin-top: var(--s-4); }
+.fig-n { font: var(--w-light) var(--fs-fig)/0.8 var(--f-record); font-variation-settings: "opsz" 72; letter-spacing: -0.045em; margin-inline-start: -0.055em;
+  font-variant-numeric: lining-nums; color: var(--ink); transition: color var(--t-ink) var(--ease-out); }
+.fig-t { display: grid; gap: var(--s-1); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink); max-width: 15ch; }
+.fig-t .mono { font-size: var(--fs-meta); }
+[dir="rtl"] .fig-t, .fig-t:not(:lang(en)) { max-width: 22ch; }
+.lit .fig-n, .lit .ri-n { color: var(--lh); }
+/* "<Lens> read": the pane and the words, only where the chosen lens reads this happening */
+.lreads { display: grid; }
+.lreads:empty { display: none; }
+.lread { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; font-weight: var(--w-strong); color: var(--lh); white-space: nowrap;
+  opacity: 0; visibility: hidden; transition: opacity var(--t-lread) var(--ease-out), visibility var(--t-lread); }
+.lit .lread.on { opacity: 1; visibility: visible; }
+@container page (min-width: 1024px) { .fig-c { margin-top: 30px; gap: var(--s-5); } .fig-t { font-size: var(--fs-src); } }
+/* the languages, each named in its own script */
+.langs { margin-top: 14px; font: var(--w-text) var(--fs-small)/1.8 var(--f-text); color: var(--ink-2); text-wrap: balance; }
+.langs b { font-weight: var(--w-mid); color: var(--ink); }
+.langs > * { display: inline-block; margin-right: var(--s-3); } /* physical: a right-to-left name must not flip its own gap */
+[dir="rtl"] .langs > * { margin-right: 0; margin-left: var(--s-3); }
+.langs [lang="ur"] { font-size: var(--fs-body); line-height: 1.2; }
+@container page (min-width: 1024px) { .langs { font-size: var(--fs-ui); } }
+
+/* ---- Quotes: the exact words in the record's italic voice, the opening mark hung into the margin ---- */
+.qt { margin-top: var(--s-6); }
+.qt blockquote { font: italic var(--w-text) var(--fs-quote)/1.36 var(--f-record); text-indent: -0.38em; text-wrap: pretty; }
+.qt blockquote:not(:lang(en)) { font-style: normal; font-size: 19px; line-height: 1.6; text-indent: 0; }
+.qt blockquote:lang(ur) { line-height: 2.15; }
+.qt figcaption { margin-top: 10px; font: var(--w-text) var(--fs-meta)/1.5 var(--f-text); color: var(--ink-2); }
+.qt figcaption b { font-weight: var(--w-mid); color: var(--ink); }
+.qt figcaption .mono { font-size: var(--fs-mono-min); color: var(--ink-3); }
+.said p:first-child { font: var(--w-text) var(--fs-body)/var(--lh-b, 1.65) var(--f-text); }
+.said .label { margin-top: 6px; }
+.said .facts { margin-top: var(--s-2); }
+@container page (min-width: 1024px) { .qt blockquote:lang(en) { font-size: var(--fs-quote-d); } }
+
+/* ---- Rows: the count leads; headline, its facts, and the lens-read marker. No card, no rule between ---- */
+.rest { margin-top: var(--s-7); border-top: var(--hairline) solid var(--hair); }
+.ri { display: grid; grid-template-columns: 54px minmax(0, 1fr); padding: var(--s-4) 0 6px; }
+.ri > .state, .ri > .test { grid-column: 1 / -1; margin-bottom: var(--s-2); }
+.ri-n { justify-self: start; /* the row's start, though the figure itself is set left to right */
+  font: var(--w-light) var(--fs-row-n)/0.9 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.03em; margin-inline-start: -0.04em;
+  color: var(--ink); transition: color var(--t-ink) var(--ease-out); }
+.ri a.open { display: block; min-height: var(--target); }
+.ri-m { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-1) 10px; margin-top: 6px; font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
+.ri-m .lread { font-size: var(--fs-meta); }
+.ri .read, .ri > div > .state { margin-top: 6px; }
+a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+/* a record's reports: the time in a gutter, the outlet, the headline as printed */
+.reps > li { display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
+.reps .mono { justify-self: start; color: var(--ink-3); padding-top: 3px; }
+.reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.reps .t { display: block; margin-top: 2px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
+.reps .t:not(:lang(en)) { font-size: var(--fs-body); line-height: 1.65; }
+.reps .t:lang(ur) { line-height: 2.1; }
+/* the strip: a section's figure and unit, ink, a facts line */
+.strip { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.strip a { display: inline-flex; align-items: center; gap: 0.3em; min-height: var(--target); }
+.strip .fig { color: var(--ink); }
+
+/* ---- Sections of a record: a name over a 2 px ink rule, its figure in mono ---- */
+.sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-top: var(--s-3);
+  border-top: var(--rule) solid var(--ink); color: var(--ink); font: var(--w-strong) var(--fs-brief)/1.3 var(--f-text); }
+a.sh, button.sh { width: 100%; min-height: var(--target); border-inline: 0; border-bottom: 0; background: none; text-align: start; cursor: pointer; }
+a.sh:hover .sh-name, button.sh:hover .sh-name { text-decoration: underline; }
+.sh-n { font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); color: var(--ink-2); }
+.sh-n .fig { color: var(--ink-2); font-size: var(--fs-meta); }
+.sec-l { margin-top: var(--s-2); font: var(--w-text) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); }
+.section { scroll-margin-top: var(--s-4); }
 .sec-body > * + * { margin-top: var(--s-4); }
-/* the strip under a beam: each section's figure and unit, ink; widths say nothing */
-.strip { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); color: var(--ink); font: var(--w-text) var(--fs-small)/1.4 var(--f-text); }
-.strip a { display: inline-flex; align-items: center; gap: 0.3em; min-height: var(--target); } /* flex drops the space between figure and unit */
-
+.sec-body { padding-top: var(--s-2); }
+/* the story header's four figures: light serif figures with their labels */
 .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-5); margin-top: var(--s-2); }
-.figure { display: flex; flex-direction: column; gap: var(--s-1); min-height: var(--target); text-decoration: none; color: var(--ink); }
-.photo img { aspect-ratio: 3 / 2; object-fit: cover; background: var(--hair); }
-.photo figcaption { margin-top: var(--s-1); }
-.col { min-width: 0; }
-/* the count figure: the reach, printed */
-.count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-5); }
-.count-f { display: inline-flex; align-items: baseline; gap: var(--s-2); }
-.count-n { font: var(--w-mid) var(--t-8)/var(--lh-figure) var(--f-record); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
-.count-n--s { font-size: var(--t-7); }
-.count-u { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
+.figure { display: flex; flex-direction: column; gap: var(--s-1); min-height: var(--target); min-width: var(--target); color: var(--ink); }
+button.figure { padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+.figure .fn { font: var(--w-light) 48px/0.9 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.03em; font-variant-numeric: lining-nums; }
+.figure .fu { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
+.figure:is(a, button) .fu { text-decoration: underline; text-underline-offset: 0.2em; }
 .nc { color: var(--ink-2); }
-/* outlet blocks: one ink block per outlet, the count printed beside them */
-.blocks { display: flex; flex-wrap: wrap; gap: var(--block-gap); max-width: calc(25 * (var(--block) + var(--block-gap))); }
-.blocks i { width: var(--block); height: var(--block); background: var(--ink); }
-
-/* quotes: the exact words in the record voice, inside their quotation marks; reported speech is body text with its label */
-.quote blockquote { font: var(--w-text) var(--t-4)/1.45 var(--f-record); }
-.quote blockquote:lang(ur) { font-size: var(--t-4); line-height: var(--lh-urdu); }
-.quote > * + *, .said > * + * { margin-top: var(--s-2); }
-.said .body { font-style: normal; }
-
-/* timeline: the story's line in grey, a ring for one source, a filled ink node for many */
-.tl { position: relative; border-inline-start: var(--tl-line) solid var(--edge); padding-inline-start: var(--s-5); }
-.tl-day { padding: var(--s-5) 0 var(--s-2); }
+/* the timeline: the story's line, a ring for one source, a filled node for many, always with the words */
+.tl { position: relative; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
 .tl-e { position: relative; padding: var(--s-3) 0; }
 .tl-e > * + * { margin-top: var(--s-1); }
-.tl-e[data-new] { animation: print-in var(--print) var(--ease-out) both; }
-.node { --off: calc(-1 * var(--s-5) - var(--tl-line) / 2 - 7px); position: absolute; top: calc(var(--s-3) + 4px); width: 14px; height: 14px; border-radius: 50%;
-  background: var(--ink); border: 3px solid var(--ink); }
+.node { --off: calc(-1 * var(--s-5) - 6px); position: absolute; top: calc(var(--s-3) + 3px); width: 11px; height: 11px; border-radius: 50%;
+  background: var(--ink); border: var(--outline) solid var(--ink); }
 .node--one { background: var(--ground); }
-/* the line is on the list's side even when an entry runs the other way (its edge), so the node follows the list */
 .tl:dir(ltr) .node { left: var(--off); }
 .tl:dir(rtl) .node { right: var(--off); }
 
-/* ---- Lenses: the only hue. A mark is the lens's shape in its hue, always beside its name ---- */
-.lm { width: var(--mark); height: var(--mark); flex: none; fill: var(--lt); stroke: none; }
-/* "Also read as": on a beam, each professional reading by its mark and name */
-.readas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.4 var(--f-text); }
-.readas-i { display: inline-flex; align-items: center; gap: 6px; color: var(--lt); font-weight: var(--w-strong); }
+/* ---- The brief: one layer per lens in one grid cell, so a re-read never moves the layout. Ink text; the lens's
+   label and its 2 px rule take the hue. A new reading spreads from the chosen pane, inside the brief only ---- */
+.stack { display: grid; }
+.layer { grid-area: 1 / 1; min-width: 0; visibility: hidden; background: var(--ground); border-top: var(--rule) solid var(--lh); padding-top: 14px; }
+.layer.on { visibility: visible; }
+.layer.in { z-index: 1; -webkit-mask-image: radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) - var(--diffuse-edge)), transparent var(--r));
+  mask-image: radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) - var(--diffuse-edge)), transparent var(--r)); }
+.bl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); font: var(--w-strong) var(--fs-ui)/1.3 var(--f-text); color: var(--lh); }
+.bl .pane { width: var(--pane-b); height: var(--pane-b); }
+.bl span + span { font-weight: var(--w-text); color: var(--ink-2); }
+.bnote { margin-top: 6px; font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
+.bt { margin-top: 10px; font: var(--w-text) var(--fs-brief)/1.55 var(--f-record); color: var(--ink); text-wrap: pretty; max-width: var(--column); }
+.bnone { margin-top: 10px; font: var(--w-text) var(--fs-ui)/1.45 var(--f-text); color: var(--ink-2); }
+.pts { margin-top: var(--s-4); display: grid; gap: var(--s-2); font: var(--w-text) var(--fs-ui)/1.45 var(--f-text); color: var(--ink-2); max-width: var(--column); }
+.layer .btn-row, .layer .loading { margin-top: var(--s-3); }
 
-/* The lens picker: a key per reading, its mark and short name; the chosen key carries its lens's 4 px line.
-   Plain on purpose: its material and motion wait for the visual concept (T-081-d scope change, 2026-12-10) */
-.lens { display: grid; gap: var(--s-1); }
-.lens-label { color: var(--ink-2); }
-.lens-keys { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
-.lens-key { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target);
-  padding: 0 var(--s-2); border: 0; border-bottom: var(--band) solid transparent; background: none; color: var(--ink-2); cursor: pointer;
-  font: var(--w-text) var(--t-3)/1.2 var(--f-text); white-space: nowrap; }
-.lens-key[aria-selected="true"], .lens-key[aria-pressed="true"] { color: var(--ink); font-weight: var(--w-strong); border-bottom-color: var(--lh); }
-.lens-key:active, .lens-key.is-pressed { background: var(--hair); }
-.lens-key[aria-busy="true"] { cursor: progress; }
-.lens-key .i { color: var(--ink-2); }
-.lens-note:empty { display: none; }
+/* ---- Controls: capsules in ink. Filled ink is the main action and nothing else ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-5);
+  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: none; color: var(--ink); font: var(--w-strong) var(--fs-ui)/1 var(--f-text);
+  cursor: pointer; text-align: center; transition: transform var(--t-press) var(--ease-out), background-color var(--t-press) ease; }
+.btn--main { background: var(--ink); color: var(--ground); }
+.btn:active, .btn.is-pressed { transform: scale(var(--press-scale)); background: color-mix(in oklab, var(--ink) 11%, transparent); }
+.btn--main:active, .btn--main.is-pressed { background: var(--ink-2); border-color: var(--ink-2); }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-disabled="true"] { border-color: var(--ink-3); color: var(--ink-2); background: none; cursor: not-allowed; transform: none; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); max-height: var(--target); overflow: hidden; }
+.chips[data-wrap] { max-height: none; }
+.chip { min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4); border: var(--hairline) solid var(--ink-3); border-radius: var(--r-control);
+  background: none; color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.2 var(--f-text); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease-out); }
+.chip[aria-pressed="true"] { border: var(--outline) solid var(--ink); color: var(--ink); font-weight: var(--w-strong); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+.chip:active { transform: scale(var(--press-scale)); }
+.chip[hidden] { display: none; }
+.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: 24px;
+  background: var(--raised); transition: border-color var(--t-fade) var(--ease-out); }
+.field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--fs-src); outline: none; }
+.field input::placeholder { color: var(--ink-3); }
+.field:focus-within, .field.is-focus { border-color: var(--ink); outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
+.field .linkish { min-width: var(--target); padding: 0 var(--s-4); }
+.field-error { border: var(--ring) solid var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(.btn--main):not([aria-disabled="true"]):hover, .chip:hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+  .lk:hover { color: var(--on-glass); }
+}
 
-/* The brief: the record read through one lens. A lens speaking: its 4 px edge; Reader keeps the same room, unruled.
-   Choosing a lens swaps it at once; the re-ink waits for the visual concept */
-.brief { display: grid; gap: var(--s-3); padding-inline-start: var(--s-4); border-inline-start: var(--band) solid transparent; }
-.brief:not([data-lens="reader"]):not([data-lens="ink"]) { border-inline-start-color: var(--lh); }
-.brief-head { display: flex; align-items: center; gap: var(--s-2); }
-.brief-head .sec-h { color: var(--lt); }
-.points { display: grid; gap: var(--s-3); }
-.points li { display: grid; grid-template-columns: var(--mark) minmax(0, 1fr); column-gap: var(--s-3); align-items: start; }
-.points .lm { margin-top: 0.4em; }
-.pt { display: block; width: 6px; height: 6px; margin: 0.6em auto 0; background: var(--ink); }
-
-/* ---- The edition: progress rail (k of n, then End) and the foot (Previous · k of n · Next). A segment changes at once ---- */
-.progress { display: flex; gap: var(--s-1); }
-.seg { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: var(--target); min-width: 0; text-decoration: none;
-  font: var(--w-mid) var(--t-1)/1 var(--f-mono); color: var(--ink-2); }
-.seg::after { content: ""; height: var(--band); background: var(--hair); }
-.seg.is-read::after { background: var(--ink-2); }
-.seg[aria-current]::after { background: var(--ink); }
-.seg[aria-current] { color: var(--ink); }
-.seg--end { flex: 0 0 auto; padding-inline: var(--s-2); }
-.seqfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
-  min-height: 60px; padding: var(--s-2) var(--gutter); background: var(--ground); border-top: var(--hairline) solid var(--hair); }
-.seqfoot .pos { font: var(--w-mid) var(--t-2)/1 var(--f-mono); }
-/* the pager: the next happening comes in from the side the reader is going, 32 px; back comes from the other side */
-[data-enter] { animation: pager var(--pager) var(--ease-drawer) both; }
-[data-enter]:dir(rtl) { --dir: -1; }
-[data-enter="next"] { --from: calc(var(--pager-shift) * var(--dir, 1)); }
-[data-enter="prev"] { --from: calc(-1 * var(--pager-shift) * var(--dir, 1)); }
-@keyframes pager { from { transform: translateX(var(--from)); opacity: 0; } }
-.end { padding: var(--s-6) 0; border-top: var(--band) solid var(--ink); animation: fade-in var(--end) var(--ease-out) both; }
+/* ---- The edition: k of n, Previous · k of n · Next at the end of a happening (not pinned), the End ---- */
+.seqfoot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-8); padding-top: var(--s-4); border-top: var(--hairline) solid var(--hair); }
+.seqfoot[hidden] { display: none; }
+.seqfoot .kn { font-size: var(--fs-small); }
+.end { padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); animation: fade-in var(--t-fade) var(--ease-out) both; }
 .end > * + * { margin-top: var(--s-3); }
-.end h2 { font: var(--w-strong) var(--t-6)/var(--lh-h) var(--f-record); }
+.end h2 { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); letter-spacing: -0.014em; }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes print-in { from { opacity: 0; transform: translateY(var(--print-shift)); } }
 
-/* ---- Panel (a sheet, it rises from the foot), toast (solid, rises a little), loading, error ---- */
-.panel { width: min(100%, 520px); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet);
-  background: var(--raised); color: var(--ink); opacity: 0; transform: translateY(var(--sheet-shift));
-  transition: transform var(--sheet) var(--ease-drawer), opacity var(--sheet) var(--ease-out), overlay var(--sheet) allow-discrete, display var(--sheet) allow-discrete; }
+/* ---- Sheet (a panel rises from the foot, solid: no glass), toast (solid, above the bar), loading, empty, error ---- */
+.panel { width: min(100%, 520px); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--raised-2); color: var(--ink); opacity: 0; transform: translateY(var(--sheet-shift));
+  transition: transform var(--t-sheet) var(--ease-drawer), opacity var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
 .panel[open] { opacity: 1; transform: none; }
 @starting-style { .panel[open] { opacity: 0; transform: translateY(var(--sheet-shift)); } }
-.panel::backdrop { background: rgb(0 0 0 / 0); transition: background-color var(--sheet) var(--ease-out), overlay var(--sheet) allow-discrete, display var(--sheet) allow-discrete; }
+.panel::backdrop { background: rgb(0 0 0 / 0); transition: background-color var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
 .panel[open]::backdrop { background: var(--scrim); }
 @starting-style { .panel[open]::backdrop { background: rgb(0 0 0 / 0); } }
-.panel--static { position: static; display: block; margin: 0; max-height: 420px; opacity: 1; transform: none; transition: none; }
+.panel--static { position: static; display: block; margin: 0; max-height: 420px; opacity: 1; transform: none; transition: none; border-radius: var(--r-sheet); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--hairline) solid var(--hair); }
 .panel-body { overflow: auto; max-height: calc(85vh - 72px); padding: var(--s-4); }
 .panel--static .panel-body { max-height: 340px; }
 .panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); }
 .group + .group { margin-top: var(--s-5); }
 .group li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
-.toast { position: fixed; inset-inline: var(--s-3); bottom: var(--toast-bottom, var(--s-3)); z-index: 5; display: flex; align-items: center; gap: var(--s-2);
-  width: fit-content; max-width: 420px; margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised);
-  border: var(--hairline) solid var(--ink); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); opacity: 0; pointer-events: none;
-  transform: translateY(var(--toast-shift)); transition: opacity var(--toast-out) var(--ease-out), transform var(--toast-out) var(--ease-out); }
-.toast.is-on { opacity: 1; transform: none; transition-duration: var(--toast-in); }
+.toast { position: fixed; inset-inline: var(--s-3); bottom: calc(16px + var(--lk-h) + 2 * var(--bar-pad) + var(--s-3)); z-index: 6; display: flex; align-items: center; gap: var(--s-2);
+  width: fit-content; max-width: 420px; margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised-2);
+  border: var(--hairline) solid var(--hair); border-radius: var(--r-toast); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text);
+  opacity: 0; pointer-events: none; transform: translateY(var(--toast-shift)); transition: opacity var(--t-toast-out) var(--ease-out), transform var(--t-toast-out) var(--ease-out); }
+.toast.is-on { opacity: 1; transform: none; transition-duration: var(--t-toast-in); }
 .toast--static { position: static; margin: 0; opacity: 1; transform: none; }
-body:has(.seqfoot:not([hidden])) { --toast-bottom: calc(60px + var(--s-3)); } /* clear of the edition's foot */
-.loading { display: grid; gap: var(--s-3); }
-.ph { display: block; height: 1em; background: var(--hair); }
+.loading { display: grid; gap: var(--s-5); }
+.skel { display: block; height: 1em; border-radius: var(--r-record); background: var(--raised-2); }
 .msg { display: grid; gap: var(--s-3); justify-items: start; }
 
 /* ---- A block set to the far edge (a line in another script's direction) keeps the page's order at that edge ---- */
 .to-edge { text-align: end; }
 .to-edge .dp:first-child::before { content: none; }
-.to-edge-block:is(.strip, .count, .readas) { justify-content: flex-end; }
-.to-edge-block.outlets .blocks { justify-content: flex-end; margin-inline-start: auto; }
+.to-edge-block:is(.strip, .fig-c, .ri-m) { justify-content: flex-end; }
 
 /* ---- Footer ---- */
 .foot { padding: var(--s-6) var(--gutter); border-top: var(--hairline) solid var(--hair); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); margin-bottom: var(--s-3); }
-.foot-links a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); font-size: var(--fs-small); }
+.foot-links a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); min-width: var(--target); font-size: var(--fs-small); color: var(--ink-2); }
+.foot-links a:hover { color: var(--ink); text-decoration: underline; }
 .font-warn:empty { display: none; }
+@container page (min-width: 1024px) { .foot { padding: var(--s-6) var(--page-x); } }

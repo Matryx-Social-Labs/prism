@@ -23,12 +23,12 @@
   }
   function reportFound(r, i) { // a compact beam, then what its strip does not print: the languages and the time
     var l = r.languages.length;
-    return '<li class="found" data-sel="r' + i + '">' + UI.beam(r, { href: 'record.html' }).replace(/<\/article>$/, '<p class="facts">' +
-      dots([figs(P.count(l) + ' ' + t('figLanguages', { n: l })), '<span class="mono">' + esc(P.time(r.latestPublishedAt)) + '</span>']) + '</p></article>') + '</li>';
+    return '<li class="found" data-sel="r' + i + '">' + UI.row(r, { tag: 'div', href: 'record.html' }) + '<p class="facts">' +
+      dots([figs(P.count(l) + ' ' + t('figLanguages', { n: l })), '<span class="mono">' + esc(P.time(r.latestPublishedAt)) + '</span>']) + '</p>' + '</li>';
   }
   function storiesGroup(stories) { // the story face: its band is the heading and carries the group's count
     var f = { k: 'story', name: t('storiesRunning'), n: stories.length, unit: '' };
-    return '<div class="group-face" data-group="stories">' + UI.face(f, '<ul class="rows">' + stories.map(storyFound).join('') + '</ul>') + '</div>';
+    return '<div class="group-face" data-group="stories">' + UI.section(f, '<ul class="rows">' + stories.map(storyFound).join('') + '</ul>') + '</div>';
   }
   function reportsGroup(records) { // ink: a report found is a happening; its faces are on its strip
     return '<section class="group-ink" data-group="reports" aria-labelledby="g-reports"><h2 class="group-h" id="g-reports"><span>' + esc(t('reports')) +
@@ -42,11 +42,11 @@
       '<div class="count"><span class="count-f"><b class="count-n" dir="ltr">' + esc(P.count(s.developments)) + '</b><span class="count-u">' +
       esc(t('figDevelopments', { n: s.developments })) + '</span></span></div>' +
       (d ? UI.state(t('quiet', { d: d })) : '<p class="facts">' + dots([esc(t('latest')), '<span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>') +
-      UI.split([f], { hrefs: { story: 'story.html' } }) + '</article>';
+      UI.strip([f], { hrefs: { story: 'story.html' } }) + '</article>';
   }
   function paneOf(D, key, list) {
     var i = Number(key.slice(1));
-    return key[0] === 's' ? storyPane(list[i]) : UI.beam(D.search.records[i], { lead: true, href: 'record.html', hrefs: { who: 'record.html', words: 'record.html', story: 'story.html' } });
+    return key[0] === 's' ? storyPane(list[i]) : UI.cover(D.search.records[i], { href: 'record.html' });
   }
   function paneOn(root) { var d = root.querySelector('.detail'); return getComputedStyle(d).display !== 'none'; }
   function select(root, D, list, key) {

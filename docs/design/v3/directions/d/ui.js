@@ -1,7 +1,7 @@
-// window.UI — Direction D · The beam: one small function per piece of markup. Screens (today, record, story,
-// search) call these and UI.page; the component sheet is ui-sheet.js. Every sentence comes from window.P, except
-// the ones D adds below (DS, marked not from a spec); every icon from window.ICONS. Classic script, no dependency.
-// A hue means a lens and nothing else (system.md §1): only the lens functions below name one, through data-lens.
+// window.UI — Direction D · Night edition with glass lenses: one small function per piece of markup, plus the lens
+// behaviour. Screens (today, record, story, search) call these and UI.page; the component sheet is ui-sheet.js.
+// Every sentence comes from window.P, except the ones D adds (DS, not from a spec); every icon from window.ICONS.
+// A hue means a lens and nothing else: only the lens functions name one, through data-lens. Classic script.
 (function () {
   'use strict';
   var t = P.t;
@@ -12,19 +12,18 @@
   function la(code) { return code && code !== P.params.lang ? ' lang="' + esc(code) + '" dir="' + P.dirOf(code) + '"' : ''; }
   // a block whose text runs the other way from the page takes that text's edge (README "Fixed after the tests")
   function edge(code) { return code && P.dirOf(code) !== P.dirOf(P.params.lang) ? ' dir="' + P.dirOf(code) + '" data-edge' : ''; }
-  // its lines in the page's language keep the page's direction for the order of their parts, at that edge; so do its
-  // blocks of figures and marks, so `1 outlet` never reads `outlet 1` (from ui-story.js, the screens' base fix)
+  // its lines in the page's language keep the page's direction for the order of their parts, at that edge
   function edgeIn(root, sel, cls) {
     root.querySelectorAll('[data-edge] :is(' + sel + '):not([dir])').forEach(function (el) {
       el.dir = el.closest('[dir]:not([data-edge])').dir;
       el.classList.add(cls);
     });
   }
-  function edgeBlocks(root) { edgeIn(root, '.strip, .count, .lens, .outlets, .readas', 'to-edge-block'); }
-  function edges(root) { edgeIn(root, '.facts, .state, .label', 'to-edge'); edgeBlocks(root); }
+  function edgeBlocks(root) { edgeIn(root, '.strip, .fig-c, .ri-m', 'to-edge-block'); }
+  function edges(root) { edgeIn(root, '.facts, .state, .label, .whose, .pos', 'to-edge'); edgeBlocks(root); }
   // digits in a sentence, set as figures (not a time's)
   function figs(s) { return esc(s).replace(/(^|[^\d:])(\d[\d,]*)(?![\d:])/g, '$1<b class="fig" dir="ltr">$2</b>'); }
-  // the kit's icons, and the one the lens needs that the kit lacks: Lock, copied from web/src/components/icons.tsx
+  // the kit's icons, and the one the locked lens needs that the kit lacks: Lock, copied from web/src/components/icons.tsx
   var OWN = { lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' };
   function icon(name, cls) {
     return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICONS[name] || OWN[name]) + '</svg>';
@@ -37,23 +36,32 @@
     return '<span class="dots"><span class="dl">' + parts.map(function (p) { return '<span class="dp"><bdi>' + p + '</bdi></span>'; }).join('') + '</span></span>';
   }
   UI.util = { esc: esc, la: la, edge: edge, edges: edges, figs: figs, icon: icon, id: id, url: url, dots: dots };
-  UI.edgeBlocks = edgeBlocks; // a screen that redraws a part (a detail pane) runs UI.util.edges on it, which includes this
+  UI.edgeBlocks = edgeBlocks;
   var QUIET_DAYS = 7; // spec 06
   UI.quietDays = function (iso) { // days since the last development when the story has gone quiet, else 0
     var d = Math.floor((Date.parse(P.data().pulledAt) - Date.parse(iso)) / 864e5);
     return d >= QUIET_DAYS ? d : 0;
   };
 
-  // D's own words: no spec gives them. Drafts in Hindi, Kannada and Urdu, as lib.js's are. Not from a spec, except the
-  // lens lines, which are the product's English (web/src/components/story/LensBrief.tsx) with drafted translations.
+  // D's primary theme is dark: a page opens dark unless ?theme= names one (the kit's parameter still switches both)
+  var applyKit = P.apply;
+  P.apply = function () {
+    if (!/[?&]theme=(light|dark)(&|$)/.test(location.search)) P.params.theme = 'dark';
+    applyKit();
+  };
+
+  // D's own words: no spec gives them. Drafts in Hindi, Kannada and Urdu, as lib.js's are. The lens lines are the
+  // product's English (web/src/components/story/LensBrief.tsx) with drafted translations.
   var DS = {
     previous: ['Previous', 'पिछली', 'ಹಿಂದಿನದು', 'پچھلی'],
     next: ['Next', 'अगली', 'ಮುಂದಿನದು', 'اگلی'],
     end: ['End', 'अंत', 'ಕೊನೆ', 'اختتام'],
     kOfN: ['{k} of {n}', '{n} में से {k}', '{n} ರಲ್ಲಿ {k}', '{n} میں سے {k}'],
-    readItAs: ['Read it as', 'इस तरह पढ़ें', 'ಹೀಗೆ ಓದಿ', 'اس طرح پڑھیں'],                       // LensSwitch
-    readDayAs: ['Read the day as', 'आज को इस तरह पढ़ें', 'ಇಂದಿನದನ್ನು ಹೀಗೆ ಓದಿ', 'آج کو اس طرح پڑھیں'],   // D; open for the founder
-    alsoReadAs: ['Also read as', 'इस तरह भी पढ़ें', 'ಹೀಗೂ ಓದಿ', 'اس طرح بھی پڑھیں'],                 // D; spec 01 amendment, open
+    readDayAs: ['Read the day as', 'आज को इस तरह पढ़ें', 'ಇಂದಿನದನ್ನು ಹೀಗೆ ಓದಿ', 'آج کو اس طرح پڑھیں'],     // the bar; open for the founder
+    readsKofN: ['reads {k} of {n}', '{n} में से {k} पढ़ता है', '{n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{n} میں سے {k} پڑھتا ہے'],  // the scope
+    noneToday: ['No {lens} reading today', 'आज कोई {lens} पढ़ाई नहीं', 'ಇಂದು {lens} ಓದು ಇಲ್ಲ', 'آج کوئی {lens} مطالعہ نہیں'],
+    noneHere: ['No {lens} reading for this happening. The Reader brief:', 'इस ख़बर की {lens} पढ़ाई नहीं। Reader संक्षेप:',
+      'ಈ ಸುದ್ದಿಗೆ {lens} ಓದು ಇಲ್ಲ. Reader ಸಂಕ್ಷಿಪ್ತ:', 'اس خبر کا {lens} مطالعہ نہیں۔ Reader خلاصہ:'],
     theBrief: ['The brief', 'संक्षेप', 'ಸಂಕ್ಷಿಪ್ತ', 'خلاصہ'],                                      // LensBrief
     lensRead: ['{lens} read', '{lens} पढ़ाई', '{lens} ಓದು', '{lens} مطالعہ'],                          // LensBrief
     lensSpent: ['{lens} lens, free readings spent', '{lens} लेंस, मुफ़्त पढ़ाई ख़त्म', '{lens} ಲೆನ್ಸ್, ಉಚಿತ ಓದುಗಳು ಮುಗಿದಿವೆ', '{lens} لینس، مفت مطالعے ختم'],
@@ -67,10 +75,15 @@
     return s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
   }
   UI.dt = dt;
+  // a D sentence with a lens's English name in it, isolated (and bold in the lens's hue where o.b)
+  function withName(key, name, vars, b) {
+    var tag = b ? 'b' : 'bdi';
+    return figs(dt(key, Object.assign({ lens: '\u0001' }, vars || {}))).replace('\u0001', '<' + tag + ' lang="en" dir="ltr">' + esc(name) + '</' + tag + '>');
+  }
 
   // ---- The mark and the wordmark (kept as they are: web/src/lib/mark.ts) ----
   var BAND = ['#ef4444', '#f59e0b', '#06b6d4', '#8b5cf6'];
-  UI.mark = function () { // the triangle in ink; its band is the one gradient in the system
+  UI.mark = function () { // the triangle in ink; its band is the mark's own gradient
     var g = id('mk');
     return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/>' +
       '<rect x="2" y="19.5" width="20" height="2.75" fill="url(#' + g + ')"/><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">' +
@@ -79,19 +92,26 @@
   UI.wordmark = function () { // readPrism.news: "read" and ".news" quiet, Prism heavy; the address isolated
     return '<a class="wm" href="today.html"><bdi dir="ltr" lang="en">' + UI.mark() + '<span class="q">read</span>' + esc(P.brand.name) + '<span class="q">.news</span></bdi></a>';
   };
+  // the pane's one soft inner highlight: a diagonal streak, as on window glass (once per document)
+  function defs() {
+    if (document.getElementById('pane-hi')) return;
+    var d = document.createElement('div');
+    d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pane-hi" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0.14" stop-color="#fff" stop-opacity="0"/><stop offset="0.27" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.36" stop-color="#fff" stop-opacity="0.18"/>' +
+      '<stop offset="0.48" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>';
+    document.body.appendChild(d.firstChild);
+  }
 
   // ---- Controls ----
   UI.icon = icon;
-  UI.button = function (label, o) { // o: {main, icon, busy, disabled, attrs, cls, href}
+  UI.button = function (label, o) { // o: {main, icon, flip, busy, disabled, attrs, cls, href}
     o = o || {};
     var tag = o.href ? 'a' : 'button';
     return '<' + tag + (o.href ? ' href="' + o.href + '"' : ' type="button"') + ' class="btn' + (o.main ? ' btn--main' : '') + (o.cls ? ' ' + o.cls : '') + '"' +
       (o.busy ? ' aria-busy="true"' : '') + (o.disabled ? ' aria-disabled="true"' : '') + (o.attrs || '') + '>' +
       (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span>' + esc(label) + '</span></' + tag + '>';
   };
-  UI.follow = function (main) { // Follow ⇄ Following in place (UI.wire), then the toast
-    return UI.button(t('follow'), { main: main, attrs: ' data-follow aria-pressed="false"' });
-  };
+  UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow aria-pressed="false"' }); };
   UI.subjects = function (rows) { // All, then the subjects the rows have, most rows first
     var n = {};
     rows.forEach(function (r) { var k = r.subject.split('.')[0]; n[k] = (n[k] || 0) + 1; });
@@ -100,8 +120,7 @@
   function chip(code, sel, name) {
     return '<button type="button" class="chip" data-subject="' + esc(code) + '" aria-pressed="' + (code === sel) + '">' + esc(name || t('subject_' + code)) + '</button>';
   }
-  // the whole chips that fit, then `{n} more` (UI.fit). codes: subject codes, or [code, name] for a chip that is not
-  // a subject (search's Stories · Reports)
+  // the whole chips that fit, then `{n} more` (UI.fit). codes: subject codes, or [code, name] for one that is not a subject
   UI.chips = function (codes, sel, label) {
     sel = sel || 'all';
     return '<div class="chips" role="group" aria-label="' + esc(label || t('filter')) + '">' + chip('all', sel, t('all')) +
@@ -123,76 +142,35 @@
   UI.oneSource = function () { return UI.state(t('oneSource'), { one: true }); };
   function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
   UI.test = function (it, h) { return it.test || (h && h.test) || fromStress(it) ? UI.state(t('testContent')) : ''; };
-  UI.whose = function (h) { return '<p class="facts">' + esc(h.line) + '</p>'; };
+  UI.whose = function (h) { return '<p class="whose">' + esc(h.line) + '</p>'; };
   UI.countFacts = function (it, at) { // the count sentence, once, and the time
     return '<p class="facts">' + dots([figs(P.countLine(it).sentence)].concat(at ? ['<span class="mono">' + esc(P.time(at)) + '</span>'] : [])) + '</p>';
   };
   UI.readMark = function () { return '<span class="read">' + icon('check', 'i--s') + esc(t('read')) + '</span>'; };
-  // A headline that opens: the whole block is the link; under it whose headline it is
+  // A headline; the whole block is the link when href is given (null: no link)
   UI.headline = function (h, tag, cls, href) {
-    return '<a class="open" href="' + (href || '#') + '"><' + tag + ' class="' + cls + '"' + la(h.lang) + '>' + esc(h.text) + '</' + tag + '></a>';
+    var inner = '<' + tag + ' class="' + cls + '"' + la(h.lang) + '>' + esc(h.text) + '</' + tag + '>';
+    return href === null ? inner : '<a class="open" href="' + (href || '#') + '">' + inner + '</a>';
   };
-  UI.photo = function (ph) {
-    return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" width="1200" height="800" style="width:100%;height:auto;display:block" onerror="this.parentNode.remove()">' +
+  UI.photo = function (ph) { // a credited photograph in the page (a record's, after its summary)
+    return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" width="1200" height="800" style="width:100%;height:auto;display:block;filter:var(--img)" onerror="this.parentNode.remove()">' +
       '<figcaption class="facts">' + esc(t('photoCredit', { outlet: ph.creditOutlet })) + '</figcaption></figure>';
   };
 
-  // ---- What a happening has: who reported it, the exact words, the story over days. Ink, in one order everywhere;
-  // each is told by its name, its figure and its own form (the count and blocks, quotation marks, the line of days) ----
-  // o.hero: the outlets are printed as the count figure, so `who` does not print them twice
-  UI.sectionsOf = function (it, o) {
-    o = o || {};
-    var f = [{ k: 'who', name: t('whoReported'), n: o.hero ? null : it.outlets, unit: t('figOutlets', { n: it.outlets }) }];
-    var q = it.quotes ? it.quotes.length : it.quote ? null : 0;
-    if (q !== 0) f.push({ k: 'words', name: t('exactWords'), n: q }); // a row from the edition carries one quote, not the count
-    if (it.story) f.push({ k: 'story', name: t('howUnfolded'), n: it.story.developments, unit: t('figDevelopments', { n: it.story.developments }) });
-    return f;
-  };
-  function secNum(f) { return f.n === null || f.n === undefined ? '' : '<span class="sh-n"><b class="fig" dir="ltr">' + esc(P.count(f.n)) + '</b>' + (f.unit ? ' ' + esc(f.unit) : '') + '</span>'; }
-  UI.sectionHead = function (f, o) { // a section's name and its figure, ink; a link when o.href. o: {href, tag, id}
-    o = o || {};
-    var tag = o.href ? 'a' : (o.tag || 'h2');
-    return '<' + tag + ' class="sh"' + (o.id ? ' id="' + o.id + '"' : '') + (o.href ? ' href="' + o.href + '"' : '') + '><span class="sh-name"' + la(f.lang) + '>' + esc(f.name) + '</span>' + secNum(f) + '</' + tag + '>';
-  };
-  UI.section = function (f, body, o) { // one section of a record: its heading over a hairline, then its body. o: {id}
-    o = o || {};
-    var hid = id('sh');
-    return '<section class="section" data-sec="' + f.k + '"' + (o.id ? ' id="' + o.id + '"' : '') + ' aria-labelledby="' + hid + '">' +
-      UI.sectionHead(f, { id: hid }) + '<div class="sec-body">' + body + '</div></section>';
-  };
-  UI.strip = function (secs, o) { // under a beam: each section's figure and unit (or its name), ink; links when o.hrefs
-    var hrefs = (o && o.hrefs) || {};
-    return '<ul class="strip">' + secs.map(function (f) {
-      var inner = f.n === null || f.n === undefined ? '<span' + la(f.lang) + '>' + esc(f.name) + '</span>' : '<b class="fig" dir="ltr">' + esc(P.count(f.n)) + '</b> ' + esc(f.unit || f.name);
-      return '<li>' + (hrefs[f.k] ? '<a href="' + hrefs[f.k] + '">' + inner + '</a>' : inner) + '</li>';
-    }).join('') + '</ul>';
-  };
-  UI.count = function (it, o) { // the reach, as the hero figure; the sentence is what a screen reader hears. o: {small}
-    o = o || {};
-    var c = P.countLine(it), fig = function (n, unit, s) {
-      return '<span class="count-f" aria-hidden="true"><b class="count-n' + (s ? ' count-n--s' : '') + '" dir="ltr">' + (n === null ? esc(P.dash) : esc(P.count(n))) + '</b><span class="count-u">' + esc(unit) + '</span></span>';
-    };
-    return '<div class="count"><p class="vh">' + esc(c.sentence) + '</p>' + fig(c.k, t('figOutlets', { n: c.k }), o.small) + fig(c.l, t('figLanguages', { n: c.l }), true) + '</div>';
-  };
-  UI.outlets = function (it) { // one ink block an outlet, the count printed; one outlet says so
-    var k = it.outlets, D = P.data();
-    return '<div class="outlets"><div class="blocks" aria-hidden="true">' + new Array(k + 1).join('<i></i>') + '</div>' +
-      (k === 1 ? UI.oneSource() : '<p class="facts">' + figs(t('outletsOfN', { k: k, N: D.monitoredOutlets })) + '</p>') + '</div>';
-  };
-
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
-  // Known lenses (web/src/lib/lenses.ts, DESIGN.md); the set grows: a lens the registry does not know takes the next
-  // free slot of the spectrum (slot-5, slot-6), a seventh takes ink and its name until the set is revisited.
-  var SHAPE = {
-    markets: '<circle cx="6" cy="6" r="5"/>',
-    cyber: '<rect x="1.5" y="1.5" width="9" height="9"/>',
-    health: '<path d="M6 0.6 L11.4 6 L6 11.4 L0.6 6 Z"/>',
-    policy: '<path d="M6 1 L11.4 11 L0.6 11 Z"/>', // open for the founder: the mark's own shape
-    'slot-5': '<path d="M3.2 1.2 H8.8 L11.6 6 L8.8 10.8 H3.2 L0.4 6 Z"/>',
-    'slot-6': '<rect x="0.6" y="3.4" width="10.8" height="5.2"/>'
+  // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
+  // (slot-5, slot-6); a seventh is a clear pane and its name until the set is revisited.
+  var SHAPE = { // [the pane, its highlight inset 1.5 px] on a 22 px grid; strokes on half pixels so the 1 px rim lands crisp at 2x
+    reader: ['<rect x="4.5" y="2.5" width="13" height="17" rx="1.5"/>', '<rect x="6" y="4" width="10" height="14" rx="0.5"/>'],
+    markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'],
+    cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'],
+    health: ['<path d="M11 1.5 L20.5 11 L11 20.5 L1.5 11 Z"/>', '<path d="M11 3.6 L18.4 11 L11 18.4 L3.6 11 Z"/>'],
+    policy: ['<path d="M11 2.5 L20.5 19.5 L1.5 19.5 Z"/>', '<path d="M11 5.6 L18 18 L4 18 Z"/>'], // open for the founder: the mark's own shape
+    'slot-5': ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'],
+    'slot-6': ['<rect x="1.5" y="6.5" width="19" height="9" rx="1.5"/>', '<rect x="3" y="8" width="16" height="6" rx="0.5"/>']
   };
   var KNOWN = { // short names and plain lines are the product's (lenses.ts); names and taglines come from the API when it gives them
-    reader: { short: 'Reader', name: 'General reader', plain: "what happened, and why it matters" },
+    reader: { short: 'Reader', name: 'General reader', plain: 'what happened, and why it matters' },
     cyber: { short: 'Cyber', name: 'Cybersecurity / GRC', plain: "who's exposed by this, and what to fix first" },
     markets: { short: 'Markets', name: 'Finance / Trader', plain: 'what the reports say it means for listed companies' },
     health: { short: 'Health' }, policy: { short: 'Policy' }
@@ -204,131 +182,203 @@
     if (unknown.indexOf(slug) < 0) unknown.push(slug);
     return ['slot-5', 'slot-6'][unknown.indexOf(slug)] || 'ink';
   }
-  function apiLens(slug) { var L = window.DATA_READINGS ? DATA_READINGS.lenses : []; return L.filter(function (l) { return l.slug === slug; })[0] || {}; }
-  UI.lensMark = function (slug) { // the lens's shape in its hue; Reader and a lens past the sixth have none
-    var s = SHAPE[slotOf(slug)];
-    return s ? '<svg class="lm" data-lens="' + slotOf(slug) + '" viewBox="0 0 12 12" aria-hidden="true" focusable="false">' + s + '</svg>' : '';
-  };
-  function lensOf(r, o) { // one reading as the picker and the brief need it
-    var k = KNOWN[r.lens] || {}, api = apiLens(r.lens), name = r.name || api.name || k.name || r.lens;
-    return { slug: r.lens, slot: slotOf(r.lens), name: name, short: k.short || name.split(/[\s/]+/)[0], plain: k.plain || api.tagline,
-      text: r.text, points: r.points || [], summary: r.summary, k: r.k, locked: (o.locked || []).indexOf(r.lens) >= 0, busy: o.busy === r.lens };
+  UI.slotOf = slotOf;
+  function apiLenses() { return window.DATA_READINGS ? DATA_READINGS.lenses : []; }
+  function lensOf(slug, name, o) { // one lens as the bar, the scope and the brief need it
+    var k = KNOWN[slug] || {}, api = apiLenses().filter(function (l) { return l.slug === slug; })[0] || {};
+    name = name || api.name || k.name || slug;
+    return { slug: slug, slot: slotOf(slug), name: name, short: k.short || name.split(/[\s/]+/)[0], plain: k.plain || api.tagline,
+      locked: ((o && o.locked) || []).indexOf(slug) >= 0, busy: !!o && o.busy === slug };
   }
-  // The readings a record has: Reader (white light, the record everyone reads) first, then each professional reading.
-  // o: {locked: [slug], busy: slug} — the reader's state (free readings spent; a reading being written), never data.
-  UI.readingsOf = function (it, o) {
-    o = o || {};
-    var rs = it.readings || [], reader = rs.filter(function (r) { return r.lens === 'reader'; })[0] ||
-      { lens: 'reader', summary: it.summary, k: it.reports ? it.reports.length : null };
-    return [reader].concat(rs.filter(function (r) { return r.lens !== 'reader'; })).map(function (r) { return lensOf(r, o); });
-  };
-  // The lenses a reader can read through (the API's set, Reader first): Today's "Read the day as"
+  // The lenses a reader can read through: the API's set (/api/v1/lenses), Reader first, the rest in the API's order.
+  // o: {locked: [slug], busy: slug}: the reader's state (free readings spent; a reading being written), never data.
   UI.lensSet = function (o) {
-    var L = window.DATA_READINGS ? DATA_READINGS.lenses : [];
-    return L.filter(function (l) { return l.slug === 'reader'; }).concat(L.filter(function (l) { return l.slug !== 'reader'; }))
-      .map(function (l) { return lensOf({ lens: l.slug, name: l.name }, o || {}); });
+    var L = apiLenses(), rest = L.filter(function (l) { return l.slug !== 'reader'; }).map(function (l) { return lensOf(l.slug, l.name, o); });
+    return [lensOf('reader', null, o)].concat(rest);
   };
-  // "Also read as": on an edition item or a record that has a professional reading, each lens's mark and name
-  UI.readAs = function (it, o) {
-    var pro = UI.readingsOf(it, o).slice(1);
-    if (!pro.length) return '';
-    return '<p class="readas"><span class="readas-l">' + esc(dt('alsoReadAs')) + '</span>' + pro.map(function (r) {
-      return '<span class="readas-i" data-lens="' + r.slot + '">' + UI.lensMark(r.slug) + '<span lang="en" dir="ltr">' + esc(r.short) + '</span></span>';
+  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader a clear sheet.
+  // o: {s: 14 px, no highlight}. Swap this function (and tokens.css's pane and chosen-state blocks) to change the object.
+  UI.lensMark = function (slug, o) {
+    var slot = slotOf(slug), sh = SHAPE[slot] || SHAPE.reader;
+    return '<svg class="pane' + (o && o.s ? ' s' : '') + '" data-lens="' + slot + '" viewBox="0 0 22 22" aria-hidden="true" focusable="false">' +
+      sh[0].replace('/>', ' class="pb"/>') + sh[1].replace('/>', ' class="ph"/>') + '</svg>';
+  };
+  // the full record behind an item (an edition item carries no readings; the kit holds them on its records)
+  function recordOf(it) {
+    var D = P.data();
+    return [it, D.recordReading, D.record, window.DATA_READINGS && DATA_READINGS.record].filter(function (r) { return r && r.id === it.id && r.readings; })[0] || it;
+  }
+  function readingOf(it, slug) { return (recordOf(it).readings || []).filter(function (r) { return r.lens === slug; })[0]; }
+  UI.readingOf = readingOf;
+  UI.readsOf = function (it) { // the professional lenses that read this happening
+    return UI.lensSet().slice(1).map(function (l) { return l.slug; }).filter(function (s) { return readingOf(it, s); });
+  };
+  UI.scopeK = function (slug) { return P.data().edition.filter(function (it) { return readingOf(it, slug); }).length; };
+  // "<Lens> read", one per lens that reads this happening; the chosen lens's shows (tokens.css .lit .lread.on)
+  UI.lensRead = function (it) {
+    var set = UI.lensSet();
+    return '<span class="lreads">' + UI.readsOf(it).map(function (s) {
+      var l = set.filter(function (x) { return x.slug === s; })[0];
+      return '<span class="lread" data-l="' + s + '" data-lens="' + l.slot + '">' + UI.lensMark(s, { s: 1 }) + '<span>' + withName('lensRead', l.short) + '</span></span>';
+    }).join('') + '</span>';
+  };
+
+  // ---- The lens state: a reading mode for the day, kept where the kit keeps page state (the address) and for the
+  // rest of the day's visit (session storage, keyed by the edition's day). Nothing reorders. ----
+  function lensKey() { return 'prism.d.lens:' + P.data().pulledAt.slice(0, 10); }
+  UI.lensNow = function () {
+    var ok = UI.lensSet().map(function (l) { return l.slug; }), q = new URLSearchParams(location.search).get('lens'), s = null;
+    try { s = sessionStorage.getItem(lensKey()); } catch (e) { s = null; } // storage off (private mode, file:// policy): the address alone holds it
+    return [q, s].filter(function (x) { return ok.indexOf(x) >= 0; })[0] || 'reader';
+  };
+  function keepLens(slug) {
+    try { sessionStorage.setItem(lensKey(), slug); } catch (e) { /* storage off: the address below still holds it */ }
+    var u = new URL(location.href);
+    if (slug === 'reader') u.searchParams.delete('lens'); else u.searchParams.set('lens', slug);
+    history.replaceState(history.state, '', u);
+  }
+
+  // ---- The lens bar: the one glass object. A radio group: Reader, then each lens, the chosen one flooded ----
+  UI.lensBar = function (o) { // o: {lens, locked, solid}
+    o = o || {};
+    var set = UI.lensSet(o), cur = o.lens || 'reader';
+    if (set.length < 2) return '';
+    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('readDayAs')) + '" data-lens="' + slotOf(cur) + '">' +
+      '<span class="seat" aria-hidden="true"></span>' + set.map(function (l) {
+        var on = l.slug === cur;
+        return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
+          (l.locked ? ' aria-label="' + esc(dt('lensSpent', { lens: l.short })) + '"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
+          (l.locked ? icon('lock', 'i--s') : '') + '</button>';
+      }).join('') + '</div>';
+  };
+  // the day at rest; under a lens, its scope, computed from the edition; a lens with nothing today says so
+  UI.scope = function () {
+    var n = P.data().edition.length;
+    return '<p class="scope" role="status">' + UI.lensSet().map(function (l) {
+      if (l.slug === 'reader') return '<span data-l="reader">' + esc(P.day(P.data().pulledAt)) + '</span>';
+      var k = UI.scopeK(l.slug);
+      return '<span data-l="' + l.slug + '" data-lens="' + l.slot + '">' + UI.lensMark(l.slug, { s: 1 }) +
+        (k ? '<b lang="en" dir="ltr">' + esc(l.short) + '</b> ' + figs(dt('readsKofN', { k: k, n: n })) : withName('noneToday', l.short, {}, true)) + '</span>';
     }).join('') + '</p>';
   };
-  // Deprecated names the four screens still call until they move (.context/t081d/remap-for-screens.md); delete then.
-  // The old split is no longer drawn: where a screen asks for it, it gets the ink strip of figures it linked from.
-  UI.facesOf = function (it, o) { return UI.sectionsOf(it, o); };
-  UI.band = function (f, o) { return UI.sectionHead(f, o); };
-  UI.face = function (f, body, o) { return UI.section(f, body, o); };
-  UI.faceMark = function () { return ''; };
-  UI.split = function (secs, o) { return UI.strip(secs, o); };
-  var PICKS = {}; // a picker's readings, by its id, for the click that chooses one
-  function key(r, i, at, pk) {
-    var on = i === at, attrs = pk.target ? ' role="tab" aria-selected="' + on + '" aria-controls="' + pk.target + '"' : ' aria-pressed="' + on + '"';
-    return '<button type="button" class="lens-key" data-lens="' + r.slot + '" data-pick="' + i + '"' + attrs + (r.busy ? ' aria-busy="true"' : '') +
-      (r.locked ? ' aria-label="' + esc(dt('lensSpent', { lens: r.short })) + '"' : '') + '>' + UI.lensMark(r.slug) +
-      '<span lang="en" dir="ltr">' + esc(r.short) + '</span>' + (r.locked ? icon('lock', 'i--s') : '') + '</button>';
-  }
-  // The lens picker: a key per reading (mark, short name). o: {at, target: the brief's id (tabs), else a choice (Today), label}.
-  // Plain on purpose: its material and motion wait for the visual concept.
-  UI.lensPicker = function (rs, o) {
-    o = o || {};
-    if (rs.length < 2) return '';
-    var pid = id('lens'), lid = pid + '-l', at = o.at || 0;
-    PICKS[pid] = rs;
-    return '<div class="lens" id="' + pid + '"' + (o.target ? ' data-target="' + o.target + '"' : '') + '><p class="label lens-label" id="' + lid + '">' +
-      esc(o.label || dt('readItAs')) + '</p><div class="lens-keys"' + (o.target ? ' role="tablist"' : ' role="group"') + ' aria-labelledby="' + lid + '">' +
-      rs.map(function (r, i) { return key(r, i, at, o); }).join('') + '</div>' +
-      '<p class="facts lens-note" role="status">' + (o.target ? '' : note(rs[at])) + '</p></div>';
-  };
-  function note(r) { // without a brief (Today), the picker itself says what a locked or a busy lens is missing
-    return r.locked ? esc(dt('lensFree', { n: LENS_READS_FREE })) : r.busy ? esc(dt('writing', { lens: r.short })) : '';
-  }
 
-  // ---- The brief: the record read through one lens. A lens speaking draws its 4 px edge; Reader keeps the room, unruled ----
-  function briefHead(r) {
-    return '<div class="brief-head">' + UI.lensMark(r.slug) + '<h2 class="sec-h"' + (r.slug === 'reader' ? '' : ' lang="en" dir="ltr"') + '>' +
-      esc(r.slug === 'reader' ? dt('theBrief') : dt('lensRead', { lens: r.short })) + '</h2></div>';
+  // ---- A happening: its count, its languages, its words ----
+  UI.count = function (it) { // the hero figure and its sentence; hue only when the chosen lens reads it (.lit)
+    var k = it.outlets, full = t('outletsOfN', { k: k, N: P.data().monitoredOutlets });
+    var of = full.replace(new RegExp('(^|\\D)' + P.count(k) + '(?!\\d)'), '$1').replace(/^[\s,،]+|[\s,،]+$/g, '');
+    return '<div class="fig-c" data-reads="' + UI.readsOf(it).join(' ') + '"><p class="vh">' + esc(full) + '</p><span class="fig-n" aria-hidden="true" dir="ltr">' +
+      esc(P.count(k)) + '</span><span class="fig-t">' + UI.lensRead(it) + '<span aria-hidden="true">' + figs(of) + '</span></span></div>';
+  };
+  UI.langs = function (it) { // how many languages, then each named in its own script
+    var head = t('outletsLanguages', { k: it.outlets, l: it.languages.length }).split(' · ')[1];
+    return '<p class="langs"><b>' + figs(head) + '</b>' + it.languages.map(function (c) {
+      return '<span lang="' + esc(c) + '" dir="' + P.dirOf(c) + '">' + esc(P.langName(c)) + '</span>';
+    }).join('') + '</p>';
+  };
+  UI.quote = function (q, label) { // direct speech, verbatim, italic record voice, the opening mark hung; speaker, role, outlet, time
+    var who = q.speaker ? '<b>' + esc(q.speaker) + '</b>' + (q.role ? ', ' + esc(q.role) : '') + '<br>' : '';
+    var src = [q.lang !== P.params.lang ? '<span' + la(q.lang) + '>' + esc(P.langName(q.lang)) + '</span>' : null, esc(q.outlet)].filter(Boolean).join(' · ');
+    return '<figure class="qt"' + edge(q.lang) + '>' + (label ? '<p class="label">' + esc(label) + '</p>' : '') + '<blockquote' + la(q.lang) + '>“' + esc(q.text) + '”</blockquote>' +
+      '<figcaption>' + who + '<bdi>' + src + '</bdi>' + (q.publishedAt ? ' <span class="mono" dir="ltr">' + esc(P.time(q.publishedAt)) + '</span>' : '') + '</figcaption></figure>';
+  };
+  UI.said = function (q) { // reported speech: body text, its label, no marks
+    return '<div class="said"' + edge(q.lang) + '><p' + la(q.lang) + '>' + esc(q.text) + '</p><p class="label">' + esc(t('reportedSpeech')) + '</p><p class="facts">' +
+      dots(P.quoteLine(q).map(esc)) + '</p></div>';
+  };
+  UI.progress = function (k, n, o) { // where the reader is: "k of n", End past the last
+    var tag = (o && o.tag) || 'p';
+    return '<' + tag + ' class="kn">' + figs(k > n ? dt('end') : dt('kOfN', { k: k, n: n })) + '</' + tag + '>';
+  };
+  // The cover: the photograph dissolving into the ground (or none: the figure grows), the headline, the count,
+  // the languages, a quote. o: {k, n (k of n), tag (h2), href (the headline's link; null: none), photo (false: withheld), quote (true: the item's)}
+  UI.cover = function (it, o) {
+    o = o || {};
+    var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? esc(t('photoCredit', { outlet: ph.creditOutlet })) : '', q = o.quote === true ? it.quote : o.quote;
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '"' + edge(h.lang) + '>' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="" width="1200" height="675" ' +
+      'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
+      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
+      UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +
+      (it.outlets === 1 ? UI.oneSource() : '') + (q ? UI.quote(q) : '') + '</div></article>';
+  };
+  // A row: the count leads, the headline, languages · time, and "<Lens> read" when the chosen lens reads it.
+  // o: {read, href, tag ('li'; 'div' inside another list item)}
+  UI.row = function (it, o) {
+    o = o || {};
+    var h = P.headline(it), tag = o.tag || 'li', l = Array.isArray(it.languages) ? it.languages.length : null;
+    var meta = [l === null ? null : figs(t('outletsLanguages', { k: it.outlets, l: l }).split(' · ')[1]), '<span class="mono">' + esc(P.time(it.latestPublishedAt)) + '</span>'];
+    return '<' + tag + ' class="ri row" data-subject="' + esc(it.subject.split('.')[0]) + '" data-reads="' + UI.readsOf(it).join(' ') + '"' + edge(h.lang) + '>' + UI.test(it, h) +
+      '<span class="ri-n" aria-hidden="true" dir="ltr">' + esc(P.count(it.outlets)) + '</span><div>' + UI.headline(h, 'h3', 'row-h', o.href || 'record.html') +
+      '<p class="vh">' + esc(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '</p><div class="ri-m">' + dots(meta.filter(Boolean)) + UI.lensRead(it) + '</div>' +
+      (it.outlets === 1 ? UI.oneSource() : '') + (o.read ? UI.readMark() : '') + '</div></' + tag + '>';
+  };
+  UI.reportRow = function (r) { // one report: its time in the gutter, the outlet and [n], the headline as printed, linking to it
+    return '<li' + edge(r.lang) + '><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + esc(r.outlet) +
+      (r.n ? ' <span class="mono" dir="ltr">[' + r.n + ']</span>' : '') + '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + '>' + esc(r.title) + '</a></div></li>';
+  };
+  UI.reports = function (list) { return '<ol class="reps">' + list.map(UI.reportRow).join('') + '</ol>'; };
+
+  // ---- Sections of a record: who reported it, the exact words, the story over days. Ink: a name, a figure, a rule ----
+  UI.sectionsOf = function (it, o) { // o.hero: the outlets are the count figure, so `who` does not print them twice
+    o = o || {};
+    var f = [{ k: 'who', name: t('whoReported'), n: o.hero ? null : it.outlets, unit: t('figOutlets', { n: it.outlets }) }];
+    var q = it.quotes ? it.quotes.length : it.quote ? null : 0;
+    if (q !== 0) f.push({ k: 'words', name: t('exactWords'), n: q });
+    if (it.story) f.push({ k: 'story', name: t('howUnfolded'), n: it.story.developments, unit: t('figDevelopments', { n: it.story.developments }) });
+    return f;
+  };
+  function secNum(f) { return f.n === null || f.n === undefined ? '' : '<span class="sh-n"><b class="fig" dir="ltr">' + esc(P.count(f.n)) + '</b>' + (f.unit ? ' ' + esc(f.unit) : '') + '</span>'; }
+  UI.sectionHead = function (f, o) { // a section's name and its figure over a 2 px ink rule; a link when o.href. o: {href, tag, id}
+    o = o || {};
+    var tag = o.href ? 'a' : (o.tag || 'h2');
+    return '<' + tag + ' class="sh"' + (o.id ? ' id="' + o.id + '"' : '') + (o.href ? ' href="' + o.href + '"' : '') + (tag === 'button' ? ' type="button"' : '') +
+      '><span class="sh-name"' + la(f.lang) + '>' + esc(f.name) + '</span>' + secNum(f) + '</' + tag + '>';
+  };
+  UI.section = function (f, body, o) { // o: {id}
+    o = o || {};
+    var hid = id('sh');
+    return '<section class="section" data-sec="' + f.k + '"' + (o.id ? ' id="' + o.id + '"' : '') + ' aria-labelledby="' + hid + '">' +
+      UI.sectionHead(f, { id: hid }) + '<div class="sec-body">' + body + '</div></section>';
+  };
+  UI.strip = function (secs, o) { // each section's figure and unit (or its name), ink; links when o.hrefs
+    var hrefs = (o && o.hrefs) || {};
+    return '<ul class="strip">' + secs.map(function (f) {
+      var inner = f.n === null || f.n === undefined ? '<span' + la(f.lang) + '>' + esc(f.name) + '</span>' : '<b class="fig" dir="ltr">' + esc(P.count(f.n)) + '</b> ' + esc(f.unit || f.name);
+      return '<li>' + (hrefs[f.k] ? '<a href="' + hrefs[f.k] + '">' + inner + '</a>' : inner) + '</li>';
+    }).join('') + '</ul>';
+  };
+  UI.outlets = function (it) { // out of how many; one outlet says so
+    return it.outlets === 1 ? UI.oneSource() : '<p class="sec-l">' + figs(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '</p>';
+  };
+
+  // ---- The brief: one layer per lens in one grid cell; the chosen one shows. Ink text, the lens's label and 2 px rule
+  // in its hue; who wrote it before what it says (README). A lens that does not read this happening says so ----
+  UI.readingsOf = function (it) { return recordOf(it).readings || []; };
+  function summaryOf(it) {
+    var R = recordOf(it), k = Array.isArray(R.reports) ? R.reports.length : R.reports;
+    return R.summary ? '<p class="bnote">' + figs(t('summaryNote', { k: k || 0 })) + '</p><p class="bt"' + la('en') + '>' + esc(R.summary) + '</p>' : '';
   }
-  function point(r) { return function (p) { return '<li class="body">' + (UI.lensMark(r.slug) || '<i class="pt"></i>') + '<span>' + esc(p) + '</span></li>'; }; }
-  function briefBody(r) {
-    if (r.locked) {
-      return '<p class="label">' + esc(dt('lensFree', { n: LENS_READS_FREE })) + '</p><p class="body">' + esc(dt('lensThrough', { lens: r.short })) +
-        ' <span lang="en" dir="ltr">' + esc(r.plain || '') + '</span></p><p class="btn-row">' + UI.button(dt('signIn'), { main: true }) + '</p>';
+  function layerBody(it, l) {
+    var r = l.slug === 'reader' ? null : readingOf(it, l.slug);
+    if (l.slug === 'reader') return summaryOf(it);
+    if (l.locked) {
+      return '<p class="bnote">' + esc(dt('lensFree', { n: LENS_READS_FREE })) + '</p><p class="bt">' + withName('lensThrough', l.short) + ' <span lang="en" dir="ltr">' +
+        esc(l.plain || '') + '</span></p><p class="btn-row">' + UI.button(dt('signIn'), { main: true }) + '</p>';
     }
-    if (r.busy) return '<p class="facts" role="status">' + esc(dt('writing', { lens: r.short })) + '</p>' + UI.loading(1);
-    if (!r.text && r.summary) return '<p class="facts">' + figs(t('summaryNote', { k: r.k || 0 })) + '</p><p class="body"' + la('en') + '>' + esc(r.summary) + '</p>';
-    if (!r.text) return '';
-    return '<p class="facts">' + esc(t('readingNote')) + '</p><p class="body"' + la('en') + '>' + esc(r.text) + '</p>' +
-      '<ul class="points"' + la('en') + '>' + r.points.map(point(r)).join('') + '</ul>';
+    if (l.busy) return '<p class="bnote" role="status">' + withName('writing', l.short) + '</p>' + UI.loading(1);
+    if (!r) return '<p class="bnone">' + withName('noneHere', l.short) + '</p>' + summaryOf(it);
+    return '<p class="bnote">' + esc(t('readingNote')) + '</p><p class="bt"' + la('en') + '>' + esc(r.text) + '</p>' +
+      ((r.points || []).length ? '<ul class="pts"' + la('en') + '>' + r.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '');
   }
-  UI.briefInner = function (r) { return briefHead(r) + briefBody(r); };
-  UI.brief = function (r, o) { // o: {id (the picker's target)}
+  function layerHead(l, tag) {
+    var name = l.slug === 'reader' ? '<span>' + esc(dt('theBrief')) + '</span>' : '<span lang="en" dir="ltr">' + esc(l.short) + '</span><span lang="en" dir="ltr">' + esc(l.name) + '</span>';
+    return '<' + tag + ' class="bl">' + UI.lensMark(l.slug) + name + '</' + tag + '>';
+  }
+  UI.brief = function (it, o) { // o: {lens (chosen), locked, busy, tag (the label's heading level, h2)}
     o = o || {};
-    return '<section class="brief" data-lens="' + r.slot + '"' + (o.id ? ' id="' + o.id + '" role="tabpanel"' : '') + '>' + UI.briefInner(r) + '</section>';
-  };
-
-  // ---- The beam: a happening. Ink headline (white light), its figures in ink, and the lenses it can be read through ----
-  // o: {lead, href, photo, hrefs (a section's figure links to it)}. lead: the headline at full size and the count figure.
-  UI.beam = function (it, o) {
-    o = o || {};
-    var h = P.headline(it), lead = !!o.lead, secs = UI.sectionsOf(it).filter(function (f) { return !lead || f.k !== 'who'; }); // a lead prints its outlets as the count
-    return '<article class="beam' + (lead ? '' : ' beam--compact') + '"' + edge(h.lang) + '>' + UI.test(it, h) +
-      UI.headline(h, lead ? 'h2' : 'h3', 'beam-h', o.href || 'record.html') + UI.whose(h) +
-      (lead ? UI.count(it) + '<p class="facts mono">' + esc(P.time(it.latestPublishedAt)) + '</p>' + (o.photo && it.photo ? UI.photo(it.photo) : '') : '') +
-      UI.strip(secs, { hrefs: o.hrefs }) + UI.readAs(it) + (it.outlets === 1 ? UI.oneSource() : '') + '</article>';
-  };
-
-  // ---- Rows: a happening not opened, plain ink; a hairline between ----
-  UI.row = function (it, o) { // o: {read, href}
-    o = o || {};
-    var h = P.headline(it);
-    return '<li class="row" data-subject="' + esc(it.subject.split('.')[0]) + '"' + edge(h.lang) + '>' + UI.test(it, h) +
-      UI.headline(h, 'h3', 'row-h', o.href || 'record.html') + UI.countFacts(it, it.latestPublishedAt) + (it.outlets === 1 ? UI.oneSource() : '') +
-      (o.read ? '<p>' + UI.readMark() + '</p>' : '') + '</li>';
-  };
-  UI.reportRow = function (r) { // a record's report: [n], outlet and time, the headline as printed, linking to the report
-    return '<li class="row"' + edge(r.lang) + '><p class="facts">' + dots(['<span class="mono">[' + r.n + ']</span>', esc(r.outlet), '<span class="mono">' + esc(P.time(r.publishedAt)) + '</span>']) +
-      '</p><a class="open" href="' + url(r.url) + '"><h3 class="row-h"' + la(r.lang) + '>' + esc(r.title) + '</h3></a></li>';
-  };
-
-  // ---- Quotes ----
-  UI.quoteLine = function (q) { // speaker · role, then language · outlet · time together as the line's last part
-    var parts = P.quoteLine(q), who = [q.speaker, q.role].filter(Boolean).length, n = q.publishedAt ? 2 : 1;
-    var other = q.lang !== P.params.lang ? P.langName(q.lang) : null;
-    var fmt = function (p) { return p === other ? '<span' + la(q.lang) + '>' + esc(p) + '</span>' : esc(p); };
-    var tail = parts.slice(who).map(fmt), ot = '<span dir="' + P.dirOf(P.params.lang) + '">' + tail.slice(-n).map(function (p, i) {
-      return i ? '<span class="mono">' + p + '</span>' : '<bdi>' + p + '</bdi>';
-    }).join('&nbsp;·&nbsp;') + '</span>';
-    return '<p class="facts">' + (who ? dots(parts.slice(0, who).map(esc)) : '') + dots(tail.slice(0, -n).concat([ot])) + '</p>';
-  };
-  UI.quote = function (q, label) { // direct speech, verbatim; label: an optional label above it (Translated)
-    return '<figure class="quote"' + edge(q.lang) + '>' + (label ? '<p class="label">' + esc(label) + '</p>' : '') +
-      '<blockquote' + la(q.lang) + '><q>' + esc(q.text) + '</q></blockquote>' + UI.quoteLine(q) + '</figure>';
-  };
-  UI.said = function (q) { // reported speech: its label, body text, no marks, no edge
-    return '<div class="said"' + edge(q.lang) + '><p class="label">' + esc(t('reportedSpeech')) + '</p><p class="body"' + la(q.lang) + '>' + esc(q.text) + '</p>' + UI.quoteLine(q) + '</div>';
+    var cur = o.lens || 'reader';
+    return '<section class="brief"><div class="stack" data-cur="' + cur + '">' + UI.lensSet(o).map(function (l) {
+      return '<div class="layer' + (l.slug === cur ? ' on' : '') + '" data-l="' + l.slug + '" data-lens="' + l.slot + '">' + layerHead(l, o.tag || 'h2') + layerBody(it, l) + '</div>';
+    }).join('') + '</div></section>';
   };
 
   // ---- The story over days ----
@@ -338,7 +388,7 @@
     return '<li class="tl-e"' + edge(h.lang) + '><span class="node' + (e.outlets === 1 ? ' node--one' : '') + '" aria-hidden="true"></span>' +
       '<p class="facts mono">' + esc(o.clock ? P.time(e.at).slice(-5) : P.time(e.at)) + '</p>' + UI.headline(h, 'h3', 'row-h', 'record.html') + UI.whose(h) +
       (e.outlets === 1 ? UI.oneSource() : '<p class="facts">' + figs(e.languages && e.languages.length ? t('countSentence', { k: e.outlets, l: e.languages.length })
-        : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) + '</p>') + '</li>'; // no language data: the outlets alone, never "in 1 language"
+        : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) + '</p>') + '</li>'; // no language data: the outlets alone
   };
   // The story header's four figures, each with its label; not counted: — and the words. Days and developments are links
   // (o.hrefs); outlets and languages open the Who reported it panel (spec 06) when o.panel names it, else links too.
@@ -348,24 +398,16 @@
       [S.languages && S.languages.length, 'figLanguages']];
     return '<p class="label">' + esc(t('whereItStands')) + '</p><div class="figs">' + f.map(function (x, i) {
       var ok = Number.isInteger(x[0]), tag = !ok ? 'div' : i > 1 && o.panel ? 'button type="button" data-open="' + o.panel + '" aria-haspopup="dialog"' : 'a href="' + ((o.hrefs || [])[i] || '#') + '"';
-      return '<' + tag + ' class="figure"><b class="count-n count-n--s' + (ok ? '' : ' nc') + '" dir="ltr">' + esc(ok ? P.count(x[0]) : P.dash) + '</b>' +
-        '<span class="count-u">' + esc(t(x[1], { n: ok ? x[0] : 2 })) + '</span>' + (ok ? '' : '<span class="facts">' + esc(t('notCounted')) + '</span>') + '</' + tag.split(' ')[0] + '>';
+      return '<' + tag + ' class="figure"><b class="fn' + (ok ? '' : ' nc') + '" dir="ltr">' + esc(ok ? P.count(x[0]) : P.dash) + '</b>' +
+        '<span class="fu">' + esc(t(x[1], { n: ok ? x[0] : 2 })) + '</span>' + (ok ? '' : '<span class="facts">' + esc(t('notCounted')) + '</span>') + '</' + tag.split(' ')[0] + '>';
     }).join('') + '</div>';
   };
 
-  // ---- The edition: where you are, how to move, the end ----
-  UI.progress = function (k, n, read) { // k: the current one (n + 1 = End); read: how many are read
-    var s = '';
-    for (var i = 1; i <= n; i++) {
-      s += '<a href="#" class="seg' + (i <= read && i !== k ? ' is-read' : '') + '"' + (i === k ? ' aria-current="step"' : '') + '>' + esc(P.count(i)) +
-        (i <= read && i !== k ? '<span class="vh"> ' + esc(t('read')) + '</span>' : '') + '</a>';
-    }
-    return '<nav class="progress" aria-label="' + esc(t('listName', { n: n })) + '">' + s + '<a href="#" class="seg seg--end"' + (k > n ? ' aria-current="step"' : '') + '>' + esc(dt('end')) + '</a></nav>';
-  };
-  UI.seqFoot = function (k, n) { // Previous · k of n · Next, pinned at the foot, inside the edition only
-    return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '">' +
-      UI.button(dt('previous'), { icon: 'back', flip: true, href: '#', disabled: k <= 1 }) + '<span class="pos" dir="ltr">' + esc(dt('kOfN', { k: k, n: n })) + '</span>' +
-      UI.button(k >= n ? dt('end') : dt('next'), { main: true, href: '#' }) + '</nav>';
+  // ---- The edition: Previous · k of n · Next at the end of a happening (in the page, not pinned), the End ----
+  UI.seqFoot = function (k, n, o) { // o: {prev, next: addresses}
+    o = o || {};
+    return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '">' + UI.button(dt('previous'), { icon: 'back', flip: true, href: o.prev || '#', disabled: k <= 1 }) +
+      UI.progress(k, n, { tag: 'span' }) + UI.button(k >= n ? dt('end') : dt('next'), { main: true, href: o.next || '#' }) + '</nav>';
   };
   UI.endBlock = function (D) {
     var n = D.edition.length;
@@ -375,7 +417,7 @@
       UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + '</div></section>';
   };
 
-  // ---- Panel, toast, loading, empty, error ----
+  // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
   UI.panel = function (pid, title, body, o) { // o: {static}: drawn open on the component sheet
     o = o || {};
     var hid = id('ph');
@@ -384,15 +426,15 @@
       '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">' + body + '</div></dialog>';
   };
   UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: — and the words
-    if (!S.outletsByLanguage) return '<p class="count"><b class="count-n nc">' + esc(P.dash) + '</b></p><p class="facts">' + esc(t('notCounted')) + '</p>';
+    if (!S.outletsByLanguage) return '<p class="figure"><b class="fn nc">' + esc(P.dash) + '</b></p><p class="facts">' + esc(t('notCounted')) + '</p>';
     return S.outletsByLanguage.map(function (g) {
       return '<div class="group"><h3 class="label"' + la(g.lang) + '>' + esc(P.langName(g.lang)) + ' <b class="fig" dir="ltr">' + esc(P.count(g.outlets.length)) + '</b></h3><ul>' +
         g.outlets.map(function (x) { return '<li><span' + la('en') + '>' + esc(x.name) + '</span><span class="facts">' + figs(P.count(x.reports) + ' ' + t('figReports', { n: x.reports })) + '</span></li>'; }).join('') + '</ul></div>';
     }).join('');
   };
   UI.toast = function (text, o) { return '<p class="toast' + (o && o.static ? ' toast--static' : '') + '" role="status" aria-live="polite">' + (text ? icon('check', 'i--s') + esc(text) : '') + '</p>'; };
-  UI.loading = function (n) { // still blocks the shape of a beam, announced
-    var one = '<span><i class="ph" style="width:92%;height:1.6em"></i><i class="ph" style="width:64%;height:1.6em;margin-top:6px"></i><i class="ph" style="width:40%;margin-top:12px"></i></span>';
+  UI.loading = function (n) { // still blocks the shape of a row, announced
+    var one = '<span><i class="skel" style="width:92%;height:1.4em"></i><i class="skel" style="width:64%;height:1.4em;margin-top:6px"></i><i class="skel" style="width:40%;margin-top:12px"></i></span>';
     return '<div class="loading" role="status"><span class="vh">' + esc(t('loading')) + '</span>' + new Array(n + 1).join(one) + '</div>';
   };
   UI.empty = function (key, vars) { return '<p class="body msg">' + esc(t(key, vars)) + '</p>'; };
@@ -400,33 +442,108 @@
 
   // ---- Navigation and the page shell ----
   var DEST = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
-  UI.dests = function (o) { // the five as words: along the top on a phone, down the rail from 1024
+  UI.dests = function (o) { // the five as words: under the wordmark on a phone, along the masthead from 1024
     return '<ul class="dests">' + DEST.map(function (d) {
       var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? P.navCount(moved) : null;
-      return '<li><a class="dest' + (cur ? ' is-current' : '') + (o.focus === d[0] ? ' is-focus' : '') + '" href="' + d[2] + '"' + (cur ? ' aria-current="page"' : '') +
+      return '<li><a class="dest' + (o.focus === d[0] ? ' is-focus' : '') + '" href="' + d[2] + '"' + (cur ? ' aria-current="page"' : '') +
         (c ? ' aria-label="' + esc(c.name) + '"' : '') + '>' + esc(t(d[1])) + (c ? '<span class="dest-n" aria-hidden="true" dir="ltr">' + esc(c.visible) + '</span>' : '') + '</a></li>';
     }).join('') + '</ul>';
   };
   UI.back = function (key) {
-    return '<a class="back" href="' + (key === 'backToday' ? 'today.html' : key === 'backSearch' ? 'search.html' : '#') + '">' + icon('back', 'i--s i--flip') + '<span>' + esc(t(key)) + '</span></a>';
+    return '<a class="tb" href="' + (key === 'backToday' ? 'today.html' : key === 'backSearch' ? 'search.html' : '#') + '">' + icon('back', 'i--flip') + '<span>' + esc(t(key)) + '</span></a>';
   };
-  UI.nav = function (o) { // o.rail: what the rail holds under the five from 1024 (the edition's contents, followed stories)
-    return '<header class="top">' + UI.wordmark() + '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav><div class="rail-more">' + (o.rail || '') + '</div></header>';
+  UI.mast = function (o, bar) { // the wordmark, the day or the lens's scope, the five; from 1024 the bar docks at its end
+    return '<header class="mast"><div class="mast-row">' + UI.wordmark() + UI.scope() + '</div><nav class="dests-nav" aria-label="' + esc(t('navLabel')) + '">' +
+      UI.dests(o) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
   };
-  // o: {kind: 'app'|'record', current, back, main, rail, detail, foot}. foot: the edition's Previous · k of n · Next
+  UI.tbar = function (o) { // a record's top: the way back, k of n (o.pos, markup), Share
+    return '<header class="tbar">' + UI.back(o.back || 'backToday') + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button></header>';
+  };
+  // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
-    return '<div class="shell"><a class="skip" href="#main">' + esc(t('skip')) + '</a><div class="shell-grid">' + UI.nav(o) +
-      '<div class="col"><main id="main" class="page" tabindex="-1">' + (o.back ? UI.back(o.back) : '') + o.main + '</main>' + (o.foot || '') + UI.footer() + '</div>' +
-      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div></div>' + UI.toast('');
+    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked }); };
+    return '<div class="shell" data-kind="' + (o.kind || 'app') + '" data-lens-root data-keep data-lens="' + slotOf(cur) + '" data-cur="' + cur + '">' +
+      '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.mast(o, bar()) + (o.kind === 'record' ? UI.tbar(o) : '') +
+      '<div class="shell-grid"><div class="rail"><div class="rail-more">' + (o.rail || '') + '</div></div>' +
+      '<div class="col"><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + '<div class="dock">' + bar() + '</div>' + UI.footer() + '</div>' +
+      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + '</div>';
   };
   var FOOT = ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'];
-  UI.footLine = function () { var at = P.data().pulledAt; return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + ' ' + P.time(at) })) + '</p>'; };
+  UI.footLine = function () { var at = P.data().pulledAt; return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + ' ' + P.time(at) })) + '</p>'; };
   UI.footer = function () {
     return '<footer class="foot"><ul class="foot-links">' + FOOT.map(function (k) { return '<li><a href="#">' + esc(t(k)) + '</a></li>'; }).join('') + '</ul>' +
       UI.footLine() + '<div class="font-warn"></div></footer>';
   };
 
-  // ---- Behaviour: chips, panels, clear, share; fitting ----
+  // ---- Behaviour: choosing a lens ----
+  function reduced() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function seat(b) { // the seat under the chosen segment (offsetLeft is physical, so a mirrored bar needs nothing more)
+    var on = b.querySelector('.lk[aria-checked="true"]'), st = b.querySelector('.seat');
+    if (!on || !st) return;
+    st.style.width = on.offsetWidth + 'px';
+    st.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+  }
+  function settle(st) {
+    if (st._a) { st._a.onfinish = null; st._a.cancel(); st._a = null; }
+    st.querySelectorAll('.layer').forEach(function (x) { x.classList.remove('in'); x.classList.toggle('on', x.dataset.l === st.dataset.cur); });
+  }
+  // The new reading spreads from the chosen pane like dye through water: a soft radial mask, inside the brief's own cell.
+  function diffuse(st, slug, from, instant) {
+    if (st.dataset.cur === slug) { if (!st._a) settle(st); return; }
+    settle(st);
+    st.dataset.cur = slug;
+    var next = st.querySelector('.layer[data-l="' + slug + '"]'), cs = getComputedStyle(st), ms = parseFloat(cs.getPropertyValue('--t-diffuse')) || 0;
+    if (!next || instant || !from || !ms || !next.animate) { settle(st); return; }
+    next.classList.add('on', 'in');
+    var r = st.getBoundingClientRect(), p = from.getBoundingClientRect(), x = p.left + p.width / 2 - r.left, y = p.top + p.height / 2 - r.top;
+    var far = Math.max(Math.hypot(x, y), Math.hypot(r.width - x, y), Math.hypot(x, r.height - y), Math.hypot(r.width - x, r.height - y));
+    var near = Math.hypot(Math.max(0, -x, x - r.width), Math.max(0, -y, y - r.height)), edgeW = parseFloat(cs.getPropertyValue('--diffuse-edge')) || 0;
+    next.style.setProperty('--x', x + 'px');
+    next.style.setProperty('--y', y + 'px');
+    st._a = next.animate([{ '--r': near + 'px' }, { '--r': (far + edgeW + 8) + 'px' }], { duration: ms, easing: cs.getPropertyValue('--ease-diffuse').trim() || 'ease-out' });
+    st._a.onfinish = function () { st._a = null; settle(st); };
+  }
+  // scope: a [data-lens-root] (the page's shell, or a sheet demo). from: the pane the change spreads from
+  function setLens(scope, slug, from, instant) {
+    instant = instant || reduced();
+    if (instant) scope.classList.add('snap');
+    scope.dataset.cur = slug;
+    scope.dataset.lens = slotOf(slug);
+    scope.querySelectorAll('.bar').forEach(function (b) {
+      b.dataset.lens = slotOf(slug);
+      b.querySelectorAll('.lk').forEach(function (k) { var on = k.dataset.l === slug; k.setAttribute('aria-checked', String(on)); k.tabIndex = on ? 0 : -1; });
+      seat(b);
+    });
+    scope.querySelectorAll('.scope > [data-l]').forEach(function (x) { x.classList.toggle('on', x.dataset.l === slug); });
+    scope.querySelectorAll('[data-reads]').forEach(function (f) {
+      var on = f.dataset.reads.split(' ').indexOf(slug) >= 0;
+      f.classList.toggle('lit', on);
+      f.querySelectorAll('.lread').forEach(function (x) { x.classList.toggle('on', on && x.dataset.l === slug); });
+    });
+    scope.querySelectorAll('.stack').forEach(function (st) { diffuse(st, slug, from, instant); });
+    if (instant) requestAnimationFrame(function () { requestAnimationFrame(function () { scope.classList.remove('snap'); }); });
+  }
+  UI.setLens = setLens;
+  function choose(k, instant, keep) {
+    var scope = k.closest('[data-lens-root]');
+    if (!scope) return;
+    setLens(scope, k.dataset.l, k.querySelector('.pane'), instant);
+    if (keep && scope.hasAttribute('data-keep')) keepLens(k.dataset.l);
+  }
+  function onKey(e, keep) { // a radio group: arrows move and choose, in reading order (mirrored right to left); Home, End
+    var k = e.target.closest && e.target.closest('.lk');
+    if (!k) return;
+    var ks = [].slice.call(k.parentNode.querySelectorAll('.lk')), i = ks.indexOf(k), rtl = getComputedStyle(k).direction === 'rtl';
+    var step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+    var nx = e.key === 'Home' ? ks[0] : e.key === 'End' ? ks[ks.length - 1] : step ? ks[(i + step + ks.length) % ks.length] : null;
+    if (!nx) return;
+    e.preventDefault();
+    e.stopPropagation(); // the edition's own arrow keys (ui-today.js) listen on the document
+    nx.focus();
+    choose(nx, true, keep);
+  }
+
+  // ---- Behaviour: chips, panels, clear, share, follow; fitting ----
   var TOAST_MS = 5000; // glass-and-motion.md: a toast stays 4–6 s
   function toast(root, text) {
     var el = root.querySelector('.toast:not(.toast--static)') || document.querySelector('.toast:not(.toast--static)');
@@ -446,19 +563,11 @@
     el.querySelector('span').textContent = t(on ? 'followingState' : 'follow');
     if (on) toast(root, t('followingState'));
   }
-  // Choosing a lens: the key is chosen and the brief swaps at once (the re-ink waits for the visual concept)
-  UI.choose = function (key) {
-    var pk = key.closest('.lens'), rs = PICKS[pk.id], at = Number(key.dataset.pick), r = rs[at], brief = pk.dataset.target && document.getElementById(pk.dataset.target);
-    pk.querySelectorAll('.lens-key').forEach(function (k, i) { k.setAttribute(brief ? 'aria-selected' : 'aria-pressed', String(i === at)); });
-    if (!brief) { pk.querySelector('.lens-note').innerHTML = note(r); return; }
-    brief.dataset.lens = r.slot;
-    brief.innerHTML = UI.briefInner(r);
-  };
-  function onClick(root, e) {
-    var el = e.target.closest('[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-pick],[data-follow]');
+  function onClick(root, e, keep) {
+    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow]');
     if (!el) return;
-    if (el.hasAttribute('data-open')) { var d = document.getElementById(el.dataset.open); d.opener = el; d.showModal(); }
-    else if (el.hasAttribute('data-pick')) UI.choose(el);
+    if (el.classList.contains('lk')) choose(el, e.detail === 0, keep); // a keyboard press (detail 0) swaps at once
+    else if (el.hasAttribute('data-open')) { var d = document.getElementById(el.dataset.open); d.opener = el; d.showModal(); }
     else if (el.hasAttribute('data-follow')) follow(root, el);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
     else if (el.classList.contains('chip-more')) { el.parentNode.setAttribute('data-wrap', ''); UI.fitChips(el.parentNode); }
@@ -479,16 +588,20 @@
     var n = chips.length, lang = row.closest('[lang]').lang;
     do { n -= 1; chips[n].hidden = true; more.textContent = t('more', { n: chips.length - n }, lang); } while (n > 1 && over(more));
   };
+  function lensRoots(root) { return (root.matches('[data-lens-root]') ? [root] : []).concat([].slice.call(root.querySelectorAll('[data-lens-root]'))); }
+  // after every draw and resize: frames shrink to their room, chips fit, the bar's seat sits, a redrawn part takes the lens
   UI.fit = function (root) {
-    root.querySelectorAll('.frame').forEach(function (f) { // a frame of a given width shrinks to the room it has
-      var w = parseFloat(f.style.getPropertyValue('--w')), cw = f.parentNode.clientWidth;
-      f.style.zoom = Math.min(1, cw / w);
-    });
+    root.querySelectorAll('.frame').forEach(function (f) { f.style.zoom = Math.min(1, f.parentNode.clientWidth / parseFloat(f.style.getPropertyValue('--w'))); });
     root.querySelectorAll('.chips').forEach(UI.fitChips);
+    lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
+    requestAnimationFrame(function () { root.querySelectorAll('.bar').forEach(function (b) { seat(b); b.classList.add('placed'); }); });
   };
-  UI.wire = function (root) {
+  UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
+    var keep = !o || o.keep !== false;
+    defs();
     edges(root);
-    root.addEventListener('click', function (e) { onClick(root, e); });
+    root.addEventListener('click', function (e) { onClick(root, e, keep); });
+    root.addEventListener('keydown', function (e) { onKey(e, keep); });
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
   };
@@ -499,7 +612,7 @@
     [/[਀-੿]+/, null, ['Noto Serif Gurmukhi', 'Anek Gurmukhi']], [/[஀-௿]+/, null, ['Noto Serif Tamil', 'Anek Tamil']], [/[ఀ-౿]+/, null, ['Noto Serif Telugu', 'Anek Telugu']],
     [/[ഀ-ൿ]+/, null, ['Noto Serif Malayalam', 'Anek Malayalam']], [/[଀-୿]+/, null, ['Noto Serif Oriya', 'Anek Odia']], [/[઀-૿]+/, null, ['Noto Serif Gujarati', 'Anek Gujarati']]];
   UI.faces = function () {
-    var text = document.body.textContent, out = [];
+    var text = document.body.textContent, out = [{ family: 'Newsreader', weight: 300, sample: '21' }];
     SCRIPTS.forEach(function (s) {
       var m = text.match(s[0]);
       if (m) s[2].forEach(function (f) { out.push({ family: f, weight: 400, sample: f === 'Geist Mono' ? '0123' : s[1] ? P.samples[s[1]] : m[0] }); });

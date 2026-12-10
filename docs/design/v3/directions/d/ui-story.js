@@ -19,9 +19,9 @@
   // itself; who reported it (outlets, languages) opens its panel. Each face is its band with its name, then its figures.
   function where(S) {
     var prov = S.status === 'provisional', langs = S.languages ? S.languages.length : null;
-    var storyBand = UI.band({ k: 'story', name: t('howUnfolded'), n: null }, { href: '#unf-h' });
-    var whoBand = UI.band({ k: 'who', name: t('whoReported'), n: null }, { tag: 'button' })
-      .replace('<button class="band"', '<button type="button" class="band" data-open="who" aria-haspopup="dialog"');
+    var storyBand = UI.sectionHead({ k: 'story', name: t('howUnfolded'), n: null }, { href: '#unf-h' });
+    var whoBand = UI.sectionHead({ k: 'who', name: t('whoReported'), n: null }, { tag: 'button' })
+      .replace('<button class="sh"', '<button class="sh" data-open="who" aria-haspopup="dialog"');
     return '<div class="where"><p class="label">' + esc(t('whereItStands')) + '</p><div class="where-faces">' +
       '<div class="st-face" data-face="story">' + storyBand + '<ul class="figs">' + figure(S.daysRunning, 'figDays', 'a class="figure" href="record.html"') +
       figure(S.developments, prov ? 'figReports' : 'figDevelopments', 'a class="figure" href="#unf-h"') + '</ul></div>' +
@@ -70,8 +70,8 @@
       drawn += es.length;
       return es.length ? '<h3 class="label tl-day">' + esc(d) + '</h3>' + list(es, true) : '';
     }).join('');
-    var band = UI.band({ k: 'story', name: t('howUnfolded'), n: S.developments, unit: t(S.status === 'provisional' ? 'figReports' : 'figDevelopments', { n: S.developments }) }, { tag: 'h2' });
-    return '<section class="unf" aria-labelledby="unf-h">' + band.replace('<h2 class="band"', '<h2 class="band" id="unf-h"') +
+    var band = UI.sectionHead({ k: 'story', name: t('howUnfolded'), n: S.developments, unit: t(S.status === 'provisional' ? 'figReports' : 'figDevelopments', { n: S.developments }) }, { tag: 'h2', id: 'unf-h' });
+    return '<section class="unf" aria-labelledby="unf-h">' + band +
       '<div class="tl" data-face="story">' + list(tl.slice(0, 3), false) + byDay + '</div>' +
       (S.developments > Math.min(drawn, tl.length) ? '<p class="older">' + UI.button(t('olderDevelopments')) + '</p>' : '') + '</section>';
   }
@@ -90,8 +90,8 @@
     var h = P.headline(e), f = entryFaces(e)[0];
     return '<article class="beam pane"' + edge(h.lang) + '><p class="facts mono">' + esc(P.time(e.at)) + '</p>' +
       UI.headline(h, 'h2', 'beam-h', 'record.html') + UI.whose(h) + entryCount(e) +
-      UI.split([Object.assign({}, f, { n: null })], { hrefs: { who: '#pane-who' } }) + '</article>' +
-      UI.face(f, UI.outlets(e) + '<ul class="rows">' + e.outletHeadlines.map(outletRow).join('') + '</ul>', { id: 'pane-who' });
+      UI.strip([Object.assign({}, f, { n: null })], { hrefs: { who: '#pane-who' } }) + '</article>' +
+      UI.section(f, UI.outlets(e) + '<ul class="rows">' + e.outletHeadlines.map(outletRow).join('') + '</ul>', { id: 'pane-who' });
   }
   function paneOn(root) { var d = root.querySelector('.detail'); return d && getComputedStyle(d).display !== 'none'; }
   function select(root, tl, i) { // from 1280 a headline in the timeline opens its entry in the pane; below, it opens the record
@@ -110,7 +110,7 @@
   function rail(D, S) {
     return '<p class="label rail-h">' + esc(t('storiesRunning')) + '</p><ul class="rail-list">' + D.stories.map(function (s) {
       var cur = s.slug === S.slug;
-      return '<li><a class="rail-it" data-face="story" href="#"' + (cur ? ' aria-current="page"' : '') + la('en') + '>' + UI.faceMark('story') +
+      return '<li><a class="rail-it" data-face="story" href="#"' + (cur ? ' aria-current="page"' : '') + la('en') + '>' +
         '<span><span class="rail-name">' + esc(s.label) + '</span><span class="facts">' + figs(t('developments', { d: s.developments })) + '</span></span></a></li>';
     }).join('') + '</ul>';
   }
