@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction D · concept 3 · Night edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- The kit's font host request (d/today.html), with Newsreader's optical-size axis and its light weights for the hero figure -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..600&amp;family=Anek+Latin:wght@400;500;600&amp;family=Anek+Devanagari:wght@400;600&amp;family=Anek+Kannada:wght@400;600&amp;family=Anek+Malayalam:wght@400;600&amp;family=Anek+Odia:wght@400;600&amp;family=Anek+Tamil:wght@400;600&amp;family=Anek+Telugu:wght@400;600&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@400;500&amp;family=Noto+Serif+Kannada:wght@400;500&amp;family=Noto+Serif+Malayalam:wght@400;500&amp;family=Noto+Serif+Oriya:wght@400;500&amp;family=Noto+Serif+Tamil:wght@400;500&amp;family=Noto+Serif+Telugu:wght@400;500&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+<style>
+/* Night edition. Black is the page; light is the type. A hue appears only where a lens speaks: its name, its mark,
+   the hero figure, the passages it adds. One glass object: the floating bar. Nothing else is translucent. */
+:root {
+  --f-rec: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-ui: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Malayalam", "Anek Odia", "Anek Tamil", "Anek Telugu", "Noto Nastaliq Urdu", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --ease-ink: cubic-bezier(0.65, 0, 0.35, 1); --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --t-press: 120ms; --t-ind: 280ms;
+}
+/* Dark (the edition's own theme). Text steps by luminance, never by hue: 93% · 66% · 52%, all past 4.5:1 on the ground */
+[data-theme="dark"] {
+  --ground: #0A0908; --ink: #EEEBE5; --ink-2: #ABA69E; --ink-3: #8C8880; --hair: rgb(238 235 229 / 0.11);
+  --img-dim: brightness(0.84) saturate(0.9);
+  /* lens hues re-tuned from d/tokens.css (same hue angles) up to L 0.80 for a black ground: they read as light, not paint */
+  --markets: #62D98B; --cyber: #C2A6FF; --reader: var(--ink);
+  /* the one glass: 80% warm-black tint over a 24px blur; text on it passes 4.5:1 over a white backdrop pixel */
+  --glass: rgb(20 19 17 / 0.62); --glass-rim: rgb(255 255 255 / 0.10); --glass-spec: rgb(255 255 255 / 0.22); --glass-dim: brightness(0.72);
+  --on-glass: #EEEBE5; --on-glass-2: #CFCAC2; --seat: rgb(255 255 255 / 0.11); --drop: 0 10px 24px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --ground: #F5F4F0; --ink: #141311; --ink-2: #57544E; --ink-3: #6B6862; --hair: rgb(20 19 17 / 0.12);
+  --img-dim: saturate(0.95);
+  --markets: #008118; --cyber: #7D4DBE; --reader: var(--ink);
+  --glass: rgb(250 249 246 / 0.66); --glass-rim: rgb(20 19 17 / 0.10); --glass-spec: rgb(255 255 255 / 0.9); --glass-dim: brightness(1.06);
+  --on-glass: #141311; --on-glass-2: #4A4741; --seat: rgb(20 19 17 / 0.08); --drop: 0 10px 24px rgb(20 19 17 / 0.14);
+  color-scheme: light;
+}
+@media (color-gamut: p3) { [data-theme="dark"] { --markets: color(display-p3 0.45 0.85 0.56); --cyber: color(display-p3 0.75 0.66 1); } }
+[data-lens="markets"] { --lh: var(--markets); } [data-lens="cyber"] { --lh: var(--cyber); } [data-lens="reader"] { --lh: var(--ink); }
+
+/* ---- The presentation sheet (not the product) ---- */
+* { box-sizing: border-box; }
+html { background: #000; }
+body { margin: 0; padding: 56px 48px 96px; color: #B9B4AC; font: 400 15px/1.5 var(--f-ui); }
+h1, h2, h3, p, ol, ul, li, figure, blockquote { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button { font: inherit; color: inherit; }
+.sheet-h { font: 400 15px/1.4 var(--f-ui); color: #B9B4AC; margin-bottom: 32px; }
+.sheet-h b { font: 500 22px/1.2 var(--f-rec); color: #EEEBE5; display: block; margin-bottom: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; margin-bottom: 64px; }
+.cap { margin-top: 14px; max-width: 390px; font-size: 14px; color: #B9B4AC; }
+.cap b { color: #EEEBE5; font-weight: 600; }
+.notes { max-width: 980px; counter-reset: n; }
+.notes li { counter-increment: n; display: grid; grid-template-columns: 32px 1fr; padding: 6px 0; color: #CFCAC2; }
+.notes li::before { content: counter(n); font: 500 12px/2 var(--f-mono); color: #8C8880; }
+.notes b { color: #EEEBE5; font-weight: 600; }
+
+/* ---- A device frame: the page scrolls inside, the bar floats over it ---- */
+.dev { position: relative; width: 390px; height: 844px; overflow: hidden; border-radius: 28px; background: var(--ground); color: var(--ink);
+  font: 400 16px/1.55 var(--f-ui); outline: 1px solid rgb(255 255 255 / 0.08); }
+.dev.dk { width: 1440px; height: 900px; border-radius: 12px; }
+.scr { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 140px; }
+.scr::-webkit-scrollbar { display: none; }
+.dev ::selection { background: var(--ink); color: var(--ground); }
+.dev :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.mono { font: 500 12px/1.3 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+/* masthead: the wordmark (once), the day */
+.mast { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 20px; }
+.wm { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--ink); text-decoration: none; font: 600 19px/1 "Newsreader", Georgia, serif; white-space: nowrap; }
+.wm .q { font-weight: 400; color: var(--ink-2); }
+.wm svg { width: 20px; height: 20px; }
+.mast-d { font-size: 14px; color: var(--ink-2); }
+
+/* ---- The stack: every lens state of a block in one grid cell, so a re-read never moves the layout ---- */
+.stack { display: grid; position: relative; }
+.stack > .st { grid-area: 1 / 1; visibility: hidden; min-width: 0; }
+.stack > .st.on, .stack > .st.out { visibility: visible; }
+.scan { position: absolute; inset-inline: 0; top: 0; height: 1px; background: var(--lh, var(--ink)); opacity: 0; pointer-events: none; z-index: 2; }
+
+/* ---- Today's cover: the photograph dissolves into the black; the type stands in what is left of its light ---- */
+.cv-img { position: relative; height: 288px; }
+.cv-img img { width: 100%; height: 100%; object-fit: cover; display: block; filter: var(--img-dim);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 34%, rgb(0 0 0 / 0.86) 48%, rgb(0 0 0 / 0.58) 62%, rgb(0 0 0 / 0.28) 78%, rgb(0 0 0 / 0.08) 90%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 0%, #000 34%, rgb(0 0 0 / 0.86) 48%, rgb(0 0 0 / 0.58) 62%, rgb(0 0 0 / 0.28) 78%, rgb(0 0 0 / 0.08) 90%, transparent 100%); }
+.cv-txt { position: relative; margin-top: -58px; padding: 0 20px; }
+.pos { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 10px; font: 600 14px/1.2 var(--f-ui); color: var(--lh); }
+.pos .kn { color: var(--ink-2); font-weight: 400; }
+.lm { width: 11px; height: 11px; fill: var(--lh); flex: none; }
+.hl { font: 500 31px/1.1 var(--f-rec); letter-spacing: -0.012em; text-wrap: balance; color: var(--ink); }
+.hl:lang(hi) { font-size: 27px; line-height: 1.5; letter-spacing: 0; }
+.whose { margin-top: 10px; font-size: 13px; line-height: 1.4; color: var(--ink-3); }
+/* the count: a monumental figure, light serif, lining numerals; its words beside it */
+.fig { display: flex; align-items: flex-end; gap: 14px; margin-top: 30px; }
+.fig-n { font: 300 176px/0.78 var(--f-rec); font-variation-settings: "opsz" 72; letter-spacing: -0.05em; margin-inline-start: -0.04em; font-variant-numeric: lining-nums; color: var(--lh, var(--ink)); }
+.fig-u { padding-bottom: 6px; font-size: 15px; line-height: 1.3; color: var(--ink); }
+.fig-s { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-3); }
+.fig-s .mono, .rm .mono, .kn .mono { font-size: 12px; color: inherit; }
+/* what a lens adds: its passage in its hue, in the record's voice */
+.pass { margin-top: 22px; font: 400 19px/1.42 var(--f-rec); color: var(--lh); text-wrap: pretty; }
+.pass-h { display: flex; align-items: center; gap: 8px; margin-top: 22px; font: 600 14px/1.2 var(--f-ui); color: var(--lh); }
+.pass-h .n2 { font-weight: 400; color: var(--ink-2); }
+.pass-h + .pass { margin-top: 8px; }
+.none { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+/* exact words: quotation marks hang, the record's voice, who said them beneath */
+.q { margin-top: 24px; }
+.q blockquote { font: 400 21px/1.36 var(--f-rec); text-indent: -0.42em; text-wrap: pretty; }
+.q blockquote:lang(hi) { font-size: 18px; line-height: 1.6; text-indent: 0; }
+.ql { margin-top: 8px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.ql .mono { color: var(--ink-3); font-size: 11px; }
+/* the rest of the edition: on a phone only the next one shows beneath the bar */
+.rest { margin: 32px 20px 0; border-top: 1px solid var(--hair); }
+.rest li { display: grid; grid-template-columns: 34px 1fr; padding: 16px 0 4px; }
+.rest .k { color: var(--ink-3); padding-top: 5px; }
+.rest .rh { font: 500 19px/1.25 var(--f-rec); color: var(--ink); }
+.rest .rm { margin-top: 4px; font-size: 13px; color: var(--ink-3); }
+.ph .rest li:nth-child(n+2) { display: none; }
+/* under a lens, what it does not read steps down in luminance: the lit passages are the brightest thing on the page */
+.st[data-speaks]:not([data-lens="reader"]) .rest .rh { color: var(--ink-2); }
+.st:not([data-speaks]) :is(.fig-n, .pass) { color: var(--ink); }
+
+/* ---- The open happening and the record ---- */
+.ph .cv > .cv-img { height: 300px; margin-top: -6px; }
+.ph .cv > .cv-img img { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.35) 6%, rgb(0 0 0 / 0.8) 13%, #000 22%, #000 40%, rgb(0 0 0 / 0.86) 52%, rgb(0 0 0 / 0.58) 64%, rgb(0 0 0 / 0.28) 79%, rgb(0 0 0 / 0.08) 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.35) 6%, rgb(0 0 0 / 0.8) 13%, #000 22%, #000 40%, rgb(0 0 0 / 0.86) 52%, rgb(0 0 0 / 0.58) 64%, rgb(0 0 0 / 0.28) 79%, rgb(0 0 0 / 0.08) 90%, transparent 100%); }
+.rec .cv-img { height: 232px; }
+.rec .cv-txt { margin-top: -64px; }
+.rec .hl { font-size: 28px; }
+.rec .fig-n { font-size: 140px; }
+.rec .fig { margin-top: 24px; }
+.brief { margin: 6px 20px 0; }
+.brief .body { margin-top: 12px; font-size: 16px; line-height: 1.6; color: var(--ink-2); max-width: 62ch; }
+.brief .note { margin-top: 12px; font-size: 13px; color: var(--ink-3); }
+.pts { margin-top: 16px; display: grid; gap: 10px; }
+.pts li { display: grid; grid-template-columns: 22px 1fr; font-size: 16px; line-height: 1.45; color: var(--lh); }
+.pts .lm { margin-top: 6px; }
+.sec { margin: 44px 20px 0; }
+.sec-h { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--hair); font: 600 18px/1.3 var(--f-ui); }
+.sec-h .mono { color: var(--ink-2); }
+.sec-l { margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+.reps li { display: grid; grid-template-columns: 48px 1fr; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.reps .mono { color: var(--ink-3); padding-top: 3px; }
+.reps .o { font-size: 13px; color: var(--ink-2); }
+.reps .t { margin-top: 2px; font: 400 17px/1.4 var(--f-rec); }
+.reps .t:is(:lang(hi), :lang(mr), :lang(kn), :lang(ml), :lang(or), :lang(ta), :lang(te)) { font-size: 16px; line-height: 1.6; }
+.reps .t:lang(ur) { font-size: 16px; line-height: 2.1; }
+.rep-sp { margin-top: 20px; }
+.rep-sp p { font-size: 16px; line-height: 1.6; }
+.rep-sp .lbl { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.story-n { margin-top: 12px; font: 500 21px/1.3 var(--f-rec); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; margin-top: 14px; border: 1.5px solid var(--ink); border-radius: 8px;
+  background: transparent; color: var(--ink); font: 600 15px/1 var(--f-ui); cursor: pointer; transition: transform var(--t-press) var(--ease-out); }
+.btn:active { transform: scale(0.97); }
+
+/* ---- The one glass object: the floating bar (lens choice above, navigation below) ---- */
+.bar { position: absolute; z-index: 5; inset-inline: 10px; bottom: 14px; padding: 6px; border-radius: 26px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 46%), var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.8) var(--glass-dim); backdrop-filter: blur(22px) saturate(1.8) var(--glass-dim);
+  border: 1px solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-spec), inset 0 -1px 0 rgb(255 255 255 / 0.04), var(--drop); color: var(--on-glass); }
+.bar::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(170deg, var(--glass-spec), rgb(255 255 255 / 0.05) 34%, rgb(255 255 255 / 0.02) 66%, rgb(255 255 255 / 0.10));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.ind { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 20px; background: var(--seat); transition: transform var(--t-ind) var(--ease-drawer), width var(--t-ind) var(--ease-drawer); }
+.lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 20px;
+  background: none; color: var(--on-glass-2); font: 500 15px/1 var(--f-ui); cursor: pointer; transition: color 160ms ease, transform var(--t-press) var(--ease-out); }
+.lk .lm { fill: currentColor; }
+.lk[aria-selected="true"] { color: var(--lh); font-weight: 600; }
+.lk:active { transform: scale(0.97); }
+.nav { display: flex; justify-content: space-between; margin-top: 2px; padding: 0 6px; }
+.nav a, .nav button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 6px; border: 0; background: none;
+  color: var(--on-glass-2); text-decoration: none; font: 400 15px/1 var(--f-ui); cursor: pointer; }
+.nav [aria-current] { color: var(--on-glass); font-weight: 600; }
+.nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.nav .mono { color: var(--on-glass-2); font-size: 12px; }
+.bar .wm { display: none; }
+
+/* ---- Desktop: a broadsheet night. The photograph lights the right of the page and dissolves leftward and down ---- */
+.dk .mast { position: absolute; top: 0; left: 0; right: 0; height: 88px; padding: 0 72px; z-index: 3; }
+.dk .mast .wm { display: none; }
+.dk .mast-d { font-size: 15px; }
+.dk .scr { padding: 0; overflow: hidden; }
+.dk .cv { position: relative; height: 900px; }
+.dk .cv-img { position: absolute; top: 0; right: 0; width: 900px; height: 600px; }
+.dk .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.35) 18%, rgb(0 0 0 / 0.8) 38%, #000 60%), linear-gradient(to bottom, #000 32%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 70%, transparent 78%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.35) 18%, rgb(0 0 0 / 0.8) 38%, #000 60%), linear-gradient(to bottom, #000 32%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 70%, transparent 78%); mask-composite: intersect; }
+.dk .cv-txt { position: absolute; left: 72px; top: 120px; width: 700px; margin: 0; padding: 0; }
+.dk .hl { font-size: 60px; line-height: 1.03; letter-spacing: -0.02em; }
+.dk .fig { margin-top: 28px; gap: 20px; }
+.dk .fig-n { font-size: 248px; }
+.dk .fig-s { font-size: 14px; }
+.dk .fig-u { font-size: 18px; padding-bottom: 12px; }
+.dk .q { margin-top: 30px; max-width: 600px; }
+.dk .q blockquote { font-size: 26px; }
+.dk .pass { font-size: 23px; max-width: 640px; }
+.dk .rest { position: absolute; right: 72px; top: 452px; width: 540px; margin: 0; }
+.dk .rest li { padding: 12px 0 0; }
+.dk .rest .rh { font-size: 19px; }
+.dk .bar { inset-inline: auto; left: 50%; transform: translateX(-50%); bottom: 22px; width: 940px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 28px; }
+.dk .bar .wm { display: inline-flex; color: var(--on-glass); font-size: 18px; margin-right: 18px; }
+.dk .bar .wm .q { color: var(--on-glass-2); }
+.dk .nav { order: 1; margin: 0 auto 0 0; gap: 4px; padding: 0; }
+.dk .nav a { padding: 0 10px; }
+.dk .seg { order: 2; width: 380px; }
+
+/* ---- Fallbacks: no backdrop-filter, reduced transparency, more contrast: the bar becomes an opaque raised surface ---- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { [data-theme="dark"] .bar { background: #1C1A18; } [data-theme="light"] .bar { background: #FFFFFF; } }
+@media (prefers-reduced-transparency: reduce) { [data-theme="dark"] .bar { background: #1C1A18; backdrop-filter: none; -webkit-backdrop-filter: none; } [data-theme="light"] .bar { background: #FFFFFF; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-contrast: more) { .bar { backdrop-filter: none; -webkit-backdrop-filter: none; border-color: var(--ink); } [data-theme="dark"] .bar { background: #000; } [data-theme="light"] .bar { background: #FFF; } }
+.lowend .bar { backdrop-filter: none; -webkit-backdrop-filter: none; background: #1C1A18; }
+@media (prefers-reduced-motion: reduce) { :root { --t-ind: 0ms; --t-press: 0ms; } .btn:active, .lk:active { transform: none; } }
+</style>
+</head>
+<body>
+<header class="sheet-h"><b>Direction D · concept 3 · Night edition</b>Bold through scale, not material. One glass object. A hue only where a lens speaks. Click a lens in frames 2, 3 and 5 to re-read.</header>
+<div class="row" id="phones-a"></div>
+<div class="row" id="desk"></div>
+<div class="row" id="phones-b"></div>
+<section class="notes" aria-label="How the concept works">
+<ol>
+<li><span><b>The idea.</b> A night edition: the page is black and the light is in the type, the photograph and one hue. Nothing is drawn; the product glows because everything else is quiet.</span></li>
+<li><span><b>The material.</b> Exactly one glass object, the floating bar (lens choice above, navigation below), and only because a photograph and the text scroll beneath it. Records, briefs, quotes and counts sit on the black itself.</span></li>
+<li><span><b>How a lens shows itself.</b> In type and figure only: its name and mark, the hero figure and the passages it adds take its hue; whatever the lens does not read steps down in luminance. A lens with no reading here says so in its hue and lights nothing.</span></li>
+<li><span><b>What carries the rest.</b> The count is a monumental light serif figure with its words beside it; quotes are the record's voice inside hanging marks, speaker, role, outlet and time beneath; the story is its name and a mono count of developments; each report keeps its own script.</span></li>
+<li><span><b>The signature.</b> The outlet count set at 152 px (236 px on desktop) in Newsreader Light, the brightest object on the page, and the one that turns the lens's colour.</span></li>
+<li><span><b>The one motion.</b> The re-read: a 1 px line in the new lens's hue scans down the block, paced by its height; above it the new reading is inked in slightly over-bright and settles, below it the old one remains. Never a crossfade; the layout never moves. Reduced motion swaps at once.</span></li>
+<li><span><b>Refused.</b> Ambient colour fields, tinted panes, glow halos, a second glass surface, cards, pills, icon rows, coloured state, any beam, band, fan or triangle; hue on who reported it, the words or the story.</span></li>
+<li><span><b>Fallbacks.</b> No backdrop-filter, reduced transparency or a low-end phone: the bar is an opaque raised #1C1A18 with the same rim; more contrast: black with an ink border. Lens hues get a P3 boost only where the screen has the gamut.</span></li>
+</ol>
+</section>
+<script src="../../../shared/data.js"></script>
+<script src="../../../shared/lib.js"></script>
+<script src="../../../shared/icons.js"></script>
+<script src="../../data-readings.js"></script>
+<script>
+(function () {
+  var D = DATA, RR = D.recordReading, E = D.edition;
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function firstSentence(s) { return s.split(/(?<=[.!?])\s+(?=[A-Z])/)[0]; }
+  function restOf(s) { return s.slice(firstSentence(s).length).trim(); }
+  // strings this concept adds; Hindi is a draft for testing type, as the kit's own are
+  var S = {
+    inLangs: ['in {l} languages', '{l} भाषाओं में'], kOfN: ['{k} of {n}', '{n} में से {k}'], ofN: ['of the {N} Prism reads', 'Prism के पढ़े {N} में से'],
+    noneToday: ['No {lens} reading in today’s edition', 'आज के संस्करण में {lens} रीडिंग नहीं'],
+    noneHere: ['No {lens} reading for this happening', 'इस ख़बर की {lens} रीडिंग नहीं'], readAs: ['Read as', 'इस तरह पढ़ें']
+  };
+  function s(k, v, lang) { return S[k][lang === 'hi' ? 1 : 0].replace(/\{(\w+)\}/g, function (_, n) { return v[n]; }); }
+  // the lens set, in the reader's order: Reader first, then the API's professional lenses (d/data-readings.js)
+  var KNOWN = { reader: 'Reader', markets: 'Markets', cyber: 'Cyber' };
+  var LENSES = ['reader'].concat(DATA_READINGS.lenses.map(function (l) { return l.slug; }).filter(function (x) { return x !== 'reader'; }).reverse());
+  var SHAPE = { markets: '<circle cx="6" cy="6" r="5"/>', cyber: '<rect x="1.5" y="1.5" width="9" height="9"/>' };
+  function mark(slug) { return SHAPE[slug] ? '<svg class="lm" viewBox="0 0 12 12" aria-hidden="true">' + SHAPE[slug] + '</svg>' : ''; }
+  function apiName(slug) { return (DATA_READINGS.lenses.filter(function (l) { return l.slug === slug; })[0] || {}).name; }
+  function reading(rec, slug) { return (rec.readings || []).filter(function (r) { return r.lens === slug; })[0]; }
+  // the mark and the wordmark, as web/src/lib/mark.ts draws them (the band is the system's one gradient)
+  var BAND = ['#ef4444', '#f59e0b', '#06b6d4', '#8b5cf6'], uid = 0;
+  function wordmark() {
+    var g = 'mk' + (uid++);
+    return '<a class="wm" href="#"><bdi dir="ltr" lang="en"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/>' +
+      '<rect x="2" y="19.5" width="20" height="2.75" fill="url(#' + g + ')"/><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">' +
+      BAND.map(function (c, i) { return '<stop offset="' + (i / 3) + '" stop-color="' + c + '"/>'; }).join('') + '</linearGradient></defs></svg>' +
+      '<span class="q">read</span>' + P.brand.name + '<span class="q">.news</span></bdi></a>';
+  }
+  function icon(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
+
+  // ---- blocks ----
+  function headline(it, lang, tag) {
+    var h = P.headline(it, lang);
+    return '<' + tag + ' class="hl" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</' + tag + '>' +
+      '<p class="whose">' + esc(h.line) + (it.photo ? ' · ' + esc(P.t('photoCredit', { outlet: it.photo.creditOutlet }, lang)) : '') + '</p>';
+  }
+  // words in the interface face, figures and times in mono (mono never sets prose)
+  function nums(str) { return esc(str).replace(/(\d[\d:.,]*)/g, '<span class="mono">$1</span>'); }
+  function figure(it, lang) {
+    var c = P.countLine(it, lang);
+    return '<div class="fig" role="img" aria-label="' + esc(c.sentence) + '"><span class="fig-n" aria-hidden="true">' + c.k + '</span><span class="fig-u" aria-hidden="true">' +
+      esc(P.t('figOutlets', { n: c.k }, lang)) + '<br>' + esc(s('inLangs', { l: c.l }, lang)) +
+      '<span class="fig-s">' + nums(s('ofN', { N: D.monitoredOutlets }, lang)) + ' · <span class="mono">' + P.time(it.latestPublishedAt, null, lang) + '</span></span></span></div>';
+  }
+  function quote(q, lang) {
+    if (!q) return '';
+    var line = P.quoteLine(q, lang), t = line.pop();
+    return '<figure class="q"><blockquote lang="' + q.lang + '" dir="' + P.dirOf(q.lang) + '">“' + esc(q.text) + '”</blockquote>' +
+      '<figcaption class="ql">' + line.map(esc).join(' · ') + ' · <span class="mono">' + t + '</span></figcaption></figure>';
+  }
+  function photo(it) { return it.photo ? '<figure class="cv-img"><img src="' + esc(it.photo.url) + '" alt="" width="1200" height="675" onerror="this.parentNode.style.visibility=\'hidden\'"></figure>' : '<div class="cv-img"></div>'; }
+
+  // Today's cover in one lens: the lens's lead is the first happening of the edition that it reads (kept in the edition's order)
+  function cover(slug, lang) {
+    var read = slug === 'reader' ? null : E.filter(function (it) { return it.id === RR.id && reading(RR, slug); }).map(function () { return RR; })[0];
+    var it = read || E[0], k = E.map(function (x) { return x.id; }).indexOf(it.id) + 1, r = read && reading(RR, slug);
+    var pos = slug === 'reader' ? '' : mark(slug) + '<span lang="en">' + KNOWN[slug] + '</span>';
+    var none = slug !== 'reader' && !read ? '<p class="none" style="color:var(--lh)">' + esc(s('noneToday', { lens: KNOWN[slug] }, lang)) + '</p>' : '';
+    var rest = E.filter(function (x) { return x.id !== it.id; }).map(function (x) {
+      var h = P.headline(x, lang), i = E.indexOf(x) + 1;
+      return '<li><span class="k mono">' + i + '</span><div><p class="rh" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</p><p class="rm">' +
+        nums(P.t('outletsLanguages', { k: x.outlets, l: x.languages.length }, lang)) + ' · <span class="mono">' + P.time(x.latestPublishedAt, null, lang) + '</span></p></div></li>';
+    }).join('');
+    return '<article class="cv">' + photo(it) + '<div class="cv-txt"><p class="pos">' + pos + '<span class="kn">' + nums(s('kOfN', { k: k, n: E.length }, lang)) + '</span></p>' +
+      headline(it, lang, 'h2') + none + figure(it, lang) +
+      (r ? '<p class="pass" lang="en">' + esc(firstSentence(r.text)) + '</p>' : '') + quote(it.quote, lang) + '</div><ol class="rest">' + rest + '</ol></article>';
+  }
+  // the brief of the open happening in one lens: the lens's own passages in its hue, the rest of its text in ink
+  function brief(rec, slug, lang) {
+    var r = slug === 'reader' ? { text: rec.summary, points: [] } : reading(rec, slug);
+    var head = '<p class="pass-h">' + mark(slug) + '<span lang="en">' + KNOWN[slug] + '</span>' + (slug !== 'reader' ? '<span class="n2" lang="en">' + esc(apiName(slug) || '') + '</span>' : '') + '</p>';
+    if (!r) return head + '<p class="none">' + esc(s('noneHere', { lens: KNOWN[slug] }, lang)) + '</p>' + brief(rec, 'reader', lang).replace(/^<p class="pass-h">[\s\S]*?<\/p>/, '');
+    return head + '<p class="pass">' + esc(firstSentence(r.text)) + '</p><p class="body">' + esc(restOf(r.text)) + '</p>' +
+      (r.points.length ? '<ul class="pts">' + r.points.map(function (p) { return '<li>' + mark(slug) + '<span>' + esc(p) + '</span></li>'; }).join('') + '</ul>' : '') +
+      '<p class="note">' + esc(slug === 'reader' ? P.t('summaryNote', { k: rec.outlets }, lang) : P.t('readingNote', {}, lang)) + '</p>';
+  }
+  // a lens "speaks" in a layer only when it has a reading there; a silent lens keeps its name and mark, lights nothing else
+  function speaks(l) { return l === 'reader' || !!reading(RR, l); }
+  function stack(fn, lens) {
+    return '<div class="stack">' + LENSES.map(function (l) { return '<div class="st' + (l === lens ? ' on' : '') + '" data-lens="' + l + '"' + (speaks(l) ? ' data-speaks' : '') + '>' + fn(l) + '</div>'; }).join('') + '<i class="scan"></i></div>';
+  }
+  function record(lens, lang) {
+    var reps = RR.outletHeadlines.map(function (h) {
+      return '<li><span class="mono">' + P.time(h.publishedAt, null, lang) + '</span><div><p class="o">' + esc(h.outlet) + '</p><p class="t" lang="' + h.lang + '" dir="' + P.dirOf(h.lang) + '">' + esc(h.title) + '</p></div></li>';
+    }).join('');
+    var rep = RR.quotes.filter(function (q) { return q.speech === 'reported'; })[0], dir = RR.quotes.filter(function (q) { return q.speech === 'direct'; })[0];
+    return '<article class="rec">' + photo(RR) + '<div class="cv-txt">' + headline(RR, lang, 'h1') + stack(function () { return figure(RR, lang); }, lens) + quote(dir, lang) + '</div>' +
+      '<section class="brief">' + stack(function (l) { return brief(RR, l, lang); }, lens) + '</section>' +
+      '<section class="sec" id="who"><h2 class="sec-h">' + P.t('whoReported', {}, lang) + '<span class="mono">' + RR.outlets + ' of ' + D.monitoredOutlets + '</span></h2>' +
+      '<p class="sec-l">' + RR.split.regional + ' ' + P.t('kind_regional', {}, lang) + ' · ' + RR.split.national + ' ' + P.t('kind_national', {}, lang) + '</p><ol class="reps">' + reps + '</ol></section>' +
+      '<section class="sec"><h2 class="sec-h">' + P.t('exactWords', {}, lang) + '</h2><p class="sec-l">' + P.t('exactRule', {}, lang) + '</p>' + quote(dir, lang) +
+      '<div class="rep-sp"><p lang="' + rep.lang + '">' + esc(rep.text) + '</p><p class="lbl">' + P.t('reportedSpeech', {}, lang) + '</p><p class="ql">' + P.quoteLine(rep, lang).map(esc).join(' · ') + '</p></div></section>' +
+      '<section class="sec"><h2 class="sec-h">' + P.t('partOf', {}, lang) + '<span class="mono">' + esc(P.t('developments', { d: RR.story.developments }, lang)) + '</span></h2>' +
+      '<p class="story-n">' + esc(RR.story.label) + '</p><button class="btn" type="button">' + P.t('follow', {}, lang) + '</button></section></article>';
+  }
+  function bar(lens, lang, navKind) {
+    var keys = LENSES.map(function (l) {
+      return '<button class="lk" role="tab" type="button" data-l="' + l + '" data-lens="' + l + '" aria-selected="' + (l === lens) + '">' + mark(l) + '<span lang="en">' + KNOWN[l] + '</span></button>';
+    }).join('');
+    var nav = navKind === 'record'
+      ? '<a href="#">' + icon('back') + P.t('navToday', {}, lang) + '</a><span class="kn" style="line-height:44px">' + nums(s('kOfN', { k: 2, n: E.length }, lang)) + '</span><button type="button">' + icon('share') + P.t('share', {}, lang) + '</button>'
+      : ['navToday', 'navStories', 'navSearch', 'navFollowing', 'navYou'].map(function (k, i) { return '<a href="#"' + (i ? '' : ' aria-current="page"') + '>' + P.t(k, {}, lang) + '</a>'; }).join('');
+    return '<nav class="bar" aria-label="' + P.t('navLabel', {}, lang) + '">' + wordmark() + '<div class="seg" role="tablist" aria-label="' + s('readAs', {}, lang) + '"><span class="ind"></span>' + keys + '</div><div class="nav">' + nav + '</div></nav>';
+  }
+
+  // ---- frames ----
+  function frame(o) {
+    var lang = o.lang || 'en';
+    var body = o.kind === 'today'
+      ? '<header class="mast">' + wordmark() + '<span class="mast-d">' + esc(P.t('editionHead', { date: P.day(D.pulledAt, lang) }, lang)) + '</span></header>' + stack(function (l) { return cover(l, lang); }, o.lens)
+      : record(o.lens, lang);
+    return '<div><div class="dev ' + (o.dk ? 'dk' : 'ph') + '" id="' + o.id + '" data-theme="' + (o.theme || 'dark') + '" lang="' + lang + '"><div class="scr">' + body + '</div>' +
+      bar(o.lens, lang, o.kind === 'today' ? 'today' : 'record') + '</div><p class="cap"><b>' + o.n + '</b> ' + o.cap + '</p></div>';
+  }
+  document.getElementById('phones-a').innerHTML = [
+    frame({ id: 'f1', n: '1', kind: 'today', lens: 'reader', cap: 'Today, first screen. The Reader: white light, no hue anywhere but the mark’s band.' }),
+    frame({ id: 'f2', n: '2', kind: 'today', lens: 'markets', cap: 'Markets chosen. Its lead comes up, its figure and passage are lit, the rest steps down.' }),
+    frame({ id: 'f3', n: '3', kind: 'record', lens: 'markets', cap: 'The lead open, read as Markets: count, exact words, then the brief under the bar.' }),
+    frame({ id: 'f4', n: '4', kind: 'record', lens: 'markets', cap: 'The record, further down: who reported it, each in its own script. Ink only.' })
+  ].join('');
+  document.getElementById('desk').innerHTML = frame({ id: 'f5', n: '5', kind: 'today', lens: 'reader', dk: true, cap: 'Today at 1440. The photograph lights the right of the page and dissolves into it.' });
+  document.getElementById('phones-b').innerHTML = [
+    frame({ id: 'f6', n: '6', kind: 'today', lens: 'reader', theme: 'light', cap: 'Frame 1 in daylight. Same system: ink on paper, the bar a pale glass.' }),
+    frame({ id: 'f7', n: '7', kind: 'today', lens: 'reader', lang: 'hi', cap: 'The lead in Hindi: Amar Ujala’s own headline in Noto Serif Devanagari, interface in Hindi.' })
+  ].join('');
+
+  // ---- behaviour: the bar's seat follows the chosen lens; the block re-reads under a scan line ----
+  function seat(barEl) {
+    var on = barEl.querySelector('.lk[aria-selected="true"]'), ind = barEl.querySelector('.ind');
+    ind.style.width = on.offsetWidth + 'px'; ind.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+  }
+  function reread(st, slug) {
+    var cur = st.querySelector('.st.on'), nxt = st.querySelector('.st[data-lens="' + slug + '"]'), line = st.querySelector('.scan');
+    st.getAnimations({ subtree: true }).forEach(function (a) { a.finish(); });
+    if (!nxt || nxt === cur) return;
+    cur.classList.remove('on'); nxt.classList.add('on');
+    if (reduce) return;
+    var h = st.offsetHeight, dur = Math.max(360, Math.min(820, h * 0.75)), opt = { duration: dur, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
+    cur.classList.add('out');
+    line.dataset.lens = slug;
+    nxt.animate([{ clipPath: 'inset(-80px 0 100% 0)' }, { clipPath: 'inset(-80px 0 0% 0)' }], opt); // -80px: the cover photo runs up under the masthead
+    nxt.animate([{ filter: 'brightness(1.5)' }, { filter: 'brightness(1)' }], { duration: dur + 240, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }); // freshly inked, a touch over-bright, then settles
+    cur.animate([{ clipPath: 'inset(-80px 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }], opt).finished.then(function () { cur.classList.remove('out'); });
+    line.animate([{ transform: 'translateY(0)', opacity: 0.9 }, { transform: 'translateY(' + h + 'px)', opacity: 0.9, offset: 0.97 }, { transform: 'translateY(' + h + 'px)', opacity: 0 }], opt);
+  }
+  document.querySelectorAll('.dev').forEach(function (dev) {
+    var barEl = dev.querySelector('.bar');
+    barEl.addEventListener('click', function (e) {
+      var k = e.target.closest('.lk'); if (!k) return;
+      barEl.querySelectorAll('.lk').forEach(function (b) { b.setAttribute('aria-selected', String(b === k)); });
+      seat(barEl);
+      dev.querySelectorAll('.stack').forEach(function (st) { reread(st, k.dataset.l); });
+    });
+    barEl.querySelector('.seg').addEventListener('keydown', function (e) { // arrow keys move along the tabs, no animation on a keyboard toggle
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var ks = [].slice.call(barEl.querySelectorAll('.lk')), i = ks.indexOf(document.activeElement); if (i < 0) return;
+      ks[(i + (e.key === 'ArrowRight' ? 1 : ks.length - 1)) % ks.length].focus();
+    });
+  });
+  // frame 4 opens at "Who reported it"; frame 3 a little down, so the brief runs under the bar
+  function place() {
+    document.querySelectorAll('.bar').forEach(seat);
+    var f4 = document.querySelector('#f4 .scr'); f4.scrollTop = document.querySelector('#f4 #who').offsetTop - 12;
+  }
+  P.ready([{ family: 'Newsreader', weight: 300, sample: '21' }, { family: 'Anek Latin', weight: 400, sample: P.samples.latin }, { family: 'Geist Mono', weight: 500, sample: '14:21' },
+    { family: 'Noto Serif Devanagari', weight: 500, sample: P.samples.deva }]).then(function () { place(); setTimeout(place, 200); });
+})();
+</script>
+</body>
+</html>

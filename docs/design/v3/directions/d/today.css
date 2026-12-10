@@ -1,0 +1,93 @@
+/* Direction D · Today (cover, sequence, End) and the parts the record page shares (the brief with no data, the story).
+   Screen layout only: every value is a token from tokens.css or one of the three local measures below. No hue here. */
+.shell {
+  --td-side: 556px;     /* the right part of the desktop page: the rest of the day, or the open happening's brief */
+  --td-side-top: 312px; /* where that part starts under the lead's photograph: where the photograph has gone dark */
+  --td-tbar: 48px;      /* the edition's top bar (tokens.css .tbar) */
+  --td-photo-h: 540px;  /* the desktop cover photograph (tokens.css .cv-img) */
+}
+.shell[data-kind="app"] .tbar { display: none; }
+.td-h { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); margin: var(--s-6) 0 var(--s-5); }
+
+/* ---- The cover. On a phone with a photograph, the quote waits for the open happening: the next story stays on
+   the first screen. Without a photograph the quote takes the photograph's place (system.md §9). ---- */
+.td-front .cv:not(.cv--bare) .qt, .td-lb { display: none; }
+.td-side .rest { margin-top: var(--s-6); }
+.td-ed { margin-top: var(--s-4); }
+/* the whole row is the way in (the headline's link stretched over it) */
+.ri { position: relative; }
+.ri a.open::after { content: ""; position: absolute; inset: 0; }
+
+/* ---- Everything reported today ---- */
+.td-all { margin-top: var(--s-9); }
+.td-all .chips { margin-top: var(--s-4); }
+.td-all .rows { margin-top: var(--s-2); }
+
+/* ---- One happening open ---- */
+.td-more { margin-top: var(--s-7); }
+.td-more > * + * { margin-top: var(--s-7); }
+.td-seq .qt { margin-top: var(--s-6); }
+/* the story it belongs to: the name in the record voice, the developments, Follow in its place */
+.td-story > * + * { margin-top: var(--s-2); }
+.td-story .open { display: flex; align-items: center; min-height: var(--target); } /* a one-line story name is still a 44 px target */
+.td-who { margin-top: var(--s-5); }
+.st-n { font: var(--w-mid) var(--fs-5)/1.3 var(--f-record); text-wrap: balance; color: var(--ink); }
+.st-n:not(:lang(en)) { line-height: 1.6; }
+.td-story .btn { margin-top: var(--s-3); }
+/* a happening the data holds no brief for: under a lens, one honest line; under Reader, nothing */
+.td-none .layer:not(.on) { display: none; }
+.td-none:has(.layer.on[data-l="reader"]) { display: none; }
+.td-gap { min-width: var(--target); }
+/* the End holds the whole edition again, so its scope line is back in the masthead (ruling: where a list is on screen);
+   under 375 px it has no room beside the wordmark and Menu, and the End's own line carries the day */
+@container page (min-width: 375px) { [data-view="end"] .shell[data-kind="record"] .mast .scope { display: grid; } }
+
+/* ---- The End: the day closes on its own figures, every one it held, then a way on ---- */
+.td-end .end { border-top: 0; padding-top: var(--s-8); }
+.td-end .end h2 { font: var(--w-mid) var(--fs-head-bare)/1.06 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.016em; text-wrap: balance; }
+.td-end .end h2:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; letter-spacing: 0; }
+.td-end .end .body { color: var(--ink-2); }
+.td-end .btn-row { margin-top: var(--s-5); }
+.td-recap { margin-top: var(--s-7); }
+
+/* ---- A step slides the next happening in from the side it comes from; the cover and the End just appear ---- */
+main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap or swipe; a key steps instantly (ui-today.js) */
+@keyframes td-step { from { opacity: 0; transform: translateX(calc(var(--td-dx, 1) * var(--s-6))); } }
+@media (prefers-reduced-motion: reduce) { main.td-in { animation: none; } }
+
+/* ---- From 1024: the photograph lights the top right of the page, under the masthead ---- */
+@container page (min-width: 1024px) {
+  .td-front .cv:not(.cv--bare) .qt { display: block; }
+  .td-end .end { position: sticky; top: 0; }
+  .td-seq .cv-img { top: calc(-1 * (var(--mast-h-d) + var(--td-tbar))); }
+  .td-lb { display: block; margin-top: var(--s-6); max-width: 58ch; }
+  .td-lbt { margin-top: var(--s-2); font: var(--w-text) var(--fs-3)/1.6 var(--f-record); color: var(--ink-2); } /* its first sentence, whole */
+  .td-lb .more-link { margin-top: var(--s-2); }
+  .td-side .rest { margin-top: var(--s-7); }
+  .td-end .end h2 { font-size: var(--fs-head-d); }
+  .td-end .end h2:not(:lang(en)) { font-size: var(--fs-8); }
+}
+/* From 1280: two parts. The lead (or the open happening) on the left, its photograph top right, and under the
+   photograph the rest of the day (or the open happening's brief, its record and its story). The End: the closing
+   words left, the day's six right. */
+@container page (min-width: 1280px) {
+  .td-front, .td-seq, .td-end { position: relative; display: grid; grid-template-columns: minmax(0, var(--cover-t)) minmax(0, var(--td-side));
+    justify-content: space-between; column-gap: var(--s-7); align-items: start; }
+  .td-front > .cv, .td-seq > .cv { position: static; }
+  .td-side { position: relative; padding-top: var(--td-side-top); }
+  .td-front:has(.cv--bare) .td-side { padding-top: 44px; } /* level with "1 of 6" (tokens.css .cv-t) */
+  /* The open happening: its brief on the right, under the photograph (the brief's layers are solid ground, as they
+     cover each other, so it starts where the photograph has ended); the way to its record and its story stay on the
+     left under the quote. The DOM order is the phone's: brief, record, story. */
+  .td-seq { grid-template-rows: auto auto minmax(0, 1fr); }
+  .td-seq > .cv { grid-column: 1; grid-row: 1; }
+  .td-seq .td-more { display: contents; }
+  .td-more > .brief { grid-column: 2; grid-row: 1 / span 3; padding-top: calc(var(--td-photo-h) - var(--mast-h-d) - var(--td-tbar)); }
+  .td-seq:has(.cv--bare) .td-more > .brief { padding-top: 44px; }
+  .td-more > .td-who { grid-column: 1; grid-row: 2; margin-top: var(--s-7); }
+  .td-more > .td-story { grid-column: 1; grid-row: 3; }
+  .td-recap { border-top: 0; }
+  .td-side .rest { margin-top: 0; }
+  .td-recap { margin-top: 0; padding-top: var(--s-8); }
+  .td-all .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-9); }
+}

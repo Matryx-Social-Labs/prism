@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component sheet · Direction D · Night edition with glass lenses</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- One font host stylesheet: every face is split by unicode-range, so a script's file is fetched only when a glyph
+     needs it (the Nastaliq file only where there is Urdu text). system.md §3 gives the sizes. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&amp;family=Anek+Latin:wght@400;500;600&amp;family=Anek+Devanagari:wght@400;500;600&amp;family=Anek+Kannada:wght@400;500;600&amp;family=Anek+Bangla:wght@400;500;600&amp;family=Anek+Gujarati:wght@400;500;600&amp;family=Anek+Gurmukhi:wght@400;500;600&amp;family=Anek+Malayalam:wght@400;500;600&amp;family=Anek+Odia:wght@400;500;600&amp;family=Anek+Tamil:wght@400;500;600&amp;family=Anek+Telugu:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@400;500&amp;family=Noto+Serif+Kannada:wght@400;500&amp;family=Noto+Serif+Bengali:wght@400;500&amp;family=Noto+Serif+Gujarati:wght@400;500&amp;family=Noto+Serif+Gurmukhi:wght@400;500&amp;family=Noto+Serif+Malayalam:wght@400;500&amp;family=Noto+Serif+Oriya:wght@400;500&amp;family=Noto+Serif+Tamil:wght@400;500&amp;family=Noto+Serif+Telugu:wght@400;500&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+<style>
+  /* The sheet's own layout: not part of the system */
+  .sheet { max-width: 1440px; margin: 0 auto; padding: var(--s-5) var(--gutter) var(--s-8); }
+  .sheet-head { display: grid; gap: var(--s-3); padding-bottom: var(--s-5); border-bottom: var(--rule) solid var(--ink); }
+  .spec { padding: var(--s-7) 0 0; }
+  .spec > h2 { font: var(--w-strong) var(--fs-5)/1.2 var(--f-text); }
+  .spec > .note { margin-bottom: var(--s-4); }
+  .note { font: 400 var(--fs-1)/1.45 var(--f-text); color: var(--ink-2); }
+  .note b { color: var(--ink); font-weight: 600; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s-6) var(--s-5); margin-bottom: var(--s-4); }
+  .cells--1 { grid-template-columns: minmax(0, 1fr); }
+  .cell { container: page / inline-size; min-width: 0; display: grid; gap: var(--s-5); align-content: start; padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); }
+  .st { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); }
+  .swatch i { display: block; height: 44px; border: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
+  .scale > div { margin-bottom: var(--s-4); }
+  .scale .fig-n { display: block; }
+  .panes { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); }
+  .panes > span { display: inline-flex; align-items: center; gap: var(--s-2); font: 500 var(--fs-ui)/1.2 var(--f-text); }
+  /* the bar floats over a page, as it does on the phone: the rows run on under it */
+  .glassdemo { position: relative; padding-bottom: 40px; }
+  .glassdemo .under { height: 236px; overflow: hidden; }
+  .glassdemo .under .rest { margin-top: 0; }
+  .glassdemo .float { position: absolute; inset-inline: 0; bottom: 44px; display: flex; justify-content: center; }
+  .glassdemo .float > .bar { max-width: calc(100% - 8px); }
+  .float-inline { margin-bottom: var(--s-4); }
+  .float-inline .bar { width: fit-content; max-width: 100%; }
+  /* the drop's section: a stage is a setting (ground, photograph, a 390 phone); a matrix is shapes by states */
+  .stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); gap: var(--s-5); margin: var(--s-2) 0 var(--s-5); }
+  .stage { position: relative; display: grid; place-items: center; min-height: 118px; padding: 14px 16px; overflow: hidden; border-radius: 14px;
+    background: var(--ground); color: var(--ink); outline: var(--hairline) solid var(--hair); }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: var(--img); }
+  .stage .lroot { position: relative; display: contents; }
+  .stage .bar { width: fit-content; }
+  .stage.phone { width: min(390px, 100%); padding-inline: 12px; } /* a 390 phone; narrower only when the sheet is */
+  .matrix { display: grid; grid-template-columns: 64px repeat(6, max-content); gap: 10px 14px; align-items: center; width: max-content; max-width: 100%;
+    overflow-x: auto; margin: var(--s-2) 0 var(--s-5); padding: 14px 16px; border-radius: 14px; background: var(--ground); color: var(--ink); }
+  .matrix.closeup { grid-template-columns: repeat(7, max-content); margin: 0; border-radius: 0; }
+  .closeups { width: max-content; max-width: 100%; margin: var(--s-2) 0 var(--s-5); }
+  .solo .bar { width: fit-content; }
+  .solo-x, .solo--off .seat { display: none; }
+  .frame-wrap { overflow-x: auto; } /* a frame keeps its true size (its targets 44 px), and scrolls in a narrow cell */
+  .frame { max-height: 900px; overflow: hidden; outline: var(--hairline) solid var(--hair); background: var(--ground); }
+  .frame .shell { min-height: 0; }
+  .frame .skip, .frame .toast { display: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="data-readings.js"></script>
+<script src="ui.js"></script>
+<script src="ui-sheet.js"></script>
+<script>P.apply(); UI.components(document.getElementById('app')); P.ready(UI.faces()).then(UI.done);</script>
+</body>
+</html>

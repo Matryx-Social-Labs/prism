@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Direction D · concept 2 · The spectrum is the count (wireframe)</title>
+<style>
+  :root {
+    --paper: #fbfaf7; --ink: #1a1a1a; --ink2: #555; --grey: #d6d3cc; --line: #1a1a1a; --bg: #e9e7e1;
+    --serif: Newsreader, "Noto Serif", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Nastaliq Urdu", Georgia, serif;
+    --sans: "Anek Latin", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+  .doc { max-width: 1440px; margin: 0 auto; padding: 24px 0 64px; }
+  .prose { padding: 0 24px; max-width: 980px; }
+  h1.title { font: 600 28px/1.2 var(--serif); margin: 0 0 12px; }
+  .statement { list-style: none; padding: 0; margin: 0 0 24px; }
+  .statement li { margin: 0 0 6px; }
+  .statement b { display: inline-block; min-width: 92px; }
+  .sec { margin: 48px 0 12px; padding: 0 24px; font: 600 20px/1.3 var(--sans); border-top: 3px solid var(--line); padding-top: 8px; }
+  .pair { display: flex; gap: 24px; align-items: flex-start; padding: 0 24px; flex-wrap: wrap; }
+  .note { max-width: 520px; font-size: 14px; }
+  .note p { margin: 0 0 8px; }
+  .lab { font: 600 13px/1.4 var(--mono); margin: 16px 24px 6px; }
+
+  /* frames */
+  .frame { background: var(--paper); position: relative; overflow: hidden; }
+  .phone { width: 390px; max-width: 100%; }
+  .desk { width: 1440px; }
+  @media (max-width: 1439px) { .desk { zoom: .62; } }
+  @media (max-width: 700px) { .desk { zoom: .27; } .doc { padding-top: 12px; } .pair { padding: 0; } }
+  .in { padding: 0 16px; }
+  .din { padding: 0 40px; }
+
+  /* the one coloured thing: the band. One block = one outlet; a part = one language. */
+  .band { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; vertical-align: middle; }
+  .part { display: inline-flex; gap: 1px; }
+  .part i { display: block; }
+  .sw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: baseline; }
+  .key { font-size: 14px; margin: 6px 0 0; line-height: 1.9; }
+  .key .k { white-space: nowrap; margin-right: 10px; }
+
+  /* navigation */
+  .mast { height: 44px; display: flex; align-items: center; gap: 8px; }
+  .wm { font: 400 18px var(--serif); color: var(--ink2); } .wm b { color: var(--ink); font-weight: 600; }
+  .five { display: flex; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .five a { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; font-size: 15px; }
+  .five a[aria-current] { font-weight: 700; box-shadow: inset 0 -3px 0 var(--ink); }
+  .pin { position: sticky; top: 0; z-index: 2; background: var(--paper); }
+  .dayband { display: flex; gap: 2px; height: 14px; }
+  .dayband > span { display: flex; gap: 1px; background: var(--grey); }
+  .dayband > span.on { background: none; }
+  .daynums { display: flex; gap: 2px; font: 12px/18px var(--mono); }
+  .daynums span { text-align: center; }
+  .bar3 .wm { font-size: 15px; } .bar3 .mast { gap: 4px; } .bar3 { gap: 6px; display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid var(--line); }
+  .btn { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1.5px solid var(--ink); background: none; font: inherit; border-radius: 8px; }
+  .btn.pri { background: var(--ink); color: var(--paper); }
+  .linkish { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); }
+  .dtop { display: flex; align-items: center; gap: 28px; height: 64px; border-bottom: 1px solid var(--line); padding: 0 40px; }
+  .dtop .five { border: 0; flex: 1; justify-content: flex-start; gap: 8px; }
+  .dtop .five a { flex: 0 0 auto; padding: 0 12px; }
+  .field { min-height: 44px; border: 1.5px solid var(--ink); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; gap: 8px; color: var(--ink2); min-width: 280px; }
+
+  /* text */
+  .hl { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 8px 0 8px; }
+  .hl[lang=hi], .hl[lang=mr], .hl[lang=kn], .hl[lang=or], .hl[lang=te], .hl[lang=ta], .hl[lang=ml] { line-height: 1.6; font-weight: 500; }
+  [lang=ur] { line-height: 1.8; font-size: max(16px, 1em); }
+  .whose, .facts { color: var(--ink2); font-size: 14px; margin: 0; }
+  .state { font-size: 14px; font-weight: 600; margin: 2px 0 0; }
+  .count { margin: 10px 0 6px; line-height: 1.1; }
+  .count .lbl { font-size: 15px; }
+  .fig { font: 400 1em/0.95 var(--serif); }
+  .pos { font: 13px var(--mono); color: var(--ink2); margin: 0; }
+  .ph { background: var(--grey); display: flex; align-items: center; justify-content: center; color: #6b6760; font: 13px var(--mono); }
+  .credit { font-size: 13px; color: var(--ink2); margin: 4px 0 0; }
+  blockquote { margin: 12px 0 0; padding: 0; }
+  blockquote p { font: italic 400 18px/1.45 var(--serif); margin: 0; }
+  blockquote p[lang]:not([lang=en]) { font-style: normal; }
+  blockquote footer { font-size: 13px; color: var(--ink2); }
+  .reported p { font: 400 16px/1.6 var(--sans); }
+  .reported .tag { font-size: 13px; font-weight: 600; }
+  .partof { font-size: 14px; margin: 12px 0 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ed { padding: 28px 0 28px; border-top: 3px solid var(--line); }
+  .ed:first-of-type { border-top: 0; }
+  h1.eh { font: 600 26px/1.2 var(--serif); margin: 20px 0 2px; }
+  .eline { font-size: 14px; color: var(--ink2); margin: 0 0 8px; }
+  h2.sh { font: 600 20px/1.3 var(--sans); margin: 32px 0 8px; border-top: 3px solid var(--line); padding-top: 10px; }
+  .gcount { font: 14px var(--mono); margin-left: 10px; color: var(--ink2); font-weight: 400; }
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .row { padding: 12px 0; border-top: 1px solid var(--grey); }
+  .row a { color: var(--ink); text-decoration: none; display: block; font: 500 17px/1.4 var(--serif); margin: 4px 0 2px; }
+  .chips { display: flex; gap: 8px; flex-wrap: nowrap; overflow: hidden; margin: 8px 0; }
+  .chip { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 8px; display: inline-flex; align-items: center; white-space: nowrap; font-size: 14px; }
+  .chip[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  .end { padding: 24px 0; border-top: 3px solid var(--line); }
+  .end h2 { font: 600 22px var(--serif); margin: 0; }
+  .end .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  footer.foot { border-top: 1px solid var(--line); margin-top: 32px; padding: 12px 0 16px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .repgroup { margin: 18px 0 0; }
+  .repgroup h3 { font: 600 16px var(--sans); margin: 0 0 4px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .rep { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 8px 0; border-top: 1px solid var(--grey); font-size: 14px; }
+  .rep .t { grid-column: 1 / -1; font: 400 16px/1.5 var(--serif); }
+  .n { font: 12px var(--mono); color: var(--ink2); }
+  .ann { font: 13px/1.4 var(--sans); background: #fff3c4; padding: 6px 10px; margin: 8px 0; border-left: 3px solid #a16207; }
+
+  /* desktop compositions */
+  .front { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0 40px; }
+  .front .ed { border-top: 3px solid var(--line); }
+  .twocol { columns: 2; column-gap: 48px; }
+  .twocol .row { break-inside: avoid; }
+  .split { display: grid; grid-template-columns: 7fr 5fr; gap: 56px; }
+  .split5 { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
+  .daytitle { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 20px 0 6px; font-weight: 600; }
+  .entry { padding: 10px 0; border-top: 1px solid var(--grey); }
+  .entry .tm { font: 13px var(--mono); color: var(--ink2); }
+  .entry a { display: block; color: var(--ink); text-decoration: none; font: 500 17px/1.45 var(--serif); }
+  .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 12px 0; }
+  .figs a { color: var(--ink); text-decoration: none; min-height: 44px; display: block; }
+  .figs b { font: 400 40px/1 var(--serif); display: block; margin-bottom: 4px; }
+  .spectro { display: flex; align-items: flex-end; gap: 3px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+  .spectro > span { display: flex; flex-direction: column-reverse; gap: 1px; flex: 1; }
+  .spectro i { display: block; height: 4px; }
+  .states { display: flex; gap: 24px; flex-wrap: wrap; padding: 0 24px; }
+  .states .frame { padding: 16px; }
+  .risks { padding: 0 24px; max-width: 980px; }
+  .risks li { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="prose">
+    <h1 class="title">Direction D · concept 2 · The spectrum is the count</h1>
+    <ul class="statement">
+      <li><b>What it is</b> A front page drawn to scale: every happening is as large as the number of outlets that reported it, and that number is its hero figure. The day reads as a shape — a few wide beams, a long tail of single lines.</li>
+      <li><b>Colour means</b> Language. Each outlet that reported a happening is one block of its band, coloured by the language it wrote in; blocks of one language sit together as one part. One colour = one language; a band across the whole spectrum = reported across India. Hue is a place on the mark's own spectrum (13 languages in Prism's order), never a lookup: every part is named in words where it is drawn.</li>
+      <li><b>Navigation</b> Phone: the five as words in one pinned line; under it, on Today only, the <i>day band</i> — the edition's six happenings as six segments at their true widths, which is how you jump through the page and which lights where you are. Desktop: one top line (wordmark, the five, Search as the field) and the day band across the full width holding all 20 happenings of the day.</li>
+      <li><b>Signature</b> The band, on one scale per page: 1 outlet = 1 block of the same width, so a 21 and a 1 are compared at a glance, and the same band opens into the record (its parts become the language groups of <i>Who reported it</i>), runs down a story day by day, and stands beside every search result.</li>
+      <li><b>Motion</b> Refraction: opening a happening, its band slides to the top of the record and its parts drop, one language after another, into the groups below. Reduced motion: the record appears whole, no movement.</li>
+      <li><b>Given up</b> Equal rows and a quiet page — colour appears wherever a count does; the dignity of the small item (a one-source report is visibly the smallest thing on the page); and A–C's one-way-to-show-a-count rule, which here is words plus one band that draws the same number.</li>
+    </ul>
+  </div>
+
+  <h2 class="sec">1 · Today</h2>
+  <div class="lab">Today · 390 · lead with photograph</div>
+  <div class="pair"><div class="frame phone" id="today390"></div>
+    <div class="note"><p><b>Without a photograph</b> the lead loses nothing else: headline, then the hero figure and band, then the key, then the quote. The figure and band become the largest thing on the first screen. (The headline goes first so it starts in the top 40%: about 32% here and at 1440.)</p>
+    <p><b>The day band</b> (pinned under the five, 14 px) is the edition to scale: 21 · 19 · 16 · 15 · 13 · 12. The segment you are reading is lit in its languages; the others are grey. Tap a segment to jump; each is ≥ 44 px wide and tall with its number.</p>
+    <p><b>The lead teaches the key</b>: only the first band prints its parts in words (each language in its own script with its count). Every other band is named on its record and in its accessible name.</p>
+    <p><b>Sizes</b>: the figure and the headline step with the count (figure 36 + 1.8 × k px; headline 20 + 0.6 × k). Bands are exact: 8 px per outlet on this page.</p></div></div>
+  <div class="lab">Today · 1440 · the front page</div>
+  <div class="frame desk" id="today1440"></div>
+
+  <h2 class="sec">2 · A record (the band opened)</h2>
+  <div class="lab">Record · 390</div>
+  <div class="pair"><div class="frame phone" id="record390"></div>
+    <div class="note"><p><b>The band opened</b>: under the count, the band is drawn again only as the headings of <i>Who reported it</i> — each language part becomes a group: its blocks, its language's name, its outlets as rows. Each quote's line carries its language's block, so a quote leads back to its part.</p>
+    <p>Reports are grouped by language (spec 06's own order for outlets), and inside a group they keep the data's order. The contract says "in the data's order": this is a proposed change.</p>
+    <p>No professional reading on this record: nothing is drawn in its place.</p></div></div>
+  <div class="lab">Record · 1440 — the beam split across the page</div>
+  <div class="frame desk" id="record1440"></div>
+
+  <h2 class="sec">3 · A running story (the band over days)</h2>
+  <div class="lab">Story · 390</div>
+  <div class="pair"><div class="frame phone" id="story390"></div>
+    <div class="note"><p>The header is spec 06's, untouched, and first. In <i>How it unfolded</i> each day carries the band of its reports (one block per outlet report, coloured by language) and its count in words; each development carries its own small band — a one-outlet development is a single block, and says <i>One source so far</i>.</p></div></div>
+  <div class="lab">Story · 1440 — the day strip is the story's shape</div>
+  <div class="frame desk" id="story1440"></div>
+
+  <h2 class="sec">4 · Search</h2>
+  <div class="lab">Search · 390</div>
+  <div class="pair"><div class="frame phone" id="search390"></div>
+    <div class="note"><p>Stories carry no band: their unit is developments, not outlets, so they print their figure only. Reports carry their band on the page's one scale, so the 21-outlet record and the three one-outlet ones are told apart before a word is read.</p></div></div>
+  <div class="lab">Search · 1440 — results drawn to scale, like Today</div>
+  <div class="frame desk" id="search1440"></div>
+
+  <h2 class="sec">5 · Three states</h2>
+  <div class="states">
+    <div class="frame phone" id="stOne"></div>
+    <div class="frame phone" id="stFirst"></div>
+    <div class="frame phone" id="stEnd"></div>
+  </div>
+
+  <h2 class="sec">6 · Risks and where it could fail</h2>
+  <ul class="risks">
+    <li><b>Too many hues, by design.</b> Thirteen languages are thirteen places on one spectrum. Neighbours (English and Hindi; Marathi and Bengali) cannot be told apart by anyone, and under deuteranopia the red-to-olive half falls into two or three browns. The meaning survives only because parts are separated by gaps and named in words; a reader who tries to learn "orange = Hindi" is failed. The brief's "~6–7 hues" limit is broken knowingly — a critic may rightly refuse it. The fallback is ink blocks with language gaps and no hue at all, which keeps the idea and loses the prism.</li>
+    <li><b>Indic and Urdu.</b> The lead's key prints 11 language names in 11 scripts on the first screen: 11 Noto faces to download before that line renders, on a low-end phone. Headline size grows with the count, so a long Devanagari or Odia headline at 33 px runs to four lines. On an Urdu page the band mirrors (English at the right end), so the spectrum a reader learned runs the other way.</li>
+    <li><b>99+ counts.</b> At 8 px an outlet the phone holds 44 blocks a row; 128 outlets is a band of three rows, the figure "128" at 266 px is wider than the screen and must be capped (figure size stops growing at 41, the outlets Prism reads). The day band's other segments shrink to under 44 px and stop being targets.</li>
+    <li><b>One-outlet days.</b> The scale is absolute, so a slow day is drawn small: if the edition's widest item has 3 outlets, the front page is a page of short bands. That is honest and has no drama; the headline floor (20 px) keeps it readable.</li>
+    <li><b>Desktop.</b> Column spans are rounded (16, 15, 13 and 12 all take 3 of 12), so size stops carrying the difference just where the reader wants it; the band carries it. The 20-part day band has 7 px segments for one-outlet items — read-only, not targets. The front page is a newspaper grid, not Particle's masonry, but a critic may see a family resemblance in "wider means bigger".</li>
+    <li><b>Contract.</b> Count drawn two ways (words and band) against limit 5; reports grouped by language against "in the data's order"; red for English and English-first order may read as a ranking of languages; the story day strip draws only the 40 developments the data holds, not all 70 days.</li>
+  </ul>
+</div>
+
+<script src="../../shared/data.js"></script>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  var D = P.data(), t = P.t;
+  var ORDER = D.languagesRead.map(function (l) { return l[0]; });
+  // Placeholder hues: 13 steps along the mark's band (red → amber → cyan → violet), each ≥ 3:1 on the paper.
+  var HUE = { en: '#c62828', hi: '#c2410c', kn: '#b45309', ur: '#a16207', ta: '#4d7c0f', te: '#15803d', ml: '#0f766e',
+              mr: '#0e7490', bn: '#0369a1', gu: '#1d4ed8', or: '#4338ca', pa: '#6d28d9', as: '#86198f' };
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // [[lang, outlets]] in Prism's language order, from the outlets' own headlines.
+  function parts(heads) {
+    var c = {};
+    var seen = {};
+    heads.forEach(function (h) { var k = (h.outlet || '') + h.lang + (h.publishedAt || ''); if (!seen[k]) { seen[k] = 1; c[h.lang] = (c[h.lang] || 0) + 1; } });
+    return ORDER.filter(function (l) { return c[l]; }).map(function (l) { return [l, c[l]]; });
+  }
+  function byOutlet(heads) { // one block per outlet, not per report
+    var m = {}; heads.forEach(function (h) { m[h.outlet] = h; });
+    return parts(Object.keys(m).map(function (k) { return m[k]; }));
+  }
+  function band(ps, u, h) {
+    return '<span class="band" role="img" aria-label="' + ps.map(function (p) { return P.langName(p[0]) + ' ' + p[1]; }).join(', ') + '">' +
+      ps.map(function (p) {
+        return '<span class="part">' + new Array(p[1] + 1).join('<i style="width:' + (u - 1) + 'px;height:' + h + 'px;background:' + HUE[p[0]] + '"></i>') + '</span>';
+      }).join('') + '</span>';
+  }
+  function sw(l) { return '<i class="sw" style="background:' + HUE[l] + '"></i>'; }
+  function key(ps) {
+    return '<p class="key">' + ps.map(function (p) { return '<span class="k">' + sw(p[0]) + '<span lang="' + p[0] + '" dir="' + P.dirOf(p[0]) + '">' + P.langName(p[0]) + '</span> ' + p[1] + '</span>'; }).join('') + '</p>';
+  }
+  // The count sentence from lib, its outlet figure set as the hero. Printed once.
+  function countBlock(it, size) {
+    var c = P.countLine(it), s = c.sentence, i = s.indexOf(String(c.k));
+    return '<p class="count"><span class="lbl">' + s.slice(0, i) + '</span><span class="fig" style="font-size:' + size + 'px">' + c.k + '</span> <span class="lbl">' +
+      s.slice(i + String(c.k).length) + ' · ' + P.time(it.latestPublishedAt) + '</span></p>';
+  }
+  function head(it, size, tag) {
+    var h = P.headline(it); tag = tag || 'h2';
+    return '<' + tag + ' class="hl" lang="' + h.lang + '" dir="' + h.dir + '" style="font-size:' + size + 'px">' + esc(h.text) + '</' + tag + '><p class="whose">' + esc(h.line) + '</p>';
+  }
+  function quote(q) {
+    var line = P.quoteLine(q).map(esc).join(' · ');
+    if (q.speech === 'reported') return '<div class="reported"><p class="tag">' + t('reportedSpeech') + '</p><p lang="' + q.lang + '" dir="' + P.dirOf(q.lang) + '">' + esc(q.text) + '</p><footer>' + sw(q.lang) + line + '</footer></div>';
+    return '<blockquote><p lang="' + q.lang + '" dir="' + P.dirOf(q.lang) + '">“' + esc(q.text) + '”</p><footer>' + sw(q.lang) + line + '</footer></blockquote>';
+  }
+  function partOf(s) {
+    return '<p class="partof"><span>' + t('partOf') + ' <a href="#">' + esc(s.label) + '</a> · ' + t('developments', { d: s.developments }) + '</span><button class="btn">' + t('follow') + '</button></p>';
+  }
+  function photo(it, h) { return it.photo ? '<div class="ph" style="height:' + h + 'px;margin-top:12px">photograph</div><p class="credit">' + t('photoCredit', { outlet: it.photo.creditOutlet }) + '</p>' : ''; }
+  function mark() { return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="g' + (mark.n = (mark.n || 0) + 1) + '"><stop offset="0" stop-color="#ef4444"/><stop offset=".33" stop-color="#f59e0b"/><stop offset=".67" stop-color="#06b6d4"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="#1a1a1a"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#g' + mark.n + ')"/></svg>'; }
+  function wordmark() { return '<a href="#" class="mast" style="text-decoration:none">' + mark() + '<span class="wm">read<b>Prism</b>.news</span></a>'; }
+  var NAV = ['navToday', 'navStories', 'navSearch', 'navFollowing', 'navYou'];
+  function five(cur) { return '<nav class="five" aria-label="' + t('navLabel') + '">' + NAV.map(function (k) { return '<a href="#"' + (k === cur ? ' aria-current="page"' : '') + '>' + t(k) + '</a>'; }).join('') + '</nav>'; }
+  function dtop(cur, search) {
+    return '<div class="dtop">' + wordmark() + '<nav class="five" aria-label="' + t('navLabel') + '">' + NAV.map(function (k) {
+      if (k === 'navSearch') return '<label class="field" aria-label="' + t('navSearch') + '">⌕ ' + (search ? '<b style="color:#1a1a1a">' + esc(search) + '</b><span style="margin-left:auto">✕ <span class="n">' + t('clear') + '</span></span>' : t('searchPlaceholder')) + '</label>';
+      return '<a href="#"' + (k === cur ? ' aria-current="page"' : '') + '>' + t(k) + '</a>';
+    }).join('') + '</nav></div>';
+  }
+  function bar3(back) { return '<div class="bar3 in"><a href="#" class="linkish">← ' + t(back) + '</a>' + wordmark() + '<button class="btn">' + t('menu') + '</button></div>'; }
+  function foot() { return '<footer class="foot">' + ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'].map(function (k) { return '<a href="#">' + t(k) + '</a>'; }).join('') + '</footer>'; }
+  function row(it, u) {
+    var h = P.headline(it), one = it.outlets === 1;
+    return '<li class="row">' + band(byOutlet(it.outletHeadlines), u, 10) + '<a href="#" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</a><p class="facts">' +
+      t('outletsLanguages', { k: it.outlets, l: it.languages.length }) + ' · ' + P.time(it.latestPublishedAt) + '</p>' + (one ? '<p class="state">' + t('oneSource') + '</p>' : '') + '</li>';
+  }
+  function chips(rows, shown) {
+    var c = {}; rows.forEach(function (r) { var s = P.subject(r.subject); c[s] = (c[s] || 0) + 1; });
+    var names = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
+    return '<div class="chips"><span class="chip" aria-pressed="true">' + t('all') + '</span>' + names.slice(0, shown).map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join('') +
+      (names.length > shown ? '<span class="chip">' + t('more', { n: names.length - shown }) + '</span>' : '') + '</div>';
+  }
+  // The day band: each happening a segment as wide as its outlets; lit = in its languages.
+  function dayband(items, lit, nums, gap) {
+    var segs = items.map(function (it, i) {
+      var on = lit === 'all' || lit === i;
+      var inner = on ? byOutlet(it.outletHeadlines).map(function (p) { return '<i style="display:block;height:100%;flex:' + p[1] + ';background:' + HUE[p[0]] + '"></i>'; }).join('') : '';
+      return '<span class="' + (on ? 'on' : '') + '" style="flex:' + it.outlets + '">' + inner + '</span>';
+    }).join('');
+    var n = nums ? '<div class="daynums" style="gap:' + gap + 'px">' + items.map(function (it, i) { return '<span style="flex:' + it.outlets + '">' + (i < nums ? i + 1 : '') + '</span>'; }).join('') + '</div>' : '';
+    return '<div class="dayband" style="gap:' + gap + 'px" role="img" aria-label="Today to scale">' + segs + '</div>' + n;
+  }
+  function endBlock(n) {
+    return '<section class="end"><h2>' + t('upToDate') + '</h2><p class="eline">' + t('endCount', { n: n, time: P.time(D.pulledAt) }) + '</p><p>' + t('followPrompt') + '</p><div class="acts"><button class="btn pri">' + t('tellMe') + '</button><button class="btn">' + t('shareEdition') + '</button></div></section>';
+  }
+  var ed = D.edition, day = P.day(D.pulledAt), upd = P.time(D.pulledAt);
+  var ehead = '<h1 class="eh">' + t('editionHead', { date: day }) + '</h1><p class="eline">' + t('editionLine', { n: ed.length, time: upd }) + '</p>';
+
+  // ---------- Today 390
+  (function () {
+    var u = 8, html = '<div class="in">' + wordmark() + '</div><div class="pin">' + five('navToday') + dayband(ed, 0, ed.length, 2) + '</div><div class="in">' + ehead;
+    ed.forEach(function (it, i) {
+      html += '<article class="ed"><p class="pos">' + (i + 1) + ' of ' + ed.length + '</p>' + head(it, Math.round(20 + it.outlets * 0.6)) + countBlock(it, Math.round(36 + it.outlets * 1.8)) + band(byOutlet(it.outletHeadlines), u, i === 0 ? 28 : 16) +
+        (i === 0 ? key(byOutlet(it.outletHeadlines)) : '') + (i === 0 ? photo(it, 210) : '') + (it.quote ? quote(it.quote) : '') + (it.story ? partOf(it.story) : '') + '</article>';
+    });
+    html += endBlock(ed.length) + '<h2 class="sh">' + t('everythingToday') + '</h2>' + chips(D.chart, 2) + '<ul class="rows">' + D.chart.map(function (r) { return row(r, u); }).join('') + '</ul>' + foot() + '</div>';
+    $('today390').innerHTML = html;
+  })();
+
+  // ---------- Today 1440
+  (function () {
+    var u = 16, all = ed.concat(D.chart);
+    var html = dtop('navToday') + '<div class="din"><div style="display:flex;align-items:baseline;gap:24px">' + ehead.replace('<p class="eline">', '<p class="eline" style="margin:0">') + '</div>' +
+      '<div style="margin:12px 0 4px">' + dayband(all, 'all', ed.length, 6) + '</div><p class="facts" style="margin-bottom:20px">' + all.length + ' happenings today, each as wide as the outlets that reported it, in the colours of their languages. 1–6 are the edition. <i>(caption not from a spec)</i></p><div class="front">';
+    var spans = [7, 5, 3, 3, 3, 3];
+    ed.forEach(function (it, i) {
+      html += '<article class="ed" style="grid-column:span ' + spans[i] + '"><p class="pos">' + (i + 1) + ' of ' + ed.length + '</p>' +
+        head(it, Math.round(16 + it.outlets * (i < 2 ? 1.5 : 1.1))) + countBlock(it, Math.round(40 + it.outlets * 3.8)) + band(byOutlet(it.outletHeadlines), u, i < 2 ? 36 : 22) +
+        (i === 0 ? key(byOutlet(it.outletHeadlines)) : '') + (i === 0 ? photo(it, 380) : '') + (it.quote ? quote(it.quote) : '') + (it.story ? partOf(it.story) : '') + '</article>';
+    });
+    html += '</div>' + endBlock(ed.length).replace('<section class="end">', '<section class="end" style="display:flex;gap:32px;align-items:center;flex-wrap:wrap">').replace('<div class="acts">', '<div class="acts" style="margin:0">') +
+      '<h2 class="sh">' + t('everythingToday') + '</h2>' + chips(D.chart, 6) + '<ul class="rows twocol">' + D.chart.map(function (r) { return row(r, u); }).join('') + '</ul>' + foot() + '</div>';
+    $('today1440').innerHTML = html;
+  })();
+
+  // ---------- Record
+  var R = D.record;
+  function whoReported(u, cols) {
+    var groups = ORDER.filter(function (l) { return R.reports.some(function (r) { return r.lang === l; }); });
+    var outletsIn = function (l) { var s = {}; R.reports.forEach(function (r) { if (r.lang === l) s[r.outlet] = 1; }); return Object.keys(s).length; };
+    var split = Object.keys(R.split).filter(function (k) { return R.split[k]; }).map(function (k) { return t('kind_' + k) + ' ' + R.split[k]; }).join(' · ');
+    return '<section><h2 class="sh">' + t('whoReported') + '</h2><p>' + t('outletsOfN', { k: R.outlets, N: D.monitoredOutlets }) + '</p><p class="facts">' + split + '</p>' +
+      '<div' + (cols ? ' class="twocol"' : '') + '>' + groups.map(function (l) {
+        var reps = R.reports.filter(function (r) { return r.lang === l; });
+        return '<div class="repgroup" style="break-inside:avoid"><h3>' + band([[l, outletsIn(l)]], u, 14) + '<span lang="' + l + '" dir="' + P.dirOf(l) + '">' + P.langName(l) + '</span><span class="n">' + P.count(outletsIn(l)) + ' ' + t('figOutlets', { n: outletsIn(l) }) + '</span></h3>' +
+          reps.map(function (r) { return '<div class="rep"><span>' + esc(r.outlet) + ' · ' + P.time(r.publishedAt) + '</span><span class="n">[' + r.n + ']</span><a class="t" href="#" lang="' + r.lang + '" dir="' + P.dirOf(r.lang) + '">' + esc(r.title) + '</a></div>'; }).join('') + '</div>';
+      }).join('') + '</div></section>';
+  }
+  function words() { return '<section><h2 class="sh">' + t('exactWords') + '</h2><p class="facts">' + t('exactRule') + '</p>' + R.quotes.map(quote).join('') + '</section>'; }
+  function summary() { return '<section><h2 class="sh">' + t('summary') + '</h2><p class="facts">' + t('summaryNote', { k: R.reports.length }) + '</p><p style="font:400 17px/1.6 var(--serif)">' + esc(R.summary) + '</p></section>'; }
+  function actions() { return '<p class="partof" style="border-top:3px solid #1a1a1a;padding-top:12px"><button class="btn">' + t('ask') + '</button><button class="btn">' + t('share') + '</button></p>'; }
+  (function () {
+    var u = 14;
+    $('record390').innerHTML = bar3('backToday') + '<div class="in">' + head(R, 28, 'h1') + countBlock(R, 74) + band(byOutlet(R.outletHeadlines), u, 30) +
+      summary() + photo(R, 210) + whoReported(u) + words() + (R.story ? partOf(R.story) : '') + actions() + foot() + '</div>';
+    var big = byOutlet(R.outletHeadlines), U = 56;
+    var beam = '<div style="display:flex;gap:6px;margin:16px 0 8px">' + big.map(function (p) {
+      return '<div style="width:' + (p[1] * U) + 'px"><div style="height:56px;background:' + HUE[p[0]] + ';display:flex;gap:2px">' + new Array(p[1]).join('<i style="flex:1;border-right:2px solid #fbfaf7"></i>') + '<i style="flex:1"></i></div>' +
+        '<p style="margin:4px 0 0;font-size:14px;line-height:1.4"><span lang="' + p[0] + '" dir="' + P.dirOf(p[0]) + '">' + P.langName(p[0]) + '</span><br><span class="n">' + p[1] + '</span></p></div>';
+    }).join('') + '</div>';
+    $('record1440').innerHTML = dtop(null) + '<div class="din"><p style="margin:12px 0"><a href="#" class="linkish">← ' + t('backToday') + '</a></p>' +
+      '<div class="split"><div>' + head(R, 52, 'h1') + '</div><div>' + countBlock(R, 132) + '</div></div>' + beam +
+      '<div class="ann">The beam split: 56 px an outlet, every part named under itself. On a slow record (one outlet) this is a single 56 px block and the words <b>One source so far</b>.</div>' +
+      '<div class="split"><div>' + summary() + photo(R, 420) + words() + '</div><div>' + whoReported(14) + '</div></div>' + (R.story ? partOf(R.story) : '') + actions() + foot() + '</div>';
+  })();
+
+  // ---------- Story
+  var S = D.story;
+  function storyHead(big) {
+    var f = [['figDays', S.daysRunning], ['figDevelopments', S.developments], ['figOutlets', S.outlets], ['figLanguages', S.languages ? S.languages.length : null]];
+    return '<p class="pos" style="margin-top:16px">' + P.subject(S.sector) + '</p><h1 class="hl" style="font-size:' + (big ? 44 : 28) + 'px">' + esc(S.label) + '</h1><h2 style="font:600 15px var(--sans);margin:16px 0 0">' + t('whereItStands') + '</h2><div class="figs">' +
+      f.map(function (x) { return '<a href="#"><b>' + (x[1] === null ? P.dash : P.count(x[1])) + '</b>' + t(x[0], { n: x[1] || 0 }) + '</a>'; }).join('') + '</div>' +
+      '<p><b>' + t('latest') + '</b> · ' + P.time(S.latest.at) + '<br><span lang="' + S.latest.lang + '" dir="' + P.dirOf(S.latest.lang) + '" style="font:500 17px/1.6 var(--serif)">' + esc(S.latest.title) + '</span></p>' +
+      '<p><b>' + t('began') + '</b> · ' + P.day(S.first.at) + '<br><span style="font:500 17px/1.5 var(--serif)">' + esc(S.first.title) + '</span></p><p class="partof"><button class="btn pri">' + t('follow') + '</button><button class="btn">' + t('share') + '</button></p>';
+  }
+  function entry(e, withDate) {
+    var h = P.headline(e), one = e.outlets === 1;
+    return '<div class="entry"><span class="tm">' + (withDate ? P.time(e.at) : P.time(e.at).slice(-5)) + '</span> ' + band(byOutlet(e.outletHeadlines), 8, 8) + '<a href="#" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</a><p class="whose">' + esc(h.line) + '</p>' + (one ? '<p class="state">' + t('oneSource') + '</p>' : '') + '</div>';
+  }
+  function unfolded() {
+    var tl = S.timeline, days = [];
+    tl.forEach(function (e) { var d = P.day(e.at); if (days.indexOf(d) < 0) days.push(d); });
+    days = days.slice(0, 3);
+    var html = '<h2 class="sh">' + t('howUnfolded') + '</h2>' + tl.slice(0, 3).map(function (e) { return entry(e, true); }).join('');
+    days.forEach(function (d) {
+      var es = tl.slice(3).filter(function (e) { return P.day(e.at) === d; });
+      if (!es.length) return;
+      var all = tl.filter(function (e) { return P.day(e.at) === d; });
+      var heads = []; all.forEach(function (e) { heads = heads.concat(e.outletHeadlines); });
+      html += '<div class="daytitle"><span>' + d + '</span>' + band(parts(heads), 8, 14) + '<span class="n">' + heads.length + ' ' + t('figReports', { n: heads.length }) + '</span></div>' + es.map(function (e) { return entry(e); }).join('');
+    });
+    return html + (S.developments > tl.length ? '<p><button class="btn">' + t('olderDevelopments') + '</button></p>' : '');
+  }
+  (function () {
+    $('story390').innerHTML = bar3('backStories') + '<div class="in">' + storyHead(false) + unfolded() + foot() + '</div>';
+    var byDay = {}, order = [];
+    S.timeline.forEach(function (e) { var d = e.at.slice(0, 10); if (!byDay[d]) { byDay[d] = []; order.push(d); } byDay[d] = byDay[d].concat(e.outletHeadlines); });
+    order.reverse();
+    var strip = '<div class="spectro" role="img" aria-label="Reports by day">' + order.map(function (d) {
+      return '<span title="' + d + '">' + parts(byDay[d]).map(function (p) { return new Array(p[1] + 1).join('<i style="background:' + HUE[p[0]] + '"></i>'); }).join('') + '</span>';
+    }).join('') + '</div><p class="facts" style="display:flex;justify-content:space-between"><span>' + P.day(S.timeline[S.timeline.length - 1].at) + '</span><span>The ' + S.timeline.length + ' newest of ' + S.developments + ' developments, by day; one block per outlet report <i>(not from a spec)</i></span><span>' + P.day(S.latest.at) + '</span></p>';
+    $('story1440').innerHTML = dtop('navStories') + '<div class="din"><p style="margin:12px 0 0"><a href="#" class="linkish">← ' + t('backStories') + '</a></p><div class="split5"><div style="position:sticky;top:0">' + storyHead(true) + '</div><div><h2 class="sh">' + t('howUnfolded') + '</h2>' + strip + unfolded().replace('<h2 class="sh">' + t('howUnfolded') + '</h2>', '') + '</div></div>' + foot() + '</div>';
+  })();
+
+  // ---------- Search
+  var Q = D.search;
+  function storyFound(s) {
+    var d = Math.round((Date.parse(D.pulledAt) - Date.parse(s.latest_published_at)) / 864e5);
+    return '<li class="row"><a href="#">' + esc(s.label) + '</a><p class="facts">' + t('developments', { d: s.developments }) + (d >= 7 ? '</p><p class="state">' + t('quiet', { d: d }) : ' · ' + t('latest') + ' ' + P.time(s.latest_published_at)) + '</p></li>';
+  }
+  function groupHead(k, n) { return '<h2 class="sh">' + t(k) + '<span class="gcount">' + n + '</span></h2>'; }
+  var schips = '<div class="chips"><span class="chip" aria-pressed="true">' + t('all') + '</span><span class="chip">' + t('allStories').replace('All ', '').replace(/^s/, 'S') + '</span><span class="chip">' + t('reports') + '</span></div>';
+  (function () {
+    var field = '<div class="field" style="margin:16px 0 4px"><span>⌕</span><b style="color:#1a1a1a">' + esc(Q.query) + '</b><button class="btn" style="margin-left:auto;border:0" aria-label="' + t('clear') + '">✕</button></div>';
+    $('search390').innerHTML = '<div class="in">' + wordmark() + '</div><div class="pin">' + five('navSearch') + '</div><div class="in">' + field + schips +
+      groupHead('storiesRunning', Q.stories.length) + '<ul class="rows">' + Q.stories.map(storyFound).join('') + '</ul>' + groupHead('reports', Q.records.length) + '<ul class="rows">' + Q.records.map(function (r) { return row(r, 8); }).join('') + '</ul>' + foot() + '</div>';
+    var lead = Q.records[0];
+    $('search1440').innerHTML = dtop('navSearch', Q.query) + '<div class="din">' + schips + '<div class="split5"><div>' + groupHead('storiesRunning', Q.stories.length) + '<ul class="rows">' + Q.stories.map(storyFound).join('') + '</ul></div><div>' +
+      groupHead('reports', Q.records.length) + '<article class="ed" style="border:0;padding-top:4px">' + head(lead, 36) + countBlock(lead, 96) + band(byOutlet(lead.outletHeadlines), 16, 30) + '</article><ul class="rows">' + Q.records.slice(1).map(function (r) { return row(r, 16); }).join('') + '</ul></div></div>' + foot() + '</div>';
+  })();
+
+  // ---------- States
+  var one = D.stress.oneOutletRecord;
+  $('stOne').innerHTML = '<p class="lab" style="margin:0 0 8px">State · one source beside many (same scale, 8 px an outlet)</p><ul class="rows">' + row(ed[0], 8) + row(one, 8) +
+    '</ul><p class="facts">Greyscale keeps both: 21 blocks in 11 gapped parts against one block, and the words <b>One source so far</b>. The single block is the page\'s "thin line".</p>';
+  var all13 = ORDER.map(function (l) { return [l, 1]; });
+  $('stFirst').innerHTML = '<p class="lab" style="margin:0 0 8px">State · first visit (home)</p>' + wordmark() +
+    '<p style="font:600 22px/1.3 var(--serif);margin:12px 0 4px">Prism reads ' + D.monitoredOutlets + ' outlets in ' + ORDER.length + ' languages. <i class="n">(not from a spec)</i></p>' +
+    '<div style="display:flex;gap:4px">' + all13.map(function (p) { return '<i style="flex:1;height:40px;background:' + HUE[p[0]] + '"></i>'; }).join('') + '</div>' + key(all13).replace(/ 1<\/span>/g, '</span>') +
+    '<p>The band under the mark is these thirteen. Every happening below is drawn in the colours of the languages that reported it — one block for each outlet. <i class="n">(not from a spec)</i></p><div class="ann">Shown once, above the edition, then never again; the lead\'s key under its band does the job every day after.</div>';
+  $('stEnd').innerHTML = '<p class="lab" style="margin:0 0 8px">State · the end of the edition</p>' + dayband(ed, 'all', ed.length, 2) +
+    '<p class="facts" style="margin-top:6px">' + t('progress', { k: ed.length, n: ed.length }) + ' — every segment of the day band now lit.</p>' + endBlock(ed.length) + '<h2 class="sh">' + t('everythingToday') + '</h2><ul class="rows">' + row(D.chart[5], 8) + '</ul><p class="facts">…the long tail continues, to the same scale.</p>';
+
+  document.documentElement.setAttribute('data-ready', '1');
+})();
+</script>
+</body>
+</html>

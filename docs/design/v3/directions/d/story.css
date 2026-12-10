@@ -1,0 +1,97 @@
+/* Direction D · a running story: what the story page adds to tokens.css. No hue is named here; a lens's hue reaches
+   this page only as the "<Lens> read" marker on what the chosen lens reads and in the page's own lens line. */
+
+/* ---- The header: the name, its span as one line with Follow, then where it stands now ---- */
+.st-head { padding-top: var(--s-6); }
+.st-subj { color: var(--ink-2); }
+.st-name { margin-top: 10px; }
+.st-name:lang(en), :lang(en) > .st-name { font-size: var(--fs-head-bare); }
+.st-id > .state, .st-id > .body { margin-top: var(--s-3); }
+
+/* The span: four counts in one line of the interface face, the figures in the record's serif at the line's own size;
+   each a link (days, developments) or the way to Who reported it (outlets, languages). Follow ends the line. */
+.st-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-5); margin-top: var(--s-4); }
+.st-span { flex: 1 1 20em; font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink-2); }
+.st-span .dp::before { top: 0; line-height: var(--target); }
+.sp-i { display: inline-block; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: var(--target); cursor: pointer; }
+.sp-i.nc { cursor: default; }
+.sp-n { font: var(--w-mid) 1em/1 var(--f-record); font-variant-numeric: lining-nums; color: var(--ink); }
+:is(a, button).sp-i .sp-u { text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 0.22em; }
+@media (hover: hover) and (pointer: fine) { :is(a, button).sp-i:hover .sp-u { color: var(--ink); text-decoration-color: currentColor; } }
+.sp-nc { color: var(--ink-3); }
+.st-line .btn { min-width: 132px; }
+.st-id > .state:last-child { margin-top: var(--s-3); }
+
+/* Where it stands now, the hero: under the section rule, Latest loud (headline scale) and Began quiet (row scale) */
+.st-now { margin-top: var(--s-7); }
+.st-devs { margin-top: var(--s-4); }
+.st-dev > * + * { margin-top: var(--s-2); }
+.st-dev > .whose { margin-top: var(--s-1); } /* ruling 4: whose headline it is sits tight under the headline */
+.st-when .mono { font-size: var(--fs-meta); color: var(--ink-2); }
+.st-latest .st-dh:lang(en) { font-size: var(--fs-6); line-height: 1.12; } /* a step under the name (35): the name titles, Latest leads */
+.st-began { margin-top: var(--s-6); padding-top: var(--s-5); border-top: var(--hairline) solid var(--hair); }
+.st-began .st-dh { color: var(--ink-2); }
+.st-dev .open { display: block; }
+.st-dev:not(.lit) .lreads, .tl-e:not(.lit) .lreads { display: none; }
+@media (hover: hover) and (pointer: fine) { a.open:hover .st-dh { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; } }
+
+/* ---- How it unfolded: the story's line in ink (the base's .tl). A filled node: many outlets; a ring: one, with the
+   words. Each entry: its time, its headline, whose it is, its count in words. ---- */
+.unf { margin-top: var(--s-9); }
+.pscope { justify-items: start; margin-top: var(--s-3); white-space: normal; font-size: var(--fs-small); }
+.pscope:has(> .on:empty) { display: none; }
+.unf .tl { margin-top: var(--s-4); }
+.tl-day { padding: var(--s-6) 0 var(--s-1); font: var(--w-mid) var(--fs-src)/1.3 var(--f-record); color: var(--ink); }
+.tl-day:first-child { padding-top: 0; }
+.tl-e { padding: 14px 0; }
+.tl-e > .facts.mono { color: var(--ink-2); }
+.tl-e .open { display: block; }
+.tl-e > .whose { margin-top: 2px; }
+.tl-e > .state { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.tl-e > .state .ring { display: none; } /* the node on the line is the ring; the words stay */
+.older { margin-top: var(--s-5); }
+
+/* ---- The rail from 1024: the other running stories, by name, with their developments; this one in ink and weight ---- */
+.rail-h { margin: var(--s-6) 0 var(--s-2); color: var(--ink-2); }
+.st-rail { display: grid; }
+.st-rail a { display: grid; gap: 2px; min-height: var(--target); padding: 10px var(--s-4) 10px 0; color: var(--ink-2); }
+.st-rn { font: var(--w-mid) var(--fs-ui)/1.3 var(--f-record); }
+.st-rail .facts .fig { font: inherit; font-family: var(--f-record); font-variant-numeric: lining-nums; } /* L3: a serif comma, not "1 , 452" */
+.st-rail a[aria-current] { color: var(--ink); }
+.st-rail a[aria-current] .st-rn { font-weight: var(--w-strong); }
+@media (hover: hover) and (pointer: fine) { .st-rail a:hover .st-rn { color: var(--ink); text-decoration: underline; text-underline-offset: 0.18em; } }
+
+/* ---- From 1024: the name across the column, the span and Follow on one line under it, then Latest and Began side
+   by side under the rule (now | then); the days move into a gutter beside the line ---- */
+@container page (min-width: 1024px) {
+  .st-head { padding-top: var(--s-7); }
+  .st-name:lang(en), :lang(en) > .st-name { font-size: var(--fs-head-d); max-width: 20ch; }
+  .st-line { margin-top: var(--s-5); }
+  .st-span { font-size: var(--fs-src); }
+  .st-now { margin-top: var(--s-8); }
+  .st-devs { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); align-items: start; margin-top: var(--s-5); }
+  .st-latest .st-dh { font-size: var(--fs-7); line-height: 1.12; }
+  .st-latest .st-dh:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.5; }
+  .st-latest .st-dh:lang(ur) { line-height: 1.9; }
+  .st-began { margin-top: 0; padding-top: 0; border-top: 0; }
+  .unf .tl, .unf .pscope { max-width: 920px; }
+  .unf .tl { display: grid; grid-template-columns: 136px minmax(0, 1fr); margin-top: var(--s-5); border: 0; padding: 0; }
+  .unf .tl > .tl-l { grid-column: 2; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
+  .unf .tl > .tl-day { grid-column: 1; padding: 14px var(--s-4) 0 0; font-size: var(--fs-row); }
+  .older { padding-inline-start: calc(136px + var(--s-5) + 1px); }
+}
+
+/* A headline's link keeps a 44 px target without a gap: padding drawn back with a negative margin (11 px: a one-line
+   19 px headline at 1.26 is 23.9 px, so 10 px left it at 43.9) */
+.tl-e .open, .st-dev .open { padding-block: 11px; margin-block: -11px; }
+
+/* Urdu: a time's weekday in Geist Mono fell back letter by letter and lost its joins; the Urdu face takes the letters.
+   A figure set before an Urdu word keeps a space from it (README, fixed after the tests). Script floors (ruling 6):
+   this page's own lines at 16 px in Urdu. */
+:lang(ur) .mono { font-family: "Geist Mono", "Noto Nastaliq Urdu", serif; }
+:lang(ur) :is(.facts, .sh-n) .fig { margin-inline: 0.3em; }
+:lang(ur) :is(.st-span, .pscope) { font-size: var(--fs-body); }
+
+/* Browser surfaces in the palette (impeccable): the rail's scrollbar thin and quiet */
+.rail { scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+
