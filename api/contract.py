@@ -113,8 +113,8 @@ def hidden_problems(routers: dict) -> list[str]:
         for tag in PUBLISHED_TAGS
         for router in routers[tag]
         for r in router.routes
-        if isinstance(r, APIRoute) and not r.include_in_schema
-        for method in sorted(r.methods)
+        if not (isinstance(r, APIRoute) and r.include_in_schema)  # a plain Starlette route is never in the schema
+        for method in sorted(getattr(r, "methods", None) or {"*"})  # a mount or a websocket has no methods
     }
     found = [f"{key}: hidden from the schema on a published router; type it or name it in HIDDEN" for key in sorted(hidden - set(HIDDEN))]
     found += [f"{key} is not a hidden published route; delete it from HIDDEN in api/contract.py" for key in HIDDEN if key not in hidden]

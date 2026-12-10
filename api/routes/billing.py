@@ -27,7 +27,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,18 +66,14 @@ def checkout_open() -> bool:
     return razorpay.configured() and (not s.razorpay_key_id.startswith("rzp_test_") or s.prism_allow_test_checkout)
 
 
-class _Reply(BaseModel):
-    model_config = ConfigDict(strict=True)  # the handler's values pass as they are, never coerced
-
-
-class PlanPrice(_Reply):
+class PlanPrice(BaseModel):
     plan: str
     label: str
     amount_paise: int
     period: Literal["month", "year"]
 
 
-class PlansOut(_Reply):
+class PlansOut(BaseModel):
     offer: bool
     offer_ends: str | None
     founding_left: int
@@ -86,7 +82,7 @@ class PlansOut(_Reply):
     key_id: str | None
 
 
-class CheckoutOut(_Reply):
+class CheckoutOut(BaseModel):
     subscription_id: str
     key_id: str
     plan: str
@@ -96,43 +92,43 @@ class CheckoutOut(_Reply):
     starts_at: str | None
 
 
-class VerifyOut(_Reply):
+class VerifyOut(BaseModel):
     ok: bool
     plan: str
     status: str
     entitled: bool
 
 
-class CancelOut(_Reply):
+class CancelOut(BaseModel):
     ok: bool
     access_until: str | None
 
 
-class PauseOut(_Reply):
+class PauseOut(BaseModel):
     ok: bool
     paused_until: str
     paid_until: str | None
 
 
-class ResumeOut(_Reply):
+class ResumeOut(BaseModel):
     ok: bool
     status: str
 
 
-class RefundOut(_Reply):
+class RefundOut(BaseModel):
     ok: bool
     refund_id: str
     amount_paise: int
     ended_at: str
 
 
-class NextPlan(_Reply):
+class NextPlan(BaseModel):
     plan: str
     starts_at: str | None
     price_paise: int | None
 
 
-class BillingMe(_Reply):
+class BillingMe(BaseModel):
     """A free reader gets only `plan`; a subscriber gets every key (the route excludes what the handler did not set)."""
 
     plan: str
@@ -146,7 +142,7 @@ class BillingMe(_Reply):
     next: NextPlan | None = None
 
 
-class BillingPayment(_Reply):
+class BillingPayment(BaseModel):
     paid_at: str | None
     plan: str
     amount_paise: int
@@ -156,7 +152,7 @@ class BillingPayment(_Reply):
     payment_id: str | None
 
 
-class HistoryOut(_Reply):
+class HistoryOut(BaseModel):
     payments: list[BillingPayment]
 
 

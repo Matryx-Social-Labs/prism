@@ -113,10 +113,12 @@ def test_a_second_path_on_a_named_function_fails(monkeypatch):
     assert found == ["GET /sneakier: hidden from the schema on a published router; type it or name it in HIDDEN"], found
 
 
-def test_a_route_that_is_not_an_api_route_is_skipped():
+def test_a_route_that_is_not_an_api_route_is_flagged():
+    """A plain Starlette route serves outside the schema whatever include_in_schema says."""
     router = APIRouter()
-    router.add_route("/plain", lambda request: None, include_in_schema=False)
-    assert contract.hidden_problems({**ROUTERS, "public": [*ROUTERS["public"], router]}) == []
+    router.add_route("/plain", lambda request: None)
+    found = contract.hidden_problems({**ROUTERS, "public": [*ROUTERS["public"], router]})
+    assert found == [f"{m} /plain: hidden from the schema on a published router; type it or name it in HIDDEN" for m in ("GET", "HEAD")], found
 
 
 def test_a_hidden_name_that_is_gone_fails(monkeypatch):

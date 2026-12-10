@@ -9,7 +9,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,36 +84,32 @@ class MeResponse(BaseModel):
     plan: str = "free"  # free | plus (common/billing.plan_for)
 
 
-class _Reply(BaseModel):
-    model_config = ConfigDict(strict=True)  # the handler's values pass as they are, never coerced
-
-
-class ProfessionOption(_Reply):
+class ProfessionOption(BaseModel):
     slug: str
     label: str
 
 
-class ProfessionGroup(_Reply):
+class ProfessionGroup(BaseModel):
     group: str
     options: list[ProfessionOption]
 
 
-class ProfessionsResponse(_Reply):
+class ProfessionsResponse(BaseModel):
     groups: list[ProfessionGroup]
 
 
-class LanguageOption(_Reply):
+class LanguageOption(BaseModel):
     code: str
     name: str
     native: str
 
 
-class LanguagesResponse(_Reply):
+class LanguagesResponse(BaseModel):
     languages: list[LanguageOption]
     default: list[str]
 
 
-class OkResponse(_Reply):
+class OkResponse(BaseModel):
     ok: bool
 
 

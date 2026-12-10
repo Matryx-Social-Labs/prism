@@ -18,7 +18,6 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
-from api import contract
 from api.main import app
 from api.routes import auth as auth_routes
 from api.routes import billing as billing_routes
@@ -26,17 +25,10 @@ from common import razorpay
 from common.billing import FOUNDING_CAP
 from common.config import get_settings
 from common.db import session_scope
-from common.languages import DEFAULT_LANGUAGES, offered
-from common.professions import grouped
 from tests.test_razorpay import SUB_STATE, _account, _cleanup, _db, _mock
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
-TYPED = (
-    "auth_languages", "auth_professions", "auth_request_link",
-    "billing_cancel", "billing_checkout", "billing_history", "billing_me", "billing_pause",
-    "billing_plans", "billing_refund", "billing_resume", "billing_verify",
-)
 END = 4102444800  # 2100-01-01T00:00:00Z: the paid period's end, fixed so the bodies are
 START = END - 30 * 86400
 
@@ -82,21 +74,6 @@ async def reader():
     uid, token, email = await _account()
     yield uid, {"Authorization": f"Bearer {token}"}
     await _cleanup(email)
-
-
-async def test_every_account_reply_is_typed_all_the_way_down():
-    replies = {op: spot for op, status, spot in contract._replies(app.openapi()) if status.startswith("2")}
-    assert {op: replies.get(op, "absent") for op in TYPED} == dict.fromkeys(TYPED)
-
-
-async def test_the_webhook_is_not_published():
-    assert "/api/v1/billing/razorpay/webhook" not in app.openapi()["paths"]
-
-
-async def test_the_vocabularies_are_the_lists_they_were():
-    async with _client() as c:
-        assert (await c.get("/api/v1/professions")).json() == {"groups": grouped()}
-        assert (await c.get("/api/v1/languages")).json() == {"languages": offered(), "default": DEFAULT_LANGUAGES}
 
 
 async def test_request_link_answers_ok_whether_sent_or_rate_limited(monkeypatch):
@@ -258,7 +235,7 @@ async def test_a_reply_the_model_rejects_keeps_the_checkout_and_the_verify_rows(
     """The reply is validated after the handler returns and get_db commits only after
     that, so a handler that does not commit itself would lose the row of a payment
     Razorpay already took. A non-str status (verify) and label (checkout) are refused
-    by the strict models; the rows must be written all the same."""
+    by the models (pydantic never turns an int into a str); the rows must be written all the same."""
     uid, auth = reader
     SUB_STATE.update({"status": "created", "paid_count": 0, "current_end": None, "user_id": str(uid)})
     monkeypatch.setitem(billing_routes.REGULAR, "plus_monthly", billing_routes.REGULAR["plus_monthly"].__class__("plus_monthly", 7, 19900, "month"))

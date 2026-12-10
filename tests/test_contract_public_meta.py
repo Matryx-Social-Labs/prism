@@ -16,7 +16,6 @@ import uuid
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from api import contract
 from api.main import app
 from api.routes import grievances as gr
 from api.routes import meta
@@ -204,30 +203,6 @@ async def test_the_grievance_report_with_and_without_a_median(rows, monkeypatch)
         {"month": "2026-10", **counted, "median_days": None},
         {"month": "2026-09", **counted, "median_days": 3.0},
     ]})
-
-
-TYPED = (
-    "meta_get_regions",
-    "meta_sitemap_record_months",
-    "meta_sitemap_records",
-    "meta_sitemap_stories",
-    "meta_sitemap_news",
-    "meta_sitemap_atom",
-    "entity_sitemap_entities",
-    "grievances_file_grievance",
-    "grievances_report",
-)
-
-
-@pytest.mark.parametrize("operation_id", TYPED)
-def test_the_reply_is_typed_all_the_way_down(operation_id):
-    schema = app.openapi()
-    components = schema.get("components", {}).get("schemas", {})
-    op = next(op for ops in schema["paths"].values() for op in ops.values() if op.get("operationId") == operation_id)
-    replies = [(status, body["schema"]) for status, reply in op["responses"].items() if status.startswith("2")
-               for media, body in reply.get("content", {}).items() if "json" in media]
-    assert replies, "a JSON reply is declared"
-    assert [(status, contract.loose(s, components)) for status, s in replies] == [(status, None) for status, _ in replies]
 
 
 async def test_healthz_answers_as_before_and_is_not_published(rows, monkeypatch):

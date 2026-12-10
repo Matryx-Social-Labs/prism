@@ -70,6 +70,12 @@ NON_EMPTY = {
     "search_search": ("items", "stories"),
     "watchlist_get_watchlist": ("items",),
     "watchlist_watchlist_events": ("items",),
+    "meta_sitemap_record_months": ("months",),
+    "meta_sitemap_records": ("records",),
+    "meta_sitemap_stories": ("stories",),
+    "meta_sitemap_news": ("records",),
+    "meta_sitemap_atom": ("records",),
+    "entity_sitemap_entities": ("entities",),
 }
 QUOTE = "We will open the new bridge before the monsoon."
 BODY = f"The minister spoke on Monday. \u201c{QUOTE}\u201d"
@@ -93,17 +99,26 @@ async def world(monkeypatch):
     monkeypatch.setattr(get_settings(), "prism_x_enabled", True)
     event, sibling, entity, story, related, uid = (uuid.uuid4() for _ in range(6))
     source, raw, article, window = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    # A second outlet's report on the sibling makes the story two mastheads (the stories sitemap).
+    reports = [(source, raw, article, event), (uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), sibling)]
+    extra = [uuid.uuid4() for _ in range(3)]  # with `event`, the four indexed records the entity sitemap needs
+    record_ids = [str(e) for e in (event, sibling, *extra)]
     person, tag = f"Contract Person {entity.hex[:8]}", f"cr-{event.hex[:10]}"
     names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}",
              "subject": "politics", "day": YESTERDAY_NOON.date().isoformat()}
     try:
         async with session_scope() as s:
-            # Two unregistered outlets make the record indexable: it is listed on its state's hub and its day.
+            # Two unregistered outlets make the record indexable: it is listed on its state's hub and its day,
+            # and, rebuilt now with a dated report, in the news and Atom sitemaps.
             await s.execute(
                 text("INSERT INTO events (id, title, summary, sector, subject_path, regions, projection, first_seen_at, last_updated_at) "
-                     "VALUES (:i, 'Contract route record', 's', 'technology', 'politics', ARRAY['IN', 'IN-KA'], CAST(:p AS jsonb), :d, :w)"),
-                {"i": str(event), "p": json.dumps({"source_slugs": ["zz_cr_a", "zz_cr_b"], "languages": ["en"]}), "d": YESTERDAY_NOON, "w": LONG_AGO},
+                     "VALUES (:i, 'Contract route record', 's', 'technology', 'politics', ARRAY['IN', 'IN-KA'], CAST(:p AS jsonb), :d, now())"),
+                {"i": str(event), "d": YESTERDAY_NOON, "p": json.dumps({"source_slugs": ["zz_cr_a", "zz_cr_b"], "languages": ["en"],
+                                                                       "latest_published_at": YESTERDAY_NOON.isoformat()})},
             )
+            await s.execute(text("INSERT INTO events (id, title, sector, projection, last_updated_at) "
+                                 "VALUES (:i, 'Contract route older record', 'technology', CAST(:p AS jsonb), :w)"),
+                            [{"i": str(e), "p": json.dumps({"source_slugs": ["zz_cr_a", "zz_cr_b"]}), "w": LONG_AGO} for e in extra])
             # A second match in the story groups the search's results under it.
             await s.execute(
                 text("INSERT INTO events (id, title, sector, projection, last_updated_at) "
@@ -112,8 +127,8 @@ async def world(monkeypatch):
             )
             await s.execute(text("INSERT INTO entities (id, slug, name, entity_type) VALUES (:i, :s, :n, 'person')"),
                             {"i": str(entity), "s": names["entity"], "n": person})
-            await s.execute(text("INSERT INTO event_entities (id, event_id, entity_id, role) VALUES (:i, :e, :n, 'subject')"),
-                            {"i": str(uuid.uuid4()), "e": str(event), "n": str(entity)})
+            await s.execute(text("INSERT INTO event_entities (id, event_id, entity_id, role) VALUES (gen_random_uuid(), :e, :n, 'subject')"),
+                            [{"e": str(e), "n": str(entity)} for e in (event, *extra)])
             # The person is the story's cast; a second story casting them is its related story.
             await s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, anchor_event_id, hero_event_id, status) '
                                  "VALUES (:i, :sl, 'Contract story', CAST(:c AS jsonb), CAST(:m AS jsonb), :a, :a, 'active'), "
@@ -124,15 +139,15 @@ async def world(monkeypatch):
                             {"e": str(event), "s": str(story)})
             # An article read yesterday makes yesterday an archive day; it quotes the person word for word.
             await s.execute(text("INSERT INTO sources (id, slug, name, source_type, publisher, country, language) "
-                                 "VALUES (:i, :s, 'Contract outlet', 'rss', :s, 'IN', 'en')"), {"i": source, "s": f"cr-{source.hex[:10]}"})
+                                 "VALUES (:i, :s, 'Contract outlet', 'rss', :s, 'IN', 'en')"), [{"i": o, "s": f"cr-{o.hex[:10]}"} for o, *_ in reports])
             await s.execute(text("INSERT INTO raw_items (id, source_id, external_id, url, title, published_at, language, raw, relevance, image_url) "
                                  "VALUES (:r, :s, :x, :u, 't', :p, 'en', '{}', 'relevant', :img)"),
-                            {"r": raw, "s": source, "x": f"cr-{raw.hex}", "u": f"https://example.org/cr/{raw.hex}", "p": YESTERDAY_NOON,
-                             "img": f"https://example.org/cr/{raw.hex}.jpg"})
+                            [{"r": r, "s": o, "x": f"cr-{r.hex}", "u": f"https://example.org/cr/{r.hex}", "p": YESTERDAY_NOON,
+                              "img": f"https://example.org/cr/{r.hex}.jpg"} for o, r, *_ in reports])
             await s.execute(text("INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count, created_at) "
-                                 "VALUES (:a, :r, :t, 'feed', 9, :c)"), {"a": article, "r": raw, "t": BODY, "c": YESTERDAY_NOON})
+                                 "VALUES (:a, :r, :t, 'feed', 9, :c)"), [{"a": a, "r": r, "t": BODY, "c": YESTERDAY_NOON} for _, r, a, _ in reports])
             await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) "
-                                 "VALUES (gen_random_uuid(), :e, :a, 'new_event', true)"), {"e": str(event), "a": article})
+                                 "VALUES (gen_random_uuid(), :e, :a, 'new_event', true)"), [{"e": str(e), "a": a} for *_, a, e in reports])
             claim = {"speaker": person, "quote_text": QUOTE, "quote_start": BODY.index(QUOTE)}
             await s.execute(text("INSERT INTO enrichments (id, article_id, summary, shared_fields) VALUES (gen_random_uuid(), :a, 's', CAST(:c AS jsonb))"),
                             {"a": article, "c": json.dumps({"claims": [claim]})})
@@ -174,14 +189,13 @@ async def world(monkeypatch):
             await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(story)})
             await s.execute(text("DELETE FROM stories WHERE id IN (:s, :r)"), {"s": str(story), "r": str(related)})
             for table in ("event_entities", "event_memberships", "perspectives", "impacts", "event_corrections"):
-                await s.execute(text(f"DELETE FROM {table} WHERE event_id = :e"), {"e": str(event)})
+                await s.execute(text(f"DELETE FROM {table} WHERE event_id = ANY(CAST(:e AS uuid[]))"), {"e": record_ids})
             await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": article})
             await s.execute(text("DELETE FROM entities WHERE id = :n"), {"n": str(entity)})
-            await s.execute(text("DELETE FROM events WHERE id IN (:e, :s)"), {"e": str(event), "s": str(sibling)})
-            await s.execute(text("DELETE FROM event_revisions WHERE event_id IN (:e, :s)"), {"e": str(event), "s": str(sibling)})
-            await s.execute(text("DELETE FROM articles WHERE id = :a"), {"a": article})
-            await s.execute(text("DELETE FROM raw_items WHERE id = :r"), {"r": raw})
-            await s.execute(text("DELETE FROM sources WHERE id = :s"), {"s": source})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"), {"e": record_ids})
+            await s.execute(text("DELETE FROM event_revisions WHERE event_id = ANY(CAST(:e AS uuid[]))"), {"e": record_ids})
+            for table, column in (("articles", 2), ("raw_items", 1), ("sources", 0)):
+                await s.execute(text(f"DELETE FROM {table} WHERE id = ANY(:i)"), {"i": [r[column] for r in reports]})
 
 
 def _served_as(model, body: dict) -> None:
