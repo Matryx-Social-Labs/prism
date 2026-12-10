@@ -26,10 +26,11 @@
   // that lands at a line's start is not seen and none is left at a line's end. The first one is never seen, so it is not read.
   // tail: the last part (a quote's outlet and time) starts its own line at compact
   // tailAt: the index of the part that starts a line of its own at compact (a quote's language, outlet and time)
-  function facts(parts, cls, tailAt) {
+  // end: markup set after the line, at its far end (an edition item's chevron)
+  function facts(parts, cls, tailAt, end) {
     return '<p class="facts' + (cls ? ' ' + cls : '') + '"><span class="facts-row">' + parts.map(function (p, i) {
       return (i === tailAt ? '<span class="facts-break"></span>' : '') + '<span class="fact"><span class="sep"' + (i ? '' : ' aria-hidden="true"') + '> · </span><bdi>' + clear(p) + '</bdi></span>';
-    }).join('') + '</span></p>';
+    }).join('') + '</span>' + (end || '') + '</p>';
   }
   // Nastaliq closes the space after a figure: in a part that holds Urdu, a figure followed by a word keeps 4 px after it.
   function clear(html) {
@@ -67,8 +68,8 @@
     var name = '<bdi' + (h.outletLang ? at(h.outletLang) : '') + '>' + esc(h.outlet) + '</bdi>';
     return '<p class="facts-line soft"><bdi>' + esc(h.line).replace(esc(h.outlet), function () { return name; }) + '</bdi></p>';
   };
-  UI.countFacts = function (item, L) {
-    return facts([esc(P.countLine(item, L || LANG).sentence), timeTag(item.latestPublishedAt, L)]);
+  UI.countFacts = function (item, L, end) {
+    return facts([esc(P.countLine(item, L || LANG).sentence), esc(t('latest', {}, L)) + ' ' + timeTag(item.latestPublishedAt, L)], '', null, end);
   };
   function sheetLink(h, href) { return '<a class="sheet-link" href="' + (href || 'record.html') + '">' + esc(h.text) + '</a>'; }
   UI.photo = function (ph, L) {
@@ -105,19 +106,20 @@
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h2', d = edge(h.lang, L);
     return '<li class="sheet item"' + d + '><p class="pos label">' + esc(P.count(i + 1)) + (o.read ? UI.readMark(L) : '') + '</p>' +
       (isTest(it) ? UI.testLabel(L) : '') +
-      '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L) +
+      '<' + tag + ' class="hl hl--' + (i ? 2 : 1) + '"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + UI.whose(h) + UI.countFacts(it, L, opens(L)) +
       (o.photo && it.photo ? UI.photo(it.photo, L) : '') +
       (it.quote ? UI.quote(Object.assign({ speech: 'direct' }, it.quote), L) : '') +
-      (it.story ? UI.belongs(it.story, L) : '') + opens(L) + '</li>';
+      (it.story ? UI.belongs(it.story, L) : '') + '</li>';
   };
   // A row: its headline, one line of facts with two items at most, its state in words (README §4 Today 5).
   // o.before: a first line (a development's time) · o.whose: whose headline it is · o.noCount: no count line (a development)
+  // o.count: the chevron ends the count sentence, as on an edition item (a search result)
   UI.row = function (it, o) {
     o = o || {};
     var L = o.L || LANG, h = P.headline(it, L), tag = o.tag || 'h3';
     return '<li class="sheet row"' + edge(h.lang, L) + (it.subject ? ' data-subject="' + esc(top(it.subject)) + '"' : '') + '>' + (isTest(it) ? UI.testLabel(L) : '') + (o.before || '') +
-      '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L)) +
-      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + opens(L, h.lang) + '</li>';
+      '<' + tag + ' class="hl hl--3"' + at(h.lang) + '>' + sheetLink(h) + '</' + tag + '>' + (o.whose ? UI.whose(h) : '') + (o.noCount ? '' : UI.countFacts(it, L, o.count ? opens(L) : '')) +
+      (it.outlets === 1 ? UI.stateWord(t('oneSource', {}, L)) : '') + (o.read ? '<p>' + UI.readMark(L) + '</p>' : '') + (o.count ? '' : opens(L, h.lang)) + '</li>';
   };
 
   // ---------- the chip row: the whole chips that fit, then `{n} more`, which opens the row ----------
@@ -395,7 +397,7 @@
   function results(S) {
     var chips = [{ label: t('all'), value: '', on: true }, { label: t('navStories'), value: 'stories' }, { label: t('reports'), value: 'reports' }];
     return '<section class="results" aria-labelledby="search-h">' + UI.chips(chips, LANG, 'group') + group('stories', 'storiesRunning', S.stories.map(storyFound)) +
-      group('reports', 'reports', S.records.map(function (r) { return UI.row(r); })) + '</section>';
+      group('reports', 'reports', S.records.map(function (r) { return UI.row(r, { count: true }); })) + '</section>';
   }
   UI.search = function (el) {
     var st = P.params.state, q = st === 'empty' ? D.searchEmpty.query : D.search.query;

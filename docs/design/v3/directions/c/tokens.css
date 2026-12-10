@@ -76,7 +76,7 @@ a:active { color: var(--action-press); }
 /* An item's headline link is a box 44 high or more whose margins give back its padding: the layout is the text's, and
    its focus ring is one box. */
 .h-item a { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); margin-block: calc((1lh - var(--target)) / 2); }
-.partof a, .partof-name a { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); }
+.partof a, .partof-name a { display: inline-block; min-height: var(--target); padding-block: calc((var(--target) - 1lh) / 2); } /* min-height: a fractional line (Nastaliq) rounds the padding under 44 */
 .partof-name a { font: var(--w-head) var(--text-4)/var(--lh-head) var(--font-headline); }
 .body { font-size: var(--fs-body); line-height: var(--lh-text); }
 .facts { font-size: var(--fs-small); line-height: var(--lh-text); color: var(--ink-2); margin-top: var(--space-1); }
@@ -183,13 +183,19 @@ a:active { color: var(--action-press); }
 /* "This opens": the arrow at the far edge of a row, or of an item's headline, centred on it; the tap goes to the link
    under it. Physical sides on purpose: it sits where the interface's lines end (the page's, or a sheet column's), also
    beside text that runs the other way (README §4). */
-.rows > li:has(> .opens), .h-item:has(> .opens) { padding-right: var(--space-6); }
-.h-item:has(> .opens) { position: relative; }
+.rows > li:has(> .opens), .h-item:has(> .opens), .facts:has(> .opens) { padding-right: var(--space-6); }
+.h-item:has(> .opens), .facts:has(> .opens) { position: relative; }
+/* An edition item opens through its headline's link, whose box covers the whole item; the arrow ends its count line.
+   Part of and Follow stay above it with their own taps. */
+.items > li { position: relative; }
+.items > li > .h-item a::after, .items > li > :is(.partof, .act) { z-index: 1; }
+.rows > li:has(> .facts > .opens) > .h-row a::after { z-index: 1; } /* a search result: the same, over its count line */
+.items > li > :is(.partof, .act) { position: relative; }
 .h-item:has(> .opens) a::after { content: ""; position: absolute; inset: 0; } /* the headline's whole box, arrow included, is its link */
 .opens { position: absolute; right: 0; top: 50%; color: var(--action); transform: translateY(-50%) scaleX(-1); pointer-events: none; }
-:is(:root[dir="rtl"], .lang-col[dir="rtl"]) :is(.rows > li, .h-item):has(> .opens) { padding-right: 0; padding-left: var(--space-6); }
+:is(:root[dir="rtl"], .lang-col[dir="rtl"]) :is(.rows > li, .h-item, .facts):has(> .opens) { padding-right: 0; padding-left: var(--space-6); }
 :is(:root[dir="rtl"], .lang-col[dir="rtl"]) .opens { right: auto; left: 0; transform: translateY(-50%); }
-:root[dir="rtl"] .lang-col[dir="ltr"] :is(.rows > li, .h-item):has(> .opens) { padding-left: 0; padding-right: var(--space-6); }
+:root[dir="rtl"] .lang-col[dir="ltr"] :is(.rows > li, .h-item, .facts):has(> .opens) { padding-left: 0; padding-right: var(--space-6); }
 :root[dir="rtl"] .lang-col[dir="ltr"] .opens { left: auto; right: 0; transform: translateY(-50%) scaleX(-1); }
 /* A block whose headline or quote runs the other way from the page: its lines start at the page's end, and each
    part's separator moves to its end, where the line clips the one that lands at a line's end. */
@@ -198,10 +204,10 @@ a:active { color: var(--action-press); }
 :is([data-edge="end"] > .facts, [data-edge="end"] > .partof > .facts) .parts { margin-inline: 0 calc(-1 * var(--sep)); }
 :is([data-edge="end"] > .facts, [data-edge="end"] > .partof > .facts) .part { padding-inline: 0 var(--sep); }
 :is([data-edge="end"] > .facts, [data-edge="end"] > .partof > .facts) .part::before { inset-inline: auto 0; }
-li > .h-row a::after { content: ""; position: absolute; inset: 0; }
-li > .h-row a:focus-visible { outline: none; }
-li > .h-row a:focus-visible::after, li > .h-row a.is-focus::after { outline: var(--focus-ring) solid var(--action); outline-offset: 2px; }
-li > .h-row a.is-focus { outline: none; }
+li > :is(.h-row, .h-item) a::after { content: ""; position: absolute; inset: 0; }
+li > :is(.h-row, .h-item) a:focus-visible { outline: none; }
+li > :is(.h-row, .h-item) a:focus-visible::after, li > :is(.h-row, .h-item) a.is-focus::after { outline: var(--focus-ring) solid var(--action); outline-offset: 2px; }
+li > :is(.h-row, .h-item) a.is-focus { outline: none; }
 .photo { margin-top: var(--space-4); }
 .photo img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius-record); background: var(--hold); }
 html[data-theme="dark"] .photo img { filter: brightness(.9); }
@@ -244,6 +250,7 @@ a.figure { text-decoration: none; }
 .toast { display: flex; align-items: center; min-height: var(--target); padding-inline: var(--space-4); background: var(--raised);
   border-top: var(--hairline) solid var(--line); font-size: var(--fs-small); font-weight: var(--weight-medium); }
 .toast--live { position: fixed; inset-inline: 0; bottom: 0; z-index: 15; }
+@media (min-width: 1024px) { .toast--live { max-width: var(--measure); margin-inline: auto; } } /* the column's measure, centred on it */
 [data-kind="app"][data-nav="bar"] .toast--live { bottom: var(--bar-h, 56px); }
 [data-nav="rail"] .toast--live { inset-inline-start: 96px; }
 .field { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding-inline: var(--space-3) var(--space-1);
@@ -315,6 +322,15 @@ a.figure { text-decoration: none; }
 .reports { margin-top: var(--space-6); }
 .acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .day { margin-top: var(--space-5); font-size: var(--text-3); font-weight: var(--weight-strong); }
+/* From expanded up a timeline entry's time stands in a gutter at the edge its headline starts at, the headline beside it */
+@media (min-width: 1024px) { /* the gutter is 88 (64 + 24): a weekday and its time on one line */
+  #timeline .rows > li { display: grid; grid-template-columns: calc(var(--space-8) + var(--space-5)) 1fr; column-gap: var(--space-4); align-items: baseline; }
+  #timeline .rows > li > :not(.opens) { grid-column: 2; }
+  #timeline .rows > li > .facts:first-child { grid-column: 1; grid-row: 1; }
+  #timeline .rows > li[data-edge="end"] { grid-template-columns: 1fr calc(var(--space-8) + var(--space-5)); }
+  #timeline .rows > li[data-edge="end"] > :not(.opens) { grid-column: 1; }
+  #timeline .rows > li[data-edge="end"] > .facts:first-child { grid-column: 2; }
+}
 .head + .chips { margin-top: var(--space-4); }
 /* Nastaliq is drawn at 400 only: a heavier weight breaks its joins, so it is never synthesised either. */
 :lang(ur) { font-synthesis-weight: none; }

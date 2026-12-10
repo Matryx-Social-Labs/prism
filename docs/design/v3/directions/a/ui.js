@@ -52,13 +52,19 @@
   function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
   UI.test = function (it, h) { return it.test || (h && h.test) || fromStress(it) ? UI.state(t('testContent')) : ''; };
   UI.whose = function (h) { return '<p class="facts">' + esc(h.line) + '</p>'; };
-  UI.countFacts = function (it, at) {
-    return '<p class="facts">' + dots([figs(P.countLine(it).sentence)].concat(at ? [esc(P.time(at))] : [])) + '</p>';
+  // The count sentence, then `Latest` and its time. o: {href, head}: the line ends in the arrow and opens the event's
+  // page, named by its headline (id `head`) and then the line itself (an edition item)
+  UI.countFacts = function (it, at, o) {
+    var s = P.countLine(it).sentence, last = at ? t('latest') + ' ' + P.time(at) : '', lid = o ? id('il') : '';
+    var line = dots([o && !last ? arrowed(s, figs) : figs(s)].concat(last ? [o ? arrowed(last) : esc(last)] : []));
+    return '<p class="facts">' + (o ? '<a class="open" id="' + lid + '" href="' + o.href + '" aria-labelledby="' + o.head + ' ' + lid + '">' + line + '</a>' : line) + '</p>';
   };
-  // Text that opens: the arrow rides on the last word's line
-  function arrowed(text) {
+  // Text that opens: the arrow rides on the last word's line. fmt: how each part is escaped; tail: HTML after the
+  // last word, before the arrow (a report's [n])
+  function arrowed(text, fmt, tail) {
     var cut = text.lastIndexOf(' ') + 1;
-    return esc(text.slice(0, cut)) + '<span class="nw">' + esc(text.slice(cut)) + icon('back', 'i--text arrow') + '</span>';
+    fmt = fmt || esc;
+    return fmt(text.slice(0, cut)) + '<span class="nw">' + fmt(text.slice(cut)) + (tail || '') + icon('back', 'i--text arrow') + '</span>';
   }
   // A last word wider than its line (200% text) is let go, so it breaks rather than push the page sideways
   function freeWords(root) {
@@ -68,11 +74,11 @@
       if (box && n.offsetWidth > box.clientWidth) n.classList.add('nw--free');
     });
   }
-  UI.headLink = function (h, tag, cls, href) {
+  UI.headLink = function (h, tag, cls, href, tail) { // tail: HTML after the headline's last word (a report's [n])
     // A headline that runs the other way: the arrow leaves the text and sits where the page's lines end (README §4)
     var cross = P.dirOf(h.lang) !== P.dirOf(P.params.lang);
     return '<' + tag + ' class="' + cls + '"' + la(h.lang) + '><a class="open' + (cross ? ' open--cross' : '') + '" href="' + (href || '#') + '">' +
-      (cross ? '<span>' + esc(h.text) + '</span>' + icon('back', 'i--text arrow') : arrowed(h.text)) + '</a></' + tag + '>';
+      (cross ? '<span>' + esc(h.text) + (tail || '') + '</span>' + icon('back', 'i--text arrow') : arrowed(h.text, esc, tail)) + '</a></' + tag + '>';
   };
   UI.photo = function (ph) {
     return '<figure class="photo"><img src="' + url(ph.url) + '" alt="" width="1200" height="800" onerror="this.parentNode.remove()">' +
@@ -109,17 +115,19 @@
   // ---- Edition item and row ----
   UI.item = function (it, pos, o) { // o: {photo, read}
     o = o || {};
-    var h = P.headline(it);
+    var h = P.headline(it), hid = id('ih');
+    // the outlet's headline does not open: the count sentence does, so the tap is not taken for that outlet's article
     return '<li class="item' + (pos === 1 ? ' item--lead' : '') + '"' + edge(h.lang) + '><p class="pos"><span>' + P.count(pos) + '</span>' + (o.read ? UI.readMark() : '') + '</p>' +
-      UI.test(it, h) + UI.headLink(h, 'h2', pos === 1 ? 'item-h item-h--lead' : 'item-h', 'record.html') + UI.whose(h) +
-      UI.countFacts(it, it.latestPublishedAt) + (o.photo && it.photo ? UI.photo(it.photo) : '') +
+      UI.test(it, h) + '<h2 class="item-h' + (pos === 1 ? ' item-h--lead' : '') + '" id="' + hid + '"' + la(h.lang) + '>' + esc(h.text) + '</h2>' + UI.whose(h) +
+      UI.countFacts(it, it.latestPublishedAt, { href: 'record.html', head: hid }) + (o.photo && it.photo ? UI.photo(it.photo) : '') +
       (it.quote ? UI.quote(it.quote) : '') + (it.story ? UI.partOf(it.story) : '') + '</li>';
   };
-  UI.row = function (it, o) { // o: {read}
+  UI.row = function (it, o) { // o: {read, count}; count: the count line opens, as on an edition item (a search result)
     o = o || {};
-    var h = P.headline(it);
+    var h = P.headline(it), hid = o.count ? id('ih') : '';
     return '<li class="row" data-subject="' + esc(it.subject.split('.')[0]) + '"' + edge(h.lang) + '>' + UI.test(it, h) +
-      UI.headLink(h, 'h3', 'row-h', 'record.html') + UI.countFacts(it, it.latestPublishedAt) + (it.outlets === 1 ? UI.state(t('oneSource')) : '') +
+      (o.count ? '<h3 class="row-h" id="' + hid + '"' + la(h.lang) + '>' + esc(h.text) + '</h3>' : UI.headLink(h, 'h3', 'row-h', 'record.html')) +
+      UI.countFacts(it, it.latestPublishedAt, o.count ? { href: 'record.html', head: hid } : null) + (it.outlets === 1 ? UI.state(t('oneSource')) : '') +
       (o.read ? '<p>' + UI.readMark() + '</p>' : '') + '</li>';
   };
 
@@ -590,10 +598,9 @@
   };
 
   // =================== A record (README §4) ===================
-  UI.report = function (r) { // one report: its [n] leads, as the row's number; its headline as printed, linking to the report; outlet · time
-    return '<li class="row"' + edge(r.lang) + '><p class="facts"><span dir="ltr">[' + esc(P.count(r.n)) + ']</span></p>' +
-      UI.headLink({ text: r.title, lang: r.lang }, 'h3', 'row-h', url(r.url)) + '<p class="facts">' +
-      dots([esc(r.outlet), esc(P.time(r.publishedAt))]) + '</p></li>';
+  UI.report = function (r) { // one report: outlet · time; its headline as printed, linking to the report, its [n] after the last word
+    return '<li class="row"' + edge(r.lang) + '><p class="facts">' + dots([esc(r.outlet), esc(P.time(r.publishedAt))]) + '</p>' +
+      UI.headLink({ text: r.title, lang: r.lang }, 'h3', 'row-h', url(r.url), '&nbsp;<span class="facts" dir="ltr">[' + esc(P.count(r.n)) + ']</span>') + '</li>';
   };
   function recordHead(R) {
     var h = P.headline(R);
@@ -692,7 +699,7 @@
     var body = s === 'loading' ? '<section class="results">' + chips + UI.loading(3, true) + '</section>' : s === 'error' ? UI.error('searchError') :
       s === 'empty' ? UI.empty('searchEmpty', { q: D.searchEmpty.query }) :
       '<section class="results">' + chips + group('stories', 'storiesRunning', D.search.stories.map(foundStory)) +
-      group('reports', 'reports', D.search.records.map(function (r) { return UI.row(r); })) + '</section>';
+      group('reports', 'reports', D.search.records.map(function (r) { return UI.row(r, { count: true }); })) + '</section>';
     root.innerHTML = UI.page({ kind: 'app', current: 'search',
       main: '<div class="search">' + UI.field(s === 'empty' ? D.searchEmpty.query : D.search.query, '', true) + '</div>' + body });
     UI.wire(root);
