@@ -31,6 +31,7 @@
   .frame .shell, .frame .top, .frame .detail { min-height: 0; height: auto; position: static; }
   .frame .skip, .frame .toast { display: none; }
   .foot-demo .seqfoot { position: static; }
+  /* the picker over text, as it is when it floats over what scrolls under it */
 </style>
 </head>
 <body>
@@ -38,6 +39,7 @@
 <script src="../shared/data.js"></script>
 <script src="../shared/lib.js"></script>
 <script src="../shared/icons.js"></script>
+<script src="data-readings.js"></script>
 <script src="ui.js"></script>
 <script src="ui-sheet.js"></script>
 <script>P.apply(); UI.components(document.getElementById('app')); P.ready(UI.faces()).then(UI.done);</script>

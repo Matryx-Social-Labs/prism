@@ -30,16 +30,16 @@
 
   // ---- Palette, with the contrast figures computed from the tokens as drawn, in the theme shown ----
   var NEUTRAL = [['ground', ['ink']], ['raised', ['ink']], ['ink', ['ground', 'raised']], ['ink-2', ['ground', 'raised']], ['edge', ['ground', 'raised']], ['hair', ['ground']]];
-  var FACES = ['who', 'words', 'reading', 'story'];
+  var LENSES = ['health', 'policy', 'markets', 'slot-5', 'slot-6', 'cyber']; // the six slots, in the spectrum's order
   function swatch(k, against) {
     return '<div class="swatch" data-token="' + k + '" data-against="' + against.join(' ') + '"><i style="background:var(--' + k + ')"></i>' + note('--' + k, true) + '<p class="note"' + la('en') + '></p></div>';
   }
   function palette() {
     return note('Ground and ink', true) + '<div class="swatches">' + NEUTRAL.map(function (n) { return swatch(n[0], n[1]); }).join('') + '</div>' +
-      FACES.map(function (f) {
-        return note('Face · ' + f + ': band (vs ground, raised) · on-band text · the hue as text', true) + '<div class="swatches">' +
-          swatch(f, ['ground', 'raised']) + swatch('on-' + f, [f]) + swatch(f + '-text', ['ground', 'raised']) + '</div>';
-      }).join('');
+      LENSES.map(function (f) {
+        return note('Lens · ' + f + ': the shape and the 4 px line (vs ground, raised) · the hue as words · words on a fill of it', true) + '<div class="swatches">' +
+          swatch('lens-' + f, ['ground', 'raised']) + swatch('lens-' + f + '-text', ['ground', 'raised']) + swatch('on-lens-' + f, ['lens-' + f]) + '</div>';
+      }).join('') + note('Reader is ink: --lens-reader is var(--ink).');
   }
   function lum(hex) {
     var c = hex.trim().replace('#', '').match(/../g).map(function (x) { var v = parseInt(x, 16) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -76,26 +76,52 @@
   }
   function lines() {
     return labelled('The band, 4 px solid · counted · its colour says what it marks: ink, the current one', '<p><a class="dest is-current" href="#">' + esc(t('navToday')) + '</a></p>') +
-      labelled('… a face hue: that face (a section\'s edge, a strip tag, a quote\'s edge)', '<p class="tag" data-face="words">' + UI.faceMark('words') + esc(t('exactWords')) + '</p>') +
+      labelled('… a lens hue: that lens speaking (the brief\'s edge, the chosen key\'s line)', UI.brief({ slug: 'markets', slot: 'markets', short: 'Markets', points: [] })) +
       labelled('Hairline 1 px · counted · the next one (between rows, under the top)', list([UI.row(P.data().chart[5]), UI.row(P.data().chart[6])])) +
       labelled('Not counted: underline (can be tapped), a control\'s outline, the focus ring', '<p class="btn-row"><a href="#">' + esc(t('seeOriginal')) + '</a>' + UI.button(t('share'), { icon: 'share' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>');
   }
 
-  // ---- The faces, the split, the count, the blocks ----
-  function facesSheet() {
-    var R = P.data().record, Rr = P.data().recordReading, fs = UI.facesOf(R).concat(UI.facesOf(Rr).filter(function (f) { return f.k === 'reading'; }));
-    fs = FACES.map(function (k) { return fs.filter(function (f) { return f.k === k; })[0]; });
-    return labelled('Four bands, in their one order: who · words · reading · story', '<ul class="bands">' + fs.map(function (f) { return '<li>' + UI.band(f) + '</li>'; }).join('') + '</ul>') +
-      labelled('A band that opens its section: default · focus · pressed', '<div class="bands">' + UI.band(fs[0], { href: '#' }) + UI.band(fs[1], { href: '#' }).replace('class="band"', 'class="band is-focus"') +
-        UI.band(fs[3], { href: '#' }).replace('class="band"', 'class="band is-pressed"') + '</div>') +
-      labelled('The strip under a compact beam', UI.strip(fs));
+  // ---- Sections, lenses, the picker, the brief ----
+  var DR = function () { return window.DATA_READINGS.record; };
+  function sectionsSheet() {
+    var R = P.data().record, secs = UI.sectionsOf(R);
+    return labelled('Section headings, ink, in their one order: who · words · story', secs.map(function (f) { return UI.sectionHead(f); }).join('')) +
+      labelled('A heading that opens its section (on a beam): default · focus', UI.sectionHead(secs[0], { href: '#' }) + UI.sectionHead(secs[1], { href: '#' }).replace('class="sh"', 'class="sh is-focus"')) +
+      labelled('The strip under a beam: figures and units in ink', UI.strip(secs));
   }
-  function splitSheet() {
-    var D = P.data(), one = D.stress.oneOutletRecord;
-    return labelled('The lead beam: ink headline, the count figure, the split (record with three faces)', UI.beam(D.record, { lead: true })) +
-      labelled('Four faces: the record with a professional reading', UI.split(UI.facesOf(D.recordReading))) +
-      labelled('One source, no quote, no story: one line out, and the words', UI.beam(one, { lead: true })) +
-      '<p class="btn-row">' + UI.button('Replay the split', { attrs: ' data-replay lang="en" dir="ltr"' }) + '</p>';
+  function marksSheet() {
+    var slots = ['markets', 'cyber', 'health', 'policy'];
+    return labelled('Each lens: its shape in its hue, always beside its name (names are the API\'s, in English)', '<p class="readas">' + slots.map(function (k) {
+      return '<span class="readas-i" data-lens="' + k + '">' + UI.lensMark(k) + '<span lang="en" dir="ltr">' + esc(k[0].toUpperCase() + k.slice(1)) + '</span></span>';
+    }).join('') + '</p>') + labelled('The two open slots: a fifth and a sixth lens take these shapes and hues (no lens is named here)', '<p class="readas">' +
+      ['slot-5', 'slot-6'].map(function (k) { return '<span class="readas-i" data-lens="' + k + '">' + UI.lensMark(k) + '<span lang="en" dir="ltr">' + esc(k) + '</span></span>'; }).join('') + '</p>') +
+      labelled('Also read as: a record with one professional reading · with two', UI.readAs(P.data().recordReading) + UI.readAs(DR()));
+  }
+  var STATES = [['Default: Reader speaking', {}], ['Pressed', { press: 1 }], ['Focus', { focus: 1 }], ['Chosen: Cyber', { at: 1 }],
+    ['Locked: free readings spent, Markets chosen; it says what is missing', { at: 2, locked: ['markets'] }], ['Busy: the Cyber read being written', { at: 1, busy: 'cyber' }]];
+  function pickerState(st) {
+    var o = st[1], rs = UI.readingsOf(DR(), { locked: o.locked, busy: o.busy }), h = UI.lensPicker(rs, { at: o.at });
+    if (o.press) h = h.replace('class="lens-key" data-lens="markets"', 'class="lens-key is-pressed" data-lens="markets"');
+    if (o.focus) h = h.replace('class="lens-key" data-lens="cyber"', 'class="lens-key is-focus" data-lens="cyber"');
+    return labelled(st[0], h);
+  }
+  function pickerSheet() {
+    var D = P.data();
+    return STATES.map(pickerState).join('') +
+      labelled('One professional reading: Reader and Markets', UI.lensPicker(UI.readingsOf(D.recordReading))) +
+      labelled('One lens only (Reader): no picker', '<p class="facts">' + esc(t('readingNote')) + '</p>' + UI.lensPicker(UI.readingsOf(D.record)));
+  }
+  function daySheet() {
+    var set = UI.lensSet();
+    return labelled('Today: the lenses a reader can read the day through', UI.lensPicker(set, { label: UI.dt('readDayAs') })) +
+      labelled('A locked lens chosen: it says what is missing', UI.lensPicker(UI.lensSet({ locked: ['cyber'] }), { label: UI.dt('readDayAs'), at: 1 }));
+  }
+  function briefSheet() {
+    var rs = UI.readingsOf(DR()), bid = U.id('brief');
+    return labelled('Live: choose a key, the brief swaps to that reading (the re-ink waits for the visual concept)', UI.lensPicker(rs, { target: bid, at: 0 }) + UI.brief(rs[0], { id: bid })) +
+      labelled('Locked (Markets): what it covers and how to open it', UI.brief(UI.readingsOf(DR(), { locked: ['markets'] })[2])) +
+      labelled('Busy: the Cyber read being written', UI.brief(UI.readingsOf(DR(), { busy: 'cyber' })[1])) +
+      labelled('A record with no professional reading: Reader\'s brief is its summary, unruled', UI.brief(UI.readingsOf(P.data().record)[0]));
   }
   function countSheet() {
     var D = P.data(), one = D.stress.oneOutletRecord;
@@ -199,8 +225,9 @@
     return labelled('Link', '<p><a href="#" class="is-focus">' + esc(t('seeOriginal')) + '</a></p>') +
       labelled('A headline that opens', '<a href="#" class="open is-focus"><p class="row-h"' + la(h.lang) + '>' + esc(h.text) + '</p></a>') +
       labelled('Main action and outlined control', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true, cls: 'is-focus' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>') +
-      labelled('Chip, destination, band', '<p class="btn-row"><button type="button" class="chip is-focus" aria-pressed="true">' + esc(t('all')) + '</button><a class="dest is-focus" href="#">' +
-        esc(t('navSearch')) + '</a></p>' + UI.band(UI.facesOf(P.data().record)[0], { href: '#' }).replace('class="band"', 'class="band is-focus"'));
+      labelled('Chip, destination, section heading, lens key', '<p class="btn-row"><button type="button" class="chip is-focus" aria-pressed="true">' + esc(t('all')) + '</button><a class="dest is-focus" href="#">' +
+        esc(t('navSearch')) + '</a></p>' + UI.sectionHead(UI.sectionsOf(P.data().record)[0], { href: '#' }).replace('class="sh"', 'class="sh is-focus"')) +
+      labelled('A lens key', UI.lensPicker(UI.readingsOf(DR()), { at: 1 }).replace('class="lens-key" data-lens="cyber"', 'class="lens-key is-focus" data-lens="cyber"'));
   }
 
   UI.components = function (root) {
@@ -209,10 +236,12 @@
       spec('The palette, with its contrast figures', 'system.md §2; computed here from the tokens as drawn', palette()),
       spec('The type scale', 'system.md §4; the figures under each are read from the page as drawn at this width', typeScale()),
       spec('The kinds of line', 'system.md §5 and README ruling 2', inLangs(lines)),
-      spec('The four faces: band, mark, strip', 'colour-with-meaning.md §1 YNAB (the row is the legend), §2 Tiimo and Linear (shape with hue)', inLangs(facesSheet)),
-      spec('The beam and the split (the one motion)', 'd/concepts/1-beam.html; critique.md; colour-with-meaning.md §3 (summary over parallel lanes)', inLangs(splitSheet)),
+      spec('Sections: who reported it, the exact words, the story over days, in ink', 'colour-map.md §2 (each told by its own carrier)', inLangs(sectionsSheet)),
+      spec('Lens marks: hue, shape and name together; Also read as', 'DESIGN.md (lens hue + shape); colour-with-meaning.md §2 Tiimo, Linear', inLangs(marksSheet)),
+      spec('The lens picker, every state (plain: its material and motion wait for the visual concept)', 'web/src/components/story/LensSwitch.tsx, LensLocked.tsx', inLangs(pickerSheet)),
+      spec('Today: Read the day as', 'the task file, "Hue belongs to the lens"', inLangs(daySheet)),
       spec('The count figure', 'colour-with-meaning.md §5 Cal AI, TradingView (number with its name)', inLangs(countSheet)),
-      spec('Who reported it: one block per outlet', 'd/concepts/2-spectrum.html (form), recoloured to the who face', inLangs(blocksSheet)),
+      spec('Who reported it: one ink block per outlet', 'd/concepts/2-spectrum.html (form)', inLangs(blocksSheet)),
       spec('Button', 'system.md §7', inLangs(buttons)),
       spec('Chip row: one line, one selected', 'README "Fixed after the tests"', inLangs(chipRow)),
       spec('Row', 'README §4', inLangs(rows)),
@@ -223,9 +252,7 @@
       spec('Status in words', 'spec 06', inLangs(statuses)),
       spec('Timeline node', 'd/concepts/3-threads.html (ring for one source, filled for many)', inLangs(timeline)),
       spec('The story header\'s four figures', 'spec 06', inLangs(function () { return UI.figures(D.story); })),
-      spec('A professional reading', 'system.md §9', inLangs(function () {
-        return labelled('Present: the red face', UI.reading(P.data().recordReading.readings[0])) + labelled('Absent: nothing is drawn, no band, no gap', '');
-      })),
+      spec('The brief: the record read through one lens', 'web/src/components/story/LensBrief.tsx', inLangs(briefSheet)),
       spec('Panel: Who reported it, open, grouped by language, with Close', 'README §4', inLangs(whoPanel)),
       spec('Toast', 'README §4', inLangs(function () { return UI.toast(t('linkCopied'), { static: true }); })),
       spec('Input: the search field', 'README §4', inLangs(inputs)),
@@ -235,7 +262,7 @@
       spec('The focus ring on each kind of control', 'system.md §5', inLangs(rings))
     ].join('');
     root.innerHTML = '<div class="sheet"><header class="sheet-head">' + UI.wordmark() + '<h1 class="head"' + la('en') + '>Direction D · The beam: the component sheet</h1>' +
-      note('One beam in, four faces out. Cyan: who reported it · amber: the exact words · red: a professional reading · violet: the story over days. Ink is the happening itself.') +
+      note('Ink is the record everyone reads; a hue is a lens and nothing else, always with its shape and its name. Who reported it, the exact words and the story over days are ink: a figure, quotation marks, a line of days.') +
       '</header>' + body + '<footer class="foot">' + UI.footLine() + '<div class="font-warn"></div></footer></div>';
     fillPalette(root);
     UI.wire(root);

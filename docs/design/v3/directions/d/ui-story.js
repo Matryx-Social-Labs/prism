@@ -6,20 +6,6 @@
 (function () {
   'use strict';
   var t = P.t, U = UI.util, esc = U.esc, la = U.la, edge = U.edge, figs = U.figs, dots = U.dots;
-  var QUIET_DAYS = 7; // spec 06
-  // ponytail: the same two lines are in ui-search.js; they belong in ui.js as UI.quietDays (orchestrator merges)
-  UI.quietDays = UI.quietDays || function (iso) {
-    var d = Math.floor((Date.parse(P.data().pulledAt) - Date.parse(iso)) / 864e5);
-    return d >= QUIET_DAYS ? d : 0; // 0: not quiet
-  };
-  // Base fix (ui.js edges): in a block set to the far edge, the strip, the count and the split keep the page's
-  // direction and sit at that edge, so `1 outlet` never reads `outlet 1`. Orchestrator: fold into UI.util.edges.
-  UI.edgeBlocks = UI.edgeBlocks || function (root) {
-    root.querySelectorAll('[data-edge] :is(.strip, .count, .split, .outlets):not([dir])').forEach(function (el) {
-      el.dir = el.closest('[dir]:not([data-edge])').dir;
-      el.classList.add('to-edge-block');
-    });
-  };
   var WHO = 'button type="button" class="figure" data-open="who" aria-haspopup="dialog"';
 
   // ---- The header (spec 06, in its order) ----

@@ -64,9 +64,3 @@
   .sq-faces { margin-top: 0; }
   .seqfoot { padding-inline: var(--s-7); }
 }
-
-/* Base gaps filled here (for the orchestrator to merge into tokens.css): a headline that opens outside a row or a beam,
-   and a control drawn as a link, carry no underline until hovered */
-.sq a.open, .face a.open { display: block; min-height: var(--target); text-decoration: none; }
-.sq a.open:hover :is(.head, .row-h), .face a.open:hover .row-h { text-decoration: underline; text-decoration-thickness: 1px; }
-a.btn { text-decoration: none; }

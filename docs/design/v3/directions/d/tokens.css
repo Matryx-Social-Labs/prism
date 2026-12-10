@@ -1,16 +1,21 @@
 /* Direction D · The beam. system.md §14 as custom properties, then every style of the direction.
-   A hue means one face of a happening and nothing else; ink is the happening itself. Hue lives in solid bands,
-   4 px edges and figures, never in a tinted card. Every value here is measured in system.md §2. */
+   A hue means a lens and nothing else: white light (ink) is the record everyone reads, a lens refracts it into one
+   colour. Who reported it, the exact words and the story over days are ink and greys. Values measured in system.md §2. */
 :root {
   /* ground and ink */
   --ground: #F8F8F6; --raised: #FFFFFF; --ink: #111114; --ink-2: #55555C; --edge: #76767D; --hair: #DCDCD7;
   --scrim: rgb(17 17 20 / 0.5);
-  /* the four faces, from the mark's band: band = a solid fill that carries its own words; -text = the hue as
-     text, a 4 px edge or a figure (4.5:1 on ground and raised); on- = text on the band */
-  --who: #0193AC;     --who-text: #006F82;     --on-who: #111114;
-  --words: #F29F22;   --words-text: #8D5800;   --on-words: #111114;
-  --story: #3E177E;   --story-text: #6E51B9;   --on-story: #FFFFFF;
-  --reading: #9B2023; --reading-text: #B33937; --on-reading: #FFFFFF;
+  /* the lenses: six slots on the band's sweep, rose · ochre · green · teal · blue · violet, lightness alternated so
+     neighbours part in grey and for colour-blind readers (system.md §2b). Per lens: --lens-x, the shape and
+     the 4 px line (3:1 on ground and raised); -text, the hue as words (4.5:1); --on-lens-x, words on a fill of it.
+     A fifth and a sixth lens take slot-5 and slot-6; a seventh is ink with its name until the set is revisited. */
+  --lens-reader: var(--ink);  --lens-reader-text: var(--ink); --on-lens-reader: var(--ground);
+  --lens-health: #DC5B92;  --lens-health-text: #BE4079;  --on-lens-health: #111114;
+  --lens-policy: #7A4202;  --lens-policy-text: #7A4202;  --on-lens-policy: #FFFFFF;
+  --lens-markets: #00921C; --lens-markets-text: #008118; --on-lens-markets: #111114;
+  --lens-slot-5: #035E63;  --lens-slot-5-text: #035E63;  --on-lens-slot-5: #FFFFFF;
+  --lens-slot-6: #0F97E5;  --lens-slot-6-text: #0473B1;  --on-lens-slot-6: #111114;
+  --lens-cyber: #7D4DBE;   --lens-cyber-text: #7D4DBE;   --on-lens-cyber: #FFFFFF;
   /* type: three voices, one list each; a file loads only when its script is drawn */
   --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali",
     "Noto Serif Gujarati", "Noto Serif Gurmukhi", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
@@ -23,22 +28,39 @@
   /* space, shape, line */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
   --r-control: 4px; --r-sheet: 0; /* controls only are rounded, and only by 4 px */
-  --band: 4px;  /* the one counted line: solid, 4 px; its colour says what it marks (system.md §5) */
-  --hairline: 1px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px;
-  --target: 44px; --band-h: 44px; --block: 12px; --block-gap: 3px; --mark: 12px;
+  --band: 4px;  /* the one counted line, solid: ink = the current one; a lens hue = that lens speaking (system.md §5) */
+  --hairline: 1px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --tl-line: 2px;
+  --target: 44px; --block: 12px; --block-gap: 3px; --mark: 12px;
   --column: 680px; --rail: 264px; --detail: 400px; --gutter: 16px;
-  /* the one motion: the split */
-  --split: 320ms; --split-step: 60ms; --split-ease: cubic-bezier(0.2, 0, 0, 1); --fade: 160ms;
+  /* motion (system.md §10): each explains one change of state; transitions, so a second input retargets the first */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); --ease-move: cubic-bezier(0.4, 0, 0.2, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --press: 120ms; --press-scale: 0.97; --press-scale-row: 0.98;
+  --pager: 300ms; --pager-shift: 32px; --sheet: 320ms; --sheet-shift: 100%;
+  --toast-in: 400ms; --toast-out: 200ms; --toast-shift: 12px; --focus-t: 160ms; --print: 220ms; --print-shift: 4px; --end: 200ms; --fade: 160ms;
 }
 [data-theme="dark"] {
   --ground: #0E0E12; --raised: #1A1A20; --ink: #F1F1EE; --ink-2: #A3A3AB; --edge: #7A7A83; --hair: #2E2E36;
   --scrim: rgb(0 0 0 / 0.7);
-  --who: #02AAC6;     --who-text: #03A3BE;     --on-who: #0E0E12;
-  --words: #FFAE40;   --words-text: #CF8402;   --on-words: #0E0E12;
-  --story: #7155BD;   --story-text: #9D83F0;   --on-story: #FFFFFF;
-  --reading: #D95D57; --reading-text: #EC6D66; --on-reading: #0E0E12;
+  --lens-health: #EA689F;  --lens-health-text: #EA689F;  --on-lens-health: #0E0E12;
+  --lens-policy: #FEAC65;  --lens-policy-text: #FEAC65;  --on-lens-policy: #0E0E12;
+  --lens-markets: #2C9934; --lens-markets-text: #2C9934; --on-lens-markets: #0E0E12;
+  --lens-slot-5: #1FDAE3;  --lens-slot-5-text: #1FDAE3;  --on-lens-slot-5: #0E0E12;
+  --lens-slot-6: #71A4FD;  --lens-slot-6-text: #71A4FD;  --on-lens-slot-6: #0E0E12;
+  --lens-cyber: #9163D5;   --lens-cyber-text: #9C6EE1;   --on-lens-cyber: #0E0E12;
 }
-@media (prefers-reduced-motion: reduce) { :root { --split: 0ms; --split-step: 0ms; --fade: 0ms; } }
+/* Reduced motion: nothing travels or scales; colour and opacity may still change, briefly */
+@media (prefers-reduced-motion: reduce) {
+  :root { --press-scale: 1; --press-scale-row: 1; --pager-shift: 0px; --pager: 120ms;
+    --sheet-shift: 0px; --sheet: 150ms; --toast-shift: 0px; --focus-t: 0ms; --print: 0ms; --print-shift: 0px; --end: 0ms; }
+}
+/* A lens's hue as three short names, set wherever data-lens is: --lh (shape, line), --lt (words), --lo (on a fill) */
+[data-lens] { --lh: var(--lens-reader); --lt: var(--lens-reader-text); --lo: var(--on-lens-reader); }
+[data-lens="health"] { --lh: var(--lens-health); --lt: var(--lens-health-text); --lo: var(--on-lens-health); }
+[data-lens="policy"] { --lh: var(--lens-policy); --lt: var(--lens-policy-text); --lo: var(--on-lens-policy); }
+[data-lens="markets"] { --lh: var(--lens-markets); --lt: var(--lens-markets-text); --lo: var(--on-lens-markets); }
+[data-lens="slot-5"] { --lh: var(--lens-slot-5); --lt: var(--lens-slot-5-text); --lo: var(--on-lens-slot-5); }
+[data-lens="slot-6"] { --lh: var(--lens-slot-6); --lt: var(--lens-slot-6-text); --lo: var(--on-lens-slot-6); }
+[data-lens="cyber"] { --lh: var(--lens-cyber); --lt: var(--lens-cyber-text); --lo: var(--on-lens-cyber); }
 
 /* Per-script settings (system.md §4). Every element sets them from its own language. */
 :root, :lang(en) { --lh-h: var(--lh-head); --lh-r: var(--lh-row); --lh-b: var(--lh-text); --w-h: var(--w-strong); --fs-small: var(--t-2); --fs-body: var(--t-3); }
@@ -47,7 +69,7 @@
 }
 /* Nastaliq is 400 at every role (its joins break above it), one size up below 16, and set tall */
 :lang(ur) { --lh-h: var(--lh-urdu); --lh-r: var(--lh-urdu); --lh-b: var(--lh-urdu); --w-h: var(--w-text); --fs-small: var(--t-3); --fs-body: var(--t-4); }
-:lang(ur) :is(b, strong, .band-name, .btn, .chip, .dest, .state) { font-weight: var(--w-text); }
+:lang(ur) :is(b, strong, .sh-name, .btn, .chip, .dest, .state, .lens-key) { font-weight: var(--w-text); }
 
 /* ---- Ground ---- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -87,7 +109,6 @@ svg { flex: none; }
 .dl { display: block; margin-inline-start: -1em; }
 .dp { display: inline-block; max-width: 100%; padding-inline-start: 1em; position: relative; }
 .dp::before { content: "·"; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
-.to-edge { text-align: end; }
 
 /* ---- The wordmark: the mark (its band is the one gradient) + readPrism.news ---- */
 .wm { display: inline-flex; align-items: center; gap: 8px; min-height: var(--target); text-decoration: none; color: var(--ink);
@@ -126,7 +147,7 @@ svg { flex: none; }
 
 /* ---- Controls: square-cut, 4 px, ink. Filled ink is the main action and nothing else ---- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4);
-  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: transparent; color: var(--ink);
+  border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: transparent; color: var(--ink); text-decoration: none;
   font: var(--w-strong) var(--t-3)/1.2 var(--f-text); cursor: pointer; text-align: center; }
 .btn--main { background: var(--ink); color: var(--ground); }
 .btn:active, .btn.is-pressed { background: var(--hair); }
@@ -138,55 +159,56 @@ svg { flex: none; }
 .linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); max-height: var(--target); overflow: hidden; }
 .chips[data-wrap] { max-height: none; }
-.chip { position: relative; min-height: var(--target); padding: 0 var(--s-3); border: var(--outline) solid var(--edge); border-radius: var(--r-control);
+.chip { position: relative; min-height: var(--target); min-width: var(--target); padding: 0 var(--s-3); border: var(--outline) solid var(--edge); border-radius: var(--r-control);
   background: transparent; font: var(--w-text) var(--fs-small)/1.2 var(--f-text); cursor: pointer; white-space: nowrap; }
 .chip[aria-pressed="true"] { border-color: var(--ink); font-weight: var(--w-strong); }
 .chip[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: -1px; bottom: -1px; height: var(--band); background: var(--ink); }
 .chip[hidden] { display: none; }
-.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-3) 0; border: var(--outline) solid var(--ink); border-radius: var(--r-control); background: var(--raised); }
+.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-3) 0; border: var(--outline) solid var(--edge); border-radius: var(--r-control);
+  background: var(--raised); transition: border-color var(--focus-t) var(--ease-out); }
 .field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--t-4); outline: none; }
-.field:focus-within, .field.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
+.field:focus-within, .field.is-focus { border-color: var(--ink); outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
 .field .linkish { min-width: var(--target); padding: 0 var(--s-3); }
 .field-error { border-color: var(--ink); border-width: 3px; }
+/* every target 44 wide as well as tall: a one-figure count, the chip `All`, a short footer link */
+.figure, .foot-links a { min-width: var(--target); }
+button.figure { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+button.figure .count-u, a.figure .count-u { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
 
-/* ---- Rows: a happening not opened is ink; a hairline is "the next one" ---- */
+/* ---- Press, hover: a press scales a little and darkens; hover only with a fine pointer (system.md §10) ---- */
+.btn, .chip, .lens-key { transition: background-color var(--press) var(--ease-out), border-color var(--press) var(--ease-out), color var(--press) var(--ease-out),
+  transform var(--press) var(--ease-out); }
+.btn:active, .chip:active, .lens-key:active, .lens-key.is-pressed { transform: scale(var(--press-scale)); }
+a.open { transition: transform var(--press) var(--ease-out); }
+a.open:active { transform: scale(var(--press-scale-row)); }
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover, .btn:not(.btn--main):not([aria-disabled="true"]):hover { border-color: var(--ink); background: var(--hair); }
+  .lens-key:hover { color: var(--ink); }
+}
+
+/* ---- Rows: a happening not opened is ink; a hairline is "the next one". A headline that opens is never underlined until hovered ---- */
 .rows > li { padding: var(--s-4) 0; border-top: var(--hairline) solid var(--hair); }
 .rows > li:first-child { border-top: 0; }
-.row a.open, .beam a.open, .tl-e a.open { text-decoration: none; display: block; min-height: var(--target); }
-.row a.open:hover .row-h, .beam a.open:hover .beam-h { text-decoration: underline; text-decoration-thickness: 1px; }
+a.open { text-decoration: none; display: block; min-height: var(--target); }
+a.open:hover :is(.head, .beam-h, .row-h, .dev-h) { text-decoration: underline; text-decoration-thickness: 1px; }
 .row > * + *, .beam > * + * { margin-top: var(--s-1); }
 .read { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
 
-/* ---- Faces: the face mark (shape), the band, the strip ---- */
-.fm { width: var(--mark); height: var(--mark); fill: currentColor; stroke: none; }
-.band { --c: var(--who); --on: var(--on-who); display: flex; align-items: center; gap: var(--s-2); min-height: var(--band-h); padding: 0 var(--s-3);
-  background: var(--c); color: var(--on); text-decoration: none; font: var(--w-strong) var(--fs-small)/1.25 var(--f-text); }
-.band-name { flex: 1; min-width: 0; }
-.band .fig { color: inherit; font-size: var(--t-2); }
-a.band:hover .band-name { text-decoration: underline; }
-[data-face="words"] { --c: var(--words); --on: var(--on-words); --ct: var(--words-text); }
-[data-face="who"] { --c: var(--who); --on: var(--on-who); --ct: var(--who-text); }
-[data-face="story"] { --c: var(--story); --on: var(--on-story); --ct: var(--story-text); }
-[data-face="reading"] { --c: var(--reading); --on: var(--on-reading); --ct: var(--reading-text); }
-/* the split: ink line in, the prism, one coloured line out per face, each landing on its band */
-.split { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: stretch; }
-.fan { width: 56px; height: 100%; overflow: visible; }
-.fan:dir(rtl) { transform: scaleX(-1); }
-.fan .in { stroke: var(--ink); } .fan .tri { fill: var(--ink); }
-.bands { display: grid; gap: var(--s-1); }
-/* the strip under a compact beam: each face its name's mark, its figure and a 4 px band of its hue; widths say nothing */
-.strip { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
-.tag { display: inline-flex; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: var(--band) solid var(--c); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); }
-.tag .fm { color: var(--ct); }
-/* a section that is a face: its band heads it, a 4 px edge of its hue runs beside it */
-.face { border-inline-start: var(--band) solid var(--c); }
-.face > .band { margin-inline-start: calc(-1 * var(--band)); }
-.face-body { padding: var(--s-4) 0 0; padding-inline-start: var(--s-4); }
-.face-body > * + * { margin-top: var(--s-4); }
+/* ---- Sections of a record: who reported it, the exact words, the story over days. Ink: a name, a figure, a hairline ---- */
+.sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-bottom: var(--s-2);
+  border-bottom: var(--hairline) solid var(--hair); color: var(--ink); text-decoration: none; font: var(--w-strong) var(--t-4)/1.3 var(--f-text); }
+a.sh { min-height: var(--target); align-items: center; }
+a.sh:hover .sh-name { text-decoration: underline; }
+.sh-n { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
+.sh-n .fig { color: var(--ink); font-size: var(--t-2); }
+.sec-body { padding-top: var(--s-4); }
+.sec-body > * + * { margin-top: var(--s-4); }
+/* the strip under a beam: each section's figure and unit, ink; widths say nothing */
+.strip { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); color: var(--ink); font: var(--w-text) var(--fs-small)/1.4 var(--f-text); }
+.strip a { display: inline-flex; align-items: center; gap: 0.3em; min-height: var(--target); } /* flex drops the space between figure and unit */
 
 .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-5); margin-top: var(--s-2); }
 .figure { display: flex; flex-direction: column; gap: var(--s-1); min-height: var(--target); text-decoration: none; color: var(--ink); }
-a.figure .count-u { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
 .photo img { aspect-ratio: 3 / 2; object-fit: cover; background: var(--hair); }
 .photo figcaption { margin-top: var(--s-1); }
 .col { min-width: 0; }
@@ -197,30 +219,61 @@ a.figure .count-u { color: var(--ink); text-decoration: underline; text-underlin
 .count-n--s { font-size: var(--t-7); }
 .count-u { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
 .nc { color: var(--ink-2); }
-/* outlet blocks: one block per outlet, in the who hue, the count printed beside them */
+/* outlet blocks: one ink block per outlet, the count printed beside them */
 .blocks { display: flex; flex-wrap: wrap; gap: var(--block-gap); max-width: calc(25 * (var(--block) + var(--block-gap))); }
-.blocks i { width: var(--block); height: var(--block); background: var(--who); }
+.blocks i { width: var(--block); height: var(--block); background: var(--ink); }
 
-/* quotes: the words in the record voice, a 4 px edge of the words hue; reported speech has neither */
-.quote { padding-inline-start: var(--s-4); border-inline-start: var(--band) solid var(--words-text); }
+/* quotes: the exact words in the record voice, inside their quotation marks; reported speech is body text with its label */
 .quote blockquote { font: var(--w-text) var(--t-4)/1.45 var(--f-record); }
 .quote blockquote:lang(ur) { font-size: var(--t-4); line-height: var(--lh-urdu); }
 .quote > * + *, .said > * + * { margin-top: var(--s-2); }
 .said .body { font-style: normal; }
 
-/* timeline: the story's line, a ring for one source, a filled node for many */
-.tl { position: relative; border-inline-start: var(--band) solid var(--story-text); padding-inline-start: var(--s-5); }
+/* timeline: the story's line in grey, a ring for one source, a filled ink node for many */
+.tl { position: relative; border-inline-start: var(--tl-line) solid var(--edge); padding-inline-start: var(--s-5); }
 .tl-day { padding: var(--s-5) 0 var(--s-2); }
 .tl-e { position: relative; padding: var(--s-3) 0; }
 .tl-e > * + * { margin-top: var(--s-1); }
-.node { --off: calc(-1 * var(--s-5) - var(--band) / 2 - 7px); position: absolute; top: calc(var(--s-3) + 4px); width: 14px; height: 14px; border-radius: 50%;
-  background: var(--story-text); border: 3px solid var(--story-text); }
+.tl-e[data-new] { animation: print-in var(--print) var(--ease-out) both; }
+.node { --off: calc(-1 * var(--s-5) - var(--tl-line) / 2 - 7px); position: absolute; top: calc(var(--s-3) + 4px); width: 14px; height: 14px; border-radius: 50%;
+  background: var(--ink); border: 3px solid var(--ink); }
 .node--one { background: var(--ground); }
 /* the line is on the list's side even when an entry runs the other way (its edge), so the node follows the list */
 .tl:dir(ltr) .node { left: var(--off); }
 .tl:dir(rtl) .node { right: var(--off); }
 
-/* the edition: progress rail (k of n, then End) and the foot (Previous · k of n · Next) */
+/* ---- Lenses: the only hue. A mark is the lens's shape in its hue, always beside its name ---- */
+.lm { width: var(--mark); height: var(--mark); flex: none; fill: var(--lt); stroke: none; }
+/* "Also read as": on a beam, each professional reading by its mark and name */
+.readas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); color: var(--ink-2); font: var(--w-text) var(--fs-small)/1.4 var(--f-text); }
+.readas-i { display: inline-flex; align-items: center; gap: 6px; color: var(--lt); font-weight: var(--w-strong); }
+
+/* The lens picker: a key per reading, its mark and short name; the chosen key carries its lens's 4 px line.
+   Plain on purpose: its material and motion wait for the visual concept (T-081-d scope change, 2026-12-10) */
+.lens { display: grid; gap: var(--s-1); }
+.lens-label { color: var(--ink-2); }
+.lens-keys { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
+.lens-key { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target);
+  padding: 0 var(--s-2); border: 0; border-bottom: var(--band) solid transparent; background: none; color: var(--ink-2); cursor: pointer;
+  font: var(--w-text) var(--t-3)/1.2 var(--f-text); white-space: nowrap; }
+.lens-key[aria-selected="true"], .lens-key[aria-pressed="true"] { color: var(--ink); font-weight: var(--w-strong); border-bottom-color: var(--lh); }
+.lens-key:active, .lens-key.is-pressed { background: var(--hair); }
+.lens-key[aria-busy="true"] { cursor: progress; }
+.lens-key .i { color: var(--ink-2); }
+.lens-note:empty { display: none; }
+
+/* The brief: the record read through one lens. A lens speaking: its 4 px edge; Reader keeps the same room, unruled.
+   Choosing a lens swaps it at once; the re-ink waits for the visual concept */
+.brief { display: grid; gap: var(--s-3); padding-inline-start: var(--s-4); border-inline-start: var(--band) solid transparent; }
+.brief:not([data-lens="reader"]):not([data-lens="ink"]) { border-inline-start-color: var(--lh); }
+.brief-head { display: flex; align-items: center; gap: var(--s-2); }
+.brief-head .sec-h { color: var(--lt); }
+.points { display: grid; gap: var(--s-3); }
+.points li { display: grid; grid-template-columns: var(--mark) minmax(0, 1fr); column-gap: var(--s-3); align-items: start; }
+.points .lm { margin-top: 0.4em; }
+.pt { display: block; width: 6px; height: 6px; margin: 0.6em auto 0; background: var(--ink); }
+
+/* ---- The edition: progress rail (k of n, then End) and the foot (Previous · k of n · Next). A segment changes at once ---- */
 .progress { display: flex; gap: var(--s-1); }
 .seg { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: var(--target); min-width: 0; text-decoration: none;
   font: var(--w-mid) var(--t-1)/1 var(--f-mono); color: var(--ink-2); }
@@ -232,48 +285,53 @@ a.figure .count-u { color: var(--ink); text-decoration: underline; text-underlin
 .seqfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
   min-height: 60px; padding: var(--s-2) var(--gutter); background: var(--ground); border-top: var(--hairline) solid var(--hair); }
 .seqfoot .pos { font: var(--w-mid) var(--t-2)/1 var(--f-mono); }
-.end { padding: var(--s-6) 0; border-top: var(--band) solid var(--ink); }
+/* the pager: the next happening comes in from the side the reader is going, 32 px; back comes from the other side */
+[data-enter] { animation: pager var(--pager) var(--ease-drawer) both; }
+[data-enter]:dir(rtl) { --dir: -1; }
+[data-enter="next"] { --from: calc(var(--pager-shift) * var(--dir, 1)); }
+[data-enter="prev"] { --from: calc(-1 * var(--pager-shift) * var(--dir, 1)); }
+@keyframes pager { from { transform: translateX(var(--from)); opacity: 0; } }
+.end { padding: var(--s-6) 0; border-top: var(--band) solid var(--ink); animation: fade-in var(--end) var(--ease-out) both; }
 .end > * + * { margin-top: var(--s-3); }
 .end h2 { font: var(--w-strong) var(--t-6)/var(--lh-h) var(--f-record); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes print-in { from { opacity: 0; transform: translateY(var(--print-shift)); } }
 
-/* a reading's points; the professional reading's face body */
-.points { display: grid; gap: var(--s-3); }
-.points li { padding-inline-start: var(--s-4); position: relative; }
-.points li::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.6em; width: 6px; height: 6px; background: var(--reading-text); }
-
-/* ---- Panel (a sheet), toast, loading, error ---- */
+/* ---- Panel (a sheet, it rises from the foot), toast (solid, rises a little), loading, error ---- */
 .panel { width: min(100%, 520px); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet);
-  background: var(--raised); color: var(--ink); }
-.panel::backdrop { background: var(--scrim); }
-.panel--static { position: static; display: block; margin: 0; max-height: 420px; }
+  background: var(--raised); color: var(--ink); opacity: 0; transform: translateY(var(--sheet-shift));
+  transition: transform var(--sheet) var(--ease-drawer), opacity var(--sheet) var(--ease-out), overlay var(--sheet) allow-discrete, display var(--sheet) allow-discrete; }
+.panel[open] { opacity: 1; transform: none; }
+@starting-style { .panel[open] { opacity: 0; transform: translateY(var(--sheet-shift)); } }
+.panel::backdrop { background: rgb(0 0 0 / 0); transition: background-color var(--sheet) var(--ease-out), overlay var(--sheet) allow-discrete, display var(--sheet) allow-discrete; }
+.panel[open]::backdrop { background: var(--scrim); }
+@starting-style { .panel[open]::backdrop { background: rgb(0 0 0 / 0); } }
+.panel--static { position: static; display: block; margin: 0; max-height: 420px; opacity: 1; transform: none; transition: none; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--hairline) solid var(--hair); }
 .panel-body { overflow: auto; max-height: calc(85vh - 72px); padding: var(--s-4); }
 .panel--static .panel-body { max-height: 340px; }
 .panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); }
 .group + .group { margin-top: var(--s-5); }
 .group li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
-.toast { position: fixed; inset-inline: var(--s-3); bottom: var(--s-3); z-index: 5; display: flex; align-items: center; gap: var(--s-2); max-width: 420px;
-  min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised); border: var(--hairline) solid var(--ink); color: var(--ink);
-  font: var(--w-text) var(--fs-small)/1.3 var(--f-text); opacity: 0; pointer-events: none; transition: opacity var(--fade) linear; }
-.toast.is-on, .toast--static { opacity: 1; }
-.toast--static { position: static; }
+.toast { position: fixed; inset-inline: var(--s-3); bottom: var(--toast-bottom, var(--s-3)); z-index: 5; display: flex; align-items: center; gap: var(--s-2);
+  width: fit-content; max-width: 420px; margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised);
+  border: var(--hairline) solid var(--ink); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text); opacity: 0; pointer-events: none;
+  transform: translateY(var(--toast-shift)); transition: opacity var(--toast-out) var(--ease-out), transform var(--toast-out) var(--ease-out); }
+.toast.is-on { opacity: 1; transform: none; transition-duration: var(--toast-in); }
+.toast--static { position: static; margin: 0; opacity: 1; transform: none; }
+body:has(.seqfoot:not([hidden])) { --toast-bottom: calc(60px + var(--s-3)); } /* clear of the edition's foot */
 .loading { display: grid; gap: var(--s-3); }
 .ph { display: block; height: 1em; background: var(--hair); }
 .msg { display: grid; gap: var(--s-3); justify-items: start; }
 
-/* ---- The one motion: the split. The fan draws, then each band prints out from the prism, in face order ---- */
-.split[data-in] .fan .out { stroke-dasharray: 200; animation: draw var(--split) var(--split-ease) both; }
-.split[data-in] .fan .in { stroke-dasharray: 60; animation: draw calc(var(--split) / 2) linear both; }
-.split[data-in] .band { animation: print var(--split) var(--split-ease) backwards; animation-delay: calc(var(--split) / 2 + var(--i, 0) * var(--split-step)); }
-@keyframes draw { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
-/* the band is uncovered from its start, never scaled, so its words never squash; no fill after, so a focus ring is not clipped */
-@keyframes print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes print-rtl { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
-.split[data-in] .band:dir(rtl) { animation-name: print-rtl; }
+/* ---- A block set to the far edge (a line in another script's direction) keeps the page's order at that edge ---- */
+.to-edge { text-align: end; }
+.to-edge .dp:first-child::before { content: none; }
+.to-edge-block:is(.strip, .count, .readas) { justify-content: flex-end; }
+.to-edge-block.outlets .blocks { justify-content: flex-end; margin-inline-start: auto; }
 
 /* ---- Footer ---- */
 .foot { padding: var(--s-6) var(--gutter); border-top: var(--hairline) solid var(--hair); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); margin-bottom: var(--s-3); }
-.foot-links a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--fs-small); }
+.foot-links a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); font-size: var(--fs-small); }
 .font-warn:empty { display: none; }
-a.band:active, .band.is-pressed { box-shadow: inset 0 0 0 3px var(--on); }

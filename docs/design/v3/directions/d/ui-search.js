@@ -7,19 +7,6 @@
 (function () {
   'use strict';
   var t = P.t, U = UI.util, esc = U.esc, la = U.la, figs = U.figs, dots = U.dots;
-  var QUIET_DAYS = 7; // spec 06
-  // ponytail: the same two lines are in ui-story.js; they belong in ui.js as UI.quietDays (orchestrator merges)
-  UI.quietDays = UI.quietDays || function (iso) {
-    var d = Math.floor((Date.parse(P.data().pulledAt) - Date.parse(iso)) / 864e5);
-    return d >= QUIET_DAYS ? d : 0; // 0: not quiet
-  };
-  // Base fix (ui.js edges), the same as in ui-story.js: a strip, a count or a split keeps the page's direction at the far edge
-  UI.edgeBlocks = UI.edgeBlocks || function (root) {
-    root.querySelectorAll('[data-edge] :is(.strip, .count, .split, .outlets):not([dir])').forEach(function (el) {
-      el.dir = el.closest('[dir]:not([data-edge])').dir;
-      el.classList.add('to-edge-block');
-    });
-  };
   var GROUPS = [['stories', 'navStories'], ['reports', 'reports']];
 
   // ---- The results ----
