@@ -12,7 +12,8 @@ export const API_URL =
 import { createApiClient, type Schema } from "@prism/api-client";
 
 // The arrow looks fetch up per call, so Next's patched fetch and a test's stub both apply.
-const api = createApiClient(API_URL, (r) => fetch(r));
+// Exported so the route handlers read through the same client (T-032 phase 4).
+export const api = createApiClient(API_URL, (r) => fetch(r));
 
 export interface OutletRef {
   slug: string;
@@ -299,34 +300,22 @@ export async function fetchCorrections(): Promise<RecordCorrection[] | null> {
 
 export async function fetchSources(): Promise<MonitoredSet | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/sources`, { next: { revalidate: 300 } });
-    return res.ok ? ((await res.json()) as MonitoredSet) : null;
+    const { data, response } = await api.GET("/api/v1/sources", { next: { revalidate: 300 } });
+    return (response.ok && data) || null;
   } catch {
     return null;
   }
 }
 
 export async function fetchRegions(): Promise<RegionState[]> {
-  const res = await fetch(`${API_URL}/api/v1/regions`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  return ((await res.json()) as { states: RegionState[] }).states;
+  const { data, response } = await api.GET("/api/v1/regions", { next: { revalidate: 3600 } });
+  return (response.ok && data?.states) || [];
 }
 
-/** Every state hub with its records from two or more outlets in the window (GET /api/v1/regions/hubs). */
-export interface StateHubCount {
-  code: string;
-  name: string;
-  slug: string;
-  multi_outlet: number;
-  /** At or over `floor`: the hub asks to be indexed. */
-  indexable: boolean;
-}
-
-export interface StateHubs {
-  floor: number;
-  window_days: number;
-  states: StateHubCount[];
-}
+/** Every state hub with its records from two or more outlets in the window (GET /api/v1/regions/hubs).
+ *  `indexable`: at or over `floor`, the hub asks to be indexed. */
+export type StateHubCount = Schema<"StateHubCount">;
+export type StateHubs = Schema<"StateHubs">;
 
 /** One state hub's counts (GET /api/v1/regions/{code}); its rows come from the feed's region scope. */
 export interface StateHubPage extends StateHubCount {
@@ -363,39 +352,29 @@ export async function unlessMissing<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-/** A settled answer or null; a failure throws, so a page never prints a guess as a count. */
-async function getJson<T>(path: string, revalidate: number): Promise<T | null> {
-  const res = await fetch(`${API_URL}${path}`, { next: { revalidate } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
-  return (await res.json()) as T;
+/** A settled answer or null; a failure throws, so a page never prints a guess as a count.
+ *  404 is null; any other failure, an empty 2xx included, throws `${label} failed: <status>`. */
+function orMissing<T>({ data, response }: { data?: T; response: Response }, label: string): T | null {
+  if (response.status === 404) return null;
+  if (!response.ok || !data) throw new Error(`${label} failed: ${response.status}`);
+  return data;
 }
 
-export const fetchStateHubs = (revalidate = 600) => getJson<StateHubs>("/api/v1/regions/hubs", revalidate);
-export const fetchStateHub = (code: string, revalidate = 600) => getJson<StateHubPage>(`/api/v1/regions/${encodeURIComponent(code)}`, revalidate);
+export const fetchStateHubs = async (revalidate = 600) =>
+  orMissing(await api.GET("/api/v1/regions/hubs", { next: { revalidate } }), "/api/v1/regions/hubs");
+export const fetchStateHub = async (code: string, revalidate = 600) =>
+  // T-032-c: StateHubPage carries FeedItem, which drifts from the schema.
+  orMissing(
+    await api.GET("/api/v1/regions/{code}", { params: { path: { code } }, next: { revalidate } }),
+    `/api/v1/regions/${encodeURIComponent(code)}`,
+  ) as StateHubPage | null;
 
-/** What Prism read on one IST day (GET /api/v1/archive): nothing, a window, or all of it. */
-export interface ArchiveReading {
-  date: string;
-  read: boolean;
-  whole_day: boolean;
-  read_from: string | null;
-  read_to: string | null;
-  /** Prism has read since the day ended; an unsettled day can still gain records. */
-  settled: boolean;
-  /** Null when the day was not read: not counted, never 0. */
-  records: number | null;
-  multi_outlet: number | null;
-  indexable: boolean;
-}
-
-export interface ArchiveIndex {
-  first_day: string | null;
-  today: string;
-  floor: number;
-  /** Yesterday back to the first day read, newest first. */
-  days: ArchiveReading[];
-}
+/** What Prism read on one IST day (GET /api/v1/archive): nothing, a window, or all of it.
+ *  `settled`: Prism has read since the day ended; an unsettled day can still gain records.
+ *  `records`: null when the day was not read (not counted, never 0). */
+export type ArchiveReading = Schema<"ArchiveReading">;
+/** `days`: yesterday back to the first day read, newest first. */
+export type ArchiveIndex = Schema<"ArchiveIndex">;
 
 export interface ArchiveDay extends ArchiveReading {
   floor: number;
@@ -410,12 +389,18 @@ export interface ArchiveDay extends ArchiveReading {
 }
 
 /** Every story whose page asks to be indexed, newest first (the API applies the rule). */
-export const fetchStorySitemap = (revalidate: number) =>
-  getJson<{ stories: { slug: string; lastmod: string | null }[] }>("/api/v1/sitemap/stories", revalidate);
+export const fetchStorySitemap = async (revalidate: number) =>
+  orMissing(await api.GET("/api/v1/sitemap/stories", { next: { revalidate } }), "/api/v1/sitemap/stories");
 
-export const fetchArchive = (revalidate = 3600) => getJson<ArchiveIndex>("/api/v1/archive", revalidate);
+export const fetchArchive = async (revalidate = 3600) =>
+  orMissing(await api.GET("/api/v1/archive", { next: { revalidate } }), "/api/v1/archive");
 /** Null for a date outside the archive (404); throws when the API cannot answer. */
-export const fetchArchiveDay = (date: string, revalidate: number) => getJson<ArchiveDay>(`/api/v1/archive/${encodeURIComponent(date)}`, revalidate);
+export const fetchArchiveDay = async (date: string, revalidate: number) =>
+  // T-032-c: ArchiveDay carries FeedItem, which drifts from the schema.
+  orMissing(
+    await api.GET("/api/v1/archive/{day}", { params: { path: { day: date } }, next: { revalidate } }),
+    `/api/v1/archive/${encodeURIComponent(date)}`,
+  ) as ArchiveDay | null;
 
 /** `revalidate` is the caller's clock: a route re-renders at its shortest fetch (scripts/check-cache-windows.mjs). */
 export async function fetchFeed(query: FeedQuery = {}, revalidate = 60): Promise<FeedItem[]> {
@@ -608,15 +593,8 @@ export async function fetchSubjects(revalidate = 900): Promise<SubjectTree | nul
   return response.ok && data ? data : null;
 }
 
-export interface EntityRef {
-  slug: string;
-  name: string;
-  entity_type: string;
-  /** The schema.org type the extractor's loose vocabulary maps to; "Thing" when unrecognised. */
-  schema_type: string;
-  qid: string | null;
-  aliases: string[];
-}
+/** `schema_type`: the schema.org type the extractor's loose vocabulary maps to; "Thing" when unrecognised. */
+export type EntityRef = Schema<"EntityRef">;
 
 export interface EntityPage {
   entity: EntityRef;
@@ -637,61 +615,34 @@ export interface EntityPage {
 }
 
 /** A quote on an actor's page: the story page's row for it, the record it is on, and its [n] there. */
-export interface EntityQuote extends ClaimOut {
-  event_id: string;
-  event_title: string;
-  source_index: number | null;
-}
+export type EntityQuote = Schema<"EntityQuote">;
 
 /** Records per page of an actor's list (api/routes/entity: limit, offset). */
 export const ENTITY_PAGE = 30;
 
 export async function fetchEntity(slug: string, page = 1): Promise<EntityPage | null> {
-  const older = page > 1 ? `?limit=${ENTITY_PAGE}&offset=${(page - 1) * ENTITY_PAGE}` : "";
-  const res = await fetch(`${API_URL}/api/v1/entity/${encodeURIComponent(slug)}${older}`, {
+  const older = page > 1 ? { limit: ENTITY_PAGE, offset: (page - 1) * ENTITY_PAGE } : undefined;
+  const reply = await api.GET("/api/v1/entity/{slug}", {
+    params: { path: { slug }, query: older },
     next: { revalidate: 300 },
   });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`entity failed: ${res.status}`);
-  return (await res.json()) as EntityPage;
+  // T-032-c: EntityPage carries FeedItem, which drifts from the schema.
+  return orMissing(reply, "entity") as EntityPage | null;
 }
 
-/** A record on Market Pulse. `reading` is Prism's reading of it (a word and
- *  the model's confidence), never a price; `outlets` counts mastheads. */
-export interface PulseRow {
-  id: string;
-  headline: string;
-  catalyst: string | null;
-  reading: "positive" | "negative" | "mixed" | null;
-  confidence: number | null;
-  why: string | null;
-  outlets: number;
-  single_source: boolean;
-  published_at: string | null;
-}
-
-export interface PulseCompany extends PulseRow {
-  symbol: string;
-  exchange: string;
-  company: string;
-}
+/** A record on Market Pulse. `reading` is Prism's reading of it (a word, positive · negative · mixed,
+ *  and the model's confidence), never a price; `outlets` counts mastheads. */
+export type PulseRow = Schema<"PulseRow">;
+export type PulseCompany = Schema<"PulseCompany">;
 
 /** Market Pulse: the last 24 hours of business and finance reporting as a
  *  ticker board, most-corroborated first, and at most three lines read from it. */
-export interface MarketDigest {
-  window: { start: string; end: string };
-  counts: { companies: number; stories: number; outlets: number };
-  companies: PulseCompany[];
-  market_wide: PulseRow[];
-  read: string[];
-  generated_at: string | null;
-}
+export type MarketDigest = Schema<"DigestResponse">;
 
 export async function fetchDigest(): Promise<MarketDigest | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/digest/markets`, { next: { revalidate: 900 } });
-    if (!res.ok) return null;
-    return (await res.json()) as MarketDigest;
+    const { data, response } = await api.GET("/api/v1/digest/markets", { next: { revalidate: 900 } });
+    return (response.ok && data) || null;
   } catch {
     // A cross-origin 5xx is blocked as a CORS error and rejects the fetch. Return
     // null instead of throwing so /pulse says it could not load rather than
@@ -717,17 +668,11 @@ export async function searchEvents(q: string): Promise<SearchResult> {
   return { items: body.items, stories: body.stories ?? [] };
 }
 
-export interface TaxonomySector {
-  slug: string;
-  name: string;
-  subsectors: { slug: string; name: string }[];
-}
+export type TaxonomySector = Schema<"SectorOut">;
 
 export async function fetchTaxonomy(): Promise<TaxonomySector[]> {
-  const res = await fetch(`${API_URL}/api/v1/taxonomy`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { sectors: TaxonomySector[] };
-  return data.sectors;
+  const { data, response } = await api.GET("/api/v1/taxonomy", { next: { revalidate: 3600 } });
+  return (response.ok && data?.sectors) || [];
 }
 
 export interface ProfessionOption {
@@ -784,12 +729,13 @@ const PROFESSION_META: Record<string, { lens: string; interests: string[] }> = {
 
 /** Grouped profession vocabulary for onboarding, enriched with lens + interests. */
 export async function fetchProfessions(): Promise<ProfessionGroup[]> {
-  const res = await fetch(`${API_URL}/api/v1/professions`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
+  const { data, response } = await api.GET("/api/v1/professions", { next: { revalidate: 3600 } });
+  if (!response.ok || !data) return [];
+  // T-032-c: the schema has no lens or interests yet; an API that sends them wins over PROFESSION_META.
+  const body = data as {
     groups: { group: string; options: { slug: string; label: string; lens?: string; interests?: string[] }[] }[];
   };
-  return data.groups.map((g) => ({
+  return body.groups.map((g) => ({
     group: g.group,
     options: g.options.map((o) => ({
       slug: o.slug,
@@ -801,10 +747,8 @@ export async function fetchProfessions(): Promise<ProfessionGroup[]> {
 }
 
 export async function fetchLenses(): Promise<LensInfo[]> {
-  const res = await fetch(`${API_URL}/api/v1/lenses`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { lenses: LensInfo[] };
-  return data.lenses;
+  const { data, response } = await api.GET("/api/v1/lenses", { next: { revalidate: 3600 } });
+  return (response.ok && data?.lenses) || [];
 }
 
 /** What a brief request can come back as.

@@ -2,10 +2,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_URL,
+  fetchArchive,
+  fetchArchiveDay,
   fetchCorrections,
+  fetchDigest,
+  fetchEntity,
   fetchEvent,
   fetchFeed,
+  fetchLenses,
+  fetchProfessions,
   fetchQuestions,
+  fetchRegions,
+  fetchSources,
+  fetchStateHub,
+  fetchStateHubs,
+  fetchStorySitemap,
+  fetchTaxonomy,
   fetchStoryDevelopments,
   fetchSubject,
   fetchSubjects,
@@ -268,5 +280,112 @@ describe("searchEvents", () => {
   it("an older payload without stories answers an empty list", async () => {
     serve({ items: [{ id: "a" }] });
     await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [] });
+  });
+});
+
+// T-032 phase 4: the hub, archive, entity and meta reads. Same URLs byte for byte, same clocks.
+describe("phase 4 URLs and clocks", () => {
+  it.each([
+    ["fetchStateHubs", () => fetchStateHubs(), "/api/v1/regions/hubs", 600],
+    ["fetchStateHub", () => fetchStateHub("KA"), "/api/v1/regions/KA", 600],
+    ["fetchArchive", () => fetchArchive(), "/api/v1/archive", 3600],
+    ["fetchArchiveDay", () => fetchArchiveDay("2026-10-01", 77), "/api/v1/archive/2026-10-01", 77],
+    ["fetchStorySitemap", () => fetchStorySitemap(1800), "/api/v1/sitemap/stories", 1800],
+    ["fetchEntity page 1", () => fetchEntity("dk-shivakumar"), "/api/v1/entity/dk-shivakumar", 300],
+    ["fetchEntity page 2", () => fetchEntity("x", 2), "/api/v1/entity/x?limit=30&offset=30", 300],
+    ["fetchEntity encoded slug", () => fetchEntity("a b"), "/api/v1/entity/a%20b", 300],
+    ["fetchSources", () => fetchSources(), "/api/v1/sources", 300],
+    ["fetchRegions", () => fetchRegions(), "/api/v1/regions", 3600],
+    ["fetchDigest", () => fetchDigest(), "/api/v1/digest/markets", 900],
+    ["fetchTaxonomy", () => fetchTaxonomy(), "/api/v1/taxonomy", 3600],
+    ["fetchProfessions", () => fetchProfessions(), "/api/v1/professions", 3600],
+    ["fetchLenses", () => fetchLenses(), "/api/v1/lenses", 3600],
+  ])("%s", async (_name, call, path, revalidate) => {
+    const f = serve({ states: [], sectors: [], groups: [], lenses: [] });
+    await call();
+    expect(sent(f).url).toBe(`${API_URL}${path}`);
+    expect(nextOf(sent(f))?.revalidate).toBe(revalidate);
+  });
+});
+
+describe("the settled reads (hubs, archive, sitemap)", () => {
+  it("a 404 is null", async () => {
+    serve({ detail: "nope" }, 404);
+    await expect(fetchStateHub("XX")).resolves.toBeNull();
+    serve({ detail: "nope" }, 404);
+    await expect(fetchArchiveDay("1999-01-01", 60)).resolves.toBeNull();
+  });
+
+  it("a 500 throws with the path in the message", async () => {
+    serve("<html>oops</html>", 500);
+    await expect(fetchStateHubs()).rejects.toThrow(/^\/api\/v1\/regions\/hubs failed: 500$/);
+  });
+
+  it("an empty 200 throws, never a null that reads as missing", async () => {
+    empty200();
+    await expect(fetchArchive()).rejects.toThrow("/api/v1/archive failed: 200");
+  });
+});
+
+describe("fetchEntity errors", () => {
+  it("a 404 is null; a 500 and an empty 200 throw", async () => {
+    serve({ detail: "nope" }, 404);
+    await expect(fetchEntity("x")).resolves.toBeNull();
+    serve("x", 500);
+    await expect(fetchEntity("x")).rejects.toThrow("entity failed: 500");
+    empty200();
+    await expect(fetchEntity("x")).rejects.toThrow("entity failed: 200");
+  });
+});
+
+describe("the soft reads", () => {
+  it.each([
+    ["fetchSources", fetchSources],
+    ["fetchDigest", fetchDigest],
+  ])("%s is null on a 500 and on a thrown fetch", async (_name, call) => {
+    serve("x", 500);
+    await expect(call()).resolves.toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(call()).resolves.toBeNull();
+  });
+
+  it.each([
+    ["fetchRegions", fetchRegions],
+    ["fetchTaxonomy", fetchTaxonomy],
+    ["fetchProfessions", fetchProfessions],
+    ["fetchLenses", fetchLenses],
+  ])("%s answers [] on a 500", async (_name, call) => {
+    serve("x", 500);
+    await expect(call()).resolves.toEqual([]);
+  });
+
+  it("fetchRegions still throws when the fetch itself throws", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(fetchRegions()).rejects.toThrow("fetch failed");
+  });
+
+  it("fetchProfessions fills lens and interests from the table, keeping the API's own", async () => {
+    serve({
+      groups: [
+        {
+          group: "Money",
+          options: [
+            { slug: "trader", label: "Trader" },
+            { slug: "nobody", label: "Nobody" },
+            { slug: "ciso", label: "CISO", lens: "markets", interests: ["x"] },
+          ],
+        },
+      ],
+    });
+    await expect(fetchProfessions()).resolves.toEqual([
+      {
+        group: "Money",
+        options: [
+          { slug: "trader", label: "Trader", lens: "markets", interests: ["finance"] },
+          { slug: "nobody", label: "Nobody", lens: "reader", interests: [] },
+          { slug: "ciso", label: "CISO", lens: "markets", interests: ["x"] },
+        ],
+      },
+    ]);
   });
 });
