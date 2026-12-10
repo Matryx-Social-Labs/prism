@@ -272,7 +272,8 @@ async def cached(db: AsyncSession, *, window_hours: int = WINDOW_HOURS) -> dict[
             return hit[1]
         # as_of: when the query ran, so a cached answer is not read as now.
         result = {**await pipeline_freshness(db, window_hours=window_hours), "as_of": datetime.now(UTC).isoformat()}
-        _cache[window_hours] = (time.monotonic(), result)
+        if not result.get("database_failed"):  # a recovered database is seen on the next probe
+            _cache[window_hours] = (time.monotonic(), result)
         return result
 
 

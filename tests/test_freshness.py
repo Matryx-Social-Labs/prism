@@ -1,6 +1,8 @@
 """Freshness telemetry must show real stage clocks without risking liveness."""
 
+import json
 from datetime import UTC, datetime
+from unittest.mock import ANY
 
 import pytest
 
@@ -179,6 +181,7 @@ async def test_healthz_stays_ok_on_a_stalled_pipeline(monkeypatch):
     assert (out["freshness"]["ok"], out["freshness"]["stalled"]) == (False, True)
 
 
+
 class _PgError(Exception):
     def __init__(self, sqlstate):
         super().__init__(sqlstate)
@@ -206,11 +209,27 @@ async def _healthz(db, monkeypatch):
 
 
 async def test_healthz_is_503_when_the_database_does_not_answer(monkeypatch):
-    import json
-
     out = await _healthz(FakeSession(ConnectionRefusedError("no route")), monkeypatch)
     assert out.status_code == 503
     assert json.loads(out.body) == {"status": "error", "database": "unreachable"}
+
+
+async def test_healthz_is_503_when_no_session_can_be_had(monkeypatch):
+    """A pool timeout or a refused connection fails in the session dependency, before
+    the route's own code: that too is the documented 503, never a bare 500."""
+    from httpx import ASGITransport, AsyncClient
+
+    from api.main import app
+    from api.routes import meta
+
+    async def refused():
+        raise OSError("connection refused")
+        yield  # an async generator, as get_db is
+
+    monkeypatch.setattr(meta, "get_db", refused)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get("/healthz")
+    assert (r.status_code, r.json()) == (503, {"status": "error", "database": "unreachable"})
 
 
 @pytest.mark.parametrize(
@@ -226,5 +245,17 @@ async def test_healthz_is_503_only_when_freshness_fails_because_the_database_is_
     out = await _healthz(_FreshnessFails(_PgError(sqlstate)), monkeypatch)
     if fatal:
         assert out.status_code == 503
-    else:
-        assert out["status"] == "ok" and out["freshness"]["error"] == "unavailable"
+        out = json.loads(out.body)
+    assert out["status"] == ("error" if fatal else "ok")
+    # The flag is the route's to read, not the public body's.
+    assert out["freshness"] == {"ok": None, "window_hours": WINDOW_HOURS, "error": "unavailable", "as_of": ANY}
+
+
+async def test_a_database_down_freshness_answer_is_not_cached(monkeypatch):
+    """Once the database is back, the next probe must see it, not a minute-old 503."""
+    from common import freshness
+
+    db = FakeSession(_PgError("53100"))
+    assert (await freshness.cached(db))["database_failed"] is True
+    db.row = {"observed_count": 0}
+    assert "database_failed" not in await freshness.cached(db)

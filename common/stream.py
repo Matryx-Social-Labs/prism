@@ -273,6 +273,7 @@ async def consume(
             raise
 
     logger.info("consumer_started", topic=topic, group=group, consumer=consumer_name)
+    beat(topic, group, consumer_name)  # registered: one that never proves life goes stale
 
     # A POOL OF PERSISTENT WORKERS, not a batch drained under gather().
     #
@@ -394,9 +395,9 @@ async def _heartbeat(r, topic: str, group: str, consumer_name: str, entry_id) ->
     without counting as a delivery. Bounded by HEARTBEAT_MAX_S."""
     for _ in range(int(HEARTBEAT_MAX_S // HEARTBEAT_S)):  # int: tests shrink HEARTBEAT_S
         await asyncio.sleep(HEARTBEAT_S)
-        beat(topic, group, consumer_name)  # a long handler is busy, not dead
         try:
             await r.xclaim(topic, group, consumer_name, min_idle_time=0, message_ids=[entry_id], justid=True)
+            beat(topic, group, consumer_name)  # Redis took the renewal: busy, not dead
         except Exception:  # noqa: BLE001 — a missed heartbeat is the old behaviour, not a failure
             pass
 
@@ -497,7 +498,7 @@ async def _alert_dead_letter(r, topic: str, error: str) -> None:
 
 async def _handle_one(r, topic: str, group: str, handler, message, consumer_name: str = "") -> None:
     entry_id, fields = message
-    beat = asyncio.create_task(_heartbeat(r, topic, group, consumer_name, entry_id)) if consumer_name else None
+    renewal = asyncio.create_task(_heartbeat(r, topic, group, consumer_name, entry_id)) if consumer_name else None
     try:
         turn = await _outage_turn(r, topic, entry_id)
         if turn == "hold":
@@ -530,8 +531,8 @@ async def _handle_one(r, topic: str, group: str, handler, message, consumer_name
         )
         await _dead_letter(r, topic, group, entry_id, fields, exc)
     finally:
-        if beat:
-            beat.cancel()
+        if renewal:
+            renewal.cancel()
     # Acked, so out of the outage set: a dead letter or a success must not hold a topic in an outage.
     pipe = r.pipeline(transaction=False)
     pipe.zrem(f"transient_ids:{topic}", str(entry_id))
