@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.33] - 2026-12-10
+
+### Fixed — a failed sitemap refresh keeps the last good copy instead of caching one with no stories (T-009-f)
+- **The sitemap (`web/src/app/sitemap.ts`) no longer caches a copy with stories, subjects, state pages or days
+  missing for an hour when the API fails during a refresh.** At request time any failed or missing list now throws,
+  so the last good sitemap keeps being served and the refresh is retried. At build time, with no API, it still
+  ships the static pages with one quiet line.
+- **Tests:** each of the five fetches throwing at request time, a null answer counted as a failure, and the build
+  case; mutation-verified.
+
 ## [0.0.141.32] - 2026-12-10
 
 ### Changed — entity and hub queries leave the route handlers; short links are a public route (T-031 phase 3b)
