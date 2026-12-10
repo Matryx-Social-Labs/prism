@@ -5292,7 +5292,7 @@
         "type": "object"
       },
       "StoryCountsOut": {
-        "description": "The whole story's counts, whatever page is served (api/routes/trending.story_counts).",
+        "description": "The whole story's counts, whatever page is served (api/queries/stories.story_counts).",
         "properties": {
           "days": {
             "anyOf": [

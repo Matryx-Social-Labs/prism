@@ -562,10 +562,12 @@ async def membership_drift(db: AsyncSession) -> tuple[int, int]:
     reads member_event_ids until T-031 phase 4 moves it to story_events: this is the gap."""
     drifted, compared = (await db.execute(text(
         f"""
-        SELECT count(*) FILTER (WHERE NOT (listed @> joined AND joined @> listed)), count(*)
+        SELECT count(*) FILTER (WHERE listed IS DISTINCT FROM joined), count(*)
         FROM (
-            SELECT ARRAY(SELECT jsonb_array_elements_text(st.member_event_ids)::uuid) AS listed,
-                   ARRAY(SELECT se.event_id FROM story_events se WHERE se.story_id = st.id) AS joined
+            -- Sorted, distinct arrays compared whole: `@>` both ways is a nested loop per story.
+            SELECT ARRAY(SELECT DISTINCT x::uuid FROM jsonb_array_elements_text(st.member_event_ids) x
+                         ORDER BY 1) AS listed,
+                   ARRAY(SELECT se.event_id FROM story_events se WHERE se.story_id = st.id ORDER BY 1) AS joined
             FROM stories st
             WHERE {listed_sql("st")} AND st.anchor_event_id IS NOT NULL
         ) sets

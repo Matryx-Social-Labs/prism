@@ -223,10 +223,11 @@ async def test_membership_drift_counts_listed_anchored_stories_whose_two_member_
         drifted, compared = now
 
 
-@pytest.mark.parametrize("fails", [False, True])
-async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(monkeypatch, fails):
+@pytest.mark.parametrize(("mode", "fails"), [("live", False), ("live", True), ("shadow", False)])
+async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(monkeypatch, mode, fails):
     """After the summaries: `story_membership_drift` with the count, or the error logged
-    with its exception; the summaries are refreshed either way and the next tick runs."""
+    with its exception; the summaries are refreshed either way and the next tick runs.
+    Not live: nothing is counted and nothing is logged."""
     import asyncio
     from contextlib import asynccontextmanager
 
@@ -246,11 +247,11 @@ async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(
 
     async def refresh(session, **kwargs):
         calls.append("refresh_stories")
-        if calls.count("refresh_stories") == 2:
-            raise asyncio.CancelledError
 
-    async def nothing(session):
+    async def breaking(session):  # runs in every mode: the second tick's ends the loop
         calls.append("breaking")
+        if calls.count("breaking") == 2:
+            raise asyncio.CancelledError
 
     async def summaries(session):
         calls.append("summaries")
@@ -263,15 +264,19 @@ async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(
 
     monkeypatch.setattr(db, "session_scope", scope)
     monkeypatch.setattr(stories, "refresh_stories", refresh)
-    monkeypatch.setattr(heat, "mark_breaking", nothing)
+    monkeypatch.setattr(heat, "mark_breaking", breaking)
     monkeypatch.setattr(queries, "refresh_summaries", summaries)
     monkeypatch.setattr(queries, "membership_drift", drift)
-    monkeypatch.setattr(get_settings(), "prism_stories", "live")
+    monkeypatch.setattr(get_settings(), "prism_stories", mode)
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
     with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
         await worker_main._trending_reconciler()
-    assert calls == ["refresh_stories", "breaking", "summaries", "drift", "refresh_stories"]
     said = [(x["event"], x["log_level"], x.get("drifted"), x.get("compared"), x.get("exc_info"))
             for x in logs if x["event"].startswith("story_membership_drift")]
+    if mode != "live":
+        assert calls == ["breaking", "breaking"]
+        assert said == []
+        return
+    assert calls == ["refresh_stories", "breaking", "summaries", "drift", "refresh_stories", "breaking"]
     assert said == ([("story_membership_drift_error", "error", None, None, True)] if fails
                     else [("story_membership_drift", "info", 3, 10, None)])

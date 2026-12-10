@@ -826,7 +826,7 @@ class StoryOutlet(BaseModel):
 
 
 class StoryCountsOut(BaseModel):
-    """The whole story's counts, whatever page is served (api/routes/trending.story_counts)."""
+    """The whole story's counts, whatever page is served (api/queries/stories.story_counts)."""
 
     days: int | None  # first report to latest, inclusive; None with no developments
     developments: int
