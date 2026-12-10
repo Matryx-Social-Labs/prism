@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.9] - 2026-12-10
+## [0.0.141.10] - 2026-12-10
 
 ### Removed — the retired story layer's code (T-004)
 - **The Leiden story layer is deleted.** The partition, its veto and reconcile loops, the branch tree and the
@@ -15,6 +15,43 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **The worker warns once when stories are not live** (`trending_not_live`): the story list does not move.
 - `igraph`, `leidenalg` and `networkx` are no longer dependencies. `make sweep` and `make score` are removed;
   `uv run python -m tools.score_clustering` still runs.
+
+## [0.0.141.9] - 2026-12-10
+
+### Changed — the three design directions, tested, read cold and fixed (static pages; no reader-facing change)
+- **Measured.** `docs/design/v3/directions/shared/scores.js` holds what the audit's own scripts count on
+  every drawn screen of the three directions: first screens at 390 in both themes, 1440, 360×640, a
+  screen in Hindi, Kannada and Urdu, the kinds of line in a whole direction, and what a reader downloads
+  in fonts. It is generated; the comparison board (phase 4) prints from it.
+- **Read cold, on 2026-12-04.** Twelve first-time readers, four a direction, were given the four screens
+  and nothing else. A device passed when three of four were sure and right: A 28 of 34, B 24 of 36, C 25
+  of 35. These totals were read before two fix rounds and have not been re-read; they do not score the
+  current drawings. No reader of twelve could say who wrote a professional reading, where a story's four
+  figures lead or what a report's `[n]` is for; `developments`, `Stories` against `Reports` and `outlets
+  Prism reads` were not understood by 12, 11 and 10 of them. README §4 lists what is the contract's or the
+  words', not a direction's.
+- **README §4, "Fixed after the tests"** — now the same in all three: who wrote it comes before what it
+  says; a row is one block with one edge, also when its text runs the other way; a quote's outlet and time
+  never part in its line; a day and its time never break; a chip row never draws a cut chip and ends in
+  `{n} more`; a moving story's time in search carries `Latest`; focus is never under a pinned bar; a page
+  loaded at 200% text loses nothing (doubled text re-checked); one `h1`, 44 px targets, Urdu never under
+  16 px.
+- **Each direction, from its own review** (a design review and a critique on the drawn screens, worst-case
+  content, doubled text, a keyboard walk, greyscale, right to left). A: headings take the heading role,
+  reported speech leaves the quote's indent, `[n]` leads a report's row. B: every sheet ends its first line
+  in a chevron, the accent fill means the main action only, what opens takes the tap. C: a paper that
+  reads as paper, figures in ink, a cobalt arrow on what opens (what opens takes the tap), C keeps its
+  bottom bar under a count. On a right-to-left page the bottom bar's count mirrors.
+- **A final review** (0 critical, 2 high, both fixed in the documents) found the written misses stale. Each
+  direction's page now matches the measurements. The main misses, said on the page: Today's first screen
+  holds 38, 38 and 42 pieces of text against an aim of 24; A's Today (11) and all four of C's first screens
+  (10, 9, 13, 11) have more type styles than the aim of 8; B's search at 360×640 starts its first
+  headline at 40.2%, over the limit of 40%.
+- **Still open, and said so.** C's flip is described, not built. B's transition is checked over http only.
+  A one-outlet record page is not drawn. B against C in Hindi is still close for one strict reader of
+  three: the two share a headline face there.
+- `shared/lib.js`: two sentences no spec gives yet, marked as such — `readingNote` and `more`. README §1
+  says the rename is closed (D-25) and why the three are still compared without a mark.
 
 ## [0.0.141.8] - 2026-12-10
 
