@@ -198,18 +198,26 @@ def render(**parts) -> tuple[str, str]:
     return plain(**parts), shell(**parts)
 
 
-def magic_link_email(*, link: str, ttl_min: int, to: str, now: datetime | None = None) -> tuple[str, str]:
-    """Return (plaintext, html) for the sign-in email."""
+def magic_link_email(*, link: str, code: str, ttl_min: int, to: str, now: datetime | None = None) -> tuple[str, str]:
+    """Return (plaintext, html) for the sign-in email. The code is a fact row, never
+    in the subject or the preheader: an inbox preview must not show it."""
     expires = ((now or datetime.now(UTC)) + timedelta(minutes=ttl_min)).astimezone(IST).strftime("%H:%M")
     return render(
         title="Sign in to Prism",
-        meta=f"One-time link · {ttl_min} min",
-        paragraphs=[f"Use the button below to sign in as {to}. The link works once and expires in {ttl_min} minutes, at {expires} IST."],
-        facts=[("Link", f"One-time · {ttl_min} minutes"), ("If the button does not work", f"Paste this into your browser: {link}")],
+        meta=f"One-time link and code · {ttl_min} min",
+        paragraphs=[
+            f"Use the button below to sign in as {to}, or type the code where you asked for it. The link and the code "
+            f"are one sign-in: using either spends both. They expire in {ttl_min} minutes, at {expires} IST."
+        ],
+        facts=[
+            ("Code", code),
+            ("Link", f"One-time · {ttl_min} minutes"),
+            ("If the button does not work", f"Paste this into your browser: {link}"),
+        ],
         cta=("Sign in to Prism", link),
-        note="Did not ask for this? Ignore it. Nobody can sign in without this link.",
+        note="Did not ask for this? Ignore it. Nobody can sign in without this link or code.",
         because=f"someone asked to sign in to Prism with {to}.",
-        preheader=f"Your one-time link to sign in. It works once, for {ttl_min} minutes.",
+        preheader=f"Your one-time link and code to sign in. They work once, for {ttl_min} minutes.",
     )
 
 

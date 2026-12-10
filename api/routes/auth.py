@@ -5,7 +5,8 @@ console sender, so the flow works end-to-end in dev with no provider configured.
 """
 
 import re
-from datetime import datetime
+import secrets
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import quote
 from uuid import UUID
@@ -15,9 +16,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import clear_session_cookie, get_current_user, session_token, set_session_cookie
+from api.deps import (
+    clear_session_cookie,
+    client_ip,
+    get_current_user,
+    session_token,
+    set_session_cookie,
+)
 from api.schemas import Absent
-from common import auth, share_links
+from common import auth, share_links, usage
 from common.billing import plan_for
 from common.config import get_settings
 from common.db import get_db
@@ -26,10 +33,15 @@ from common.email_templates import magic_link_email, welcome_email
 from common.languages import DEFAULT_LANGUAGES, is_valid_language, offered
 from common.logging import get_logger
 from common.professions import grouped, is_valid_profession
+from common.stream import get_redis
 
 router = APIRouter()
 logger = get_logger(__name__)
 PRIVATE = "private, no-store"
+# Code guesses one connection may make an hour, across every address: the database
+# caps guesses per email, this stops one script spraying one guess at many emails.
+CODE_TRIES_PER_IP_PER_HOUR = 30
+ONE_HOUR_S = 3600
 
 
 async def _welcome(email: str) -> None:
@@ -73,6 +85,13 @@ class VerifyRequest(BaseModel):
     token: str
     link: str | None = None
     device: DeviceIn | None = None
+
+
+class VerifyCodeRequest(BaseModel):
+    email: str = Field(max_length=320)
+    code: str = Field(pattern=r"^[0-9]{6}$")  # ASCII digits only: \d would take ١٢٣٤٥٦
+    link: str | None = None  # as VerifyRequest
+    device: DeviceIn | None = None  # as VerifyRequest
 
 
 class ProfileRequest(BaseModel):
@@ -168,8 +187,9 @@ async def request_link(body: MagicLinkRequest, db: AsyncSession = Depends(get_db
     if "@" not in body.email or len(body.email) > 320:
         raise HTTPException(status_code=422, detail="invalid email")
     settings = get_settings()
+    code = f"{secrets.randbelow(10**6):06d}"
     try:
-        raw = await auth.request_magic_link(db, body.email)
+        raw = await auth.request_magic_link(db, body.email, code=code)
     except auth.RateLimited:
         # Same response as success — don't reveal that a request was just made
         # for this email (avoids an enumeration / timing side channel).
@@ -180,7 +200,7 @@ async def request_link(body: MagicLinkRequest, db: AsyncSession = Depends(get_db
         link += f"&next={quote(nxt, safe='')}"
     if body.link and share_links.CODE.fullmatch(body.link):
         link += f"&l={body.link}"
-    text, html = magic_link_email(link=link, ttl_min=settings.prism_magic_token_ttl_min, to=body.email)
+    text, html = magic_link_email(link=link, code=code, ttl_min=settings.prism_magic_token_ttl_min, to=body.email)
     await get_email_sender().send(
         to=body.email, subject="Your Prism sign-in link", body=text, html=html
     )
@@ -193,16 +213,57 @@ async def verify(body: VerifyRequest, request: Request, response: Response, back
     verified = await auth.consume_magic_token(db, body.token)
     if verified is None:
         raise HTTPException(status_code=401, detail="invalid or expired token")
+    return await _signed_in(db, request, response, background, verified, body.link, body.device)
+
+
+async def _signed_in(db: AsyncSession, request: Request, response: Response, background: BackgroundTasks,
+                     verified: str, link: str | None, device: DeviceIn | None) -> SessionResponse:
+    """A verified email (by link or by code) → its account and a session."""
     user_id, created = await auth.account_for_verified_email(db, verified)
     if created:  # first verify only: a later sign-in finds the account and sends nothing
         background.add_task(_welcome, verified)
-        await share_links.count_account(db, body.link)
-    token = await _start_session(db, request, response, user_id, body.device)
+        await share_links.count_account(db, link)
+    token = await _start_session(db, request, response, user_id, device)
     email = (
         await db.execute(text("SELECT email FROM users WHERE id = :i"), {"i": str(user_id)})
     ).scalar_one()
     needs_profile = not await auth.profile_complete(db, user_id)
     return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile, token=token)
+
+
+async def _code_tries_over_limit(ip: str | None) -> bool:
+    """Count one code guess against this address this hour (grievances._over_limit's
+    shape). Redis away → allowed: the per-code and per-email caps in the database hold."""
+    if not ip:
+        return False
+    try:
+        r = get_redis()
+        hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
+        day = usage.today().isoformat()
+        key = f"prism:auth-code:ip:{hour}:{usage.visitor(await usage.day_salt(r, day), ip, '')}"
+        n = await r.incr(key)
+        if n == 1:
+            await r.expire(key, ONE_HOUR_S)
+        return n > CODE_TRIES_PER_IP_PER_HOUR
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        logger.warning("auth_code_limit_unavailable", error_type=type(exc).__name__)
+        return False
+
+
+@router.post("/api/v1/auth/verify-code", response_model=SessionResponse, response_model_exclude_none=True,
+             responses={401: {"description": "invalid or expired code"}, 429: {"description": "too many tries"}})
+async def verify_code(body: VerifyCodeRequest, request: Request, response: Response, background: BackgroundTasks,
+                      db: AsyncSession = Depends(get_db)):
+    """The emailed 6-digit code → the session the link gives (native: the token, no
+    cookie; a browser: the cookie, no token). One 401 for every failure, so a reply
+    never tells whether an address has an account or a live code."""
+    if await _code_tries_over_limit(client_ip(request)):
+        raise HTTPException(status_code=429, detail="too many codes tried from this connection; try again in an hour")
+    # Nothing is written before this: a failed guess commits its own attempt.
+    verified = await auth.verify_code(db, body.email, body.code)
+    if verified is None:
+        raise HTTPException(status_code=401, detail="invalid or expired code")
+    return await _signed_in(db, request, response, background, verified, body.link, body.device)
 
 
 class GoogleSignIn(BaseModel):

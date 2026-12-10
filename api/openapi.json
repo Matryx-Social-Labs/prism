@@ -6240,6 +6240,47 @@
         "title": "TrendingStoryOut",
         "type": "object"
       },
+      "VerifyCodeRequest": {
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "VerifyCodeRequest",
+        "type": "object"
+      },
       "VerifyIn": {
         "properties": {
           "razorpay_payment_id": {
@@ -6910,6 +6951,54 @@
           }
         },
         "summary": "Verify",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-code": {
+      "post": {
+        "description": "The emailed 6-digit code → the session the link gives (native: the token, no\ncookie; a browser: the cookie, no token). One 401 for every failure, so a reply\nnever tells whether an address has an account or a live code.",
+        "operationId": "auth_verify_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "invalid or expired code"
+          },
+          "429": {
+            "description": "too many tries"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Verify Code",
         "tags": [
           "reader"
         ]
