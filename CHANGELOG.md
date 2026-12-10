@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.7] - 2026-12-10
+
+### Fixed — a stream message that keeps failing as a passing fault is no longer retried for ever in silence (T-025-b)
+- **A poisoned message is dead-lettered.** A message whose handler keeps failing with a passing fault (a
+  timeout, a connection or OS error) was redelivered for ever, never dead-lettered, never reported. It is now
+  dead-lettered after 6 failed deliveries, when at most 3 messages on its topic are failing.
+- **An outage still loses nothing.** When more than 3 messages on a topic are failing, it is treated as an
+  outage: nothing is dead-lettered, and one error-level line per topic per 10 minutes reaches error tracking,
+  from a message's third failed delivery.
+- **The state is held in Redis per topic**, so a restart, a second worker or another topic's outage cannot
+  disturb it. A Redis error leaves the message pending.
+- **A balance that cannot be read becomes an error.** The budget refresh logs an error on every 4th
+  consecutive failure, once an hour, instead of a warning each time.
+
 ## [0.0.141.6] - 2026-12-10
 
 ### Fixed — a brief is cut into points by one rule on every engine (T-064-d)
