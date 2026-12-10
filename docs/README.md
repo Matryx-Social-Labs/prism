@@ -21,8 +21,8 @@ If two documents answer the same question, the one in this table wins and the ot
 | The web app | [FRONTEND](./FRONTEND.md) | |
 | Models, thresholds and how each was measured | [ML-EVALUATION](./ML-EVALUATION.md) | model-call cost: [OPTIMIZATION-LEDGER](./OPTIMIZATION-LEDGER.md) |
 | The product | [`../PRODUCT.md`](../PRODUCT.md) | |
-| Design of the live site | [`../DESIGN.md`](../DESIGN.md) and `design/tokens.json` | |
-| Design of anything new | [`design/v3/`](./design/v3/) and the behaviour specs in [`design/specs/`](./design/specs/README.md) | the design system is being redrawn; until it goes live the live site keeps `DESIGN.md` |
+| Design of the live site | [`archive/DESIGN-v2.md`](./archive/DESIGN-v2.md) and `design/tokens.json` | Design System v2, live until T-084 |
+| Design of anything new | [`../DESIGN.md`](../DESIGN.md) (Design System v3, direction D) with `design/tokens.v3.json`, [`design/v3/`](./design/v3/) and the behaviour specs in [`design/specs/`](./design/specs/README.md) | until T-084 switches the live site, live-site fixes keep v2 |
 | What shipped, and when | [`../CHANGELOG.md`](../CHANGELOG.md) | |
 | Open work and its order | the programme: `~/prism-program/` (`STATE.md`, `PLAN.md`, `prog board`) | outside the repository; task ids in these documents (T-nnn) are its tasks |
 | Prices and plans | `common/billing.py` | go-to-market: [marketing/MARKETING-PLAN](./marketing/MARKETING-PLAN.md); [BUSINESS-MODEL](./BUSINESS-MODEL.md) is the reasoning, not the price list |

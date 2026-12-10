@@ -173,3 +173,35 @@ the 12 Tab walks (`underBar` 0). Not a failure of a criterion; recorded because 
 2. Ring-contrast sampling is noisy where the band touches the element's own text; only M2 is claimed (spot-checked by eye).
 3. Findings from `stress=1` use test content as labelled in the kit; H2 and the 6-lens runs use a lens set the API does not yet return.
 4. Not tested: real devices, screen readers, Safari/Firefox, 400% zoom on a phone, the font-load fallback (fonts load from Google at test time).
+
+## Disposition in Design System v3 (T-082, 2026-12-10)
+
+Each finding is closed by a rule in the root `DESIGN.md` (the section named) or deferred to a phase of T-082.
+The findings above are unchanged; D's pages are not changed in phase 1.
+
+- H1: closed by DESIGN.md §Type (the count never passes the screen's edge).
+- H2: deferred to phase 3 (six lenses on desktop).
+- H3: closed by DESIGN.md §Colour (the credit sits on the ground, never on the photograph).
+- M1: deferred to phase 2b.
+- M2: closed by DESIGN.md §Lines (focus at 3:1 at its worst pixel; inside the bar, clear of the drop's rim).
+- M3: closed by DESIGN.md §Type (floors per script).
+- M4: closed by DESIGN.md §Spacing (44 × 44 at every width).
+- M5: deferred to phase 2b.
+- M6: closed by DESIGN.md §Motion (every duration a token, 0 under reduced motion).
+- M7: closed by DESIGN.md §Iconography (Reader has no shape; D's pages differ until phase 2a).
+- M8: deferred to phase 2b.
+- M9: closed by DESIGN.md §Type (sizes in rem; D's CSS differs until phase 2a).
+- M10: deferred to phase 2a.
+- L1: deferred to phase 2a.
+- L2: deferred to phase 2a.
+- L3: closed by DESIGN.md §Material (sticky, never covering the last thing on the page).
+- L4: closed by DESIGN.md §Material (content passes behind the bar; never the focused control).
+- L5: closed by DESIGN.md §Size classes and the shell (one `h1`, the first heading).
+- L6: closed by DESIGN.md §Type (`lang` on every run not in the interface language).
+- L7: closed by DESIGN.md §Size classes and the shell (every `nav` named).
+- L8: deferred to phase 2a.
+- L9: closed by DESIGN.md §Colour (a photograph's `alt` is never empty; D's pages differ until phase 2a).
+- L10: closed by DESIGN.md §Colour (`ink-3` steps up to `ink-2` under more contrast).
+- L11: closed by DESIGN.md §Type (nothing under step 1).
+- §2's missed aims (text, type styles, sizes; the first headline at 360 × 640): recorded in DESIGN.md §Density,
+  deferred to phase 3.

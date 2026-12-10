@@ -216,3 +216,33 @@ ratified (M11).
 - **The four `pages/*.md`.** Each gives the hero's rationale, component states, motion with its reduced-motion form,
   focus order, RTL, and a "For the mobile app" section with real native equivalents and a list to re-measure on
   a device. They are the model for every page that follows.
+
+## Disposition in Design System v3 (T-082, 2026-12-10)
+
+Each finding is closed by a rule in the root `DESIGN.md` (the section named) or deferred to a phase of T-082.
+The findings above are unchanged; D's pages are not changed in phase 1.
+
+- M1: closed by DESIGN.md §Lens behaviour ("{Lens} read" under the count, never inside its sentence).
+- M2: closed by DESIGN.md §Lens behaviour (a scope only where a list is on screen; one status message).
+- M3: closed by DESIGN.md §Lens behaviour (lens names translated with the interface; D's pages differ until phase 2a).
+- M4: deferred to phase 2a.
+- M5: closed by DESIGN.md §Numbers, coverage and state (founder's ruling, D-24: the phone cover drops the quote).
+- M6: closed by DESIGN.md §Lines (never a heading with nothing under it).
+- M7: closed by DESIGN.md §Lines (no side stripe; the current item by ink and weight).
+- M8: closed by DESIGN.md §Lines (the timeline only under one story; unrelated items are rows).
+- M9: deferred to phase 3.
+- M10: closed by DESIGN.md §Material (content behind the bar is the material; no fade added).
+- M11: closed by DESIGN.md §Colour (a hue never reaches a timeline node).
+- M12: closed by DESIGN.md §Numbers, coverage and state (one attribution form) and §Spacing (quotes 40 apart).
+- M13: deferred to phase 2c (the photograph).
+- L1: closed by DESIGN.md §Type (nothing under step 1, mono included).
+- L2: deferred to phase 2a.
+- L3: closed by DESIGN.md §Type (mono for provenance only; counts in the record's figures).
+- L4: closed by DESIGN.md §Size classes and the shell (one `h1`, the first heading).
+- L5: closed by DESIGN.md §Motion (the step is in the table; DESIGN.md is the system's record).
+- L6: deferred to phase 4b.
+- L7: deferred to phase 2b.
+- L8: deferred to phase 3.
+- L9: deferred to phase 2b.
+- scores.md misses (Today's pieces of text, type styles on Today and the story, sizes on Today and the record,
+  the first headline at 360 × 640): recorded in DESIGN.md §Density, deferred to phase 3.
