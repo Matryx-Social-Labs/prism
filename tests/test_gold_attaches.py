@@ -30,6 +30,34 @@ def test_scoring_counts_only_agreed_answers_and_reads_every_floor(tmp_path, caps
     assert "follow-up links at 0.85: 1 written, 1 labelled follow-up" in out
 
 
+def test_tier_recall_reweights_to_the_window_and_drops_only_the_removed_tiers(monkeypatch):
+    from common.config import get_settings
+
+    for name, value in (("prism_event_verify_min", 0.85), ("prism_proposal_verify_min", 0.65),
+                        ("prism_follow_up_min", 0.85)):
+        monkeypatch.setattr(get_settings(), name, value)
+    population = {("embedding", "same"): 90, ("embedding", "likely same"): 20,
+                  ("title_time", "same"): 10, ("entity_overlap", "different"): 50}
+
+    def pair(tier, same, lang, top5, truth="same"):
+        return {"tier": tier, "same": same, "follows": 0.1, "lang": lang, "top5": top5, "truth": truth}
+
+    rows = [pair("embedding", 0.9, "kn", False),          # only the tier reached it
+            pair("embedding", 0.9, "kn", True),           # the gist top 5 reached it too
+            pair("embedding", 0.9, "en", True, "different"),  # labelled, not same: weighs its cell, not the recall
+            pair("title_time", 0.9, "ta", False),         # the title tier stays
+            pair("embedding", 0.7, "kn", True),           # passes as a proposal, not as gist-only
+            pair("entity_overlap", 0.1, "en", True)]      # the verdict refuses it either way
+    got = {r["row"]: r for r in gold_attaches.tier_recall(rows, population)}
+    # weights: (embedding, same) 90/3 = 30 each, likely same 20, title 10, entity 50
+    assert got["overall"]["n"] == 5
+    assert got["overall"]["with"] == (90 / 140, 4)
+    assert got["overall"]["without"] == (60 / 140, 3)
+    assert got["overall"]["strict"] == (40 / 140, 2)
+    assert got["kn"]["n"] == 3 and got["kn"]["with"] == (1.0, 3) and got["kn"]["without"] == (50 / 80, 2)
+    assert got["ta"]["without"] == (1.0, 1)
+
+
 def test_kappa_is_one_on_perfect_agreement_and_undefined_on_a_constant():
     assert gold_attaches.kappa(["a", "b", "a"], ["a", "b", "a"]) == 1.0
     assert gold_attaches.kappa(["a", "a"], ["a", "a"]) is None

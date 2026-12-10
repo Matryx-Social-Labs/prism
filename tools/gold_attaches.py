@@ -13,6 +13,7 @@ score), the article's own title beside its English headline and summary.
   uv run python -m tools.gold_attaches --push "Attach check" --sheets A.csv B.csv --key <ts>.key.json   # into /label
   uv run python -m tools.gold_attaches --score-batch KEY_A KEY_B --key <ts>.key.json   # answers given in /label
   uv run python -m tools.gold_attaches --score A.csv B.csv --key <ts>.key.json         # answers typed in the sheets
+  REPAIR_DATABASE_URL=<read-only> uv run python -m tools.gold_attaches --tier-recall --key <ts>.key.json [--score-batch KEY.. | --score A.csv B.csv]
 
 --push puts the two sheets into the /label workspace as two listed batches of
 kind attach_identity (the article shown against its record; same / follow-up /
@@ -34,6 +35,7 @@ import asyncio
 import csv
 import json
 import random
+import uuid
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -210,13 +212,7 @@ async def batch_labels(keys: list[str]) -> list[dict[str, str]]:
     return list(by.values())
 
 
-def score_labels(labels: list[dict[str, str]], key: dict) -> None:
-    pairs, population = key["pairs"], {tuple(k.split("|")): v for k, v in key["population"].items()}
-    if len(labels) == 2:
-        both = sorted(set(labels[0]) & set(labels[1]))
-        k_same = kappa([labels[0][p] == "same" for p in both], [labels[1][p] == "same" for p in both])
-        k_all = kappa([labels[0][p] for p in both], [labels[1][p] for p in both])
-        print(f"agreement on {len(both)} pairs read twice: kappa (same vs not) {k_same}, (3-way) {k_all}")
+def agreed(labels: list[dict[str, str]], pairs: dict) -> dict[str, str]:
     truth: dict[str, str] = {}
     for p in set().union(*labels):
         if p not in pairs:
@@ -226,6 +222,17 @@ def score_labels(labels: list[dict[str, str]], key: dict) -> None:
         if len(votes) == 1:
             truth[p] = votes.pop()  # disagreements and unsure are left out, never counted either way
     print(f"{len(truth)} pairs with one agreed answer: {dict(Counter(truth.values()))}")
+    return truth
+
+
+def score_labels(labels: list[dict[str, str]], key: dict) -> None:
+    pairs, population = key["pairs"], {tuple(k.split("|")): v for k, v in key["population"].items()}
+    if len(labels) == 2:
+        both = sorted(set(labels[0]) & set(labels[1]))
+        k_same = kappa([labels[0][p] == "same" for p in both], [labels[1][p] == "same" for p in both])
+        k_all = kappa([labels[0][p] for p in both], [labels[1][p] for p in both])
+        print(f"agreement on {len(both)} pairs read twice: kappa (same vs not) {k_same}, (3-way) {k_all}")
+    truth = agreed(labels, pairs)
 
     same = {p for p, t in truth.items() if t == "same"}
     for floor in FLOORS:
@@ -254,6 +261,153 @@ def score_labels(labels: list[dict[str, str]], key: dict) -> None:
         print(f"  {tier:16} {' · '.join(parts)}  => {weighted / total:.2f} of the window" if total else f"  {tier}: -")
 
 
+# --tier-recall (T-010): what the raw-vector and entity proposers reach that the
+# gist top 5 does not. The title tier stays either way.
+REMOVED = ("embedding", "entity_overlap")
+
+
+def _passes(r: dict, proposed: bool) -> bool:
+    """The live attach test (clustering._attaches) on the stored verdict."""
+    from correlation.clustering import _attaches
+    from correlation.verify import Candidate, Verdict
+
+    cand = Candidate(event_id=uuid.UUID(int=0), distance=None)
+    return _attaches(Verdict(cand, r["same"], r["follows"]), {cand.event_id} if proposed else set())
+
+
+def tier_recall(rows: list[dict], population: dict[tuple[str, str], int]) -> list[dict]:
+    """Recall of the pairs labelled same, with every proposer and without the
+    removed ones, reweighted to the window: a labelled pair stands for its
+    (tier, band) cell's population over the cell's labelled pairs. `strict` is
+    without the tiers as production would judge it, a gist-only record needing
+    prism_event_verify_min rather than the proposal floor.
+
+    rows: every labelled pair — tier, same, follows (the stored verdict), lang,
+    top5 (in the gist top 5 as of the attach), truth (the agreed label)."""
+    cell = Counter((r["tier"], band(r["same"])) for r in rows)
+
+    def w(r: dict) -> float:
+        c = (r["tier"], band(r["same"]))
+        return population.get(c, 0) / cell[c]
+
+    def rate(hit: list[dict], of: list[dict]) -> tuple[float | None, int]:
+        total = sum(map(w, of))
+        return (sum(map(w, hit)) / total if total else None), len(hit)
+
+    same = [r for r in rows if r["truth"] == "same"]
+    langs = ["kn", "ta"] + sorted({r["lang"] for r in same} - {"kn", "ta"})
+    out = []
+    for name, of in [("overall", same)] + [(lang, [r for r in same if r["lang"] == lang]) for lang in langs]:
+        kept = [r for r in of if r["tier"] not in REMOVED or r["top5"]]
+        out.append({"row": name, "n": len(of),
+                    "with": rate([r for r in of if _passes(r, True)], of),
+                    "without": rate([r for r in kept if _passes(r, True)], of),
+                    "strict": rate([r for r in kept if _passes(r, r["tier"] not in REMOVED)], of)})
+    return out
+
+
+async def as_of(memberships: list[str]) -> dict[str, dict]:
+    """Each membership still on record: its article's language, the stored
+    verdict (repair, else confirm), and whether its record was in the article's
+    gist top 5 as of the attach — clustering._gist_candidates' query over the
+    articles and memberships that existed then, the article itself left out,
+    searched exactly where production reads the HNSW index."""
+    import asyncpg
+
+    from correlation.clustering import GIST_ANN, GIST_CANDIDATES, TIME_WINDOW_DAYS, _scale
+    from tools.snapshot_l2 import _prod_url
+
+    c = await asyncpg.connect(_prod_url(), timeout=90)
+    out: dict[str, dict] = {}
+    try:
+        async with c.transaction(readonly=True):
+            rows = await c.fetch(
+                "SELECT m.id::text AS membership, m.article_id, m.event_id, m.created_at, src.language, "
+                "ri.published_at, a.gist_embedding::text AS gist, v.noul, v.story_noul "
+                "FROM event_memberships m JOIN articles a ON a.id = m.article_id "
+                "JOIN raw_items ri ON ri.id = a.raw_item_id JOIN sources src ON src.id = ri.source_id "
+                "LEFT JOIN event_match_verdicts v ON v.article_id = m.article_id AND v.event_id = m.event_id "
+                "AND v.mode IN ('repair', 'confirm') WHERE m.id = ANY($1::uuid[])", memberships)
+            for r in rows:
+                top: list = []
+                if r["gist"]:
+                    top = await c.fetch(
+                        f"""
+                        WITH near AS MATERIALIZED (
+                            SELECT a.id, a.gist_embedding <=> $1::vector AS dist
+                            FROM articles a
+                            WHERE a.gist_embedding IS NOT NULL AND a.id <> $2 AND a.created_at < $3
+                              AND ($4::timestamptz IS NULL
+                                   OR a.created_at >= $4::timestamptz - interval '{TIME_WINDOW_DAYS} days')
+                            ORDER BY (a.gist_embedding <=> $1::vector) + 0  -- exact: the window is old, an HNSW scan walks all of now first
+                            LIMIT $6
+                        )
+                        SELECT m.event_id FROM near
+                        JOIN event_memberships m ON m.article_id = near.id AND m.created_at < $3
+                        JOIN events e ON e.id = m.event_id
+                        WHERE near.dist <= $5 AND ($4::timestamptz IS NULL
+                              OR e.last_updated_at >= $4::timestamptz - interval '{TIME_WINDOW_DAYS} days')
+                        GROUP BY m.event_id ORDER BY min(near.dist), m.event_id LIMIT $7
+                        """,
+                        r["gist"], r["article_id"], r["created_at"], r["published_at"],
+                        _scale()["gist_candidate"], GIST_ANN, GIST_CANDIDATES)
+                out[r["membership"]] = {"lang": r["language"] or "?", "gist": r["gist"] is not None,
+                                        "top5": r["event_id"] in {t["event_id"] for t in top},
+                                        "same": r["noul"], "follows": r["story_noul"]}
+    finally:
+        await c.close()
+    return out
+
+
+async def tier_recall_run(labels: list[dict[str, str]], key: dict) -> None:
+    pairs, population = key["pairs"], {tuple(k.split("|")): v for k, v in key["population"].items()}
+    truth = agreed(labels, pairs) if labels else {}
+    found = await as_of(list(pairs))
+    s = get_settings()
+    print(f"floors: proposal {s.prism_proposal_verify_min}, gist-only {s.prism_event_verify_min}, "
+          f"follow-up {s.prism_follow_up_min}")
+    print(f"{len(pairs)} key pairs: {len(found)} memberships still on record, "
+          f"{sum(not f['gist'] for f in found.values())} of them without a gist, "
+          f"{sum(f['same'] is None for f in found.values())} without a stored verdict (the key's is used), "
+          f"{sum(f['same'] is not None and abs(f['same'] - pairs[p]['same']) > 1e-6 for p, f in found.items())} "
+          f"whose stored verdict differs from the key's")
+    gone = [p for p in pairs if p not in found]
+    print(f"{len(gone)} memberships gone (moved by repair --apply): top5 unknown, counted as not in it; "
+          f"language unknown ('?'); {sum(pairs[p]['same'] >= s.prism_proposal_verify_min for p in gone)} "
+          f"of them at or above the proposal floor")
+    rows = []
+    for p, k in pairs.items():
+        f = found.get(p, {})
+        same = f.get("same") if f.get("same") is not None else k["same"]
+        follows = f.get("follows") if f.get("same") is not None else k["follows"]
+        rows.append({"pair": p, "tier": k["tier"], "same": same, "follows": follows, "lang": f.get("lang", "?"),
+                     "top5": f.get("top5", False), "truth": truth.get(p)})
+    if truth:
+        labelled = [r for r in rows if r["truth"]]
+        print(f"\nlabelled: {len(labelled)} pairs with an agreed answer")
+        _print_recall(tier_recall(labelled, population))
+    else:
+        print("\nNO LABELS: the stored verdict stands in for the label (labelled same = passes the "
+              "proposal test). Circular for the verdict; it measures only what the gist top 5 reaches.")
+        _print_recall(tier_recall([r | {"truth": "same" if _passes(r, True) else "not"} for r in rows], population))
+
+
+def _print_recall(table: list[dict]) -> None:
+    def cell(v: tuple, n: int) -> str:
+        return f"{'-' if v[0] is None else f'{v[0]:.3f}'} ({v[1]} of {n})"
+
+    def delta(a: tuple, b: tuple) -> str:
+        return "-" if a[0] is None or b[0] is None else f"{(a[0] - b[0]) * 100:+.1f}"
+
+    print("rates are reweighted to the window; (k of n) are raw pair counts")
+    print(f"{'row':8} {'n':>4}  {'with tiers':18} {'without':18} {'Δ pts':>6}  "
+          f"{'without, gist-only at gist floor':34} {'Δ pts':>6}")
+    for r in table:
+        n = r["n"]
+        print(f"{r['row']:8} {n:>4}  {cell(r['with'], n):18} {cell(r['without'], n):18} "
+              f"{delta(r['with'], r['without']):>6}  {cell(r['strict'], n):34} {delta(r['with'], r['strict']):>6}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sample", type=int)
@@ -263,8 +417,13 @@ def main() -> None:
     ap.add_argument("--sheets", nargs="+", type=Path)
     ap.add_argument("--score-batch", nargs="+", metavar="KEY")
     ap.add_argument("--key", type=Path)
+    ap.add_argument("--tier-recall", action="store_true")
     a = ap.parse_args()
-    if a.sample:
+    if a.tier_recall and a.key:
+        labels = (asyncio.run(batch_labels(a.score_batch)) if a.score_batch
+                  else [_answers(p) for p in a.score] if a.score else [])
+        asyncio.run(tier_recall_run(labels, json.loads(a.key.read_text())))
+    elif a.sample:
         asyncio.run(sample(a.sample, a.days))
     elif a.push and a.sheets and a.key:
         asyncio.run(push(a.push, a.sheets, a.key))
@@ -273,7 +432,7 @@ def main() -> None:
     elif a.score and a.key:
         score(a.score, a.key)
     else:
-        ap.error("--sample N | --push NAME --sheets A B --key KEY | --score-batch KEY.. --key KEY | --score SHEET.. --key KEY")
+        ap.error("--tier-recall --key KEY [--score-batch KEY.. | --score SHEET..] | --sample N | --push NAME --sheets A B --key KEY | --score-batch KEY.. --key KEY | --score SHEET.. --key KEY")
 
 
 if __name__ == "__main__":
