@@ -28,7 +28,7 @@ import { SITE_URL } from "@/lib/site";
 // null only for a page that does not exist (or a malformed cursor); an outage throws (a 5xx, not a 404).
 const load = (slug: string, before?: string): Promise<EntityPayload | null> => fetchEntity(slug, before);
 
-type Params = { params: Promise<{ slug: string }>; searchParams?: Promise<{ page?: string; before?: string }> };
+type Params = { params: Promise<{ slug: string }>; searchParams?: Promise<{ page?: string | string[]; before?: string | string[] }> };
 
 /**
  * Older records are read by the API's cursor (`?before=`, T-032-b). The offset
@@ -37,10 +37,15 @@ type Params = { params: Promise<{ slug: string }>; searchParams?: Promise<{ page
  */
 const cursorOf = async (slug: string, searchParams: Params["searchParams"]): Promise<string | undefined> => {
   const q = await searchParams;
-  if (q?.page !== undefined) permanentRedirect(`/entity/${slug}`);
+  if (q?.page !== undefined) permanentRedirect(entityPath(slug));
+  if (Array.isArray(q?.before)) notFound(); // a repeated ?before= names no one page
   return q?.before || undefined;
 };
-const olderHref = (slug: string, cursor: string) => `/entity/${slug}?before=${encodeURIComponent(cursor)}`;
+/** Encoded once: a slug can be in an Indian script and Node refuses a raw non-ASCII Location,
+ *  but Next 15 hands the segment over already percent-encoded. The URL parser encodes the
+ *  raw characters and leaves an existing %XX alone. */
+const entityPath = (slug: string) => new URL(`/entity/${slug}`, SITE_URL).pathname;
+const olderHref = (slug: string, cursor: string) => `${entityPath(slug)}?before=${encodeURIComponent(cursor)}`;
 
 /**
  * A state's own name has one page, its hub: /entity/karnataka and
@@ -69,9 +74,9 @@ export async function generateMetadata({ params, searchParams }: Params): Promis
   return {
     title,
     description,
-    // Founder is choosing first-page vs self canonical for ?before= pages (request 20261210-234056-T-032-b).
-    alternates: { canonical: `/entity/${entity.slug}` },
-    ...social(title, description, `/entity/${entity.slug}`),
+    // Canonical on the first page (T-032-b default; a self canonical is the alternative — it also changes the social URL below).
+    alternates: { canonical: entityPath(entity.slug) },
+    ...social(title, description, entityPath(entity.slug)),
     // A stub, or a page of older records, still resolves for the reader and still
     // passes its links on; it simply does not ask for the crawl budget the records need.
     ...robotsUnless(indexable && !before),
@@ -152,14 +157,14 @@ export default async function EntityHubPage({ params, searchParams }: Params) {
               {(before || page.next_before) && (
                 <nav aria-label="More records" className="flex flex-wrap justify-between gap-3 pt-2">
                   {before ? (
-                    <Link href={`/entity/${entity.slug}`} className="p-link inline-flex items-center gap-1">
+                    <Link href={entityPath(entity.slug)} className="p-link inline-flex min-h-11 items-center gap-1">
                       <ArrowLeft size={14} /> Newest records
                     </Link>
                   ) : (
                     <span />
                   )}
                   {page.next_before && (
-                    <Link href={olderHref(entity.slug, page.next_before)} className="p-link inline-flex items-center gap-1">
+                    <Link href={olderHref(entity.slug, page.next_before)} className="p-link inline-flex min-h-11 items-center gap-1">
                       Older records <ArrowRight size={14} />
                     </Link>
                   )}
