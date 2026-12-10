@@ -29,18 +29,18 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_EVENT_ESCALATE` | `off` | not exported yet | not exported yet | rollout flag | correlation/clustering.py |
 | `PRISM_STORIES` | `off` | not exported yet | not exported yet | rollout flag | correlation/stories.py, worker/__main__.py |
 | `PRISM_STORY_MERGE` | `off` | not exported yet | not exported yet | rollout flag | worker/__main__.py |
-| `PRISM_BREAKING` | `off` | not exported yet | not exported yet | rollout flag | correlation/heat.py, worker/__main__.py |
+| `PRISM_BREAKING` | `off` | not exported yet | not exported yet | rollout flag | correlation/heat.py |
 | `PRISM_ENTITY_VARIANTS` | `off` | not exported yet | not exported yet | rollout flag | correlation/variants.py |
 | `PRISM_DECISIONS_MODE` | `off` | not exported yet | not exported yet | rollout flag | classification/consumer.py |
 | `PRISM_JUDGE_BACKEND` | `llm` | not exported yet | not exported yet | rollout flag | common/pair_judge.py |
-| `PRISM_EXTRACT_FACTS` | `off` | not exported yet | not exported yet | rollout flag | enrichment/facts.py, enrichment/schemas.py |
-| `PRISM_PODCASTS_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | podcasts/runner.py, worker/__main__.py |
-| `PRISM_X_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | xposts/runner.py, worker/__main__.py |
-| `PRISM_QUOTE_VERDICTS` | `false` | not exported yet | not exported yet | rollout flag | enrichment/renderings.py, worker/__main__.py |
+| `PRISM_EXTRACT_FACTS` | `off` | not exported yet | not exported yet | rollout flag | enrichment/schemas.py |
+| `PRISM_PODCASTS_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | podcasts/runner.py, common/config.py (serve gate fallback) |
+| `PRISM_X_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | xposts/runner.py, common/config.py (serve gate fallback) |
+| `PRISM_QUOTE_VERDICTS` | `false` | not exported yet | not exported yet | rollout flag | worker/__main__.py, common/config.py (serve gate fallback) |
 | `PRISM_INGESTION_ENABLED` | `true` | not exported yet | not exported yet | permanent switch | ingestion/runner.py |
 | `PRISM_ASK_GUARD_ENABLED` | `true` | not exported yet | not exported yet | permanent switch | common/moderation.py |
-| `PRISM_DIGEST_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | common/weekly_digest.py, worker/__main__.py |
-| `PRISM_LANGFUSE_ENABLED` | `false` | not exported yet | not exported yet | permanent switch | common/config.py (langfuse_enabled), api/routes/admin_controls.py |
+| `PRISM_DIGEST_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | common/weekly_digest.py |
+| `PRISM_LANGFUSE_ENABLED` | `false` | not exported yet | not exported yet | permanent switch | common/config.py (langfuse_enabled) |
 | `PRISM_ALLOW_TEST_CHECKOUT` | `false` | not exported yet | not exported yet | permanent switch | api/routes/billing.py |
 
 ## Serving gates
@@ -87,7 +87,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_BREAKING_MIN_OUTLETS` | `6` | not exported yet | not exported yet | tuning | correlation/heat.py |
 | `PRISM_BREAKING_MIN_LANGUAGES` | `2` | not exported yet | not exported yet | tuning | correlation/heat.py |
 | `PRISM_ENTITY_VARIANT_MIN` | `0.7` | not exported yet | not exported yet | tuning | correlation/variants.py |
-| `PRISM_DECISIONS_MIN_CONFIDENCE` | `0.0` | not exported yet | not exported yet | tuning | classification/consumer.py, classification/decide.py |
+| `PRISM_DECISIONS_MIN_CONFIDENCE` | `0.0` | not exported yet | not exported yet | tuning | classification/consumer.py |
 | `PRISM_CLIP_MIN_COS` | `0.84` | not exported yet | not exported yet | tuning | podcasts/match.py |
 | `PRISM_X_MIN_COS` | `0.84` | not exported yet | not exported yet | tuning | xposts/match.py |
 | `PRISM_INGEST_MAX_ARTICLES` | `0` | not exported yet | not exported yet | permanent switch | ingestion/runner.py |
@@ -109,7 +109,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_QUOTES_INTERVAL_S` | `900` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_LENS_SWEEP_INTERVAL_S` | `300` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_X_POLL_MINUTES` | `10` | not exported yet | not exported yet | tuning | worker/__main__.py |
-| `PRISM_WORKER_STATEMENT_TIMEOUT` | (empty: `WORKER_STATEMENT_TIMEOUT` in common/db.py, `"120s"`) | not exported yet | not exported yet | tuning | worker/__main__.py, common/db.py |
+| `PRISM_WORKER_STATEMENT_TIMEOUT` | (empty: `WORKER_STATEMENT_TIMEOUT` in common/db.py, `"120s"`) | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_MIGRATION_LOCK_TIMEOUT` | (empty: `MIGRATION_LOCK_TIMEOUT` in common/db.py, `"5s"`) | not exported yet | not exported yet | tuning | common/db.py |
 | `PRISM_EMBED_THREADS` | `4` | not exported yet | not exported yet | tuning | common/embeddings.py |
 | `PRISM_STREAM_MAXLEN` | `100000` | not exported yet | not exported yet | tuning | common/stream.py |
@@ -130,7 +130,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_COOKIE_DOMAIN` | (empty) | not exported yet | not exported yet | permanent switch | api/deps.py |
 | `PRISM_COOKIE_SECURE` | `true` | not exported yet | not exported yet | permanent switch | api/deps.py |
 | `PRISM_MAGIC_REQUEST_COOLDOWN_S` | `30` | not exported yet | not exported yet | tuning | common/auth.py |
-| `PRISM_PAID_LAUNCH_DATE` | (empty) | not exported yet | not exported yet | permanent switch | common/billing.py, api/routes/billing.py |
+| `PRISM_PAID_LAUNCH_DATE` | (empty) | not exported yet | not exported yet | permanent switch | api/routes/billing.py |
 
 ## Names that are not Settings fields
 

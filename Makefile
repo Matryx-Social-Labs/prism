@@ -125,7 +125,7 @@ env-prodlike:  ## Write .env with production's non-secret PRISM_* settings (old 
 		for (i = 1; i <= n; i++) if (!(order[i] in done)) print line[order[i]]; \
 		printf "  env-prodlike: %d PRISM_ settings set from the manifest, %d secrets skipped\n", n, secret + 0 > "/dev/stderr" }' \
 		$(PROD_MANIFEST) $$base > .env.tmp \
-	&& { test "$$base" != .env || cp .env .env.bak; } && mv .env.tmp .env || { rm -f .env.tmp; exit 1; }
+	&& { test "$$base" != .env || test -e .env.bak || cp .env .env.bak; } && mv .env.tmp .env || { rm -f .env.tmp; exit 1; }
 
 seed:  ## Load the offline fixture corpus into the DEV db (no API keys, no LLM spend)
 	uv run python -m tools.load_fixtures

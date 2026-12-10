@@ -29,5 +29,6 @@ Railway dashboard first. A manifest that disagrees with Railway is a bug.
 
 - `docs/FLAGS.md`: every flag with its default and its value in each service.
 - `make env-prodlike`: writes a local `.env` that runs production's pipeline settings
-  (the non-secret `PRISM_*` lines of the worker manifest over your `.env`; the old file
-  is kept as `.env.bak`). It refuses when the manifest is missing.
+  (the non-secret `PRISM_*` lines of the worker manifest over your `.env`; the first old file
+  is kept as `.env.bak` and an existing `.env.bak` is never overwritten). It refuses, leaving `.env` alone,
+  when the manifest is missing or sets no `PRISM_` setting.

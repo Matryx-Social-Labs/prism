@@ -62,14 +62,25 @@ def test_a_failed_backup_stops_before_the_env_is_written(tmp_path):
     (tmp_path / "ops").mkdir()
     (tmp_path / "ops" / "prod.worker.env.manifest").write_text("PRISM_A=prod\n")
     (tmp_path / ".env").write_text("PRISM_A=local\n")
-    (tmp_path / ".env.bak").write_text("older\n")
-    (tmp_path / ".env.bak").chmod(0o444)
+    (tmp_path / ".env.bak").symlink_to(tmp_path / "no-such-dir" / "bak")  # dangling: the copy cannot land
 
     result = _make(tmp_path)
 
     assert result.returncode != 0
     assert (tmp_path / ".env").read_text() == "PRISM_A=local\n"
     assert not (tmp_path / ".env.tmp").exists()
+
+
+def test_a_second_run_keeps_the_first_backup(tmp_path):
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "ops" / "prod.worker.env.manifest").write_text("PRISM_A=prod\n")
+    (tmp_path / ".env").write_text("PRISM_A=local\n")
+
+    assert _make(tmp_path).returncode == 0
+    assert _make(tmp_path).returncode == 0
+
+    assert (tmp_path / ".env").read_text() == "PRISM_A=prod\n"
+    assert (tmp_path / ".env.bak").read_text() == "PRISM_A=local\n"
 
 
 def test_a_missing_manifest_is_refused_and_the_env_left_alone(tmp_path):
