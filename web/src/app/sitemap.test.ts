@@ -83,6 +83,18 @@ describe("sitemap.xml stories", () => {
     ]);
   });
 
+  // Node's real shape for a refused localhost connection: the cause is an
+  // AggregateError (one error per address tried) carrying the code.
+  it("serves the static pages at build when the refusal comes as Node gives it", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    const cause = Object.assign(new AggregateError([]), { code: "ECONNREFUSED" });
+    for (const fn of Object.values(api)) fn.mockRejectedValue(new TypeError("fetch failed", { cause }));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls).toContain(`${SITE_URL}/`);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
   // The production build reads the live API, and a deploy discards the last good
   // sitemap: an API that answered badly fails the build (the old deployment stays)
   // instead of shipping a story-less sitemap fresh for the hour. Only a refused

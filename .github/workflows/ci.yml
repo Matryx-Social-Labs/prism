@@ -328,7 +328,20 @@ jobs:
       - name: Build with Vercel
         if: steps.web.outputs.changed == 'true'
         # Retries only a next/font Google fetch failure (web/scripts/retry-next-font.sh).
-        run: web/scripts/retry-next-font.sh vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        # The sitemap fails the build when the live API answers badly (T-009-h), and
+        # Railway redeploys that API from this same push: retry that failure once, a
+        # minute later. Failing leaves the previous deployment and its sitemap live.
+        run: |
+          set -o pipefail
+          build() { web/scripts/retry-next-font.sh vercel build --prod --token=${{ secrets.VERCEL_TOKEN }} 2>&1 | tee "$RUNNER_TEMP/build.log"; }
+          sitemap_failed() { grep -q 'Export encountered an error on /sitemap.xml' "$RUNNER_TEMP/build.log"; }
+          build && exit 0
+          sitemap_failed || exit 1
+          echo "::warning::the API answered badly during the build (sitemap); retrying once in 60 s"
+          sleep 60
+          build && exit 0
+          sitemap_failed && echo "The API answered badly during the build; the previous deployment and its sitemap are still live; re-run this job when https://api.readprism.news/healthz is healthy." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Deploy prebuilt output
         if: steps.web.outputs.changed == 'true'
