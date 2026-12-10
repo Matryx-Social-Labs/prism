@@ -134,6 +134,37 @@ async def test_an_actor_whose_records_are_all_one_outlet_is_a_stub_everywhere():
     assert chip is False, "a chip linking here must say nofollow too"
 
 
+async def _add_one_outlet_records(slug: str, n: int) -> None:
+    async with session_scope() as s:
+        eid = (await s.execute(text("SELECT id FROM entities WHERE slug = :s"), {"s": slug})).scalar_one()
+        for i in range(n):
+            ev = Event(id=uuid.uuid4(), title=f"One outlet {i}", sector="politics", regions=["IN"],
+                       last_updated_at=datetime.now(UTC), projection={"source_slugs": ["the_hindu"]})
+            s.add(ev)
+            await s.flush()
+            s.add(EventEntity(event_id=ev.id, entity_id=eid, role="subject"))
+
+
+@pytest.mark.parametrize("corroborated", [INDEXABLE_MIN_RECORDS - 1, INDEXABLE_MIN_RECORDS, INDEXABLE_MIN_RECORDS + 3])
+async def test_the_count_is_every_record_and_the_floor_only_the_indexed_ones(corroborated):
+    """The floor is read as "are there at least four", not counted to the end (T-031-b:
+    the full count ran the outlet rule on all 15,619 of a large actor's records)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug = await _seed(corroborated)
+    await _add_one_outlet_records(slug, 5)
+    async with session_scope() as s:  # a record with no reports is not served, so not counted
+        eid = (await s.execute(text("SELECT id FROM entities WHERE slug = :s"), {"s": slug})).scalar_one()
+        ev = Event(id=uuid.uuid4(), title="No reports", sector="politics", regions=["IN"],
+                   last_updated_at=datetime.now(UTC), projection={"source_slugs": []})
+        s.add(ev)
+        await s.flush()
+        s.add(EventEntity(event_id=ev.id, entity_id=eid, role="subject"))
+    body = (await _get(f"/api/v1/entity/{slug}")).json()
+    assert body["record_count"] == corroborated + 5
+    assert body["indexable"] is (corroborated >= INDEXABLE_MIN_RECORDS)
+
+
 async def test_older_records_page_past_the_newest():
     """An actor page printed "4630 stories · the latest 30" with no way to the rest
     (2026-11-02); `offset` pages the list, newest first, without repeats."""

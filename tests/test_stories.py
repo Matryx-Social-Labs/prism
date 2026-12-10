@@ -401,3 +401,16 @@ async def test_a_story_an_outlet_joins_after_two_hours_is_still_reread(jev):
         await stories.refresh_stories(s)
         assert (await s.execute(text("SELECT status FROM stories WHERE id = :i"), {"i": str(sid)})).scalar_one() == "active"
         await s.rollback()
+
+
+async def test_a_story_page_always_plans_for_its_own_members():
+    """asyncpg prepares statements; from a connection's 6th run Postgres took a generic plan
+    for the timeline page (prod, a 6,099-record story: page 1 50-70 ms → 90-180 ms). T-031-b."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from correlation.threads import story_developments_page
+
+    async with session_scope() as s:
+        await story_developments_page(uuid.uuid4(), [], limit=1, session=s)
+        mode = (await s.execute(text("SELECT current_setting('plan_cache_mode')"))).scalar_one()
+    assert mode == "force_custom_plan"

@@ -238,6 +238,9 @@ _TIMELINE_PAGE = _TIMELINE_ROWS + """
 async def _timeline_page(session, ids: list[str], limit: int, before: tuple | None = None,
                          facet: str | None = None, *, oldest: bool = False) -> list:
     t, bid = before or (None, None)
+    # asyncpg prepares statements; from a connection's 6th run the generic plan guesses a
+    # handful of members and loops story_events per record (prod, 6,099 records: 1.5-2.5x slower).
+    await session.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
     sql = text(_TIMELINE_PAGE.format(order="ASC" if oldest else "DESC"))
     params = {"ids": ids, "facet": facet, "t": t, "bid": str(bid) if bid else None, "lim": limit}
     return list((await session.execute(sql, params)).mappings().all())
