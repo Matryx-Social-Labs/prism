@@ -54,6 +54,42 @@ def refuse_non_test_database() -> None:
         pytest.exit(refusal, returncode=2)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _start_from_no_records(refuse_non_test_database: None) -> None:
+    """Empty `events`, and every table that hangs off it, before the first test.
+
+    CI runs on a new database; a workspace reuses one, and many DB tests leave
+    their records behind (about 160 a run, dated now). The feed keeps the newest
+    120 records a sector, so after a few runs the leftovers crowded out the rows
+    a test had just seeded: test_geo's feed test, then test_atom_feed's, failed on
+    a reused database and passed in CI (T-032-d). Starting every run where CI
+    starts makes run N the same as run 1, whichever test leaks next.
+
+    Only ever a `_test` database: this depends on the guard above. Two suites
+    running at once on one test database will lose each other's rows.
+    """
+    import asyncio
+
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from common.db import get_engine, session_scope
+
+    async def clear() -> None:
+        try:
+            async with session_scope() as s:
+                await s.execute(text("TRUNCATE events CASCADE"))
+        except (SQLAlchemyError, OSError):
+            # No database: the DB tests skip themselves, or fail under PRISM_REQUIRE_DB.
+            pass
+        finally:
+            engine = get_engine()
+            if engine is not None:
+                await engine.dispose()  # the pool belongs to this loop, not a test's
+
+    asyncio.run(clear())
+
+
 @pytest.fixture(autouse=True)
 async def _dispose_engine_between_tests():
     """Drop pooled connections after every test.
