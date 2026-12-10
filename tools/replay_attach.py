@@ -74,7 +74,7 @@ COLUMNS = {
 }
 WHERE = {
     "events": f"WHERE id IN ({ALIVE})",
-    "entities": f"WHERE id IN (SELECT entity_id FROM event_entities WHERE event_id IN ({ALIVE}) "
+    "entities": f"WHERE id IN (SELECT entity_id FROM event_entities WHERE event_id IN ({ALIVE})) "
                 f"OR id IN (SELECT entity_id FROM article_entities WHERE article_id IN ({MEMBERS}))",
     "event_entities": f"WHERE event_id IN ({ALIVE})",
     "article_entities": f"WHERE article_id IN ({MEMBERS})",
