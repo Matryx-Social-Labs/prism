@@ -727,7 +727,7 @@ class TrendingStoryOut(BaseModel):
     # publisher first, placeholders out): the row's stack (DESIGN.md § Images).
     photos: list[StoryPhoto] = []
     cast: list[str] = []
-    # Mastheads that reported it (api/routes/trending.story_counts), else the stored count.
+    # Mastheads that reported it (api/queries/stories.story_counts), else the stored count.
     source_count: int
     velocity: int  # distinct new outlets in the last 6h
     developments: int
@@ -826,7 +826,7 @@ class StoryOutlet(BaseModel):
 
 
 class StoryCountsOut(BaseModel):
-    """The whole story's counts, whatever page is served (api/routes/trending.story_counts)."""
+    """The whole story's counts, whatever page is served (api/queries/stories.story_counts)."""
 
     days: int | None  # first report to latest, inclusive; None with no developments
     developments: int

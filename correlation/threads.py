@@ -342,7 +342,7 @@ async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limi
     """Assemble a timeline for a GIVEN frozen member set rather than recomputing the
     boundary — keeps a /trending/<slug> share link pinned to the identity it EARNED
     as coverage and boundaries shift (codex #4). The caller decides the member set
-    (the trending routes: api/routes/trending.story_members, the hero included). The
+    (the trending routes: api/queries/stories.story_members, the hero included). The
     share route asks for its first page (`limit`: see _assemble_timeline) on its own
     request `session`, which is only read; without one, a scope of its own."""
     ids = [str(m) for m in member_ids or []]

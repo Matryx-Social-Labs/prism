@@ -1,5 +1,5 @@
 """The Stories list reads one stored column (stories.summary, written by
-api/routes/trending.refresh_summaries on the worker's trending tick) and joins no
+api/queries/stories.refresh_summaries on the worker's trending tick) and joins no
 member: on production the live counts and photos took ~1.2 s per request (T-007-b).
 A story without a summary is served live, and the two print the same."""
 
@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
-from api.routes.trending import refresh_summaries
+from api.queries.stories import refresh_summaries
 from common.db import session_scope
 from tests.test_feed_curation import _captured_sql
 from tests.test_story_paging import T0, _get, world  # noqa: F401 — world is a fixture
@@ -144,7 +144,7 @@ async def test_a_failing_summary_writer_is_logged_and_the_tick_goes_on(monkeypat
 
     from structlog.testing import capture_logs
 
-    from api.routes import trending
+    from api.queries import stories as trending
     from common import db
     from common.config import get_settings
     from correlation import heat, stories

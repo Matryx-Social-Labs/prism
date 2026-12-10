@@ -100,8 +100,8 @@ SUMMARIES_STATEMENT_TIMEOUT = "30s"
 async def _trending_reconciler() -> None:
     """Refresh the live stories /trending lists (correlation/stories.py) on an
     interval, off the ingest path, then the list's stored summaries
-    (api/routes/trending.refresh_summaries). Off or shadow, there is nothing to refresh."""
-    from api.routes.trending import refresh_summaries
+    (api/queries/stories.refresh_summaries). Off or shadow, there is nothing to refresh."""
+    from api.queries.stories import refresh_summaries
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
     from correlation.heat import mark_breaking

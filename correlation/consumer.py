@@ -1228,7 +1228,7 @@ def _deterministic_correlation(members) -> CorrelationResult:
 
 
 # Folds observed are one hop; this is a corruption guard, not a limit. Mirrors the
-# bound `api/routes/trending.py` puts on the story merge chain, and for the same
+# bound `api/queries/stories.py` puts on the story merge chain, and for the same
 # reason: a cycle would hang the caller rather than fail.
 _MAX_ENTITY_MERGE_HOPS = 8
 
