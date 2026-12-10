@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.20] - 2026-12-10
+
+### Changed — the Stories list reads counts and photos stored on the story row (T-007-b)
+- **`/api/v1/trending` no longer joins every member of every story on each request.** The counts and photos
+  are stored on the story row (`stories.summary`) and the worker rewrites them every ten minutes, under the
+  same lock the stories refresh takes. Only rows whose summary changed are written. The story page reads the
+  same stored inputs, so the list and the page agree.
+- **A story with nothing stored yet is computed live**, as before: the first tick after this ships, and a
+  newly pinned story until the next tick. A stored value can lag by up to one tick.
+- **The photos query was rewritten.** Measured on production before the change: photos 3,736 ms, counts
+  749 ms, the list itself 55 ms. The photos query was driven from a scan of all raw items behind the
+  placeholder filter, a bad plan rather than a missing index; on production the rewrite ran in 0.37 s
+  instead of 3.7 s. The speed of the list after release is not measured yet.
+- New migration: `stories.summary` (jsonb, nullable).
+
 ## [0.0.141.18] - 2026-12-10
 
 ### Added — the record merge can run on a schedule; it is off (T-010 phase 1)
