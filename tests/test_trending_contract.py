@@ -26,9 +26,6 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
 from api.schemas import (
-    BranchNodeOut,
-    BranchShapeOut,
-    BranchTreeOut,
     StoryDevelopmentOut,
     TrendingStoryDetail,
     TrendingStoryOut,
@@ -68,8 +65,7 @@ def ts_fields(interface: str) -> set[str]:
     [
         (TrendingStoryOut, "TrendingStory"),
         (TrendingStoryDetail, "TrendingStoryDetail"),
-        # StoryDevelopment is generated from openapi.json (api.contract --check + schema.d.ts staleness check guard it).
-        (BranchNodeOut, "BranchNode"),
+        # StoryDevelopment and BranchNode are generated from openapi.json (api.contract --check + schema.d.ts staleness check guard them).
     ],
 )
 async def test_the_served_model_and_the_typescript_agree(model, interface):
@@ -77,17 +73,6 @@ async def test_the_served_model_and_the_typescript_agree(model, interface):
         f"{model.__name__} and {interface} have drifted; a field only Python declares "
         "is served and unread, and a field only TypeScript declares reads as undefined"
     )
-
-
-async def test_the_branches_shape_matches_too():
-    """`BranchTreeData` nests `shape` inline rather than naming an interface, so it
-    is compared in two pieces."""
-    assert set(BranchTreeOut.model_fields) == ts_fields("BranchTreeData")
-    shape = re.search(r"shape: \{([^}]*)\}", API_TS.read_text())
-    assert shape
-    assert set(BranchShapeOut.model_fields) == {
-        m.group(1) for part in shape.group(1).split(";") if (m := re.match(r"\s*(\w+)\s*:", part))
-    }
 
 
 # --- and both must match what the producer actually builds --------------------

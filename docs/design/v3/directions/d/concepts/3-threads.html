@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction D · concept 3 · The threads (wireframe)</title>
+<style>
+/* Wireframe. Grey boxes, system fonts. The only styled colour is the four thread hues, because colour is the concept.
+   Placeholder hues: the mark's four (red, amber, cyan, violet), darkened until a 6px strand is 3:1 on white. */
+:root{--ink:#1a1a1a;--mut:#555;--line:#d6d6d6;--box:#e2e2e2;--t1:#d42a2a;--t2:#b06000;--t3:#0a7c8f;--t4:#6d3fd6}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#ededed}
+h1,h2,h3,h4,p{margin:0}
+.doc{padding:24px 0 60px}
+.statement,.risks,.ph{margin-left:20px}.sec>h2,.sec>.note,.flabel,.states{padding-left:20px;padding-right:20px}
+.serif{font-family:Georgia,"Times New Roman",serif}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--mut)}
+.mut{color:var(--mut);font-size:13px}
+.note{font-size:13px;color:var(--mut);max-width:760px;margin:6px 0 0}
+.statement{background:#fff;padding:20px 22px;border-left:6px solid var(--ink);max-width:1000px}
+.statement ol{margin:8px 0 0;padding-left:20px}.statement li{margin:3px 0}
+.legend{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0 0;font-size:13px}
+.sw{display:inline-block;width:6px;height:18px;vertical-align:middle;margin-right:6px;background:var(--h)}
+.sw.ink{background:none;border-left:1px solid var(--ink)}
+.sec{margin:44px 0 0}
+.sec>h2{font-size:22px;margin:0 0 4px}
+.frames{display:flex;flex-direction:column;gap:22px;margin-top:14px}
+.flabel{font:600 12px ui-monospace,Menlo,monospace;color:#333;margin:0 0 6px}
+/* phone */
+.ph{width:390px;background:#fff;outline:1px solid #aaa;position:relative;padding-bottom:12px}
+.fold{position:absolute;left:0;right:0;top:844px;border-top:1px solid #999;font:11px ui-monospace,monospace;color:#777;text-align:right;height:0;z-index:3}
+.fold span{background:#fff;padding:0 4px}
+.spine{position:absolute;left:0;right:0;top:788px;height:56px;background:#fff;border-top:1px solid var(--ink);display:flex;align-items:stretch;font-size:14px;z-index:2}
+.spine>*{display:flex;align-items:center;justify-content:center;padding:0 10px;min-width:44px}
+.spine .mid{flex:1;justify-content:flex-start;gap:8px;border-left:1px solid var(--line);border-right:1px solid var(--line);overflow:hidden;white-space:nowrap}
+.spine .mid b{overflow:hidden;text-overflow:ellipsis}
+.top{display:flex;justify-content:space-between;align-items:center;height:52px;padding:0 16px}
+.wm{font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center}
+.wm i{font-style:normal;font-weight:400;color:var(--mut)}
+.mark{width:18px;height:16px;background:var(--box);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--ink);border-radius:8px;font-size:14px;background:#fff;gap:8px}
+.btn.quiet{border-color:transparent;padding:0 6px}
+.pad{padding:0 16px}
+.h-sec{font-size:13px;font-weight:700;letter-spacing:.02em;padding:18px 16px 8px;display:flex;justify-content:space-between}
+/* the strand: the one device. 6px edge in the thread's hue; the thread's name always printed with it */
+.s{border-left:6px solid var(--h,transparent);padding-left:12px}
+.thread{padding:10px 16px 12px 10px;margin:0 0 8px}
+.thread .name{font:700 17px/1.3 Georgia,serif}
+.free{margin:0 16px 4px 0;padding:10px 16px 10px 10px;border-left:6px solid transparent;outline:1px solid var(--line);outline-offset:-1px;box-shadow:inset 6px 0 0 -3px var(--t4)}
+.hl{font:600 20px/1.3 Georgia,serif;margin:4px 0}
+.hl.lead{font-size:26px}
+.hl.sm{font-size:17px}
+.photo{background:var(--box);display:flex;align-items:flex-end;justify-content:flex-end;padding:6px 8px;font-size:12px;color:#444}
+.item{padding:16px 16px 18px 10px;border-top:1px solid var(--line)}
+.item .pos{font:400 13px ui-monospace,monospace;color:var(--mut)}
+.q{margin:8px 0 0;font:italic 16px/1.4 Georgia,serif}
+.qline{font-size:12px;color:var(--mut);margin-top:2px}
+.part{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.fol{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--ink);border-radius:8px;background:#fff;font-size:14px;white-space:nowrap}
+.fol .prev{width:6px;height:22px;outline:1px solid var(--h);outline-offset:-1px}
+.fol.on{border-color:transparent;font-weight:600}
+.state{display:inline-block;font-size:12px;font-weight:600;border-bottom:1px solid var(--ink);margin-top:4px}
+.row{padding:10px 16px 10px 10px;border-top:1px solid var(--line)}
+.row,.item,.ri,.thread{--h:transparent} /* a strand is set on the element itself, never inherited */
+.row .t{font:600 15px/1.35 Georgia,serif}
+.chips{display:flex;gap:8px;padding:8px 16px;overflow:hidden}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;font-size:13px;white-space:nowrap}
+.chip.on{border-color:var(--ink);font-weight:700}
+.end{margin:18px 16px;padding:16px;background:#f6f6f6}
+.foot{padding:16px;font-size:12px;color:var(--mut);border-top:1px solid var(--line)}
+[dir=rtl]{text-align:right}
+.ur{font-size:18px;line-height:1.8}
+/* desktop */
+.dk{width:1440px;background:#fff;outline:1px solid #aaa;display:grid;grid-template-columns:288px 1fr 420px;align-items:start}
+.dk.two{grid-template-columns:288px 1fr}
+.rail{border-right:1px solid var(--line);min-height:100%;padding:16px 0 24px}
+.rail .field{margin:12px 16px;min-height:44px;border:1px solid var(--ink);border-radius:8px;display:flex;align-items:center;padding:0 12px;color:var(--mut)}
+.ri{display:block;padding:10px 16px 10px 10px;border-left:6px solid var(--h,transparent);margin:2px 0;min-height:44px}
+.ri.act{background:#efefef}
+.ri b{display:block;font:700 15px/1.3 Georgia,serif}
+.rail h3{font-size:12px;padding:16px 16px 6px;color:#333}
+.rail .rfoot{padding:24px 16px 0;font-size:12px;color:var(--mut)}
+.col{padding:24px 36px}
+.side{border-left:1px solid var(--line);padding:24px 24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+/* state sketches */
+.states{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:20px;margin-top:14px}
+.card{background:#fff;padding:14px 0 10px}
+.card>h3{font-size:14px;padding:0 16px 8px}
+.risks{background:#fff;padding:16px 22px;max-width:1000px}.risks li{margin:6px 0}
+@media (max-width:900px){.doc{padding:0 0 40px}.statement,.risks,.ph{margin-left:0}.states{padding:0}.statement,.risks{padding:16px}.dk{zoom:.27}.sec>h2,.sec>.note,.flabel{padding:0 12px}.states{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<section class="statement">
+  <h1 style="font-size:24px">Concept 3 · The threads</h1>
+  <ol>
+    <li><b>What it is.</b> The home is your threads (the running stories you follow, at most four in colour) and what moved in each today; the day's edition sits under them as the way in, and is the whole home until you follow something.</li>
+    <li><b>What colour means.</b> "A colour is a story I follow; its name is always beside it." Four hues, the mark's own four, in the band's order. Everything not followed — the edition, a one-off happening, search — is plain ink: white light.</li>
+    <li><b>Navigation.</b> A thread rail, not a tab bar. Desktop: a fixed left column — Today in ink at the top, your threads splitting out below it, then Stories and You, Search as a field. Phone: one pinned spine at the foot; on Today it raises the rail as a sheet, on a story it steps to the previous or next thread.</li>
+    <li><b>The signature.</b> The strand: a 6&nbsp;px edge in the thread's hue, which is the timeline's line on the story page and the edge of every edition item, record, search row and alert that belongs to it.</li>
+    <li><b>The one motion.</b> Follow fills the strand: the item's empty edge fills upward with the free hue and the thread lands in the rail at its slot (reduced motion: it is simply there).</li>
+    <li><b>Given up.</b> Colour never says count, language, speaker or one source against many (words do); subjects get no colour; a first visit is nearly colourless; a fifth followed story is followed in ink.</li>
+  </ol>
+  <div class="legend">
+    <span><span class="sw" style="--h:var(--t1)"></span>thread 1 (red)</span>
+    <span><span class="sw" style="--h:var(--t2)"></span>thread 2 (amber)</span>
+    <span><span class="sw" style="--h:var(--t3)"></span>thread 3 (cyan)</span>
+    <span><span class="sw" style="--h:var(--t4)"></span>thread 4 (violet)</span>
+    <span><span class="sw ink"></span>ink: not followed</span>
+  </div>
+  <p class="note">Drawn as a reader who follows three stories (set for the drawing; real stories). The record frames are drawn after that reader taps Follow on Today's lead, so the lead's story becomes thread 4. A hue is given at Follow and kept until unfollow; it is never reassigned by activity. "Today" counts on threads 2 and 3 are the day's records in the pulled data that belong to them; the pull has no per-story day count. The real product says "since your last visit"; no visit is drawn here.</p>
+</section>
+
+<!-- ============================== TODAY ============================== -->
+<section class="sec">
+  <h2>1 · Today</h2>
+  <p class="note">Lead with a photograph. <b>Without one:</b> the lead's headline starts where the photograph was and runs a step larger; nothing stands in for the picture.</p>
+  <div class="frames">
+  <div><p class="flabel">Today · 390</p>
+  <div class="ph">
+    <div class="top"><span class="wm"><span class="mark"></span><i>read</i>Prism<i>.news</i></span><span class="mut">Fri 4 Dec</span></div>
+    <div class="h-sec"><span>Your threads</span><span class="mono">3 of 4 colours</span></div>
+    <div class="thread s" style="--h:var(--t1)">
+      <p class="name">RBI increases repo rate causing higher EMI for home and car loans</p>
+      <p class="mono">9 developments today · Latest 13:11</p>
+      <p class="hl sm ur" lang="ur" dir="rtl">’یہ مودی کا وصولی ماڈل ہے‘، ریپو ریٹ میں اضافہ پر کانگریس کا سخت رد عمل</p>
+      <p class="mut">Qaumi Awaz's headline in Urdu · <span class="state">One source so far</span></p>
+    </div>
+    <div class="thread s" style="--h:var(--t2)">
+      <p class="name">Delimitation Bill passes in Lok Sabha</p>
+      <p class="mono">3 developments today · Latest 14:03</p>
+      <p class="mut">Newest is no. 5 in today's edition, below ↓</p>
+    </div>
+    <div class="thread s" style="--h:var(--t3)">
+      <p class="name">The Iran war</p>
+      <p class="mono">1 development today · Latest 14:16</p>
+      <p class="hl sm">Navy Commander Among 4 Syrian Officers Killed in Houthi Attack in Saudi Arabia</p>
+      <p class="mut">Deccan Chronicle's headline · 9 outlets in 5 languages</p>
+    </div>
+    <div class="free mut">One colour free. Follow a story and it takes it.</div>
+    <div class="h-sec" style="padding-top:26px"><span style="font:700 22px Georgia,serif">Today · Fri 4 Dec</span></div>
+    <p class="pad mono" style="margin-top:-4px">6 stories · updated 14:21</p>
+    <article class="item s" style="border-top:0;margin-top:10px">
+      <div class="photo" style="height:212px;margin:0 0 10px">Photograph · The Indian Express</div>
+      <span class="pos">1</span>
+      <h3 class="hl lead">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</h3>
+      <p class="mut">The Economic Times's headline</p>
+      <p style="font-size:14px;margin-top:6px">Reported by 21 outlets in 11 languages · 14:01</p>
+      <p class="q">“That is for the Congress to decide”</p>
+      <p class="qline">Amarinder Singh · former Chief Minister of Punjab · Scroll.in 13:07</p>
+      <div class="part"><span>Part of <b>Amarinder Singh returns to Congress party after five years</b> · 5 developments</span>
+        <span class="fol" style="--h:var(--t4)"><span class="prev"></span>Follow</span></div>
+    </article>
+    <article class="item s" style="--h:var(--t1)">
+      <span class="pos">2</span>
+      <h3 class="hl">MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation</h3>
+      <p class="mut">NDTV's headline</p>
+      <p style="font-size:14px">Reported by 19 outlets in 9 languages · 12:08</p>
+      <p class="q">“The MPC noted that reining in inflation is the best guarantee of sustainable growth over the medium term”</p>
+      <p class="qline">Sanjay Malhotra · RBI Governor · The Economic Times 11:07</p>
+      <div class="part"><span>In your thread <b>RBI increases repo rate…</b> · 98 developments</span><span class="fol on">✓ Following</span></div>
+    </article>
+    <div class="spine"><span>☰ Threads</span><span class="mid"><b>Today</b><span class="mono">3 threads moved</span></span><span>Search</span></div>
+    <div class="fold"><span>first screen ends · 844</span></div>
+    <article class="item s">
+      <span class="pos">3</span>
+      <h3 class="hl">Walmart appoints Rohit Bhagat as Flipkart group CEO</h3>
+      <p class="mut">ETtech's headline · Reported by 16 outlets in 8 languages · 05:03</p>
+      <div class="part"><span>Part of <b>Flipkart CEO Kalyan Krishnamurthy steps down from role</b> · 8 developments</span><span class="fol">Follow</span></div>
+    </article>
+    <article class="item s" style="--h:var(--t2)">
+      <span class="pos">5</span>
+      <h3 class="hl">Cross-voting row: Lalu issues notices to 3 MPs, including daughter Misa Bharti</h3>
+      <p class="mut">The Times of India's headline · Reported by 13 outlets in 8 languages · 14:03</p>
+      <div class="part"><span>In your thread <b>Delimitation Bill passes in Lok Sabha</b> · 1,452 developments</span><span class="fol on">✓ Following</span></div>
+    </article>
+    <p class="pad mut" style="padding:10px 16px">Items 4 and 6 are drawn the same way, in ink (not followed).</p>
+    <div class="end"><p style="font:700 18px Georgia,serif">You're up to date</p><p class="mono">6 of 6 · updated 14:21</p>
+      <p style="margin:8px 0">Follow a story and its changes appear here.</p>
+      <span class="btn">Tell me when tomorrow's edition is ready</span> <span class="btn quiet">Share today's edition</span></div>
+    <div class="h-sec"><span>Everything reported today</span><span class="mono">14</span></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">Politics</span><span class="chip">Civic &amp; Safety</span><span class="chip">3 more</span></div>
+    <div class="row s" style="--h:var(--t2)"><p class="t" lang="hi">परिसीमन बिल: क्या इंडिया ब्लॉक से बाहर होंगे राजद, द्रमुक और एनसीपी एसपी, संजय राउत इशारों में क्या बोले?</p><p class="mut">Amar Ujala · 01:01 · <span class="state">One source so far</span> · thread: Delimitation Bill</p></div>
+    <div class="row s"><p class="t">Anthropic to set up India lab to apply AI to citizen services, scientific research</p><p class="mut">10 outlets · 06:10</p></div>
+    <div class="row s" style="--h:var(--t3)"><p class="t">Navy Commander Among 4 Syrian Officers Killed in Houthi Attack in Saudi Arabia</p><p class="mut">9 outlets · 14:16 · thread: The Iran war</p></div>
+    <p class="pad mut" style="padding:10px 16px">11 more rows, the same.</p>
+    <div class="foot">Help · Grievance contact · Corrections · Sources · Privacy · Terms</div>
+  </div></div>
+
+  <div><p class="flabel">Today · 1440</p>
+  <div class="dk">
+    <nav class="rail" data-rail="today"></nav>
+    <main class="col">
+      <h2 style="font:700 34px Georgia,serif">Today · Fri 4 Dec</h2><p class="mono">6 stories · updated 14:21</p>
+      <article class="s" style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-left:16px">
+        <div class="photo" style="height:300px">Photograph · The Indian Express</div>
+        <div><span class="pos mono">1</span>
+          <h3 class="hl" style="font-size:32px">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</h3>
+          <p class="mut">The Economic Times's headline</p>
+          <p style="margin-top:6px">Reported by 21 outlets in 11 languages · 14:01</p>
+          <p class="q">“That is for the Congress to decide”</p>
+          <p class="qline">Amarinder Singh · former Chief Minister of Punjab · Scroll.in 13:07</p>
+          <div class="part"><span>Part of <b>Amarinder Singh returns to Congress party after five years</b> · 5 developments</span>
+            <span class="fol" style="--h:var(--t4)"><span class="prev"></span>Follow</span></div></div>
+      </article>
+      <div class="grid2" style="margin-top:20px">
+        <article class="item s" style="--h:var(--t1)"><span class="pos">2</span><h3 class="hl">MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation</h3><p class="mut">NDTV's headline · Reported by 19 outlets in 9 languages · 12:08</p><p class="q">“The MPC noted that reining in inflation is the best guarantee of sustainable growth over the medium term”</p><p class="qline">Sanjay Malhotra · RBI Governor · The Economic Times 11:07</p><div class="part"><span>In your thread <b>RBI increases repo rate…</b></span><span class="fol on">✓ Following</span></div></article>
+        <article class="item s"><span class="pos">3</span><h3 class="hl">Walmart appoints Rohit Bhagat as Flipkart group CEO</h3><p class="mut">ETtech's headline · Reported by 16 outlets in 8 languages · 05:03</p><p class="q">“Rohit brings a rare combination of global business leadership and governance experience, strategic perspective and a deep understanding of India’s rapidly evolving digital economy”</p><p class="qline">Chris Nicholas · president and CEO of Walmart International · Telangana Today 3 Dec 11:41</p><div class="part"><span>Part of <b>Flipkart CEO Kalyan Krishnamurthy steps down from role</b></span><span class="fol">Follow</span></div></article>
+        <article class="item s"><span class="pos">4</span><h3 class="hl">IPL 2027 auction: 282 players to go under the hammer on December 16</h3><p class="mut">The Times of India's headline · Reported by 15 outlets in 8 languages · 13:01</p><div class="part"><span>Part of <b>IPL 2027 auction features 282 players in Goa</b> · 49 developments</span><span class="fol">Follow</span></div></article>
+        <article class="item s" style="--h:var(--t2)"><span class="pos">5</span><h3 class="hl">Cross-voting row: Lalu issues notices to 3 MPs, including daughter Misa Bharti</h3><p class="mut">The Times of India's headline · Reported by 13 outlets in 8 languages · 14:03</p><div class="part"><span>In your thread <b>Delimitation Bill passes in Lok Sabha</b></span><span class="fol on">✓ Following</span></div></article>
+      </div>
+      <p class="mut" style="margin-top:12px">Item 6 and the end block ("You're up to date · 6 of 6 · updated 14:21") follow, as on the phone.</p>
+    </main>
+    <aside class="side">
+      <h3 style="font-size:14px">Everything reported today <span class="mono">14</span></h3>
+      <div class="chips" style="padding:8px 0"><span class="chip on">All</span><span class="chip">Politics</span><span class="chip">Civic &amp; Safety</span><span class="chip">3 more</span></div>
+      <div class="row s" style="--h:var(--t2)"><p class="t" lang="hi">परिसीमन बिल: क्या इंडिया ब्लॉक से बाहर होंगे राजद, द्रमुक और एनसीपी एसपी, संजय राउत इशारों में क्या बोले?</p><p class="mut">Amar Ujala · 01:01 · <span class="state">One source so far</span></p></div>
+      <div class="row s"><p class="t" lang="hi">Bihar: अनंत सिंह को 14 दिनों की न्यायिक हिरासत, बेऊर जेल भेजे गए; समर्थन में पहुंचे गायक गुंजन सिंह</p><p class="mut">Amar Ujala · 01:45 · <span class="state">One source so far</span></p></div>
+      <div class="row s"><p class="t" lang="kn">ಚಿಕ್ಕಬಳ್ಳಾಪುರ: ತಾಲ್ಲೂಕು ಕಚೇರಿಗಳ ಮೇಲೆ ಲೋಕಾಯುಕ್ತ ಪೊಲೀಸರ ದಾಳಿ</p><p class="mut">Prajavani · 13:32 · <span class="state">One source so far</span></p></div>
+      <div class="row s"><p class="t">Anthropic to set up India lab to apply AI to citizen services, scientific research</p><p class="mut">10 outlets · 06:10</p></div>
+      <div class="row s"><p class="t">Gambhir To Miss India's Forthcoming ODI Assignment, Laxman To Take Charge</p><p class="mut">10 outlets · 10:02</p></div>
+      <div class="row s" style="--h:var(--t3)"><p class="t">Navy Commander Among 4 Syrian Officers Killed in Houthi Attack in Saudi Arabia</p><p class="mut">9 outlets · 14:16</p></div>
+      <div class="row s" style="--h:var(--t2)"><p class="t">Another Setback For Sharad Pawar? Swara Bhaskar's Husband Fahad Ahmad Quits NCP (SP)</p><p class="mut">8 outlets · 12:42</p></div>
+      <div class="row s"><p class="t">Senior TMC MLA Madan Mitra dies at 72 after cardiac arrest in Kolkata</p><p class="mut">8 outlets · 14:15</p></div>
+      <p class="mut" style="padding:8px 0">6 more rows, the same.</p>
+    </aside>
+  </div></div>
+  </div>
+</section>
+
+<!-- ============================== RECORD ============================== -->
+<section class="sec">
+  <h2>2 · A record</h2>
+  <p class="note">Drawn after Follow on Today's lead: its story is now thread 4 (violet). The strand runs down the page's edge, and the thread's name is the way in at the top. The record itself is ink: the colour says whose thread this is, not what it contains. The record has no professional reading, so nothing stands in its place.</p>
+  <div class="frames">
+  <div><p class="flabel">Record · 390</p>
+  <div class="ph s" style="--h:var(--t4);padding-left:0">
+    <div class="top"><span class="btn quiet">‹ Back to Today</span><span class="btn quiet">Menu</span></div>
+    <p class="pad mut" style="padding-left:12px">Your thread 4 · <b>Amarinder Singh returns to Congress party after five years</b></p>
+    <div style="padding:12px 16px 0 12px">
+      <span class="wm" style="font-size:12px"><span class="mark" style="width:12px;height:11px"></span><i>read</i>Prism<i>.news</i></span>
+      <h1 class="hl" style="font-size:28px;margin-top:10px">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</h1>
+      <p class="mut">The Economic Times's headline</p>
+      <p style="margin-top:8px">Reported by 21 outlets in 11 languages · 14:01</p>
+      <h2 style="font-size:15px;margin-top:18px">Summary</h2><p class="mut">Written by software from the 25 reports below</p>
+      <p style="margin-top:4px">Amarinder Singh, Punjab's former Chief Minister who resigned from the Congress in 2021 after falling out with the party leadership over farm laws and governance disputes, is rejoining the Congress after roughly five years, during which he had aligned with the BJP.</p>
+      <div class="photo" style="height:200px;margin:12px 0">Photograph · The Indian Express</div>
+      <h2 style="font-size:15px">Who reported it</h2>
+      <p>21 of the 41 outlets Prism reads · 13 Indian-language · 8 English national</p>
+    </div>
+    <div class="row s"><p class="mono">Sambad · 14:01 · [1]</p><p class="t" lang="or">Captain Amarinder Singh: କଂଗ୍ରେସକୁ ଫେରିଲେ କ୍ୟାପଟେନ୍ ଅମରିନ୍ଦର ସିଂହ: ପଞ୍ଜାବ ନିର୍ବାଚନ ପୂର୍ବରୁ ବିଜେପିକୁ ବଡ଼ ଝଟକା</p></div>
+    <div class="row s" dir="rtl"><p class="mono" dir="ltr" style="text-align:right">Qaumi Awaz · 13:42 · [3]</p><p class="t ur" lang="ur">پنجاب انتخاب سے قبل امرندر سنگھ نے بی جے پی چھوڑ کر کانگریس کا دامن تھاما، راہل گاندھی نے کہا ’ویلکم بیک انکل!‘</p></div>
+    <div class="row s"><p class="mono">Hindustan Times · 13:28 · [4]</p><p class="t">‘Welcome home, Captain Sahab’: Rahul Gandhi’s message to Amarinder Singh after h…</p></div>
+    <p class="mut" style="padding:8px 16px 0 12px">Reports [2], [5]–[25] drawn the same way, every one.</p>
+    <div style="padding:16px 16px 0 12px">
+      <h2 style="font-size:15px">Exact words</h2><p class="mut">Only words found exactly in the article are shown.</p>
+      <p class="q">“That is for the Congress to decide”</p><p class="qline">Amarinder Singh · former Chief Minister of Punjab · Scroll.in 13:07</p>
+      <p class="q ur" lang="ur" dir="rtl" style="font-style:normal">میرا کانگریس سے بہت پرانا رشتہ ہے۔</p><p class="qline" style="text-align:right">Amarinder Singh · former Chief Minister of Punjab · Urdu · Qaumi Awaz 13:42</p>
+      <p style="margin-top:10px" lang="or">ପଞ୍ଜାବର ବର୍ତ୍ତମାନର ଶାସନ ବ୍ୟବସ୍ଥା ନିଶା ସମସ୍ୟା (ଡ୍ରଗ ସମସ୍ୟା)ର ମୁକାବିଲା କରିବା ପରିବର୍ତ୍ତେ କେବଳ ନିଜ ଭବିଷ୍ୟତ ଉପରେ ଧ୍ୟାନ କେନ୍ଦ୍ରିତ କରୁଛି।</p>
+      <p class="qline"><span class="state">Reported, not a direct quote</span> · Amarinder Singh · Odia · Dharitri 13:45</p>
+      <p class="mut" style="margin-top:6px">15 more quotes drawn the same way.</p>
+    </div>
+    <div class="spine"><span>‹</span><span class="mid"><span class="sw" style="--h:var(--t4)"></span><b>Amarinder Singh returns to Congress…</b><span class="mono">4 of 4</span></span><span>›</span></div>
+    <div class="fold"><span>first screen ends · 844</span></div>
+    <div class="end s" style="--h:var(--t4);margin-left:0"><p class="mut">The story</p><p style="font:700 17px Georgia,serif">Amarinder Singh returns to Congress party after five years</p><p class="mono">5 developments</p><span class="fol on">✓ Following · thread 4</span></div>
+    <p class="pad" style="padding-left:12px"><span class="btn">Ask about this story</span> <span class="btn quiet">Share</span></p>
+    <div class="foot">Help · Grievance contact · Corrections · Sources · Privacy · Terms</div>
+  </div></div>
+
+  <div><p class="flabel">Record · 1440 — the record in the centre, its thread beside it</p>
+  <div class="dk">
+    <nav class="rail" data-rail="t4"></nav>
+    <main class="col s" style="--h:var(--t4);border-left-width:6px">
+      <p class="mut">‹ Back to Today · Your thread 4 · <b>Amarinder Singh returns to Congress party after five years</b></p>
+      <h1 class="hl" style="font-size:40px;margin-top:14px">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</h1>
+      <p class="mut">The Economic Times's headline</p><p style="margin-top:6px">Reported by 21 outlets in 11 languages · 14:01</p>
+      <div class="grid2" style="margin-top:18px">
+        <div><h2 style="font-size:15px">Summary</h2><p class="mut">Written by software from the 25 reports below</p><p>Amarinder Singh, Punjab's former Chief Minister who resigned from the Congress in 2021 after falling out with the party leadership over farm laws and governance disputes, is rejoining the Congress after roughly five years, during which he had aligned with the BJP. …</p></div>
+        <div class="photo" style="height:240px">Photograph · The Indian Express</div>
+      </div>
+      <div class="grid2" style="margin-top:22px">
+        <div><h2 style="font-size:15px">Who reported it</h2><p>21 of the 41 outlets Prism reads · 13 Indian-language · 8 English national</p>
+          <div class="row s"><p class="mono">Sambad · 14:01 · [1]</p><p class="t" lang="or">Captain Amarinder Singh: କଂଗ୍ରେସକୁ ଫେରିଲେ କ୍ୟାପଟେନ୍ ଅମରିନ୍ଦର ସିଂହ</p></div>
+          <div class="row s"><p class="mono">Dharitri · 13:45 · [2]</p><p class="t" lang="or">ଭାଜପାକୁ ବଡ଼ ଝଟକା, କଂଗ୍ରେସକୁ ଫେରିଲେ କ୍ୟାପଟେନ…</p></div>
+          <div class="row s"><p class="mono">Hindustan Times · 13:28 · [4]</p><p class="t">‘Welcome home, Captain Sahab’: Rahul Gandhi’s message to Amarinder Singh…</p></div>
+          <p class="mut">22 more rows.</p></div>
+        <div><h2 style="font-size:15px">Exact words</h2><p class="mut">Only words found exactly in the article are shown.</p>
+          <p class="q">“That is for the Congress to decide”</p><p class="qline">Amarinder Singh · former Chief Minister of Punjab · Scroll.in 13:07</p>
+          <p class="q">“Timing of Amarinder Singh’s decision is most important; country is looking towards Congress”</p><p class="qline">K.C. Venugopal · General Secretary of the Congress · The Hindu 13:03</p>
+          <p class="mut" style="margin-top:6px">16 more quotes.</p></div>
+      </div>
+      <p style="margin-top:18px"><span class="btn">Ask about this story</span> <span class="btn quiet">Share</span></p>
+    </main>
+    <aside class="side">
+      <p class="mut">This record's thread</p>
+      <div class="s" style="--h:var(--t4);margin-top:6px"><p style="font:700 20px Georgia,serif">Amarinder Singh returns to Congress party after five years</p><p class="mono">5 developments · Began 11:39 today</p><span class="fol on">✓ Following · thread 4</span>
+        <div class="row" style="border:0;padding-left:0"><p class="mono">14:01 · open now</p><p class="t">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</p></div>
+        <div class="row" style="padding-left:0"><p class="mono">13:09</p><p class="t">‘Will not contest Punjab assembly polls, will work across state’: Captain Amarinder Singh after rejoining Congress</p><p class="mut">Hindustan Times · <span class="state">One source so far</span></p></div>
+        <div class="row" style="padding-left:0"><p class="mono">12:18</p><p class="t">Amarinder Singh To Rejoin Congress? Meet With Rahul Gandhi Sparks Buzz</p><p class="mut">NDTV · 5 outlets</p></div>
+        <div class="row" style="padding-left:0"><p class="mono">12:07</p><p class="t" lang="ml">ക്യാപ്റ്റൻ ബിജെപി വിട്ട് തിരികെ കോൺഗ്രസിലേക്ക്? സോണിയയും രാഹുലുമായി കൂടിക്കാഴ്ച; പഞ്ചാബിൽ വീണ്ടും ട്വിസ്റ്റ്</p><p class="mut">Mathrubhumi · <span class="state">One source so far</span></p></div>
+        <div class="row" style="padding-left:0"><p class="mono">11:36</p><p class="t">Capt Amarinder Singh in Delhi, likely to rejoin Congress</p><p class="mut">Hindustan Times · 2 outlets</p></div>
+      </div>
+    </aside>
+  </div></div>
+  </div>
+</section>
+
+<!-- ============================== STORY ============================== -->
+<section class="sec">
+  <h2>3 · A running story</h2>
+  <p class="note">The strand becomes the timeline's line: the page is the thread. A one-source development is a ring on the strand and says "One source so far"; a reported one is a filled node with its count. Following is a state of the header, not a toast.</p>
+  <div class="frames">
+  <div><p class="flabel">Story · 390</p>
+  <div class="ph">
+    <div class="top"><span class="btn quiet">‹ Back to Stories</span><span class="btn quiet">Menu</span></div>
+    <div class="pad"><span class="wm" style="font-size:12px"><span class="mark" style="width:12px;height:11px"></span><i>read</i>Prism<i>.news</i></span>
+      <p class="mut" style="margin-top:10px">Business &amp; Markets</p>
+      <h1 class="hl" style="font-size:26px">RBI increases repo rate causing higher EMI for home and car loans</h1>
+      <p style="font-size:13px;font-weight:700;margin-top:10px">Where it stands</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:4px">
+        <a style="min-height:44px"><b style="font:700 22px Georgia,serif">98</b><br><span class="mut">developments</span></a>
+        <a><b style="font:700 22px Georgia,serif">27</b><br><span class="mut">outlets</span></a>
+        <a><b style="font:700 22px Georgia,serif">9</b><br><span class="mut">languages</span></a>
+        <a><b style="font:700 22px Georgia,serif">70</b><br><span class="mut">days</span></a></div>
+      <p class="mono" style="margin-top:8px">Latest 13:11 · Began Sat 26 Sep</p>
+      <p style="margin-top:8px"><span class="fol on">✓ Following · thread 1</span> <span class="btn quiet">Share</span></p>
+      <h2 style="font-size:15px;margin-top:16px">How it unfolded</h2>
+    </div>
+    <div style="margin:8px 16px 0 22px;border-left:6px solid var(--t1)">
+      <div style="padding:8px 0 10px 14px"><p class="mono">13:11 ○</p><p class="t ur" lang="ur" dir="rtl" style="font-family:Georgia,serif">’یہ مودی کا وصولی ماڈل ہے‘، ریپو ریٹ میں اضافہ پر کانگریس کا سخت رد عمل</p><p class="mut">Qaumi Awaz · <span class="state">One source so far</span></p></div>
+      <div style="padding:8px 0 10px 14px"><p class="mono">13:08 ○</p><p class="t serif">More Rate Hikes Ahead? RBI Governor Malhotra Keeps Door Open For Further Tightening</p><p class="mut">NDTV · <span class="state">One source so far</span></p></div>
+      <div style="padding:8px 0 10px 14px"><p class="mono">11:33 ●</p><p class="t serif">Markets rally after RBI rate hike</p><p class="mut">Telangana Today · 2 outlets</p></div>
+      <p style="padding:8px 14px;font-weight:700">Fri 4 Dec</p>
+      <div style="padding:4px 0 10px 14px"><p class="mono">10:03 ●</p><p class="t serif">MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation</p><p class="mut">NDTV · 19 outlets</p></div>
+    </div>
+    <div class="spine"><span>‹</span><span class="mid"><span class="sw" style="--h:var(--t1)"></span><b>RBI increases repo rate…</b><span class="mono">1 of 4</span></span><span>›</span></div>
+    <div class="fold"><span>first screen ends · 844</span></div>
+    <div style="margin:0 16px 0 22px;border-left:6px solid var(--t1);padding:8px 14px">
+      <p class="mut">11:01, 10:40, 10:20, 07:44, 00:20 the same; then Thu 3 Dec, Wed 2 Dec.</p>
+    </div>
+    <p class="pad" style="margin-top:10px"><span class="btn">Older developments</span></p>
+    <div class="foot">Help · Grievance contact · Corrections · Sources · Privacy · Terms</div>
+  </div></div>
+
+  <div><p class="flabel">Story · 1440 — threads, the open story, the development you chose</p>
+  <div class="dk">
+    <nav class="rail" data-rail="t1"></nav>
+    <main class="col">
+      <p class="mut">‹ Back to Stories · Business &amp; Markets</p>
+      <h1 class="hl" style="font-size:40px;margin-top:8px;max-width:800px">RBI increases repo rate causing higher EMI for home and car loans</h1>
+      <div style="display:flex;gap:40px;align-items:flex-end;margin-top:14px">
+        <span><b style="font:700 30px Georgia,serif">98</b> <span class="mut">developments</span></span><span><b style="font:700 30px Georgia,serif">27</b> <span class="mut">outlets</span></span><span><b style="font:700 30px Georgia,serif">9</b> <span class="mut">languages</span></span><span><b style="font:700 30px Georgia,serif">70</b> <span class="mut">days</span></span></div>
+      <p class="mono" style="margin-top:6px">Where it stands · Latest 13:11 · Began Sat 26 Sep</p>
+      <p style="margin-top:10px"><span class="fol on">✓ Following · thread 1</span> <span class="btn quiet">Share</span></p>
+      <h2 style="font-size:15px;margin-top:22px">How it unfolded</h2>
+      <div style="margin-top:8px;border-left:6px solid var(--t1)">
+        <div style="padding:8px 14px"><p class="mono">13:11 ○</p><p class="t ur" lang="ur" dir="rtl" style="max-width:640px">’یہ مودی کا وصولی ماڈل ہے‘، ریپو ریٹ میں اضافہ پر کانگریس کا سخت رد عمل</p><p class="mut">Qaumi Awaz · <span class="state">One source so far</span></p></div>
+        <div style="padding:8px 14px"><p class="mono">13:08 ○</p><p class="t serif">More Rate Hikes Ahead? RBI Governor Malhotra Keeps Door Open For Further Tightening</p><p class="mut">NDTV · <span class="state">One source so far</span></p></div>
+        <div style="padding:8px 14px"><p class="mono">11:33 ●</p><p class="t serif">Markets rally after RBI rate hike</p><p class="mut">Telangana Today · 2 outlets</p></div>
+        <p style="padding:8px 14px;font-weight:700">Fri 4 Dec</p>
+        <div style="padding:4px 14px;background:#efefef"><p class="mono">10:03 ● · open at right</p><p class="t serif">MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation</p><p class="mut">NDTV · 19 outlets</p></div>
+        <div style="padding:8px 14px"><p class="mono">07:44 ○</p><p class="t" lang="hi">चार साल में सबसे बड़ा झटका देने की तैयारी में RBI, कितनी बढ़ेगी लोन की किस्त? कुछ देर में फैसला</p><p class="mut">Navbharat Times · <span class="state">One source so far</span></p></div>
+        <p style="padding:8px 14px;font-weight:700">Thu 3 Dec</p>
+        <div style="padding:4px 14px"><p class="mono">16:05 ●</p><p class="t" lang="kn">ಆರ್​ಬಿಐ ಎಂಪಿಸಿ ಸಭೆ: ರೆಪೋ ದರ 50 ಮೂಲಾಂಕಗಳಷ್ಟು ಏರುತ್ತಾ?</p><p class="mut">TV9 Kannada · 2 outlets</p></div>
+      </div>
+      <p style="margin-top:12px"><span class="btn">Older developments</span></p>
+    </main>
+    <aside class="side">
+      <p class="mut">Development · Fri 4 Dec 10:03</p>
+      <h2 class="hl" style="font-size:24px">MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation</h2>
+      <p class="mut">NDTV's headline</p><p style="margin-top:6px">Reported by 19 outlets in 9 languages</p>
+      <p class="q">“The MPC noted that reining in inflation is the best guarantee of sustainable growth over the medium term”</p>
+      <p class="qline">Sanjay Malhotra · RBI Governor · The Economic Times 11:07</p>
+      <p style="margin-top:12px"><span class="btn">Open the record</span></p>
+    </aside>
+  </div></div>
+  </div>
+</section>
+
+<!-- ============================== SEARCH ============================== -->
+<section class="sec">
+  <h2>4 · Search</h2>
+  <p class="note">Results that sit in one of your threads carry its strand, so a reader sees at once which finds they already follow. Everything else is ink. Drawn after the Follow (thread 4 exists).</p>
+  <div class="frames">
+  <div><p class="flabel">Search · 390</p>
+  <div class="ph">
+    <div class="top"><span class="wm"><span class="mark"></span><i>read</i>Prism<i>.news</i></span><span class="btn quiet">Menu</span></div>
+    <div class="pad"><div style="display:flex;min-height:44px;border:1px solid var(--ink);border-radius:8px;align-items:center;padding:0 0 0 12px"><span style="flex:1">Amarinder</span><span style="width:44px;text-align:center">✕</span></div></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">Stories</span><span class="chip">Reports</span></div>
+    <div class="h-sec"><span>Stories that run for days</span><span class="mono">5</span></div>
+    <div class="row s" style="--h:var(--t4)"><p class="t">Amarinder Singh returns to Congress party after five years</p><p class="mut">5 developments · Latest 13:09 · thread 4</p></div>
+    <div class="row s"><p class="t">BJP and Shiromani Akali Dal reform political alliance in Punjab</p><p class="mut">51 developments · Latest 30 Nov 23:50</p></div>
+    <div class="row s"><p class="t">Sonia Gandhi unveils her memoir Belonging - A Journey of Love</p><p class="mut">164 developments · Latest 29 Nov 23:04</p></div>
+    <div class="row s"><p class="t">Pargat Singh becomes the new president of Punjab Congress</p><p class="mut">29 developments · <span class="state">Nothing new in 40 days.</span></p></div>
+    <div class="row s"><p class="t">Duty to tell BJP my views; doesn't mean leaving party: Amarinder Singh</p><p class="mut">5 developments · <span class="state">Nothing new in 68 days.</span></p></div>
+    <div class="h-sec"><span>Reports</span><span class="mono">8</span></div>
+    <div class="row s" style="--h:var(--t4)"><p class="t">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</p><p class="mut">21 outlets · 14:01</p></div>
+    <div class="row s" style="--h:var(--t4)"><p class="t">‘Will not contest Punjab assembly polls, will work across state’: Captain Amarinder Singh after rejoining Congress</p><p class="mut">Hindustan Times · 13:09 · <span class="state">One source so far</span></p></div>
+    <div class="spine"><span>☰ Threads</span><span class="mid"><b>Search</b><span class="mono">Amarinder</span></span><span>Today</span></div>
+    <div class="fold"><span>first screen ends · 844</span></div>
+    <div class="row s" style="--h:var(--t4)"><p class="t" lang="ml">ക്യാപ്റ്റൻ ബിജെപി വിട്ട് തിരികെ കോൺഗ്രസിലേക്ക്? സോണിയയും രാഹുലുമായി കൂടിക്കാഴ്ച; പഞ്ചാബിൽ വീണ്ടും ട്വിസ്റ്റ്</p><p class="mut">Mathrubhumi · 12:07 · <span class="state">One source so far</span></p></div>
+    <div class="row s"><p class="t" lang="hi">कैप्टन ने मोदी से पूछा- मेरी जरूरत है या नहीं:कहा- 5 साल में कभी राय नहीं ली; BJP अपनों पर ही भरोसा करती है</p><p class="mut">3 outlets · 27 Nov</p></div>
+    <p class="pad mut" style="padding:10px 16px">4 more reports, the same.</p>
+    <div class="foot">Help · Grievance contact · Corrections · Sources · Privacy · Terms</div>
+  </div></div>
+
+  <div><p class="flabel">Search · 1440 — stories beside reports</p>
+  <div class="dk two">
+    <nav class="rail" data-rail="search"></nav>
+    <main class="col">
+      <div style="display:flex;min-height:52px;border:1px solid var(--ink);border-radius:8px;align-items:center;padding:0 0 0 16px;font-size:20px;max-width:760px"><span style="flex:1">Amarinder</span><span style="width:52px;text-align:center">✕</span></div>
+      <div class="chips" style="padding:10px 0"><span class="chip on">All</span><span class="chip">Stories</span><span class="chip">Reports</span></div>
+      <div class="grid2" style="grid-template-columns:5fr 6fr;gap:0 40px">
+        <div><div class="h-sec" style="padding-left:0"><span>Stories that run for days</span><span class="mono">5</span></div>
+          <div class="row s" style="--h:var(--t4)"><p class="t">Amarinder Singh returns to Congress party after five years</p><p class="mut">5 developments · Latest 13:09 · thread 4</p></div>
+          <div class="row s"><p class="t">BJP and Shiromani Akali Dal reform political alliance in Punjab</p><p class="mut">51 developments · Latest 30 Nov 23:50</p></div>
+          <div class="row s"><p class="t">Sonia Gandhi unveils her memoir Belonging - A Journey of Love</p><p class="mut">164 developments · Latest 29 Nov 23:04</p></div>
+          <div class="row s"><p class="t">Pargat Singh becomes the new president of Punjab Congress</p><p class="mut">29 developments · <span class="state">Nothing new in 40 days.</span></p></div>
+          <div class="row s"><p class="t">Duty to tell BJP my views; doesn't mean leaving party: Amarinder Singh</p><p class="mut">5 developments · <span class="state">Nothing new in 68 days.</span></p></div></div>
+        <div><div class="h-sec" style="padding-left:0"><span>Reports</span><span class="mono">8</span></div>
+          <div class="row s" style="--h:var(--t4)"><p class="t">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</p><p class="mut">21 outlets · 14:01</p></div>
+          <div class="row s" style="--h:var(--t4)"><p class="t">‘Will not contest Punjab assembly polls, will work across state’: Captain Amarinder Singh after rejoining Congress</p><p class="mut">Hindustan Times · 13:09 · <span class="state">One source so far</span></p></div>
+          <div class="row s" style="--h:var(--t4)"><p class="t">Amarinder Singh To Rejoin Congress? Meet With Rahul Gandhi Sparks Buzz</p><p class="mut">5 outlets · 12:18</p></div>
+          <div class="row s"><p class="t">Amarinder Singh Pushed For Akali-BJP Alliance, But Was MIA At Announcement</p><p class="mut">2 outlets · 25 Nov</p></div>
+          <div class="row s"><p class="t" lang="hi">Punjab Politics: कांग्रेस में नहीं लौटेंगे कैप्टन अमरिंदर सिंह, उन पर ईडी केसों का दवाब, चरणजीत  चन्नी का दावा</p><p class="mut">Navbharat Times · 18 Nov · <span class="state">One source so far</span></p></div>
+          <p class="mut" style="padding:8px 0">3 more reports.</p></div>
+      </div>
+    </main>
+  </div></div>
+  </div>
+</section>
+
+<!-- ============================== STATES ============================== -->
+<section class="sec">
+  <h2>5 · States</h2>
+  <div class="states">
+    <div class="card"><h3>One source beside widely reported</h3>
+      <div class="row s"><p class="t" lang="kn">ಚಿಕ್ಕಬಳ್ಳಾಪುರ: ತಾಲ್ಲೂಕು ಕಚೇರಿಗಳ ಮೇಲೆ ಲೋಕಾಯುಕ್ತ ಪೊಲೀಸರ ದಾಳಿ</p><p class="mut">Prajavani · 13:32 · <span class="state">One source so far</span></p></div>
+      <div class="row s"><p class="t">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</p><p class="mut">Reported by 21 outlets in 11 languages · 14:01</p></div>
+      <p class="note" style="padding:0 16px">Both ink: neither is followed. The difference is the words, which also read in greyscale. Colour never says reach in this concept.</p></div>
+    <div class="card"><h3>First visit · nothing followed (390)</h3>
+      <div class="top"><span class="wm"><span class="mark"></span><i>read</i>Prism<i>.news</i></span><span class="mut">Fri 4 Dec</span></div>
+      <div class="pad" style="display:flex;gap:6px;align-items:center"><span class="sw" style="background:none;outline:1px solid var(--t1)"></span><span class="sw" style="background:none;outline:1px solid var(--t2)"></span><span class="sw" style="background:none;outline:1px solid var(--t3)"></span><span class="sw" style="background:none;outline:1px solid var(--t4)"></span><span class="mut">Four colours, none in use. Follow a story and it takes one; its changes then lead this page.</span></div>
+      <div class="h-sec" style="padding-top:16px"><span style="font:700 22px Georgia,serif">Today · Fri 4 Dec</span></div><p class="pad mono">6 stories · updated 14:21</p>
+      <div class="item s" style="border-top:0"><span class="pos">1</span><h3 class="hl">Ex-Punjab CM Capt Amarinder Singh rejoins Congress</h3><p class="mut">The Economic Times's headline · Reported by 21 outlets in 11 languages</p><div class="part"><span>Part of <b>Amarinder Singh returns…</b></span><span class="fol" style="--h:var(--t1)"><span class="prev"></span>Follow</span></div></div>
+      <p class="note" style="padding:0 16px">The edition is the whole home. The swatches above are the one place colour appears, and they say what it will mean.</p></div>
+    <div class="card"><h3>End of the edition (390)</h3>
+      <div class="end" style="margin-top:0"><p style="font:700 18px Georgia,serif">You're up to date</p><p class="mono">6 of 6 · updated 14:21</p>
+        <p style="margin:8px 0">Your threads moved since then: none.</p>
+        <span class="btn">Tell me when tomorrow's edition is ready</span><br><span class="btn quiet">Share today's edition</span></div>
+      <div class="pad"><div class="ri s" style="--h:var(--t1);padding-left:10px"><b>RBI increases repo rate…</b><span class="mono">Latest 13:11</span></div><div class="ri s" style="--h:var(--t2);padding-left:10px"><b>Delimitation Bill passes in Lok Sabha</b><span class="mono">Latest 14:03</span></div><div class="ri s" style="--h:var(--t3);padding-left:10px"><b>The Iran war</b><span class="mono">Latest 14:16</span></div></div>
+      <p class="note" style="padding:0 16px">The end hands back to the threads: the edition closes, the strands stay. "Everything reported today" follows below. "Moved since then: none" is drawn for the state; no visit data exists.</p></div>
+    <div class="card"><h3>A fifth follow (four colours in use)</h3>
+      <div class="row s" style="border-top:0"><p class="t">Walmart appoints Rohit Bhagat as Flipkart group CEO</p><div class="part"><span class="mut">Followed in ink. Your four colours are in use.</span><span class="fol">Give it a colour</span></div></div>
+      <p class="note" style="padding:0 16px">"Give it a colour" lists the four coloured threads by name; the one chosen goes to ink. Nothing changes colour by itself.</p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>6 · Risks and where it could fail</h2>
+  <ol class="risks">
+    <li><b>Colour-blind reading.</b> Darkened until a strand is 3:1 on white, the four hues sit close in lightness: red, amber and violet can merge under protanopia and deuteranopia, and all four are one grey in a greyscale shot. "Recognisable before a word is read" then degrades to "recognisable by name". The name beside every strand and the fixed slot order (rail order is band order) carry it; nothing else relies on the hue.</li>
+    <li><b>The first visit is nearly colourless.</b> The prism idea is invisible until a reader follows, so the cold read's "what does each colour mean?" can only be answered by a reader shown the followed state. If that is the test, concept 3 fails it on the first screen a newcomer sees.</li>
+    <li><b>Indic and Urdu.</b> Thread names are long (the RBI one wraps to three lines in the 288 px rail and the phone spine cuts it with an ellipsis; the full name sits on the page). In Urdu the strand moves to the right edge with the page; an Urdu newest-headline inside an English thread row starts at the right and its facts follow it. Indic headlines at 17 px in the rail need 1.6 line height, so a rail of four threads can outgrow a 900 px tall screen.</li>
+    <li><b>99+ counts.</b> Counts are printed in full: "1,452 developments", the largest story's "5,958". A rail item never carries a badge; "9 developments today" is words. A thread that moves 120 times in a day prints "120 developments today" and its newest one only.</li>
+    <li><b>One-outlet days.</b> A thread whose only movement is one-source reports looks as alive as one that moved across 19 outlets; only the words "One source so far" and the ring on its timeline say otherwise. The strand cannot help: it is identity, not reach.</li>
+    <li><b>Reassignment memory.</b> Unfollow frees a hue and the next follow takes it, so "red was RBI" can carry over to a new story. Not solved here; a rest period for a freed hue is the obvious fix and is not drawn.</li>
+    <li><b>Desktop.</b> Three columns (rail, centre, detail) need 1280 px; below that the detail column folds under the centre. The rail repeats the five destinations at every width, but on the phone they are one tap deeper (in the rail sheet), which spec 05 does not allow as written.</li>
+    <li><b>Alerts.</b> A push notification cannot reliably show a hue (Android's small icon is one colour, iOS draws none), so "the alert is recognisably the same story" holds for in-app and email only; elsewhere the alert leads with the thread's name.</li>
+  </ol>
+  <p class="note">Real records from the public API, pulled 4 Dec 2026, 14:21 IST. Times in IST. Wireframe: system fonts; hues are placeholders.</p>
+</section>
+</div>
+
+<script>
+// The desktop rail, the same in all four desktop frames. active: today | search | t1..t4. Thread 4 exists only after the Follow.
+var T = [
+  ['t1', 'RBI increases repo rate causing higher EMI for home and car loans', '9 today · Latest 13:11'],
+  ['t2', 'Delimitation Bill passes in Lok Sabha', '3 today · Latest 14:03'],
+  ['t3', 'The Iran war', '1 today · Latest 14:16'],
+  ['t4', 'Amarinder Singh returns to Congress party after five years', '5 today · Latest 14:01']
+];
+document.querySelectorAll('[data-rail]').forEach(function (el) {
+  var a = el.dataset.rail, four = a !== 'today';
+  var h = '<div class="wm" style="padding:0 16px"><span class="mark"></span><i>read</i>Prism<i>.news</i></div>' +
+    '<div class="field">' + (a === 'search' ? 'Search — the field is in the page' : '⌕ Search') + '</div>' +
+    '<a class="ri' + (a === 'today' ? ' act' : '') + '" style="border-left:1px solid var(--ink);margin-left:5px"><b>Today</b><span class="mono">Fri 4 Dec · 6 stories</span></a>' +
+    '<h3>Your threads · Following</h3>';
+  T.forEach(function (t) {
+    if (t[0] === 't4' && !four) return;
+    h += '<a class="ri' + (a === t[0] ? ' act' : '') + '" style="--h:var(--' + t[0] + ')"><b>' + t[1] + '</b><span class="mono">' + t[2] + '</span></a>';
+  });
+  if (!four) h += '<div class="ri mut" style="outline:1px solid var(--line);outline-offset:-1px;margin:4px 16px 0 0;box-shadow:inset 6px 0 0 -3px var(--t4)">One colour free</div>';
+  h += '<h3>More</h3><a class="ri">Stories</a><a class="ri">You</a>' +
+    '<p class="rfoot">Help · Grievance contact</p>';
+  el.innerHTML = h;
+});
+</script>
+</body>
+</html>

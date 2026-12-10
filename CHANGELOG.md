@@ -3,6 +3,39 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.43] - 2026-12-10
+
+### Changed — stories, subjects and search are read through the generated API client (T-032 phase 3)
+- **Six more reads go through the typed client:** the trending list, a story, its older developments, a
+  subject page, the subject tree, and search. Paths, parameters and replies are checked against the API's
+  schema at compile time; eleven story and subject types are now aliases of the generated ones.
+- Caching and errors are unchanged: stories and subjects are cached for 2 minutes, the subject tree for 15,
+  search never; a missing story or subject is still a 404.
+- Removed two fallbacks for an API older than the web (`counts` and `indexable` on a story): production has
+  served both fields since T-007.
+- The trending list's address to the API loses a trailing `?`, so its cache refills once after release.
+
+## [0.0.141.42] - 2026-12-10
+
+### Added — a fourth design direction, D, "Night edition with glass lenses" (T-081-d)
+- **Documents and static pages only; nothing in the app changes.** `docs/design/v3/directions/d/` holds a
+  complete new design system that keeps only the mark, the `readPrism.news` wordmark, the name and the
+  typefaces: `system.md`, `tokens.css`, the component sheet, and Today, a record, a running story and search
+  at phone and desktop sizes, dark (primary) and light, in English, Hindi, Kannada and Urdu.
+- **The idea, after two rounds with the founder:** the interface feels like light and glass and never draws a
+  prism. A near-black ground; the lead photograph dissolves into it; the count of outlets is the hero figure.
+  Hue belongs to the professional lens and to nothing else. One glass object, the floating lens bar, whose
+  chosen lens is a drop of glass with its rim lit in that lens's hue. A lens marks the stories it reads; it
+  never reorders the edition.
+- Today is an edition with a cover, a one-at-a-time sequence and a real end.
+- **Both concept rounds are kept** under `d/concepts/` (three wireframes and the rejected drawn beam; three
+  comps, the chosen comp and the droplet study) with the critiques and the reasons.
+- **Tested as A, B and C were:** `d/review.md`, `d/qa.md`, `d/cold-read.md` (one model as four readers, said
+  so), `d/scores.md`. D meets the control, pinned-height and target-size aims and misses the text aim on
+  Today's first screen (37 pieces against 24; A–C: 38–42).
+- **New: one behaviour file per page,** `docs/design/v3/pages/{today,record,story,search}.md` — what the page
+  and its hero are for, how each component behaves on phone web and desktop web, and "For the mobile app".
+
 ## [0.0.141.41] - 2026-12-10
 
 ### Changed — the feed and a record are read through the generated API client (T-032 phase 2)

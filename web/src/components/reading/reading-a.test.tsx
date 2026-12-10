@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
-import { fetchTrendingStory } from "@/lib/api";
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
 
 const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count: source_count as number }); // source_count undefined stands for an older API payload
@@ -171,29 +170,6 @@ describe("The developments list", () => {
     const { rerender } = render(<StoryArc s={paged()} />);
     rerender(<StoryArc s={paged({ developments: [dev("n", "2026-09-23", "Brand new row", 1), dev("b", "2026-09-22", "Newest on the page", 1)] })} />);
     expect(screen.getByRole("link", { name: "Brand new row" })).toHaveAttribute("href", "/story/n");
-  });
-});
-
-// A release can put this page live minutes before the API that sends counts
-// (and previews read the production API): the old payload must still render.
-describe("An API from before counts", () => {
-  it("renders the header from figures derived from the old fields", async () => {
-    const old = {
-      slug: "s", canonical_slug: "s", label: "Old story", photos: [], cast: [], sector: "politics", source_count: 4, velocity: 1, status: "active",
-      timeline_cast: [], branches: null, related: [], boundary_status: "verified",
-      developments: [dev("a", "2026-09-19", "Older on the page", 3), dev("b", "2026-09-22", "Newest on the page", 1)],
-      outlets: [
-        { outlet: { slug: "th", publisher: "the-hindu", name: "The Hindu", code: "TH", origin: "national", language: "en" }, reports: 2 },
-        { outlet: { slug: "db", publisher: "db", name: "Dainik Bhaskar", code: "DB", origin: "regional", language: "hi" }, reports: 1 },
-      ],
-    };
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(old), { status: 200 })));
-    const s = await fetchTrendingStory("s");
-    render(<StoryArc s={s!} />);
-    expect(screen.getByRole("link", { name: "2 developments" })).toHaveAttribute("href", "#developments");
-    expect(screen.getByText("4")).toBeInTheDocument(); // 19 to 22 Sept, inclusive
-    expect(screen.getByRole("button", { name: "2 outlets" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "2 languages" })).toBeInTheDocument();
   });
 });
 

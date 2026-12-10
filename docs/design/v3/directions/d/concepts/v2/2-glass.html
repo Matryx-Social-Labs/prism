@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction D · Concept 2 · The lens is a piece of glass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- The kit's one font host stylesheet (d/today.html), with Newsreader's italic, light weight and optical size added -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&amp;family=Anek+Latin:wght@400;500;600&amp;family=Anek+Devanagari:wght@400;600&amp;family=Anek+Kannada:wght@400;600&amp;family=Anek+Bangla:wght@400;600&amp;family=Anek+Gujarati:wght@400;600&amp;family=Anek+Gurmukhi:wght@400;600&amp;family=Anek+Malayalam:wght@400;600&amp;family=Anek+Odia:wght@400;600&amp;family=Anek+Tamil:wght@400;600&amp;family=Anek+Telugu:wght@400;600&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@400;500&amp;family=Noto+Serif+Kannada:wght@400;500&amp;family=Noto+Serif+Bengali:wght@400;500&amp;family=Noto+Serif+Malayalam:wght@400;500&amp;family=Noto+Serif+Oriya:wght@400;500&amp;family=Noto+Serif+Tamil:wght@400;500&amp;family=Noto+Serif+Telugu:wght@400;500&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+<style>
+/* Concept 2. Hue means a lens and nothing else, and a lens is a piece of glass. Everything that is not a lens or a
+   floating control is solid, quiet and typographic. Lens hues are d/tokens.css's (--lens-*), dark and light. */
+@property --r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:root {
+  --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali",
+    "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Tamil", "Anek Telugu", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi",
+    "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --ease-out: cubic-bezier(0.2, 0.7, 0, 1); --press: 120ms; --light-t: 260ms; --diffuse: 560ms;
+}
+/* the table: warm near-black; raised one step lighter; ink is off-white, never #fff on #000 */
+[data-theme="dark"] {
+  --table: #121110; --raised: #1C1B19; --ink: #ECE8E1; --ink-2: #A8A39B; --hair: rgb(236 232 225 / 0.1);
+  --glint: rgb(255 255 255 / 0.9); --contact: rgb(0 0 0 / 0.6); --plate-base: #181716; --plate-mix: 6%; --pool-a: 42%;
+  --lens-markets: #2C9934; --lens-markets-text: #2C9934; --lens-cyber: #9163D5; --lens-cyber-text: #9C6EE1;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --table: #F8F8F6; --raised: #FFFFFF; --ink: #111114; --ink-2: #55555C; --hair: rgb(17 17 20 / 0.1);
+  --glint: rgb(255 255 255 / 0.95); --contact: rgb(17 17 20 / 0.22); --plate-base: #FFFFFF; --plate-mix: 7%; --pool-a: 16%;
+  --lens-markets: #00921C; --lens-markets-text: #008118; --lens-cyber: #7D4DBE; --lens-cyber-text: #7D4DBE;
+  color-scheme: light;
+}
+/* a lens's hue, wherever data-lens is: --hue (glass, light), --hue-t (its name in words). Reader is white light */
+[data-lens="reader"] { --hue: rgb(255 255 255); --hue-t: var(--ink); }
+[data-lens="markets"] { --hue: var(--lens-markets); --hue-t: var(--lens-markets-text); }
+[data-lens="cyber"] { --hue: var(--lens-cyber); --hue-t: var(--lens-cyber-text); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #000; color: #ECE8E1; font: 400 15px/1.5 var(--f-text); -webkit-font-smoothing: antialiased; }
+body { min-width: 1540px; padding: 56px 48px 96px; }
+::selection { background: rgb(236 232 225 / 0.85); color: #121110; }
+:focus-visible { outline: 2px solid var(--ink, #ECE8E1); outline-offset: 3px; border-radius: 6px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.mono, time { font: 400 12px/1.4 var(--f-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.dim { color: var(--ink-2); }
+.ed .mono:lang(ur) { font: 400 14px/2 "Noto Nastaliq Urdu", serif; }
+.fig-t:lang(ur) { line-height: 1.9; text-wrap: balance; }
+[lang="ur"] { font-family: "Noto Nastaliq Urdu", var(--f-text); line-height: 2; }
+
+/* the page around the frames */
+.page-h { display: flex; align-items: baseline; gap: 24px; margin-bottom: 40px; color: #A8A39B; }
+.page-h h1 { font: 500 30px/1.1 "Newsreader", serif; color: #ECE8E1; letter-spacing: -0.01em; }
+.frames { display: flex; flex-wrap: wrap; gap: 56px 40px; align-items: flex-start; }
+.frame > p { margin-top: 14px; font-size: 13px; color: #A8A39B; max-width: 390px; }
+.frame > p b { color: #ECE8E1; font-weight: 600; }
+
+/* a device: the table, its own theme, language and lens */
+.dev { position: relative; width: 390px; height: 844px; overflow: hidden; border-radius: 38px; background: var(--table); color: var(--ink);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08); isolation: isolate; }
+.dev--desk { width: 1440px; height: 900px; border-radius: 14px; }
+.scr { height: 100%; overflow-y: auto; scrollbar-width: none; padding: 0 22px 140px; }
+.scr::-webkit-scrollbar { display: none; }
+
+/* navigation: the wordmark once, the destinations as words */
+.top { padding: 22px 0 0; }
+.wm { display: inline-flex; align-items: flex-end; gap: 2px; color: var(--ink); text-decoration: none; font: 400 21px/1 "Newsreader", serif; }
+.wm svg { width: 20px; height: 20px; margin-right: 3px; }
+.wm b { font-weight: 600; } .wm .q { color: var(--ink-2); }
+.dests { display: flex; gap: 18px; margin-top: 16px; padding-bottom: 2px; }
+.dests a { color: var(--ink-2); text-decoration: none; font-size: 15px; padding: 10px 0 8px; border-bottom: 2px solid transparent; }
+.dests a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+
+/* the edition and its cover */
+.ed { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 22px 0 0; }
+.ed h1 { font: 600 19px/1.2 var(--f-text); }
+.ed p { color: var(--ink-2); font-size: 13.5px; }
+.ed .ed-lens { color: var(--hue-t); font-size: 13.5px; font-weight: 500; margin-top: 4px; }
+.cover { padding-top: 22px; }
+.hl { font: 500 30px/1.13 var(--f-record); letter-spacing: -0.012em; text-wrap: balance; }
+.hl:lang(ur) { font: 400 24px/2.05 "Noto Nastaliq Urdu", serif; letter-spacing: 0; }
+.hl:is(:lang(hi), :lang(mr), :lang(kn), :lang(te), :lang(ml), :lang(ta), :lang(or)) { line-height: 1.5; letter-spacing: 0; }
+.whose { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+
+/* the count: the product's proudest fact, a figure in the record's voice */
+.count { display: flex; align-items: flex-end; gap: 12px; margin-top: 22px; }
+.fig { font: 300 76px/0.8 "Newsreader", serif; letter-spacing: -0.035em; font-variant-numeric: lining-nums; }
+.fig-t { display: grid; padding-bottom: 3px; font-size: 15px; line-height: 1.3; }
+.langs { display: flex; flex-wrap: wrap; gap: 2px 11px; margin-top: 12px; font-size: 14px; color: var(--ink-2); line-height: 1.7; }
+.langs b { font-weight: 500; color: var(--ink); }
+.langs [lang="ur"] { line-height: 1.7; }
+
+/* exact words: verbatim, with who said them; reported speech stays upright and says so */
+.q { margin-top: 26px; }
+.q blockquote { font: italic 400 20px/1.36 var(--f-record); text-wrap: pretty; }
+.q blockquote:lang(ur) { font: 400 20px/2.1 "Noto Nastaliq Urdu", serif; }
+.q.rep blockquote { font-style: normal; font-size: 17px; }
+.q figcaption { margin-top: 8px; font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
+.q figcaption b { color: var(--ink); font-weight: 600; }
+.rep-l { display: inline-block; font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
+
+/* the brief through no glass (Reader): solid, on the table */
+.brief { margin-top: 26px; }
+.brief-h { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--hue-t); }
+.brief-t { margin-top: 8px; font: 400 17px/1.55 var(--f-record); color: var(--ink); }
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 5); overflow: hidden; }
+.note { margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
+.pts { list-style: none; margin-top: 14px; display: grid; gap: 9px; }
+.pts li { display: grid; grid-template-columns: 14px 1fr; gap: 10px; font-size: 15px; line-height: 1.45; }
+.lm { width: 10px; height: 10px; margin-top: 6px; fill: var(--hue); }
+.brief-h .lm { margin-top: 0; }
+
+/* THE PANE. A lens is a pane of tinted glass laid over the brief. Its text plate is near-solid; the tint and the
+   refraction live in its rim, where a pane shows its colour most, and in the light it lets onto the table. */
+.pane { position: relative; margin-top: 26px; padding: 16px 18px 16px; border-radius: 14px; border: 1px solid transparent;
+  --plate: color-mix(in oklab, color-mix(in oklab, var(--plate-base), var(--hue) var(--plate-mix)) 96%, transparent);
+  background: linear-gradient(var(--plate), var(--plate)) padding-box,
+    linear-gradient(152deg, var(--glint) 0%, color-mix(in oklab, var(--hue) 85%, white) 12%, color-mix(in oklab, var(--hue) 30%, transparent) 44%,
+      color-mix(in oklab, var(--hue) 70%, transparent) 80%, color-mix(in oklab, var(--glint) 40%, transparent) 100%) border-box;
+  box-shadow: inset 0 0 24px -9px color-mix(in oklab, var(--hue) 60%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 22px 40px -26px var(--contact); }
+.pane .brief-t { margin-top: 10px; }
+
+/* the light a lens throws onto the table: the one field of colour, behind its pane, with grain against banding */
+.pool { position: absolute; pointer-events: none; z-index: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--hue) var(--pool-a), transparent),
+    color-mix(in oklab, var(--hue) calc(var(--pool-a) / 3), transparent) 58%, transparent),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-mask: radial-gradient(closest-side, #000 60%, transparent); mask: radial-gradient(closest-side, #000 60%, transparent); }
+.blk { position: relative; }
+.blk > :not(.pool) { position: relative; z-index: 1; }
+
+/* the stack: every reading in one cell, so a re-read never moves the layout; the incoming one diffuses in from the bead */
+.stack { display: grid; }
+.stack > * { grid-area: 1 / 1; background: var(--stack-bg, var(--table)); }
+.stack > [data-off] { visibility: hidden; }
+.stack > .incoming { z-index: 2;
+  -webkit-mask: radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) - 40px), transparent var(--r));
+  mask: radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) - 40px), transparent var(--r)); }
+
+/* THE BEADS. The lens control: a drop of glass per reading, in the lens's shape; the chosen one is lit. */
+.dock { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 6px; padding: 40px 22px 18px;
+  background: linear-gradient(to top, var(--table) 58%, color-mix(in oklab, var(--table) 0%, transparent)); }
+.dock-l, .readas-l { align-self: center; margin-right: 8px; font-size: 13.5px; color: var(--ink-2); padding-bottom: 14px; }
+.readas { display: flex; align-items: flex-end; gap: 6px; margin-top: 26px; }
+.bead-b { position: relative; display: grid; justify-items: center; align-content: end; gap: 9px; min-width: 60px; min-height: 64px; padding: 4px 6px 2px;
+  color: var(--ink-2); font-size: 13px; font-weight: 500; transition: color var(--light-t); -webkit-tap-highlight-color: transparent; }
+.bead-b[aria-pressed="true"] { color: var(--hue-t); font-weight: 600; }
+.bead { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%;
+  --core: color-mix(in oklab, var(--hue) 62%, white); --body: color-mix(in oklab, var(--hue) 58%, transparent); --rim: color-mix(in oklab, var(--hue) 78%, black);
+  background: radial-gradient(circle at 50% 80%, var(--core) 0%, var(--body) 50%, var(--rim) 100%);
+  box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.6), inset 0 -1px 1px rgb(0 0 0 / 0.3),
+    inset 1.5px 0 1px -0.5px rgb(255 105 105 / 0.28), inset -1.5px 0 1px -0.5px rgb(105 170 255 / 0.28), 0 3px 4px -1px var(--contact);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.5); backdrop-filter: blur(1.5px) saturate(1.5);
+  filter: saturate(0.3) brightness(0.78); transition: filter var(--light-t) var(--ease-out), transform var(--press) var(--ease-out); }
+.bead::before { content: ""; position: absolute; left: 20%; top: 12%; width: 36%; height: 24%; border-radius: 50%; background: var(--glint);
+  filter: blur(0.6px); transform: rotate(-28deg); }
+.bead::after { content: ""; position: absolute; right: 18%; bottom: 14%; width: 26%; height: 14%; border-radius: 50%; background: rgb(255 255 255 / 0.3); filter: blur(1px); }
+.bead-b[data-lens="reader"] .bead { width: 38px; height: 22px; margin-block: 3px;
+  --core: rgb(255 255 255 / 0.34); --body: rgb(255 255 255 / 0.02); --rim: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), inset 0 1px 0.5px rgb(255 255 255 / 0.6), inset 1.5px 0 1px -0.5px rgb(255 105 105 / 0.3),
+    inset -1.5px 0 1px -0.5px rgb(105 170 255 / 0.3), 0 3px 4px -1px var(--contact); }
+[data-theme="light"] .bead-b[data-lens="reader"] .bead { --core: rgb(255 255 255 / 0.9); --body: rgb(255 255 255 / 0.15); --rim: rgb(17 17 20 / 0.2);
+  box-shadow: inset 0 0 0 1px rgb(17 17 20 / 0.22), inset 0 -2px 3px rgb(17 17 20 / 0.12), inset 0 1px 0.5px #fff, 0 3px 4px -1px var(--contact); }
+[data-theme="light"] .caustic { top: 29px; }
+.bead-b[data-lens="cyber"] .bead { width: 26px; height: 26px; border-radius: 7px; margin-block: 1px; }
+.bead-b[aria-pressed="true"] .bead { filter: none; }
+.bead-b:active .bead { transform: scale(0.92); }
+/* the caustic: light gathered by the drop and thrown onto the table, down and away from the light */
+.caustic { position: absolute; z-index: 0; left: 50%; top: 30px; width: 40px; height: 16px; border-radius: 50%; transform: translate(-28%, 0) scale(0.7);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--hue) 45%, white) 0%, color-mix(in oklab, var(--hue) 55%, transparent) 42%, transparent 100%);
+  filter: blur(3px); opacity: 0.14; transition: opacity var(--light-t) var(--ease-out), transform var(--light-t) var(--ease-out); }
+[data-theme="light"] .caustic { background: radial-gradient(closest-side, color-mix(in oklab, var(--hue) 40%, white) 0 22%, color-mix(in oklab, var(--hue) 30%, rgb(17 17 20 / 0.25)) 58%, transparent 100%); }
+[data-theme="light"] [data-lens="reader"] > .caustic { background: radial-gradient(closest-side, #fff 0 30%, rgb(17 17 20 / 0.22) 62%, transparent); }
+.bead-b[aria-pressed="true"] .caustic { opacity: 0.95; transform: translate(-28%, 0) scale(1); }
+
+/* the happening open: a held sheet over Today, which steps back */
+.behind { pointer-events: none; position: absolute; inset: 0; transform: scale(0.93) translateY(-6px); transform-origin: 50% 0; border-radius: 38px; overflow: hidden; filter: brightness(0.42); }
+.sheet { position: absolute; z-index: 6; inset: 52px 0 0; border-radius: 18px 18px 0 0; background: var(--raised); --stack-bg: var(--raised);
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.08); }
+.sheet .scr { padding-top: 8px; }
+.sheet .hl { font-size: 26px; } .sheet .fig { font-size: 60px; } .sheet .count { margin-top: 16px; } .sheet .q { margin-top: 20px; }
+.sheet .q blockquote { font-size: 18px; } .sheet .readas { margin-top: 14px; } .sheet .pane { margin-top: 12px; }
+.grab { width: 38px; height: 5px; border-radius: 3px; background: var(--hair); margin: 0 auto 10px; }
+.bar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.ib { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; color: var(--ink-2); }
+.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the record: who reported it, the exact words, the story; all ink */
+.sec { margin-top: 44px; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; border-top: 1px solid var(--hair); }
+.sec-h h2 { font: 600 18px/1.2 var(--f-text); }
+.sec-h p { font-size: 13px; color: var(--ink-2); }
+.outl { list-style: none; display: grid; gap: 18px; margin-top: 18px; }
+.outl .o { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 600; }
+.outl .o time { color: var(--ink-2); }
+.outl .t { margin-top: 3px; font: 400 16.5px/1.4 var(--f-record); }
+.outl .t:not(:lang(en)) { line-height: 1.65; font-size: 15.5px; }
+.outl .t:lang(ur) { font: 400 16px/2.1 "Noto Nastaliq Urdu", serif; text-align: right; }
+.sticky { position: sticky; top: 0; z-index: 4; margin: 0 -22px; padding: 14px 22px 18px; display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(var(--table) 72%, color-mix(in oklab, var(--table) 0%, transparent)); }
+.sticky span { flex: 1; font: 500 16px/1.25 var(--f-record); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-t { margin-top: 14px; font: 500 20px/1.25 var(--f-record); }
+.figs { display: flex; gap: 26px; margin-top: 14px; }
+.figs div { display: grid; font-size: 13px; color: var(--ink-2); }
+.figs b { font: 300 40px/0.95 "Newsreader", serif; color: var(--ink); letter-spacing: -0.02em; }
+.tl { list-style: none; margin-top: 18px; display: grid; gap: 14px; }
+.tl li { display: grid; grid-template-columns: 54px 1fr; gap: 6px; }
+.tl li > :last-child { font: 400 16px/1.45 var(--f-record); }
+.tl li > :last-child:lang(ur) { font: 400 15px/2.1 "Noto Nastaliq Urdu", serif; }
+
+/* desktop: rail and a spread; the glass and its light on the right */
+.desk { display: grid; grid-template-columns: 228px 1fr; height: 100%; }
+.rail { padding: 34px 28px; border-right: 1px solid var(--hair); }
+.rail .dests { flex-direction: column; gap: 2px; margin-top: 44px; }
+.rail .dests a { font-size: 16px; padding: 9px 0; border-bottom: 0; }
+.rail .dests a[aria-current] { box-shadow: inset 3px 0 0 var(--ink); padding-left: 14px; margin-left: -14px; }
+.main { position: relative; overflow: hidden; }
+.main > .stack { height: 100%; }
+.spread { position: relative; height: 100%; display: grid; grid-template-columns: 1fr 470px; gap: 72px; padding: 30px 64px 0 64px; }
+.spread .ed { padding-top: 4px; }
+.spread .hl { font-size: 46px; line-height: 1.08; max-width: 15em; }
+.spread .fig { font-size: 120px; } .spread .count { margin-top: 34px; }
+.spread .fig-t { font-size: 17px; }
+.spread .q blockquote { font-size: 25px; max-width: 26em; }
+.spread .glass { padding-top: 92px; }
+.spread .pane { margin-top: 0; padding: 20px 24px 20px; }
+.spread .brief-t { font-size: 16.5px; line-height: 1.55; }
+.desk-dock { position: absolute; z-index: 5; right: 64px; top: 22px; width: 470px; display: flex; align-items: flex-end; gap: 6px; }
+.next { margin-top: 40px; }
+.next h2 { font: 600 14px/1.2 var(--f-text); color: var(--ink-2); padding-top: 14px; border-top: 1px solid var(--hair); }
+.next ol { list-style: none; margin-top: 8px; }
+.next li { display: grid; grid-template-columns: 30px 1fr auto; align-items: baseline; gap: 12px; padding: 7px 0; }
+.next li .n { color: var(--ink-2); }
+.next li .h { font: 400 18px/1.35 var(--f-record); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next li .c { font: 300 22px/1 "Newsreader", serif; } .next li .c small { font: 400 13px var(--f-text); color: var(--ink-2); margin-left: 5px; }
+
+/* the notes */
+.notes { margin-top: 72px; max-width: 980px; color: #A8A39B; font-size: 15px; line-height: 1.6; }
+.notes h2 { font: 500 24px/1.2 "Newsreader", serif; color: #ECE8E1; margin-bottom: 14px; }
+.notes ol { padding-left: 22px; display: grid; gap: 10px; }
+.notes b { color: #ECE8E1; font-weight: 600; }
+.set { display: inline-flex; vertical-align: middle; gap: 4px; margin: 0 6px; }
+.set .bead-b { min-height: 58px; cursor: default; }
+
+/* fallbacks: no backdrop-filter is the floor (beads are drawn, not sampled); reduced transparency and more contrast
+   make the plate solid and drop the light; reduced motion swaps a reading at once */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .pane { --plate: color-mix(in oklab, var(--plate-base), var(--hue) var(--plate-mix)); border-width: 2px; }
+  .pool { display: none; }
+  .bead { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { :root { --light-t: 0ms; --press: 0ms; } }
+</style>
+</head>
+<body>
+<header class="page-h"><h1>The lens is a piece of glass</h1><span>Direction D · visual concept 2 · T-081-d · dark first, one light frame</span></header>
+<main class="frames" id="frames"></main>
+<section class="notes" id="notes"></section>
+<script src="../../../shared/data.js"></script>
+<script src="../../../shared/lib.js"></script>
+<script src="../../../shared/icons.js"></script>
+<script src="../../data-readings.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = DATA, RD = DATA_READINGS;
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var L = ['en', 'hi', 'kn', 'ur'];
+  // D's own words, copied from d/ui.js DS (drafted translations there)
+  var DS = { readItAs: ['Read it as', 'इस तरह पढ़ें', 'ಹೀಗೆ ಓದಿ', 'اس طرح پڑھیں'], readDayAs: ['Read the day as', 'आज को इस तरह पढ़ें', 'ಇಂದಿನದನ್ನು ಹೀಗೆ ಓದಿ', 'آج کو اس طرح پڑھیں'],
+    kOfN: ['{k} of {n}', '{n} में से {k}', '{n} ರಲ್ಲಿ {k}', '{n} میں سے {k}'], theBrief: ['The brief', 'संक्षेप', 'ಸಂಕ್ಷಿಪ್ತ', 'خلاصہ'] };
+  function ds(key, lang, v) { return DS[key][L.indexOf(lang)].replace(/\{(\w+)\}/g, function (_, k) { return P.count(v[k]); }); }
+  var t = function (key, v, lang) { return P.t(key, v || {}, lang); };
+
+  // The lenses: names from the API (/api/v1/lenses), short names from web/src/lib/lenses.ts
+  var SHORT = { reader: 'Reader', markets: 'Markets', cyber: 'Cyber' };
+  var NAME = function (s) { return RD.lenses.filter(function (l) { return l.slug === s; })[0].name; };
+  var SHAPE = { markets: '<circle cx="6" cy="6" r="5"/>', cyber: '<rect x="1.5" y="1.5" width="9" height="9"/>' };
+  var lm = function (s) { return SHAPE[s] ? '<svg class="lm" viewBox="0 0 12 12" aria-hidden="true">' + SHAPE[s] + '</svg>' : ''; };
+
+  // The happenings. Only the repo-rate record carries a professional reading in the kit (Markets), so Today offers
+  // Reader and Markets; Markets leads the edition with what it has read (colour-map.md §3, option 1).
+  var lead = D.edition[0], rbi = D.edition[1], rec = D.recordReading;
+  var READ = {}; READ[lead.id] = { reader: { text: D.record.summary } }; READ[rbi.id] = { reader: { text: rec.summary }, markets: rec.readings[0] };
+  var ORDER = { reader: D.edition, markets: [rbi].concat(D.edition.filter(function (e) { return e !== rbi; })) };
+  var TODAY = ['reader', 'markets'];
+  var N = D.edition.length;
+
+  function mark() {
+    var g = 'mk' + Math.random().toString(36).slice(2, 7), band = ['#ef4444', '#f59e0b', '#06b6d4', '#8b5cf6']; // d/ui.js UI.mark, unchanged
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#' + g + ')"/>' +
+      '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">' + band.map(function (c, i) { return '<stop offset="' + i / 3 + '" stop-color="' + c + '"/>'; }).join('') + '</linearGradient></defs></svg>';
+  }
+  var icon = function (n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; };
+  function nav(lang, rail) {
+    var wm = '<a class="wm" href="#" lang="en" dir="ltr">' + mark() + '<span class="q">read</span><b>Prism</b><span class="q">.news</span></a>';
+    var d = ['navToday', 'navStories', 'navSearch', 'navFollowing', 'navYou'].map(function (k, i) {
+      return '<a href="#"' + (i ? '' : ' aria-current="page"') + '>' + esc(t(k, {}, lang)) + '</a>'; }).join('');
+    return (rail ? '<div>' : '<header class="top">') + wm + '<nav class="dests" aria-label="' + esc(t('navLabel', {}, lang)) + '">' + d + '</nav>' + (rail ? '</div>' : '</header>');
+  }
+  function edHead(lens, lang) {
+    return '<div class="ed"><div><h1>' + esc(t('editionHead', { date: P.day(D.pulledAt, lang) }, lang)) + '</h1>' +
+      '<p>' + esc(t('editionLine', { n: N, time: P.time(D.pulledAt, null, lang) }, lang)) + '</p>' +
+      (lens === 'reader' ? '' : '<p class="ed-lens" lang="en" dir="ltr">' + esc(NAME(lens)) + ' readings first</p>') + '</div>' +
+      '<p class="mono">' + esc(ds('kOfN', lang, { k: 1, n: N })) + '</p></div>';
+  }
+  function headline(it, lang) {
+    var h = P.headline(it, lang);
+    return '<h2 class="hl" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</h2><p class="whose">' + esc(h.line) + '</p>';
+  }
+  function count(it, lang) {
+    var k = it.outlets, l = it.languages.length, of = t('outletsOfN', { k: k, N: D.monitoredOutlets }, lang).replace(P.count(k), '').trim();
+    var names = it.languages.map(function (c) { return '<span lang="' + c + '" dir="' + P.dirOf(c) + '">' + esc(P.langName(c)) + '</span>'; }).join('');
+    return '<div class="count"><span class="fig">' + P.count(k) + '</span><div class="fig-t"><span>' + esc(of) + '</span></div></div>' +
+      '<p class="langs"><b>' + esc(t('outletsLanguages', { k: k, l: l }, lang).split(' · ')[1]) + '</b>' + names + '</p>';
+  }
+  function quote(q, lang) {
+    var rep = q.speech === 'reported', when = q.publishedAt ? ' <time>' + esc(P.time(q.publishedAt, null, lang)) + '</time>' : '';
+    return '<figure class="q' + (rep ? ' rep' : '') + '">' + (rep ? '<span class="rep-l">reported speech</span>' : '') +
+      '<blockquote lang="' + q.lang + '" dir="' + P.dirOf(q.lang) + '">' + (rep ? esc(q.text) : '“' + esc(q.text) + '”') + '</blockquote>' +
+      '<figcaption><b>' + esc(q.speaker) + '</b>, ' + esc(q.role) + '<br>' + esc(q.outlet) + when + '</figcaption></figure>';
+  }
+  // A reading. Reader: the brief on the table, no glass. A lens: the same room, under a pane of its glass.
+  function brief(r, slug, o) {
+    var txt = '<p class="brief-t' + (o.clamp ? ' clamp" style="--lines:' + o.clamp : '') + '" lang="en" dir="ltr">' + esc(r.text) + '</p>';
+    if (slug === 'reader') return '<div class="brief"><p class="brief-h">' + esc(ds('theBrief', 'en', {})) + '</p>' + txt + '<p class="note">' + 'Written by software from the reports' + '</p></div>';
+    var pts = o.points && r.points ? '<ul class="pts">' + r.points.map(function (p) { return '<li>' + lm(slug) + '<span>' + esc(p) + '</span></li>'; }).join('') + '</ul>' : '';
+    return '<div class="pane" lang="en" dir="ltr"><p class="brief-h">' + lm(slug) + '<span>' + esc(NAME(slug)) + '</span></p>' + txt + pts +
+      '<p class="note">' + 'Written by software from the reports' + '</p></div>';
+  }
+  function bead(s, on) {
+    return '<button type="button" class="bead-b" data-lens="' + s + '" aria-pressed="' + on + '" aria-label="' + esc(NAME(s)) + '">' +
+      '<span class="caustic"></span><span class="bead"></span><span lang="en" dir="ltr">' + SHORT[s] + '</span></button>';
+  }
+  function beads(set, cur, label, cls) {
+    return '<div class="' + cls + '" role="group" aria-label="' + esc(label) + '">' + '<span class="dock-l">' + esc(label) + '</span>' +
+      set.map(function (s) { return bead(s, s === cur); }).join('') + '</div>';
+  }
+  var pool = function (css) { return '<div class="pool" aria-hidden="true" style="' + css + '"></div>'; };
+  var off = function (on) { return on ? '' : ' data-off'; };
+
+  // Frames 1, 2, 6, 7: Today's first screen; one block per lens in the stack
+  function todayBlock(lens, lang, on) {
+    var it = ORDER[lens][0], r = READ[it.id][lens], uq = lang === 'ur' && D.record.quotes.filter(function (q) { return q.lang === 'ur' && q.speaker === 'Amarinder Singh'; })[0];
+    return '<section class="blk" data-lens="' + lens + '"' + off(on) + '>' + (lens === 'reader' ? '' : pool('left:-80px;right:-80px;top:330px;height:520px')) +
+      edHead(lens, lang) + '<div class="cover">' + headline(it, lang) + count(it, lang) +
+      (lang === 'ur' ? quote(uq, lang) : brief(r, lens, { clamp: lens === 'reader' ? 4 : 5 })) + '</div></section>';
+  }
+  function today(o) {
+    var dir = P.dirOf(o.lang);
+    return '<div class="dev" data-theme="' + o.theme + '" data-lens="' + o.lens + '" lang="' + o.lang + '" dir="' + dir + '"><div class="scr">' + nav(o.lang) +
+      '<div class="stack" data-stack>' + TODAY.map(function (l) { return todayBlock(l, o.lang, l === o.lens); }).join('') + '</div></div>' +
+      beads(TODAY, o.lens, ds('readDayAs', o.lang, {}), 'dock') + '</div>';
+  }
+  // Frame 3: the lead (Markets) open in a held sheet over Today
+  function sheet() {
+    var readings = ['reader', 'markets'];
+    return '<div class="dev" data-theme="dark" data-lens="markets"><div class="behind" aria-hidden="true">' + today({ theme: 'dark', lens: 'markets', lang: 'en' }) + '</div>' +
+      '<div class="sheet"><div class="scr"><div class="grab"></div><div class="bar"><span class="mono dim">' + ds('kOfN', 'en', { k: 1, n: N }) + '</span>' +
+      '<button class="ib" type="button" aria-label="Close">' + icon('close') + '</button></div>' + headline(rbi, 'en') + count(rbi, 'en') + quote(rec.quote, 'en') +
+      beads(readings, 'markets', ds('readItAs', 'en', {}), 'readas') +
+      '<div class="stack" data-stack>' + readings.map(function (l) {
+        return '<div class="blk" data-lens="' + l + '"' + off(l === 'markets') + '>' + (l === 'reader' ? '' : pool('left:-90px;right:-90px;top:-120px;height:560px')) +
+          brief(READ[rbi.id][l], l, { points: true }) + '</div>'; }).join('') + '</div></div></div></div>';
+  }
+  // Frame 4: the record, scrolled to its evidence; the lens stays lit in the dock
+  function record() {
+    var h = P.headline(rbi, 'en'), st = D.story;
+    var outl = rec.outletHeadlines.map(function (o) {
+      return '<li><p class="o"><span>' + esc(o.outlet) + '</span><time>' + esc(P.time(o.publishedAt)) + '</time></p><p class="t" lang="' + o.lang + '" dir="' + P.dirOf(o.lang) + '">' + esc(o.title) + '</p></li>'; }).join('');
+    var tl = st.timeline.slice(0, 3).map(function (d) {
+      return '<li><time>' + esc(P.time(d.at)) + '</time><span lang="' + d.lang + '" dir="' + P.dirOf(d.lang) + '">' + esc(d.title) + '</span></li>'; }).join('');
+    return '<div class="dev" data-theme="dark" data-lens="markets"><div class="scr" data-to="who">' +
+      '<div class="sticky"><button class="ib" type="button" aria-label="Back" style="margin:0 -8px 0 -12px">' + icon('back') + '</button><span>' + esc(h.text) + '</span></div>' +
+      headline(rbi, 'en') + count(rbi, 'en') + '<div class="stack" data-stack>' + ['reader', 'markets'].map(function (l) {
+        return '<div class="blk" data-lens="' + l + '"' + off(l === 'markets') + '>' + brief(READ[rbi.id][l], l, { points: true }) + '</div>'; }).join('') + '</div>' +
+      '<section class="sec" id="who"><div class="sec-h"><h2>' + esc(t('whoReported', {}, 'en')) + '</h2><p>' + esc(t('outletsOfN', { k: rbi.outlets, N: D.monitoredOutlets }, 'en')) + '</p></div><ul class="outl">' + outl + '</ul></section>' +
+      '<section class="sec"><div class="sec-h"><h2>' + esc(t('exactWords', {}, 'en')) + '</h2><p>' + rec.quotes.length + ' quotes</p></div>' + rec.quotes.map(function (q) { return quote(q, 'en'); }).join('') + '</section>' +
+      '<section class="sec"><div class="sec-h"><h2>' + esc(t('howUnfolded', {}, 'en')) + '</h2><p>' + esc(t('partOf', {}, 'en')) + '</p></div><p class="story-t">' + esc(st.label) + '</p>' +
+      '<div class="figs"><div><b>' + P.count(st.developments) + '</b>developments</div><div><b>' + P.count(st.daysRunning) + '</b>' + esc(t('figDays', { n: st.daysRunning }, 'en')) + '</div></div><ol class="tl">' + tl + '</ol></section>' +
+      '</div>' + beads(['reader', 'markets'], 'markets', ds('readItAs', 'en', {}), 'dock') + '</div>';
+  }
+  // Frame 5: Today at 1440, a spread: the cover left, the glass and its light right, the rest of the edition below
+  function spread(lens, on) {
+    var it = ORDER[lens][0], rest = ORDER[lens].slice(1).map(function (e, i) {
+      var h = P.headline(e, 'en');
+      return '<li><span class="n mono">' + (i + 2) + '</span><span class="h" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</span><span class="c">' + P.count(e.outlets) + '<small>outlets</small></span></li>'; }).join('');
+    return '<div class="spread blk" data-lens="' + lens + '"' + off(on) + '>' + (lens === 'reader' ? '' : pool('right:-160px;top:-40px;width:820px;height:900px')) +
+      '<div>' + edHead(lens, 'en') + '<div class="cover">' + headline(it, 'en') + count(it, 'en') + quote(it.quote, 'en') + '</div>' +
+      '<div class="next"><h2>Next in the edition</h2><ol>' + rest + '</ol></div></div>' +
+      '<div class="glass">' + brief(READ[it.id][lens], lens, { points: true }) + '</div></div>';
+  }
+  function desk() {
+    return '<div class="dev dev--desk" data-theme="dark" data-lens="markets"><div class="desk"><aside class="rail">' + nav('en', true) + '</aside>' +
+      '<div class="main"><div class="stack" data-stack>' + TODAY.map(function (l) { return spread(l, l === 'markets'); }).join('') + '</div>' +
+      beads(TODAY, 'markets', ds('readDayAs', 'en', {}), 'desk-dock') + '</div></div></div>';
+  }
+
+  // Choosing a lens: the chosen bead lights, and the glass changes. The incoming reading diffuses out from the bead
+  // through the pane like dye through water (a soft-edged mask), over the outgoing one; layout never moves.
+  // Reduced motion, or a keyboard press, swaps at once.
+  function choose(dev, btn, instant) {
+    var slug = btn.dataset.lens;
+    if (dev.dataset.lens === slug) return;
+    dev.dataset.lens = slug;
+    dev.querySelectorAll('.bead-b').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lens === slug)); });
+    var reduce = instant || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    dev.querySelectorAll('[data-stack]').forEach(function (st) {
+      if (st._a) st._a.finish();
+      var next = st.querySelector(':scope > [data-lens="' + slug + '"]'), prev = st.querySelector(':scope > :not([data-off])');
+      if (!next || next === prev) return;
+      next.removeAttribute('data-off');
+      var done = function () { next.classList.remove('incoming'); prev.setAttribute('data-off', ''); st._a = null; };
+      if (reduce) return done();
+      var s = st.getBoundingClientRect(), b = btn.querySelector('.bead').getBoundingClientRect();
+      next.style.setProperty('--x', (b.left + b.width / 2 - s.left) + 'px');
+      next.style.setProperty('--y', (b.top + b.height / 2 - s.top) + 'px');
+      next.classList.add('incoming');
+      st._a = next.animate([{ '--r': '0px' }, { '--r': (Math.hypot(s.width, s.height) * 1.15 + 40) + 'px' }], { duration: 600, easing: 'cubic-bezier(0.3, 0.55, 0.1, 1)' });
+      st._a.onfinish = done;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.bead-b'), dev = btn && btn.closest('[data-live]');
+    if (dev) choose(dev, btn, e.detail === 0);
+  });
+
+  var FRAMES = [
+    ['1', today({ theme: 'dark', lens: 'reader', lang: 'en' }), '<b>1 · Today, the Reader.</b> No lens: white light. The brief lies on the table, no glass over it. The lens control is two drops of glass, clear and unlit.'],
+    ['2', today({ theme: 'dark', lens: 'markets', lang: 'en' }), '<b>2 · Today, read as Markets.</b> The green drop is lit and throws its light down; the edition leads with what Finance / Trader has read, and that brief sits under a pane of green glass. Tap the drops.'],
+    ['3', sheet(), '<b>3 · The happening open, Markets.</b> A held sheet over Today. The count as the figure, one verbatim quote, the drops right above the pane they tint. Tap Reader: the glass clears.'],
+    ['4', record(), '<b>4 · The record, scrolled to its evidence.</b> Who reported it, in their own scripts and times; exact words; the story over days. No glass here: ink. The lens stays lit at the thumb.'],
+    ['7', today({ theme: 'dark', lens: 'reader', lang: 'ur' }), '<b>7 · Urdu.</b> The interface in Urdu, right to left: Qaumi Awaz\'s headline for the lead and Amarinder Singh\'s own words in Nastaliq, set tall. Lens names stay as the product names them.'],
+    ['6', today({ theme: 'light', lens: 'reader', lang: 'en' }), '<b>6 · Frame 1 in daylight.</b> On paper the drops cast a soft shadow with a bright core, as glass does on a page.'],
+    ['5', desk(), '<b>5 · Today at 1440, Markets.</b> A spread, not a stretched phone: the cover on the left, the pane and the light it lets onto the table on the right, the rest of the edition as type. Tap the drops.']
+  ];
+  document.getElementById('frames').innerHTML = FRAMES.map(function (f) {
+    return '<figure class="frame" id="f' + f[0] + '">' + f[1].replace('class="dev', 'data-live class="dev') + '<p>' + f[2] + '</p></figure>'; }).join('');
+
+  var set = '<span class="set" data-theme="dark">' + ['reader', 'markets', 'cyber'].map(function (s) { return bead(s, true).replace('<button', '<span').replace('</button>', '</span>').replace(' type="button"', ''); }).join('') + '</span>';
+  document.getElementById('notes').innerHTML = '<h2>The idea, in eight lines</h2><ol>' + [
+    '<b>The idea.</b> Prism is the name, so the interface does not draw optics; it holds one precious object, the lens, and makes it of glass. A professional reading is the same record seen through a tinted pane; the plain Reader is white light and needs no glass.',
+    '<b>The material, and where it is allowed.</b> Glass exists in two places only: the drops of the lens control (a floating control) and the pane laid over a brief read through a lens. Its text plate is 96% solid, so text never depends on what is behind it; the hue lives in the rim, where a pane shows its colour most, and in the light it lets through. Headlines, counts, quotes, rows and the record are solid ink on a warm near-black table.',
+    '<b>How a lens shows itself.</b> A drop in its shape' + set + 'clear lozenge for the Reader, a round green drop for Markets, a square violet pane for Cyber (drawn here from the API\'s lens set; the kit holds no Cyber reading for today\'s edition, so Today offers Reader and Markets). The chosen drop is lit; its name prints in its hue; its pane tints the brief; its light falls on the table. One hue per screen.',
+    '<b>What carries the rest.</b> The count is a light Newsreader figure (21, 19) with the scripts that reported it printed in their own letters; quotes are verbatim in the record\'s italic with speaker, role, outlet and time, reported speech upright and labelled; the story over days is a timeline of times and headlines. None of it has a hue.',
+    '<b>The signature.</b> The caustic: the small pool of coloured light a lit drop throws onto the table, down and away from the light, and the larger field of the same light behind its pane. It is the only colour field on any screen, and it only exists while a lens is chosen.',
+    '<b>The one motion.</b> Choosing a lens: the drop lights (260 ms), and the new reading diffuses out from the drop through the pane like dye through water (a soft-edged mask, 600 ms, ease-out), over the old one, in a stack that never moves the layout. Back to Reader, the glass clears the same way. Reduced motion or a keyboard press: an instant swap.',
+    '<b>Refused.</b> Any beam, ray, band, triangle or split; glass on cards, rows, sheets or text; glows, halos, neon rims, gradient text; blobs with no meaning; a purple-blue anything; lens hue on chrome, buttons or links; a coloured 4 px edge; pills and badges; an eyebrow above a headline; photos fetched from outside (the kit\'s photo URLs are external, so this comp has none, and the light comes from the lens).',
+    '<b>Fallbacks.</b> No backdrop-filter: the drops are drawn with gradients and lose only a slight blur of what passes under them. Reduced transparency or more contrast: the plate goes fully solid with a 2 px rim, the light pools go. Low-end phone: one tiny backdrop-filter per drop, no blur on anything that scrolls, the pools are static gradients with grain.'
+  ].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+  '<p style="margin-top:18px">Changed from the starting point: the Reader gets no glass at all (clear glass over plain text would be grey mud with nothing behind it), so a lens is felt as glass arriving; the drops carry the lens\'s shape, not just its hue; the text plate is solid and only the rim is translucent; and with a lens chosen, Today leads with what that lens has read, which spec 01 does not yet say.</p>';
+
+  P.ready([{ family: 'Newsreader', weight: 400, sample: 'Reported' }, { family: 'Anek Latin', weight: 400, sample: 'Today' }, { family: 'Geist Mono', weight: 400, sample: '14:21' },
+    { family: 'Noto Nastaliq Urdu', weight: 400, sample: P.samples.arab }]).then(function () {
+    document.querySelectorAll('[data-to]').forEach(function (s) { s.scrollTop = s.querySelector('#' + s.dataset.to).offsetTop - 330; });
+  });
+})();
+</script>
+</body>
+</html>
