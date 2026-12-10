@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.24] - 2026-12-10
+
+### Added — record matching can run its judge outside the match lock; it is off (T-010 phase 2)
+- **A second matching path, chosen by `PRISM_MATCH`** (`legacy`, `optimistic`; default `legacy`). The
+  optimistic path asks the judge with no lock held, then takes the match lock only for a short commit that
+  looks for reports attached meanwhile (same URL, a shared CVE id, or a gist inside the floor). It finds none
+  and commits, or judges only those and tries once more. It runs only with `PRISM_EVENT_VERIFY=confirm` and
+  the new column; otherwise the legacy path runs and one warning says why.
+- **`event_memberships.seq`**, a number given to each membership under the match lock, is how the commit sees
+  a rival that a clock would miss. New rows only; old rows stay empty. The migration re-runs after a failed
+  index build.
+- **`PRISM_CORRELATE_CONCURRENCY`** (default 1) is its own setting. Nothing raises it here.
+- **Still racing after one retry**, the report joins the verified record in hand, and founds a record only
+  when there is none. A record merged meanwhile is followed to its survivor.
+- **A report whose entity writes deadlock is retried three times, then redelivered**, and a redelivery on the
+  optimistic path writes the entities again.
+
+### Changed — on both paths
+- **A projection rebuild locks the record's row first**, so two rebuilds of one record, or a rebuild and a
+  record merge, cannot interleave.
+- **A report's entities are written in slug order, each slug once**, so concurrent writers cannot deadlock.
+
 ## [0.0.141.22] - 2026-12-10
 
 ### Fixed — the CI build says in one line that it has no API for the sitemap (T-009-d)

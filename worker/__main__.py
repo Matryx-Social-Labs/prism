@@ -402,15 +402,19 @@ async def main(stages: list[str]) -> None:
             )
         )
     if "correlation" in stages:
-        # Kept at 1 for throughput reasons only: match-or-create now takes an
+        # PRISM_CORRELATE_CONCURRENCY, default 1: match-or-create takes an
         # advisory lock on the database (correlation/consumer._attach) and an
         # article can belong to one event by constraint, so a second replica or
-        # a higher concurrency is safe, just serialised at the lock.
+        # a higher concurrency is safe, just serialised at the lock unless
+        # PRISM_MATCH=optimistic moves the judging outside it.
+        from common.config import get_settings
+
         tasks.append(
             asyncio.create_task(
                 stream.consume(
                     stream.ENRICHED_ITEMS, "correlation", handle_enriched_item,
                     consumer_name=f"cor-{CONSUMER_NAME}",
+                    concurrency=get_settings().prism_correlate_concurrency,
                 )
             )
         )

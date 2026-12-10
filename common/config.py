@@ -190,6 +190,12 @@ class Settings(BaseSettings):
     # off | shadow (verdicts kept, merges logged, none folded) | live.
     prism_record_merge: Literal["off", "shadow", "live"] = "off"
     prism_record_merge_interval_s: int = Field(3600, ge=60)
+    # How correlation matches (correlation/consumer): legacy judges under the
+    # match-or-create lock; optimistic judges outside it and re-checks rivals
+    # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.
+    prism_match: Literal["legacy", "optimistic"] = "legacy"
+    # Correlation stream workers (worker/__main__); above 1 only pays with optimistic.
+    prism_correlate_concurrency: int = Field(1, ge=1)
     # Breaking (correlation/heat.py): a record first reported in the last 3 h
     # reaching >= min_outlets outlets within 2 h of its first report, in >= min_languages
     # languages, unless its story was already covered. off | shadow (computed and
