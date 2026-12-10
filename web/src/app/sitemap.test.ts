@@ -16,9 +16,9 @@ import sitemap from "./sitemap";
 beforeEach(() => {
   api.fetchSubjects.mockResolvedValue({ nodes: [] });
   api.fetchFeed.mockResolvedValue([]);
-  api.fetchStateHubs.mockResolvedValue(null);
-  api.fetchArchive.mockResolvedValue(null);
-  fetchStorySitemap.mockResolvedValue(null);
+  api.fetchStateHubs.mockResolvedValue({ states: [] });
+  api.fetchArchive.mockResolvedValue({ days: [] });
+  fetchStorySitemap.mockResolvedValue({ stories: [] });
 });
 
 afterEach(() => {
@@ -49,10 +49,11 @@ describe("sitemap.xml stories", () => {
     await expect(sitemap()).rejects.toBe(down);
   });
 
-  it("throws at request time when the subject tree comes back null (a failed reply)", async () => {
+  // Each of these lists always exists: a null (a 404 or a failed reply) is a failure too.
+  it.each(["fetchSubjects", "fetchStateHubs", "fetchArchive", "fetchStorySitemap"] as const)("throws at request time when %s answers null", async (name) => {
     vi.stubEnv("NEXT_PHASE", "phase-production-server");
-    api.fetchSubjects.mockResolvedValue(null);
-    await expect(sitemap()).rejects.toThrow("/api/v1/subjects failed");
+    api[name].mockResolvedValue(null);
+    await expect(sitemap()).rejects.toThrow(/failed$/);
   });
 
   it("serves the static pages at build when every fetch fails", async () => {

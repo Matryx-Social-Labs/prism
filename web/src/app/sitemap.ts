@@ -23,10 +23,13 @@ const nullAtBuild = (e: unknown) => {
   if (building()) return null;
   throw e;
 };
+// Every list below is one the API always has: a null (a 404, or the subject
+// tree's failed reply) is a failure too, never an empty list.
+const listAtBuild = async <T>(reply: Promise<T | null>, path: string): Promise<T | null> =>
+  (await reply.catch(nullAtBuild)) ?? nullAtBuild(new Error(`${path} failed`));
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // fetchSubjects answers null only for a failed reply: the API always has a tree.
-  const tree = await fetchSubjects(revalidate).then((t) => t ?? nullAtBuild(new Error("/api/v1/subjects failed")), nullAtBuild);
+  const tree = await listAtBuild(fetchSubjects(revalidate), "/api/v1/subjects");
   const subjectNodes = (tree?.nodes ?? []).filter((n) => (n.story_count ?? 0) > 0);
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: "daily", priority: 1 },
@@ -73,7 +76,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     // The API has applied the story page's index rule already.
     const sitemap = await fetchStorySitemap(revalidate);
-    arcs = (sitemap?.stories ?? []).map((s) => ({
+    if (!sitemap) throw new Error("/api/v1/sitemap/stories failed"); // as listAtBuild, with the build's log below
+    arcs = sitemap.stories.map((s) => ({
       url: `${SITE_URL}/trending/${s.slug}`,
       // No changefreq or priority: most of these are stories that stopped moving, and
       // "hourly" would be false for them. Google and Bing read lastmod and ignore both.
@@ -97,8 +101,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // The state hubs and the day archive (audit 02, P1): their indexes always,
   // and a hub or a day only when it asks to be indexed (the API's floors). An
   // API that cannot answer at build leaves both out rather than guessing.
-  const hubs = await fetchStateHubs(revalidate).catch(nullAtBuild);
-  const archive = await fetchArchive(revalidate).catch(nullAtBuild);
+  const hubs = await listAtBuild(fetchStateHubs(revalidate), "/api/v1/regions/hubs");
+  const archive = await listAtBuild(fetchArchive(revalidate), "/api/v1/archive");
   const places: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/state`, changeFrequency: "daily", priority: 0.6 },
     ...(hubs?.states ?? []).filter((s) => s.indexable).map((s) => ({ url: `${SITE_URL}/state/${s.slug}`, changeFrequency: "hourly" as const, priority: 0.7 })),
