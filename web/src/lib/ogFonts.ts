@@ -75,6 +75,8 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
   if (hit) return hit;
 
   let data: ArrayBuffer | null = null;
+  // One limit for the face, shared by its style sheet and its file.
+  const signal = AbortSignal.timeout(FONT_TIMEOUT_MS);
   try {
     const axis = italic ? `ital,wght@1,${weight}` : `wght@${weight}`;
     const url =
@@ -84,11 +86,11 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
     // either, but the woff2 is a fraction of the size.
     const css = await fetch(url, {
       headers: { "User-Agent": "Mozilla/5.0 Chrome/120 Safari/537.36" },
-      signal: AbortSignal.timeout(FONT_TIMEOUT_MS),
+      signal,
     }).then((r) => (r.ok ? r.text() : ""));
     const src = css.match(/src:\s*url\(([^)]+)\)/)?.[1];
     if (src) {
-      const res = await fetch(src, { signal: AbortSignal.timeout(FONT_TIMEOUT_MS) });
+      const res = await fetch(src, { signal });
       if (res.ok) data = await res.arrayBuffer();
     }
   } catch {
@@ -96,7 +98,9 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
   }
   if (!data) return null;
   // First in, first out: the oldest face goes when the cache is full.
-  if (cache.size >= MAX_CACHED_FONTS) cache.delete(cache.keys().next().value!);
+  // An overwrite (two cards fetching one face at once) grows nothing, so evicts nothing.
+  const oldest = cache.keys().next().value;
+  if (oldest !== undefined && cache.size >= MAX_CACHED_FONTS && !cache.has(key)) cache.delete(oldest);
   cache.set(key, data);
   return data;
 }

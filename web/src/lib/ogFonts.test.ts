@@ -141,14 +141,15 @@ describe("loading a card's fonts", () => {
     expect(fetch).toHaveBeenCalled();
   });
 
-  it("gives up on every font request after 5 s", async () => {
+  // One 5 s limit per face, shared by its style sheet and its file: never 5 s each.
+  it("gives up on each face after 5 s in all", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const fetch = stubFonts();
-    await ogFonts("Each request can time out");
+    await ogFonts("Each face can time out");
     expect(fetch.mock.calls).toHaveLength(14);
-    expect(timeout.mock.calls).toEqual(Array(14).fill([5000]));
+    expect(timeout.mock.calls).toEqual(Array(7).fill([5000]));
     const signals = timeout.mock.results.map((r) => r.value);
-    for (const [, init] of fetch.mock.calls) expect(signals).toContain(init?.signal);
+    for (const signal of signals) expect(fetch.mock.calls.filter(([, init]) => init?.signal === signal)).toHaveLength(2);
     timeout.mockRestore();
   });
 });
