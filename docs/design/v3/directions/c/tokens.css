@@ -215,7 +215,8 @@ q { quotes: auto; }
 .partof a { margin-block: calc((1lh - var(--target)) / 2); text-align: left; }
 :root[dir="rtl"] .partof a, [data-edge="end"] > .partof a { text-align: right; }
 :root[dir="rtl"] [data-edge="end"] > .partof a { text-align: left; }
-/* The quote line's last part (outlet and time) keeps the separator's width */
+/* The quote line's last part: outlet · time never parts, a long name wraps inside itself; its separator keeps the line's width */
+.outlet-time { white-space: nowrap; } .outlet-time > bdi:first-child { white-space: normal; }
 .sep { display: inline-block; width: var(--sep); text-align: center; }
 .end .body { margin-top: var(--space-2); }
 

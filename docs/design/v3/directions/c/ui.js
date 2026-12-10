@@ -13,7 +13,7 @@
   // A link or a photograph's src from the data is http(s), or it is not followed.
   function url(u) { return /^https?:/i.test(u) ? esc(u) : '#'; }
   // Escaped, with a " · " kept on the line before it and a closing time kept with the word before it.
-  function glue(s) { return esc(String(s).replace(/ · /g, ' · ').replace(/ (\d[\d:]*)$/, ' $1')); }
+  function glue(s) { return esc(String(s).replace(/ · /g, '\u00a0· ').replace(/ (\d[\d:]*)$/, '\u00a0$1')); }
   // The same, with its Latin figures (counts, clock times, 9+) set in monospace. A count is stressed (500); a clock
   // time, and every figure of s when r is set (a time or a date: P.time, P.day), is regular.
   function fig(s, r) {
@@ -171,7 +171,9 @@
     var name = q.lang !== P.params.lang ? P.langName(q.lang) : null;
     var when = q.publishedAt ? P.time(q.publishedAt) : null; // only the time is a figure: an outlet's name keeps its digits in Anek (TV9)
     var bits = P.quoteLine(q).map(function (p) { return p === name ? '<bdi' + at(q.lang, p) + '>' + esc(p) + '</bdi>' : '<bdi>' + (p === when ? fig(p, true) : glue(p)) + '</bdi>'; });
-    var tail = 1 + (name ? 1 : 0) + (when ? 1 : 0), line = bits.slice(0, -tail).concat(bits.slice(-tail).join('\u2060<span class="sep" aria-hidden="true">·</span>\u2060'));
+    // Outlet · time is one part that never parts (README §4): a long name wraps inside itself, its time on its last line;
+    // the language is a part of its own, so where the three are wider than the line it stands above them.
+    var k = when ? 2 : 1, line = bits.slice(0, -k).concat('<span class="outlet-time">' + bits.slice(-k).join('<span class="sep" aria-hidden="true">·</span>') + '</span>');
     var words = q.speech === 'reported'
       ? stateLine(T('reportedSpeech')) + '<p class="body"' + at(q.lang, q.text) + '>' + esc(q.text) + '</p>'
       : '<blockquote' + at(q.lang, q.text) + '><q>' + esc(q.text) + '</q></blockquote>';
