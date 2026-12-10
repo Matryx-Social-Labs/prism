@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { rememberNext, safeNext } from "@/lib/next";
+import { useRouter, useSearchParams } from "next/navigation";
+import { afterSignIn, rememberNext, safeNext, takeNext } from "@/lib/next";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 
 import { Check } from "@/components/icons";
@@ -11,7 +11,7 @@ import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { track } from "@/lib/analytics";
 import { arrivedByLink, linkGoal } from "@/lib/attribution";
 import { ASK_QUESTIONS, LENS_READS } from "@/lib/billing";
-import { requestMagicLink } from "@/lib/session";
+import { requestMagicLink, saveSession, verifyCode } from "@/lib/session";
 
 // Server truths the copy leans on (common/config.py): a link lives 15 minutes
 // (prism_magic_token_ttl_min), and a second request for the same address inside
@@ -124,6 +124,7 @@ function SignIn() {
       <div className={col}>
         <LinkSent
           email={email.trim()}
+          next={next}
           resend={send}
           busy={busy}
           error={error}
@@ -205,7 +206,7 @@ function SignIn() {
 }
 
 /** "Check your inbox": where the link went, when it expires, and the two ways on if it has not come. */
-function LinkSent({ email, resend, busy, error, onDifferent }: { email: string; resend: () => Promise<boolean>; busy: boolean; error: string | null; onDifferent: () => void }) {
+function LinkSent({ email, next, resend, busy, error, onDifferent }: { email: string; next: string | null; resend: () => Promise<boolean>; busy: boolean; error: string | null; onDifferent: () => void }) {
   const [wait, setWait] = useState(RESEND_COOLDOWN_S);
   const [again, setAgain] = useState(false);
   useEffect(() => {
@@ -229,6 +230,7 @@ function LinkSent({ email, resend, busy, error, onDifferent }: { email: string; 
         {again ? "Another link is on its way to " : "A link is on its way to "}
         <b style={{ color: "var(--ink)", fontWeight: 600, overflowWrap: "anywhere" }}>{email}</b>. It expires in {LINK_TTL_MIN} minutes.
       </p>
+      <CodeForm email={email} next={next} />
       <div className="p-card grid gap-1.5">
         <p className="p-field__label">Not there after a minute?</p>
         <p style={{ font: "400 13px/1.5 var(--font-read)", color: "var(--ink-3)" }}>Look in spam or promotions.</p>
@@ -241,6 +243,66 @@ function LinkSent({ email, resend, busy, error, onDifferent }: { email: string; 
           <button type="button" onClick={onDifferent} className="p-btn p-btn--text px-0">Use a different email</button>
         </div>
       </div>
+    </>
+  );
+}
+
+/** The API's one 401 covers a code that is wrong, expired or used up (api/routes/auth.verify_code). */
+const codeFailure = (err: unknown) => {
+  if (err instanceof TypeError) return "Prism could not be reached. Check your connection and try again.";
+  const status = err instanceof Error ? err.cause : undefined;
+  if (status === 429) return "Too many codes tried. Try again in an hour, or open the link in the email.";
+  if (status === 401 || status === 422) return "That code is wrong or has expired.";
+  return "Prism could not check the code. Try again in a minute.";
+};
+
+const noSpaces = (v: string) => v.replace(/\s/g, "");
+
+/** The 6-digit code the same email carries, for a link that opens on another device. Ends as the link does. */
+function CodeForm({ email, next }: { email: string; next: string | null }) {
+  const router = useRouter();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!/^[0-9]{6}$/.test(code)) return setError("Enter the 6 digits from the email.");
+    setError(null);
+    setBusy(true);
+    try {
+      const { session, needsProfile } = await verifyCode(email, code, arrivedByLink());
+      saveSession(session);
+      router.replace(afterSignIn(needsProfile, takeNext("/feed", next)));
+    } catch (err) {
+      setError(codeFailure(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <p style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>The email also has a 6-digit code. You can type it here instead of opening the link.</p>
+      <form onSubmit={submit} noValidate className="grid gap-[18px]">
+        <TextField
+          label="6-digit code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          value={code}
+          onChange={(v) => setCode(noSpaces(v))}
+          // A pasted "123 456" is seven characters: maxLength would cut it before the spaces could go.
+          onPaste={(e) => {
+            e.preventDefault();
+            setCode(noSpaces(e.clipboardData.getData("text")));
+          }}
+          error={error ? <span role="alert">{error}</span> : undefined}
+        />
+        <button type="submit" disabled={busy} aria-busy={busy || undefined} className="p-btn p-btn--primary p-btn--lg p-btn--block">
+          {busy ? "Checking…" : "Sign in with the code"}
+        </button>
+      </form>
     </>
   );
 }
