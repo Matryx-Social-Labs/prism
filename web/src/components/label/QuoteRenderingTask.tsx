@@ -19,7 +19,7 @@
 import type { ReactNode } from "react";
 
 import { AnswerButtons, TaskFrame, type Answer } from "@/components/label/parts";
-import type { LabelRendering } from "@/lib/api";
+import type { LabelRendering } from "@/lib/label-api";
 import { langNative } from "@/lib/languages";
 import { KIND_QUESTION } from "@/lib/labeller";
 

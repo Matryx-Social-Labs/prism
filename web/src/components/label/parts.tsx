@@ -13,7 +13,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { Brand } from "@/components/Brand";
 import { ArrowLeft, ArrowRight, Check, Close, Dash, InfoIcon } from "@/components/icons";
-import type { AttachChoice } from "@/lib/api";
+import type { AttachChoice } from "@/lib/label-api";
 
 /** The highlight on the words a question is about. */
 export const MARK: CSSProperties = {

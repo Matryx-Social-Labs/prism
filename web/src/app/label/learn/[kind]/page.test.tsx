@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
 
 import LearnTask from "@/app/label/learn/[kind]/page";
-import type { LabelGuide } from "@/lib/api";
+import type { LabelGuide } from "@/lib/label-api";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 const notFound = vi.hoisted(() => vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }));

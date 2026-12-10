@@ -15,7 +15,7 @@
 
 import { ATTACH_CHOICES } from "@/components/label/AttachTask";
 import { EndScreen, Lede, Verdict } from "@/components/label/parts";
-import type { LabelFeedback, LabelResult, LabelTask } from "@/lib/api";
+import type { LabelFeedback, LabelResult, LabelTask } from "@/lib/label-api";
 import { KIND_QUESTION } from "@/lib/labeller";
 
 /** "1", "1 and 3", "1, 2 and 4". */

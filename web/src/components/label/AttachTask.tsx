@@ -17,7 +17,7 @@
 import type { ReactNode } from "react";
 
 import { AnswerButton, TaskFrame, type Answer } from "@/components/label/parts";
-import type { AttachChoice, LabelAttachPair } from "@/lib/api";
+import type { AttachChoice, LabelAttachPair } from "@/lib/label-api";
 import { KIND_QUESTION } from "@/lib/labeller";
 import { langName } from "@/lib/languages";
 

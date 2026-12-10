@@ -19,7 +19,7 @@ import { Check, Dash } from "@/components/icons";
 import { BackToWorkspace, MARK, Small, Title, Verdict, markKind } from "@/components/label/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { Alert } from "@/components/ui";
-import type { GuideBlock, LabelGuide } from "@/lib/api";
+import type { GuideBlock, LabelGuide } from "@/lib/label-api";
 
 /** **strong**, *emphasis* and ==highlight==, and nothing else. */
 export function Rich({ text }: { text: string }) {
