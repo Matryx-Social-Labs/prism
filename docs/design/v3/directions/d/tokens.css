@@ -253,6 +253,8 @@ svg { flex: none; }
 .shell[data-kind="record"] .mast-row .mast-menu { display: inline-flex; flex: none; margin-inline: auto calc(-1 * var(--s-2)); } /* its icon on the gutter */
 .rail { padding: 0 var(--gutter); }
 .rail-more { display: none; }
+/* a side scroller (the rail, the detail pane) brings a focused link in with room for its ring and halo (ruling M2) */
+.rail, .detail { scroll-padding-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); }
 .page { padding: 0 var(--gutter) var(--s-8); min-width: 0; }
 .detail { display: none; }
 .col { min-width: 0; display: flex; flex-direction: column; }
