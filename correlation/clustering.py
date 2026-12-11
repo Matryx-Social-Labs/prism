@@ -627,17 +627,20 @@ async def _boilerplate_body(session: AsyncSession, embedding: list[float], title
                         LIMIT 1) AS founder_title
                 FROM events e
                 WHERE e.embedding IS NOT NULL AND e.merged_into IS NULL
-                  AND (e.embedding <=> CAST(:vec AS vector)) <= :identical
                   AND (CAST(:published_at AS timestamptz) IS NULL
                        OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
                 ORDER BY dist ASC
                 LIMIT 1
                 """
             ),
-            {"vec": vector_literal, "identical": max_dist, "published_at": published_at},
+            {"vec": vector_literal, "published_at": published_at},
         )
     ).first()
-    if row is None or not row.founder_title:
+    # The distance is compared here, not in the WHERE: the HNSW scan returns rows
+    # in distance order and post-filters, so a distance predicate that rejects
+    # every row ran it to hnsw.max_scan_tuples on every no-match (measured
+    # 2026-12-12: 210k buffers and ~1 s warm, against 1.1k and 13 ms). Same result.
+    if row is None or not (row.dist <= max_dist) or not row.founder_title:  # NaN is no match
         return False
     share = title_share(title, row.founder_title)
     if share is None or share >= RELATED_TITLE_SHARE:
@@ -656,21 +659,19 @@ async def _match_by_embedding(
             SELECT e.id, (e.embedding <=> CAST(:vec AS vector)) AS dist
             FROM events e
             WHERE e.embedding IS NOT NULL AND e.merged_into IS NULL
-              AND (e.embedding <=> CAST(:vec AS vector)) <= :threshold
               AND (CAST(:published_at AS timestamptz) IS NULL
                    OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
             ORDER BY dist ASC
             LIMIT 1
             """
         ),
-        {"vec": vector_literal, "threshold": EMBEDDING_DISTANCE_THRESHOLD, "published_at": published_at},
+        {"vec": vector_literal, "published_at": published_at},
     )
     row = result.first()
-    if row:
-        return Match(
-            event_id=row.id, match_type="embedding", match_score=1.0 - float(row.dist)
-        )
-    return None
+    # Compared here rather than in the WHERE, for the reason in _boilerplate_body.
+    if row is None or not (row.dist <= EMBEDDING_DISTANCE_THRESHOLD):  # NaN is no match
+        return None
+    return Match(event_id=row.id, match_type="embedding", match_score=1.0 - float(row.dist))
 
 
 GIST_CANDIDATES = 5

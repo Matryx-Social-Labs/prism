@@ -12,13 +12,14 @@ that makes all-sector ingestion affordable.
 import asyncio
 import calendar
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
 import feedparser
 import httpx
 
+from common import alerts
 from common.logging import get_logger
 from common.schemas import RawItemEnvelope
 from ingestion.base import (
@@ -123,7 +124,11 @@ FEEDS: list[FeedSpec] = [
     # so a story clears the >=2-source corroboration bar within the language
     # instead of landing as a single-source record every time.
     FeedSpec("mathrubhumi", "https://www.mathrubhumi.com/sitemaps/mathrubhumi/rss", state="IN-KL"),
-    FeedSpec("madhyamam", "https://www.madhyamam.com/feeds.xml", state="IN-KL"),
+    # Since 2026-12-08 the publisher serves a browser challenge to every
+    # automated client (the feed and robots.txt alike, from any address). It is
+    # not being passed; the legal question is open (PRISM-104). Re-enable only
+    # on its answer.
+    FeedSpec("madhyamam", "https://www.madhyamam.com/feeds.xml", state="IN-KL", enabled=False),
     FeedSpec("manoramaonline", "https://www.manoramaonline.com/news/latest-news.feeds.rss.xml", state="IN-KL"),
     # Odia and Assamese: new to this registry (see common/languages.py for the
     # display-name entries added alongside — LAUNCH_LANGUAGES is untouched).
@@ -184,6 +189,12 @@ USER_AGENT = "Prism/1.0 (+readprism.news)"
 SPEC_BY_SLUG: dict[str, FeedSpec] = {spec.slug: spec for spec in FEEDS}
 RSS_CONCURRENCY = 8
 IST = ZoneInfo("Asia/Kolkata")
+# A feed that fails this many polls in a row (an hour at the 5-minute cadence) is
+# refused: logged once, emailed to the founders, then asked only every
+# FEED_REFUSED_RETRY_MINUTES (2026-12-10: three feeds 403'd 233 polls each, and
+# nobody was told).
+FEED_REFUSED_AFTER = 12
+FEED_REFUSED_RETRY_MINUTES = 30
 
 
 def _conditional_headers(watermark: dict) -> dict[str, str]:
@@ -202,6 +213,7 @@ def _response_watermark(current: dict, response: httpx.Response) -> dict:
     out.update({
         "rss_last_checked_at": datetime.now(UTC).isoformat(),
         "rss_last_status": response.status_code,
+        "rss_fail_count": 0,  # only ever called with a 200 or a 304
     })
     for header, key in (("etag", "rss_etag"), ("last-modified", "rss_last_modified")):
         if response.headers.get(header):
@@ -214,38 +226,103 @@ def _response_watermark(current: dict, response: httpx.Response) -> dict:
     return out
 
 
+def _resting(watermark: dict) -> bool:
+    """A refused feed waits FEED_REFUSED_RETRY_MINUTES between attempts."""
+    if int(watermark.get("rss_fail_count") or 0) < FEED_REFUSED_AFTER or not watermark.get("rss_last_checked_at"):
+        return False
+    since = datetime.now(UTC) - datetime.fromisoformat(watermark["rss_last_checked_at"])
+    return since < timedelta(minutes=FEED_REFUSED_RETRY_MINUTES)
+
+
+async def _refused(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
+    """Log the refusal once per outage; ask for the alert on every failed poll
+    (notify's throttle sends one a day, and one call is lost while Redis is down)."""
+    fails = watermark["rss_fail_count"]
+    status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+    last = watermark.get("rss_last_success_at")
+    if fails == FEED_REFUSED_AFTER:
+        logger.error("feed_refused", feed=spec.slug, status=status, last_success_at=last, fail_count=fails,
+                     error=watermark.get("rss_last_error"))
+    else:
+        logger.debug("rss_fetch_failed", feed=spec.slug, status=status, fail_count=fails)
+    await alerts.notify(
+        f"feed_refused:{spec.slug}",
+        f"Feed {spec.slug} has failed {fails} polls in a row",
+        f"The {spec.slug} feed has failed {fails} consecutive polls (last status: {status or 'no response'}). "
+        f"It last delivered at {last or 'an unknown time'}. It is now asked every {FEED_REFUSED_RETRY_MINUTES} "
+        "minutes, and a recovery is logged as feed_recovered.",
+        every_hours=24,
+    )
+
+
+def _log_recovery(spec: FeedSpec, watermark: dict) -> None:
+    fails = int(watermark.get("rss_fail_count") or 0)
+    if fails >= FEED_REFUSED_AFTER:
+        logger.info("feed_recovered", feed=spec.slug, fail_count=fails,
+                    last_success_at=watermark.get("rss_last_success_at"))
+
+
+async def _record_failure(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
+    """A failed fetch: count it, keep the last good validators, and say so once."""
+    # A feed failure is isolated from the other 26 concurrent requests.
+    # Keep the last good validators and expose when/why this source failed.
+    watermark = dict(watermark)
+    watermark.update({
+        "rss_last_checked_at": datetime.now(UTC).isoformat(),
+        "rss_last_error": f"{type(exc).__name__}: {exc}"[:500],
+        "rss_fail_count": int(watermark.get("rss_fail_count") or 0) + 1,
+    })
+    try:
+        await set_watermark(spec.slug, watermark)
+    except Exception:
+        logger.exception("rss_watermark_failed", feed=spec.slug)
+    if watermark["rss_fail_count"] >= FEED_REFUSED_AFTER:
+        try:
+            await _refused(spec, watermark, exc)
+        except Exception:
+            logger.exception("feed_alert_failed", feed=spec.slug)
+        return
+    if isinstance(exc, httpx.HTTPStatusError):
+        # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
+        logger.warning("rss_fetch_failed", feed=spec.slug, status=exc.response.status_code,
+                       host=exc.request.url.host)
+    else:
+        logger.exception("rss_fetch_failed", feed=spec.slug)
+
+
 async def _collect_one(
     client: httpx.AsyncClient, spec: FeedSpec, semaphore: asyncio.Semaphore,
 ) -> int:
     async with semaphore:
-        watermark: dict = {}
         try:
             watermark = await get_watermark(spec.slug)
+        except Exception:
+            # Our database, not the feed: writing a fresh row now would wipe its
+            # validators, last success and fail count. Skip it this poll.
+            logger.exception("rss_watermark_read_failed", feed=spec.slug)
+            return 0
+        if _resting(watermark):
+            return 0
+        # Only the fetch and the parse count against the feed.
+        try:
             response = await client.get(spec.url, headers=_conditional_headers(watermark))
-            if response.status_code == 304:
-                await set_watermark(spec.slug, _response_watermark(watermark, response))
-                logger.info("collector_not_modified", collector=f"rss:{spec.slug}")
-                return 0
-            response.raise_for_status()
-            parsed = await asyncio.to_thread(feedparser.parse, response.text)
+            if response.status_code != 304:
+                response.raise_for_status()
+                parsed = await asyncio.to_thread(feedparser.parse, response.text)
+                # A challenge page answers 200 (or Madhyamam's empty 202) and parses
+                # to nothing; a real feed with no items still has a version.
+                if not parsed.entries and (parsed.bozo or not parsed.get("version")):
+                    raise ValueError(f"not a feed (HTTP {response.status_code})")
         except Exception as exc:
-            # A feed failure is isolated from the other 26 concurrent requests.
-            # Keep the last good validators and expose when/why this source failed.
-            watermark = dict(watermark)
-            watermark.update({
-                "rss_last_checked_at": datetime.now(UTC).isoformat(),
-                "rss_last_error": f"{type(exc).__name__}: {exc}"[:500],
-            })
+            await _record_failure(spec, watermark, exc)
+            return 0
+        _log_recovery(spec, watermark)
+        if response.status_code == 304:
             try:
-                await set_watermark(spec.slug, watermark)
+                await set_watermark(spec.slug, _response_watermark(watermark, response))
             except Exception:
                 logger.exception("rss_watermark_failed", feed=spec.slug)
-            if isinstance(exc, httpx.HTTPStatusError):
-                # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
-                logger.warning("rss_fetch_failed", feed=spec.slug, status=exc.response.status_code,
-                               host=exc.request.url.host)
-            else:
-                logger.exception("rss_fetch_failed", feed=spec.slug)
+            logger.info("collector_not_modified", collector=f"rss:{spec.slug}")
             return 0
 
         envelopes: list[RawItemEnvelope] = []
@@ -277,6 +354,7 @@ async def _collect_one(
             failed.update({
                 "rss_last_checked_at": datetime.now(UTC).isoformat(),
                 "rss_last_error": f"persist {type(exc).__name__}: {exc}"[:500],
+                "rss_fail_count": 0,  # the feed answered; the failure is ours
             })
             try:
                 await set_watermark(spec.slug, failed)
