@@ -78,6 +78,14 @@ def test_a_story_photo_stored_as_http_is_served_as_https():
     assert [p["url"] for p in _photos_out(rows, {})] == ["https://cms.therecord.media/a.jpg"]
 
 
+def test_a_story_photo_with_no_usable_address_is_left_out():
+    rows = [
+        {"image_url": "/img/a.jpg", "url": "https://x.in/a", "source_slug": "s"},
+        {"image_url": "https://x.in/b.jpg", "url": "https://x.in/b", "source_slug": "s"},
+    ]
+    assert [p["url"] for p in _photos_out(rows, {})] == ["https://x.in/b.jpg"]
+
+
 @pytest.mark.asyncio(loop_scope="session")
 async def test_a_development_photo_stored_as_http_is_served_as_https(monkeypatch):
     import api.queries.stories as stories

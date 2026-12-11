@@ -256,11 +256,12 @@ async def _photo_rows(db: AsyncSession, member_ids_per_story: list[list], limit:
 def _photos_out(rows: list[dict], reg: dict) -> list[dict]:
     return [
         {
-            "url": hi_res(r["image_url"]),
+            "url": url,
             "article_url": r["url"],
             "outlet": next(iter(outlet_refs([r["source_slug"]], reg)), None),
         }
         for r in rows
+        if (url := hi_res(r["image_url"])) is not None
     ]
 
 
