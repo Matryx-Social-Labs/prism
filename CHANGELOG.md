@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.83] - 2026-12-12
+
+### Changed — the feeds live in the `sources` table, not in code (T-015 phase 1)
+- **Why:** the 62 feeds were hardcoded entries in `ingestion/rss.py`, so adding or pausing one needed a code
+  change and a deploy, and `common/outlets.py` imported the collector to read them.
+- **`sources` gains** `url`, `sector`, `subsector`, `state`, `enabled` (default off) and `paused_reason`, with a
+  check that nothing is enabled without a url. Migration `d9fa96a99d12` fills today's 62 rows from a frozen
+  copy, only where a row has no url yet, so corrected names and publishers are left alone. The four feeds
+  that were off (PIB, SEBI, Business Standard, Madhyamam) arrive off, each with its reason.
+- **The collector reads the enabled rows on every cycle**, so a row change takes effect on the next poll.
+  There is no fallback to a list in code: a failed read is a failed cycle (`collector_failed`), and no
+  enabled source at all logs `sources_none_enabled` and emails the founders once a day.
+- **The classifier takes a feed's sector from the row** and checks it against the taxonomy: an empty or
+  unknown sector goes through the relevance gate and logs `source_sector_invalid`.
+- **`common/outlets.py` imports nothing from `ingestion`** (pinned by `tests/test_import_direction.py`).
+  `ingestion/seed.py` is gone; the migration seeds a fresh database.
+- **The worker waits for `sources.enabled`** at start-up, so it never runs against the old schema.
+- The collector's client refuses a non-public address on every request and redirect; that check's DNS
+  lookup now runs off the event loop for every fetcher that uses it.
+- **Rollback:** `alembic downgrade c6d9e7b01c93` from the new image before the old image is deployed. A
+  downgrade followed by an upgrade resets every source to the seed.
 ## [0.0.141.79] - 2026-12-12
 
 ### Fixed — the feed, subject, entity, entity-sitemap and search queries pick their rows on the listing (T-096-b phase 2)

@@ -1,7 +1,7 @@
 """sources: the table is the registry (url, sector, subsector, state, enabled, paused_reason), seeded
 
 Revision ID: d9fa96a99d12
-Revises: 71405fdc1fd5
+Revises: c6d9e7b01c93
 Create Date: 2026-12-12 00:00:00.000000
 
 Until now the feed list lived in code (ingestion/rss.py FEEDS) and each source's
@@ -17,7 +17,7 @@ so a second run gives the same rows.
 
 A downgrade followed by an upgrade resets every row to this seed: pauses made
 later are lost, and sources added later keep their row but lose url and enabled.
-To roll back, run `alembic downgrade 71405fdc1fd5` from the NEW image before the old image is deployed.
+To roll back, run `alembic downgrade c6d9e7b01c93` from the NEW image before the old image is deployed.
 """
 
 from collections.abc import Sequence
@@ -27,7 +27,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
 revision: str = "d9fa96a99d12"
-down_revision: str | None = "71405fdc1fd5"
+down_revision: str | None = "c6d9e7b01c93"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
