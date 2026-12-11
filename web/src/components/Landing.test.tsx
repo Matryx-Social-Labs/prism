@@ -118,6 +118,14 @@ describe("Landing", () => {
     expect(screen.getByRole("link", { name: "Read it on the story" })).toHaveAttribute("href", "/story/lead");
   });
 
+  it("says when the outlets were last read from /sources, not from the record (T-033-b)", async () => {
+    fetchFeed.mockResolvedValue([row("lead")]);
+    fetchEvent.mockImplementation(async (id: string) => record(id));
+    fetchSources.mockResolvedValue({ outlets: 27, checked_at: new Date(Date.now() - 3 * 60_000).toISOString(), feeds: [] });
+    render(await Landing());
+    expect(screen.getByRole("link", { name: "4 of 27 monitored outlets" }).parentElement!.textContent).toMatch(/· checked 3m ago/);
+  });
+
   it("showcases words two outlets printed, not whatever the record lists first", async () => {
     // Audit P0 #2: the landing took claims[0], and printed Majithia's post on X
     // as the SSP's. It now leads with a checked quote more than one outlet carried.

@@ -437,7 +437,7 @@ async def event_perspectives(db: AsyncSession, event_id: uuid.UUID):
             text(
                 """
                 SELECT label, origin_country, summary, member_articles
-                FROM perspectives WHERE event_id = :eid ORDER BY created_at
+                FROM perspectives WHERE event_id = :eid ORDER BY created_at, id
                 """
             ),
             {"eid": str(event_id)},
@@ -456,7 +456,7 @@ async def event_impacts(db: AsyncSession, event_id: uuid.UUID):
                 FROM impacts i
                 LEFT JOIN entities en ON en.id = i.entity_id
                 WHERE i.event_id = :eid
-                ORDER BY i.created_at
+                ORDER BY i.created_at, i.id
                 """
             ),
             {"eid": str(event_id)},

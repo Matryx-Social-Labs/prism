@@ -115,29 +115,28 @@ def test_no_tone_label_in_the_reader_payload():
     assert "stance" not in PerspectiveOut.model_fields
 
 
-@pytest.mark.asyncio(loop_scope="session")
-async def test_the_event_carries_the_denominator_and_no_stance():
+class _ER:
+    def __init__(self, sql, eid, rows): self.sql, self.eid, self.rows = sql, eid, rows
+    def mappings(self): return self
+    def scalars(self): return self
+    def first(self):
+        if "FROM events WHERE id" in self.sql:
+            return {"id": self.eid, "title": "t", "headline_by": None, "summary": "s", "sector": None, "subsector": None,
+                    "image_url": None, "regions": [], "occurred_at": None, "last_updated_at": NOW, "projection": {}}
+        return None
+    def all(self): return self.rows if "FROM sources WHERE enabled" in self.sql else []
+
+
+async def _get_event(eid, rows, seen=None, headers=None):
+    """GET /events/{eid} against a fake session whose sources table holds `rows`."""
     import api.routes.events as events
     from api.main import app
 
-    eid = uuid.uuid4()
-    seen: list[str] = []
-
-    class _ER:
-        def __init__(self, sql): self.sql = sql
-        def mappings(self): return self
-        def scalars(self): return self
-        def first(self):
-            if "FROM events WHERE id" in self.sql:
-                return {"id": eid, "title": "t", "headline_by": None, "summary": "s", "sector": None, "subsector": None,
-                        "image_url": None, "regions": [], "occurred_at": None, "last_updated_at": NOW, "projection": {}}
-            return None
-        def all(self): return ROWS if "FROM sources WHERE enabled" in self.sql else []
-
     class _ES:
         async def execute(self, stmt, params=None, *a, **kw):
-            seen.append(str(stmt))
-            return _ER(str(stmt))
+            if seen is not None:
+                seen.append(str(stmt))
+            return _ER(str(stmt), eid, rows)
 
     async def fake_db():
         yield _ES()
@@ -145,13 +144,34 @@ async def test_the_event_carries_the_denominator_and_no_stance():
     app.dependency_overrides[events.get_db] = fake_db
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-            r = await c.get(f"/api/v1/events/{eid}")
+            return await c.get(f"/api/v1/events/{eid}", headers=headers or {})
     finally:
         app.dependency_overrides.pop(events.get_db, None)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_event_carries_the_denominator_and_no_stance():
+    seen: list[str] = []
+    r = await _get_event(uuid.uuid4(), ROWS, seen)
     assert r.status_code == 200, r.text
     assert r.json()["monitored_outlets"] == 4
-    assert r.json()["monitored_checked_at"] == ROWS[0]["watermark"]["rss_last_checked_at"]
     assert not any("'stance'" in sql for sql in seen), "the tone label is not even read"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_record_etag_holds_when_the_collector_polls_again():
+    """T-033-b: the collector's poll time rode in every record, so its ETag changed
+    every five minutes and differed between API processes. The poll time lives on
+    /sources; an unchanged record keeps its tag across a later poll."""
+    eid = uuid.uuid4()
+    first = await _get_event(eid, ROWS)
+    outlets.reset_monitored_cache()
+    later = [{**r, "watermark": _wm(ago=timedelta(0))} if r["watermark"] else r for r in ROWS]
+    second = await _get_event(eid, later)
+    assert first.status_code == second.status_code == 200, second.text
+    assert first.headers["etag"] == second.headers["etag"]
+    again = await _get_event(eid, later, headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
 
 
 async def test_against_the_table_a_paused_feed_is_not_monitored():
