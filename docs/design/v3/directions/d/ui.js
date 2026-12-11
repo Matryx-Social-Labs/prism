@@ -70,10 +70,24 @@
     writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…'],
     // said once before a record's reports (ruling M3): no mark on each link, the outlet is named before its headline
     reportsLeave: ['Each headline opens its report on the publisher\'s site.', 'हर शीर्षक प्रकाशक की साइट पर उसकी रिपोर्ट खोलता है।',
-      'ಪ್ರತಿ ಶೀರ್ಷಿಕೆಯು ಪ್ರಕಾಶಕರ ತಾಣದಲ್ಲಿ ಅದರ ವರದಿಯನ್ನು ತೆರೆಯುತ್ತದೆ.', 'ہر سرخی ناشر کی سائٹ پر اس کی رپورٹ کھولتی ہے۔']
+      'ಪ್ರತಿ ಶೀರ್ಷಿಕೆಯು ಪ್ರಕಾಶಕರ ತಾಣದಲ್ಲಿ ಅದರ ವರದಿಯನ್ನು ತೆರೆಯುತ್ತದೆ.', 'ہر سرخی ناشر کی سائٹ پر اس کی رپورٹ کھولتی ہے۔'],
+    // spec 02 (What opens from Following; Could not save), English verbatim; the state words of a switch (spec 03's on / off)
+    alertsStory: ['Alerts for this story', 'इस ख़बर के अलर्ट', 'ಈ ಸುದ್ದಿಯ ಎಚ್ಚರಿಕೆಗಳು', 'اس خبر کے الرٹ'],
+    alertsWhen: ['When a development is reported by 2 or more outlets. At most 3 a day.', 'जब किसी घटनाक्रम की रिपोर्ट 2 या ज़्यादा संस्थान करें। दिन में अधिकतम 3।',
+      'ಒಂದು ಬೆಳವಣಿಗೆಯನ್ನು 2 ಅಥವಾ ಹೆಚ್ಚು ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು ವರದಿ ಮಾಡಿದಾಗ. ದಿನಕ್ಕೆ ಹೆಚ್ಚೆಂದರೆ 3.', 'جب کسی پیش رفت کی رپورٹ 2 یا زیادہ ادارے کریں۔ دن میں زیادہ سے زیادہ 3۔'],
+    unfollow: ['Unfollow', 'नज़र हटाएँ', 'ಅನುಸರಣೆ ನಿಲ್ಲಿಸಿ', 'نظر ہٹائیں'],
+    notSaved: ['That did not save. Try again.', 'यह सहेजा नहीं गया। फिर कोशिश करें।', 'ಇದು ಉಳಿಯಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'یہ محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔'],
+    notSavedRow: ['That did not save.', 'यह सहेजा नहीं गया।', 'ಇದು ಉಳಿಯಲಿಲ್ಲ.', 'یہ محفوظ نہیں ہوا۔'], // ruling R3 3C: a row's toast; the control is the retry
+    on: ['On', 'चालू', 'ಆನ್', 'آن'],
+    off: ['Off', 'बंद', 'ಆಫ್', 'آف'],
+    // ruling R1 1B: a record's corrected line and its Corrections section (DESIGN.md, Numbers)
+    corrected: ['Corrected {day}', '{day} को सुधारा गया', '{day} ರಂದು ತಿದ್ದಲಾಗಿದೆ', '{day} کو تصحیح کی گئی'],
+    corrSource: ['The outlet corrected its report.', 'संस्थान ने अपनी रिपोर्ट सुधारी।', 'ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ ತನ್ನ ವರದಿಯನ್ನು ತಿದ್ದಿದೆ.', 'ادارے نے اپنی رپورٹ کی تصحیح کی۔'],
+    corrPrism: ['{brand} corrected its own error.', '{brand} ने अपनी ग़लती सुधारी।', '{brand} ತನ್ನದೇ ತಪ್ಪನ್ನು ತಿದ್ದಿದೆ.', '{brand} نے اپنی غلطی کی تصحیح کی۔']
   };
   function dt(key, vars) { // a number is printed as a count; a name as it is
     var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
+    vars = Object.assign({ brand: P.brand.name }, vars);
     return s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
   }
   UI.dt = dt;
@@ -148,6 +162,54 @@
     return (h1 ? '<h1>' + lab + '</h1>' : lab) + '<div class="field' + (cls ? ' ' + cls : '') + '">' + icon('search') +
       '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto"' + (err ? ' aria-invalid="true" aria-describedby="' + err + '"' : '') + '>' +
       (val ? '<button type="button" class="linkish" data-clear>' + esc(t('clear')) + '</button>' : '') + '</div>';
+  };
+  // A switch (form-inputs.md; ruling R4 4C, D1's lean until the board's pick): the whole row is the control, a
+  // button with role="switch"; its name is the label, its sentence the description; the state is the word beside
+  // the capsule (On / Off), never the knob's place alone. o: {cls (is-focus, is-pressed), attrs}
+  UI.switchRow = function (label, desc, on, o) {
+    o = o || {};
+    var lid = id('swl'), did = id('swd');
+    return '<button type="button" class="sw' + (o.cls ? ' ' + o.cls : '') + '" role="switch" aria-checked="' + !!on + '" aria-labelledby="' + lid + '"' +
+      (desc ? ' aria-describedby="' + did + '"' : '') + (o.attrs || '') + '><span class="sw-l" id="' + lid + '">' + esc(label) + '</span>' +
+      (desc ? '<span class="sw-d" id="' + did + '">' + esc(desc) + '</span>' : '') + '<span class="sw-c" aria-hidden="true"><span class="sw-w">' +
+      '<span data-w="on"' + (on ? ' class="on"' : '') + '>' + esc(dt('on')) + '</span><span data-w="off"' + (on ? '' : ' class="on"') + '>' + esc(dt('off')) + '</span></span>' +
+      '<span class="sw-t"></span></span></button>';
+  };
+  // A text field (form-inputs.md): the label above, the help under it; an error is words in an alert under the field
+  // (ruling R4 4A), never the 2 px edge. o: {type, value, help, err (the error line's words), busy (Saving… replaces the
+  // help), cls, autocomplete}
+  UI.textField = function (label, o) {
+    o = o || {};
+    var fid = id('tf'), hid = id('tfh'), eid = id('tfe'), desc = [o.help || o.busy ? hid : null, o.err ? eid : null].filter(Boolean).join(' ');
+    return '<div class="tf"' + (o.busy ? ' aria-busy="true"' : '') + '><label class="label" for="' + fid + '">' + esc(label) + '</label>' +
+      '<input class="tf-i' + (o.cls ? ' ' + o.cls : '') + '" id="' + fid + '" type="' + (o.type || 'text') + '" value="' + esc(o.value || '') + '"' +
+      (o.autocomplete ? ' autocomplete="' + o.autocomplete + '"' : '') + ' dir="auto"' + (desc ? ' aria-describedby="' + desc + '"' : '') + (o.err ? ' aria-invalid="true"' : '') + '>' +
+      (o.help || o.busy ? '<p class="tf-h" id="' + hid + '">' + esc(o.busy || o.help) + '</p>' : '') +
+      (o.err ? '<p class="state" id="' + eid + '" role="alert">' + esc(o.err) + '</p>' : '') + '</div>';
+  };
+  // A native select styled as the small field, with the disclosure icon; after: text beside it (a time's zone).
+  // opts: [[value, label, lang]]. o: {value, help, after, cls}
+  UI.select = function (label, opts, o) {
+    o = o || {};
+    var fid = id('sel'), hid = id('selh');
+    return '<div class="tf"><label class="label" for="' + fid + '">' + esc(label) + '</label><span class="sel-row"><span class="sel">' +
+      '<select id="' + fid + '"' + (o.cls ? ' class="' + o.cls + '"' : '') + (o.help ? ' aria-describedby="' + hid + '"' : '') + '>' + opts.map(function (x) {
+        return '<option value="' + esc(x[0]) + '"' + (x[0] === o.value ? ' selected' : '') + (x[2] ? la(x[2]) : '') + '>' + esc(x[1]) + '</option>';
+      }).join('') + '</select>' + icon('chevron', 'i--s') + '</span>' + (o.after ? '<span class="facts">' + esc(o.after) + '</span>' : '') + '</span>' +
+      (o.help ? '<p class="tf-h" id="' + hid + '">' + esc(o.help) + '</p>' : '') + '</div>';
+  };
+  // Choice rows (form-inputs.md; ruling R4 4B, D1's lean): the real input visually hidden, the row its label; chosen is the
+  // 2 px ink edge, ink and weight 600, and in a multiple choice a check icon too. items: [[value, name, lang, second line]]
+  UI.choices = function (legend, items, o) { // o: {multi, chosen: [values], desc, name, cls: {value: 'is-focus'}}
+    o = o || {};
+    var nm = o.name || id('ch'), did = o.desc ? id('chd') : '';
+    return '<fieldset class="chs"' + (did ? ' aria-describedby="' + did + '"' : '') + '><legend class="label">' + esc(legend) + '</legend>' +
+      (did ? '<p class="sec-l" id="' + did + '">' + esc(o.desc) + '</p>' : '') + '<div class="ch-list">' + items.map(function (x) {
+        var on = (o.chosen || []).indexOf(x[0]) >= 0, st = (o.cls || {})[x[0]];
+        return '<label class="ch' + (st ? ' ' + st : '') + '"><input class="vh" type="' + (o.multi ? 'checkbox' : 'radio') + '" name="' + nm + '" value="' + esc(x[0]) + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="ch-t"><span class="ch-l"' + (x[2] ? la(x[2]) : '') + '>' + esc(x[1]) + '</span>' + (x[3] ? '<span class="ch-s">' + esc(x[3]) + '</span>' : '') + '</span>' +
+          icon('check', 'ch-k') + '</label>';
+      }).join('') + '</div></fieldset>';
   };
 
   // ---- Words about a thing ----
@@ -462,12 +524,20 @@
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
-  UI.panel = function (pid, title, body, o) { // o: {static}: drawn open on the component sheet
+  // o: {static: drawn open on the component sheet; lang: the title's; cls; anchor: spec 02's non-modal form (no Close,
+  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the body}
+  UI.panel = function (pid, title, body, o) {
     o = o || {};
     var hid = id('ph');
-    return '<dialog class="panel' + (o.static ? ' panel--static' : '') + '"' + (pid ? ' id="' + pid + '"' : '') + ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') +
-      '><div class="panel-head"><h2 class="sec-h" id="' + hid + '">' + esc(title) + '</h2>' + UI.button(t('close'), { icon: 'close', attrs: ' data-close' }) + '</div>' +
-      '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">' + body + '</div></dialog>';
+    return '<dialog class="panel' + (o.static ? ' panel--static' : '') + (o.anchor ? ' panel--anchor' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (pid ? ' id="' + pid + '"' : '') +
+      ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="sec-h" id="' + hid + '"' + la(o.lang) + '>' + esc(title) + '</h2>' +
+      (o.anchor ? '' : UI.button(t('close'), { icon: 'close', attrs: ' data-close' })) + '</div>' +
+      (o.anchor ? '<div class="panel-body">' : '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">') + body +
+      (o.acts ? '<div class="panel-acts">' + o.acts + '</div>' : '') + '</div></dialog>';
+  };
+  // What opens from Following (spec 02): the alerts switch, then Unfollow, a plain row (undoable, not destructive)
+  UI.followBody = function (on) {
+    return UI.switchRow(dt('alertsStory'), dt('alertsWhen'), on) + '<button type="button" class="pf-row" data-unfollow>' + esc(dt('unfollow')) + '</button>';
   };
   UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: the words alone
     if (!S.outletsByLanguage) return '<p class="facts">' + esc(t('notCounted')) + '</p>'; // the words alone, no dash (R21)
@@ -667,16 +737,60 @@
     followSet(el, 'followBusy');
     setTimeout(function () { followSet(el, 'followingState'); toast(root, t('followingState')); }, FOLLOW_MS);
   }
-  // SEAM (phase 2c part two): pressing Following opens spec 02's panel (Alerts for this story, Unfollow; modal at
-  // compact, anchored from medium), setting aria-expanded while it is open; replace this function. Until it is drawn,
-  // this stands in for the panel's Unfollow, so the page keeps working: busy, then Follow again, with no toast (the
-  // control in place is the undo)
-  UI.openFollowing = function (root, el) {
+  // The panel's Unfollow: busy in place, then Follow again, with no toast (the control in place is the undo)
+  function unfollow(root, el) {
     var tt = root.querySelector('.toast:not(.toast--static)'); // a "Following" still showing would now be untrue
     if (tt) { clearTimeout(tt.timer); tt.classList.remove('is-on'); tt.textContent = ''; }
+    delete el.dataset.alerts;
     followSet(el, 'unfollowBusy');
     setTimeout(function () { followSet(el, 'follow'); }, FOLLOW_MS);
+  }
+  // Pressing Following opens spec 02's panel: at compact (under 600, spec 05) the modal sheet, named by the story, with
+  // Close; from medium the non-modal panel anchored under the control, next in tab order, closing on Escape, on a press
+  // outside and when focus leaves it. aria-expanded says it is open; focus starts on the switch and returns to the control
+  var MEDIUM = 600;
+  UI.openFollowing = function (root, el) {
+    var open = el.nextElementSibling;
+    if (open && open.matches('dialog.panel--anchor[open]')) { open.close(); return; } // a second press closes it
+    var anchor = window.innerWidth >= MEDIUM, story = el.querySelector('.vh').textContent.trim(), w = document.createElement('div');
+    w.innerHTML = UI.panel(null, story, UI.followBody(el.dataset.alerts === 'on'), { anchor: anchor, lang: 'en' });
+    var d = w.firstChild;
+    d.opener = el;
+    el.setAttribute('aria-expanded', 'true');
+    if (anchor) { el.after(d); d.show(); place(d, el); } else { (el.closest('.shell') || root).appendChild(d); d.showModal(); }
+    var outside = function (e) {
+      if (d.contains(e.target) || el.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('a,button,input,select,textarea,[tabindex]')) d.opener = null; // the press goes where it was aimed
+      d.close();
+    };
+    if (anchor) {
+      document.addEventListener('pointerdown', outside, true);
+      d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); d.close(); } });
+      d.addEventListener('focusout', function (e) { if (e.relatedTarget && !d.contains(e.relatedTarget)) { d.opener = null; d.close(); } });
+    }
+    d.addEventListener('close', function () {
+      document.removeEventListener('pointerdown', outside, true);
+      el.setAttribute('aria-expanded', 'false');
+      setTimeout(function () { d.remove(); }); // after the document's close listener has returned focus
+    });
+    d.querySelector('[role="switch"]').focus();
   };
+  // under its control, its start on the control's start (mirrored right to left), kept inside the page's gutters
+  function place(d, el) {
+    var a = el.getBoundingClientRect(), op = d.offsetParent, o = (op && op !== document.body ? op : document.documentElement).getBoundingClientRect();
+    var g = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) || 0, vw = document.documentElement.clientWidth, wd = d.offsetWidth;
+    var x = getComputedStyle(el).direction === 'rtl' ? a.right - wd : a.left;
+    x = Math.max(g, Math.min(x, vw - wd - g));
+    d.style.left = (x - o.left) + 'px';
+    d.style.top = (a.bottom - o.top + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-2'))) + 'px';
+  }
+  function toggle(sw) { // a switch: its state and its word (the board's other forms are inputs, which the browser toggles)
+    var on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', String(on));
+    sw.querySelectorAll('.sw-w > span').forEach(function (s) { s.classList.toggle('on', s.dataset.w === (on ? 'on' : 'off')); });
+    var d = sw.closest('dialog');
+    if (d && d.opener && d.opener.hasAttribute('data-follow')) d.opener.dataset.alerts = on ? 'on' : 'off'; // the story's own setting
+  }
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
     var st = el.nextElementSibling;
@@ -702,7 +816,7 @@
       if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) dg.close();
       return;
     }
-    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow],[data-retry]');
+    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow],[data-retry],.sw[role="switch"],[data-unfollow]');
     root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.textContent = ''; });
     if (!el) return;
     if (el.classList.contains('lk')) { // a keyboard press (detail 0) swaps at once; in the sheet of lenses a tap, Enter or Space also closes it
@@ -715,6 +829,8 @@
       d.opener = el; d.showModal(); d.querySelectorAll('.bar').forEach(function (b) { seat(b, true); });
     }
     else if (el.hasAttribute('data-follow')) follow(root, el);
+    else if (el.matches('.sw[role="switch"]')) toggle(el);
+    else if (el.hasAttribute('data-unfollow')) { var pd = el.closest('dialog'), ctl = pd && pd.opener; if (pd) pd.close(); if (ctl) unfollow(root, ctl); }
     else if (el.hasAttribute('data-retry')) retry(root, el);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
     else if (el.classList.contains('chip-more')) { // the row opens; focus goes to the first chip it revealed

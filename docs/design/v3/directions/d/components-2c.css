@@ -1,0 +1,80 @@
+/* components-2c.html: the page's own layout, and the comparison boards' candidate forms (page-local until the critic's
+   pick; the losers are deleted then, ruling P1). Nothing here is part of the system except where a board's pick moves it
+   into tokens.css. */
+.sheet { max-width: 1440px; margin: 0 auto; padding: var(--s-5) var(--gutter) var(--s-8); }
+.sheet-head { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--s-3); padding-bottom: var(--s-5); border-bottom: var(--rule) solid var(--ink); }
+.sheet-head .head { overflow-wrap: anywhere; }
+.spec { padding: var(--s-7) 0 0; }
+.spec > h2 { font: var(--w-strong) var(--fs-5)/1.2 var(--f-text); }
+.spec > .note { margin-bottom: var(--s-4); }
+.bh { margin: var(--s-7) 0 var(--s-2); padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); font: var(--w-strong) var(--fs-4)/1.3 var(--f-text); }
+.note { font: 400 var(--fs-1)/1.45 var(--f-text); color: var(--ink-2); }
+.note b { color: var(--ink); font-weight: 600; }
+.cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s-6) var(--s-5); margin-bottom: var(--s-4); }
+.cell[dir] { text-align: start; } /* a language's frame starts its own alignment (D's [dir] rule matches the parent's, for a line inside a page) */
+.cell { container: page / inline-size; min-width: 0; display: grid; gap: var(--s-5); align-content: start; padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); }
+.cells--b { margin-top: var(--s-4); }
+.cells--b > .cell { gap: var(--s-3); }
+.st { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
+.frame-wrap { overflow-x: auto; padding: var(--s-1); } /* a frame keeps its true size (its targets 44 px), and scrolls in a narrow page */
+.frame { position: relative; max-height: 900px; overflow: hidden; outline: var(--hairline) solid var(--hair); background: var(--ground); color: var(--ink); }
+.frame .shell { min-height: 0; }
+.frame .skip, .frame .toast, .frame .dock { display: none; }
+
+/* demos of the components in place */
+.anchor-demo .panel--anchor { position: static; margin-top: var(--s-2); }
+.st-line-demo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.st-line-demo > .state { flex-basis: 100%; }
+.panel--static, .panel--static .panel-body { max-height: none; } /* a drawn sheet shows all of itself */
+.corr-sec { margin-top: var(--s-4); }
+.band-demo, .fail-demo { margin-inline: var(--s-1); } /* the band runs into the cell's gutter, as into the page's */
+.band-demo .rc-ph { margin-top: 0; }
+.pane-demo.detail { display: block; width: min(100%, var(--detail)); padding: var(--s-6); padding-top: var(--s-6); overflow: hidden; border-inline-start: var(--hairline) solid var(--hair); }
+.pane-demo .cv-img { margin-inline: calc(-1 * var(--s-6)); }
+
+/* ---- the boards: one row of states per form, then the form in each language ---- */
+.board { margin-top: var(--s-5); padding: var(--s-4); background: var(--ground); outline: var(--hairline) solid var(--hair); }
+.bstates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s-4) var(--s-5); margin-top: var(--s-3); }
+.bst { display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
+
+/* Switch · form 2: a checkbox row (a native box in ink, role="switch"; the row its label) */
+.sw2 { display: flex; align-items: flex-start; gap: var(--s-3); min-height: var(--target); padding: var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-radius: var(--r-record); cursor: pointer; }
+.sw2 input { flex: none; width: var(--icon); height: var(--icon); margin: 2px 0 0; accent-color: var(--ink); }
+.sw2 input:focus-visible { outline: none; box-shadow: none; }
+.sw2-t { display: grid; gap: var(--s-1); min-width: 0; }
+.sw2:has(input:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+.sw2:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+
+/* Choice rows · form 1: the edge alone, single or multiple · form 2: the native circles and boxes in ink, no edge ·
+   form 3: the check icon and the edge, single or multiple */
+.cf--1 .ch-k { display: none; }
+.cf--2 .ch input.vh { position: static; flex: none; order: -1; width: var(--icon); height: var(--icon); margin: 0; overflow: visible; clip-path: none; accent-color: var(--ink); }
+.cf--2 .ch input:focus-visible { outline: none; box-shadow: none; }
+.cf--2 .ch:has(input:checked) { box-shadow: none; }
+.cf--2 .ch:has(input:checked) + .ch { border-top-color: var(--hair); }
+.cf--2 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+.cf--2 .ch-k { display: none; }
+.cf--3 .ch:has(input[type="radio"]) .ch-k { display: block; }
+
+/* The modal's form at 1440 (§9B): over the page and its scrim, in the frame */
+.frame.dlg { height: 900px; }
+.scrim-demo { position: absolute; inset: 0; z-index: 7; background: var(--scrim); }
+.dlg > .panel { position: absolute; z-index: 8; margin: 0; max-height: 85%; }
+.dlg--1 > .panel { inset-inline: 0; bottom: 0; margin-inline: auto; width: min(100%, var(--sheet-w)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+.dlg--2 > .panel { top: 50%; left: 50%; translate: -50% -50%; width: var(--sheet-w); border-radius: var(--r-sheet); }
+.dlg--3 > .panel { width: var(--sheet-w); border-radius: var(--r-sheet); } /* top and left: placed under its opener (ui-2c.js) */
+.dlg .panel-body { max-height: none; }
+
+/* The cover's dissolve in light (§5A). Form 1: light-only masks (the lower 30%; no side dissolve on desktop).
+   Form 2: D's masks with a light filter that holds the picture. Form 3: as is */
+.ph-pair { display: grid; gap: var(--s-4); margin-top: var(--s-3); }
+.ph .frame, .frame.ph { max-height: 640px; }
+[data-theme="light"].ph--1 .cv-img img {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 70%, transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 70%, transparent 100%); }
+@container page (min-width: 1024px) {
+  [data-theme="light"].ph--1 .cv-img img, [data-theme="light"].ph--1 .cv-img img:dir(rtl) {
+    -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 44%, transparent 74%); -webkit-mask-composite: source-over;
+            mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 44%, transparent 74%); mask-composite: add; }
+}
+[data-theme="light"].ph--2 { --img: saturate(0.96) contrast(1.12) brightness(0.88); }

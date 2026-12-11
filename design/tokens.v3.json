@@ -446,6 +446,7 @@
     },
     "sheet": {
       "width": { "$type": "dimension", "$value": { "value": 520, "unit": "px" }, "$description": "A sheet's most width.", "$extensions": { "prism": { "css-var": "--sheet-w" } } },
+      "anchor-width": { "$type": "dimension", "$value": { "value": 360, "unit": "px" }, "$description": "Spec 02's non-modal panel from medium (what opens from Following), under its control; narrower where the page's gutters leave less room.", "$extensions": { "prism": { "css-var": "--sheet-anchor-w" } } },
       "shift": { "$description": "Where a sheet rises from: a percentage of its own height, which DTCG cannot type.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--sheet-shift", "overrides": { "reduced-motion": "0px" } } } }
     },
     "toast": {
