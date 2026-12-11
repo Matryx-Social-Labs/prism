@@ -605,6 +605,9 @@ STORY_RETRY_LOGS = _QueueLogs("story_retry_claimed", "story_retry.queue_age", "s
 UNPLACED_AFTER_S = 3600
 UNPLACED_WINDOW_H = 72  # by last_updated_at (ix_events_last_updated); older orphans need tools/assign_stories
 UNPLACED_BATCH = 50
+# Each retry holds the stories lock through a 5-10 s search: spread a pass out, not back to back.
+UNPLACED_STAGGER_S = 30
+UNPLACED_NAMED = 10  # ids on the alert, so a record that ages out of the window was named
 
 
 async def mark_event_dirty(event_id: uuid.UUID) -> None:
@@ -657,7 +660,8 @@ async def queue_unplaced() -> int:
         rows = (
             await session.execute(
                 text(
-                    "SELECT e.id, extract(epoch FROM now() - e.first_seen_at) AS age_s FROM events e "
+                    "SELECT e.id, extract(epoch FROM now() - e.first_seen_at) AS age_s, "
+                    "count(*) OVER () AS total FROM events e "
                     "WHERE e.last_updated_at >= now() - make_interval(hours => :window) "
                     "AND e.first_seen_at < now() - make_interval(secs => :after) "
                     "AND e.merged_into IS NULL "
@@ -669,9 +673,13 @@ async def queue_unplaced() -> int:
         ).all()
     if not rows:
         return 0
+    # Before the zadd: Redis being down must not lose the alert.
+    logger.error("stories_unplaced", count=rows[0].total, oldest_s=round(rows[0].age_s),
+                 event_ids=[str(r.id) for r in rows[:UNPLACED_NAMED]])
+    now = time.time()
     # NX: an item already backing off keeps its delay.
-    await get_redis().zadd(STORY_RETRY_KEY, {str(r.id): time.time() for r in rows}, nx=True)
-    logger.error("stories_unplaced", count=len(rows), oldest_s=round(rows[0].age_s))
+    await get_redis().zadd(STORY_RETRY_KEY, {str(r.id): now + i * UNPLACED_STAGGER_S for i, r in enumerate(rows)},
+                           nx=True)
     return len(rows)
 
 

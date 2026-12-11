@@ -572,34 +572,95 @@ async def test_a_placement_that_raises_in_the_analysis_is_retried_and_placed(
         assert await _story_of(s, eid) is not None
 
 
+# Just inside the watch's 72 h window: older than what other suites leave unplaced,
+# so this test's records lead the watch's first-seen order.
+OLDEST_H = 71.5
+
+
+async def _unplaced(hours_ago: list[float]) -> list[uuid.UUID]:
+    """Committed records first seen (and last updated) `hours_ago`, none placed."""
+    ids = [await _committed_record() for _ in hours_ago]
+    async with session_scope() as s:
+        for eid, h in zip(ids, hours_ago, strict=True):
+            await s.execute(
+                text(
+                    "UPDATE events SET first_seen_at = now() - make_interval(secs => :s), "
+                    "last_updated_at = now() - make_interval(secs => :s) WHERE id = :e"
+                ),
+                {"s": h * 3600, "e": str(eid)},
+            )
+    return ids
+
+
 async def test_a_record_left_unplaced_for_an_hour_is_queued_and_alerted(monkeypatch, jev, keys):  # noqa: F811
     """The orphans already in production (oldest ~80,000 s) and any a lost queue
     item leaves: the hourly watch finds them, retries them, and says so at error."""
     if not await _db_reachable():
         pytest.skip("no database")
     monkeypatch.setattr(consumer, "logger", structlog.get_logger())
-    orphan, fresh, placed = [await _committed_record() for _ in range(3)]
+    orphan, second, placed, merged = await _unplaced([OLDEST_H, OLDEST_H - 0.1, 2, 2])
+    fresh = await _committed_record()
     async with session_scope() as s:
         await stories.assign_story(s, placed)
+        # assign_story never places a merged record (_placeable): neither may the watch queue it
         await s.execute(
-            text(
-                "UPDATE events SET first_seen_at = now() - interval '2 hours', "
-                "last_updated_at = now() - interval '2 hours' WHERE id = ANY(CAST(:ids AS uuid[]))"
-            ),
-            {"ids": [str(orphan), str(placed)]},
+            text("UPDATE events SET merged_into = :p WHERE id = :m"),
+            {"p": str(placed), "m": str(merged)},
         )
     r = get_redis()
 
     with capture_logs() as logs:
         await consumer.queue_unplaced()
 
-    assert await r.zscore(consumer.STORY_RETRY_KEY, str(orphan)) <= time.time()
-    assert await r.zscore(consumer.STORY_RETRY_KEY, str(fresh)) is None, (
-        "its analysis is still to come"
+    gap = await r.zscore(consumer.STORY_RETRY_KEY, str(second)) - await r.zscore(
+        consumer.STORY_RETRY_KEY, str(orphan)
     )
-    assert await r.zscore(consumer.STORY_RETRY_KEY, str(placed)) is None
+    assert gap == pytest.approx(consumer.UNPLACED_STAGGER_S, abs=1), (
+        "staggered, not 50 placements back to back behind the stories lock"
+    )
+    for eid, why in (
+        (fresh, "its analysis is still to come"),
+        (placed, "placed"),
+        (merged, "merged"),
+    ):
+        assert await r.zscore(consumer.STORY_RETRY_KEY, str(eid)) is None, why
     [alert] = [e for e in logs if e["event"] == "stories_unplaced"]
-    assert alert["log_level"] == "error" and alert["count"] >= 1 and alert["oldest_s"] >= 7200
+    assert (
+        alert["log_level"] == "error"
+        and alert["count"] >= 2
+        and alert["oldest_s"] >= OLDEST_H * 3600 - 60
+    )
+    assert str(orphan) in alert["event_ids"] and str(merged) not in alert["event_ids"]
+    await r.zadd(consumer.STORY_RETRY_KEY, {str(orphan): time.time() - 1}, xx=True)  # due
     assert await consumer.run_story_retries() >= 1
     async with session_scope() as s:
         assert await _story_of(s, orphan) is not None
+
+
+async def test_the_unplaced_alert_counts_past_the_batch(monkeypatch, jev, keys):  # noqa: F811
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(consumer, "logger", structlog.get_logger())
+    monkeypatch.setattr(consumer, "UNPLACED_BATCH", 1)
+    await _unplaced([3, 2])
+
+    with capture_logs() as logs:
+        await consumer.queue_unplaced()
+
+    [alert] = [e for e in logs if e["event"] == "stories_unplaced"]
+    assert alert["count"] >= 2 and len(alert["event_ids"]) == 1
+    assert await get_redis().zcard(consumer.STORY_RETRY_KEY) == 1
+
+
+async def test_the_unplaced_alert_is_logged_when_redis_is_down(monkeypatch, jev, keys):  # noqa: F811
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(consumer, "logger", structlog.get_logger())
+    [orphan] = await _unplaced([OLDEST_H])
+    monkeypatch.setattr(consumer, "get_redis", lambda: _RedisFailing("zadd"))
+
+    with capture_logs() as logs, pytest.raises(ConnectionError):
+        await consumer.queue_unplaced()
+
+    [alert] = [e for e in logs if e["event"] == "stories_unplaced"]
+    assert str(orphan) in alert["event_ids"]
