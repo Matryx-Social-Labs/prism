@@ -245,6 +245,64 @@ async def test_a_lock_timeout_drops_the_leftover_and_retries(monkeypatch, tmp_pa
         await c.close()
 
 
+async def test_a_retry_does_not_start_inside_the_backup_window(monkeypatch, tmp_path):
+    c = await _connect()
+    holder = await asyncpg.connect(_dsn(), timeout=10)
+    snapshot = holder.transaction(isolation="repeatable_read")
+    now = [NOON]
+    try:
+        await c.execute(f"DROP TABLE IF EXISTS {T}; CREATE TABLE {T} (k text); CREATE INDEX {T}_k ON {T} (k)")
+        ix = await _scratch_index(c)
+        await snapshot.start()
+        await holder.fetchval("SELECT 1")
+
+        async def window_opens() -> None:
+            now[0] = NOON.replace(hour=20, minute=5)
+
+        monkeypatch.setattr(cr, "LOCK_TIMEOUT", "300ms")
+        monkeypatch.setattr(cr, "_pause", window_opens)
+        monkeypatch.setattr(cr, "utc_now", lambda: now[0])
+        assert await cr.rebuild(c, [ix], cr.Journal(tmp_path / "j.jsonl")) is False
+        steps = [e["step"] for e in _journal(tmp_path)]
+        assert steps == ["reindex-start", "reindex-lock-timeout", "dropped-leftover", "stopped"]
+    finally:
+        await holder.close()
+        await c.execute(f"DROP TABLE IF EXISTS {T}")
+        await c.close()
+
+
+class _NoAmcheck:
+    async def execute(self, sql):
+        raise asyncpg.exceptions.UndefinedFileError("could not open extension control file")
+
+
+async def test_amcheck_that_cannot_be_installed_is_journalled_not_raised(tmp_path):
+    assert await cr.verify_with_amcheck(_NoAmcheck(), 30, cr.Journal(tmp_path / "j.jsonl")) == 1
+    assert [e["step"] for e in _journal(tmp_path)] == ["amcheck-unavailable"]
+
+
+class _Quiet:
+    async def execute(self, sql):
+        return None
+
+
+async def test_amcheck_after_the_rebuild_lists_what_it_could_not_check(monkeypatch, capsys):
+    async def versioned(c):
+        return set()
+
+    async def listed(c, v):
+        return []
+
+    async def checked(c, ixs, t, log):
+        return 0, ["public.users_email_key: timed out after 30s"]
+
+    monkeypatch.setattr(cr, "versioned_collations", versioned)
+    monkeypatch.setattr(cr, "dependent_indexes", listed)
+    monkeypatch.setattr(cr, "run_amcheck", checked)
+    assert await cr.verify_with_amcheck(_Quiet(), 30, cr.Journal(None)) == 0
+    assert "NOT CHECKED (1): public.users_email_key: timed out" in capsys.readouterr().out
+
+
 async def test_apply_rebuilds_every_index_then_refreshes_the_version(run_env):
     """A faked mismatch on the test database only, repaired end to end and restored."""
     c = await _connect()

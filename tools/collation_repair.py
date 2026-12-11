@@ -392,6 +392,9 @@ async def drop_leftovers(c, table_oid: int, log: Journal) -> bool:
 async def reindex_one(c, ix: dict, n: str, log: Journal) -> bool:
     name = qualified(ix["schema"], ix["index"])
     for attempt in range(1, REINDEX_ATTEMPTS + 1):
+        if attempt > 1 and in_backup_window(utc_now()):  # rebuild() checks before each index's first
+            log("stopped", reason="the nightly backup window began", index=name, attempt=attempt)
+            return False
         log("reindex-start", index=name, bytes=ix["bytes"], n=n, attempt=attempt)
         t0 = clock.monotonic()
         try:
@@ -583,14 +586,27 @@ async def _apply(c, indexes: list[dict], checks: list[dict], log: Journal, *, am
         print(f"  {db['datname']:32} {db['recorded'] or '-':>10} {db['actual'] or '-':>10}"
               f"  {'MISMATCH' if db['differs'] else 'ok'}")
     print(f"  collations in this database still mismatched: {len(await mismatched_collations(c))}")
-    if amcheck:  # after the rebuild: the verification, not the symptom
-        await c.execute("CREATE EXTENSION IF NOT EXISTS amcheck")
-        rebuilt = await dependent_indexes(c, await versioned_collations(c))  # REINDEX gave them new oids
-        failed, _ = await run_amcheck(c, rebuilt, timeout_s, log)
-        if failed:
-            log("amcheck-failed-after-rebuild", indexes=failed)
-            rc = 1
+    if amcheck and await verify_with_amcheck(c, timeout_s, log):
+        rc = 1
     return rc
+
+
+async def verify_with_amcheck(c, timeout_s: int, log: Journal) -> int:
+    """After the rebuild: the verification, not the symptom. 1 when it failed or could not run."""
+    try:
+        await c.execute("CREATE EXTENSION IF NOT EXISTS amcheck")
+    except asyncpg.PostgresError as exc:
+        log("amcheck-unavailable", sqlstate=exc.sqlstate, error=type(exc).__name__,
+            message="could not create the amcheck extension; the rebuild and refresh stand, unverified")
+        return 1
+    rebuilt = await dependent_indexes(c, await versioned_collations(c))  # REINDEX gave them new oids
+    failed, unchecked = await run_amcheck(c, rebuilt, timeout_s, log)
+    if unchecked:
+        print(f"\nNOT CHECKED ({len(unchecked)}): " + "; ".join(unchecked))
+    if failed:
+        log("amcheck-failed-after-rebuild", indexes=failed)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
