@@ -283,6 +283,24 @@ async def test_the_heal_replaces_a_wrong_sum_and_leaves_a_right_one_alone():
         await s.rollback()
 
 
+async def test_the_heal_leaves_a_sum_that_differs_only_by_rounding():
+    """Joins add in arrival order, the heal's aggregate in its own: the last bits
+    differ, and rewriting every big story each pass would hide real drift."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with session_scope() as s:
+        sid, _ = await _story(s, _direction(), stories.BIG_STORY, uuid.uuid4().hex[:6])
+        await s.execute(text(f"UPDATE stories SET gist_sum = ({_MEMBER_SUM.replace('::text', '')}) "
+                             "+ CAST(:p AS vector) WHERE id = :s"), {"s": str(sid), "p": _vec_text([1e-6] * 768)})
+        before = (await s.execute(text("SELECT ctid::text, gist_sum::text FROM stories WHERE id = :s"),
+                                  {"s": str(sid)})).one()
+        await stories.refresh_stories(s)
+        after = (await s.execute(text("SELECT ctid::text, gist_sum::text FROM stories WHERE id = :s"),
+                                 {"s": str(sid)})).one()
+        assert after == before, "a sum off by rounding was rewritten"
+        await s.rollback()
+
+
 async def _extra_member(s, eid: uuid.UUID) -> None:
     """One more outlet's article on the record: the hero is the most-covered record."""
     src, raw, art = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -358,4 +376,25 @@ async def test_one_refresh_relabels_every_touched_story_in_a_fixed_number_of_sta
         assert (rows[sb].label, rows[sb].hero_event_id) == (f"Rain in Delhi {tag}", b[0])
         assert (rows[sc].label, rows[sc].hero_event_id) == ("x", c[1]), "a running story keeps its title"
         assert with_four == with_two, f"{with_two} statements for two stories, {with_four} for four"
+        await s.rollback()
+
+
+async def test_a_story_whose_facts_vanished_between_the_reads_is_skipped_not_fatal(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:6]
+    real = stories._facts_by_story
+    async with session_scope() as s:
+        gone = await _story_of_records(s, [await _event_with_member(s, f"Gone {k} {tag}", _direction()) for k in range(2)])
+        kept_hero = await _event_with_member(s, f"Kept {tag}", _direction())
+        kept = await _story_of_records(s, [kept_hero, await _event_with_member(s, f"Kept too {tag}", _direction())])
+        await _extra_member(s, kept_hero)
+
+        async def without_gone(session, members):
+            return {k: v for k, v in (await real(session, members)).items() if k != str(gone)}
+
+        monkeypatch.setattr(stories, "_facts_by_story", without_gone)
+        await stories.refresh_stories(s)
+        label = (await s.execute(text("SELECT label FROM stories WHERE id = :i"), {"i": str(kept)})).scalar_one()
+        assert label == f"Kept {tag}", "the other stories are still relabelled"
         await s.rollback()

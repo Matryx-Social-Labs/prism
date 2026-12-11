@@ -84,7 +84,7 @@ async def wait_for_schema(table: str, column: str, *, wait_s: float = SCHEMA_WAI
     while True:
         async with session_scope() as s:
             if (await s.execute(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns "
-                                     "WHERE table_name = :t AND column_name = :c)"),
+                                     "WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c)"),
                                 {"t": table, "c": column})).scalar():
                 return
         if time.monotonic() >= deadline:

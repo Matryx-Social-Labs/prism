@@ -635,6 +635,11 @@ RETURNING st.status
 # still NULL, a record merged away by correlation/merge.py, a deploy window, a
 # tool). A story a join or absorb changes while this runs moves last_updated_at,
 # so the guard skips it (its sum carried that addend) and the next pass heals it.
+# A sum is rewritten when known on one side only or off by more than HEAL_TOL in
+# cosine distance: float32 sums added in another order differ in the last bits.
+# Both NULL: NULL OR NULL is not true, so no write. A zero vector makes <=> NaN,
+# and NaN > HEAL_TOL is true in Postgres, so it is rewritten, never kept.
+HEAL_TOL = 1e-6
 _HEAL_SUMS = f"""
 WITH big AS MATERIALIZED ({_big_sql("now()")}),
 total AS (SELECT big.story_id, sum(a.gist_embedding) AS g FROM big {_MEMBER_GISTS} GROUP BY big.story_id),
@@ -642,7 +647,7 @@ healed AS (
     UPDATE stories st SET gist_sum = total.g
     FROM big LEFT JOIN total ON total.story_id = big.story_id
     WHERE st.id = big.story_id AND st.last_updated_at = big.last_updated_at
-      AND st.gist_sum IS DISTINCT FROM total.g
+      AND ((st.gist_sum IS NULL) <> (total.g IS NULL) OR (st.gist_sum <=> total.g) > {HEAL_TOL})
     RETURNING st.id
 )
 SELECT (SELECT count(*) FROM healed) AS healed,
@@ -676,7 +681,10 @@ async def _relabels(session: AsyncSession, everything: bool) -> list[dict]:
     facts = await _facts_by_story(session, {str(r.id): [str(m) for m in r.members] for r in touched})
     out = []
     for row in touched:
-        f = facts[str(row.id)]
+        f = facts.get(str(row.id))
+        if f is None:  # its records changed between the two reads; the next pass relabels it
+            logger.warning("story_relabel_skipped", story_id=str(row.id))
+            continue
         label = row.label if row.scope else _label(f["cast"], f["hero_title"], f["hero_en_title"])
         out.append({"id": str(row.id), "label": label, "cast": f["cast"], "hero": f["hero_event_id"],
                     "sector": f["sector"], "regions": f["regions"]})
