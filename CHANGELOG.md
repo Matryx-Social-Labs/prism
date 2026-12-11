@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.72] - 2026-12-11
+
+### Changed — the 3.7 GB vector index on article chunks that nothing read is dropped (T-096-a)
+- **`ix_article_chunks_embedding_hnsw` is gone.** On production (read-only, 2026-12-11) it was 3,749 MB with
+  `idx_scan` 0 over ~955k chunks. It was only written: every chunk insert walked the graph and pulled its pages
+  into a 6 GB container's file cache, pushing out the pages readers need.
+- **Ask is unchanged.** It is the only query that orders chunks by distance, and it filters to one event's or
+  story's articles first: `EXPLAIN` on production of both shapes, the largest event (177 articles) included,
+  reaches chunks through `uq_article_chunks_article_idx` and sorts them, never this index. That event took
+  10.3 s on a cold cache, spent reading chunks, not sorting them.
+- **Migration `5244cd8126b5`:** `DROP INDEX CONCURRENTLY IF EXISTS`, with `lock_timeout` and `statement_timeout`
+  off for the statement (it waits for older transactions on `article_chunks` without blocking them; a timeout
+  part-way would leave an INVALID index that is still written). The downgrade rebuilds it serially with
+  production's definition. A test asserts the migrated database and the model hold no vector index on chunks.
+
 ## [0.0.141.71] - 2026-12-11
 
 ### Fixed — a record whose story placement fails is placed later, and records left without a story raise an alert (T-096-d)
