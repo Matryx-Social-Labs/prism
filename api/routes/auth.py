@@ -4,6 +4,7 @@ The email delivery backend is pluggable (common/email.py) and defaults to a
 console sender, so the flow works end-to-end in dev with no provider configured.
 """
 
+import hashlib
 import re
 import secrets
 from datetime import UTC, datetime
@@ -213,34 +214,36 @@ async def verify(body: VerifyRequest, request: Request, response: Response, back
     verified = await auth.consume_magic_token(db, body.token)
     if verified is None:
         raise HTTPException(status_code=401, detail="invalid or expired token")
-    return await _signed_in(db, request, response, background, verified, body.link, body.device)
+    account = await auth.account_for_verified_email(db, verified)
+    return await _signed_in(db, request, response, background, account, body.link, body.device)
 
 
 async def _signed_in(db: AsyncSession, request: Request, response: Response, background: BackgroundTasks,
-                     verified: str, link: str | None, device: DeviceIn | None) -> SessionResponse:
-    """A verified email (by link or by code) → its account and a session."""
-    user_id, created = await auth.account_for_verified_email(db, verified)
-    if created:  # first verify only: a later sign-in finds the account and sends nothing
-        background.add_task(_welcome, verified)
-        await share_links.count_account(db, link)
-    token = await _start_session(db, request, response, user_id, device)
+                     account: tuple[UUID, bool], link: str | None, device: DeviceIn | None) -> SessionResponse:
+    """A resolved account (user id, created by this sign-in) → a session."""
+    user_id, created = account
     email = (
         await db.execute(text("SELECT email FROM users WHERE id = :i"), {"i": str(user_id)})
     ).scalar_one()
+    if created:  # first sign-in only: a later one finds the account and sends nothing
+        background.add_task(_welcome, email)
+        await share_links.count_account(db, link)
+    token = await _start_session(db, request, response, user_id, device)
     needs_profile = not await auth.profile_complete(db, user_id)
     return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile, token=token)
 
 
-async def _code_tries_over_limit(ip: str | None) -> bool:
-    """Count one code guess against this address this hour (grievances._over_limit's
-    shape). Redis away → allowed: the per-code and per-email caps in the database hold."""
+async def _tries_over_limit(ip: str | None, kind: str = "auth-code") -> bool:
+    """Count one try of `kind` (a code guess, an Apple sign-in) against this address
+    this hour, each kind its own budget (grievances._over_limit's shape). Redis away →
+    allowed: for codes the per-code and per-email caps in the database hold."""
     if not ip:
         return False
     try:
         r = get_redis()
         hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
         day = usage.today().isoformat()
-        key = f"prism:auth-code:ip:{hour}:{usage.visitor(await usage.day_salt(r, day), ip, '')}"
+        key = f"prism:{kind}:ip:{hour}:{usage.visitor(await usage.day_salt(r, day), ip, '')}"
         n = await r.incr(key)
         if n == 1:
             await r.expire(key, ONE_HOUR_S)
@@ -257,13 +260,14 @@ async def verify_code(body: VerifyCodeRequest, request: Request, response: Respo
     """The emailed 6-digit code → the session the link gives (native: the token, no
     cookie; a browser: the cookie, no token). One 401 for every failure, so a reply
     never tells whether an address has an account or a live code."""
-    if await _code_tries_over_limit(client_ip(request)):
+    if await _tries_over_limit(client_ip(request)):
         raise HTTPException(status_code=429, detail="too many codes tried from this connection; try again in an hour")
     # Nothing is written before this: a failed guess commits its own attempt.
     verified = await auth.verify_code(db, body.email, body.code)
     if verified is None:
         raise HTTPException(status_code=401, detail="invalid or expired code")
-    return await _signed_in(db, request, response, background, verified, body.link, body.device)
+    account = await auth.account_for_verified_email(db, verified)
+    return await _signed_in(db, request, response, background, account, body.link, body.device)
 
 
 class GoogleSignIn(BaseModel):
@@ -290,13 +294,62 @@ async def google_sign_in(body: GoogleSignIn, request: Request, response: Respons
             raise HTTPException(status_code=422, detail="credential or access_token required")
     except auth.GoogleTokenInvalid as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
-    user_id, created = await auth.account_for_verified_email(db, email)
-    if created:
-        background.add_task(_welcome, email.strip().lower())
-        await share_links.count_account(db, body.link)
-    token = await _start_session(db, request, response, user_id, body.device)
-    needs_profile = not await auth.profile_complete(db, user_id)
-    return SessionResponse(user_id=str(user_id), email=email, needs_profile=needs_profile, token=token)
+    account = await auth.account_for_verified_email(db, email)
+    return await _signed_in(db, request, response, background, account, body.link, body.device)
+
+
+async def _apple_token_spent(claims: dict) -> bool:
+    """Mark a verified Apple token used; True when it already was (a replay). Keyed on
+    the verified claims, not the raw string, which has more than one spelling. Kept
+    for the longest a token can pass verify (its iat may sit a leeway ahead, and is
+    accepted up to max age + leeway behind). Redis away → not spent: the token is
+    still fully verified (signature, audience, nonce, age)."""
+    used = f"{claims['sub']}|{claims['iat']}|{claims['nonce']}"
+    key = f"prism:auth-apple-used:{hashlib.sha256(used.encode()).hexdigest()}"
+    try:
+        return not await get_redis().set(key, 1, nx=True, ex=auth.APPLE_TOKEN_MAX_AGE_S + 2 * auth.APPLE_LEEWAY_S)
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        logger.warning("apple_token_spent_unavailable", error_type=type(exc).__name__)
+        return False
+
+
+class AppleSignIn(BaseModel):
+    id_token: str = Field(max_length=4096)  # Apple's are ~1 KB
+    # The raw nonce; the app gave Apple its sha256 hex (common/auth.verify_apple_id_token).
+    nonce: str = Field(min_length=16, max_length=128)
+    link: str | None = None  # as MagicLinkRequest.link
+    device: DeviceIn | None = None  # as VerifyRequest.device
+
+
+APPLE_REFUSED = "We could not sign you in with Apple. Sign in with your email address instead."
+
+
+@router.post("/api/v1/auth/apple", response_model=SessionResponse, response_model_exclude_none=True,
+             responses={401: {"description": "invalid Apple sign-in"}, 403: {"description": APPLE_REFUSED},
+                        429: {"description": "too many tries"}, 503: {"description": "Apple unreachable"}})
+async def apple_sign_in(body: AppleSignIn, request: Request, response: Response, background: BackgroundTasks,
+                        db: AsyncSession = Depends(get_db)):
+    """An Apple ID token from the app → the session a magic link gets (native: the
+    token, no cookie; a browser: the cookie, no token). Shipped dark: with
+    APPLE_CLIENT_IDS unset every token is refused (401)."""
+    no_store = {"Cache-Control": PRIVATE}
+    if await _tries_over_limit(client_ip(request), "auth-apple"):
+        raise HTTPException(status_code=429, detail="too many sign-ins tried from this connection; try again in an hour",
+                            headers=no_store)
+    try:
+        claims = await auth.verify_apple_id_token(body.id_token, body.nonce)
+        account = await auth.account_for_apple(db, claims)
+        # Spent only once it has an account: a refusal or a database error leaves it usable.
+        if await _apple_token_spent(claims):
+            raise auth.AppleTokenInvalid("token already used")
+    except auth.AppleTokenInvalid as exc:
+        raise HTTPException(status_code=401, detail="invalid Apple sign-in", headers=no_store) from exc
+    except auth.AppleUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Apple sign-in is unavailable; try again in a minute",
+                            headers=no_store) from exc
+    except auth.AppleRefused as exc:
+        raise HTTPException(status_code=403, detail=APPLE_REFUSED, headers=no_store) from exc
+    return await _signed_in(db, request, response, background, account, body.link, body.device)
 
 
 @router.post("/api/v1/auth/profile", response_model=MeResponse)

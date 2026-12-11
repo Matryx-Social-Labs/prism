@@ -59,6 +59,7 @@ EXPECTED = {
     ("POST", "/api/v1/auth/verify"),
     ("POST", "/api/v1/auth/verify-code"),
     ("POST", "/api/v1/auth/google"),
+    ("POST", "/api/v1/auth/apple"),
     ("GET", "/api/v1/billing/plans"),
     ("POST", "/api/v1/billing/razorpay/webhook"),
     ("POST", "/api/v1/billing/checkout"),
