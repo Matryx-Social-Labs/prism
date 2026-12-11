@@ -82,17 +82,20 @@ class _VettedAddressBackend(httpcore.AnyIOBackend):
             ips = await asyncio.wait_for(asyncio.to_thread(_public_addresses, host, port), remaining())
         except TimeoutError as exc:  # before OSError, which it subclasses
             raise httpcore.ConnectTimeout(f"lookup of {host} timed out") from exc
-        except (OSError, ValueError):
-            ips = []
+        except (OSError, ValueError) as exc:  # a failed lookup, not a refusal
+            raise httpcore.ConnectError(f"lookup of {host} failed") from exc
         if not ips:
             logger.warning("refused_non_public_target", host=host)
             raise httpcore.ConnectError(f"refused non-public target {host}")
         last: Exception | None = None
-        for ip in ips:
+        for i, ip in enumerate(ips):
             left = remaining()  # outside the try: a spent deadline ends the loop
+            # Each address gets its share of what is left, so one that drops
+            # packets cannot spend the whole deadline before the next is tried.
+            share = None if left is None else left / (len(ips) - i)
             try:
                 return await super().connect_tcp(
-                    ip, port, timeout=left, local_address=local_address, socket_options=socket_options
+                    ip, port, timeout=share, local_address=local_address, socket_options=socket_options
                 )
             except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
                 last = exc

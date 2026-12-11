@@ -111,6 +111,44 @@ async def test_one_deadline_covers_the_lookup_and_every_address(monkeypatch):
     assert time.monotonic() - started < 0.25
 
 
+async def test_a_dead_first_address_leaves_time_for_the_next(monkeypatch):
+    """A first address that drops packets takes only its share, so the second is tried."""
+    _resolver(monkeypatch, ["93.184.215.14", "93.184.215.15"])
+    stream = object()
+    seen: list[str] = []
+
+    async def first_hangs(self, host, port, timeout=None, **kw):
+        seen.append(host)
+        if host == "93.184.215.14":
+            await asyncio.sleep(timeout)
+            raise httpcore.ConnectTimeout("test: no answer")
+        return stream
+
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", first_hangs)
+
+    started = time.monotonic()
+    assert await imagehash._VettedAddressBackend().connect_tcp(HOST, 443, timeout=0.2) is stream
+    assert seen == ["93.184.215.14", "93.184.215.15"]
+    assert time.monotonic() - started < 0.2
+
+
+async def test_a_failed_lookup_is_not_reported_as_a_refusal(monkeypatch):
+    def unresolvable(*a, **kw):
+        raise socket.gaierror("test: no such name")
+
+    monkeypatch.setattr(imagehash.socket, "getaddrinfo", unresolvable)
+    monkeypatch.setattr(
+        imagehash, "logger", structlog.get_logger()
+    )  # a pinned module logger escapes capture_logs
+    seen = _connects(monkeypatch)
+
+    with capture_logs() as logs, pytest.raises(httpcore.ConnectError, match="lookup"):
+        await imagehash._VettedAddressBackend().connect_tcp(HOST, 443, timeout=1.0)
+
+    assert seen == []
+    assert not [x for x in logs if x["event"] == "refused_non_public_target"]
+
+
 async def test_the_connect_goes_to_vetted_addresses_ipv4_first(monkeypatch):
     _resolver(monkeypatch, [PUBLIC_V6, PUBLIC_V4])
     seen = _connects(monkeypatch)
