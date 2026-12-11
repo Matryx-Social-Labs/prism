@@ -641,7 +641,10 @@ async def test_the_typed_archive_index_of_a_database_never_read_is_the_handlers_
 async def _listing(s, eid: str):
     return (
         await s.execute(
-            text("SELECT first_seen_at, regions, source_slugs FROM event_listing WHERE event_id = :i"),
+            text(
+                "SELECT first_seen_at, regions, source_slugs, sector, subject_path, last_updated_at "
+                "FROM event_listing WHERE event_id = :i"
+            ),
             {"i": eid},
         )
     ).one_or_none()
@@ -671,6 +674,7 @@ async def test_the_listing_follows_the_record_through_reports_merges_and_deletio
             assert (row.first_seen_at, row.regions, row.source_slugs) == (
                 seen, ["IN", "IN-KA"], [f"zz_{seed.tag}_0"],
             )
+            assert (row.sector, row.subject_path, row.last_updated_at) == ("politics", "politics.elections", seen)
             assert (await _listing(s, bare)).source_slugs is None, "no projection: NULL, word for word"
             two = [f"zz_{seed.tag}_0", f"zz_{seed.tag}_1"]
             await s.execute(
@@ -681,11 +685,15 @@ async def test_the_listing_follows_the_record_through_reports_merges_and_deletio
             version = "SELECT ctid::text FROM event_listing WHERE event_id = :i"
             before = (await s.execute(text(version), {"i": eid})).scalar()
             await s.execute(
-                text("UPDATE events SET projection = projection || '{\"languages\": [\"hi\"]}' WHERE id = :i"),
+                text(
+                    "UPDATE events SET projection = projection || '{\"languages\": [\"hi\"]}', "
+                    "sector = sector, subject_path = subject_path, last_updated_at = last_updated_at, "
+                    "title = 'retitled' WHERE id = :i"
+                ),
                 {"i": eid},
             )
             assert (await s.execute(text(version), {"i": eid})).scalar() == before, (
-                "other keys only: the row is not written again"
+                "other keys and unlisted columns only: the row is not written again"
             )
             await s.execute(text("UPDATE events SET regions = '{IN,IN-TN}' WHERE id = :i"), {"i": eid})
             assert (await _listing(s, eid)).regions == ["IN", "IN-TN"]
@@ -695,6 +703,27 @@ async def test_the_listing_follows_the_record_through_reports_merges_and_deletio
             assert (await _listing(s, eid)).source_slugs == two, "un-merged: back"
             await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": eid})
             assert await _listing(s, eid) is None, "deleted with the record"
+    finally:
+        await seed.teardown()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_listing_follows_a_changed_sector_subject_path_and_last_update():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seed = Seed()
+    seen = dt.datetime(2020, 3, 3, 12, 0, tzinfo=dt.UTC)
+    later = seen + dt.timedelta(hours=5)
+    try:
+        async with session_scope() as s:
+            eid = await seed.record(s, 1, seen, ["IN"])
+        async with session_scope() as s:
+            await s.execute(text("UPDATE events SET last_updated_at = :t WHERE id = :i"), {"t": later, "i": eid})
+            assert (await _listing(s, eid)).last_updated_at == later, "a new last update"
+            await s.execute(text("UPDATE events SET sector = 'sports' WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).sector == "sports", "a new sector"
+            await s.execute(text("UPDATE events SET subject_path = 'sports.cricket' WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).subject_path == "sports.cricket", "a new subject"
     finally:
         await seed.teardown()
 
@@ -749,16 +778,26 @@ async def test_the_backfill_lists_every_record_that_is_not_merged_away_batch_by_
             await s.execute(text("DELETE FROM event_listing WHERE event_id = ANY(CAST(:i AS uuid[]))"), {"i": kept})
             gone = str(uuid.uuid4())
             await s.execute(
-                text("INSERT INTO event_listing (event_id, first_seen_at) VALUES (:m, :w), (:g, :w)"),
+                text(
+                    "INSERT INTO event_listing (event_id, first_seen_at, last_updated_at) "
+                    "VALUES (:m, :w, :w), (:g, :w, :w)"
+                ),
                 {"m": merged, "g": gone, "w": seen},
             )
         async with get_engine().connect() as conn:
             conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
             await conn.run_sync(migration.backfill, 1)
             await conn.run_sync(migration.backfill, 1)  # a re-run changes nothing
+            # The reconcile alone, as for a record the batches never saw.
+            await conn.execute(text("DELETE FROM event_listing WHERE event_id = :i"), {"i": kept[1]})
+            await conn.execute(migration._MISSING)
         async with session_scope() as s:
             rows = [await _listing(s, eid) for eid in kept]
             assert all(r is not None and len(r.source_slugs) == 2 for r in rows)
+            assert all(
+                (r.sector, r.subject_path, r.last_updated_at) == ("politics", "politics.elections", seen)
+                for r in rows
+            ), "the backfill and the reconcile carry sector, subject and last update"
             assert await _listing(s, merged) is None, "merged away: swept"
             assert await _listing(s, gone) is None, "no such record: swept"
             plan = await s.execute(text(f"EXPLAIN {migration._BATCH.text}"), {"lo": 0, "hi": 1})

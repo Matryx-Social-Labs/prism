@@ -8,7 +8,9 @@ The state hubs and the day archive unpacked every record's projection (about
 1.5 KB, stored out of line) to read `source_slugs`, a list of one or two slugs:
 228k records, projection 336 MB, cold reads past the 30 s timeout on production
 2026-12-11. This table holds first_seen_at, regions and `projection->'source_slugs'`
-word for word (NULL kept), one row per record not merged away; about 25 MB.
+word for word (NULL kept), and sector, subject_path and last_updated_at (the
+feed's window and the subject pages, phase 2), one row per record not merged
+away; about 25 MB.
 
 A side table, not a column on events: filling a column rewrites all 228k rows
 and adds an entry to every index on events, the vector index among them.
@@ -42,7 +44,8 @@ _BLOCK_COUNT = sa.text("SELECT pg_relation_size('events') / current_setting('blo
 _BATCH = sa.text(
     """
     INSERT INTO event_listing
-    SELECT id, first_seen_at, regions, projection->'source_slugs' FROM events
+    SELECT id, first_seen_at, regions, projection->'source_slugs', sector, subject_path, last_updated_at
+    FROM events
     WHERE ctid >= CAST(format('(%s,0)', CAST(:lo AS bigint)) AS tid)
       AND ctid < CAST(format('(%s,0)', CAST(:hi AS bigint)) AS tid)
       AND merged_into IS NULL
@@ -56,7 +59,9 @@ _BATCH = sa.text(
 _MISSING = sa.text(
     """
     INSERT INTO event_listing
-    SELECT e.id, e.first_seen_at, e.regions, e.projection->'source_slugs' FROM events e
+    SELECT e.id, e.first_seen_at, e.regions, e.projection->'source_slugs', e.sector, e.subject_path,
+           e.last_updated_at
+    FROM events e
     WHERE e.merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM event_listing l WHERE l.event_id = e.id)
     ON CONFLICT DO NOTHING
     """
@@ -98,11 +103,19 @@ def upgrade() -> None:
             event_id uuid PRIMARY KEY,
             first_seen_at timestamptz NOT NULL,
             regions text[],
-            source_slugs jsonb
+            source_slugs jsonb,
+            sector text,
+            subject_path text,
+            last_updated_at timestamptz NOT NULL
         )
         """
     )
     op.execute("CREATE INDEX IF NOT EXISTS ix_event_listing_first_seen ON event_listing (first_seen_at)")
+    # The state feed's window (T-096-b phase 2); built on the empty table, never CONCURRENTLY.
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS ix_event_listing_sector_updated "
+        "ON event_listing (sector, last_updated_at DESC)"
+    )
     op.execute(
         """
         CREATE OR REPLACE FUNCTION sync_event_listing() RETURNS trigger AS $$
@@ -115,13 +128,18 @@ def upgrade() -> None:
             DELETE FROM event_listing WHERE event_id = COALESCE(NEW.id, OLD.id);
             RETURN NULL;
           END IF;
-          INSERT INTO event_listing (event_id, first_seen_at, regions, source_slugs)
-          VALUES (NEW.id, NEW.first_seen_at, NEW.regions, NEW.projection -> 'source_slugs')
+          INSERT INTO event_listing (event_id, first_seen_at, regions, source_slugs, sector, subject_path,
+                                     last_updated_at)
+          VALUES (NEW.id, NEW.first_seen_at, NEW.regions, NEW.projection -> 'source_slugs', NEW.sector,
+                  NEW.subject_path, NEW.last_updated_at)
           ON CONFLICT (event_id) DO UPDATE
             SET first_seen_at = EXCLUDED.first_seen_at, regions = EXCLUDED.regions,
-                source_slugs = EXCLUDED.source_slugs
-            WHERE (event_listing.first_seen_at, event_listing.regions, event_listing.source_slugs)
-                  IS DISTINCT FROM (EXCLUDED.first_seen_at, EXCLUDED.regions, EXCLUDED.source_slugs);
+                source_slugs = EXCLUDED.source_slugs, sector = EXCLUDED.sector,
+                subject_path = EXCLUDED.subject_path, last_updated_at = EXCLUDED.last_updated_at
+            WHERE (event_listing.first_seen_at, event_listing.regions, event_listing.source_slugs,
+                   event_listing.sector, event_listing.subject_path, event_listing.last_updated_at)
+                  IS DISTINCT FROM (EXCLUDED.first_seen_at, EXCLUDED.regions, EXCLUDED.source_slugs,
+                                    EXCLUDED.sector, EXCLUDED.subject_path, EXCLUDED.last_updated_at);
           RETURN NULL;
         END
         $$ LANGUAGE plpgsql
@@ -129,7 +147,7 @@ def upgrade() -> None:
     )
     op.execute(
         "CREATE OR REPLACE TRIGGER events_listing AFTER INSERT OR DELETE "
-        "OR UPDATE OF projection, regions, first_seen_at, merged_into "
+        "OR UPDATE OF projection, regions, first_seen_at, merged_into, sector, subject_path, last_updated_at "
         "ON events FOR EACH ROW EXECUTE FUNCTION sync_event_listing()"
     )
     # TRUNCATE events CASCADE (the test suite's clean start) fires no row trigger.
