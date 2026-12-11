@@ -61,6 +61,49 @@ def _vec(v) -> str:
     return "[" + ",".join(f"{float(x):.7f}" for x in v) + "]"
 
 
+# Cast, hero and regions of many stories in one read, from (story key, member) pairs.
+# The hero is the most-covered, most-recent member (the card's title + image + regions/sector).
+_FACTS = """
+WITH m AS (SELECT DISTINCT * FROM unnest(CAST(:keys AS text[]), CAST(:ids AS uuid[])) AS m(story, event_id)),
+named AS (
+    SELECT m.story, ent.name, count(DISTINCT ee.event_id) AS n
+    FROM m JOIN event_entities ee ON ee.event_id = m.event_id
+    JOIN entities ent ON ent.id = ee.entity_id AND ent.entity_type IN ('person', 'organization')
+    GROUP BY m.story, ent.name HAVING count(DISTINCT ee.event_id) >= 2
+),
+hero AS (
+    SELECT DISTINCT ON (m.story) m.story, e.id, e.title, e.sector,
+           (SELECT h->>'title'
+            FROM jsonb_array_elements(
+                     CASE WHEN jsonb_typeof(e.projection->'headlines') = 'array'
+                          THEN e.projection->'headlines' ELSE '[]'::jsonb END) h
+            WHERE h->>'lang' = 'en' AND coalesce(h->>'title', '') <> ''
+            LIMIT 1) AS en_title
+    FROM m JOIN events e ON e.id = m.event_id
+    ORDER BY m.story, (SELECT count(*) FROM event_memberships em WHERE em.event_id = e.id) DESC,
+             e.last_updated_at DESC, e.id
+)
+SELECT h.story, h.id AS hero_event_id, h.title AS hero_title, h.en_title AS hero_en_title, h.sector,
+       ARRAY(SELECT name FROM named WHERE named.story = h.story ORDER BY n DESC, name LIMIT 8) AS "cast",
+       ARRAY(SELECT DISTINCT r FROM m JOIN events e ON e.id = m.event_id, unnest(e.regions) r
+             WHERE m.story = h.story AND r IS NOT NULL) AS regions
+FROM hero h
+"""
+
+
+async def _facts_by_story(session: AsyncSession, members: dict[str, list[str]]) -> dict[str, dict]:
+    """{story key: cast, hero, sector, regions} for every story in `members`, one statement."""
+    pairs = [(k, e) for k, ids in members.items() for e in ids]
+    rows = (await session.execute(text(_FACTS), {"keys": [k for k, _ in pairs], "ids": [e for _, e in pairs]})).all()
+    return {r.story: {"cast": list(r.cast), "hero_event_id": str(r.hero_event_id), "hero_title": r.hero_title,
+                      "hero_en_title": r.hero_en_title, "sector": r.sector, "regions": sorted(r.regions)}
+            for r in rows}
+
+
+_NO_FACTS = {"cast": [], "hero_event_id": None, "hero_title": None, "hero_en_title": None, "sector": None,
+             "regions": []}
+
+
 async def _community_facts(session: AsyncSession, member_ids: list[str]) -> dict:
     """Aggregate the display + ranking facts for a community from its members."""
     agg = (
@@ -81,61 +124,9 @@ async def _community_facts(session: AsyncSession, member_ids: list[str]) -> dict
             {"ids": member_ids},
         )
     ).mappings().one()
-    cast = (
-        await session.execute(
-            text(
-                """
-                SELECT ent.name, count(DISTINCT ee.event_id) n
-                FROM event_entities ee
-                JOIN entities ent ON ent.id = ee.entity_id AND ent.entity_type IN ('person', 'organization')
-                WHERE ee.event_id = ANY(CAST(:ids AS uuid[]))
-                GROUP BY ent.name HAVING count(DISTINCT ee.event_id) >= 2
-                ORDER BY n DESC LIMIT 8
-                """
-            ),
-            {"ids": member_ids},
-        )
-    ).scalars().all()
-    # Hero = the most-covered, most-recent member (the card's title + image + regions/sector).
-    hero = (
-        await session.execute(
-            text(
-                """
-                SELECT e.id, e.title, e.sector, e.regions,
-                       (SELECT h->>'title'
-                        FROM jsonb_array_elements(
-                                 CASE WHEN jsonb_typeof(e.projection->'headlines') = 'array'
-                                      THEN e.projection->'headlines' ELSE '[]'::jsonb END) h
-                        WHERE h->>'lang' = 'en' AND coalesce(h->>'title', '') <> ''
-                        LIMIT 1) AS en_title
-                FROM events e
-                LEFT JOIN (SELECT event_id, count(*) c FROM event_memberships GROUP BY 1) m ON m.event_id = e.id
-                WHERE e.id = ANY(CAST(:ids AS uuid[]))
-                ORDER BY coalesce(m.c, 0) DESC, e.last_updated_at DESC LIMIT 1
-                """
-            ),
-            {"ids": member_ids},
-        )
-    ).mappings().first()
-    regions = (
-        await session.execute(
-            text(
-                "SELECT DISTINCT r FROM events e, unnest(e.regions) r "
-                "WHERE e.id = ANY(CAST(:ids AS uuid[])) AND r IS NOT NULL"
-            ),
-            {"ids": member_ids},
-        )
-    ).scalars().all()
-    return {
-        "cast": list(cast),
-        "total_sources": int(agg["total_sources"] or 0),
-        "recent_sources": int(agg["recent_sources"] or 0),
-        "hero_event_id": str(hero["id"]) if hero else None,
-        "hero_title": hero["title"] if hero else None,
-        "hero_en_title": hero["en_title"] if hero else None,
-        "sector": hero["sector"] if hero else None,
-        "regions": sorted(regions),
-    }
+    facts = (await _facts_by_story(session, {"": member_ids})).get("", _NO_FACTS)
+    return {"total_sources": int(agg["total_sources"] or 0), "recent_sources": int(agg["recent_sources"] or 0),
+            **facts}
 
 
 def _label(cast: list[str], hero_title: str | None, hero_en_title: str | None = None) -> str:
@@ -254,29 +245,42 @@ async def _candidates(session: AsyncSession, rec) -> list[tuple[uuid.UUID, float
     return list(found.items())
 
 
+# A story's live members' founder gists: the centroid's terms.
+_MEMBER_GISTS = """
+    JOIN story_events se ON se.story_id = big.story_id
+    JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
+    JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
+    JOIN articles a ON a.id = m.article_id AND a.gist_embedding IS NOT NULL
+"""
+
+
+def _big_sql(at: str) -> str:
+    """The big stories moving in the window ending `at`: BIG_STORY records or a running story."""
+    return f"""
+    SELECT s.id AS story_id, s.gist_sum, s.last_updated_at FROM stories s
+    JOIN story_events se ON se.story_id = s.id
+    WHERE s.merged_into IS NULL AND s.last_updated_at >= {at} - interval '{WINDOW_DAYS} days'
+    GROUP BY s.id
+    HAVING count(*) >= :big OR s.scope IS NOT NULL
+"""
+
+
 async def _big_story_centroids(session: AsyncSession, rec):
-    """The big stories moving in the window whose centroid is nearest the record.
-    ponytail: averages every big story's member gists per record (~20 stories,
-    a few thousand vectors); keep a centroid column if it shows in assign latency."""
+    """The big stories moving in the window whose centroid is nearest the record:
+    the stored sum (cosine distance is scale-free, so it ranks as the average),
+    or the average of the member gists while the sum is unknown (NULL)."""
     return (
         await session.execute(
             text(
                 f"""
-                WITH big AS (
-                    SELECT se.story_id FROM story_events se
-                    JOIN stories s ON s.id = se.story_id AND s.merged_into IS NULL
-                    WHERE s.last_updated_at >= CAST(:at AS timestamptz) - interval '{WINDOW_DAYS} days'
-                    GROUP BY se.story_id, s.scope
-                    HAVING count(*) >= :big OR s.scope IS NOT NULL
-                )
-                SELECT se.story_id, avg(a.gist_embedding) <=> CAST(:vec AS vector) AS d
-                FROM big
-                JOIN story_events se ON se.story_id = big.story_id
-                JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
-                JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
-                JOIN articles a ON a.id = m.article_id AND a.gist_embedding IS NOT NULL
-                GROUP BY se.story_id
-                ORDER BY d, se.story_id
+                WITH big AS MATERIALIZED ({_big_sql("CAST(:at AS timestamptz)")})
+                SELECT story_id, gist_sum <=> CAST(:vec AS vector) AS d FROM big WHERE gist_sum IS NOT NULL
+                UNION ALL
+                SELECT big.story_id, avg(a.gist_embedding) <=> CAST(:vec AS vector) AS d
+                FROM big {_MEMBER_GISTS}
+                WHERE big.gist_sum IS NULL
+                GROUP BY big.story_id
+                ORDER BY d, story_id
                 LIMIT :k
                 """
             ),
@@ -366,13 +370,15 @@ async def _found(session: AsyncSession, rec, status: str) -> uuid.UUID:
         text(
             """
             INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, anchor_event_id,
-                                 source_count, velocity, status, first_seen_at, last_updated_at)
-            VALUES (:id, :slug, :label, '[]'::jsonb, CAST(:members AS jsonb), :e, :e, 0, 0, :status, now(), now())
+                                 source_count, velocity, status, first_seen_at, last_updated_at, gist_sum)
+            VALUES (:id, :slug, :label, '[]'::jsonb, CAST(:members AS jsonb), :e, :e, 0, 0, :status, now(), now(),
+                    CAST(:g AS vector))
             """
         ),
         # A shadow story keeps member_event_ids empty: search and the record page
         # find a record's story through it, and a shadow story is never served.
-        {"id": str(sid), "slug": story_slug(label, sid), "label": label,
+        # A founder with no gist leaves the sum unknown (NULL), not zero.
+        {"id": str(sid), "slug": story_slug(label, sid), "label": label, "g": rec.gist,
          "members": "[]" if status == "shadow" else f'["{rec.id}"]', "e": str(rec.id), "status": status},
     )
     # clock_timestamp, not now(): the placement is visible when it is written, after
@@ -387,10 +393,15 @@ async def _join(session: AsyncSession, rec, story_id: uuid.UUID, noul: float, fa
     await session.execute(text("INSERT INTO story_events (event_id, story_id, noul, facet, created_at) "
                                "VALUES (:e, :s, :n, :f, clock_timestamp())"),
                           {"e": str(rec.id), "s": str(story_id), "n": noul, "f": facet})
+    # The sum in one statement, never read-modify-write: a concurrent join's UPDATE
+    # waits on this row and then adds to the committed value. A gistless record
+    # adds nothing; an unknown (NULL) sum stays unknown until refresh_stories heals it.
     await session.execute(
         text("UPDATE stories SET member_event_ids = CASE WHEN status = 'shadow' THEN member_event_ids "
-             "ELSE member_event_ids || CAST(:m AS jsonb) END, last_updated_at = now() WHERE id = :s"),
-        {"m": f'["{rec.id}"]', "s": str(story_id)},
+             "ELSE member_event_ids || CAST(:m AS jsonb) END, last_updated_at = now(), "
+             "gist_sum = CASE WHEN CAST(:g AS vector) IS NULL THEN gist_sum ELSE gist_sum + CAST(:g AS vector) END "
+             "WHERE id = :s"),
+        {"m": f'["{rec.id}"]', "s": str(story_id), "g": rec.gist},
     )
 
 
@@ -586,6 +597,7 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
             UPDATE stories t SET member_event_ids = CASE WHEN t.status = 'shadow' THEN t.member_event_ids
                    ELSE (SELECT coalesce(jsonb_agg(DISTINCT x), '[]'::jsonb)
                          FROM jsonb_array_elements(t.member_event_ids || f.member_event_ids) x) END,
+                   gist_sum = t.gist_sum + f.gist_sum,  -- NULL (unknown) on either side stays unknown
                    last_updated_at = now()
             FROM stories f WHERE t.id = :into AND f.id = :s
             """
@@ -648,40 +660,65 @@ RETURNING st.status
 """
 
 
+# Heal the big stories' sums from their members: what a join cannot keep (a sum
+# still NULL, a record merged away by correlation/merge.py, a deploy window, a
+# tool). A story a join or absorb changes while this runs moves last_updated_at,
+# so the guard skips it (its sum carried that addend) and the next pass heals it.
+_HEAL_SUMS = f"""
+WITH big AS MATERIALIZED ({_big_sql("now()")}),
+total AS (SELECT big.story_id, sum(a.gist_embedding) AS g FROM big {_MEMBER_GISTS} GROUP BY big.story_id)
+UPDATE stories st SET gist_sum = total.g
+FROM big LEFT JOIN total ON total.story_id = big.story_id
+WHERE st.id = big.story_id AND st.last_updated_at = big.last_updated_at
+"""
+
+_TOUCHED = f"""
+SELECT s.id, s.scope, s.label, array_agg(se.event_id) AS members
+FROM stories s
+JOIN story_events se ON se.story_id = s.id
+JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
+WHERE s.anchor_event_id IS NOT NULL AND s.merged_into IS NULL AND s.status <> 'shadow'
+  AND (CAST(:everything AS boolean) OR s.last_updated_at > now() - interval '{RELABEL_MIN} minutes')
+GROUP BY s.id HAVING count(*) >= 2
+"""
+
+_RELABEL = """
+UPDATE stories SET label = x.label, "cast" = x.cast, hero_event_id = x.hero, sector = x.sector, regions = x.regions
+FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(id uuid, label text, "cast" jsonb, hero uuid, sector text,
+                                                  regions text[])
+WHERE stories.id = x.id
+"""
+
+
+async def _relabels(session: AsyncSession, everything: bool) -> list[dict]:
+    """Hero, cast and label of every story joined since the last pass (all, with
+    `everything`): two reads, whatever the number of stories."""
+    touched = (await session.execute(text(_TOUCHED), {"everything": everything})).all()
+    facts = await _facts_by_story(session, {str(r.id): [str(m) for m in r.members] for r in touched})
+    out = []
+    for row in touched:
+        f = facts[str(row.id)]
+        label = row.label if row.scope else _label(f["cast"], f["hero_title"], f["hero_en_title"])
+        out.append({"id": str(row.id), "label": label, "cast": f["cast"], "hero": f["hero_event_id"],
+                    "sector": f["sector"], "regions": f["regions"]})
+    return out
+
+
 async def refresh_stories(session: AsyncSession, *, everything: bool = False) -> int:
     """The live stories' counts and state. Listed (active): two or more records from two or
     more outlets, the newest first reported within LISTED_FOR_H; a running story,
     any record within RUNNING_LISTED_FOR_H. Velocity counts outlets by their own
     publication time, so a backlog cannot fake heat. A story joined since the last
     pass re-reads its hero, cast and label; a running story keeps its title.
-    `everything` covers every live story (the go-live, tools/stories_live).
-    Returns the stories listed."""
+    The big stories' centroid sums are healed. `everything` covers every live
+    story (the go-live, tools/stories_live). Returns the stories listed.
+    Every read comes before the first write: no story row is locked across them
+    (assign_story's _join waits on those locks)."""
+    relabels = await _relabels(session, everything)
+    await session.execute(text(_HEAL_SUMS), {"big": BIG_STORY})
     states = (await session.execute(text(_REFRESH), {"everything": everything})).scalars().all()
-    touched = (
-        await session.execute(
-            text(
-                f"""
-                SELECT s.id, s.scope, s.label, array_agg(se.event_id) AS members
-                FROM stories s
-                JOIN story_events se ON se.story_id = s.id
-                JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
-                WHERE s.anchor_event_id IS NOT NULL AND s.merged_into IS NULL AND s.status <> 'shadow'
-                  AND (CAST(:everything AS boolean) OR s.last_updated_at > now() - interval '{RELABEL_MIN} minutes')
-                GROUP BY s.id HAVING count(*) >= 2
-                """
-            ),
-            {"everything": everything},
-        )
-    ).all()
-    for row in touched:
-        facts = await _community_facts(session, [str(m) for m in row.members])
-        label = row.label if row.scope else _label(facts["cast"], facts["hero_title"], facts.get("hero_en_title"))
-        await session.execute(
-            text('UPDATE stories SET label = :label, "cast" = CAST(:cast AS jsonb), hero_event_id = :hero, '
-                 "sector = :sector, regions = CAST(:regions AS text[]) WHERE id = :id"),
-            {"id": str(row.id), "label": label, "cast": json.dumps(facts["cast"]), "hero": facts["hero_event_id"],
-             "sector": facts["sector"], "regions": facts["regions"]},
-        )
+    if relabels:
+        await session.execute(text(_RELABEL), {"rows": json.dumps(relabels)})
     listed = sum(1 for st in states if st == "active")
-    logger.info("stories_refreshed", stories=len(states), listed=listed, relabelled=len(touched))
+    logger.info("stories_refreshed", stories=len(states), listed=listed, relabelled=len(relabels))
     return listed
