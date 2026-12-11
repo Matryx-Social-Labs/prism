@@ -473,7 +473,7 @@ async def event_entities(db: AsyncSession, event_id: uuid.UUID):
                 FROM event_entities ee
                 JOIN entities en ON en.id = ee.entity_id
                 WHERE ee.event_id = :eid
-                ORDER BY (ee.role = 'affected') DESC, en.name
+                ORDER BY (ee.role = 'affected') DESC, en.name, en.id
                 LIMIT 12
                 """
             ),
@@ -542,7 +542,7 @@ async def event_merged_into(db: AsyncSession, event_id: uuid.UUID):
 
 
 _CORRECTIONS = text(
-    "SELECT created_at, reason, note FROM event_corrections WHERE event_id = :e ORDER BY created_at DESC"
+    "SELECT created_at, reason, note FROM event_corrections WHERE event_id = :e ORDER BY created_at DESC, id DESC"
 )
 
 

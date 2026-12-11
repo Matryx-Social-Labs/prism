@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.86] - 2026-12-12
+
+### Fixed — a record's ETag holds for as long as the record does (T-033-b)
+- **Why:** `GET /api/v1/events/{id}` carried `monitored_checked_at`, the collector's latest poll, cached per
+  process for 300 s. The ETag is a hash of the body, so it changed at least every five minutes and would have
+  differed between two API processes: past 300 s a revalidation returned the whole body instead of a 304.
+- **What:** the field is off the record (`monitored_outlets` stays: it changes when a source is added, not on
+  a clock). The story page and the landing read the poll time from `GET /api/v1/sources` (`checked_at`, already
+  there) on the server; the words on screen are the same ("· checked 3m ago", absent when unknown). An old web
+  build on the new API simply prints no "checked".
+- Perspectives, impacts, corrections and the record's entities break ties on `id`, so equal timestamps or
+  names cannot reorder the body between reads.
+- **Test:** two reads of one record with the collector polling in between give the same ETag and a 304
+  (`test_the_record_etag_holds_when_the_collector_polls_again`), mutation-checked.
+
 ## [0.0.141.84] - 2026-12-12
 
 ### Fixed — a publisher photo reaches the reader on https or not at all (T-096-b phase 3)
