@@ -25,7 +25,9 @@ export async function adminCall<T>(session: Session, path: string, init?: Reques
   if (!res.ok) {
     let message = "Something went wrong";
     try {
-      message = ((await res.json()) as { detail?: string }).detail ?? message;
+      // FastAPI's own validation answers a list of {loc, msg}; our routes a string.
+      const detail = ((await res.json()) as { detail?: string | Array<{ msg?: string }> }).detail;
+      message = (Array.isArray(detail) ? detail.map((d) => d.msg).filter(Boolean).join(" · ") : detail) || message;
     } catch {
       /* keep the generic message */
     }
@@ -492,3 +494,56 @@ export function pinStory(s: Session, slug: string, days: number): Promise<AdminS
 export function unpinStory(s: Session, slug: string): Promise<AdminStory> {
   return adminCall(s, `/api/v1/admin/stories/${encodeURIComponent(slug)}/pin`, { method: "DELETE" });
 }
+
+// ── Sources (api/routes/admin.py, T-015) ──────────────────────────────────────
+
+/** k of n, raw; null when there was nothing to count (n = 0). */
+export type KofN = { k: number; n: number } | null;
+
+export interface AdminSource {
+  slug: string;
+  name: string;
+  source_type: string;
+  publisher: string | null;
+  country: string | null;
+  language: string | null;
+  state: string | null;
+  sector: string | null;
+  url: string | null;
+  enabled: boolean;
+  paused_reason: string | null;
+  checked_at: string | null;
+  ok_at: string | null;
+  fail_count: number;
+  fetched: number;
+  fetched_by_day: Array<{ day: string; fetched: number }>;
+  rejected: KofN;
+  duplicate: KofN;
+  snippet: KofN;
+  median_words: { value: number; n: number } | null;
+  attached: KofN;
+  cost_usd: number | null;
+}
+
+export interface Sources {
+  days: number;
+  window_start: string;
+  cost_recorded_days: number;
+  sources: AdminSource[];
+}
+
+export interface NewSource {
+  slug: string;
+  name: string;
+  url: string;
+  country: string;
+  language: string;
+  publisher?: string;
+  state?: string;
+}
+
+export const fetchSources = (s: Session, days = 7) => adminCall<Sources>(s, `/api/v1/admin/sources?days=${days}`);
+export const addSource = (s: Session, source: NewSource) =>
+  adminCall<{ slug: string; enabled: boolean }>(s, "/api/v1/admin/sources", post(source));
+export const setSourceEnabled = (s: Session, slug: string, enabled: boolean, reason?: string) =>
+  adminCall(s, `/api/v1/admin/sources/${encodeURIComponent(slug)}/enabled`, post({ enabled, reason }));
