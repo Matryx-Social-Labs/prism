@@ -197,7 +197,7 @@
       labelled('Under Markets: the row it reads takes the hue on its count and says Markets reading', lensed('markets', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
       labelled('Read · one source', lensed('reader', list([UI.row(D.chart[6], { read: true }), UI.row(D.stress.oneOutletRecord)]))) +
       labelled('An Urdu row among Latin rows', lensed('reader', list([UI.row(D.chart[7]), UI.row(urduRow(D)), UI.row(D.chart[8])]))) +
-      labelled('A record\'s reports: time · outlet [n] · the headline as printed', UI.reports(D.record.reports.slice(0, 3)));
+      labelled('A record\'s reports: time · outlet · the headline as printed', UI.reports(D.record.reports.slice(0, 3)));
   }
   function sections() {
     var R = P.data().record, secs = UI.sectionsOf(R);
@@ -214,10 +214,10 @@
   // ---- README §4's controls and states ----
   function buttons() {
     var why = U.id('why');
-    return labelled('Main · secondary', '<p class="btn-row">' + UI.button(t('follow'), { main: true }) + UI.button(t('share'), { icon: 'share' }) + '</p>') +
-      labelled('Pressed', '<p class="btn-row">' + UI.button(t('follow'), { main: true, cls: 'is-pressed' }) + UI.button(t('share'), { icon: 'share', cls: 'is-pressed' }) + '</p>') +
-      labelled('Focus', '<p class="btn-row">' + UI.button(t('follow'), { main: true, cls: 'is-focus' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>') +
-      labelled('Busy', '<p>' + UI.button(t('followBusy'), { busy: true }) + '</p>') +
+    return labelled('Main · secondary', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true }) + UI.button(t('share'), { icon: 'share' }) + '</p>') +
+      labelled('Pressed', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true, cls: 'is-pressed' }) + UI.button(t('share'), { icon: 'share', cls: 'is-pressed' }) + '</p>') +
+      labelled('Focus', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true, cls: 'is-focus' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>') +
+      labelled('Busy: Follow, its word, aria-busy and aria-disabled', '<p>' + UI.follow(P.data().story.label, 'followBusy') + '</p>') +
       labelled('Unavailable, with its reason', '<p class="btn-row">' + UI.button(t('shareEdition'), { icon: 'share', disabled: true, attrs: ' aria-describedby="' + why + '"' }) +
         '<span class="facts" id="' + why + '">' + esc(t('notReady')) + '</span></p>');
   }
@@ -225,7 +225,7 @@
   function inputs() {
     var q = P.data().search.query, f = UI.field;
     return labelled('Empty', f('')) + labelled('Filled, with its clear control', f(q)) + labelled('Focus', f(q, 'is-focus')) +
-      labelled('Error', f(q, 'field-error') + UI.state(t('searchError'), { attrs: ' role="alert"' }));
+      labelled('Error: the words under the field (aria-invalid, aria-describedby); the edge stays the hairline', f(q, '', false, 'qerr') + UI.status(esc(t('searchError')), 'state', 'alert').replace('<p ', '<p id="qerr" '));
   }
   function edition() {
     var D = P.data(), n = D.edition.length;

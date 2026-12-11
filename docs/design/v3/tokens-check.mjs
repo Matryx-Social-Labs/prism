@@ -205,6 +205,8 @@ const PAIRS = [ // [what, foreground, background (a > b: a over b), required]
   // the search field's edge against what is either side of it, the ground and its own fill (1.4.11: a control's boundary)
   ['search field edge: ink-3 on ground (non-text)', 'ink-3', 'ground', NON_TEXT],
   ['search field edge: ink-3 on raised, its fill (non-text)', 'ink-3', 'raised', NON_TEXT],
+  // a sheet's edge against the scrimmed page around it (ruling M8); the scrim's own tone against the ground is not a subject
+  ['sheet edge: ink-3 on scrim over ground (non-text)', 'ink-3', 'scrim > ground', NON_TEXT],
   ['focus ring on ground (non-text)', 'focus', 'ground', NON_TEXT],
   // the ring stands on its ground halo (--ring-halo) over anything else; these are the surfaces it is drawn on
   ...['raised', 'raised-2', 'glass.solid', 'glass.fill > ~#000000', 'glass.fill > ~#ffffff'].map((bg) => [`focus ring on ${bg.replace('~', 'toned ')} (non-text)`, 'focus', bg, NON_TEXT]),

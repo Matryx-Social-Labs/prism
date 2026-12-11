@@ -67,7 +67,10 @@
     lensFree: ['{n} lens readings a day with a free account', 'मुफ़्त खाते के साथ रोज़ {n} लेंस पढ़ाई', 'ಉಚಿತ ಖಾತೆಯೊಂದಿಗೆ ದಿನಕ್ಕೆ {n} ಲೆನ್ಸ್ ಓದುಗಳು', 'مفت اکاؤنٹ کے ساتھ روزانہ {n} لینس مطالعے'],
     lensThrough: ['Read this story through the {lens} lens:', 'इस ख़बर को {lens} लेंस से पढ़ें:', 'ಈ ಸುದ್ದಿಯನ್ನು {lens} ಲೆನ್ಸ್ ಮೂಲಕ ಓದಿ:', 'اس خبر کو {lens} لینس سے پڑھیں:'],
     signIn: ['Sign in to keep reading', 'पढ़ते रहने के लिए साइन इन करें', 'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', 'پڑھتے رہنے کے لیے سائن ان کریں'],
-    writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…']
+    writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…'],
+    // said once before a record's reports (ruling M3): no mark on each link, the outlet is named before its headline
+    reportsLeave: ['Each headline opens its report on the publisher\'s site.', 'हर शीर्षक प्रकाशक की साइट पर उसकी रिपोर्ट खोलता है।',
+      'ಪ್ರತಿ ಶೀರ್ಷಿಕೆಯು ಪ್ರಕಾಶಕರ ತಾಣದಲ್ಲಿ ಅದರ ವರದಿಯನ್ನು ತೆರೆಯುತ್ತದೆ.', 'ہر سرخی ناشر کی سائٹ پر اس کی رپورٹ کھولتی ہے۔']
   };
   function dt(key, vars) { // a number is printed as a count; a name as it is
     var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
@@ -112,7 +115,19 @@
       (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span>' + esc(label) + '</span></' + tag + '>';
   };
   UI.shareSt = '<span class="share-st" role="status"></span>'; // drawn empty with Share, so its first line is announced
-  UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow' }); }; // the label says the state (no aria-pressed too)
+  // Follow (spec 02; ruling R3): outlined everywhere; its word says the state (no aria-pressed), and the story's name
+  // completes its accessible name ("Follow {story}"). Its four words share one grid cell, so it is as wide as the longest
+  // in every language and never changes size when pressed (ruling M5). state: one of FOLLOW_WORDS (the sheet draws busy)
+  var FOLLOW_WORDS = ['follow', 'followingState', 'followBusy', 'unfollowBusy'];
+  function followAttrs(w) { // busy: aria-busy and aria-disabled; Following: it opens a dialog (spec 02, What opens)
+    return (/Busy$/.test(w) ? ' aria-busy="true" aria-disabled="true"' : '') + (w === 'followingState' ? ' data-on aria-haspopup="dialog" aria-expanded="false"' : '');
+  }
+  UI.follow = function (story, state) {
+    var w = state || 'follow';
+    return '<button type="button" class="btn" data-follow' + followAttrs(w) + '><span class="fw">' + FOLLOW_WORDS.map(function (k) {
+      return '<span data-w="' + k + '"' + (k === w ? ' class="on"' : '') + '>' + esc(t(k)) + '</span>';
+    }).join('') + '</span><span class="vh"' + la('en') + '> ' + esc(story) + '</span></button>';
+  };
   UI.subjects = function (rows) { // All, then the subjects the rows have, most rows first
     var n = {};
     rows.forEach(function (r) { var k = r.subject.split('.')[0]; n[k] = (n[k] || 0) + 1; });
@@ -128,10 +143,10 @@
       codes.map(function (c) { return Array.isArray(c) ? chip(c[0], sel, c[1]) : chip(c, sel); }).join('') +
       '<button type="button" class="chip chip-more" hidden></button></div>';
   };
-  UI.field = function (val, cls, h1) { // the search field; h1: its label is the page's heading
+  UI.field = function (val, cls, h1, err) { // the search field; h1: its label is the page's heading; err: the id of its error line
     var fid = id('q'), lab = '<label class="label" for="' + fid + '">' + esc(t('navSearch')) + '</label>';
     return (h1 ? '<h1>' + lab + '</h1>' : lab) + '<div class="field' + (cls ? ' ' + cls : '') + '">' + icon('search') +
-      '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto">' +
+      '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto"' + (err ? ' aria-invalid="true" aria-describedby="' + err + '"' : '') + '>' +
       (val ? '<button type="button" class="linkish" data-clear>' + esc(t('clear')) + '</button>' : '') + '</div>';
   };
 
@@ -152,6 +167,13 @@
   };
   // the outlet isolated (first-strong isolate), so a right-to-left line keeps the colon where it belongs
   UI.credit = function (ph) { return esc(t('photoCredit', { outlet: '\u2068' + ph.creditOutlet + '\u2069' })); };
+  // a cover's photograph that fails: the no-photograph form, and its credit goes with it (ruling M6)
+  UI.photoFailed = function (img) {
+    var cv = img.closest('.cv');
+    cv.classList.add('cv--bare');
+    cv.querySelectorAll('.pos .cr').forEach(function (c) { c.remove(); });
+    img.parentNode.remove();
+  };
 
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
   // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
@@ -307,9 +329,8 @@
   UI.cover = function (it, o) {
     o = o || {};
     var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? UI.credit(ph) : '', q = o.quote === true ? it.quote : o.quote;
-    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" ' +
-      'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
-      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" onerror="UI.photoFailed(this)"></figure>' : '') + // the alt says the credit; the visible credit is not said again (R5)
+      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr" aria-hidden="true">' + cr + '</span>' : '') + '</p>' +
       UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) + (q ? UI.quote(q) : '') + '</div></article>';
   };
   // A row: the headline and whose it is, languages · time, "<Lens> reading" when the chosen lens reads it, then the
@@ -326,11 +347,13 @@
       '<span class="ri-c" role="img" aria-label="' + esc(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '"><span class="ri-n" dir="ltr">' + esc(P.count(it.outlets)) +
       '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span>') + '</' + tag + '>';
   };
-  UI.reportRow = function (r) { // one report: its time in the gutter, the outlet and [n], the headline as printed, linking to it
+  // one report: its time in the gutter, the outlet (in ink), the headline as printed, linking to it in the same tab.
+  // No [n]: no brief prints a citation it would match (ruling R2 2B, an Open item for T-084)
+  UI.reportRow = function (r) {
     return '<li><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + outletName(r.outlet) +
-      (r.n ? ' <span class="mono" dir="ltr">[' + r.n + ']</span>' : '') + '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + '>' + esc(r.title) + '</a></div></li>';
+      '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + '>' + esc(r.title) + '</a></div></li>';
   };
-  UI.reports = function (list) { return '<ol class="reps">' + list.map(UI.reportRow).join('') + '</ol>'; };
+  UI.reports = function (list) { return '<p class="vh">' + esc(dt('reportsLeave')) + '</p><ol class="reps">' + list.map(UI.reportRow).join('') + '</ol>'; };
 
   // ---- Sections of a record: who reported it, the exact words, the story over days. Ink: a name, a figure, a rule ----
   UI.sectionsOf = function (it, o) { // o.hero: the outlets are the count figure, so `who` does not print them twice
@@ -627,12 +650,33 @@
     if (groups.length) groups.forEach(function (g) { g.hidden = code !== 'all' && g.dataset.group !== code; });
     else scope.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
   }
-  function follow(root, el) { // the label says the state, then one line says so (the toast is Follow's alone)
-    var on = !el.hasAttribute('data-on');
+  // Follow: busy in place (its word, aria-busy, aria-disabled; focus stays), then Following and the toast with no
+  // control (DESIGN.md; ruling R3 3C). D has no request, so the busy word shows FOLLOW_MS
+  var FOLLOW_MS = 600;
+  function followSet(el, w) {
+    el.querySelectorAll('.fw > span').forEach(function (s) { s.classList.toggle('on', s.dataset.w === w); });
+    var busy = /Busy$/.test(w), on = w === 'followingState';
+    ['aria-busy', 'aria-disabled'].forEach(function (a) { if (busy) el.setAttribute(a, 'true'); else el.removeAttribute(a); });
     el.toggleAttribute('data-on', on);
-    el.querySelector('span').textContent = t(on ? 'followingState' : 'follow');
-    if (on) toast(root, t('followingState'));
+    if (on) { el.setAttribute('aria-haspopup', 'dialog'); el.setAttribute('aria-expanded', 'false'); } else { el.removeAttribute('aria-haspopup'); el.removeAttribute('aria-expanded'); }
   }
+  UI.followSet = followSet;
+  function follow(root, el) {
+    if (el.getAttribute('aria-busy') === 'true') return;
+    if (el.hasAttribute('data-on')) { UI.openFollowing(root, el); return; }
+    followSet(el, 'followBusy');
+    setTimeout(function () { followSet(el, 'followingState'); toast(root, t('followingState')); }, FOLLOW_MS);
+  }
+  // SEAM (phase 2c part two): pressing Following opens spec 02's panel (Alerts for this story, Unfollow; modal at
+  // compact, anchored from medium), setting aria-expanded while it is open; replace this function. Until it is drawn,
+  // this stands in for the panel's Unfollow, so the page keeps working: busy, then Follow again, with no toast (the
+  // control in place is the undo)
+  UI.openFollowing = function (root, el) {
+    var tt = root.querySelector('.toast:not(.toast--static)'); // a "Following" still showing would now be untrue
+    if (tt) { clearTimeout(tt.timer); tt.classList.remove('is-on'); tt.textContent = ''; }
+    followSet(el, 'unfollowBusy');
+    setTimeout(function () { followSet(el, 'follow'); }, FOLLOW_MS);
+  };
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
     var st = el.nextElementSibling;
@@ -652,6 +696,12 @@
     setTimeout(function () { root.dispatchEvent(new CustomEvent('retry')); }, RETRY_MS);
   }
   function onClick(root, e, keep) {
+    var dg = e.target;
+    if (dg.matches && dg.matches('dialog.panel:modal')) { // a press on the scrim (outside the sheet's box) closes it (ruling R9)
+      var r = dg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) dg.close();
+      return;
+    }
     var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow],[data-retry]');
     root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.textContent = ''; });
     if (!el) return;

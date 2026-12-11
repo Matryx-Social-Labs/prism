@@ -58,6 +58,7 @@
 .pane-in { animation: fade-in var(--t-fade) var(--ease-out) both; }
 .pane-in.is-instant { animation: none; }
 /* a story: its name, its developments and latest in words (no figure: the large figure means outlets), the reports found in it */
+.sp > a.open { display: block; } /* a headline, not a link in a line: a block round a block, as the cover's (M4) */
 .sp .head { font-size: var(--fs-head-rec); line-height: 1.1; letter-spacing: -0.012em; }
 .sp > .facts { margin-top: var(--s-4); }
 .sp-h { margin-top: var(--s-7); font-size: var(--fs-ui); }
@@ -68,7 +69,6 @@
 .detail .cv-img img, .detail .cv-img img:dir(rtl) {
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
           mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
-.detail .cv-cr { display: none; }
 .detail .cv .pos .cr { display: inline; }
 .detail .cv-t { width: auto; margin-top: -58px; padding-top: 0; }
 .detail .cv--bare .cv-t { margin-top: 0; }

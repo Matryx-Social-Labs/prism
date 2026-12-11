@@ -128,11 +128,16 @@
       "outline": { "$value": { "value": 1.5, "unit": "px" }, "$description": "A control's border; the ring inside the chosen segment under more contrast.", "$extensions": { "prism": { "css-var": "--outline" } } },
       "ring": { "$value": { "value": 2, "unit": "px" }, "$description": "The focus ring's width.", "$extensions": { "prism": { "css-var": "--ring" } } },
       "ring-offset": { "$value": { "value": 2, "unit": "px" }, "$extensions": { "prism": { "css-var": "--ring-offset" } } },
-      "ring-halo": { "$value": { "value": 1, "unit": "px" }, "$description": "The ground drawn either side of the focus ring (outside it: a box shadow of ring-offset + ring + ring-halo; in the lens bar, one line each side), so the ring holds 3:1 over a photograph, a pane or the drop.", "$extensions": { "prism": { "css-var": "--ring-halo" } } }
+      "ring-halo": { "$value": { "value": 1, "unit": "px" }, "$description": "The ground drawn either side of the focus ring (outside it: a box shadow of ring-offset + ring + ring-halo; in the lens bar, one line each side), so the ring holds 3:1 over a photograph, a pane or the drop.", "$extensions": { "prism": { "css-var": "--ring-halo" } } },
+      "underline": { "$value": { "value": 1, "unit": "px" }, "$description": "Every underline (pressable words in a line: a way on, a count that opens, Clear, a headline on hover); ink-3 at rest, currentColor on hover.", "$extensions": { "prism": { "css-var": "--underline" } } },
+      "underline-offset": { "$description": "The one underline offset: em, so it follows the words' size, which DTCG cannot type.", "$value": "0.2em", "$extensions": { "prism": { "css": "0.2em", "css-var": "--underline-offset" } } },
+      "icon": { "$type": "number", "$value": 1.75, "$description": "An icon's stroke (SVG user units on a 24 grid).", "$extensions": { "prism": { "css-var": "--icon-stroke" } } }
     },
     "size": {
       "$type": "dimension",
-      "target": { "$value": { "value": 44, "unit": "px" }, "$description": "The least a tap target measures either way.", "$extensions": { "prism": { "css-var": "--target" } } }
+      "target": { "$value": { "value": 44, "unit": "px" }, "$description": "The least a tap target measures either way.", "$extensions": { "prism": { "css-var": "--target" } } },
+      "icon": { "$value": { "value": 20, "unit": "px" }, "$description": "An icon beside a word.", "$extensions": { "prism": { "css-var": "--icon" } } },
+      "icon-small": { "$value": { "value": 16, "unit": "px" }, "$description": "A small icon: Read's check, a way on's arrow, Menu in the five.", "$extensions": { "prism": { "css-var": "--icon-s" } } }
     },
     "blur": {
       "$type": "dimension",
@@ -288,7 +293,7 @@
       "ink-2": { "$type": "color", "$value": "{primitive.neutral.6}", "$extensions": { "prism": { "css-var": "--ink-2", "scope": "light" } } },
       "ink-3": { "$type": "color", "$value": "{primitive.neutral.7}", "$extensions": { "prism": { "css-var": "--ink-3", "scope": "light", "overrides": { "contrast-more": "{semantic.light.ink-2}" } } } },
       "hair": { "$type": "color", "$value": "#1615131F", "$description": "rgb(22 21 19 / 0.12) in tokens.css.", "$extensions": { "prism": { "css-var": "--hair", "scope": "light" } } },
-      "scrim": { "$type": "color", "$value": "#16151366", "$description": "rgb(22 21 19 / 0.4) in tokens.css.", "$extensions": { "prism": { "css-var": "--scrim", "scope": "light" } } },
+      "scrim": { "$type": "color", "$value": "#16151333", "$description": "rgb(22 21 19 / 0.2) in tokens.css: at most 0.25, so the sheet's ink-3 edge keeps 3:1 over the scrimmed ground.", "$extensions": { "prism": { "css-var": "--scrim", "scope": "light" } } },
       "img": { "$value": "saturate(0.96)", "$extensions": { "prism": { "css": "saturate(0.96)", "css-var": "--img", "scope": "light" } } },
       "focus": { "$type": "color", "$value": "{semantic.light.ink}", "$extensions": { "prism": { "css-var": "--ink", "scope": "light" } } },
       "lens": {
@@ -365,7 +370,7 @@
       "page-x": { "$value": { "value": 72, "unit": "px" }, "$description": "The page's side margin from 1024.", "$extensions": { "prism": { "css-var": "--page-x" } } },
       "masthead-height": { "$value": { "value": 3, "unit": "rem" }, "$description": "The masthead row up to 1023, and the record's top bar: a least height (48 px at 16), so larger text grows it.", "$extensions": { "prism": { "css-var": "--mast-h" } } },
       "masthead-height-desktop": { "$value": { "value": 5.5, "unit": "rem" }, "$description": "A least height (88 px at 16).", "$extensions": { "prism": { "css-var": "--mast-h-d" } } },
-      "topbar-padding": { "$value": { "value": 10, "unit": "px" }, "$description": "The top bar's side padding (back · {k} of {n} · Share).", "$extensions": { "prism": { "css-var": "--tbar-x" } } },
+      "topbar-padding": { "$value": { "value": 12, "unit": "px" }, "$description": "The top bar's side padding (back · {k} of {n} · Share): the gutter less a quiet control's padding (primitive.space.2), so its icons stand on the gutter.", "$extensions": { "prism": { "css-var": "--tbar-x" } } },
       "column": { "$value": { "value": 680, "unit": "px" }, "$description": "The reading measure.", "$extensions": { "prism": { "css-var": "--column" } } },
       "search-column": { "$value": { "value": 760, "unit": "px" }, "$description": "Search's column from 1024.", "$extensions": { "prism": { "css-var": "--col-search" } } },
       "rail": { "$value": { "value": 264, "unit": "px" }, "$extensions": { "prism": { "css-var": "--rail" } } },
@@ -413,8 +418,18 @@
       "text-width": { "$type": "dimension", "$value": { "value": 620, "unit": "px" }, "$description": "The cover's text column from 1024.", "$extensions": { "prism": { "css-var": "--cover-t" } } },
       "photo-height": { "$type": "dimension", "$value": { "value": 248, "unit": "px" }, "$description": "The cover photograph on a phone.", "$extensions": { "prism": { "css-var": "--cv-h" } } },
       "photo-height-desktop": { "$type": "dimension", "$value": { "value": 540, "unit": "px" }, "$description": "The cover photograph from 1024, and the cover's least height.", "$extensions": { "prism": { "css-var": "--cv-h-d" } } },
+      "photo-height-pane": { "$type": "dimension", "$value": { "value": 280, "unit": "px" }, "$description": "A cover in search's detail pane (from 1280).", "$extensions": { "prism": { "css-var": "--cv-h-pane" } } },
       "dissolve": { "$description": "Phone: the photograph's mask, dissolving into the ground. A gradient has no DTCG type.", "$value": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)", "$extensions": { "prism": { "css": "linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%)" } } },
       "dissolve-desktop": { "$description": "From 1024: two masks intersected (mirrored right to left), gone by 74% so the rows under it sit on the ground.", "$value": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)", "$extensions": { "prism": { "css": "linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%)" } } }
+    },
+    "photo": {
+      "band-height": { "$type": "dimension", "$value": { "value": 240, "unit": "px" }, "$description": "A record's photograph on a phone: a band across the page.", "$extensions": { "prism": { "css-var": "--ph-band" } } },
+      "band-min-height-desktop": { "$type": "dimension", "$value": { "value": 360, "unit": "px" }, "$description": "From 1024 the record's photograph stands over the ledger column, at least this tall.", "$extensions": { "prism": { "css-var": "--ph-band-d" } } },
+      "dissolve-band": { "$description": "The record band's mask: into the ground at its top and foot. A gradient has no DTCG type.", "$value": "linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent)", "$extensions": { "prism": { "css": "linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent)" } } },
+      "dissolve-band-desktop": { "$description": "From 1024: two masks intersected, into the ground on the reading's side (mirrored right to left) and at top and foot.", "$value": "linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent)", "$extensions": { "prism": { "css": "linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent)" } } }
+    },
+    "state": {
+      "ring": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$description": "The one-source ring beside its words: an unfilled circle, primitive.stroke.outline wide.", "$extensions": { "prism": { "css-var": "--state-ring" } } }
     },
     "brief": {
       "diffuse-edge": { "$type": "dimension", "$value": { "value": 72, "unit": "px" }, "$description": "The soft edge of the brief's spreading reveal.", "$extensions": { "prism": { "css-var": "--diffuse-edge" } } }

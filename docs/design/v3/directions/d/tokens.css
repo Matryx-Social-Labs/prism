@@ -27,13 +27,16 @@
   --lh-quote-ur: 2.3; --lh-rep-ur: 2.35; /* an Urdu quote (19 px) and a report's headline (16 px): 2.2 left 0 and -0.5 px at 390 (R18) */
   /* space: the comp's steps */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
-  --gutter: 20px; --page-x: 72px; --mast-h: 3rem; --mast-h-d: 5.5rem; --tbar-x: 10px;
-  --column: 680px; --col-search: 760px; --rail: 264px; --detail: 400px; --cover-t: 620px; --cv-h: 248px; --cv-h-d: 540px;
+  --gutter: 20px; --page-x: 72px; --mast-h: 3rem; --mast-h-d: 5.5rem; --tbar-x: 12px; /* the gutter less a quiet control's padding (s-2) */
+  --column: 680px; --col-search: 760px; --rail: 264px; --detail: 400px; --cover-t: 620px; --cv-h: 248px; --cv-h-d: 540px; --cv-h-pane: 280px;
+  --ph-band: 240px; --ph-band-d: 360px; /* the record's photograph: a band on a phone; from 1024 a column at least this tall */
   --sheet-w: 520px; --toast-w: 420px; --rep-gutter: 3.25rem; --node: 11px;
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
   --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --target: 44px;
   --ring-halo: 1px; /* the ground drawn either side of the focus ring, so it holds 3:1 over a photograph, a pane or the drop */
+  --underline: 1px; --underline-offset: 0.2em; /* every underline: pressable words in a line; ink-3 at rest, currentColor on hover */
+  --icon: 20px; --icon-s: 16px; --icon-stroke: 1.75; --state-ring: 10px; /* an icon, a small icon, their stroke; the one-source ring */
   --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 7rem; --lk-h: 2.875rem; --lk-gap: 10px; --bar-pad: 5px;
   --ri-col: 4rem; /* a row's count column: three digits and the word outlets */
   --bar-max-d: 404px; /* the docked bar on desktop: three segments and half of a fourth; a longer set takes the compact form */
@@ -80,7 +83,7 @@
 /* ---- Light, the second theme: the comp's daylight frame ---- */
 [data-theme="light"] {
   --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
-  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.4); --img: saturate(0.96);
+  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.2); /* at most 0.25: the sheet's ink-3 edge keeps 3:1 over it */ --img: saturate(0.96);
   /* in the bar the chosen name is a step darker than the hue: the drop can sit over a photograph under the glass */
   --lens-health: #BA2B71; --lens-health-rim: #D63D85; --on-lens-health: #95225A;
   --lens-policy: #6F3B00; --lens-policy-rim: #914F01; --on-lens-policy: #6F3B00;
@@ -146,8 +149,8 @@ button, input { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
 svg { flex: none; }
 ::selection { background: var(--ink); color: var(--ground); }
-.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.i--s { width: 16px; height: 16px; }
+.i { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.i--s { width: var(--icon-s); height: var(--icon-s); }
 .i--flip:dir(rtl) { transform: scaleX(-1); }
 :focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
   box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); } /* the ring on ground, whatever is under it */
@@ -172,12 +175,13 @@ svg { flex: none; }
 /* whose headline it is: tight under the headline, so it reads as the headline's and not as the count's */
 .whose { margin-top: var(--s-1); font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
 .state { display: flex; align-items: center; gap: var(--s-2); font: var(--w-strong) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); color: var(--ink); }
-.state .ring { width: 10px; height: 10px; border: var(--outline) solid currentColor; border-radius: 50%; flex: none; }
+.state .ring { width: var(--state-ring); height: var(--state-ring); border: var(--outline) solid currentColor; border-radius: 50%; flex: none; }
 .read { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
 /* a link to the rest of the evidence: words and a chevron, never a heading with nothing under it */
 .more-link { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); color: var(--ink); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text);
-  text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 0.25em; }
-.more-link .i { width: 16px; height: 16px; transform: scaleX(-1); } /* the back arrow turned to point on, the way the page reads */
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+@media (hover: hover) and (pointer: fine) { .more-link:hover { text-decoration-color: currentColor; } }
+.more-link .i { width: var(--icon-s); height: var(--icon-s); transform: scaleX(-1); } /* the back arrow turned to point on, the way the page reads */
 .more-link .i:dir(rtl) { transform: none; }
 @container page (min-width: 1024px) {
   .head { font-size: var(--fs-head-d); line-height: 1.03; letter-spacing: -0.02em; font-variation-settings: "opsz" 72; }
@@ -198,7 +202,7 @@ svg { flex: none; }
 .wm .wm-t::before { content: attr(data-pre); }
 .wm .wm-t::after { content: attr(data-post); }
 .wm .wm-t > span::before { content: attr(data-name); }
-.wm svg { width: 20px; height: 20px; }
+.wm svg { width: var(--icon); height: var(--icon); }
 
 /* ---- The shell: masthead (wordmark, the day or the lens's scope, the five as words), then rail · page · detail ---- */
 .shell { container: page / inline-size; min-height: 100vh; }
@@ -237,13 +241,13 @@ svg { flex: none; }
 .mast-row .scope > [data-l] { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; min-width: 0; }
 /* a record's top on a phone: the way back · k of n · Share */
 .tbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--mast-h); margin-top: var(--s-2); padding: 0 var(--tbar-x); } /* at least 8 px under Menu */
-.tb { display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); min-width: var(--target); padding: 0 10px; border: 0; background: none;
+.tb { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-2); border: 0; background: none;
   color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; }
 .kn { color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
 /* a record page (a record, a story, one happening of the edition, the End) on a phone: the wordmark and Menu, then the
    top bar; the scope line is Today's and search's alone (a list is on screen there), so it is not in this masthead */
 .shell[data-kind="record"] .dests-nav, .shell[data-kind="record"] .mast .scope { display: none; }
-.shell[data-kind="record"] .mast-row .mast-menu { display: inline-flex; flex: none; margin-inline: auto -10px; }
+.shell[data-kind="record"] .mast-row .mast-menu { display: inline-flex; flex: none; margin-inline: auto calc(-1 * var(--s-2)); } /* its icon on the gutter */
 .rail { padding: 0 var(--gutter); }
 .rail-more { display: none; }
 .page { padding: 0 var(--gutter) var(--s-8); min-width: 0; }
@@ -406,7 +410,6 @@ svg { flex: none; }
 .cv-img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; filter: var(--img);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
           mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
-.cv-cr { display: none; }
 .cv-t { position: relative; margin-top: -58px; }
 .cv-t a.open { display: block; } /* a block round a block: the ring draws round the headline (inline, it drew nothing) */
 .pos { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-bottom: 10px; font: var(--w-text) var(--fs-mono)/1.3 var(--f-text); color: var(--ink-2); }
@@ -430,7 +433,7 @@ svg { flex: none; }
 
 /* a cover in the detail pane (search from 1280): the phone's form, the photograph dissolving into the pane's top */
 .detail .cv { min-height: 0; }
-.detail .cv-img { position: relative; top: auto; inset-inline-end: auto; width: auto; height: 280px; margin-block: calc(-1 * var(--s-6)) 0; margin-inline: calc(-1 * var(--s-6)) calc(-1 * var(--page-x)); }
+.detail .cv-img { position: relative; top: auto; inset-inline-end: auto; width: auto; height: var(--cv-h-pane); margin-block: calc(-1 * var(--s-6)) 0; margin-inline: calc(-1 * var(--s-6)) calc(-1 * var(--page-x)); }
 .detail .cv-img img, .detail .cv-img img:dir(rtl) {
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
           mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
@@ -513,7 +516,10 @@ svg { flex: none; }
 .ri-m { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-1) 10px; margin-top: 6px; font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
 .ri-m .lread { font-size: var(--fs-meta); }
 .ri .read, .ri > div > .state { margin-top: 6px; }
-a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+/* hover: the headline underlined (gated: a tap leaves no hover behind); a report's headline the same */
+@media (hover: hover) and (pointer: fine) {
+  :is(a.open:hover :is(.head, .row-h), .reps a.t:hover) { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+}
 /* a record's reports: the time in a gutter, the outlet, the headline as printed */
 /* one time column for the whole list: the gutter, or wider when a time cannot break (a reader's own letter spacing,
    WCAG 1.4.12: R20), so every outlet name keeps one start and a time never runs into it */
@@ -521,7 +527,11 @@ a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-th
 .reps > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
 .reps .mono { justify-self: start; color: var(--ink-3); padding-top: 3px; padding-inline-end: var(--s-2); }
 [dir="rtl"] .reps .mono { padding-inline: var(--s-2) 0; } /* the time is dir=ltr: its own end is the outer edge in a right-to-left page */
-.reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink); }
+/* a report's focus: the ring and its halo round the row, as on every row, not round the headline */
+.reps > li:has(a.t:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+.reps a.t:focus-visible { outline: none; box-shadow: none; }
 .reps .t { margin-top: -8px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
 .reps .t:not(:lang(en)) { font-size: var(--fs-body); line-height: 1.65; }
 .reps .t:lang(ur) { line-height: var(--lh-rep-ur); }
@@ -534,7 +544,7 @@ a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-th
 .sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-top: var(--s-3);
   border-top: var(--rule) solid var(--ink); color: var(--ink); font: var(--w-strong) var(--fs-brief)/1.3 var(--f-text); }
 a.sh, button.sh { width: 100%; min-height: var(--target); border-inline: 0; border-bottom: 0; background: none; text-align: start; cursor: pointer; }
-a.sh:hover .sh-name, button.sh:hover .sh-name { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { :is(a, button).sh:hover .sh-name { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); } }
 .sh-n { font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); color: var(--ink-2); }
 .sh-n .fig { color: var(--ink-2); font-size: var(--fs-meta); }
 .sec-l { margin-top: var(--s-2); font: var(--w-text) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); }
@@ -547,7 +557,8 @@ a.sh:hover .sh-name, button.sh:hover .sh-name { text-decoration: underline; }
 button.figure { padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
 .figure .fn { font: var(--w-light) var(--fs-7)/0.9 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.03em; font-variant-numeric: lining-nums; }
 .figure .fu { font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); }
-.figure:is(a, button) .fu { text-decoration: underline; text-underline-offset: 0.2em; }
+.figure:is(a, button) .fu { text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+@media (hover: hover) and (pointer: fine) { .figure:is(a, button):hover .fu { text-decoration-color: currentColor; } }
 .nc { color: var(--ink-2); }
 /* the timeline: the story's line, a ring for one source, a filled node for many, always with the words */
 .tl { position: relative; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
@@ -584,14 +595,23 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .btn.is-pressed { transform: none; } /* the sheet's frozen pressed state shows the colour; the 3% give is live only, so no frame holds a target under 44 */
 .btn--main:active, .btn--main.is-pressed { background: var(--ink-2); border-color: var(--ink-2); }
 .btn[aria-busy="true"] { cursor: progress; }
+/* Follow's words in one cell: the control is as wide as its longest word, so pressing it moves nothing (ruling M5) */
+.fw { display: inline-grid; justify-items: center; }
+.fw > span { grid-area: 1 / 1; visibility: hidden; }
+.fw > .on { visibility: visible; }
 /* every other target answers on the press too (apple-design: feedback on pointer-down): the same tone over the
    target, a row's over the whole row its stretched link covers; the platform's grey tap flash is off */
-:is(.tb, .dest, a.open, .sp-i, .chip) { -webkit-tap-highlight-color: transparent; }
+:is(.tb, .dest, a.open, a.t, .sp-i, .chip) { -webkit-tap-highlight-color: transparent; }
 :is(.tb, .dest, .sp-i, .chip):active { background: color-mix(in oklab, var(--ink) 11%, transparent); border-radius: var(--r-control); }
-.ri:has(a.open:active), :is(.tl-e, .st-dev, .sf):has(> a.open:active) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.ri:has(a.open:active), :is(.tl-e, .st-dev, .sf):has(> a.open:active), .reps > li:has(a.t:active) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .btn[aria-disabled="true"] { border-color: var(--ink-3); color: var(--ink-2); background: none; cursor: not-allowed; transform: none; }
 .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-.linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+/* a button set as words (Clear): underlined as pressable words are (link.md, button.md) */
+.linkish { min-height: var(--target); padding: 0; border: 0; background: none; text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .linkish:hover { text-decoration-color: currentColor; } }
+/* a link inside a line of prose (none in D's data yet): underlined at rest, never colour alone (WCAG 1.4.1) */
+:is(.body, .bt, .pts, .bnote, .sec-l, .said) a:not([class]) { text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+@media (hover: hover) and (pointer: fine) { :is(.body, .bt, .pts, .bnote, .sec-l, .said) a:not([class]):hover { text-decoration-color: currentColor; } }
 .chips { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--rr); margin: calc(-1 * var(--rr));
   max-height: calc(var(--target) + 2 * var(--rr)); overflow: hidden; } /* the clip box leaves room for the ring and its halo */
 .chips[data-wrap] { max-height: none; }
@@ -608,7 +628,6 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 @container page (max-width: 1023px) { .field input::placeholder { font-size: min(1em, var(--fs-4)); } } /* read whole in a phone's field */
 .field:focus-within, .field.is-focus { border-color: var(--ink); outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
 .field .linkish { min-width: var(--target); padding: 0 var(--s-4); }
-.field-error { border: var(--ring) solid var(--ink); }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(.btn--main):not([aria-disabled="true"]):hover, .chip:hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
   .lk:not([aria-checked="true"]):hover { color: var(--on-glass); }
@@ -626,21 +645,22 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---- Sheet (a panel rises from the foot, solid: no glass), toast (solid, above the bar), loading, empty, error ---- */
-.panel { width: min(100%, var(--sheet-w)); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--hair); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  background: var(--raised-2); color: var(--ink); opacity: 0; transform: translateY(var(--sheet-shift));
-  transition: transform var(--t-sheet) var(--ease-drawer), opacity var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
-.panel[open] { opacity: 1; transform: none; }
-@starting-style { .panel[open] { opacity: 0; transform: translateY(var(--sheet-shift)); } }
+.panel { width: min(100%, var(--sheet-w)); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--raised-2); color: var(--ink); transform: translateY(var(--sheet-shift));
+  transition: transform var(--t-sheet) var(--ease-drawer), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
+.panel[open] { transform: none; }
+@starting-style { .panel[open] { transform: translateY(var(--sheet-shift)); } }
 .panel::backdrop { background: rgb(0 0 0 / 0); transition: background-color var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
 .panel[open]::backdrop { background: var(--scrim); }
 @starting-style { .panel[open]::backdrop { background: rgb(0 0 0 / 0); } }
-.panel--static { position: static; display: block; margin: 0; max-height: 420px; opacity: 1; transform: none; transition: none; border-radius: var(--r-sheet); }
+.panel--static { position: static; display: block; margin: 0; max-height: 420px; transform: none; transition: none; border-radius: var(--r-sheet); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--hairline) solid var(--hair); }
 .panel-body { overflow: auto; overscroll-behavior: contain; max-height: calc(85vh - 72px); padding: var(--s-4); }
 .panel--static .panel-body { max-height: 340px; }
 .panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); box-shadow: none; } /* inset on the sheet: no halo */
 .group + .group { margin-top: var(--s-5); }
-.group li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
+.group li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-3); padding: var(--s-2) 0; border-top: var(--hairline) solid var(--hair); }
+.group li > * { min-width: 0; } /* a long name wraps; at large text the count goes under it */
 .toast { position: fixed; inset-inline: var(--s-3); bottom: calc(var(--s-4) + var(--lk-h) + 2 * var(--bar-pad) + var(--s-3)); z-index: 6; display: flex; align-items: center; gap: var(--s-2);
   width: fit-content; max-width: var(--toast-w); margin-inline: auto; min-height: var(--target); padding: var(--s-2) var(--s-4); background: var(--raised-2);
   border: var(--hairline) solid var(--hair); border-radius: var(--r-toast); color: var(--ink); font: var(--w-text) var(--fs-small)/1.3 var(--f-text);
@@ -658,6 +678,6 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .foot { padding: var(--s-6) var(--gutter); border-top: var(--hairline) solid var(--hair); }
 .foot-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-bottom: var(--s-3); }
 .foot-links a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); min-width: var(--target); font-size: var(--fs-small); color: var(--ink-2); }
-.foot-links a:hover { color: var(--ink); text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .foot-links a:hover { color: var(--ink); text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); } }
 .font-warn:empty { display: none; }
 @container page (min-width: 1024px) { .foot { padding: var(--s-6) var(--page-x); } }
