@@ -42,7 +42,8 @@ Split when you see one of these signals:
 ### How to split (already supported — no code changes)
 
 The worker takes a `--stages` flag (or `PRISM_STAGES` env var), so each pipeline stage
-can be its own Railway service from the same repo/image:
+can be its own Railway service from the same repo/image. These start commands are for split
+services only; today's `api` and `worker` set none (§2.3):
 
 | Railway service | Start command |
 |---|---|
@@ -129,7 +130,8 @@ Local dev can point at this same instance (put the three values in `.env`).
 ### 2.2 The `api` service
 
 1. `⌘K → New Service → GitHub Repo` → select **Matryx-Social-Labs/prism** (grant repo access
-   if asked). Railway detects the `Dockerfile` + `railway.json` automatically.
+   if asked). Railway detects the `Dockerfile` + `railway.json` automatically; after the cutover
+   the settings come from `.railway/railway.ts` (§2.3a).
 2. Rename the service to `api`.
 3. Service → **Settings**:
    - **Networking → Generate Domain** (note it — the web app needs it).
@@ -157,13 +159,66 @@ Local dev can point at this same instance (put the three values in `.env`).
 
 1. `⌘K → New Service → GitHub Repo` → the **same repo** again. Rename to `worker`.
 2. Service → **Settings**:
-   - **Start command**: `python -m worker`
+   - **Start command**: leave empty. The Dockerfile `CMD` runs `python -m worker` when the service
+     has `PRISM_SERVICE_ROLE=worker`, and the API otherwise. Set that variable on the worker.
    - No public domain needed.
 3. **Variables**: same set as `api` (Railway shared variables help here), plus optionally
    `PRISM_INGEST_INTERVAL_MINUTES` (default `5`). The worker needs `PRISM_ADMIN_EMAILS` and a
    real `PRISM_EMAIL_PROVIDER` too: it emails the founders when collection stops under the
    LLM budget floor, when less than two days of credit remain, and when items are given up
    after repeated permanent failures (`common/alerts.py`, 0.0.117.0).
+
+### 2.3a Deploy settings: `railway.json` and `.railway/railway.ts`
+
+Railway stops reading `railway.json` on 2027-01-01 (https://docs.railway.com/infrastructure-as-code,
+read 2026-12-11). `.railway/railway.ts` holds the same settings for `api` and `worker`: builder
+`DOCKERFILE`, `/Dockerfile`, the 15 watch patterns, `/healthz`, restart `ON_FAILURE` x5, no start
+command. Variables are unmanaged: the file never reads or writes them. `railway config plan` needs
+the `railway` npm package (root `devDependencies`).
+
+The file is a named partial (`prism-app`). It owns only `api` and `worker` (with `api`'s domain).
+Postgres, Redis and their volumes are owned by no partial, and the docs say apply leaves them alone.
+**Nobody may ever add Postgres, Redis or a volume to this file.**
+
+**Until the cutover, production still reads `railway.json`.** The plan has never been run on the
+real file: before the cutover it refuses (`api is already managed by /railway.json`). Run on
+2026-12-11 against a copy: with no services declared, "already up to date"; with only `worker`,
+the changes in step 2 below and nothing else.
+
+The founder's steps, from a checkout linked to project `prism`, environment `production` (cutover
+and undo act on the linked environment only):
+
+0. Freeze promotes: write a file in `~/prism-program/holds/`. The ops release session reads that
+   directory before every promote; `make promote` itself does not, so do not run `make promote` by
+   hand until step 4 is done. Do steps 1–3 in one sitting, outside 20:00–23:45 UTC. Run `npm ci`.
+1. `railway config migrate cutover`, then `railway config migrate status`. On 2026-12-11 only `api`
+   had a Config File path; the worker still reads `/railway.json` by some other route, not
+   confirmed which. The docs say cutover starts no deployment; the CLI prints a redeploy warning.
+   Which is right is not confirmed, nor what a deploy uses between cutover and apply.
+   If the plan in step 2 then refuses on `worker` (`already managed by /railway.json`), run
+   `railway config migrate undo` and stop.
+2. `railway config plan --environment production --verbose --detailed-exit-code --out /tmp/t027b.plan`.
+   Exit 0 means no change; exit 2 means changes are pending. Expected changes, from the worker-only
+   run: on `worker` (and, not confirmed, on `api`) `build.watchPatterns` null → the 15 patterns,
+   `deploy.healthcheckPath` null → `/healthz`, `deploy.restartPolicyType` null → `ON_FAILURE`,
+   `deploy.restartPolicyMaxRetries` null → 5. Any `Delete` line, any other service, or any other
+   change: run `railway config migrate undo` and stop. On exit 0, still run step 3: a partial's first
+   apply "runs even when the plan shows no configuration changes, so that the claim is recorded"
+   (Railway docs, read 2026-12-11).
+3. `railway config apply --plan /tmp/t027b.plan`. Never `--confirm-destructive`.
+4. The first deploy of each service comes with the next promote that touches a watch pattern, or a
+   manual redeploy in the dashboard. Check: `https://api.readprism.news/healthz` returns 200, the
+   worker logs `prism worker starting`, and each deployment's details show the settings above.
+   Whether `railway config migrate undo` still works after apply: the docs do not say, not
+   confirmed. Fallback: roll back the deployment in the dashboard, or fix forward in the file
+   (plan, then apply).
+5. Only then delete `railway.json`, update this section, and remove the hold.
+
+The cutover writes `.railway/.cac-migration.json` (gitignored); undo needs it, so run undo on the
+machine that ran the cutover.
+
+A later change to a deploy setting (T-026 phase 3 adds a pre-deploy command) goes in the file
+production reads at that time, and in both files while both exist.
 
 ### 2.4 Verify
 
