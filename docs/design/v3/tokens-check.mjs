@@ -2,7 +2,7 @@
 // Checks design/tokens.v3.json against direction D's tokens.css, and prints the WCAG 2.x contrast of every
 // text-on-ground pair system.md §3 says is used, in both themes. Zero dependencies.
 //   node docs/design/v3/tokens-check.mjs     exit 0 clean · 1 drift, an unclaimed property, a failing ratio or halo,
-//   or a literal Urdu leading in D's CSS
+//   or a literal Urdu leading or a literal mask in D's CSS
 // Lengths compare at rem = 16px (the JSON's rem against D's px); a root font size other than 16 is not modelled.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -237,6 +237,11 @@ for (const file of readdirSync(D_DIR).filter((f) => f.endsWith('.css')).sort()) 
       if (literal) failing.push(`Urdu leading: ${file} ${sel.trim()} { ${decl.trim()} }: use a --lh-* token`);
     }
   }
+  // a page's mask is a token's custom property, never a literal gradient: a literal in search.css overrode the pane's
+  // token unseen (final review H1). tokens.css holds the masks themselves
+  if (file === 'tokens.css') continue;
+  for (const [decl, value] of src.matchAll(/(?<![\w])(?:-webkit-)?mask-image\s*:\s*([^;}]+)/g))
+    if (!/^var\(--[\w-]+\)$/.test(value.trim())) failing.push(`mask: ${file} { ${decl.trim().slice(0, 70)} }: use a token's var()`);
 }
 const rows = PAIRS.map(([what, fg, bg, need]) => { // need: a ratio for both themes, or { dark, light } for one or each
   const by = typeof need === 'number' ? { dark: need, light: need } : need;

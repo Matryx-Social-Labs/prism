@@ -2,7 +2,7 @@
 
 > Copied into the repo on 2026-12-12 from the phase's working notes: the measurements before the work
 > (`measure.md`) and the coders' hand-overs (part one, part two with the comparison boards, the fix round that
-> applied the board picks, and the fix round after the three reviews, §16). Figures are restated, not measured again here. Scripts, raw `*.json` and screenshots
+> applied the board picks, and the fix round after the three reviews, §16; §17, the fix round after the final review, was measured for this file). Figures are restated, not measured again here. Scripts, raw `*.json` and screenshots
 > are kept outside the repo. "Before" is the frozen copy of D taken before phase 2c; "after" is D as each round left
 > it; where two rounds measured the same figure, the later one is given.
 
@@ -191,7 +191,7 @@ sides only / foot; the same right to left (Urdu).
 | the sheet's edge against the scrimmed page | `hair` over `raised-2`, 1.68 dark / 2.20 light (computed) | `ink-3` 6.07 / 3.44 (rendered; token check 6.07 / 3.45); against the sheet's face 5.01 / 5.90. After §16 the light edge is 1.91 and the light face 3.08 |
 | scrim | dark black at 66%, 1.04:1 against the dark ground; light ink at 40%, 2.53:1 | light ink at 20% (at most 25%) after part two; ink at 43% after §16 |
 | fade | opacity 0 → 1 over 320 ms with the slide | under 1024: opacity 1 at 40 ms into the slide (Menu mid-slide, transform 312 to 336 px); from 1024: an opacity fade, no transform |
-| size | Menu 282 / 352 / 520 × 355; Who reported it 282 / 352 / 520 × 716 (320 / 390 / 768 and 1440); corners 16 px | at 390 the foot sheet's bottom at 844, top corners 16, bottom 0, 352 wide (19 px a side, Chromium's `dialog:modal` margin), full width after §16 (320 at 320, 390 at 390); from 1024 centred: 520 × 416 at x 460, y 242 in 1440 × 900 and at x 252, y 176 in 1024 × 768, 16 px on all four corners |
+| size | Menu 282 / 352 / 520 × 355; Who reported it 282 / 352 / 520 × 716 (320 / 390 / 768 and 1440); corners 16 px | at 390 the foot sheet's bottom at 844, top corners 16, bottom 0, 352 wide (19 px a side, Chromium's `dialog:modal` margin), full width after §16 (320 at 320, 390 at 390); from 1024 centred: 520 × 416 at x 460, y 242 in 1440 × 900 (unchanged by §17) and at x 252, y 176 in 1024 × 768, 16 px on all four corners |
 | Who reported it at 200% text | a row +60 / +39 / +92 / +65 px (en, hi, kn, ur at 320), the sheet +44 / 23 / 76 / 49 px sideways; Kannada at 390 +22 / +6 | 0 and 0 in every case, both themes; the count goes under the name (en at 320: 22 of 27 rows) |
 | two closes | Close and Not now (or Cancel) in the same task sheet | no sheet on the page has two closes |
 
@@ -245,8 +245,11 @@ The board picks (rulings B1 to B8) applied on HEAD 1716fa5.
 |---|---|---|---|
 | phone cover 390, light | 5.39 / 5.60 / 5.97 · 0% → 6.85 flat | 5.37 / 5.42 / 5.70 · 0% → 6.85 flat | 15.32 least → 16.30 flat |
 | phone cover 390, dark | 6.68 / 7.16 / 8.06 · 0% → 8.37 flat | 8.16 / 8.16 / 8.27 · 0% → 8.37 flat | 15.95 least → 16.63 flat |
-| search pane, light | 5.60 / 5.81 / 6.20 · 0% → 6.85 flat | 5.59 / 5.64 / 6.01 · 0% → 6.85 flat | 15.59 least → 16.30 flat |
-| search pane, dark | 7.09 / 7.48 / 8.16 · 0% → 8.37 flat | 8.22 / 8.27 / 8.28 · 0% → 8.37 flat | 16.18 least → 16.63 flat |
+| search pane on `search.html`, light (§17) | 5.43 / 5.49 / 6.20 · 0% → 6.85 flat | not printed in the pane | 15.45 least → 16.30 flat |
+| search pane on `search.html`, dark (§17) | 6.96 / 7.04 / 8.11 · 0% → 8.37 flat | not printed in the pane | 16.09 least → 16.63 flat |
+
+  The pane rows were first taken on `components-2c.html`'s pane drawing, which does not load `search.css`; there
+  the old mask in `search.css` did not apply. The rows above are §17's, taken on `search.html` itself.
 
 - **Busy keeps its fill** (B6): a busy main action is `ink-2` with `ground` words, the pressed pair, 8.37 dark /
   6.85 light; a busy outlined button keeps its `ink` edge and words.
@@ -318,3 +321,50 @@ Text metrics are re-measured with the fonts loaded in phase 4a.
 - **From the accessibility review** (before this round, unchanged by it): with the 1.4.12 text spacing values, 0 px
   sideways and no clipped ink on the five pages at 320; at 200% text at 320 the wordmark is 335 px wide in 320 on
   every page (pre-existing, DESIGN.md Open items).
+
+## 17. Fix round after the final review
+
+After the final review (rulings Z1 to Z5). Playwright, headless Chromium, `domcontentloaded`, device scale factor 1;
+"after" is the working tree served from `directions/` on 8791, "before" a copy of HEAD f9b2dc5 on 8792. Web fonts
+were not blocked.
+
+- **The pane's mask on `search.html`** (Z1), 1440 × 900, a report with its photograph open in the pane. Every
+  outlet image was answered with a black-and-white checker (1200 × 675, 40 px squares), the worst ground for either
+  ink, so a run repeats. The computed mask before was the old one (transparent at 94%), from `search.css`, which
+  loads after `tokens.css`; after, `component.cover.dissolve-pane` (transparent at 79%). The box is 280 px high in
+  both; the credit's line starts at 79.3% of it. Least / 5th percentile / median, share under 4.5:
+
+| text | dark | light |
+|---|---|---|
+| credit | 6.96 / 7.04 / 8.11 · 0% → 8.37 flat | 5.43 / 5.49 / 6.20 · 0% → 6.85 flat |
+| headline | 16.09 least → 16.63 flat | 15.45 least → 16.30 flat |
+| "{k} of {n}" | not printed in the pane (its span holds 0 characters), before and after | the same |
+
+- **The token check** (Z3): a page's CSS file under `d/` other than `tokens.css` may name a mask only by a `var()`.
+  The record band's three masks became custom properties claimed by `component.photo.dissolve-band`,
+  `dissolve-band-desktop` and the new `dissolve-band-desktop-rtl`: 308 → 309 tokens, 270 → 273 custom properties
+  claimed, not drift-checked 29 → 27; drift 0, unclaimed 0, failing 0, exit 0. Mutation: the old literal gradient
+  put back as a `mask-image` in `search.css` gives exit 1 ("mask: search.css …: use a token's var()"); the inverse
+  edit restores exit 0.
+- **"Read the news in"** (Z2), live on `components-2c.html`, 13 runs: dark en and ur and light en at 320 × 568,
+  390 × 844, 768 × 1024 and 1440 × 900, light ur at 390. Save and Cancel inside the visible sheet without scrolling:
+  0 of 13 → 13 of 13 (the actions are no longer inside the body). The body scrolls in 13 of 13. The sheet's box is
+  unchanged: 320 wide, y 85 to 568 at 320; 390, y 127 to 844 at 390; 520, y 154 to 1024 at 768; 520, y 90 to 810 at
+  1440. Opened from the keyboard, focus on the title; Tab then reaches the body region, the rows, Save, Cancel, in
+  13 of 13 before and after. Escape closes 13 of 13, a press on the scrim closes 13 of 13, before and after.
+- **The other sheets.** The explanation sheet is the same box before and after in all 13 runs (520 × 416 at y 242 in
+  1440 × 900; 438 high in Urdu). Every drawn sheet on the page keeps its size except the three drawn "Read the news
+  in" sheets (en, hi, ur), 19 px shorter each (976 → 957, 1046 → 1027, 1158 → 1139 at 1440): their legend went, as
+  the sheet's title already names the group. The spec 02 ask, whose actions also moved out of its body, stays 177 px.
+- **Choice groups:** 34 on the page, 0 without a name; 14 named by a legend and 20 by the sheet's title (20 and 14
+  before).
+- **Focus in a single choice** (Z3): the drawn Focus frame's ring on the chosen row 0 of 1 → 1 of 1; rings on an
+  unchosen row while another is chosen 1 → 0.
+- **Rings in the open task sheets**, each focusable focused in turn from the keyboard's order, both themes × 320,
+  390, 768 and 1440: clipped rings in "Read the news in" 6 of 8 runs before (a row half out of the scrolling body,
+  or Save or Cancel at its edge) → 0 of 8; in the explanation sheet 0 → 0. A focused row now scrolls whole into
+  view; with that taken out again (mutation) 6 of 8 runs clip, and the inverse edit restores 0.
+- **Sweep.** Five pages (components-2c, Today, story, record, search) × 320, 390, 768, 1440 × dark and light (40
+  runs), before and after alike: console errors 0, sideways scroll 0, controls under 44 × 44 0 of 3,221 (this
+  sweep's count: links, buttons, visible inputs, switches and choice rows), focus rings clipped by an ancestor 0 of
+  2,429.

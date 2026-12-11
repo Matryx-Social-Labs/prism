@@ -129,8 +129,8 @@
       { static: true, acts: UI.button(s('notNow'), { attrs: ' data-close' }) });
   }
   function askPanel() { // no title in the spec: the dialog is named by its sentence
-    return '<dialog class="panel panel--static" open aria-labelledby="ask-' + P.params.lang + '"><div class="panel-body"><p class="body" id="ask-' + P.params.lang + '"' + lx(s('ask')) + '>' + esc(s('ask')) + '</p>' +
-      '<div class="panel-acts panel-acts--pair">' + UI.button(s('remember')) + UI.button(s('dontRemember')) + '</div></div></dialog>';
+    return '<dialog class="panel panel--static" open aria-labelledby="ask-' + P.params.lang + '"><div class="panel-body"><p class="body" id="ask-' + P.params.lang + '"' + lx(s('ask')) + '>' + esc(s('ask')) + '</p></div>' +
+      '<div class="panel-acts panel-acts--pair">' + UI.button(s('remember')) + UI.button(s('dontRemember')) + '</div></dialog>';
   }
 
   // ---- D. Form inputs ----
@@ -163,7 +163,7 @@
     return function (st) {
       var items = multi ? langItems(3) : [['daily', s('daily')], ['weekly', s('weekly')], ['off', dt('off')]];
       var chosen = st[2] ? (multi ? [items[0][0], items[1][0]] : [items[0][0]]) : multi ? [] : [items[2][0]], cls = {};
-      cls[items[0][0]] = st[1];
+      cls[multi ? items[0][0] : chosen[0]] = st[1]; // a single choice: focus rests on the chosen row (form-inputs.md, Accessibility)
       return UI.choices(multi ? s('newsIn') : s('email'), items, { multi: multi, chosen: chosen, cls: cls, desc: multi ? s('newsInD') : st[2] ? s('dailyS') : null });
     };
   }
@@ -180,9 +180,9 @@
   // a task sheet: drawn open, or live when o.id; body(hid) is given its title's id (a choice group the title names)
   function task(title, body, o) { var hid = U.id('ph'); return UI.panel(o.id || null, title, body(hid), { static: !o.id, acts: o.acts, cls: 'panel--task', hid: hid }); }
   function explanation(o) { o = o || {}; return task(s('titleEdition'), explBody, { id: o.id, acts: explActs(o) }); }
-  function newsBody() { return UI.choices(s('newsIn'), langItems(), { multi: true, chosen: [P.params.lang], desc: s('newsInD') }); }
+  function newsBody(hid) { return UI.choices(null, langItems(), { multi: true, chosen: [P.params.lang], desc: s('newsInD'), titled: hid }); } // the title is the question: no legend
   function newsIn(o) {
-    return UI.panel((o && o.id) || null, s('newsIn'), newsBody(), { static: !(o && o.id), acts: UI.button(s('save'), { main: true }) + UI.button(s('cancel'), { attrs: ' data-close' }), cls: 'panel--task' });
+    return task(s('newsIn'), newsBody, { id: o && o.id, acts: UI.button(s('save'), { main: true }) + UI.button(s('cancel'), { attrs: ' data-close' }) });
   }
   function emailBody(hid) { // the browser cannot notify: the same two choices and an email field
     return '<p class="body"' + lx(s('cannot')) + '>' + esc(s('cannot')) + '</p>' + explChoices(hid) +

@@ -444,6 +444,8 @@ retired so that no lens echoes the mark (founder, D-24). Reader's segment carrie
 **Interface icons** are line drawings at `primitive.size.icon` (20; `icon-small` 16), stroke
 `primitive.stroke.icon` (1.75), round caps and joins, in the text's
 colour; a directional icon mirrors in a right-to-left page. An icon never stands in for a word a reader needs.
+The check means "yes" and never stands alone: it sits beside the word or the edge that says what is affirmed
+("Read"; a chosen row's label and edge; a toast's sentence). One icon, one meaning.
 The mark (its triangle and its band) belongs to the wordmark alone.
 
 ## Motion
@@ -598,9 +600,10 @@ the audit's aim of eight. The misses are phase 3's.
   in words (the outlet corrected its report, or Prism corrected its own error) and its note verbatim.
 - **One form for a state line everywhere:** the text voice at `semantic.role.small`, weight 600, `ink` (Urdu 400),
   the timeline entry included; the one-source ring is `component.state.ring` (10), and on the timeline the node is
-  the ring. **Provisional**: "Provisional grouping" with its sentence. **Read**: "Read" on an item opened
-  in this visit ("{Lens} reading" is the lens's mark, never "read"). Every state is words; a mark may repeat a word
-  and never replaces it.
+  the ring. **Provisional**: "Provisional grouping" with its sentence. Every state is words; a mark may repeat a
+  word and never replaces it.
+- **Read**: the word "Read" with its check (`semantic.role.meta`, 400, `ink-2`) on an item opened in this visit: a
+  mark on the row, not a state line ("{Lens} reading" is the lens's mark, never "read").
 - **Only a button is ever disabled**, in its `aria-disabled` form (still focusable, its reason in words beside
   it; `components/button.md`). Nothing a reader reads is disabled: what is unavailable is left out, or said in words
   that are not a control.

@@ -87,7 +87,7 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 | default | the label, the empty or filled field, the help | the word "Off" or "On", the capsule | rows in `ink-2`, the chosen one marked | drawn |
 | hover | does not apply: nothing changes under a pointer | the `flood-reader` tone over the row, gated | the same | in CSS |
 | pressed | does not apply | 6% ink over the row, at once; the knob moves on `primitive.duration.press` | 6% ink over the row | drawn |
-| focus | the edge turns `ink`, the 2 px ring and its ground halo, on the field's own corners | the ring and its halo round the row | the ring and its halo on the row, never on the hidden input; a chosen row keeps its own full edge inside the ring | drawn |
+| focus | the edge turns `ink`, the 2 px ring and its ground halo, on the field's own corners | the ring and its halo round the row | the ring and its halo on the row, never on the hidden input; a chosen row keeps its own full edge inside the ring; a single choice draws it on the chosen row | drawn |
 | disabled | does not apply: only a button is ever disabled (DESIGN.md Numbers). A switch the browser blocks stays operable and opens spec 03's explanation | as the field | as the field | |
 | busy | "Saving…" replaces the help, in `ink`, in the field's polite status (`role="status"`, in the page empty before); the group `aria-busy="true"`, the input `readonly` (spec 03) | spec 03's "Saving…" in place of the sentence | not drawn: a choice is settled by its sheet's action, which goes busy | the field drawn; the switch's not yet drawn in D: gallery, phase 4a |
 | selected | the select shows its chosen option; a field has no selected state | on: the `ink` track, the `ground` knob at the inline end, the word "On" in `ink` | single: the 2 px edge, `ink`, 600; multiple: the check too, a run as one edge | drawn, two and three adjacent rows in a run, right to left too |
@@ -107,7 +107,7 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 ## Content rules and limits
 
 - **A label above every input**, in words, never the placeholder alone (DESIGN.md Size classes). A choice group's
-  `legend` is its question (`Email`, `Read the news in`); in a task sheet whose title is the question it may go.
+  `legend` is its question (`Email`); in a task sheet whose title is the question it goes (`Read the news in`).
 - **Help and error are sentences.** One help line under a field; the error under it in the same column, in the
   spec's words ("Enter a valid email address."). No icon, no hue, no 2 px edge.
 - **The switch's word is the state.** "On" and "Off" are new strings (ruling B1), English in every language until
@@ -136,7 +136,7 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
   `role="switch"` and `aria-checked`, named by its label (`aria-labelledby`), its sentence its description
   (`aria-describedby`, spec 02 and 03); the visible word and capsule are `aria-hidden`, since `aria-checked` says
   it. Choice rows are a `fieldset` named by its `legend`, or by the sheet's title through `aria-labelledby` (on the
-  page 20 by a legend, 14 by a title, 0 without a name), described by its sentence, with real `radio` or `checkbox` inputs, each
+  page 14 by a legend, 20 by a title, 0 without a name; phase-2c.md, Fix round after the final review), described by its sentence, with real `radio` or `checkbox` inputs, each
   row its input's `label` (spec 04).
 - **Errors (3.3.1, 4.1.3).** The alert is in the DOM before the error, empty; the words are written into it; the
   input takes `aria-invalid="true"`, and its `aria-describedby` always names the alert (ruling M9). Measured on the
@@ -150,14 +150,14 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
   switch turns.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, with its ground halo; on a
   row, drawn on the row (DESIGN.md Lines). 0 clipped and 0 missing rings on `d/components-2c.html`.
-- **Targets and gaps.** Every input and row at least 44 × 44: 240 controls on the page, 0 under 44 at every width
-  in both themes; separate controls at least `primitive.space.2` apart; the rows of a group abut, each at least 44
+- **Targets and gaps.** Every input and row at least 44 × 44: 333 controls on the page, 0 under 44 at every width
+  in both themes (Fix round after the reviews); separate controls at least `primitive.space.2` apart; the rows of a group abut, each at least 44
   (README decision 19's rule for a list) ([phase-2c.md](../measurements/phase-2c.md), Switch and choice rows).
 - **Focus and chosen.** Both use a 2 px ink line, so they are told apart by more than the line: the focus ring is a
   full outline at `primitive.stroke.ring-offset` with its ground halo and `primitive.radius.ring`; the chosen edge is
   inset, on `primitive.radius.record`, with no halo, plus the check in a multiple choice. In a single choice the
   arrow keys move and choose together (native radios), so focus never rests on an unchosen row while another is
-  chosen (ruling X16).
+  chosen (ruling X16). A focused row scrolls whole, ring and halo, into a scrolling sheet's view.
 - **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 390, 768 and 1440, nor at 200% text at 320 inside
   the components (the page's wordmark overflows at 200% at 320, DESIGN.md Open items). With the 1.4.12 text spacing
   values: 0 px sideways and no clipped ink on five pages at 320 ([phase-2c.md](../measurements/phase-2c.md), Fix
@@ -249,8 +249,9 @@ Other open items:
    moment it fills.
 8. **"Saving…" for a switch or a select**, and "That did not save. Try again." under a changed switch or select row:
    not yet drawn in D (the Follow control's is drawn, in a head and in a row): gallery, phase 4a.
-9. **The check marks a chosen row and "Read".** Kept by ruling X16: "Read" always carries its word, and a chosen row
-   always carries its edge, so the check is never the only mark in either place and the two never share a list.
+9. **The check marks a chosen row, "Read" and a done toast.** Settled in DESIGN.md Iconography: the check means
+   "yes" and never stands alone; it sits beside the word or the edge that says what is affirmed ("Read"; a chosen
+   row's label and edge; a toast's sentence). One icon, one meaning.
 10. **Medium, and `/you`'s settings page**: phase 3.
 11. **Text metrics were measured with web fonts blocked** in most runs (fallback fonts); widths, lines and heights
     need a re-measure with the fonts loaded in phase 4a.

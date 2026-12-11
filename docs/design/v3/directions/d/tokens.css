@@ -30,6 +30,9 @@
   --gutter: 20px; --page-x: 72px; --mast-h: 3rem; --mast-h-d: 5.5rem; --tbar-x: 12px; /* the gutter less a quiet control's padding (s-2) */
   --column: 680px; --col-search: 760px; --rail: 264px; --detail: 400px; --cover-t: 620px; --cv-h: 248px; --cv-h-d: 540px; --cv-h-pane: 280px;
   --ph-band: 240px; --ph-band-d: 360px; /* the record's photograph: a band on a phone; from 1024 a column at least this tall */
+  --mask-band: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
+  --mask-band-d: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+  --mask-band-d-rtl: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
   --sheet-w: 520px; --sheet-anchor-w: 360px; --sheet-max-h-centred: 720px; --toast-w: 420px; --rep-gutter: 3.25rem; --node: 11px;
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
@@ -705,6 +708,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   border-start-start-radius: 0; border-start-end-radius: 0; }
 .ch:has(input:checked) + .ch:has(input[type="checkbox"]:checked):has(+ .ch input:checked) {
   box-shadow: inset calc(2 * var(--hairline)) 0 var(--ink), inset calc(-2 * var(--hairline)) 0 var(--ink); border-radius: 0; }
+/* focus on a row's hidden input brings the whole row and its ring into a scrolling sheet's view (ui.js, focusin) */
+.ch { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); }
 @supports selector(:has(*)) { .ch input:focus-visible { outline: none; box-shadow: none; } } /* drawn on the row; the chosen state needs :has too */
 .ch:has(input:focus-visible), .ch.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
@@ -764,9 +769,11 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .panel.panel--anchor { position: absolute; inset: auto; z-index: 6; width: min(var(--sheet-anchor-w), calc(100vw - 2 * var(--gutter))); max-height: none; margin: 0;
   border-radius: var(--r-sheet); transform: none; transition: none; }
 .panel--anchor .panel-body { max-height: none; }
-/* a task sheet (sheet.md, task): a few inputs, then its actions, the main one first and the other under it, as wide */
+/* a task sheet (sheet.md, task): a few inputs, then its actions, the main one first and the other under it, as wide.
+   The actions stand outside the scrolling body, at the sheet's foot, always in view (final review H2); the body's
+   foot padding and theirs keep the gap and the foot the same as when they sat inside it */
 .panel-body > * + * { margin-top: var(--s-4); }
-.panel-acts { display: grid; gap: var(--s-2); margin-top: var(--s-5); }
+.panel-acts { flex: none; display: grid; gap: var(--s-2); padding: calc(var(--s-5) - var(--s-4)) var(--s-4) var(--s-4); }
 .panel-acts .btn { width: 100%; }
 .panel-acts--pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); } /* two answers offered equally (spec 02's ask): side by side, stacked only where they cannot share a line */
 .group li > .btn { flex: none; }

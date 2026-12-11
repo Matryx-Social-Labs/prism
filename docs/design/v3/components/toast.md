@@ -51,7 +51,7 @@ them.
 | surface | `semantic.{theme}.raised-2` | solid; never glass |
 | edge | `primitive.stroke.hairline` in `semantic.{theme}.hair` | |
 | corners | `primitive.radius.toast` | |
-| check icon | interface icon at 16 (small), stroke 1.75, in the text's colour | repeats the words, never replaces them |
+| check icon | interface icon at 16 (small), stroke 1.75, in the text's colour | repeats the words, never replaces them: the check means "yes" and never stands alone (DESIGN.md Iconography) |
 | words | the text voice, `semantic.role.small`, `primitive.fontWeight.text`, `semantic.{theme}.ink` | one line where it fits |
 | padding, gap | `primitive.space.2` by `primitive.space.4`; gap `primitive.space.2` | |
 | height | at least `primitive.size.target` | |

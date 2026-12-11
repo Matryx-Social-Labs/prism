@@ -60,10 +60,10 @@ icon + "Read" (`UI.readMark`).
   head it is under the span line; in search's story results the facts hold `{d} developments` alone and the state
   line sits under them (R1 1A).
 - **Read** (the check and "Read"). On an edition row and the End's recap once the item was opened in this visit.
-  It is not a `p.state`: it is a word on the row ([`story-row.md`](story-row.md)). The same check marks a chosen
-  row in a multiple choice ([`form-inputs.md`](form-inputs.md)); it is kept in both places (ruling X16) because it is
-  never the only mark: "Read" always carries its word, and a chosen row always carries its 2 px edge, so neither
-  is read from the check, and the two never stand in one list.
+  It is not a `p.state`: it is a word on the row ([`story-row.md`](story-row.md)). The check means "yes" and never
+  stands alone: it sits beside the word or the edge that says what is affirmed ("Read"; a chosen row's label and
+  edge in [`form-inputs.md`](form-inputs.md); a toast's sentence in [`toast.md`](toast.md)). One icon, one meaning
+  (DESIGN.md Iconography).
 - **Corrected** (`Corrected {day}`, a link). In a record's head only, never on a row. It leads to a "Corrections"
   section at the record's end, one entry per correction: the day (mono), the reason in words ("The outlet corrected
   its report." or "{brand} corrected its own error."), and the note verbatim (R1 1B).

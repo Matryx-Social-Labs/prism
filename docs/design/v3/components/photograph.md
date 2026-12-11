@@ -93,7 +93,7 @@ Measured boxes ([phase-2c.md](../measurements/phase-2c.md), Photograph and masks
   `aria-hidden` (ruling R5 5B). Measured: once on the cover and the record at every width, en and ur, both themes
   (the record said it twice before).
 - **The credit on the ground.** On a phone and in the pane the mask is gone where the credit's line starts, so the
-  credit and "{k} of {n}" stand on flat ground (ruling B5); from 1024 they sit beside each other on the ground.
+  credit (and on the cover "{k} of {n}"; the pane prints the credit alone) stands on flat ground (ruling B5); from 1024 they sit beside each other on the ground.
 - **Nothing on the picture.** No text, no counter, no badge, no control over the photograph.
 - **The crop is set by the box.** A 16:9 picture shows 57% of its height in the 390 × 248 cover and 91.7% of its
   width in the 1440 cover; a 3:2 record picture 75% of its width at 1440 (62.7% in Urdu).
@@ -109,14 +109,15 @@ Measured boxes ([phase-2c.md](../measurements/phase-2c.md), Photograph and masks
   (Open 3).
 - **Text beside the picture (1.4.3).** Measured ink over the real pixels with the text hidden, the least pixel
   under each text box. After the phone and pane masks moved, the phone cover's headline, credit and "{k} of {n}" and
-  the pane's sit on flat ground, no picture pixel under them ([phase-2c.md](../measurements/phase-2c.md), Fix round):
+  the pane's headline and credit sit on flat ground, no picture pixel under them ([phase-2c.md](../measurements/phase-2c.md), Fix round;
+  the pane rows on `search.html` itself, over a black-and-white checker, Fix round after the final review):
 
 | text | dark | light | before the masks moved (least) |
 |---|---|---|---|
 | phone cover: credit, "{k} of {n}" | 8.37 | 6.85 | dark 6.68, 8.16 · light 5.39, 5.37 |
 | phone cover: headline | 16.63 | 16.30 | dark 15.95 · light 15.32 |
-| pane: credit, "{k} of {n}" | 8.37 | 6.85 | dark 7.09, 8.22 · light 5.60, 5.59 |
-| pane: headline | 16.63 | 16.30 | dark 16.18 · light 15.59 |
+| pane: credit (no "{k} of {n}" is printed there) | 8.37 | 6.85 | dark 6.96 · light 5.43 |
+| pane: headline | 16.63 | 16.30 | dark 16.09 · light 15.45 |
 | cover at 1440: credit, "{k} of {n}" (on the ground) | 8.37 | 6.85 | the same |
 | cover at 1440: headline, least | 12.09 | 11.81 | the same; the picture's side ramp under its start |
 

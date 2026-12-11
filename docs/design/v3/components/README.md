@@ -192,13 +192,16 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     shown only when focus came from the keyboard); a press that begins and ends on the scrim closes a modal sheet.
     Under 600 the foot sheet is the full width, its bottom corners square. In light the sheet's white face holds
     3:1 against the scrimmed page (the scrim ink at 43%); in dark no scrim can do that, so its `ink-3` hairline does
-    (6.07:1). The body is a Tab stop only while it scrolls, and the dialog never scrolls round it. Spec 02's panel
+    (6.07:1). The body is a Tab stop only while it scrolls, and the dialog never scrolls round it. A task sheet's actions stand
+    outside the scrolling body, at the sheet's foot, always in view; only the body scrolls between the title and them
+    (final review H2: "Read the news in" showed neither Save nor Cancel at any width before). Spec 02's panel
     from Following is the one non-modal form, anchored from 600 ([`dialog.md`](dialog.md)). A busy button keeps its
     fill.
 41. **A photograph is said once** (R5, M6, A1, B5): the `alt` carries the caption or "Photograph: {outlet}" (the
     API has no caption yet, so D's `alt` is the credit alone: photograph.md Open, T-084), the printed credit is
-    `aria-hidden`. The credit and "{k} of {n}" stand on flat ground: on a phone and in the pane the
-    mask (`component.cover.dissolve`, `component.cover.dissolve-pane`) is gone where their line starts. A failed load
+    `aria-hidden`. The credit (and on the cover "{k} of {n}") stands on flat ground: on a phone and in the pane the
+    mask (`component.cover.dissolve`, `component.cover.dissolve-pane`) is gone where its line starts; a page's CSS
+    names a mask by its token's custom property, never a literal (the token check fails otherwise). A failed load
     is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
     phase 3's ([`photograph.md`](photograph.md)).
 

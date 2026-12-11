@@ -36,7 +36,9 @@ anchored modal contradicts itself (a scrim says "modal", an anchor says "attache
 ## Anatomy
 
 The task sheet is sheet.md's anatomy plus its actions (`.panel-acts`: full-width buttons, `primitive.space.2`
-apart, `primitive.space.5` above; the main action filled). From 1024: all corners `primitive.radius.sheet`, at most
+apart, `primitive.space.5` above; the main action filled). A task sheet's actions stand outside the scrolling body,
+at the sheet's foot, always in view; only the body scrolls ([phase-2c.md](../measurements/phase-2c.md), Fix round
+after the final review). From 1024: all corners `primitive.radius.sheet`, at most
 `component.sheet.width` and `min(85vh, component.sheet.max-height-centred)`.
 
 | anchored panel part | token |
@@ -76,8 +78,8 @@ apart, `primitive.space.5` above; the main action filled). From 1024: all corner
 
 | class | task sheet | anchored panel |
 |---|---|---|
-| compact-narrow | the foot sheet, the full width (320 at 320, 390 at 390), top corners `primitive.radius.sheet`, bottom corners square ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews) | none: the modal sheet with Close |
-| compact | the foot sheet | none: the modal sheet |
+| compact-narrow | the foot sheet, the full width (320 at 320), top corners `primitive.radius.sheet`, bottom corners square ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews) | none: the modal sheet with Close |
+| compact | the foot sheet, the full width (390 at 390) | none: the modal sheet |
 | medium | the foot sheet until phase 3 | anchored, from 600 |
 | expanded | centred: a 520 × 416 box at x 252, y 176 in 1024 × 768 ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal) | anchored |
 | expanded-wide | centred: at x 460, y 242 in 1440 × 900 | anchored |

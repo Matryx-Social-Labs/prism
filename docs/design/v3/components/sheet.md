@@ -43,13 +43,13 @@ what the sheet is.
 | edge | `primitive.stroke.hairline` in `semantic.{theme}.ink-3` | carries no state. In dark it is what sets the sheet apart, 6.07:1 against the scrimmed page; in light the white face does that, 3.08:1, and the edge is 1.91:1 (ruling X8) |
 | corners | `primitive.radius.sheet`: the top corners only under 1024; all four from 1024 and on the anchored panel | |
 | width | at most `component.sheet.width`; the full width below it; the anchored panel `component.sheet.anchor-width` | |
-| height | partial: as tall as its content up to a maximum, then the body scrolls; from 1024 at most `min(85vh, component.sheet.max-height-centred)` | the foot sheet's maximum has no token (Open 2) |
+| height | partial: as tall as its content up to a maximum, then the body scrolls (a task sheet's actions stay in view); from 1024 at most `min(85vh, component.sheet.max-height-centred)` | the foot sheet's maximum has no token (Open 2) |
 | scrim | `semantic.{theme}.scrim` (dark black at 66%; light ink at 43%, the least that sets the face at 3:1, where 40% gives 2.83 and 42% 2.98) | behind a modal sheet, over the whole page and the bar; the anchored panel has none |
 | head | padding `primitive.space.3` by `primitive.space.4`, gap `primitive.space.3`, a hairline in `hair` under it | it wraps: the title first, Close under it only at 200% text |
 | title | the text voice, `semantic.role.brief`, `primitive.fontWeight.strong` (a section's name), `semantic.{theme}.ink` | an `h2`; names the sheet |
 | Close | the button ([`button.md`](button.md)): the close icon and the word | at the head's inline end; absent where an action dismisses the sheet (one close, ruling B6) and on the anchored panel |
-| body | padding `primitive.space.4`; scrolls inside the sheet, never the dialog round it | a focusable region named by the title only while it scrolls (not on the anchored panel) |
-| actions (task) | `.panel-acts`: full-width buttons, `primitive.space.2` apart, `primitive.space.5` above | the main action filled, the dismissing one outlined |
+| body | padding `primitive.space.4`; scrolls inside the sheet, never the dialog round it; the only part that scrolls | a focusable region named by the title only while it scrolls (not on the anchored panel) |
+| actions (task) | `.panel-acts`: full-width buttons, `primitive.space.2` apart, `primitive.space.5` under the body's content, `primitive.space.4` at the sides and foot | A task sheet's actions stand outside the scrolling body, at the sheet's foot, always in view; only the body scrolls. The main action filled, the dismissing one outlined. Measured: "Read the news in" (13 rows) shows Save and Cancel in 13 of 13 runs, 320 to 1440, both themes and Urdu ([phase-2c.md](../measurements/phase-2c.md), Fix round after the final review) |
 | layer | the browser's top layer (a modal `<dialog>`) | above every `primitive.z.*`; the anchored panel is in the page (Open 6) |
 
 **The bodies.** Menu: the five destinations, one a line (see [`navigation.md`](navigation.md)). Who reported it:

@@ -539,7 +539,7 @@
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
   // o: {static: drawn open on the component sheet; lang: the title's; cls; anchor: spec 02's non-modal form (no Close,
-  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the body; one
+  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the scrolling body, always in view; one
   // that dismisses it carries data-close, and then the head has no Close (one close) and focus starts on the title;
   // hid: the title's id, when the body needs it (a choice group the title names)}. The body is a Tab stop, a region named
   // by the title, only while it scrolls (UI.scrollStop; ruling X15)
@@ -549,8 +549,8 @@
     return '<dialog class="panel' + (o.static ? ' panel--static' : '') + (o.anchor ? ' panel--anchor' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (pid ? ' id="' + pid + '"' : '') +
       ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="sec-h" id="' + hid + '"' + (la(o.lang) || lx(title)) + (oneClose && !o.anchor && !o.static ? ' tabindex="-1" autofocus' : '') + '>' + esc(title) + '</h2>' +
       (oneClose ? '' : UI.button(t('close'), { icon: 'close', attrs: ' data-close' })) + '</div>' +
-      '<div class="panel-body">' + body +
-      (o.acts ? '<div class="panel-acts">' + o.acts + '</div>' : '') + '</div></dialog>';
+      '<div class="panel-body">' + body + '</div>' +
+      (o.acts ? '<div class="panel-acts">' + o.acts + '</div>' : '') + '</dialog>';
   };
   // What opens from Following (spec 02): the alerts switch, then Unfollow, the outlined button it is in every panel (an
   // action, not a choice; ruling X10)
@@ -941,8 +941,9 @@
     root.addEventListener('pointerdown', onDown);
     root.addEventListener('click', function (e) { onClick(root, e, keep); });
     root.addEventListener('keydown', function (e) { onKey(e, keep); });
-    // a row's ring is round the whole row (tokens.css): bring the row, not just its headline link, clear of the bar
-    root.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.ri'); if (r) r.scrollIntoView({ block: 'nearest' }); });
+    // a row's ring is round the whole row (tokens.css): bring the row, not just its headline link or its hidden input,
+    // clear of the bar or of a scrolling sheet's edge
+    root.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.ri, .ch'); if (r) r.scrollIntoView({ block: 'nearest' }); });
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
     if (document.fonts) document.fonts.addEventListener('loadingdone', function () { UI.fit(root); }); // a late face changes the names' widths, not the root's
