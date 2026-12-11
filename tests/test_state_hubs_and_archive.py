@@ -761,5 +761,7 @@ async def test_the_backfill_lists_every_record_that_is_not_merged_away_batch_by_
             assert all(r is not None and len(r.source_slugs) == 2 for r in rows)
             assert await _listing(s, merged) is None, "merged away: swept"
             assert await _listing(s, gone) is None, "no such record: swept"
+            plan = await s.execute(text(f"EXPLAIN {migration._BATCH.text}"), {"lo": 0, "hi": 1})
+            assert "Tid Range Scan on events" in "\n".join(r[0] for r in plan), "a batch reads its blocks only"
     finally:
         await seed.teardown()
