@@ -624,20 +624,13 @@ export function authHeaders(token?: string | null): Record<string, string> {
 /** A record's id as the API types it (uuid.UUID): anything else it answers 422. */
 export const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function fetchEvent(id: string, token?: string | null): Promise<EventDetail> {
+export async function fetchEvent(id: string): Promise<EventDetail> {
   // Not a uuid is no such record (a 404), not an outage: the API's 422 made /story/<slug> a 500.
   if (!EVENT_ID.test(id)) throw new NotFound(`event ${id}`);
   const { data, response } = await api.GET("/api/v1/events/{event_id}", {
     params: { path: { event_id: id } },
-    // CACHING IS CONDITIONAL ON IDENTITY. The payload now carries only the
-    // lenses this reader has unlocked, so a shared 60-second cache would serve
-    // one reader's paid lens to everyone behind the same cache entry — the
-    // paywall leaking through the CDN instead of through the route. Signed-in
-    // requests are never shared; anonymous ones are identical for everyone and
-    // keep the cache.
-    ...(token ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
-    headers: authHeaders(token),
-    credentials: "include",
+    // The record is public and the same for every reader (T-033); paid lenses come from fetchBrief.
+    next: { revalidate: 60 },
   });
   if (response.status === 404) throw new NotFound(`event ${id}`);
   // An empty 2xx is an outage too: never hand a page `undefined` as a record.

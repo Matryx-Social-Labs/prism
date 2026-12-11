@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.65] - 2026-12-11
+
+### Changed — the record is public and cacheable (T-033)
+- **`GET /api/v1/events/{id}` is the same for every caller.** It no longer reads the session: a signed-in
+  reader, a Plus reader and an anonymous one get the same bytes, with the free Reader brief only. Paid lenses
+  come from `GET /api/v1/events/{id}/brief?lens=`, which was already gated on the server and is unchanged.
+  A test sends three kinds of caller and asserts the bodies are equal and hold no paid text.
+- **Public reads carry an `ETag` and honour `If-None-Match`.** The tag is a hash of the body, not of
+  `last_updated_at`, so a record that changes through its clips, corrections or photos is never served stale
+  with a `304`. The record is sent with `Cache-Control: public, max-age=30, stale-while-revalidate=600`.
+- **The web fetches the record with no identity:** no token, no credentials, no `no-store`. The `authorization`
+  header is gone from the record in the API schema and the generated client.
+- **Operators:** `docs/DEPLOYMENT.md` Part 6 is the runbook for putting Cloudflare in front of the API (FA-14).
+  Follow it only after this release is promoted. The hit ratio is to be measured for a week before the
+  per-process memo in `hubs.py` goes.
+- **What changes at promote, before any CDN:** a signed-in or Plus caller of `GET /events/{id}` no longer gets
+  paid lenses inside the record (the web never relied on this; paid lenses come from `/brief`). The metered
+  routes (`/brief`, `/questions`, Ask's errors) now send `Cache-Control: private, no-store`. Public reads carry
+  an `ETag`. Nothing is cached at an edge until the founder applies Part 6.
+- No migration.
+
 ## [0.0.141.64] - 2026-12-11
 
 ### Docs — what a burst of statement timeouts on unrelated routes means (T-096)
