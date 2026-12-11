@@ -233,6 +233,7 @@ async def test_a_lock_timeout_drops_the_leftover_and_retries(monkeypatch, tmp_pa
 
         monkeypatch.setattr(cr, "LOCK_TIMEOUT", "300ms")
         monkeypatch.setattr(cr, "_pause", release)
+        monkeypatch.setattr(cr, "utc_now", lambda: NOON)  # not the wall clock: 20:00-23:45 UTC is the backup window
         log = cr.Journal(tmp_path / "j.jsonl")
         assert await cr.rebuild(c, [ix], log) is True
         steps = [e["step"] for e in _journal(tmp_path)]
