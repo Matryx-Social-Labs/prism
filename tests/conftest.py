@@ -135,10 +135,14 @@ def _fresh_freshness_cache():
 
 
 @pytest.fixture(autouse=True)
-def _fresh_big_story_ids(monkeypatch):
+def _fresh_big_story_ids():
     """correlation/stories caches the big-story ids per process; a test's
-    rolled-back stories must not be another test's cache."""
-    monkeypatch.setattr("correlation.stories._big_ids", None)
+    rolled-back stories must not be another test's cache. Not monkeypatch: an
+    autouse fixture that takes it moves every test's undo after module fixtures."""
+    from correlation import stories
+
+    stories._big_ids = None
+    yield
 
 
 # --- PRISM_REQUIRE_DB: make skip-as-pass impossible in CI ---------------------
