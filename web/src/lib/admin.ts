@@ -515,8 +515,9 @@ export interface AdminSource {
   checked_at: string | null;
   ok_at: string | null;
   fail_count: number;
-  fetched: number;
-  fetched_by_day: Array<{ day: string; fetched: number }>;
+  /** Null with every counter when the counters could not be read (`counters_unavailable`). */
+  fetched: number | null;
+  fetched_by_day: Array<{ day: string; fetched: number }> | null;
   rejected: KofN;
   duplicate: KofN;
   snippet: KofN;
@@ -529,6 +530,8 @@ export interface Sources {
   days: number;
   window_start: string;
   cost_recorded_days: number;
+  /** The counters query timed out: every row is here, its counters null. */
+  counters_unavailable: boolean;
   sources: AdminSource[];
 }
 

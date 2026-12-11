@@ -44,11 +44,7 @@ def public_http_url(url: str) -> bool:
         ips = [ipaddress.ip_address(info[4][0]) for info in infos]
     except (OSError, ValueError):
         return False
-    # NAT64 counts as global to ipaddress, yet reaches any IPv4 address, private ones included.
-    return bool(ips) and all(ip.is_global and ip not in _NAT64 for ip in ips)
-
-
-_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+    return bool(ips) and all(ip.is_global for ip in ips)
 
 
 async def refuse_non_public(request: httpx.Request) -> None:

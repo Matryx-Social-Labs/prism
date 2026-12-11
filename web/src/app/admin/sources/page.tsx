@@ -39,7 +39,7 @@ const VALUE: Record<Key, (s: AdminSource) => number | string | null> = {
   fails: (s) => s.fail_count,
 };
 const COUNTERS: Array<{ key: Key; label: string; of: (s: AdminSource) => KofN }> = [
-  { key: "rejected", label: "Gate rejected", of: (s) => s.rejected },
+  { key: "rejected", label: "Rejected", of: (s) => s.rejected },  // at the gate or at extraction
   { key: "duplicate", label: "Duplicate", of: (s) => s.duplicate },
   { key: "snippet", label: "Snippet only", of: (s) => s.snippet },
 ];
@@ -61,14 +61,14 @@ function sorted(rows: AdminSource[], { key, dir }: Sort): AdminSource[] {
 }
 
 /** Fetched per UTC day, one ink bar each, scaled to the row's busiest day. */
-function FetchedStrip({ s }: { s: AdminSource }) {
-  const top = Math.max(1, ...s.fetched_by_day.map((d) => d.fetched));
-  const label = `${s.fetched.toLocaleString("en-IN")} fetched in ${s.fetched_by_day.length} days: ${s.fetched_by_day
+function FetchedStrip({ fetched, byDay }: { fetched: number; byDay: Array<{ day: string; fetched: number }> }) {
+  const top = Math.max(1, ...byDay.map((d) => d.fetched));
+  const label = `${fetched.toLocaleString("en-IN")} fetched in ${byDay.length} days: ${byDay
     .map((d) => `${dayLabel(d.day)} ${d.fetched}`)
     .join(", ")}`;
   return (
     <div role="img" aria-label={label} className="flex h-5 items-end gap-[2px]">
-      {s.fetched_by_day.map((d) => (
+      {byDay.map((d) => (
         <span
           key={d.day}
           className="w-[6px]"
@@ -169,6 +169,11 @@ export default function SourcesPage() {
           {data.cost_recorded_days} of the last {data.days} days are recorded. A dash is not counted yet: nothing in the window to count.
         </p>
       )}
+      {data?.counters_unavailable && (
+        <p className="text-[13.5px] leading-[1.45]" style={{ color: "var(--ink-2)" }}>
+          The counters could not be read this time (the query ran out of time). Every source and its controls are still here.
+        </p>
+      )}
       {data?.sources.length === 0 && <Quiet>No sources yet.</Quiet>}
       {data && rows.length > 0 && (
         <div role="region" aria-label="Sources table" tabIndex={0} className="min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain">
@@ -237,8 +242,8 @@ function SourceRow({ s, onAsk }: { s: AdminSource; onAsk: () => void }) {
           <span className="mt-1 block text-[13px] leading-[1.4]" style={{ color: "var(--ink-2)" }}>{s.paused_reason}</span>
         )}
       </td>
-      <td className="num">{s.fetched.toLocaleString("en-IN")}</td>
-      <td><FetchedStrip s={s} /></td>
+      <td className="num">{s.fetched === null ? NOT_COUNTED : s.fetched.toLocaleString("en-IN")}</td>
+      <td>{s.fetched === null || !s.fetched_by_day ? NOT_COUNTED : <FetchedStrip fetched={s.fetched} byDay={s.fetched_by_day} />}</td>
       {COUNTERS.map((c) => {
         const v = c.of(s);
         return <td key={c.key} className="num">{v ? share(v.k, v.n) : NOT_COUNTED}</td>;

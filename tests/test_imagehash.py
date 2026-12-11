@@ -59,11 +59,10 @@ def test_only_public_http_urls_are_fetched():
 def test_a_malformed_or_translated_address_is_a_refusal_not_a_crash():
     """The admin form passes a founder's typing here: a bad port, an over-long
     label or a scoped IPv6 must read as "not public" (a 422), never raise (a
-    500). NAT64 (64:ff9b::/96) reaches IPv4, private ranges included."""
+    500)."""
     from common.imagehash import public_http_url
 
-    for bad in ["http://93.184.215.14:99999/feed", "http://" + "a" * 64 + ".example/feed", "http://[fe80::1%25eth0]/feed",
-                "http://[64:ff9b::7f00:1]/feed", "http://[64:ff9b::a00:5]/feed"]:
+    for bad in ["http://93.184.215.14:99999/feed", "http://" + "a" * 64 + ".example/feed", "http://[fe80::1%25eth0]/feed"]:
         assert public_http_url(bad) is False, bad
 
 

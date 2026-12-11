@@ -2,13 +2,14 @@
 the founder-only add and pause/resume.
 
 Pinned: only a founder reads or writes; the counters are exact k of n over the
-window and null where there is nothing to count; a slow counters query is a
-503, not a 500; an add refuses anything the worker must not fetch and a lost
+window and null where there is nothing to count; a slow counters query or a
+hung Redis still answers every row, so pause and resume stay usable; an add refuses anything the worker must not fetch and a lost
 race is a 409; pausing needs a reason and a replaced reason stays in the audit;
 an unpriced call attributes no cost; and a pause or an add is not hidden by
 common/outlets' per-process caches.
 """
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -26,6 +27,7 @@ from common import auth, outlets, spend
 from common.config import get_settings
 from common.db import session_scope
 from common.stream import get_redis
+from ingestion import rss
 from tests.test_pipeline_recovery import fresh_redis  # noqa: F401 — a client on this test's loop
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -191,6 +193,13 @@ async def _rows(w) -> dict:
     return {x["slug"]: x for x in r.json()["sources"]}
 
 
+async def _watermark(slug: str) -> dict:
+    async with session_scope() as s:
+        return (
+            await s.execute(text("SELECT watermark FROM sources WHERE slug = :s"), {"s": slug})
+        ).scalar() or {}
+
+
 async def _audit(w) -> list:
     async with session_scope() as s:
         return (
@@ -240,15 +249,49 @@ async def test_the_counters_are_exact_k_of_n_and_null_where_nothing_was_counted(
     assert all(d[k] is None for k in ("rejected", "snippet", "median_words", "attached"))
 
 
-async def test_a_slow_counters_query_is_a_503_in_words(world, monkeypatch):
+async def test_a_slow_counters_query_still_lists_every_source_with_no_counters(world, monkeypatch):
+    w = world
     monkeypatch.setattr(admin_routes, "COUNTERS_TIMEOUT", "50ms")
     monkeypatch.setattr(
         admin_routes,
         "_COUNTERS",
         text("SELECT pg_sleep(1) WHERE CAST(:since AS timestamptz) IS NOT NULL"),
     )
-    r = await world.client.get(LIST, headers=world.h)
-    assert (r.status_code, r.json()["detail"]) == (503, "counters timed out")
+    r = await w.client.get(LIST, headers=w.h)
+    # 200, not a 500: the cancel was confined to its savepoint, so the rows still read.
+    assert r.status_code == 200, r.text
+    assert r.json()["counters_unavailable"] is True
+    a = {x["slug"]: x for x in r.json()["sources"]}[w.a]
+    assert (a["enabled"], a["checked_at"], a["fail_count"]) == (
+        True,
+        w.wm["rss_last_checked_at"],
+        2,
+    )
+    counters = (
+        "fetched",
+        "fetched_by_day",
+        "rejected",
+        "duplicate",
+        "snippet",
+        "median_words",
+        "attached",
+    )
+    assert all(a[k] is None for k in counters)
+    # The controls still work while the counters are away.
+    assert (
+        await w.client.post(_enabled(w.a), json={"enabled": False, "reason": "x"}, headers=w.h)
+    ).status_code == 200
+
+
+async def test_a_hung_redis_gives_no_cost_not_a_hung_page(world, monkeypatch):
+    async def hang(*_a, **_k):
+        await asyncio.sleep(3)
+        return 1, {world.a: 9.0}  # what a page that waited would have printed
+
+    monkeypatch.setattr(admin_routes, "COST_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(spend, "by_source", hang)
+    rows = await _rows(world)
+    assert (rows[world.a]["fetched"], rows[world.a]["cost_usd"]) == (5, None)
 
 
 async def test_attributed_cost_is_absent_until_recorded_and_unknown_when_redis_is_away(
@@ -262,9 +305,7 @@ async def test_attributed_cost_is_absent_until_recorded_and_unknown_when_redis_i
         r = await w.client.get(LIST, headers=w.h)
         rows = {x["slug"]: x for x in r.json()["sources"]}
         assert rows[w.a]["cost_usd"] == pytest.approx(0.003)
-        assert rows[w.b]["cost_usd"] == 0, (
-            "today's attribution is recorded, and b had no attributed call"
-        )
+        assert rows[w.b]["cost_usd"] is None, "b had no attributed call: absent, never $0"
         assert r.json()["cost_recorded_days"] >= 1
 
         async def redis_down(*_a, **_k):
@@ -378,6 +419,22 @@ async def test_pausing_needs_a_reason_and_a_replaced_reason_stays_in_the_audit(w
     assert (
         await w.client.post(_enabled(w.a), json={"enabled": False, "reason": second}, headers=w.h)
     ).status_code == 200
+    # Paused after repeated refusals: the collector would let it rest for an hour more.
+    async with session_scope() as s:
+        await s.execute(
+            text("UPDATE sources SET watermark = CAST(:w AS jsonb) WHERE slug = :s"),
+            {
+                "w": json.dumps(
+                    {
+                        **w.wm,
+                        "rss_fail_count": 99,
+                        "rss_last_checked_at": datetime.now(UTC).isoformat(),
+                    }
+                ),
+                "s": w.a,
+            },
+        )
+    assert rss._resting(await _watermark(w.a))
     assert (
         await w.client.post(_enabled(w.a), json={"enabled": True}, headers=w.h)
     ).status_code == 200
@@ -388,6 +445,7 @@ async def test_pausing_needs_a_reason_and_a_replaced_reason_stays_in_the_audit(w
             )
         ).one()
     assert tuple(row) == (True, None)
+    assert not rss._resting(await _watermark(w.a)), "a resumed source waits out its old refusals"
     log = await _audit(w)
     assert [(x, t) for x, t, _ in log] == [
         ("source.pause", w.a),

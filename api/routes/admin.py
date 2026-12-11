@@ -75,6 +75,7 @@ async def admin_audit_log(
 # with no index on created_at, so none is added; the timeout bounds a bad day.
 # ponytail: a seq scan of raw_items, grows with the table; index created_at when it is slow.
 COUNTERS_TIMEOUT = "10s"
+COST_TIMEOUT_S = 3  # a hung Redis must not hang the page: the cost then reads as unknown
 _COUNTERS = text(
     """
     SELECT r.source_id,
@@ -103,6 +104,58 @@ def _kn(k: int, n: int) -> dict[str, int] | None:
     return {"k": k, "n": n} if n else None
 
 
+async def _counters(db: AsyncSession, since: dt.datetime) -> tuple[dict, dict] | None:
+    """(totals by source id, fetched by source id and day), or None when the
+    query ran out of time. It runs in a savepoint, so a cancel aborts only it
+    and the page still reads every source and its controls."""
+    try:
+        async with db.begin_nested():
+            await db.execute(text(f"SET LOCAL statement_timeout = '{COUNTERS_TIMEOUT}'"))
+            counted = (await db.execute(_COUNTERS, {"since": since})).mappings().all()
+    except DBAPIError as exc:
+        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+            raise
+        logger.warning("source_counters_timed_out", timeout=COUNTERS_TIMEOUT)
+        return None
+    totals: dict[Any, Any] = {}
+    per_day: dict[Any, dict[dt.date, int]] = {}
+    for r in counted:
+        if r["day"] is None:
+            totals[r["source_id"]] = r
+        else:
+            per_day.setdefault(r["source_id"], {})[r["day"]] = r["fetched"]
+    return totals, per_day
+
+
+async def _costs(days: int, today: dt.date) -> tuple[int, dict[str, float]]:
+    """Attributed cost, or none at all when Redis is away or hung."""
+    try:
+        return await asyncio.wait_for(spend.by_source(days, today), COST_TIMEOUT_S)
+    except Exception as exc:  # noqa: BLE001 — the counters stand without the cost; it prints as unknown
+        logger.warning("source_cost_unreadable", error=str(exc)[:160] or type(exc).__name__)
+        return 0, {}
+
+
+_UNCOUNTED = dict.fromkeys(("fetched", "fetched_by_day", "rejected", "duplicate", "snippet", "median_words", "attached"))
+
+
+def _counted(t: Any, by_day: dict[dt.date, int], window: list[dt.date]) -> dict[str, Any]:
+    """One source's counters as k and n, null when n is 0; a source with no
+    item in the window fetched 0 and has nothing else to count."""
+    strip = [{"day": d.isoformat(), "fetched": by_day.get(d, 0)} for d in window]
+    if t is None:
+        return {**_UNCOUNTED, "fetched": 0, "fetched_by_day": strip}
+    return {
+        "fetched": t["fetched"],
+        "fetched_by_day": strip,
+        "rejected": _kn(t["rejected"], t["gated"]),
+        "duplicate": _kn(t["duplicates"], t["fetched"]),
+        "snippet": _kn(t["snippets"], t["articles"]),
+        "median_words": {"value": round(t["median_words"]), "n": t["articles"]} if t["articles"] else None,
+        "attached": _kn(t["attached"], t["placed"]),
+    }
+
+
 @router.get("/api/v1/admin/sources")
 async def list_sources(
     response: Response,
@@ -112,54 +165,31 @@ async def list_sources(
 ):
     """Every source with its last poll and, over the last `days` UTC days, the
     counters as raw k and n (null when n is 0), fetched per day, and the cost
-    attributed to it (null until a day of attribution exists)."""
+    attributed to it (null when nothing was attributed). When the counters
+    time out every row still comes back, its counters null, with
+    `counters_unavailable` set, so pause and resume stay usable."""
     response.headers.update(PRIVATE)
     today = dt.datetime.now(dt.UTC).date()
     window = [today - dt.timedelta(days=i) for i in range(days - 1, -1, -1)]
-    since = dt.datetime.combine(window[0], dt.time(), dt.UTC)
-    await db.execute(text(f"SET LOCAL statement_timeout = '{COUNTERS_TIMEOUT}'"))
-    try:
-        counted = (await db.execute(_COUNTERS, {"since": since})).mappings().all()
-    except DBAPIError as exc:
-        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
-            raise
-        logger.warning("source_counters_timed_out", days=days, timeout=COUNTERS_TIMEOUT)
-        raise HTTPException(status_code=503, detail="counters timed out") from exc
-    totals: dict[Any, Any] = {}
-    per_day: dict[Any, dict[dt.date, int]] = {}
-    for r in counted:
-        if r["day"] is None:
-            totals[r["source_id"]] = r
-        else:
-            per_day.setdefault(r["source_id"], {})[r["day"]] = r["fetched"]
+    counted = await _counters(db, dt.datetime.combine(window[0], dt.time(), dt.UTC))
     sources = (await db.execute(text(
         "SELECT id, slug, name, source_type, publisher, country, language, state, sector, url, enabled, "
         "paused_reason, watermark FROM sources ORDER BY slug"))).mappings().all()
-    try:
-        cost_days, costs = await spend.by_source(days, today)
-    except Exception as exc:  # noqa: BLE001 — the counters stand without the cost; it prints as unknown
-        logger.warning("source_cost_unreadable", error=str(exc)[:160])
-        cost_days, costs = 0, {}
+    cost_days, costs = await _costs(days, today)
     out = []
     for s in sources:
-        t, wm = totals.get(s["id"]), s["watermark"] or {}
-        by_day = per_day.get(s["id"], {})
+        wm = s["watermark"] or {}
         out.append({
             **{k: s[k] for k in ("slug", "name", "source_type", "publisher", "country", "language", "state",
                                  "sector", "url", "enabled", "paused_reason")},
             "checked_at": wm.get("rss_last_checked_at"),
             "ok_at": wm.get("rss_last_success_at"),
             "fail_count": int(wm.get("rss_fail_count") or 0),
-            "fetched": t["fetched"] if t else 0,
-            "fetched_by_day": [{"day": d.isoformat(), "fetched": by_day.get(d, 0)} for d in window],
-            "rejected": _kn(t["rejected"], t["gated"]) if t else None,
-            "duplicate": _kn(t["duplicates"], t["fetched"]) if t else None,
-            "snippet": _kn(t["snippets"], t["articles"]) if t else None,
-            "median_words": {"value": round(t["median_words"]), "n": t["articles"]} if t and t["articles"] else None,
-            "attached": _kn(t["attached"], t["placed"]) if t else None,
-            "cost_usd": round(costs.get(s["slug"], 0.0), 5) if cost_days else None,
+            **(_counted(counted[0].get(s["id"]), counted[1].get(s["id"], {}), window) if counted else _UNCOUNTED),
+            "cost_usd": round(costs[s["slug"]], 5) if s["slug"] in costs else None,
         })
-    return {"days": days, "window_start": window[0].isoformat(), "cost_recorded_days": cost_days, "sources": out}
+    return {"days": days, "window_start": window[0].isoformat(), "cost_recorded_days": cost_days,
+            "counters_unavailable": counted is None, "sources": out}
 
 
 def _known_language(code: str) -> str:
@@ -168,16 +198,10 @@ def _known_language(code: str) -> str:
     return code
 
 
-def _http_url(url: str) -> str:
-    if not url.lower().startswith(("http://", "https://")):
-        raise ValueError("the feed address must be http or https")
-    return url
-
-
 class SourceIn(BaseModel):
     slug: Annotated[str, Field(pattern=r"^[a-z0-9_]{2,40}$")]
     name: Annotated[str, Field(min_length=1, max_length=200)]
-    url: Annotated[str, Field(max_length=2000), AfterValidator(_http_url)]
+    url: Annotated[str, Field(max_length=2000)]  # http(s) and a public host: public_http_url, in the route
     publisher: Annotated[str | None, Field(pattern=r"^[a-z0-9_]{2,40}$")] = None
     country: Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
     language: Annotated[str, AfterValidator(_known_language)]
@@ -245,13 +269,15 @@ async def set_source_enabled(
         raise HTTPException(status_code=404, detail="no such source")
     if body.enabled and not row["url"]:
         raise HTTPException(status_code=422, detail="this source has no feed address to collect")
-    await db.execute(text("UPDATE sources SET enabled = :e, paused_reason = :r WHERE slug = :s"),
-                     {"e": body.enabled, "r": None if body.enabled else reason, "s": slug})
-    if body.enabled:
-        await admin_audit.audit(db, actor, "source.resume", slug, {"was": row["paused_reason"], "reason": reason})
-    else:
-        # A replaced reason (a legal hold) is kept in the audit, never lost.
-        await admin_audit.audit(db, actor, "source.pause", slug, {"reason": reason, "was": row["paused_reason"]})
+    # A resume also clears the refusal rest (ingestion/rss._resting), so a feed
+    # paused after repeated refusals is collected on the next cycle as promised.
+    await db.execute(text(
+        "UPDATE sources SET enabled = :e, paused_reason = :r, watermark = CASE WHEN :e "
+        "THEN coalesce(watermark, '{}'::jsonb) - 'rss_fail_count' - 'rss_last_checked_at' ELSE watermark END "
+        "WHERE slug = :s"), {"e": body.enabled, "r": None if body.enabled else reason, "s": slug})
+    # The reason it replaces (a legal hold, on a pause or a resume) stays in the audit as "was".
+    await admin_audit.audit(db, actor, "source.resume" if body.enabled else "source.pause", slug,
+                            {"reason": reason, "was": row["paused_reason"]})
     await db.commit()
     _sources_changed()
     return {"slug": slug, "enabled": body.enabled, "paused_reason": None if body.enabled else reason}

@@ -28,6 +28,7 @@ const data: Sources = {
   days: 7,
   window_start: WEEK[0],
   cost_recorded_days: 3,
+  counters_unavailable: false,
   sources: [
     row({ slug: "t_a", name: "Alpha Times", fetched: 12, fetched_by_day: strip([1, 1, 2, 2, 2, 2, 2]),
       rejected: { k: 3, n: 4 }, duplicate: { k: 0, n: 12 }, snippet: { k: 2, n: 8 },
@@ -73,9 +74,9 @@ describe("the sources page", () => {
     render(<SourcesPage />);
     const t = await table();
     const [a, b] = ["t_a", "t_b"].map((s) => bodyRows(t).find((r) => r.textContent?.includes(s))!);
-    expect(cell(a, "Gate rejected")).toHaveTextContent("3 of 4");
-    expect(cell(b, "Gate rejected")).toHaveTextContent("25%");
-    expect(cell(b, "Gate rejected")).not.toHaveTextContent("of");
+    expect(cell(a, "Rejected")).toHaveTextContent("3 of 4");
+    expect(cell(b, "Rejected")).toHaveTextContent("25%");
+    expect(cell(b, "Rejected")).not.toHaveTextContent("of");
     expect(cell(a, "Median words")).toHaveTextContent("412");
     expect(cell(a, "Median words")).toHaveTextContent("n 8");
   });
@@ -83,7 +84,7 @@ describe("the sources page", () => {
   it("prints a counter with nothing to count as not counted yet, never 0", async () => {
     render(<SourcesPage />);
     const c = bodyRows(await table()).find((r) => r.textContent?.includes("t_c"))!;
-    for (const column of ["Gate rejected", "Duplicate", "Snippet only", "Median words", "Attached", "Attributed cost"]) {
+    for (const column of ["Rejected", "Duplicate", "Snippet only", "Median words", "Attached", "Attributed cost"]) {
       expect(cell(c, column).textContent, column).toBe("—");
       expect(within(cell(c, column)).getByLabelText("Not counted yet"), column).toBeInTheDocument();
     }
@@ -97,6 +98,23 @@ describe("the sources page", () => {
     fail(new AdminError(503, "counters timed out"));
     expect(await screen.findByRole("alert")).toHaveTextContent("counters timed out");
     expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+  });
+
+  it("still lists every source and its controls when the counters could not be read", async () => {
+    const uncounted = { fetched: null, fetched_by_day: null, rejected: null, duplicate: null, snippet: null, median_words: null, attached: null };
+    fetchSources.mockReset().mockResolvedValue({
+      ...data,
+      counters_unavailable: true,
+      sources: data.sources.map((s) => ({ ...s, ...uncounted, cost_usd: null })),
+    });
+    render(<SourcesPage />);
+    expect(await screen.findByText(/counters could not be read/i)).toBeInTheDocument();
+    const a = bodyRows(await table()).find((r) => r.textContent?.includes("t_a"))!;
+    expect(cell(a, "Fetched").textContent).toBe("—");
+    expect(cell(a, "Last 7 days").textContent).toBe("—");
+    expect(screen.getByRole("button", { name: "Pause t_a" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume t_c" })).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Add a source" })).toBeInTheDocument();
   });
 
   it("sorts by a clicked header and says so with aria-sort", async () => {
