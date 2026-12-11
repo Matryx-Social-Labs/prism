@@ -125,11 +125,24 @@ ORM `common/models.py:114-122`. Body-text chunks with per-chunk embeddings, used
 RAG retrieval** — distinct from `gist_embedding`, which serves event-matching, not Ask. Columns:
 `id` PK, `article_id` FK→articles, `chunk_index`, `text`, `embedding vector(768)` nullable. Unique
 `(article_id, chunk_index)`. Dimension changed 384→768 (with a full re-embed) in
-`db/versions/5493a4141cbb_multilingual_embeddings_384_768_events_.py`; an HNSW cosine index
-(`ix_article_chunks_embedding_hnsw`) was added `CONCURRENTLY`, single-threaded, in
-`db/versions/51de411d824c_perf_indexes_fk_hot_paths_pgvector_hnsw.py` — single-threaded specifically
-because HNSW's parallel build overflows Railway's managed Postgres `/dev/shm`. Written by
-`enrichment/consumer.py`; read by `agent/rag.py`.
+`db/versions/5493a4141cbb_multilingual_embeddings_384_768_events_.py`. Written by
+`enrichment/consumer.py`; read by `agent/rag.py`, which filters to one event's (or story's) articles
+and reaches chunks through the unique `(article_id, chunk_index)` index, then sorts those few by
+distance.
+
+**No vector index** (T-096-a, `db/versions/5244cd8126b5_drop_article_chunks_embedding_hnsw.py`). The
+HNSW cosine index `ix_article_chunks_embedding_hnsw` (added in `51de411d824c`) was 3,749 MB with
+`idx_scan` 0 on production on 2026-12-11, over ~955k chunks; `EXPLAIN` of Ask's two query shapes
+(one event, story-wide) on production never named it, the largest event (177 articles) included. It
+was only written: every chunk insert walked the graph and pushed out of a 6 GB container's file cache
+the pages readers need. Do not add it back for Ask: a filtered top-k over a few hundred rows is a sort,
+not an index scan. This is the one step taken early out of T-091 (database diet); T-091 keeps chunk
+retention and deletion. Rebuild if ever needed with the statement, not `alembic downgrade` (which would
+also undo every later migration): `SET statement_timeout = 0; SET max_parallel_maintenance_workers = 0;
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_article_chunks_embedding_hnsw ON public.article_chunks USING
+hnsw (embedding vector_cosine_ops);` as a write role. The build waits on every older snapshot in the
+database before it starts and again before it finishes; if it is interrupted, drop the INVALID index
+it leaves before retrying.
 
 ### `enrichments`
 ORM `common/models.py`. `enrichments`: one row per article's LLM extraction — `id` PK,
