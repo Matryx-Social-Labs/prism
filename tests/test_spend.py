@@ -147,14 +147,59 @@ async def test_every_chat_call_lands_in_the_ledger_under_its_stage(monkeypatch):
     sent: list = []
     recorded: list = []
 
-    async def capture(response, stage, model):
-        recorded.append((stage, spend.usage_of(response)))
+    async def capture(response, stage, model, *, source=None):
+        recorded.append((stage, spend.usage_of(response), source))
 
     monkeypatch.setattr(llm, "get_llm", lambda: _client(sent))
     monkeypatch.setattr(llm, "_respect_cooldown", _noop)
     monkeypatch.setattr(spend, "record_response", capture)
-    await llm.structured_chat(model="m", messages=[{"role": "user", "content": "x"}], output_model=Out, trace_name="extract-shared")
-    assert recorded == [("extract-shared", (8000, 7000, 600, 0.0012))]
+    await llm.structured_chat(model="m", messages=[{"role": "user", "content": "x"}], output_model=Out, trace_name="extract-shared",
+                              metadata={"source_slug": "t_a"})
+    await llm.structured_chat(model="m", messages=[{"role": "user", "content": "x"}], output_model=Out, trace_name="brief")
+    # The call's source rides along for /admin/sources' attributed cost; a call with none attributes nothing.
+    assert recorded == [("extract-shared", (8000, 7000, 600, 0.0012), "t_a"), ("brief", (8000, 7000, 600, 0.0012), None)]
+
+
+async def test_a_decision_is_attributed_to_its_source(monkeypatch):
+    import httpx
+
+    from common import decisions
+    from tests.test_decisions import ANSWERS, QUESTIONS
+
+    recorded: list = []
+
+    async def capture(stage, model, **kw):
+        recorded.append((stage, kw.get("source"), kw.get("cost")))
+
+    monkeypatch.setattr(llm, "_cooldown_until", 0.0)
+    monkeypatch.setattr(decisions, "_client", httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=ANSWERS))))
+    monkeypatch.setattr(spend, "record", capture)
+    await decisions.decide({"title": "t"}, QUESTIONS, trace_name="gate-classify", metadata={"source_slug": "t_a"})
+    assert recorded == [("gate-classify", "t_a", pytest.approx(4.3848e-05))]
+
+
+async def test_a_source_is_attributed_beside_the_stage_ledger_never_in_it(fresh_redis):  # noqa: F811
+    if not await _redis_up():
+        pytest.skip("no redis")
+    day = dt.date(2001, 1, 1) + dt.timedelta(days=uuid.uuid4().int % 3000)
+    when = dt.datetime.combine(day, dt.time(12), tzinfo=dt.UTC)
+    r = get_redis()
+    await r.delete(spend._key(day), spend._source_key(day))
+    try:
+        assert await spend.by_source(1, today=day) == (0, {}), "a day before attribution shipped is absent, not $0"
+        await spend.record("gate-classify", "jev", input_tokens=5000, cost=0.0002, when=when, source="t_a")
+        await spend.record("extract-shared", "gemini", cost=0.0030, when=when, source="t_a")
+        await spend.record("brief", "gemini", cost=0.0100, when=when)
+        stage_fields = await r.hgetall(spend._key(day))
+        recorded, costs = await spend.by_source(2, today=day + dt.timedelta(days=1))
+        ttl = await r.ttl(spend._source_key(day))
+    finally:
+        await r.delete(spend._key(day), spend._source_key(day))
+    assert (recorded, costs) == (1, {"t_a": pytest.approx(0.0032)})
+    assert 0 < ttl <= spend.KEEP_DAYS * 86400
+    # The stage ledger /admin/spend reads is exactly what it was: no source in it.
+    assert not any("t_a" in f for f in stage_fields)
+    assert len(stage_fields) == 3 * len(spend._FIELDS)
 
 
 def test_usage_reads_openrouter_cost_and_cached_tokens():
