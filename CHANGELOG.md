@@ -3,6 +3,29 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.67] - 2026-12-11
+
+### Changed — a story's nearest members are exact on every run; big stories are found once per ten minutes (T-011 phase 2b)
+- **The two members the judge reads beside a story are now exact on every run.** Before, the query was neither
+  exact nor ANN: a prepared statement's first five runs on each pooled connection got a custom plan, which
+  used the HNSW index for stories of about 733 members or more, and later runs got a generic plan that sorted
+  every member (856-1,407 ms on the 6,114-record story). The query now orders by the distance `+ 0`, so the
+  planner never takes the index. Nothing else changes at the default.
+- **`PRISM_STORY_NEAR=exact|ann`, shipped at `exact`.** `ann` keeps the query as it was and forces a custom
+  plan on every run (`plan_cache_mode = force_custom_plan`, with the HNSW scan settings), so the planner picks
+  the index for a big story and a sort for a small one. Measured on production (read-only): 10.4 ms p50 and
+  41 ms p95 on the largest story; the top two matched on 124 of 136 index-served pairs, and each miss was a
+  swap with a member a median 0.0027 further away. Below 100% the founder rules on switching it.
+- **The big stories are no longer found on every placement.** Finding them scanned the window's stories and
+  grouped 70,502 story_events rows under the placement lock: 127 ms p50 on production, with spikes of 2.3 s
+  and 7.6 s. Given the ids the read is 1.7 ms p50. A record first reported within the last day now reads ids
+  found at most ten minutes ago (per process); the window, merges and the stored sum are still read for
+  each record. An older record (`tools/assign_stories`, backfills) finds them in the query as before.
+- **Known and accepted:** a story that reaches 20 records inside the ten minutes is not proposed by its
+  centroid until the ids are found again (2-8 stories a day on production); its nearest members still
+  propose it.
+- No migration.
+
 ## [0.0.141.65] - 2026-12-11
 
 ### Changed — the record is public and cacheable (T-033)
