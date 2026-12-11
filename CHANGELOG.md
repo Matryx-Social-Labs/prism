@@ -3,6 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+<<<<<<< HEAD
 ## [0.0.141.91] - 2026-12-12
 
 ### Added — Design System v3, phase 2c: nine more component specs (T-082 phase 2c)
@@ -27,6 +28,21 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **`design/tokens.v3.json` and the token check:** tokens for the new components and the photograph masks; the
   check now also guards the sheet against the scrim and refuses a literal mask in a page's CSS.
 - Documents and static reference files only: nothing in the product reads them.
+=======
+## [0.0.141.92] - 2026-12-12
+
+### Fixed — a test run leaves `sources` and `users` as it found them (T-034-d)
+- **Why:** each full backend run left 151 rows in `sources` and 2 in `users` on a workspace's reused test
+  database (4,120 sources after about thirty runs). The collector reads enabled `sources` rows since
+  0.0.141.83, so a test that counts or pages sources would pass in CI and fail on a database that had run a
+  few hundred times.
+- **`tests/conftest.py` empties `users`, and every source no migration seeded, with the records** — before
+  the first test and again after the last, only ever on a database whose name ends in `_test`. A seeded
+  source has a feed address and a leaked one has none; no migration seeds `users`.
+- Measured on one test database: three full runs in a row each end at 62 sources and 0 users (2,136 passed);
+  with the end-of-run step taken out, a run ends at 213 and 2.
+- Tests only; nothing a reader or the API sees changes.
+>>>>>>> origin/dev
 
 ## [0.0.141.90] - 2026-12-12
 
