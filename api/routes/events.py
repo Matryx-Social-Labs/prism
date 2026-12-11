@@ -221,7 +221,6 @@ async def get_event(event_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
         follow_ups=await follow_ups(db, event_id),
         monitored_outlets=mon.outlets,
         corrections=await corrections_for(db, event_id),
-        monitored_checked_at=mon.checked_at,
         sources=[
             SourceRef(
                 article_id=str(s["article_id"]),
