@@ -4,8 +4,10 @@ calls and 10s on a 3,699-record story, every /trending request (2026-10-16)."""
 
 import random
 
+import pytest
+
 import common.imagehash
-from api.queries.stories import _pick_photos
+from api.queries.stories import _blank_placeholders, _photos_out, _pick_photos
 from common.imagehash import hamming
 
 
@@ -69,3 +71,21 @@ def test_a_big_story_stops_scanning_once_the_pick_is_settled(monkeypatch):
     assert len(picked) == 8
     # A full scan of these 6,000 makes 6,578,718 calls; the early stop makes 2,346.
     assert calls < 10_000, f"{calls} hamming calls for 8 photos"
+
+
+def test_a_story_photo_stored_as_http_is_served_as_https():
+    rows = [{"image_url": "http://cms.therecord.media/a.jpg", "url": "https://therecord.media/x", "source_slug": "s"}]
+    assert [p["url"] for p in _photos_out(rows, {})] == ["https://cms.therecord.media/a.jpg"]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_development_photo_stored_as_http_is_served_as_https(monkeypatch):
+    import api.queries.stories as stories
+
+    async def no_placeholders(_db):
+        return frozenset()
+
+    monkeypatch.setattr(stories, "placeholders", no_placeholders)
+    devs = [{"id": "1", "image_url": "http://p.imgci.com/a.jpg"}, {"id": "2", "image_url": None}]
+    await _blank_placeholders(None, devs)
+    assert [d["image_url"] for d in devs] == ["https://p.imgci.com/a.jpg", None]

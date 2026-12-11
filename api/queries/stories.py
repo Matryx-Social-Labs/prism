@@ -13,7 +13,7 @@ from api.queries.entities import indexable_sql
 from api.serialization import outlet_refs
 from common import outlets
 from common.db import wait_for_xact_lock
-from common.images import REAL_PHOTO_SQL, hi_res, placeholders
+from common.images import REAL_PHOTO_SQL, hi_res, https_only, placeholders
 from common.stories import boundary_status, listed_sql, story_indexable
 
 # Chains observed in production are 1-2 hops; this is a corruption guard, not a limit.
@@ -475,34 +475,33 @@ async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: lis
 
 
 async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
-    """A development's own picture, never a placeholder (the timeline shows it).
+    """A development's own picture, never a placeholder (the timeline shows it), and on https or absent.
 
     The hash check reads only these records' own reports: raw_items has no index on
     image_url or image_phash, and this runs on every page of a story."""
     furniture = await placeholders(db)
     urls = [d["image_url"] for d in devs if d.get("image_url")]
-    if not urls or not furniture:
-        return
-    bad = {u for u in urls if u in furniture} | set(
-        (
-            await db.execute(
-                text(
-                    """
-                    SELECT DISTINCT ri.image_url
-                    FROM event_memberships m
-                    JOIN articles a ON a.id = m.article_id
-                    JOIN raw_items ri ON ri.id = a.raw_item_id
-                    WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
-                      AND ri.image_phash = ANY(CAST(:h AS text[])) AND ri.image_url = ANY(CAST(:u AS text[]))
-                    """
-                ),
-                {"ids": [d["id"] for d in devs], "h": list(furniture), "u": urls},
-            )
-        ).scalars().all()
-    )
+    bad: set = set()
+    if urls and furniture:
+        bad = {u for u in urls if u in furniture} | set(
+            (
+                await db.execute(
+                    text(
+                        """
+                        SELECT DISTINCT ri.image_url
+                        FROM event_memberships m
+                        JOIN articles a ON a.id = m.article_id
+                        JOIN raw_items ri ON ri.id = a.raw_item_id
+                        WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
+                          AND ri.image_phash = ANY(CAST(:h AS text[])) AND ri.image_url = ANY(CAST(:u AS text[]))
+                        """
+                    ),
+                    {"ids": [d["id"] for d in devs], "h": list(furniture), "u": urls},
+                )
+            ).scalars().all()
+        )
     for d in devs:
-        if d.get("image_url") in bad:
-            d["image_url"] = None
+        d["image_url"] = None if d.get("image_url") in bad else https_only(d.get("image_url"))
 
 
 def _next_before(devs: list[dict], more: bool, key: str = "first_published_at") -> str | None:

@@ -50,7 +50,7 @@ from api.schemas import (
 from common import outlets, usage
 from common.billing import PLUS, plan_for
 from common.db import get_db
-from common.images import hi_res, is_placeholder, placeholders
+from common.images import hi_res, https_only, is_placeholder, placeholders
 from common.lenses import LENSES, PAID_LENS_FIELDS
 from common.locks import single_flight
 from common.logging import get_logger
@@ -202,7 +202,7 @@ async def get_event(event_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
         sector=event["sector"],
         subsector=event["subsector"],
         subject_path=event.get("subject_path"),
-        image_url=event["image_url"],
+        image_url=https_only(event["image_url"]),
         regions=event["regions"] or [],
         occurred_at=event["occurred_at"].isoformat() if event["occurred_at"] else None,
         first_published_at=event["first_published_at"].isoformat() if event.get("first_published_at") else None,
