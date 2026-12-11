@@ -68,29 +68,30 @@
     lensThrough: ['Read this story through the {lens} lens:', 'इस ख़बर को {lens} लेंस से पढ़ें:', 'ಈ ಸುದ್ದಿಯನ್ನು {lens} ಲೆನ್ಸ್ ಮೂಲಕ ಓದಿ:', 'اس خبر کو {lens} لینس سے پڑھیں:'],
     signIn: ['Sign in to keep reading', 'पढ़ते रहने के लिए साइन इन करें', 'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', 'پڑھتے رہنے کے لیے سائن ان کریں'],
     writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…'],
+    // From here, phase 2c's: English in every language, since the web has no translation of them (ruling B7, README 7).
     // said once before a record's reports (ruling M3): no mark on each link, the outlet is named before its headline
-    reportsLeave: ['Each headline opens its report on the publisher\'s site.', 'हर शीर्षक प्रकाशक की साइट पर उसकी रिपोर्ट खोलता है।',
-      'ಪ್ರತಿ ಶೀರ್ಷಿಕೆಯು ಪ್ರಕಾಶಕರ ತಾಣದಲ್ಲಿ ಅದರ ವರದಿಯನ್ನು ತೆರೆಯುತ್ತದೆ.', 'ہر سرخی ناشر کی سائٹ پر اس کی رپورٹ کھولتی ہے۔'],
-    // spec 02 (What opens from Following; Could not save), English verbatim; the state words of a switch (spec 03's on / off)
-    alertsStory: ['Alerts for this story', 'इस ख़बर के अलर्ट', 'ಈ ಸುದ್ದಿಯ ಎಚ್ಚರಿಕೆಗಳು', 'اس خبر کے الرٹ'],
-    alertsWhen: ['When a development is reported by 2 or more outlets. At most 3 a day.', 'जब किसी घटनाक्रम की रिपोर्ट 2 या ज़्यादा संस्थान करें। दिन में अधिकतम 3।',
-      'ಒಂದು ಬೆಳವಣಿಗೆಯನ್ನು 2 ಅಥವಾ ಹೆಚ್ಚು ಮಾಧ್ಯಮ ಸಂಸ್ಥೆಗಳು ವರದಿ ಮಾಡಿದಾಗ. ದಿನಕ್ಕೆ ಹೆಚ್ಚೆಂದರೆ 3.', 'جب کسی پیش رفت کی رپورٹ 2 یا زیادہ ادارے کریں۔ دن میں زیادہ سے زیادہ 3۔'],
-    unfollow: ['Unfollow', 'नज़र हटाएँ', 'ಅನುಸರಣೆ ನಿಲ್ಲಿಸಿ', 'نظر ہٹائیں'],
-    notSaved: ['That did not save. Try again.', 'यह सहेजा नहीं गया। फिर कोशिश करें।', 'ಇದು ಉಳಿಯಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'یہ محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔'],
-    notSavedRow: ['That did not save.', 'यह सहेजा नहीं गया।', 'ಇದು ಉಳಿಯಲಿಲ್ಲ.', 'یہ محفوظ نہیں ہوا۔'], // ruling R3 3C: a row's toast; the control is the retry
-    on: ['On', 'चालू', 'ಆನ್', 'آن'],
-    off: ['Off', 'बंद', 'ಆಫ್', 'آف'],
+    reportsLeave: ['Each headline opens its report on the publisher\'s site.'],
+    // spec 02 (What opens from Following; Could not save), verbatim; the state words of a switch (spec 03's on / off; T-046)
+    alertsStory: ['Alerts for this story'],
+    alertsWhen: ['When a development is reported by 2 or more outlets. At most 3 a day.'],
+    unfollow: ['Unfollow'],
+    notSaved: ['That did not save. Try again.'],
+    notSavedRow: ['That did not save.'], // ruling R3 3C: a row's toast; the control is the retry
+    on: ['On'],
+    off: ['Off'],
     // ruling R1 1B: a record's corrected line and its Corrections section (DESIGN.md, Numbers)
-    corrected: ['Corrected {day}', '{day} को सुधारा गया', '{day} ರಂದು ತಿದ್ದಲಾಗಿದೆ', '{day} کو تصحیح کی گئی'],
-    corrSource: ['The outlet corrected its report.', 'संस्थान ने अपनी रिपोर्ट सुधारी।', 'ಮಾಧ್ಯಮ ಸಂಸ್ಥೆ ತನ್ನ ವರದಿಯನ್ನು ತಿದ್ದಿದೆ.', 'ادارے نے اپنی رپورٹ کی تصحیح کی۔'],
-    corrPrism: ['{brand} corrected its own error.', '{brand} ने अपनी ग़लती सुधारी।', '{brand} ತನ್ನದೇ ತಪ್ಪನ್ನು ತಿದ್ದಿದೆ.', '{brand} نے اپنی غلطی کی تصحیح کی۔']
+    corrected: ['Corrected {day}'],
+    corrSource: ['The outlet corrected its report.'],
+    corrPrism: ['{brand} corrected its own error.']
   };
   function dt(key, vars) { // a number is printed as a count; a name as it is
-    var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
+    var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)] || UI.ltr(DS[key][0]); // one string: English everywhere (README 7)
     vars = Object.assign({ brand: P.brand.name }, vars);
     return s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
   }
   UI.dt = dt;
+  // English in a right-to-left page is isolated left to right (LRI ... PDI), so its full stop stays at its end
+  UI.ltr = function (x) { return P.params.lang !== 'en' && P.dirOf(P.params.lang) === 'rtl' ? '\u2066' + x + '\u2069' : x; };
   // a D sentence with a lens's English name in it, isolated (and bold in the lens's hue where o.b)
   function withName(key, name, vars, b) {
     var tag = b ? 'b' : 'bdi';
@@ -163,9 +164,10 @@
       '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto"' + (err ? ' aria-invalid="true" aria-describedby="' + err + '"' : '') + '>' +
       (val ? '<button type="button" class="linkish" data-clear>' + esc(t('clear')) + '</button>' : '') + '</div>';
   };
-  // A switch (form-inputs.md; ruling R4 4C, D1's lean until the board's pick): the whole row is the control, a
-  // button with role="switch"; its name is the label, its sentence the description; the state is the word beside
-  // the capsule (On / Off), never the knob's place alone. o: {cls (is-focus, is-pressed), attrs}
+  // A switch (form-inputs.md; ruling B1): the whole row is the control, a button with role="switch"; its name is the
+  // label, its sentence the description; the state is the word beside the capsule (On / Off), never the knob's place
+  // alone. Only where the press takes effect at once (Following's panel, /you); a choice confirmed later is choice
+  // rows. o: {cls (is-focus, is-pressed), attrs}
   UI.switchRow = function (label, desc, on, o) {
     o = o || {};
     var lid = id('swl'), did = id('swd');
@@ -198,12 +200,13 @@
       }).join('') + '</select>' + icon('chevron', 'i--s') + '</span>' + (o.after ? '<span class="facts">' + esc(o.after) + '</span>' : '') + '</span>' +
       (o.help ? '<p class="tf-h" id="' + hid + '">' + esc(o.help) + '</p>' : '') + '</div>';
   };
-  // Choice rows (form-inputs.md; ruling R4 4B, D1's lean): the real input visually hidden, the row its label; chosen is the
-  // 2 px ink edge, ink and weight 600, and in a multiple choice a check icon too. items: [[value, name, lang, second line]]
+  // Choice rows (form-inputs.md; rulings B2, B3): the real input visually hidden, the row its label; chosen is the 2 px ink
+  // edge, ink and weight 600, and in a multiple choice a check icon too, a run of chosen rows one edge. Never native
+  // radios. items: [[value, name, lang, second line]]; legend null: the sheet's title names the group
   UI.choices = function (legend, items, o) { // o: {multi, chosen: [values], desc, name, cls: {value: 'is-focus'}}
     o = o || {};
     var nm = o.name || id('ch'), did = o.desc ? id('chd') : '';
-    return '<fieldset class="chs"' + (did ? ' aria-describedby="' + did + '"' : '') + '><legend class="label">' + esc(legend) + '</legend>' +
+    return '<fieldset class="chs"' + (did ? ' aria-describedby="' + did + '"' : '') + '>' + (legend ? '<legend class="label">' + esc(legend) + '</legend>' : '') +
       (did ? '<p class="sec-l" id="' + did + '">' + esc(o.desc) + '</p>' : '') + '<div class="ch-list">' + items.map(function (x) {
         var on = (o.chosen || []).indexOf(x[0]) >= 0, st = (o.cls || {})[x[0]];
         return '<label class="ch' + (st ? ' ' + st : '') + '"><input class="vh" type="' + (o.multi ? 'checkbox' : 'radio') + '" name="' + nm + '" value="' + esc(x[0]) + '"' + (on ? ' checked' : '') + '>' +
@@ -525,13 +528,14 @@
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
   // o: {static: drawn open on the component sheet; lang: the title's; cls; anchor: spec 02's non-modal form (no Close,
-  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the body}
+  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the body; one
+  // that dismisses it carries data-close, and then the head has no Close (one close) and focus starts on the title}
   UI.panel = function (pid, title, body, o) {
     o = o || {};
-    var hid = id('ph');
+    var hid = id('ph'), oneClose = o.anchor || (o.acts && /data-close/.test(o.acts));
     return '<dialog class="panel' + (o.static ? ' panel--static' : '') + (o.anchor ? ' panel--anchor' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (pid ? ' id="' + pid + '"' : '') +
-      ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="sec-h" id="' + hid + '"' + la(o.lang) + '>' + esc(title) + '</h2>' +
-      (o.anchor ? '' : UI.button(t('close'), { icon: 'close', attrs: ' data-close' })) + '</div>' +
+      ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="sec-h" id="' + hid + '"' + la(o.lang) + (oneClose && !o.anchor && !o.static ? ' tabindex="-1" autofocus' : '') + '>' + esc(title) + '</h2>' +
+      (oneClose ? '' : UI.button(t('close'), { icon: 'close', attrs: ' data-close' })) + '</div>' +
       (o.anchor ? '<div class="panel-body">' : '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">') + body +
       (o.acts ? '<div class="panel-acts">' + o.acts + '</div>' : '') + '</div></dialog>';
   };

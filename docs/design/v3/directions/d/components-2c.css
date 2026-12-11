@@ -1,6 +1,5 @@
-/* components-2c.html: the page's own layout, and the comparison boards' candidate forms (page-local until the critic's
-   pick; the losers are deleted then, ruling P1). Nothing here is part of the system except where a board's pick moves it
-   into tokens.css. */
+/* components-2c.html: the page's own layout and its drawn frames. Nothing here is part of the system; the boards' picks
+   (rulings B1-B8) are in tokens.css, and the losing forms are deleted (their screenshots: .context/t082-2c/boards/). */
 .sheet { max-width: 1440px; margin: 0 auto; padding: var(--s-5) var(--gutter) var(--s-8); }
 .sheet-head { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--s-3); padding-bottom: var(--s-5); border-bottom: var(--rule) solid var(--ink); }
 .sheet-head .head { overflow-wrap: anywhere; }
@@ -32,49 +31,19 @@
 .pane-demo.detail { display: block; width: min(100%, var(--detail)); padding: var(--s-6); padding-top: var(--s-6); overflow: hidden; border-inline-start: var(--hairline) solid var(--hair); }
 .pane-demo .cv-img { margin-inline: calc(-1 * var(--s-6)); }
 
-/* ---- the boards: one row of states per form, then the form in each language ---- */
+/* ---- a component in its states: one row of states, then the chosen state in each language ---- */
 .board { margin-top: var(--s-5); padding: var(--s-4); background: var(--ground); outline: var(--hairline) solid var(--hair); }
 .bstates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s-4) var(--s-5); margin-top: var(--s-3); }
 .bst { display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
 
-/* Switch · form 2: a checkbox row (a native box in ink, role="switch"; the row its label) */
-.sw2 { display: flex; align-items: flex-start; gap: var(--s-3); min-height: var(--target); padding: var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-radius: var(--r-record); cursor: pointer; }
-.sw2 input { flex: none; width: var(--icon); height: var(--icon); margin: 2px 0 0; accent-color: var(--ink); }
-.sw2 input:focus-visible { outline: none; box-shadow: none; }
-.sw2-t { display: grid; gap: var(--s-1); min-width: 0; }
-.sw2:has(input:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
-.sw2:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
-
-/* Choice rows · form 1: the edge alone, single or multiple · form 2: the native circles and boxes in ink, no edge ·
-   form 3: the check icon and the edge, single or multiple */
-.cf--1 .ch-k { display: none; }
-.cf--2 .ch input.vh { position: static; flex: none; order: -1; width: var(--icon); height: var(--icon); margin: 0; overflow: visible; clip-path: none; accent-color: var(--ink); }
-.cf--2 .ch input:focus-visible { outline: none; box-shadow: none; }
-.cf--2 .ch:has(input:checked) { box-shadow: none; }
-.cf--2 .ch:has(input:checked) + .ch { border-top-color: var(--hair); }
-.cf--2 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
-.cf--2 .ch-k { display: none; }
-.cf--3 .ch:has(input[type="radio"]) .ch-k { display: block; }
-
-/* The modal's form at 1440 (§9B): over the page and its scrim, in the frame */
+/* the task sheet drawn over a page in a frame: the frame is not the viewport, so the drawing places it (the live sheet
+   is tokens.css's: centred from 1024 by a media query, the foot sheet under it) */
 .frame.dlg { height: 900px; }
 .scrim-demo { position: absolute; inset: 0; z-index: 7; background: var(--scrim); }
-.dlg > .panel { position: absolute; z-index: 8; margin: 0; max-height: 85%; }
-.dlg--1 > .panel { inset-inline: 0; bottom: 0; margin-inline: auto; width: min(100%, var(--sheet-w)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
-.dlg--2 > .panel { top: 50%; left: 50%; translate: -50% -50%; width: var(--sheet-w); border-radius: var(--r-sheet); }
-.dlg--3 > .panel { width: var(--sheet-w); border-radius: var(--r-sheet); } /* top and left: placed under its opener (ui-2c.js) */
+.dlg > .panel { position: absolute; z-index: 8; margin: 0; max-height: 85%; top: 50%; left: 50%; translate: -50% -50%; width: var(--sheet-w); border-radius: var(--r-sheet); }
+.dlg--foot > .panel { top: auto; left: 0; right: 0; bottom: 0; translate: none; margin-inline: auto; width: min(100%, var(--sheet-w)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
 .dlg .panel-body { max-height: none; }
 
-/* The cover's dissolve in light (§5A). Form 1: light-only masks (the lower 30%; no side dissolve on desktop).
-   Form 2: D's masks with a light filter that holds the picture. Form 3: as is */
+/* the cover in a frame, in the frame's theme */
 .ph-pair { display: grid; gap: var(--s-4); margin-top: var(--s-3); }
-.ph .frame, .frame.ph { max-height: 640px; }
-[data-theme="light"].ph--1 .cv-img img {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 70%, transparent 100%);
-          mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 70%, transparent 100%); }
-@container page (min-width: 1024px) {
-  [data-theme="light"].ph--1 .cv-img img, [data-theme="light"].ph--1 .cv-img img:dir(rtl) {
-    -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 44%, transparent 74%); -webkit-mask-composite: source-over;
-            mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 44%, transparent 74%); mask-composite: add; }
-}
-[data-theme="light"].ph--2 { --img: saturate(0.96) contrast(1.12) brightness(0.88); }
+.frame.ph { max-height: 640px; }

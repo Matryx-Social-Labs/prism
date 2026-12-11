@@ -119,8 +119,9 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
   this file holds in both themes and is measured in both.
 - **Photographs.** A publisher's photograph takes the theme's filter (`semantic.dark.img`, `semantic.light.img`)
   and dissolves into the ground through a mask (`component.cover.dissolve`, from 1024
-  `component.cover.dissolve-desktop`, mirrored right to left). Its credit, "Photograph: {outlet}", sits on the
-  ground beside or under the picture, never on it. A photograph is content, not decoration: its `alt` is never
+  `component.cover.dissolve-desktop`, mirrored right to left; in search's detail pane `component.cover.dissolve-pane`).
+  Its credit, "Photograph: {outlet}", sits on the ground beside or under the picture, never on it: on a phone and in
+  the pane the mask is gone where the credit's line starts, so the credit and "1 of n" stand on flat ground. A photograph is content, not decoration: its `alt` is never
   empty. The `alt` is the publisher's caption verbatim, with its `lang`; where there is none, "Photograph:
   {outlet}"; never generated text. **Said once:** the `alt` carries it, and the visible credit beside or under the
   picture is `aria-hidden`, so a screen reader hears it once. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
@@ -132,7 +133,8 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
 - **More contrast** (`prefers-contrast: more`): `ink-3` steps up to `ink-2`; the bar becomes the ground with an
   ink rim, ink names and a 1.5 px ink line inside the chosen segment: the chosen mark, not a focus ring. **Forced colours:** system colours only;
   the bar is Canvas with a CanvasText rim, panes are CanvasText outlines, no drop is drawn, and the chosen
-  segment is Highlight with HighlightText, as a native radio.
+  segment is Highlight with HighlightText, as a native radio; so is a chosen choice row, and a switch that is on
+  is a Highlight track with a HighlightText knob (an off knob is CanvasText).
 
 **Contrast** (WCAG 2.x; produced by `node docs/design/v3/tokens-check.mjs` from the tokens, both themes). Text
 over the glass and over photographs is measured from pixels, worst pixel with the text hidden, in system.md §3;
@@ -301,7 +303,7 @@ abut when each segment is at least 44 px.
 ## Shape
 
 Records are cut square: `primitive.radius.record` (2). A toast is `primitive.radius.toast` (12), a sheet
-`primitive.radius.sheet` (16; top corners only on a phone). Controls are capsules: `primitive.radius.control`
+`primitive.radius.sheet` (16; top corners only where it rises from the foot, under 1024). Controls are capsules: `primitive.radius.control`
 (22); a bar segment and the drop over it `primitive.radius.seat` (23); the bar `primitive.radius.bar` (28).
 
 No cards: no fill behind a row, no box around a record. The capsule is a control's shape and nothing else's.
@@ -342,6 +344,13 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 - **The 2 px ink edge means chosen or current, and nothing else: never an error.** A field in error keeps its
   `ink-3` hairline; the error is words under it, in a `role="alert"` element already in the page, with
   `aria-invalid="true"` and `aria-describedby` on the input.
+- **A switch** is an ink capsule with its state word beside it ("On", "Off"; the word says the state, the knob and
+  the fill repeat it), the whole row its target. It is used only where the press takes effect at once (the alerts
+  in what opens from Following, `/you`); a choice that waits for a confirming action (Turn on, Save) is choice rows.
+- **Choice rows**: one choice is a row, the row the input's label, the input never drawn by the platform (no native
+  radio or checkbox: an empty ring and a filled dot already mean one source and many). Chosen in a single choice is
+  the 2 px ink edge, ink and 600; in a multiple choice the check icon too, and a run of adjacent chosen rows draws one
+  edge round the run, never stacked boxes. A multiple choice says in words that several may be chosen.
 - **A sheet's edge** is a hairline in `ink-3`, which holds 3:1 against the scrimmed page around it in both themes
   (row of the contrast table); its head's divider stays `hair`. A press on the scrim closes the sheet.
 - **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
@@ -454,7 +463,7 @@ untokened duration.
 | the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
 | "{Lens} reading" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
 | the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
-| a sheet | slides in from the foot, leaves the same way | `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
+| a sheet | slides in from the foot, leaves the same way; a modal sheet from 1024 fades in, no slide | `primitive.duration.sheet` · `primitive.easing.drawer`; from 1024 `primitive.duration.fade` · `primitive.easing.out` | instant |
 | a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
 | a step in the edition's sequence | the next happening slides `primitive.space.6` (28 px) in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
 | the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` · `primitive.easing.out` (the bar's names and panes: CSS `ease`) | instant |
@@ -509,6 +518,12 @@ nothing scrolls sideways.
   (back · `{k} of {n}` · Share).
 - **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day
   or the scope, the five and the bar. A rail of `component.shell.rail` (264) where a page has one.
+- **From 1024, a modal sheet is centred** over the dimmed page (a task sheet, or any other sheet that opens there), all
+  corners `primitive.radius.sheet`, at most `component.sheet.width` wide and `min(85vh,
+  component.sheet.max-height-centred)` (720) tall; under 1024 it rises from the foot. The size class is a media
+  query, not the page's container: a modal is in the top layer. A task sheet whose actions dismiss it (Not now,
+  Cancel) has no Close of its own; focus starts on its title. Spec 02's panel from Following stays anchored and
+  non-modal from 600. Phase 3 places the centred sheet in the layouts.
 - **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
   takes one line.
 - **Right to left by logical properties.** Every padding, margin and inset that has a side is set as
@@ -682,6 +697,10 @@ T-046's words.
    - (T-038) an outlet name's language (Type: every outlet name carries `lang`): the data does not carry it, so
      D marks a name in Latin letters `lang="en"` and leaves whose lines unmarked (a11y M3);
    - (3) the medium size class;
+   - (3) the light photograph at desktop still bleaches (review M13): the side and foot ramps turn the picture's
+     reading side and lower third to milk. A fourth form (the record band's shorter side ramp, light only) is to be
+     drawn and measured on five photographs or more, a bright one among them, before it is ruled; the phone and
+     pane masks are fixed (the credit on the ground);
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;
    - (4a) values in D's CSS with no token yet: the field's radius, the timeline node, the in-bar ring's inset and
