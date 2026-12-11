@@ -19,6 +19,18 @@ import sys
 
 import structlog
 
+# Libraries whose ERROR is about a publisher's page, not our code: trafilatura logs
+# "empty HTML tree" at error for a page with no article. Without an exception their
+# lines print at most as warning; with one they keep their level. Nothing is dropped.
+CAPPED_LOGGERS = ("trafilatura", "htmldate", "courlan", "justext", "httpx")
+
+
+def _cap_third_party(record: logging.LogRecord) -> logging.LogRecord | bool:
+    if record.levelno <= logging.WARNING or record.exc_info or record.name.split(".")[0] not in CAPPED_LOGGERS:
+        return True
+    # A copy (Python 3.12+ filters may return one): Sentry reads the original record after the handlers.
+    return logging.makeLogRecord({**record.__dict__, "levelno": logging.WARNING, "levelname": "WARNING"})
+
 
 def setup_logging() -> None:
     level_name = os.environ.get("LOG_LEVEL", "INFO").upper()
@@ -65,9 +77,19 @@ def setup_logging() -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
+    handler.addFilter(_cap_third_party)
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+
+    # Railway reads a line's level from its JSON, and paints anything on stderr red.
+    # These loggers come with their own plain-text stderr handler (uvicorn's dictConfig
+    # runs before the app is imported; langfuse puts one on httpx; huggingface_hub on
+    # itself), so their lines skipped this handler. They go through the root instead.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access", "httpx", "huggingface_hub"):
+        own = logging.getLogger(name)
+        own.handlers = []
+        own.propagate = True
 
     # Noise control: transient Langfuse-export retries flooded logs; uvicorn
     # access lines duplicate what the JSON request logs already carry.

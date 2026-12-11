@@ -213,3 +213,15 @@ def test_two_of_our_call_sites_failing_in_one_library_line_are_two_reports(event
         except ValueError:
             get_logger("t").exception("handler_failed")
     assert len(_flushed(events)) == 2
+
+
+def test_a_uvicorn_error_routed_through_the_json_handler_still_reaches_sentry_whole(events):
+    # setup_logging sends uvicorn's loggers through the root handler (T-094), whose formatter
+    # drops exc_info from the line it prints; Sentry reads the record after it and needs it.
+    try:
+        1 / 0  # noqa: B018
+    except ZeroDivisionError:
+        logging.getLogger("uvicorn.error").exception("Exception in ASGI application")
+    (event,) = _flushed(events)
+    exc = event["exception"]["values"][-1]
+    assert exc["type"] == "ZeroDivisionError" and exc["stacktrace"]["frames"]

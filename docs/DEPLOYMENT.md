@@ -91,6 +91,20 @@ After you've created the project and linked it, validation is:
 `railway status` → both services green; `railway logs --service worker` → shows
 `prism worker starting` + ingestion runs; `curl https://<api-domain>/healthz` → ok.
 
+### Log levels in Railway's view (T-094)
+
+Railway colours a line by its JSON `level`, and a line that is not JSON by its stream: stderr is `error`.
+
+- **api and worker:** every line is JSON on stdout with a true `level` (`common/logging.py`). uvicorn's
+  and alembic's own loggers go through the same handler (alembic's `db/env.py` no longer uses
+  `alembic.ini`'s logging), and an exception is one line with its traceback in `exception`. A publisher
+  answering 4xx/5xx is a `warning` with `status` and `host` (`rss_fetch_failed`, `fulltext_fetch_failed`);
+  a parse crash or a database fault stays `error` with its traceback. `trafilatura`, `httpx` and their kin
+  print at most `warning` unless the record carries an exception. A red api or worker line is a failure.
+- **Postgres:** it writes everything to stderr, so Railway shows all of it red. Nothing to change there:
+  ~99.9% of it is one collation-mismatch WARNING on every new connection, which T-095's collation repair
+  removes (the volume drops by more than 99%). Do not "fix" it a second time in the service's logging.
+
 ---
 
 ## Part 1 — Langfuse (self-hosted on Railway)

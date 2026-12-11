@@ -1,5 +1,4 @@
 import asyncio
-from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import pool
@@ -8,12 +7,14 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from common.config import get_settings
 from common.db import migration_connect_args
+from common.logging import setup_logging
 from common.models import Base
 
 config = context.config
 
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Not alembic.ini's fileConfig: that printed plain text to stderr, which Railway shows as
+# errors at every start-up. The app's JSON lines on stdout instead (alembic logs at INFO).
+setup_logging()
 
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 
