@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.77] - 2026-12-11
+## [0.0.141.80] - 2026-12-11
 
 ### Added — Railway deploy settings for `api` and `worker` in `.railway/railway.ts`, not live until the founder's cutover (T-027-b)
 - **`.railway/railway.ts`**, written by `railway config migrate --apply --variables unmanaged` (CLI 5.71.0),
@@ -25,6 +25,46 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   evaluates the file with it. `.railway/.cac-migration.json` (the cutover's undo snapshot) is gitignored.
 - **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
   `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
+
+## [0.0.141.78] - 2026-12-12
+
+### Fixed — the state hubs and the day archive no longer read every record's projection (T-096-b phase 1)
+- **Why:** with the database held at 6 GB, 66 of the 138 requests that failed on a statement timeout in one
+  19-hour deployment were these pages (`/regions/hubs` 55, the archive index 10, one state hub 1). Each read
+  unpacked a record's whole `projection` (about 1.5 KB, stored out of line, 336 MB over 228k records) to
+  learn a list of one or two outlet slugs. Measured on production on 2026-12-11: the hub index touched
+  157,000 buffers (21.0 s cold), the archive index 353,000 (3.2 s warm), one state hub 90,000 (1.4 s warm).
+- **New table `event_listing`:** one row per record that is not merged away, holding `first_seen_at`,
+  `regions` and `projection->'source_slugs'` word for word, plus `sector`, `subject_path` and
+  `last_updated_at` with an index on `(sector, last_updated_at)` for the feed, subject and entity queries
+  that follow in phase 2. A trigger on `events` keeps it: it follows a new
+  report, a changed state, a merge, an un-merge and a delete, and writes nothing when none of these changed.
+  It has no foreign key: checking one would lock every record during the backfill.
+- **`api/queries/hubs.py`:** the hub index, the archive index and the day page read `event_listing` alone;
+  a state hub joins `events` by key only for its records from two or more outlets. No route and no response
+  changed. A test fails if any of the three plans names `events` or `projection` again.
+- **Migration `c6d9e7b01c93`** (on `71405fdc1fd5`). The table and trigger commit first; then the backfill
+  runs outside a transaction, 500 heap blocks a statement in the order the records lie on disk, takes no row
+  locks, and ends by adding any record it missed and dropping any row whose record was merged or deleted
+  meanwhile. It reads all 336 MB of `projection` once, in the API container's start command, before the new
+  API answers; the old one serves until then. Safe to run again after a failure.
+- **Not in this release:** the feed, subject, entity, sitemap and search queries (phase 2 reads the same
+  table); publisher photos on plain http (phase 3).
+## [0.0.141.76] - 2026-12-12
+
+### Fixed — the record candidate search no longer scans 20,000 rows to find nothing; a refused feed is reported once (T-096-c)
+- **Record matching's two vector searches stop at the nearest record.** The distance limit was a SQL filter,
+  applied after the index; when no record was near enough (most articles) pgvector's iterative scan kept
+  going to its 20,000-row cap, which timed out on a cold cache. The query now returns the nearest record in
+  the window and the limit is compared in code — the same answer. Measured on production with one probe:
+  980 ms and about 210,000 buffers before, 13 ms and about 1,100 after.
+- **A feed that fails 12 polls in a row (one hour) is logged once as `feed_refused`** with its status and the
+  time it last delivered, and reaches the founder's alert email (at most once a day per feed). It is then
+  polled every 30 minutes instead of every 5, and `feed_recovered` is logged when it answers again. A 200 or
+  202 that carries no feed (a challenge page, an empty body) counts as a failure; a failure in our own
+  database does not.
+- **Madhyamam is paused.** Since 2026-12-08 the publisher answers every automated client with a browser
+  challenge. Prism does not pass it; the feed is switched off and the source list says so.
 
 ## [0.0.141.75] - 2026-12-11
 

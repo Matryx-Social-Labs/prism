@@ -10,12 +10,52 @@ from api.queries.entities import indexable_sql
 from api.queries.records import CVE_ONLY_JSON
 from common.images import placeholders, report_photo_join
 
-# A served record, as the feed serves it: not merged away, from at least one
-# report, and not wholly a raw-record feed (api/queries/records._WINDOW_FILTERS).
-# first_seen_days carries an inlined copy (its CTE): change it with this.
-_SERVED = """e.merged_into IS NULL
-    AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-    AND NOT ((e.projection->'source_slugs') <@ CAST(:cve_only AS jsonb))"""
+# A served record, as the feed serves it: from at least one report, and not
+# wholly a raw-record feed (api/queries/records._WINDOW_FILTERS); not merged
+# away is the listing's own (a merged record has no row). Read from
+# event_listing, not events.projection: 228k records, projection 336 MB stored
+# out of line, cold reads past the 30 s timeout on production 2026-12-11.
+_SERVED = """COALESCE(jsonb_array_length(l.source_slugs), 0) > 0
+    AND NOT (l.source_slugs <@ CAST(:cve_only AS jsonb))"""
+
+_RECENT_HUB_RECORDS = text(
+    f"""
+    SELECT DISTINCT l.event_id AS id, r.code, l.source_slugs AS slugs
+    FROM event_listing l CROSS JOIN LATERAL unnest(l.regions) AS r(code)
+    WHERE r.code = ANY(:codes)
+      AND l.first_seen_at >= now() - make_interval(days => :days)
+      AND COALESCE(jsonb_array_length(l.source_slugs), 0) >= 2
+      AND {_SERVED}
+    """
+)
+
+# Subject and languages only for records of two or more slugs: the route reads
+# them only for records that pass record_indexable, which needs two outlets.
+_PLACED_RECORDS = text(
+    f"""
+    SELECT l.event_id AS id, e.subject_path, l.source_slugs AS slugs, e.projection->'languages' AS langs
+    FROM event_listing l
+    LEFT JOIN events e ON e.id = l.event_id AND jsonb_array_length(l.source_slugs) >= 2
+    WHERE :code = ANY(l.regions) AND l.first_seen_at >= now() - make_interval(days => :days)
+      AND {_SERVED}
+    ORDER BY l.first_seen_at DESC
+    """
+)
+
+_FIRST_SEEN_DAYS = text(
+    f"""
+    SELECT (l.first_seen_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
+           CASE WHEN jsonb_array_length(l.source_slugs) >= 2 THEN l.source_slugs END AS slugs
+    FROM event_listing l WHERE {_SERVED}
+    """
+)
+
+_DAY_RECORDS = text(
+    f"""
+    SELECT l.event_id AS id, l.source_slugs AS slugs FROM event_listing l
+    WHERE l.first_seen_at >= :start AND l.first_seen_at < :end AND {_SERVED}
+    """
+)
 
 # Every report of the given records with its stored claims, as the story page
 # reads them (api/queries/entities._QUOTED_RECORD_SOURCES); the text only where
@@ -45,45 +85,15 @@ async def record_sources(db: AsyncSession, event_ids: list[str]):
 async def recent_hub_records(db: AsyncSession, codes: list[str], days: int):
     """Every served record of two or more slugs placed in one of these states in the window."""
     return (
-        await db.execute(
-            text(
-                f"""
-                SELECT DISTINCT e.id, r.code, e.projection->'source_slugs' AS slugs
-                FROM events e CROSS JOIN LATERAL unnest(e.regions) AS r(code)
-                WHERE r.code = ANY(:codes)
-                  AND e.first_seen_at >= now() - make_interval(days => :days)
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) >= 2
-                  AND {_SERVED}
-                """
-            ),
-            {"codes": codes, "days": days, "cve_only": CVE_ONLY_JSON},
-        )
+        await db.execute(_RECENT_HUB_RECORDS, {"codes": codes, "days": days, "cve_only": CVE_ONLY_JSON})
     ).all()
 
 
 async def placed_records(db: AsyncSession, code: str, days: int):
-    """The served records placed in one state over the window, newest first."""
+    """The served records placed in one state over the window, newest first; subject_path
+    and langs are NULL for a record of fewer than two slugs."""
     return (
-        (
-            await db.execute(
-                text(
-                    # The state and the window first: the projection is TOASTed,
-                    # and unpacking it for every event is most of a scan's cost.
-                    f"""
-                WITH placed AS MATERIALIZED (
-                    SELECT e.id, e.subject_path, e.first_seen_at, e.merged_into, e.projection FROM events e
-                    WHERE :code = ANY(e.regions) AND e.first_seen_at >= now() - make_interval(days => :days)
-                )
-                SELECT e.id, e.subject_path, e.projection->'source_slugs' AS slugs,
-                       e.projection->'languages' AS langs
-                FROM placed e
-                WHERE {_SERVED}
-                ORDER BY e.first_seen_at DESC
-                """
-                ),
-                {"code": code, "days": days, "cve_only": CVE_ONLY_JSON},
-            )
-        )
+        (await db.execute(_PLACED_RECORDS, {"code": code, "days": days, "cve_only": CVE_ONLY_JSON}))
         .mappings()
         .all()
     )
@@ -159,25 +169,10 @@ async def read_days(db: AsyncSession):
 
 
 async def first_seen_days(db: AsyncSession):
-    """Per served record (the _SERVED rule, inlined), its first-seen IST day and, from two
-    slugs up, its slugs. The CTE detoasts each projection once, not ~4 times: prod
-    2026-12-10, 224k rows, 4.9-5.2 s → 2.5-3.4 s exec, same rows. No date bound or
-    LIMIT is possible (every day from the first read); the real bound is a rollup (T-033)."""
-    return (
-        await db.execute(
-            text(
-                """
-                WITH p AS MATERIALIZED (
-                    SELECT e.first_seen_at, e.projection->'source_slugs' AS slugs FROM events e WHERE e.merged_into IS NULL
-                )
-                SELECT (p.first_seen_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
-                       CASE WHEN jsonb_array_length(p.slugs) >= 2 THEN p.slugs END AS slugs
-                FROM p WHERE COALESCE(jsonb_array_length(p.slugs), 0) > 0 AND NOT (p.slugs <@ CAST(:cve_only AS jsonb))
-                """
-            ),
-            {"cve_only": CVE_ONLY_JSON},
-        )
-    ).all()
+    """Per served record, its first-seen IST day and, from two slugs up, its slugs.
+    No date bound or LIMIT is possible (every day from the first read): it reads
+    event_listing whole, about 25 MB, never a projection."""
+    return (await db.execute(_FIRST_SEEN_DAYS, {"cve_only": CVE_ONLY_JSON})).all()
 
 
 async def reading_window(db: AsyncSession, start: dt.datetime, end: dt.datetime):
@@ -204,13 +199,5 @@ async def reading_window(db: AsyncSession, start: dt.datetime, end: dt.datetime)
 
 async def day_records(db: AsyncSession, start: dt.datetime, end: dt.datetime):
     return (
-        await db.execute(
-            text(
-                f"""
-                SELECT e.id, e.projection->'source_slugs' AS slugs FROM events e
-                WHERE e.first_seen_at >= :start AND e.first_seen_at < :end AND {_SERVED}
-                """
-            ),
-            {"start": start, "end": end, "cve_only": CVE_ONLY_JSON},
-        )
+        await db.execute(_DAY_RECORDS, {"start": start, "end": end, "cve_only": CVE_ONLY_JSON})
     ).all()

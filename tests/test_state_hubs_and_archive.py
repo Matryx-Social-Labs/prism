@@ -273,8 +273,8 @@ async def test_the_day_archive_lists_what_was_first_seen_and_says_when_prism_was
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_the_archive_index_counts_skip_merged_cve_only_and_sourceless_records():
-    """T-031 phase 5: first_seen_days reads each projection once (a CTE); the served
-    rule it inlines must still drop a merged record, a CVE-feed-only one and one of no source."""
+    """first_seen_days reads event_listing (T-096-b): it must still drop a merged record,
+    a CVE-feed-only one, one of no source and one whose projection names no sources at all."""
     if not await _db_reachable():
         pytest.skip("no database")
     from api.queries.records import CVE_ONLY_SOURCES
@@ -284,12 +284,16 @@ async def test_the_archive_index_counts_skip_merged_cve_only_and_sourceless_reco
     async with session_scope() as s:
         await seed.article(s, await seed.source(s), _at(day, 11, 0))
         served = await seed.record(s, 2, _at(day, 12, 0), ["IN"])
-        merged, cve, empty = [await seed.record(s, 2, _at(day, 12, 0), ["IN"]) for _ in range(3)]
+        merged, cve, empty, keyless = [await seed.record(s, 2, _at(day, 12, 0), ["IN"]) for _ in range(4)]
         await s.execute(text("UPDATE events SET merged_into = :t WHERE id = :i"), {"t": served, "i": merged})
-        for eid, slugs in ((cve, sorted(CVE_ONLY_SOURCES)[:1]), (empty, [])):
+        for eid, projection in (
+            (cve, {"source_slugs": sorted(CVE_ONLY_SOURCES)[:1]}),
+            (empty, {"source_slugs": []}),
+            (keyless, {}),
+        ):
             await s.execute(
                 text("UPDATE events SET projection = CAST(:p AS jsonb) WHERE id = :i"),
-                {"p": json.dumps({"source_slugs": slugs}), "i": eid},
+                {"p": json.dumps(projection), "i": eid},
             )
     outlets.reset_cache()
     try:
@@ -629,3 +633,181 @@ async def test_the_typed_archive_index_of_a_database_never_read_is_the_handlers_
         app.dependency_overrides.pop(get_db)
     assert raw["first_day"] is None and raw["days"] == []
     assert served.json() == jsonable_encoder(raw)
+
+
+# ── event_listing: what a list reads instead of the projection (T-096-b) ──
+
+
+async def _listing(s, eid: str):
+    return (
+        await s.execute(
+            text(
+                "SELECT first_seen_at, regions, source_slugs, sector, subject_path, last_updated_at "
+                "FROM event_listing WHERE event_id = :i"
+            ),
+            {"i": eid},
+        )
+    ).one_or_none()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_listing_follows_the_record_through_reports_merges_and_deletion():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seed = Seed()
+    seen = dt.datetime(2020, 3, 1, 12, 0, tzinfo=dt.UTC)
+    try:
+        async with session_scope() as s:
+            eid = await seed.record(s, 1, seen, ["IN", "IN-KA"])
+            other = await seed.record(s, 1, seen, ["IN"])
+            bare = str(uuid.uuid4())
+            await s.execute(
+                text(
+                    "INSERT INTO events (id, title, summary, sector, regions, first_seen_at, last_updated_at) "
+                    "VALUES (:i, 't', 's', 'politics', '{}', :w, :w)"
+                ),
+                {"i": bare, "w": seen},
+            )
+            seed.events.append(bare)
+        async with session_scope() as s:
+            row = await _listing(s, eid)
+            assert (row.first_seen_at, row.regions, row.source_slugs) == (
+                seen, ["IN", "IN-KA"], [f"zz_{seed.tag}_0"],
+            )
+            assert (row.sector, row.subject_path, row.last_updated_at) == ("politics", "politics.elections", seen)
+            assert (await _listing(s, bare)).source_slugs is None, "no projection: NULL, word for word"
+            two = [f"zz_{seed.tag}_0", f"zz_{seed.tag}_1"]
+            await s.execute(
+                text("UPDATE events SET projection = CAST(:p AS jsonb) WHERE id = :i"),
+                {"p": json.dumps({"source_slugs": two, "languages": ["en"]}), "i": eid},
+            )
+            assert (await _listing(s, eid)).source_slugs == two, "a new report"
+            version = "SELECT ctid::text FROM event_listing WHERE event_id = :i"
+            before = (await s.execute(text(version), {"i": eid})).scalar()
+            await s.execute(
+                text(
+                    "UPDATE events SET projection = projection || '{\"languages\": [\"hi\"]}', "
+                    "sector = sector, subject_path = subject_path, last_updated_at = last_updated_at, "
+                    "title = 'retitled' WHERE id = :i"
+                ),
+                {"i": eid},
+            )
+            assert (await s.execute(text(version), {"i": eid})).scalar() == before, (
+                "other keys and unlisted columns only: the row is not written again"
+            )
+            await s.execute(text("UPDATE events SET regions = '{IN,IN-TN}' WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).regions == ["IN", "IN-TN"]
+            await s.execute(text("UPDATE events SET merged_into = :o WHERE id = :i"), {"o": other, "i": eid})
+            assert await _listing(s, eid) is None, "merged away: no row"
+            await s.execute(text("UPDATE events SET merged_into = NULL WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).source_slugs == two, "un-merged: back"
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": eid})
+            assert await _listing(s, eid) is None, "deleted with the record"
+    finally:
+        await seed.teardown()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_listing_follows_a_changed_sector_subject_path_and_last_update():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seed = Seed()
+    seen = dt.datetime(2020, 3, 3, 12, 0, tzinfo=dt.UTC)
+    later = seen + dt.timedelta(hours=5)
+    try:
+        async with session_scope() as s:
+            eid = await seed.record(s, 1, seen, ["IN"])
+        async with session_scope() as s:
+            await s.execute(text("UPDATE events SET last_updated_at = :t WHERE id = :i"), {"t": later, "i": eid})
+            assert (await _listing(s, eid)).last_updated_at == later, "a new last update"
+            await s.execute(text("UPDATE events SET sector = 'sports' WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).sector == "sports", "a new sector"
+            await s.execute(text("UPDATE events SET subject_path = 'sports.cricket' WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).subject_path == "sports.cricket", "a new subject"
+    finally:
+        await seed.teardown()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_list_queries_read_the_listing_and_never_the_projection():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries import hubs as q
+    from api.queries.records import CVE_ONLY_JSON
+
+    now = dt.datetime.now(dt.UTC)
+    cve = {"cve_only": CVE_ONLY_JSON}
+    statements = {
+        "_RECENT_HUB_RECORDS": (q._RECENT_HUB_RECORDS, {"codes": ["IN-KA"], "days": 30, **cve}),
+        "_FIRST_SEEN_DAYS": (q._FIRST_SEEN_DAYS, cve),
+        "_DAY_RECORDS": (q._DAY_RECORDS, {"start": now - dt.timedelta(days=1), "end": now, **cve}),
+    }
+    async with session_scope() as s:
+        for name, (stmt, params) in statements.items():
+            plan = "\n".join(
+                r[0] for r in await s.execute(text(f"EXPLAIN (VERBOSE) {stmt.text}"), params)
+            )
+            assert "public.event_listing" in plan, name
+            assert "public.events " not in plan and "projection" not in plan, name
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_backfill_lists_every_record_that_is_not_merged_away_batch_by_batch():
+    """The records that existed before the trigger (the migration's backfill), read a
+    block a statement so the paging is crossed; rows of records merged away or gone are swept."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import importlib.util
+    from pathlib import Path
+
+    from common.db import get_engine
+
+    path = Path(__file__).parent.parent / "db/versions/c6d9e7b01c93_event_listing.py"
+    spec = importlib.util.spec_from_file_location("event_listing_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    seed = Seed()
+    seen = dt.datetime(2020, 3, 2, 12, 0, tzinfo=dt.UTC)
+    try:
+        async with session_scope() as s:
+            kept = [await seed.record(s, 2, seen, ["IN"]) for _ in range(5)]
+            merged = await seed.record(s, 2, seen, ["IN"])
+            await s.execute(text("UPDATE events SET merged_into = :t WHERE id = :i"), {"t": kept[0], "i": merged})
+            # As before the migration: no rows; and two the trigger never dropped.
+            await s.execute(text("DELETE FROM event_listing WHERE event_id = ANY(CAST(:i AS uuid[]))"), {"i": kept})
+            gone = str(uuid.uuid4())
+            await s.execute(
+                text(
+                    "INSERT INTO event_listing (event_id, first_seen_at, last_updated_at) "
+                    "VALUES (:m, :w, :w), (:g, :w, :w)"
+                ),
+                {"m": merged, "g": gone, "w": seen},
+            )
+        async with get_engine().connect() as conn:
+            conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+            # The whole table is read, other tests' rows and dead blocks included: three
+            # batches whatever its size (a block a batch was a statement per block of it).
+            blocks = max(1, -(-((await conn.execute(migration._BLOCK_COUNT)).scalar() + 1) // 3))
+            await conn.run_sync(migration.backfill, blocks)
+            await conn.run_sync(migration.backfill, blocks)  # a re-run changes nothing
+            listed = await conn.execute(
+                text("SELECT count(*) FROM event_listing WHERE event_id = ANY(CAST(:i AS uuid[]))"), {"i": kept}
+            )
+            assert listed.scalar() == len(kept), "the backfill lists this test's records"
+            # The reconcile alone, as for a record the batches never saw.
+            await conn.execute(text("DELETE FROM event_listing WHERE event_id = :i"), {"i": kept[1]})
+            await conn.execute(migration._MISSING)
+        async with session_scope() as s:
+            rows = [await _listing(s, eid) for eid in kept]
+            assert all(r is not None and len(r.source_slugs) == 2 for r in rows)
+            assert all(
+                (r.sector, r.subject_path, r.last_updated_at) == ("politics", "politics.elections", seen)
+                for r in rows
+            ), "the backfill and the reconcile carry sector, subject and last update"
+            assert await _listing(s, merged) is None, "merged away: swept"
+            assert await _listing(s, gone) is None, "no such record: swept"
+            plan = await s.execute(text(f"EXPLAIN {migration._BATCH.text}"), {"lo": 0, "hi": 1})
+            assert "Tid Range Scan on events" in "\n".join(r[0] for r in plan), "a batch reads its blocks only"
+    finally:
+        await seed.teardown()
