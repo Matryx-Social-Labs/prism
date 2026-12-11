@@ -216,6 +216,23 @@ async def test_a_story_merged_after_caching_is_not_proposed(monkeypatch):
         await s.rollback()
 
 
+async def test_a_cached_story_that_falls_below_big_story_is_not_proposed(monkeypatch):
+    """correlation/merge.py deletes story_events rows: a cached story can shrink."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    calls = _count_discovery(monkeypatch)
+    tag = uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        g = _direction()
+        sid, eids = await _story(s, g, stories.BIG_STORY, tag)
+        rec = await stories._record(s, await _event_with_member(s, f"Probe {tag}", _at(g, 0.05)))
+        assert (await stories._big_story_centroids(s, rec))[0].story_id == sid
+        await s.execute(text("DELETE FROM story_events WHERE event_id = :e"), {"e": str(eids[-1])})
+        assert sid not in [r.story_id for r in await stories._big_story_centroids(s, rec)]
+        assert calls[0] == 1
+        await s.rollback()
+
+
 async def test_an_unknown_sum_stays_unknown_falls_back_and_is_healed_by_refresh():
     if not await _db_reachable():
         pytest.skip("no database")

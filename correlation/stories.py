@@ -242,20 +242,27 @@ def _big_sql(at: str) -> str:
 # (127 ms p50 on production, spikes to 7.6 s, on every placement and under the
 # lock); handed the ids, the read is 1.7 ms p50. So a now-ish record (first
 # reported within NOW_ISH_H) reads ids found at most BIG_IDS_TTL_S ago, over a
-# window NOW_ISH_H wider, and the window, merges and sums are re-read per record.
-# ponytail: a story that crosses BIG_STORY records, or a running story created,
-# inside the TTL is not proposed by its centroid until the ids are found again
-# (2-8 stories a day on production; its nearest members still propose it).
-# Upgrade path: recompute the ids in refresh_stories, or add a story to the list
-# in _join when it crosses BIG_STORY. Per process, not shared.
+# window NOW_ISH_H wider, and the window, merges, size and sums are re-read per
+# record. ponytail: inside the TTL a story is not proposed by its centroid until
+# the ids are found again when it crosses BIG_STORY records or is a new running
+# story (2-8 stories a day on production), or when it sat idle past the window
+# and a new member revives it; its nearest members still propose it. Upgrade
+# path: recompute the ids in refresh_stories, or add a story to the list in _join
+# when it crosses BIG_STORY. Per process, not shared; two placements racing to
+# fill it both find the same ids, and the last write wins harmlessly.
 BIG_IDS_TTL_S = 600
 NOW_ISH_H = 24
 _big_ids: tuple[float, list[str]] | None = None  # (monotonic time found, story ids)
 
+# The size test is the discovery's (BIG_STORY records or a running story), read
+# from ix_story_events_story and stopped at BIG_STORY rows per story: a record
+# merge (correlation/merge.py) deletes story_events rows, so a story can shrink.
 _BIG_BY_IDS = f"""
     SELECT s.id AS story_id, s.gist_sum FROM stories s
     WHERE s.id = ANY(CAST(:ids AS uuid[])) AND s.merged_into IS NULL
       AND s.last_updated_at >= CAST(:at AS timestamptz) - interval '{WINDOW_DAYS} days'
+      AND (s.scope IS NOT NULL
+           OR (SELECT count(*) FROM (SELECT 1 FROM story_events se WHERE se.story_id = s.id LIMIT :big) n) >= :big)
 """
 
 
@@ -316,6 +323,9 @@ async def _near_members(session: AsyncSession, story_id: uuid.UUID, rec) -> list
     dist = "a.gist_embedding <=> CAST(:vec AS vector)"
     if get_settings().prism_story_near == "ann":
         await ann_scan(session)  # story_merge reads blocks without _candidates' scan settings
+        # Both stay in force for the rest of the transaction: every later statement
+        # is custom-planned (each planned afresh, under a millisecond), and
+        # story_merge's other vector query orders a CTE, so no index serves it.
         await session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
     else:
         dist = f"({dist}) + 0"
