@@ -33,7 +33,7 @@ from common.logging import get_logger
 from common.models import RawItem, Source
 from common.observability import fetch_prompt, observe
 from common.schemas import ClassifiedItemMessage
-from common.taxonomy import prompt_menu, valid_subsector
+from common.taxonomy import TAXONOMY, prompt_menu, valid_subsector
 
 logger = get_logger(__name__)
 
@@ -59,7 +59,9 @@ async def handle_raw_item(payload: dict) -> None:
 
     meta = {"stage": "classification", "source_slug": source_slug, "raw_item_id": str(raw_item_id)}
 
-    if sector is not None:
+    if sector and sector not in TAXONOMY:
+        logger.warning("source_sector_invalid", slug=source_slug, sector=sector)
+    if sector in TAXONOMY:
         # Single-topic feed: sector known by construction — no LLM spend.
         classification = ClassificationResult(
             sector=sector,

@@ -27,6 +27,7 @@ def test_domain_comes_from_the_registry_then_the_feed_host():
     assert domain_for("bbc", "https://feeds.bbci.co.uk/hindi/rss.xml") == "bbc.com"
     assert domain_for("prajavani", "https://www.prajavani.net/feed") == "prajavani.net"
     assert domain_for("unlisted", None) is None
+    assert domain_for("unlisted", "http://[bad") is None  # one bad row must not break every page
 
 
 def test_outlet_refs_follow_the_bar_order_then_name():

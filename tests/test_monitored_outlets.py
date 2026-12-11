@@ -152,3 +152,29 @@ async def test_the_event_carries_the_denominator_and_no_stance():
     assert r.json()["monitored_outlets"] == 4
     assert r.json()["monitored_checked_at"] == ROWS[0]["watermark"]["rss_last_checked_at"]
     assert not any("'stance'" in sql for sql in seen), "the tone label is not even read"
+
+
+async def test_against_the_table_a_paused_feed_is_not_monitored():
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from common.db import session_scope
+
+    on, off = f"t_mon_on_{uuid.uuid4().hex[:8]}", f"t_mon_off_{uuid.uuid4().hex[:8]}"
+    try:
+        async with session_scope() as s:
+            for slug, enabled in ((on, True), (off, False)):
+                await s.execute(
+                    text("INSERT INTO sources (id, slug, name, source_type, url, enabled)"
+                         " VALUES (gen_random_uuid(), :slug, :slug, 'rss', :url, :enabled)"),
+                    {"slug": slug, "url": f"https://feed.example/{slug}.xml", "enabled": enabled},
+                )
+    except (SQLAlchemyError, OSError):
+        pytest.skip("no database")
+    try:
+        async with session_scope() as s:
+            slugs = {f.slug for f in (await outlets.monitored(s)).feeds}
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM sources WHERE slug = ANY(:s)"), {"s": [on, off]})
+    assert on in slugs and off not in slugs

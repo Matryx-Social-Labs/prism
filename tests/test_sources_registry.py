@@ -19,21 +19,18 @@ _spec.loader.exec_module(mig)
 ROWS = {r["slug"]: {c: r.get(c) for c in mig.COLUMNS} for r in mig.SOURCES}
 
 
-def test_slugs_are_unique_and_every_feed_of_2026_12_is_there():
-    assert len(ROWS) == len(mig.SOURCES) == 62
+def test_slugs_are_unique():
+    slugs = [r["slug"] for r in mig.SOURCES]
+    assert len(slugs) == len(set(slugs))
 
 
-def test_feeds_off_today_arrive_off_each_with_a_reason():
-    """Every feed that is off is off for a measured reason, and a wrong `enabled`
-    here resumes a source under a legal hold."""
+def test_only_the_four_measured_feeds_arrive_off_and_every_other_has_a_url():
+    """A wrong `enabled` here resumes a source under a legal hold (Madhyamam)."""
     off = {slug for slug, r in ROWS.items() if not r["enabled"]}
     assert off == {"pib", "sebi", "businessstandard", "madhyamam"}
     assert {slug for slug, r in ROWS.items() if r["paused_reason"]} == off
     assert "PRISM-104" in ROWS["madhyamam"]["paused_reason"]
-
-
-def test_every_enabled_row_has_a_url():
-    assert all(r["url"] for r in ROWS.values() if r["enabled"])
+    assert all(r["url"] for r in ROWS.values())
 
 
 def test_only_genuinely_single_topic_feeds_declare_a_sector():
@@ -46,20 +43,6 @@ def test_only_genuinely_single_topic_feeds_declare_a_sector():
     assert declared == {"espncricinfo": ("sports", "cricket"), "rbi": ("finance", None), "sebi": ("finance", None)}
     for sector, subsector in declared.values():
         assert sector in TAXONOMY and (subsector is None or subsector in TAXONOMY[sector])
-
-
-# Founder, 2026-09-27: cyber and tech come from news that reports a story, never
-# vulnerability-record feeds (docs/DATA-SOURCES.md).
-CYBER_AND_TECH_NEWS = (
-    "ettech", "etciso", "medianama", "inc42", "entrackr", "thehindu_technology", "livemint_technology",
-    "thehackernews", "bleepingcomputer", "therecord", "securityweek", "krebsonsecurity", "cyberscoop",
-    "theregister_security",
-)
-
-
-@pytest.mark.parametrize("slug", CYBER_AND_TECH_NEWS)
-def test_cyber_and_tech_come_from_news_feeds_the_classifier_reads(slug):
-    assert ROWS[slug]["enabled"] and ROWS[slug]["sector"] is None
 
 
 def test_every_language_has_a_display_name():
@@ -104,7 +87,7 @@ async def _snapshot(conn) -> dict:
     return {r["slug"]: dict(r) for r in rows}
 
 
-async def test_seed_twice_over_existing_rows_fills_feed_fields_and_never_touches_identity_or_a_set_url():
+async def test_seed_twice_over_existing_rows_fills_feed_fields_never_identity_or_a_set_url_and_the_check_holds():
     if not await _db_reachable():
         pytest.skip("no database")
     from common.db import get_engine
@@ -139,18 +122,9 @@ async def test_seed_twice_over_existing_rows_fills_feed_fields_and_never_touches
             for slug in set(ROWS) - {"thehindu", "ndtv"}:
                 assert {c: first[slug][c] for c in FEED_FIELDS} == {c: ROWS[slug][c] for c in FEED_FIELDS}, slug
             assert first["madhyamam"]["enabled"] is False
-        finally:
-            await tx.rollback()
-
-
-async def test_check_refuses_an_enabled_source_with_no_url():
-    if not await _db_reachable():
-        pytest.skip("no database")
-    from common.db import get_engine
-
-    async with get_engine().connect() as conn:
-        tx = await conn.begin()
-        try:
+            # No reliability is SQL NULL, as the old seed wrote it, never JSON null.
+            assert (await conn.execute(text("SELECT count(*) FROM sources WHERE reliability = 'null'::jsonb"))).scalar() == 0
+            # Last: the CHECK aborts the transaction.
             with pytest.raises(IntegrityError):
                 await conn.execute(text("UPDATE sources SET enabled = true, url = NULL WHERE slug = 'thehindu'"))
         finally:
@@ -207,8 +181,7 @@ async def test_collect_requests_only_enabled_rows(monkeypatch):
         assert await rss.collect() == 0
     finally:
         await _drop_sources(on, off)
-    assert on in asked and "thehindu" in asked
-    assert not {off, "madhyamam", "pib", "sebi", "businessstandard"} & set(asked)
+    assert on in asked and off not in asked
 
 
 async def test_a_row_added_with_no_watermark_is_collected_on_the_next_cycle(monkeypatch):

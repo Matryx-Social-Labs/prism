@@ -298,3 +298,30 @@ async def test_a_source_row_with_a_sector_never_calls_the_gate(monkeypatch):
     row = await _row(item_id)
     assert row.relevance == "relevant"
     assert (row.classification["sector"], row.classification["subsector"]) == ("sports", "cricket")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sector", [None, "", "astrology"])
+async def test_a_source_row_without_a_valid_sector_goes_through_the_gate(monkeypatch, sector):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from structlog.testing import capture_logs
+
+    item_id = await _seed()
+    async with session_scope() as s:
+        await s.execute(
+            text("UPDATE sources SET sector = :sector WHERE id = (SELECT source_id FROM raw_items WHERE id = :id)"),
+            {"id": item_id, "sector": sector},
+        )
+    gated = []
+
+    async def gate_and_classify(*a, **k):
+        gated.append(1)
+        return GateResult(is_relevant=False, reason="not news"), None
+
+    monkeypatch.setattr(consumer, "_gate_and_classify", gate_and_classify)
+    with capture_logs() as logs:
+        await consumer.handle_raw_item({"raw_item_id": str(item_id)})
+    assert gated == [1]
+    warned = [e for e in logs if e["event"] == "source_sector_invalid"]
+    assert len(warned) == (1 if sector == "astrology" else 0)

@@ -13,7 +13,11 @@ CHECK makes that a rule). SOURCES is a frozen copy of FEEDS + seed.SOURCES as of
 2026-12-12, generated from that code; this file imports no app code. The upsert
 fills only rows whose url is still NULL: identity columns of an existing row
 (later migrations fixed publishers) and any row already set are never touched,
-so a second run, or a downgrade and upgrade, gives the same rows.
+so a second run gives the same rows.
+
+A downgrade followed by an upgrade resets every row to this seed: pauses made
+later are lost, and sources added later keep their row but lose url and enabled.
+To roll back, run `alembic downgrade 71405fdc1fd5` from the NEW image before the old image is deployed.
 """
 
 from collections.abc import Sequence
@@ -103,7 +107,7 @@ SOURCES: list[dict] = [
 def seed_statement():
     sources = sa.table(
         "sources", sa.column("id"),
-        *(sa.column(c, JSONB if c == "reliability" else sa.Boolean if c == "enabled" else sa.Text) for c in COLUMNS),
+        *(sa.column(c, JSONB(none_as_null=True) if c == "reliability" else sa.Boolean if c == "enabled" else sa.Text) for c in COLUMNS),
     )
     stmt = insert(sources).values([{"id": sa.func.gen_random_uuid(), **{c: r.get(c) for c in COLUMNS}} for r in SOURCES])
     return stmt.on_conflict_do_update(
@@ -114,8 +118,7 @@ def seed_statement():
 
 
 def upgrade() -> None:
-    # The worker touches sources on every poll: fail fast rather than queue behind it.
-    op.execute("SET LOCAL lock_timeout = '10s'")
+    # lock_timeout: every migration connects with one (common.db.migration_connect_args).
     for column in ("url", "sector", "subsector", "state", "paused_reason"):
         op.add_column("sources", sa.Column(column, sa.Text(), nullable=True))
     op.add_column("sources", sa.Column("enabled", sa.Boolean(), server_default=sa.false(), nullable=False))

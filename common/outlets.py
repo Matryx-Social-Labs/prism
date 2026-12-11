@@ -177,7 +177,10 @@ def domain_for(publisher: str, url: str | None) -> str | None:
     """The publisher's site for its icon: the list above, else the feed url's host."""
     if publisher in DOMAINS:
         return DOMAINS[publisher]
-    host = urlparse(url).hostname if url else None
+    try:
+        host = urlparse(url).hostname if url else None
+    except ValueError:  # a malformed url on one row must not break every page; an icon is a courtesy
+        return None
     return host.removeprefix("www.").removeprefix("feeds.") if host else None
 
 
