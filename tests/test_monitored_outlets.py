@@ -29,12 +29,12 @@ def _wm(status=200, ago=timedelta(minutes=4), error=None, ok=True):
 
 
 ROWS = [
-    {"slug": "thehindu", "name": "The Hindu", "source_type": "rss", "publisher": None, "country": "IN", "language": "en", "funding": None, "watermark": _wm()},
-    {"slug": "thehindu_kerala", "name": "The Hindu — Kerala", "source_type": "rss", "publisher": "thehindu", "country": "IN", "language": "en", "funding": None, "watermark": _wm(ago=timedelta(minutes=9))},
-    {"slug": "bbc_hindi", "name": "BBC News Hindi", "source_type": "rss", "publisher": "bbc", "country": "IN", "language": "hi", "funding": None, "watermark": _wm(status=304, ok=False)},
-    {"slug": "bbc_tamil", "name": "BBC Tamil", "source_type": "rss", "publisher": "bbc", "country": "IN", "language": "ta", "funding": "public", "watermark": _wm(error="ConnectTimeout: boom")},
-    {"slug": "rbi", "name": "Reserve Bank of India", "source_type": "rss", "publisher": None, "country": "IN", "language": "en", "funding": "state", "watermark": _wm(ago=timedelta(hours=3))},
-    {"slug": "prajavani", "name": "Prajavani", "source_type": "rss", "publisher": None, "country": "IN", "language": "kn", "funding": None, "watermark": None},
+    {"slug": "thehindu", "name": "The Hindu", "source_type": "rss", "publisher": None, "country": "IN", "language": "en", "url": "https://www.thehindu.com/news/national/feeder/default.rss", "state": None, "sector": None, "funding": None, "watermark": _wm()},
+    {"slug": "thehindu_kerala", "name": "The Hindu — Kerala", "source_type": "rss", "publisher": "thehindu", "country": "IN", "language": "en", "url": "https://www.thehindu.com/news/national/kerala/feeder/default.rss", "state": "IN-KL", "sector": None, "funding": None, "watermark": _wm(ago=timedelta(minutes=9))},
+    {"slug": "bbc_hindi", "name": "BBC News Hindi", "source_type": "rss", "publisher": "bbc", "country": "IN", "language": "hi", "url": "https://feeds.bbci.co.uk/hindi/rss.xml", "state": None, "sector": None, "funding": None, "watermark": _wm(status=304, ok=False)},
+    {"slug": "bbc_tamil", "name": "BBC Tamil", "source_type": "rss", "publisher": "bbc", "country": "IN", "language": "ta", "url": "https://feeds.bbci.co.uk/tamil/rss.xml", "state": None, "sector": None, "funding": "public", "watermark": _wm(error="ConnectTimeout: boom")},
+    {"slug": "rbi", "name": "Reserve Bank of India", "source_type": "rss", "publisher": None, "country": "IN", "language": "en", "url": "https://www.rbi.org.in/pressreleases_rss.xml", "state": None, "sector": "finance", "funding": "state", "watermark": _wm(ago=timedelta(hours=3))},
+    {"slug": "prajavani", "name": "Prajavani", "source_type": "rss", "publisher": None, "country": "IN", "language": "kn", "url": "https://www.prajavani.net/feed", "state": "IN-KA", "sector": None, "funding": None, "watermark": None},
 ]
 
 
@@ -62,16 +62,16 @@ def _fresh_cache():
 async def test_the_set_is_enabled_feeds_counted_by_publisher():
     db = _S()
     m = await outlets.monitored(db)
-    slugs = db.seen[0][1]["slugs"]
-    # Disabled feeds are not monitored, whatever the sources table still holds.
-    assert "pib" not in slugs and "sebi" not in slugs and "businessstandard" not in slugs
-    assert "thehindu" in slugs
+    # Disabled feeds are not monitored, whatever else the sources table holds.
+    assert "WHERE enabled AND source_type = 'rss'" in db.seen[0][0]
     # The Hindu's two feeds are one masthead; BBC's two services are one.
     assert m.outlets == 4  # thehindu, bbc, rbi, prajavani
     assert len(m.feeds) == 6
     assert m.checked_at == ROWS[0]["watermark"]["rss_last_checked_at"]  # the most recent poll
     by = {f.slug: f for f in m.feeds}
     assert by["thehindu_kerala"].state == "IN-KL"
+    assert by["rbi"].sector == "finance" and by["thehindu"].sector is None
+    assert by["prajavani"].domain == "prajavani.net"  # from the row's url
     assert by["rbi"].official and not by["thehindu"].official
 
 
@@ -132,7 +132,7 @@ async def test_the_event_carries_the_denominator_and_no_stance():
                 return {"id": eid, "title": "t", "headline_by": None, "summary": "s", "sector": None, "subsector": None,
                         "image_url": None, "regions": [], "occurred_at": None, "last_updated_at": NOW, "projection": {}}
             return None
-        def all(self): return ROWS if "FROM sources WHERE slug = ANY" in self.sql else []
+        def all(self): return ROWS if "FROM sources WHERE enabled" in self.sql else []
 
     class _ES:
         async def execute(self, stmt, params=None, *a, **kw):

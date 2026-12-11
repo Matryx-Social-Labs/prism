@@ -271,3 +271,30 @@ async def test_a_state_editions_item_the_classifier_called_national_stays_nation
     monkeypatch.setattr(consumer.stream, "publish", publish)
     await consumer.handle_raw_item({"raw_item_id": str(item_id)})
     assert (await _row(item_id)).classification["regions"] == ["IN"]
+
+
+@pytest.mark.asyncio
+async def test_a_source_row_with_a_sector_never_calls_the_gate(monkeypatch):
+    """A single-topic feed's sector is on its sources row (T-015): set => no LLM."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    item_id = await _seed()
+    async with session_scope() as s:
+        await s.execute(
+            text("UPDATE sources SET sector = 'sports', subsector = 'cricket'"
+                 " WHERE id = (SELECT source_id FROM raw_items WHERE id = :id)"),
+            {"id": item_id},
+        )
+
+    async def gate_and_classify(*a, **k):
+        raise AssertionError("the gate ran for a single-topic source")
+
+    async def publish(topic, message):
+        return "1-0"
+
+    monkeypatch.setattr(consumer, "_gate_and_classify", gate_and_classify)
+    monkeypatch.setattr(consumer.stream, "publish", publish)
+    await consumer.handle_raw_item({"raw_item_id": str(item_id)})
+    row = await _row(item_id)
+    assert row.relevance == "relevant"
+    assert (row.classification["sector"], row.classification["subsector"]) == ("sports", "cricket")

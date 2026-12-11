@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from api.main import app
 from common.db import session_scope
-from common.taxonomy import TAXONOMY, valid_subsector
+from common.taxonomy import valid_subsector
 from correlation.briefs import available_lenses
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -109,15 +109,6 @@ def test_every_lens_slug_known():
     from common.lenses import LENSES
     projection = {"cyber": {"a": 1}, "finance": {"b": 2}, "role_interests": []}
     assert set(available_lenses(projection, "cybersecurity")) <= set(LENSES)
-
-
-def test_feed_spec_taxonomy_consistency():
-    from ingestion.rss import FEEDS
-    for spec in FEEDS:
-        if spec.sector is not None:
-            assert spec.sector in TAXONOMY, spec.slug
-        if spec.subsector is not None:
-            assert spec.subsector in TAXONOMY[spec.sector], spec.slug
 
 
 def test_thread_judgement_coercion():

@@ -9,7 +9,6 @@ from common.logging import get_logger
 from common.models import RawItem
 from common.schemas import ClassifiedItemMessage, EnrichedItemMessage, RawItemMessage
 from ingestion import rss
-from ingestion.seed import seed_sources
 
 logger = get_logger(__name__)
 
@@ -47,7 +46,6 @@ async def run_all() -> dict[str, int]:
             logger.warning("ingestion_cap_reached", articles=held, cap=cap)
             return {"cap_reached": held}
 
-    await seed_sources()
     results: dict[str, int] = {}
     # RSS is the only collector: news, never vulnerability-database records
     # (founder, 2026-09-27 — the NVD and CISA KEV collectors were removed).

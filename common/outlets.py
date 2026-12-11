@@ -173,17 +173,12 @@ def code_for(publisher: str, name: str) -> str:
     return CODES.get(publisher) or _initials(name)
 
 
-def domain_for(publisher: str, slug: str) -> str | None:
+def domain_for(publisher: str, url: str | None) -> str | None:
+    """The publisher's site for its icon: the list above, else the feed url's host."""
     if publisher in DOMAINS:
         return DOMAINS[publisher]
-    try:  # the feed registry knows the host; import lazily to keep this module light
-        from ingestion.rss import SPEC_BY_SLUG
-
-        spec = SPEC_BY_SLUG.get(slug)
-        host = urlparse(spec.url).hostname if spec else None
-        return host.removeprefix("www.").removeprefix("feeds.") if host else None
-    except Exception:  # noqa: BLE001 — an icon is a courtesy, never a failure
-        return None
+    host = urlparse(url).hostname if url else None
+    return host.removeprefix("www.").removeprefix("feeds.") if host else None
 
 
 # A record asks to be indexed from its second outlet (publisher) on. Search
@@ -247,7 +242,7 @@ async def registry(db: AsyncSession) -> dict[str, Outlet]:
     if _cache and now - _cache[0] < TTL_S:
         return _cache[1]
     rows = (
-        await db.execute(text("SELECT slug, name, source_type, publisher, country, language FROM sources"))
+        await db.execute(text("SELECT slug, name, source_type, publisher, country, language, url FROM sources"))
     ).mappings().all()
     reg = {}
     for r in rows:
@@ -260,7 +255,7 @@ async def registry(db: AsyncSession) -> dict[str, Outlet]:
             origin=classify(r["country"], r["language"]),
             language=r["language"],
             country=r["country"],
-            domain=domain_for(publisher, r["slug"]),
+            domain=domain_for(publisher, r["url"]),
         )
     _cache = (now, reg)
     return reg
@@ -273,7 +268,7 @@ def reset_cache() -> None:
 
 # ── The monitored set: the denominator every story's count is out of ─────────
 # A story with 2 outlets means "2 of the outlets Prism reads", never "2 on the
-# internet". The set is every ENABLED feed in ingestion/rss.py, counted by
+# internet". The set is every ENABLED rss row of sources, counted by
 # publisher (The Hindu's state feeds are one masthead), and its freshness is the
 # feed watermark the collector writes on every poll.
 MONITORED_TTL_S = 300  # the collector polls every 5 minutes; this is its cadence
@@ -322,25 +317,21 @@ async def monitored(db: AsyncSession) -> Monitored:
     t = time.monotonic()
     if _monitored_cache and t - _monitored_cache[0] < MONITORED_TTL_S:
         return _monitored_cache[1]
-    from ingestion.rss import FEEDS  # lazily, as domain_for does
-
-    specs = {f.slug: f for f in FEEDS if f.enabled}
     rows = (
         await db.execute(
             text(
                 """
-                SELECT slug, name, source_type, publisher, country, language,
+                SELECT slug, name, source_type, publisher, country, language, url, state, sector,
                        reliability ->> 'funding' AS funding, watermark
-                FROM sources WHERE slug = ANY(:slugs) ORDER BY slug
+                FROM sources WHERE enabled AND source_type = 'rss' ORDER BY slug
                 """
-            ),
-            {"slugs": list(specs)},
+            )
         )
     ).mappings().all()
     now = datetime.now(UTC)
     feeds = []
     for r in rows:
-        spec, wm = specs[r["slug"]], r["watermark"] or {}
+        wm = r["watermark"] or {}
         publisher = r["publisher"] or r["slug"]
         feeds.append(
             Feed(
@@ -350,9 +341,9 @@ async def monitored(db: AsyncSession) -> Monitored:
                 code=code_for(publisher, r["name"]),
                 origin=classify(r["country"], r["language"]),
                 language=r["language"],
-                state=spec.state,
-                sector=spec.sector,
-                domain=domain_for(publisher, r["slug"]),
+                state=r["state"],
+                sector=r["sector"],
+                domain=domain_for(publisher, r["url"]),
                 official=r["funding"] == "state",
                 checked_at=wm.get("rss_last_checked_at"),
                 ok_at=wm.get("rss_last_success_at"),
