@@ -10,6 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.entities import indexable_sql
+from api.queries.listing import CVE_ONLY, CVE_ONLY_JSON, LISTED
+from api.queries.listing import CVE_ONLY_SOURCES as CVE_ONLY_SOURCES  # tests read it from here
 from api.queries.stories import story_members_sql
 from api.schemas import (
     ClaimOut,
@@ -27,7 +29,6 @@ from api.serialization import outlet_refs
 from common import outlets
 from common.config import get_settings
 from common.images import https_only, placeholders, report_photo_join
-from common.outlets import RAW_RECORD_FEEDS
 from common.taxonomy import TAXONOMY
 from enrichment.claims import (
     Said,
@@ -550,31 +551,26 @@ async def corrections_for(db: AsyncSession, event_id: uuid.UUID) -> list[Correct
     return [CorrectionOut(created_at=r["created_at"].isoformat(), reason=r["reason"], note=r["note"]) for r in rows]
 
 
-# Feeds that published raw database records rather than journalism (their
-# collectors are gone; see common/outlets.RAW_RECORD_FEEDS). An event sourced
-# WHOLLY from these is a record and is never served, to any lens; one that also
-# carries a newsroom slug is real coverage. Declared once — the SQL and the JSON
-# form have to agree, and when they drifted the window quotaed one set of rows
-# while the filter dropped another.
-CVE_ONLY_SOURCES = RAW_RECORD_FEEDS
-CVE_ONLY_JSON = json.dumps(sorted(CVE_ONLY_SOURCES))
-
 # The candidate window, per sector (see get_feed). Constants, never input.
 _PER_SECTOR = 120
 _WINDOW_COLS = ("e.id, e.title, e.summary, e.sector, e.subsector, e.regions, e.image_url, "
                 "e.projection, e.last_updated_at, e.occurred_at")
-_WINDOW_FILTERS = """
-    AND e.merged_into IS NULL
-    AND NOT (
-        COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-        AND (e.projection->'source_slugs') <@ CAST(:cve_only AS jsonb)
-    )
-    AND (CAST(:state_only AS text) IS NULL OR :state_only = ANY(e.regions))
+# Not SERVED: the feed has always kept a record with no slugs (only the CVE-only test).
+_WINDOW_FILTERS = f"""
+    AND NOT ({LISTED} AND {CVE_ONLY})
+    AND (CAST(:state_only AS text) IS NULL OR :state_only = ANY(l.regions))
     AND (NOT :national OR (
-        'IN' = ANY(e.regions)
-        AND NOT EXISTS (SELECT 1 FROM unnest(e.regions) r WHERE r LIKE 'IN-%')
+        'IN' = ANY(l.regions)
+        AND NOT EXISTS (SELECT 1 FROM unnest(l.regions) r WHERE r LIKE 'IN-%')
     ))
-    AND (NOT :world OR NOT EXISTS (SELECT 1 FROM unnest(e.regions) r WHERE r = 'IN' OR r LIKE 'IN-%'))"""
+    AND (NOT :world OR NOT EXISTS (SELECT 1 FROM unnest(l.regions) r WHERE r = 'IN' OR r LIKE 'IN-%'))"""
+# The window's rows on the listing, then events by key for those rows only.
+_WINDOW = f"""SELECT {_WINDOW_COLS} FROM (
+        SELECT l.event_id, l.last_updated_at FROM event_listing l
+        WHERE {{sector}}{_WINDOW_FILTERS}
+        ORDER BY l.last_updated_at DESC LIMIT {_PER_SECTOR}
+    ) w JOIN events e ON e.id = w.event_id
+    ORDER BY w.last_updated_at DESC"""
 
 
 async def feed_window(db: AsyncSession, sectors: list[str] | None, state: str | None, scope: str | None):
@@ -595,8 +591,11 @@ async def feed_window(db: AsyncSession, sectors: list[str] | None, state: str | 
     # the table: the window function read every event (26,727 on 2026-09-27),
     # unpacking each one's projection to test it, to keep 120 a sector — 663 ms
     # of an API call that took 1.0-1.6 s. Walking (sector, last_updated_at DESC)
-    # stops at 120 per sector: 48 ms, the same rows (checked on production
-    # across default, two sectors, national, world and one state).
+    # stops at 120 per sector.
+    # The walk is on event_listing (ix_event_listing_sector_updated), not events:
+    # by 2026-12 the planner no longer used ix_events_sector_last_updated for a
+    # state feed and walked other sectors' rows through the events heap, past the
+    # 30 s timeout cold (T-096-b). events is read by key for the rows returned.
     # NULL-sector events keep their own group of 120, as PARTITION BY gave them.
     #
     # The sectors are TAXONOMY (sorted, as the DISTINCT that read them off the
@@ -608,15 +607,9 @@ async def feed_window(db: AsyncSession, sectors: list[str] | None, state: str | 
             text(
                 f"""
                 SELECT top.* FROM unnest(COALESCE(CAST(:sectors AS text[]), CAST(:taxonomy AS text[]))) AS s(sector)
-                CROSS JOIN LATERAL (
-                    SELECT {_WINDOW_COLS} FROM events e
-                    WHERE e.sector = s.sector {_WINDOW_FILTERS}
-                    ORDER BY e.last_updated_at DESC LIMIT {_PER_SECTOR}
-                ) top
+                CROSS JOIN LATERAL ({_WINDOW.replace("{sector}", "l.sector = s.sector")}) top
                 UNION ALL
-                (SELECT {_WINDOW_COLS} FROM events e
-                 WHERE e.sector IS NULL AND CAST(:sectors AS text[]) IS NULL {_WINDOW_FILTERS}
-                 ORDER BY e.last_updated_at DESC LIMIT {_PER_SECTOR})
+                ({_WINDOW.replace("{sector}", "l.sector IS NULL AND CAST(:sectors AS text[]) IS NULL")})
                 """
             ),
             {
@@ -691,12 +684,11 @@ async def subject_counts(db: AsyncSession):
     return (
         await db.execute(
             text(
-                """
-                SELECT subject_path, count(*) AS n FROM events
-                WHERE subject_path IS NOT NULL AND merged_into IS NULL
-                  AND COALESCE(jsonb_array_length(projection->'source_slugs'), 0) > 0
-                  AND last_updated_at > now() - interval '30 days'
-                GROUP BY subject_path
+                f"""
+                SELECT l.subject_path, count(*) AS n FROM event_listing l
+                WHERE l.subject_path IS NOT NULL AND {LISTED}
+                  AND l.last_updated_at > now() - interval '30 days'
+                GROUP BY l.subject_path
                 """
             )
         )
@@ -711,15 +703,18 @@ async def subject_records(db: AsyncSession, path: str, limit: int):
                 SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.regions,
                        img.image_url AS image_url, e.projection, e.last_updated_at,
                        e.occurred_at, img.slug AS image_source_slug
-                FROM events e
+                FROM (
+                    -- The newest on the listing, then events and the photo for those rows.
+                    -- The node AND everything under it: `civic.crime` is the violent,
+                    -- the property and the ones we could not split.
+                    SELECT l.event_id, l.last_updated_at FROM event_listing l
+                    WHERE (l.subject_path = :path OR l.subject_path LIKE :prefix) AND {LISTED}
+                    ORDER BY l.last_updated_at DESC
+                    LIMIT :limit
+                ) page
+                JOIN events e ON e.id = page.event_id
                 {report_photo_join("e")}
-                -- The node AND everything under it: `civic.crime` is the violent,
-                -- the property and the ones we could not split.
-                WHERE (e.subject_path = :path OR e.subject_path LIKE :prefix)
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-                  AND e.merged_into IS NULL
-                ORDER BY e.last_updated_at DESC
-                LIMIT :limit
+                ORDER BY page.last_updated_at DESC
                 """
             ),
             {"path": path, "prefix": f"{path}.%", "limit": limit,
@@ -732,16 +727,14 @@ async def subject_record_count(db: AsyncSession, path: str) -> int:
     return (
         await db.execute(
             text(
-                """
+                f"""
                 -- No window: this counts what the page LISTS, and the page lists
                 -- the archive newest first. The tree's own counts are windowed
                 -- because they answer a different question (is this node alive
                 -- now), and a page that said "0 stories" above two stories is
                 -- the bug that taught us to keep the two apart.
-                SELECT count(*) FROM events
-                WHERE (subject_path = :path OR subject_path LIKE :prefix)
-                  AND COALESCE(jsonb_array_length(projection->'source_slugs'), 0) > 0
-                  AND merged_into IS NULL
+                SELECT count(*) FROM event_listing l
+                WHERE (l.subject_path = :path OR l.subject_path LIKE :prefix) AND {LISTED}
                 """
             ),
             {"path": path, "prefix": f"{path}.%"},

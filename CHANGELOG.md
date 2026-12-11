@@ -18,6 +18,28 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **Not changed:** stored addresses, ingestion, the policy itself, the web. A photo whose host fails on https
   fails to load as a blocked one did. Settled archive day pages are cached for 7 days and keep the old
   addresses until they are rebuilt. X account pictures are not covered (that tier is not served).
+## [0.0.141.79] - 2026-12-12
+
+### Fixed — the feed, subject, entity, entity-sitemap and search queries pick their rows on the listing (T-096-b phase 2)
+- **Why:** these still filtered or sorted on `events`, so each walked its heap or unpacked `projection` for
+  rows it never returned. Measured on production on 2026-12-11, cold: the count under one subject 18.5 s
+  (projection read on 73,631 records), the entity sitemap 26.0 s (933,247 buffers from memory and 246,149 from disk), a state's feed 11.7 s
+  (692,650 records walked for 1,125 kept), search 27.4 s. The API cancels a statement at 30 s.
+- **What changed:** each query chooses its rows on `event_listing` (phase 1's table) and opens `events` by
+  primary key only for the rows it returns. The subject counts, the entity counts and the entity sitemap
+  no longer read `events` at all. The rule "one outlet or more" and "not CVE-only" lives once, in
+  `api/queries/listing.py`. No route and no response changed; no migration.
+- **One difference a reader can meet:** an entity page and the entity sitemap no longer count a record that
+  was merged away. A merge leaves the merged copy's cast row behind when the survivor already names that
+  entity, so those copies were counted twice.
+- **Search is not fixed.** It gets the same rule from the listing and nothing else; its 27.4 s statement
+  still scans `events` (T-096-e).
+- **Tests:** a test fails if any of the 14 statements filters, sorts or joins on `projection` again; nine
+  of them must read `events` by key only, four not at all (search is exempt); new tests pin that a CVE-only record stays on entity, subject and
+  search pages and that a record with no outlet stays in the feed.
+- **Test database:** three older fixtures left stalled articles behind on every run until two recovery
+  tests failed; they now clean up, and a run starts by emptying `raw_items` in the test database.
+
 ## [0.0.141.78] - 2026-12-12
 
 ### Fixed — the state hubs and the day archive no longer read every record's projection (T-096-b phase 1)
