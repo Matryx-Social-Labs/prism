@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.70] - 2026-12-11
+
+### Added — Design System v3, phase 2b: the ten reading component specs (T-082 phase 2b)
+- **Ten component specs in `docs/design/v3/components/`:** story row, lead item, edition item and end block,
+  coverage indicator, count and meta line, quote, timeline item and day header, search field and result
+  groups, skeleton, empty and error states. Each follows the phase 2a template: anatomy, variants, nine
+  states, sizes per size class, content rules, accessibility, right and wrong, a native note, what is open.
+- **Rules settled and written into `DESIGN.md` and spec 01:** the count's two forms; the lens mark reads
+  "{Lens} reading"; a row looks count-first with its headline first in the DOM; at one outlet the count gives
+  way to "One source so far", said once; a quote is printed in the language the article printed it, on the
+  lead and the record, never on rows 2 to n; counts inside a sentence are in the text voice; no reading
+  component is ever disabled; a skeleton is three rows under `aria-busy`; the selected search result carries
+  the 2 px ink edge; the search field's edge is `ink-3`.
+- **Direction D's reference pages are brought in line:** Urdu headlines, quotes and report headlines get
+  their own leading so their lines keep at least 2 px clear (they overlapped by up to 5 px); the rows of a
+  list share one count column, so a four-digit count no longer runs into its headline; physical CSS
+  properties are logical, and text in the other direction aligns to the page's start edge; loading, empty,
+  error and result counts are announced; text spacing (WCAG 1.4.12) no longer collides on a record.
+- **Measurements are in the repo** (`docs/design/v3/measurements/phase-2a.md`, `phase-2b.md`), and the token
+  check also fails on a literal line-height inside an Urdu rule (293 tokens, all contrast pairs pass).
+- No reader-facing change: documents and reference files only; the live site is unchanged.
+
 ## [0.0.141.67] - 2026-12-11
 
 ### Changed — a story's nearest members are exact on every run; big stories are found once per ten minutes (T-011 phase 2b)
