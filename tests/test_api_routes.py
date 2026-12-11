@@ -112,6 +112,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/people"),
     ("GET", "/api/v1/admin/flags"),
     ("POST", "/api/v1/admin/pipeline/trigger"),
+    ("GET", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources/{slug}/enabled"),
     # Cookieless usage counts from the web (api/routes/beacon.py).
     ("POST", "/api/v1/beacon"),
     # Labelling — how the gold set grows without a checkout (api/routes/label.py).

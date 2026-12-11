@@ -60,7 +60,7 @@ describe("the record — the header", () => {
 
   it("prints the count out of the monitored set, links the set, and says when it was last read", () => {
     const checked = new Date(Date.now() - 5 * 60_000).toISOString();
-    render(<StoryView event={event({ monitored_outlets: 27, monitored_checked_at: checked })} />);
+    render(<StoryView event={event({ monitored_outlets: 27 })} checkedAt={checked} />);
     // Never "1 outlet" as if that were everyone who covered it.
     const denominator = screen.getByRole("link", { name: "1 of 27 monitored outlets" });
     expect(denominator).toHaveAttribute("href", "/sources");

@@ -15,7 +15,7 @@ from httpx import ASGITransport, AsyncClient
 T0 = datetime(2026, 7, 27, 10, 0, tzinfo=UTC)
 
 
-def _client(story_row):
+def _client(story_row, image_url=None):
     import api.routes.events as events
     from api.main import app
 
@@ -29,7 +29,7 @@ def _client(story_row):
         def first(self):
             if "FROM events WHERE id" in self.sql:
                 return {"id": eid, "title": "t", "headline_by": None, "summary": "s", "sector": None, "subsector": None,
-                        "image_url": None, "regions": [], "occurred_at": None,
+                        "image_url": image_url, "regions": [], "occurred_at": None,
                         "last_updated_at": T0, "projection": {}}
             if "FROM stories" in self.sql:
                 return story_row
@@ -74,5 +74,17 @@ async def test_an_event_no_story_holds_gets_none_not_a_500():
             r = await c.get(f"/api/v1/events/{eid}")
         assert r.status_code == 200, r.text
         assert r.json()["story_slug"] is None
+    finally:
+        done()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_record_photo_stored_as_http_is_served_as_https():
+    app, eid, _seen, done = _client(None, image_url="http://dc-cdn.s3-ap-southeast-1.amazonaws.com/a.jpg")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+            r = await c.get(f"/api/v1/events/{eid}")
+        assert r.status_code == 200, r.text
+        assert r.json()["image_url"] == "https://dc-cdn.s3-ap-southeast-1.amazonaws.com/a.jpg"
     finally:
         done()

@@ -91,7 +91,8 @@ export interface StoryTimelineData {
  *  - `quote_aliases`: quote links shared before 27 Sep 2026 addressed a position, `<speaker>-<quote>`; each maps to
  *    the id of the quote now holding its words. A withdrawn quote has no entry.
  *  - No `story` here: /trending/[slug] owns the timeline; `story_slug` is the way to that owner.
- *  - `monitored_outlets`/`monitored_checked_at`: the denominator, outlets Prism monitors and the collector's last poll.
+ *  - `monitored_outlets`: the denominator, outlets Prism monitors. The collector's last poll is `checked_at` on
+ *    /sources (fetchSources), kept off the record so its ETag holds between polls (T-033-b).
  *  - `follow_ups`: records a verifier judged earlier or later developments of this one, oldest first, at most 5 a side.
  *  - `claims`, `clips`, `x_posts`: reader-tier evidence (x_posts never in `sources`, never counted).
  *  The web and the API deploy from two pipelines and /events is cached 60s, so the guards on keys an older

@@ -350,7 +350,6 @@ async def _structured_chat[T: BaseModel](
                 logger.info("reasoning_control_rejected", model=model, trace=trace_name)
                 kwargs["extra_body"] = {**kwargs["extra_body"], "reasoning": {"effort": "minimal"}}
                 response = await client.chat.completions.create(**kwargs)
-                await spend.record_response(response, trace_name, kwargs["model"])
             else:
                 if request_refused(e.status_code, str(e)):
                     if _swap_to_fallback(kwargs, reasoning, trace_name):
@@ -363,8 +362,7 @@ async def _structured_chat[T: BaseModel](
         except Exception as e:
             _maybe_start_cooldown(e, kwargs["model"])
             raise
-        else:
-            await spend.record_response(response, trace_name, kwargs["model"])
+        await spend.record_response(response, trace_name, kwargs["model"], source=kwargs["metadata"].get("source_slug"))
         choices = response.choices or []
         if not choices:
             # OpenRouter occasionally returns a syntactically valid completion

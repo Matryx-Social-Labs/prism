@@ -1859,8 +1859,6 @@ export interface components {
             lens_points: {
                 [key: string]: string[];
             };
-            /** Monitored Checked At */
-            monitored_checked_at?: string | null;
             /** Monitored Outlets */
             monitored_outlets?: number | null;
             /** Occurred At */

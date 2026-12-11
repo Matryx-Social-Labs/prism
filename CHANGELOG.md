@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.70] - 2026-12-11
+## [0.0.141.90] - 2026-12-12
 
 ### Added — Design System v3, phase 2b: the ten reading component specs (T-082 phase 2b)
 - **Ten component specs in `docs/design/v3/components/`:** story row, lead item, edition item and end block,
@@ -24,6 +24,216 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **Measurements are in the repo** (`docs/design/v3/measurements/phase-2a.md`, `phase-2b.md`), and the token
   check also fails on a literal line-height inside an Urdu rule (293 tokens, all contrast pairs pass).
 - No reader-facing change: documents and reference files only; the live site is unchanged.
+## [0.0.141.89] - 2026-12-12
+
+### Fixed — the collector connects to the address the guard vetted (T-015-b)
+- **Why:** the public-address check looked a feed's host up, then the connection looked it up again. A host
+  with a short DNS lifetime could answer with a public address to the check and a private one to the
+  connection, so a feed address added from /admin/sources could reach inside the deployment. Found by the
+  security review of T-015 phase 2.
+- **What:** feed, podcast, full-text and image fetches now look the host up once, when they connect, refuse
+  unless every address it gives is public (the same rule as before), and connect only to one of those
+  addresses. The connection still names the host, so certificates are checked against it as before. Redirects
+  are still checked on every hop.
+- **One connect deadline** covers the lookup and every address, tried IPv4 first; each address gets its share
+  of the time left, so a dead one cannot use it all before the next is tried.
+- **Environment proxies are no longer used** by these fetches: a proxy would look the host up itself. None is
+  configured.
+- **No migration.**
+## [0.0.141.87] - 2026-12-12
+
+### Added — every source's last seven days at /admin/sources, and adding or pausing one without a deploy (T-015 phase 2)
+- **Why:** phase 1 made the `sources` table the registry, but changing a row still needed the database, and
+  nothing said whether a source was worth reading: how much of what it sends the gate rejects, how often it is
+  another feed's copy, how often only a snippet could be read, how long its articles are, how often they join
+  an existing record, and what it costs.
+- **`/admin/sources`** (founders only): one table of every source over the last seven UTC days, sortable by any
+  column. Fetched, with a bar per day; rejected (at the gate or at extraction), duplicate and snippet-only
+  shares, printed "k of n" below 30; median words with its n; how many of its articles joined an existing
+  record; attributed cost; and the last poll, the last success and the failures in a row. A figure with nothing
+  to count prints "—", never 0. If the counters run out of time the page says so and still lists every source
+  with its controls.
+- **Pause or resume a source** with its reason, which stays on the row and in the audit log, a replaced reason
+  included; the confirm shows it again before a resume. A resumed source is collected on the next cycle, even
+  one that was resting after repeated refusals.
+- **Add a source** from the same page: it is collected from the collector's next cycle, with no deploy. The
+  address must be a public http(s) host; a taken slug or address is refused in words. There is no sector
+  field: the gate and the classifier decide what its reports are about. Every change is audited.
+- **Attributed cost** counts only the stages that carry a source (the gate, the classifier, extraction) and
+  starts from this release; earlier days read as not recorded, never $0. The ledger at /admin/spend is
+  unchanged.
+- **The feed-address guard** now refuses, rather than fails on, a malformed address (a bad port, an over-long
+  name, a scoped IPv6 address).
+- **No migration.** The counters read existing tables: measured on production, seven days take under half a
+  second, so no index was added; the query has a 10-second limit.
+## [0.0.141.86] - 2026-12-12
+
+### Fixed — a record's ETag holds for as long as the record does (T-033-b)
+- **Why:** `GET /api/v1/events/{id}` carried `monitored_checked_at`, the collector's latest poll, cached per
+  process for 300 s. The ETag is a hash of the body, so it changed at least every five minutes and would have
+  differed between two API processes: past 300 s a revalidation returned the whole body instead of a 304.
+- **What:** the field is off the record (`monitored_outlets` stays: it changes when a source is added, not on
+  a clock). The story page and the landing read the poll time from `GET /api/v1/sources` (`checked_at`, already
+  there) on the server; the words on screen are the same ("· checked 3m ago", absent when unknown). An old web
+  build on the new API simply prints no "checked".
+- Perspectives, impacts, corrections and the record's entities break ties on `id`, so equal timestamps or
+  names cannot reorder the body between reads.
+- **Test:** two reads of one record with the collector polling in between give the same ETag and a 304
+  (`test_the_record_etag_holds_when_the_collector_polls_again`), mutation-checked.
+
+## [0.0.141.84] - 2026-12-12
+
+### Fixed — a publisher photo reaches the reader on https or not at all (T-096-b phase 3)
+- **Why:** the site's content policy refuses images on plain `http://`, rightly. Publisher photos stored with
+  an http address were handed to readers as they were and blocked: 181 of the 183 `csp_violation` warnings in
+  19 hours of API logs (`p.imgci.com` 142, `cms.therecord.media` 35, one S3 bucket 4). All three hosts answer
+  on https with a valid certificate (checked 2026-12-11).
+- **`common/images.py` `https_only`:** `http://` and `//` addresses become `https://`, an https address is
+  left as it is, anything else (empty, `data:`, a relative path) is no photo. Applied wherever the API hands a
+  reader a photo address: the feed, a record and its reports, story photos and developments, the trending
+  chart's lead photo, and the rows of the state hubs, archive, subject, entity and search pages.
+- A story photo with no usable address is left out of the story's photos instead of failing the response.
+- **Not changed:** stored addresses, ingestion, the policy itself, the web. A photo whose host fails on https
+  fails to load as a blocked one did. Settled archive day pages are cached for 7 days and keep the old
+  addresses until they are rebuilt. X account pictures are not covered (that tier is not served).
+## [0.0.141.83] - 2026-12-12
+
+### Changed — the feeds live in the `sources` table, not in code (T-015 phase 1)
+- **Why:** the 62 feeds were hardcoded entries in `ingestion/rss.py`, so adding or pausing one needed a code
+  change and a deploy, and `common/outlets.py` imported the collector to read them.
+- **`sources` gains** `url`, `sector`, `subsector`, `state`, `enabled` (default off) and `paused_reason`, with a
+  check that nothing is enabled without a url. Migration `d9fa96a99d12` fills today's 62 rows from a frozen
+  copy, only where a row has no url yet, so corrected names and publishers are left alone. The four feeds
+  that were off (PIB, SEBI, Business Standard, Madhyamam) arrive off, each with its reason.
+- **The collector reads the enabled rows on every cycle**, so a row change takes effect on the next poll.
+  There is no fallback to a list in code: a failed read is a failed cycle (`collector_failed`), and no
+  enabled source at all logs `sources_none_enabled` and emails the founders once a day.
+- **The classifier takes a feed's sector from the row** and checks it against the taxonomy: an empty or
+  unknown sector goes through the relevance gate and logs `source_sector_invalid`.
+- **`common/outlets.py` imports nothing from `ingestion`** (pinned by `tests/test_import_direction.py`).
+  `ingestion/seed.py` is gone; the migration seeds a fresh database.
+- **The worker waits for `sources.enabled`** at start-up, so it never runs against the old schema.
+- The collector's client refuses a non-public address on every request and redirect; that check's DNS
+  lookup now runs off the event loop for every fetcher that uses it.
+- **Rollback:** `alembic downgrade c6d9e7b01c93` from the new image before the old image is deployed. A
+  downgrade followed by an upgrade resets every source to the seed.
+## [0.0.141.79] - 2026-12-12
+
+### Fixed — the feed, subject, entity, entity-sitemap and search queries pick their rows on the listing (T-096-b phase 2)
+- **Why:** these still filtered or sorted on `events`, so each walked its heap or unpacked `projection` for
+  rows it never returned. Measured on production on 2026-12-11, cold: the count under one subject 18.5 s
+  (projection read on 73,631 records), the entity sitemap 26.0 s (933,247 buffers from memory and 246,149 from disk), a state's feed 11.7 s
+  (692,650 records walked for 1,125 kept), search 27.4 s. The API cancels a statement at 30 s.
+- **What changed:** each query chooses its rows on `event_listing` (phase 1's table) and opens `events` by
+  primary key only for the rows it returns. The subject counts, the entity counts and the entity sitemap
+  no longer read `events` at all. The rule "one outlet or more" and "not CVE-only" lives once, in
+  `api/queries/listing.py`. No route and no response changed; no migration.
+- **One difference a reader can meet:** an entity page and the entity sitemap no longer count a record that
+  was merged away. A merge leaves the merged copy's cast row behind when the survivor already names that
+  entity, so those copies were counted twice.
+- **Search is not fixed.** It gets the same rule from the listing and nothing else; its 27.4 s statement
+  still scans `events` (T-096-e).
+- **Tests:** a test fails if any of the 14 statements filters, sorts or joins on `projection` again; nine
+  of them must read `events` by key only, four not at all (search is exempt); new tests pin that a CVE-only record stays on entity, subject and
+  search pages and that a record with no outlet stays in the feed.
+- **Test database:** three older fixtures left stalled articles behind on every run until two recovery
+  tests failed; they now clean up, and a run starts by emptying `raw_items` in the test database.
+
+## [0.0.141.78] - 2026-12-12
+
+### Fixed — the state hubs and the day archive no longer read every record's projection (T-096-b phase 1)
+- **Why:** with the database held at 6 GB, 66 of the 138 requests that failed on a statement timeout in one
+  19-hour deployment were these pages (`/regions/hubs` 55, the archive index 10, one state hub 1). Each read
+  unpacked a record's whole `projection` (about 1.5 KB, stored out of line, 336 MB over 228k records) to
+  learn a list of one or two outlet slugs. Measured on production on 2026-12-11: the hub index touched
+  157,000 buffers (21.0 s cold), the archive index 353,000 (3.2 s warm), one state hub 90,000 (1.4 s warm).
+- **New table `event_listing`:** one row per record that is not merged away, holding `first_seen_at`,
+  `regions` and `projection->'source_slugs'` word for word, plus `sector`, `subject_path` and
+  `last_updated_at` with an index on `(sector, last_updated_at)` for the feed, subject and entity queries
+  that follow in phase 2. A trigger on `events` keeps it: it follows a new
+  report, a changed state, a merge, an un-merge and a delete, and writes nothing when none of these changed.
+  It has no foreign key: checking one would lock every record during the backfill.
+- **`api/queries/hubs.py`:** the hub index, the archive index and the day page read `event_listing` alone;
+  a state hub joins `events` by key only for its records from two or more outlets. No route and no response
+  changed. A test fails if any of the three plans names `events` or `projection` again.
+- **Migration `c6d9e7b01c93`** (on `71405fdc1fd5`). The table and trigger commit first; then the backfill
+  runs outside a transaction, 500 heap blocks a statement in the order the records lie on disk, takes no row
+  locks, and ends by adding any record it missed and dropping any row whose record was merged or deleted
+  meanwhile. It reads all 336 MB of `projection` once, in the API container's start command, before the new
+  API answers; the old one serves until then. Safe to run again after a failure.
+- **Not in this release:** the feed, subject, entity, sitemap and search queries (phase 2 reads the same
+  table); publisher photos on plain http (phase 3).
+## [0.0.141.76] - 2026-12-12
+
+### Fixed — the record candidate search no longer scans 20,000 rows to find nothing; a refused feed is reported once (T-096-c)
+- **Record matching's two vector searches stop at the nearest record.** The distance limit was a SQL filter,
+  applied after the index; when no record was near enough (most articles) pgvector's iterative scan kept
+  going to its 20,000-row cap, which timed out on a cold cache. The query now returns the nearest record in
+  the window and the limit is compared in code — the same answer. Measured on production with one probe:
+  980 ms and about 210,000 buffers before, 13 ms and about 1,100 after.
+- **A feed that fails 12 polls in a row (one hour) is logged once as `feed_refused`** with its status and the
+  time it last delivered, and reaches the founder's alert email (at most once a day per feed). It is then
+  polled every 30 minutes instead of every 5, and `feed_recovered` is logged when it answers again. A 200 or
+  202 that carries no feed (a challenge page, an empty body) counts as a failure; a failure in our own
+  database does not.
+- **Madhyamam is paused.** Since 2026-12-08 the publisher answers every automated client with a browser
+  challenge. Prism does not pass it; the feed is switched off and the source list says so.
+
+## [0.0.141.75] - 2026-12-11
+
+### Fixed — api and worker log lines carry their true level in Railway; one line per exception (T-094)
+- **uvicorn's and alembic's lines are JSON at `info` on stdout.** Railway paints a line that is not JSON by its
+  stream, and both printed plain text to stderr, so six start-up lines per deploy (`Uvicorn running…`,
+  `Running upgrade…`) showed as errors. uvicorn's own log config, langfuse's handler on httpx and
+  huggingface_hub's handler now give way to the app's JSON handler, and `db/env.py` uses it instead of
+  `alembic.ini`'s logging.
+- **One exception is one line.** uvicorn's "Exception in ASGI application" printed one stderr line per
+  traceback frame (5,000 error lines for 25 failed requests); it is now one `error` line with the traceback in
+  `exception`, like every other log line.
+- **A publisher's 4xx/5xx is a `warning` with `status` and `host` and no traceback** (`rss_fetch_failed`,
+  `fulltext_fetch_failed`, names unchanged). A parse crash or a database fault stays `error` with its traceback.
+- **Third-party loggers (`trafilatura` and the libraries it uses) print at most `warning`** unless the record
+  carries an exception; trafilatura's "empty HTML tree" is a page with no article, not our failure. No line is dropped.
+- **Known gap:** a refused feed is now a warning, so Sentry no longer raises an event for it. Until T-096-c
+  (feeds refused without anyone being told) lands, refused feeds show in the worker's `rss_fetch_failed`
+  warnings (`railway_logs.py`).
+- Postgres is unchanged: it writes everything to stderr; T-095's collation repair removes >99% of its volume
+  (docs/DEPLOYMENT.md). No migration, no new setting.
+
+## [0.0.141.74] - 2026-12-11
+
+### Added — a tool and a runbook for the text indexes after a Postgres image moves the collation version (T-095)
+- **Why:** the 2026-12-10 restart pulled a newer Postgres image (Debian 12 → 13), which moved glibc from 2.36
+  to 2.41. The database still records 2.36, so every new connection logs a collation version WARNING, and
+  44 indexes (536 MB) that sort text were built under the old order. Such an index can miss a row on lookup
+  or let a unique key in twice.
+- **`tools/collation_repair.py`, a dry run by default on a read-only session.** It lists each database's
+  recorded and actual collation version, and every index that orders or compares text under a versioned
+  collation, with its size. `--check-duplicates` counts the duplicate keys of each unique index with index
+  scans off. It prints counts only, never key values. `--amcheck` runs `bt_index_check` on each B-tree. Both
+  read whole tables, so run them in a quiet hour.
+- **`--apply --yes` is the repair.** It re-checks duplicates and refuses on any, because which row survives
+  is a data decision. It also refuses during the nightly backup (20:00–23:45 UTC). Then it runs `REINDEX
+  INDEX CONCURRENTLY` one index at a time, smallest first, so reads and writes carry on. When a busy moment
+  outlasts the lock timeout it drops that attempt's leftover and retries. Only when every index is rebuilt
+  does it refresh the recorded versions, for this database and for `postgres`, `template0` and
+  `template1`. Every step is journalled.
+- **Runbook:** `docs/DEPLOYMENT.md` §2.1a. After any Postgres restart, read its first log lines and run the
+  dry run. It also gives the founder's steps for the repair, what to do if it stops, and how to verify.
+- **Nothing runs in production on merge.** The production run is the founder's. No migration.
+
+## [0.0.141.71] - 2026-12-11
+
+### Fixed — a record whose story placement fails is placed later, and records left without a story raise an alert (T-096-d)
+- **A failed placement is retried.** When `assign_story` raised inside the analysis (statement timeouts, about
+  five a day while the database is short of memory), the failure was logged as `story_assign_failed` and the
+  record stayed without a story for ever; with `PRISM_STORY_LOOP` at `off` or `shadow` nothing tried again.
+  The failure now goes to a retry queue (`dirty:story_retry`) with the story loop's back-off and cap, drained
+  by the worker in every mode; a record that uses up its retries logs `story_retry_abandoned` as an error.
+- **Records left without a story are found and reported.** At start and then hourly the worker queues records
+  older than an hour (first seen within 72 hours) that have no story, at most 50 a pass and spaced 30 seconds
+  apart, and logs `stories_unplaced` as an error with the full count, the oldest age and the first ten ids.
+  No new setting; it runs wherever `PRISM_STORIES` does.
 
 ## [0.0.141.67] - 2026-12-11
 

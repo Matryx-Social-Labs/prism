@@ -29,7 +29,13 @@ from common import stream
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
 from common.sentry import init as init_sentry
-from correlation.consumer import handle_enriched_item, run_due_analyses, run_due_stories
+from correlation.consumer import (
+    handle_enriched_item,
+    queue_unplaced,
+    run_due_analyses,
+    run_due_stories,
+    run_story_retries,
+)
 from enrichment.consumer import handle_classified_item
 from ingestion.runner import requeue_stalled, run_all
 
@@ -67,7 +73,7 @@ SWEEP_INTERVAL_S = 5
 # commit, so a worker that starts first would name a column that does not exist
 # yet. It waits for the newest column it names; move this with the next migration
 # that adds one the worker writes. Past the ceiling it exits for a platform restart.
-SCHEMA_COLUMN = ("stories", "gist_sum")
+SCHEMA_COLUMN = ("sources", "enabled")  # T-015: the collector and classification read the registry
 SCHEMA_WAIT_S = 600
 SCHEMA_POLL_S = 5
 
@@ -126,13 +132,28 @@ async def _analysis_sweeper() -> None:
 
 
 async def _story_sweeper() -> None:
-    """Place new records in their stories as they are founded (PRISM_STORY_LOOP)."""
+    """Place new records in their stories as they are founded (PRISM_STORY_LOOP),
+    and retry the placements that raised (every mode)."""
     while True:
         try:
             await run_due_stories()
+            await run_story_retries()
         except Exception:
             logger.exception("story_sweeper_error")
         await asyncio.sleep(SWEEP_INTERVAL_S)
+
+
+UNPLACED_INTERVAL_S = 3600  # also the alert's rate: one stories_unplaced error an hour per process
+
+
+async def _unplaced_watch() -> None:
+    """Queue records left without a story for a retry, and alert on them (T-096-d)."""
+    while True:
+        try:
+            await queue_unplaced()
+        except Exception:
+            logger.exception("unplaced_watch_error")
+        await asyncio.sleep(UNPLACED_INTERVAL_S)
 
 
 TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
@@ -474,6 +495,7 @@ async def main(stages: list[str]) -> None:
         # per-story LLM analysis runs here, coalesced, off the ingest hot path.
         tasks.append(asyncio.create_task(_analysis_sweeper()))
         tasks.append(asyncio.create_task(_story_sweeper()))
+        tasks.append(asyncio.create_task(_unplaced_watch()))
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))
