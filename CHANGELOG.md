@@ -3,6 +3,29 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.69] - 2026-12-11
+
+### Fixed — the state hubs and the day archive no longer read every record's projection (T-096-b phase 1)
+- **Why:** with the database held at 6 GB, 66 of the 138 requests that failed on a statement timeout in one
+  19-hour deployment were these pages (`/regions/hubs` 55, the archive index 10, one state hub 1). Each read
+  unpacked a record's whole `projection` (about 1.5 KB, stored out of line, 336 MB over 228k records) to
+  learn a list of one or two outlet slugs. Measured on production on 2026-12-11: the hub index touched
+  157,000 buffers (21.0 s cold), the archive index 353,000 (3.2 s warm), one state hub 90,000 (1.4 s warm).
+- **New table `event_listing`:** one row per record that is not merged away, holding `first_seen_at`,
+  `regions` and `projection->'source_slugs'` word for word. A trigger on `events` keeps it: it follows a new
+  report, a changed state, a merge, an un-merge and a delete, and writes nothing when none of these changed.
+  It has no foreign key: checking one would lock every record during the backfill.
+- **`api/queries/hubs.py`:** the hub index, the archive index and the day page read `event_listing` alone;
+  a state hub joins `events` by key only for its records from two or more outlets. No route and no response
+  changed. A test fails if any of the three plans names `events` or `projection` again.
+- **Migration `c6d9e7b01c93`** (on `71405fdc1fd5`). The table and trigger commit first; then the backfill
+  runs outside a transaction, 500 heap blocks a statement in the order the records lie on disk, takes no row
+  locks, and ends by adding any record it missed and dropping any row whose record was merged or deleted
+  meanwhile. It reads all 336 MB of `projection` once, in the API container's start command, before the new
+  API answers; the old one serves until then. Safe to run again after a failure.
+- **Not in this release:** the feed, subject, entity, sitemap and search queries (phase 2 reads the same
+  table); publisher photos on plain http (phase 3).
+
 ## [0.0.141.65] - 2026-12-11
 
 ### Changed — the record is public and cacheable (T-033)
