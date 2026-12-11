@@ -410,6 +410,24 @@ async def test_search_never_returns_a_record_with_no_sources():
             await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": [str(served), str(hidden)]})
 
 
+async def test_search_still_finds_a_record_sourced_only_from_a_raw_record_feed():
+    # Kept out of the feed (SERVED), never out of search (LISTED): it is still a record.
+    if not await _db_reachable():
+        pytest.skip("no database — run `docker compose up -d postgres`")
+    from api.queries.records import CVE_ONLY_SOURCES
+
+    tag = uuid.uuid4().hex[:8]
+    record = await _seed(f"Quorlex-{tag} flaw", "A vulnerability", "cybersecurity",
+                         source_slugs=tuple(sorted(CVE_ONLY_SOURCES)[:1]))
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            ids = {i["id"] for i in (await ac.get("/api/v1/search", params={"q": f"Quorlex-{tag}"})).json()["items"]}
+        assert ids == {str(record)}
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(record)})
+
+
 async def test_matches_that_share_a_story_collapse_under_it_in_the_order_first_reported():
     """A search for "pilot" listed 20 sibling records of the Flydubai story, four
     of them one Gujarat award (2026-10-01). Two or more matches in one story are
