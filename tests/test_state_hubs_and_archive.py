@@ -629,3 +629,87 @@ async def test_the_typed_archive_index_of_a_database_never_read_is_the_handlers_
         app.dependency_overrides.pop(get_db)
     assert raw["first_day"] is None and raw["days"] == []
     assert served.json() == jsonable_encoder(raw)
+
+
+# ── event_listing: what a list reads instead of the projection (T-096-b) ──
+
+
+async def _listing(s, eid: str):
+    return (
+        await s.execute(
+            text("SELECT first_seen_at, regions, source_slugs FROM event_listing WHERE event_id = :i"),
+            {"i": eid},
+        )
+    ).one_or_none()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_listing_follows_the_record_through_reports_merges_and_deletion():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seed = Seed()
+    seen = dt.datetime(2020, 3, 1, 12, 0, tzinfo=dt.UTC)
+    try:
+        async with session_scope() as s:
+            eid = await seed.record(s, 1, seen, ["IN", "IN-KA"])
+            other = await seed.record(s, 1, seen, ["IN"])
+            bare = str(uuid.uuid4())
+            await s.execute(
+                text(
+                    "INSERT INTO events (id, title, summary, sector, regions, first_seen_at, last_updated_at) "
+                    "VALUES (:i, 't', 's', 'politics', '{}', :w, :w)"
+                ),
+                {"i": bare, "w": seen},
+            )
+            seed.events.append(bare)
+        async with session_scope() as s:
+            row = await _listing(s, eid)
+            assert (row.first_seen_at, row.regions, row.source_slugs) == (
+                seen, ["IN", "IN-KA"], [f"zz_{seed.tag}_0"],
+            )
+            assert (await _listing(s, bare)).source_slugs is None, "no projection: NULL, word for word"
+            two = [f"zz_{seed.tag}_0", f"zz_{seed.tag}_1"]
+            await s.execute(
+                text("UPDATE events SET projection = CAST(:p AS jsonb) WHERE id = :i"),
+                {"p": json.dumps({"source_slugs": two, "languages": ["en"]}), "i": eid},
+            )
+            assert (await _listing(s, eid)).source_slugs == two, "a new report"
+            await s.execute(
+                text("UPDATE events SET projection = projection || '{\"languages\": [\"hi\"]}' WHERE id = :i"),
+                {"i": eid},
+            )
+            assert (await _listing(s, eid)).source_slugs == two, "other keys: unchanged"
+            await s.execute(text("UPDATE events SET regions = '{IN,IN-TN}' WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).regions == ["IN", "IN-TN"]
+            await s.execute(text("UPDATE events SET merged_into = :o WHERE id = :i"), {"o": other, "i": eid})
+            assert await _listing(s, eid) is None, "merged away: no row"
+            await s.execute(text("UPDATE events SET merged_into = NULL WHERE id = :i"), {"i": eid})
+            assert (await _listing(s, eid)).source_slugs == two, "un-merged: back"
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": eid})
+            assert await _listing(s, eid) is None, "deleted with the record"
+    finally:
+        await seed.teardown()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_list_queries_read_the_listing_and_never_the_projection():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries import hubs as q
+    from api.queries.records import CVE_ONLY_JSON
+
+    now = dt.datetime.now(dt.UTC)
+    cve = {"cve_only": CVE_ONLY_JSON}
+    statements = {
+        "_RECENT_HUB_RECORDS": (q._RECENT_HUB_RECORDS, {"codes": ["IN-KA"], "days": 30, **cve}),
+        "_FIRST_SEEN_DAYS": (q._FIRST_SEEN_DAYS, cve),
+        "_DAY_RECORDS": (q._DAY_RECORDS, {"start": now - dt.timedelta(days=1), "end": now, **cve}),
+    }
+    async with session_scope() as s:
+        for name, (stmt, params) in statements.items():
+            plan = "\n".join(
+                r[0] for r in await s.execute(text(f"EXPLAIN (VERBOSE) {stmt.text}"), params)
+            )
+            assert "public.events " not in plan and " on events" not in plan.lower(), name
+            assert "projection" not in plan, name
+        await s.execute(q._PLACED_RECORDS, {"code": "IN-KA", "days": 30, **cve})
