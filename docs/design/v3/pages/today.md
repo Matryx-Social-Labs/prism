@@ -59,8 +59,8 @@ the follow prompt and its two buttons; then a recap of all six rows (counts, Rea
 chart. Desktop: the closing words stay left, held in view, the six sit right.
 
 **States.** Loading: the day's heading in place and three skeleton rows (ui.js). Empty: the heading and its one
-sentence ("No edition today."), and nothing else: no list is printed under it (qa M5, ruled in phase 2b; spec 01's
-Empty row still prints the chart below, a difference held open for the orchestrator). Error: the heading and
+sentence ("No edition today."), and no edition list; the chart follows under its own heading when its own request
+succeeded (spec 01, Empty). Error: the heading and
 "Today's edition could not load." with Try again. Nothing from the failed edition load is drawn; the chart below
 has its own request (spec 01, rule 16) and shows when that request succeeded, with its own error otherwise. D's
 error frame draws the case where both requests failed, so it shows no chart.

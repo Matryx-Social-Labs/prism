@@ -98,7 +98,7 @@
     if (at.view === 'end') return h + end(D);
     if (s === 'loading') return h + UI.loading(3);
     if (s === 'error') return h + UI.error('editionError'); // nothing loaded: no list under it
-    if (s) return h + UI.empty('noEdition'); // empty: the one sentence and no list under it (qa M5, phase 2b)
+    if (s) return h + UI.empty('noEdition') + chart(D); // empty: the sentence, no edition list; the chart has its own request (spec 01)
     return h + front(D) + chart(D);
   }
   // inside the edition the phone's top is the way back to the cover · where the reader is · Share

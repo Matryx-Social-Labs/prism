@@ -547,8 +547,9 @@ the audit's aim of eight. The misses are phase 3's.
 - **Only a button is ever disabled**, in its `aria-disabled` form (still focusable, its reason in words beside
   it; `components/button.md`). Nothing a reader reads is disabled: what is unavailable is left out, or said in words
   that are not a control.
-- **Loading** is the skeleton (`raised-2` blocks, cut square), announced. **Empty** is one honest sentence.
-  **Error** is one line with Try again (`role="alert"`), and nothing from the failed load is drawn as if it
+- **Loading** is the skeleton (`raised-2` blocks, cut square), announced. **Empty** is one honest sentence, and
+  nothing from the empty list is drawn: Today's empty edition prints "No edition today." and no edition list; the
+  chart beneath has its own request and shows when that succeeded. **Error** is one line with Try again (`role="alert"`), and nothing from the failed load is drawn as if it
   were true.
 - **A toast** is `role="status"`, shows for 5 s, holds no control and never takes focus. It is allowed only when
   the same news is also shown in place (Follow's button now reads Following), so its going away takes nothing from
@@ -619,8 +620,6 @@ T-046's words.
    - (T-046) the final words of the count's two forms (Numbers) and of "{Lens} reading" in every language; and
      "Written by software from the {k} reports below", where "below" names a link to the reports, not a list under
      it (review L9);
-   - (orchestrator) Today's empty state: D prints only "No edition today." (qa M5, ruled in phase 2b), where spec
-     01's Empty row prints the chart under it;
    - (3) the medium size class;
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;

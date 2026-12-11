@@ -1,0 +1,166 @@
+# Lead item
+
+## Purpose
+
+The lead item is the cover of the edition: the day's first happening, drawn large. It carries the publisher's
+photograph when there is one, dissolving into the ground, then where it stands in the edition ("1 of {n}"), the
+headline, whose headline it is, the count of outlets as the page's one large figure, and the languages in their own
+scripts. With no photograph it is type on the ground and the figure grows. The same block opens one happening in
+the edition's sequence and fills search's detail pane. Its one claim is how many outlets carried the happening; every
+other part sits around that figure.
+
+## References
+
+File: `~/prism-program/design-refs/components/lead-item.md` (7 mobile, 7 desktop).
+
+| platform | app | taken | left |
+|---|---|---|---|
+| mobile | MLS | the photograph dims into black under the headline, the body on black | the centred long headline |
+| mobile | Spotify | the picture fades to near-black under the title | the colour wash sampled from it |
+| mobile | Apple Weather | one large light figure with what it means beneath is the screen | the icons |
+| mobile | Lloyds Mobile Banking | a type-only cover when there is no picture | the bank chrome |
+| mobile | WHOOP | a hero figure on black | the ring |
+| desktop | Julienne | a serif display title on a warm dark ground | the orange call to action |
+| desktop | Matter | a text column never stretched to the window | nothing |
+| desktop | Perplexity Discover | the lead bigger than the rest, a count on it | the side rail |
+| desktop | Kraken | a hero figure with one line under it | the order panel |
+
+**Phone and desktop.** On a phone the photograph fills the top and dissolves downward into the ground; the text
+starts over its lower part; the quote is dropped when there is a photograph, so row 2 starts on the first screen
+(DESIGN.md Numbers; spec 01, Decided #2). From 1024 the photograph lights the top right under the masthead and
+dissolves left and down; the text column is `component.cover.text-width`; the quote shows; from 1280 the lead's Reader
+brief adds its first whole sentence and the way to its reports. No web reference dissolves a news photograph into
+black (the design-refs file says so); the web dissolve is taken from the mobile pattern.
+
+## Anatomy
+
+DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption.cv-cr`) > `div.cv-t` (`p.pos`,
+`a.open > h2.head`, `p.whose`, `div.cnt` (`div.fig-c[role=img]` > `.fig-n` + `.fig-t`; `.lreads`), `p.langs`,
+`p.state` one source, `figure.qt`, desktop `.td-lb`).
+
+| part | token |
+|---|---|
+| photograph | height `component.cover.photo-height`, from 1024 `component.cover.photo-height-desktop`; filter `semantic.{theme}.img`; mask `component.cover.dissolve`, from 1024 `component.cover.dissolve-desktop`, mirrored right to left |
+| no photograph (`.cv--bare`) | no plate, no placeholder, no gradient; the text starts 36 px under the top (system.md §9; no token, Open) |
+| position line (`p.pos`) | `{k} of {n}` and the credit "Photograph: {outlet}" on one line, `semantic.role.mono` size, `primitive.fontFamily.text`, `ink-2`; from 1024 gap `primitive.space.6` |
+| headline | `semantic.role.head` (phone), `semantic.role.head-d` (from 1024); record 500; another script steps `6` · `8` at `primitive.lineHeight.indic-head` · `indic-head-desktop`; Urdu 400 at `urdu-head` · `urdu-head-desktop` |
+| whose headline | `semantic.role.meta`, `ink-3`, tight under the headline and apart from the count |
+| count | [`count-and-meta.md`](count-and-meta.md): `.fig-n` at `semantic.role.fig` (phone), `fig-d` (from 1024), `fig-bare` (no photograph, phone); `.fig-t` at `semantic.role.ui`; `primitive.space.6` above |
+| lens mark | under the count, never inside its sentence: the pane and `{Lens} reading` at `semantic.role.ui`, `primitive.space.2` above |
+| languages | `p.langs`: `{l} languages` in ink, then each name in its own script in `ink-2`, `semantic.role.small` (from 1024 `semantic.role.ui`) |
+| one source | "One source so far" with its ring mark, said once |
+| quote | `figure.qt` (the quote spec); hidden on a phone when there is a photograph |
+| lead brief, from 1280 | `.td-lb`: `.bnote` "Written by software from the {k} reports below", `.td-lbt` its first whole sentence, `.more-link` "Who reported it · {k} outlets" |
+
+## Variants
+
+- **With a photograph** (`.cv`): the dissolve, the credit on the ground beside "{k} of {n}", never on the picture.
+- **No photograph** (`.cv--bare`, `?photo=0`): type on the ground; the figure at `semantic.role.fig-bare` on a
+  phone, shrinking below its step where a three-digit figure would pass the edge (`min(…, 52cqi)`). A photograph
+  that fails to load turns its block into this form (`onerror`).
+- **The lead on Today** (`.td-front`): `h2.head` links to step 1 of the sequence; "1 of {n}".
+- **One happening open** (`article.td-seq`, named `{k} of {n}`): the same block for item k, always with its quote,
+  then the brief, the way to the record and the story with Follow (pages/today.md). The headline links to the record.
+- **Search's detail pane** (from 1280, `.detail .cv`): headline at step `7`, figure at `hero`, photograph 280 px
+  (no token, Open).
+- **Under a lens**: the figure re-inks in the lens hue and "{Lens} reading" appears under it, only when the chosen
+  lens reads the happening.
+
+## States
+
+| state | what it looks like | in D |
+|---|---|---|
+| default | as Anatomy | drawn (`today.html`, `?photo=0`, `?view=seq`) |
+| hover | the headline underlines; nothing else changes | in CSS, not gated to a fine pointer in D (Open) |
+| pressed | the ink tone over the headline link, instant (DESIGN.md Motion: a press on a link) | not drawn |
+| focus | the 2 px ink ring round the headline block (`.cv-t a.open` is a block), with its ground halo, so whatever lies under it (the photograph) is never the ring's neighbour | drawn |
+| disabled | does not apply: no reading component is ever disabled; what is missing is left out | |
+| busy | does not apply: the cover arrives with the edition; a photograph still loading shows the ground, then appears with no fade | |
+| selected | does not apply: the cover is never a choice among others; in search's pane the chosen result is marked on its row | |
+| empty | no lead is drawn when the edition is empty ("No edition today.", see [`edition-item.md`](edition-item.md)); each missing part is left out: no photograph, the bare form; no quote, nothing | drawn (`?state=empty`, `?photo=0`) |
+| error | a failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form | drawn (`?state=error`); the photograph failure not drawn |
+
+## Sizes per size class
+
+| class | rule |
+|---|---|
+| compact-narrow | as compact; the bare figure shrinks below its step (measured target 280 × 151 at 320, measure.md §2) |
+| compact | one column; photograph at `component.cover.photo-height`; no quote with a photograph; target 350 × 113 at 390 |
+| medium | phase 3 (DESIGN.md defers the medium class); until then as compact (728 × 76 at 768) |
+| expanded | the photograph top right at `photo-height-desktop`, dissolving left and down; text column `component.cover.text-width`; the quote shows |
+| expanded-wide | the cover's two parts: text left, the photograph and the rows right; the lead brief shows (target 620 × 179 at 1440) |
+
+## Content rules and limits
+
+- The headline wraps and is never cut; `text-wrap: balance`.
+- The count's sentence holds at most 15 characters a line beside its figure, 22 in another script or right to left
+  (DESIGN.md Reading measure); it wraps under the figure when the two do not fit.
+- The `alt` is the publisher's caption verbatim with its `lang`, else "Photograph: {outlet}"; never generated, never
+  empty. The credit sits on the ground.
+- The brief's sentence is whole, never cut mid-word.
+- Devanagari and Kannada headlines: 1.42 on a phone, 1.35 from 1024; least clear ink gap 5.0 px over every Indian-script
+  context (for-docs §4).
+- Urdu headline: 2.2 under 1024, 2 from 1024; least clear gap 10.74 / 9.01 / 3.8 px at 320 / 390 / 768, 4.89 at 1440
+  (for-docs §4).
+- In Hindi, Kannada and Urdu the count's clause comes first and the figure last, on screen, in the DOM and in its
+  accessible name (`.fig-c--after`).
+- Right to left: the dissolve and its mask mirror; the photograph keeps the page margin at the screen's edge
+  (for-docs §5); figures stay left to right.
+
+## Accessibility
+
+- **Role and name.** `article`; the headline is the one link (`h2.head` on Today, the sequence's `h2`; search's in
+  its pane). The count is one `role="img"` named `{k} of the {N} outlets Prism reads`. The languages carry their
+  `lang` and `dir`. On Today the lead stands before the list `Today's edition, stories 2 to {n}` (for-docs §3).
+- **Keyboard.** The headline link is the cover's first Tab stop after the lens bar; the quote has none.
+- **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
+  `primitive.radius.ring`, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`).
+- **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps the headline clear of the floating bar.
+- **Target and gap.** The headline link is at least 44 px high (smallest 113 px); 135 px to the first row
+  (measure.md §2).
+- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 195 css px or 200% text; the languages line wraps
+  to 5 lines at 320 with 200% text (measure.md §4). Text spacing is not measured yet.
+- **Contrast** (dark · light): headline where the photograph dissolves 15.95 · 15.32; "{k} of {n}" over the dissolving
+  photograph, phone, 7.97 · 5.37; the credit, phone 6.68 · 5.39, desktop 8.37 · 6.85 (system.md §3); figure and
+  sentence, ink on ground 16.63 · 16.30; whose, ink-3 on ground 5.83 · 5.27; language names, ink-2 on ground 8.37 ·
+  6.85 (DESIGN.md contrast table).
+- **Reduced motion.** The re-ink and the lens mark are instant. No photograph fades in (measure.md §7).
+
+## Right and wrong uses
+
+Right:
+- The day's first happening as the cover, its photograph dissolving into the ground, "1 of {n}" and the credit beside.
+- The no-photograph cover: type on the ground, the figure grown.
+- The same block for item k in the sequence, with its quote and brief under it.
+- "{Lens} reading" under the figure when the chosen lens reads the lead.
+
+Wrong:
+- A placeholder, plate or gradient where the photograph is missing.
+- The credit or "{k} of {n}" printed on the photograph on desktop.
+- A photograph that fades in, or a cover drawn as a card with a box round it.
+- A second large figure (days, developments) beside the count.
+- The lens mark inside the count's sentence.
+
+## Native note
+
+- **Dissolve.** A mask over the image (iOS `mask` with a `LinearGradient`; Compose `drawWithContent` with a
+  `BlendMode.DstIn` gradient); one vertical fade on a phone, both on a tablet (pages/today.md).
+- **Figure.** Dynamic Type grows the sentence, not the large figure (pages/today.md); the figure is drawn with
+  lining figures in the record's light weight.
+- **One image.** The figure and its sentence are one accessibility element with the sentence as its label.
+- **Re-measure on a device:** the dissolve's stops on OLED black; text over a real photograph; a 120 pt Newsreader
+  figure at 3x; Indic marks clipped by a layer that is fading (seen before on iOS).
+
+## Open
+
+- **D differs from pages/today.md:** today.md says the bare figure is 184 px on desktop; D's CSS sets `fig-d` (176)
+  from 1024 for the bare cover too. DESIGN.md names `fig-bare` "with no photograph" without saying which class
+  (phase 3).
+- No token: the bare cover's 36 px top, the phone's −58 px overlap of text on the photograph, the detail pane's
+  280 px photograph and `.pos`'s 10 px gap (phase 4a).
+- DESIGN.md Type puts the digits of `{k} of {n}` in mono; D sets "1 of {n}" in the text voice (phase 4a).
+- "Written by software from the {k} reports below" prints with no reports below it on desktop (review L9; T-046).
+- D's data carries no publisher captions, so every `alt` in D is the credit; the caption comes from T-038's document.
+- The lead's story line (`Part of · {story} · {d} developments`) is on spec 01's items; the cover prints it only
+  in the sequence.
+- Hover, pressed, a photograph that fails to load: not yet drawn in D: gallery, phase 4a.

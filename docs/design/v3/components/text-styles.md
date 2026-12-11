@@ -41,7 +41,7 @@ A text style is four values. Each role below names them by token.
   (1.3) in Latin and the script's own under `:lang()`, never a fixed 1 or 1.2. The record's leadings (0.8, 0.9, 1.08, 1.26, 1.36, 1.42, 1.55, 2) have no token: see Open.
 - **Colour:** `semantic.{theme}.ink` (headlines, figures, controls), `.ink-2` (labels, the languages, secondary
   words), `.ink-3` (facts, whose headline, times). A lens hue (`semantic.{theme}.lens.<slot>.hue`) reaches text only
-  where DESIGN.md's Colour rules allow: "{Lens} read", the scope's lens name, the count of a happening the chosen
+  where DESIGN.md's Colour rules allow: "{Lens} reading", the scope's lens name, the count of a happening the chosen
   lens reads, and that lens's brief label.
 
 ## Variants

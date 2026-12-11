@@ -5,7 +5,8 @@ a spec here may add detail and may not contradict it. Where D's pages (`../direc
 DESIGN.md wins and the spec lists the difference under **Open**. Values are named by their path in
 [`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
 names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
-contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a measurements (`.context/t082-2a/measure.md`).
+contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a and 2b measurements
+(`.context/t082-2a/measure.md`, `.context/t082-2b/measure.md`).
 The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
 
 ## Index
@@ -19,10 +20,20 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 | [`lens-switch.md`](lens-switch.md) | the lens bar, its panes, the drop, its compact form, and the lens reading | 2a | written |
 | [`sheet.md`](sheet.md) | the sheet (Menu, Who reported it, the lens choice, a chip row's rest) | 2a | written |
 | [`toast.md`](toast.md) | the toast | 2a | written |
+| [`story-row.md`](story-row.md) | a row of a list: the count column, the headline, whose it is, the facts, the marks | 2b | written |
+| [`lead-item.md`](lead-item.md) | the edition's lead: the photograph, the headline, the count and its languages, the quote | 2b | written |
+| [`edition-item.md`](edition-item.md) | the edition's list after the lead, and its end block | 2b | written |
+| [`coverage-indicator.md`](coverage-indicator.md) | coverage as a count and a sentence, and "Who reported it" | 2b | written |
+| [`count-and-meta.md`](count-and-meta.md) | the count's two forms and the line of facts | 2b | written |
+| [`quote.md`](quote.md) | a quote and reported speech, with their one attribution form | 2b | written |
+| [`timeline.md`](timeline.md) | the timeline item and the day header | 2b | written |
+| [`search.md`](search.md) | the search field and the result groups | 2b | written |
+| [`skeleton.md`](skeleton.md) | the loading blocks | 2b | written |
+| [`empty-and-error.md`](empty-and-error.md) | the empty and error states | 2b | written |
 
-Later batches (2b reading components, 2c partly built, 2d new) add rows here and follow the template below.
+Later batches (2c partly built, 2d new) add rows here and follow the template below.
 
-## Decisions every spec carries (orchestrator, phase 2a)
+## Decisions every spec carries (orchestrator, phases 2a and 2b)
 
 These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
@@ -56,7 +67,7 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 12. **A control's leading is a token** (the control leading in Latin; the script's own under `:lang()`), never a
     fixed 1 or 1.2. Sizes that hold text are rem; bars use `min-height`. A chip's press under reduced motion
     shows by colour.
-13. **Motion is DESIGN.md's table.** No scan line; "{Lens} read" appears on `primitive.duration.lens-read`; the
+13. **Motion is DESIGN.md's table.** No scan line; "{Lens} reading" appears on `primitive.duration.lens-read`; the
     sheet slides in from the foot and leaves the same way.
 14. **Accessibility sections name** 1.4.10 (reflow at 320 css px), 1.4.12 (text spacing) and 2.4.11 (focus not
     obscured) where they apply. Chip filtering announces its result count in a polite status. Follow says its state
@@ -64,6 +75,32 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 15. **A chosen chip** is marked by its 2 px edge, weight 600 and `aria-pressed="true"`, never by its fill alone
     (the fill is 1.25 dark, 1.16 light against the ground, measure.md §3).
 16. **Focus order is DOM order.** No `tabindex` above 0.
+17. **The count has two forms** (phase 2b). Where a figure leads (the lead, a record, a row), `{k} of the {N}
+    outlets Prism reads`, with the languages on their own line (`{l} languages`, then each name in its own script);
+    a row prints the figure with "outlets" under it and that sentence as its label. Where none leads (a timeline
+    entry), `Reported by {k} outlets in {l} languages`. At k = 1 both give way to "One source so far". The final
+    strings are T-046's.
+18. **The lens mark reads `{Lens} reading`**, so "Read" keeps one meaning on a row (the visited mark). The scope
+    strings (`{Lens} reads {k} of {n}`) and the token `primitive.duration.lens-read` are unchanged.
+19. **Rows look count-first; the headline is first in the DOM.** The grid draws the count in the leading column;
+    reading order is headline, whose headline, facts, count. The rows of a list abut (each at least 44 px, one
+    target per row) and share one count column, as wide as the widest figure plus `primitive.space.3` and never
+    narrower than `component.row.figure-column`.
+20. **No reading component is ever disabled.** What is unavailable is left out or said in words; a control inside
+    one (Follow, Tell me, Share, Try again, Clear) uses [`button.md`](button.md)'s `aria-disabled` form.
+21. **No photograph fade.** A photograph appears when it has loaded; nothing in D fades it (phase 2b measure.md §7).
+22. **Today's empty state** is "No edition today." with the chart beneath when the chart's own request succeeds;
+    the edition's own list is not printed.
+23. **Headline leading per script, and right to left.** Indian scripts 1.42 on a cover or record (1.35 from 1024)
+    and 1.55 on a row; Urdu raised to 2.2 on a phone and on every row, 2 from 1024 on a cover or record
+    (`primitive.lineHeight.*`; least clear gaps in DESIGN.md, Type). The reading components set every side with
+    logical properties; a physical pair stands only beside its `:dir(rtl)` or `[dir="rtl"]` twin.
+24. **A quote is verbatim or absent,** with its speaker and the outlet that printed it, in one attribution form. No
+    reference shows an outlet or a time on a quote: those are this product's rules.
+25. **A skeleton never loops.** D animates nothing there: no shimmer, no pulse.
+26. **The search field scrolls its own text** when the query is longer than the field (measured: it clips at 200%
+    text at 320). The selected result in search's pane is marked by tone alone today; DESIGN.md defers its cue to
+    phase 3, so each spec keeps it under Open and none rules it.
 
 ## Size classes
 

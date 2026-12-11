@@ -245,8 +245,9 @@ Numbers from `.context/t082-2b/measure.md` (before) and `.context/t082-2b/after.
   gap 12; "1,284" 92.9 px, gap 12, every headline of the list moved to the same start; at 200% text 128 px, 128 px
   and 173.9 px, gaps 54.1, 15.8, 12; English and Hindi alike; no sideways scroll. In the chart's two columns from
   1280 each row sizes its own column the same way.
-- M5: closed in D by the orchestrator's ruling. Error already drew the heading, one sentence and Try again; empty
-  now draws only the heading and "No edition today." (0 rows, 0 chips; it printed the chart's 14 rows and 7 chips).
-  Spec 01's Empty row still prints the chart below; that difference is in DESIGN.md Open items.
+- M5: closed by spec 01 (Empty, Error, rule 16) and DESIGN.md §Numbers; no change in D. Nothing from the failed or
+  empty edition load is drawn: error draws the heading, one sentence and Try again (0 rows); empty draws "No
+  edition today." and no edition list (0 edition rows). The chart under empty is its own request, which succeeded in
+  that frame, so it stands (14 chart rows, 7 chips); D's error frame is the case where both requests failed.
 - M8: closed with review L7 (the same finding): the clause comes first on screen, in the DOM and in the accessible
   name in Hindi, Kannada and Urdu.
