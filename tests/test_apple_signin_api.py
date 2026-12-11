@@ -9,6 +9,8 @@ tests/test_auth_apple.py; the JWKS fetch is stubbed.
 """
 
 import asyncio
+import itertools
+import time
 import uuid
 from types import SimpleNamespace
 
@@ -56,10 +58,13 @@ def _email(domain: str = "example.com") -> str:
     return f"ap-{uuid.uuid4().hex[:8]}@{domain}"
 
 
+_AGO = itertools.count()
+
+
 def _token(**claims) -> str:
-    # A fresh jti per token: two tokens minted in one second are otherwise the same
-    # bytes, and a token is accepted once.
-    return _signed(jti=uuid.uuid4().hex, **claims)
+    # A token is accepted once, keyed on (sub, iat, nonce): each token gets its own
+    # iat, a second or more in the past, so two minted in one second differ.
+    return _signed(**{"iat": int(time.time()) - next(_AGO) % 300} | claims)
 
 
 def _sub() -> str:
@@ -291,6 +296,32 @@ async def test_a_token_is_accepted_once(db):
             again = await _post(c, token)
         assert (again.status_code, again.json()["detail"]) == (401, "invalid Apple sign-in")
         assert (await _row(sub)).sessions == 1
+    finally:
+        await _cleanup(email, sub)
+
+
+async def test_a_re_encoded_copy_of_a_used_token_is_refused(db):
+    email, sub = _email(), _sub()
+    token = _token(sub=sub, email=email, email_verified=True)
+    try:
+        async with _client() as c:
+            assert (await _post(c, token)).status_code == 200
+            again = await _post(c, token + "==")  # PyJWT still decodes it: same claims, other bytes
+        assert (again.status_code, again.json()["detail"]) == (401, "invalid Apple sign-in")
+        assert (await _row(sub)).sessions == 1
+    finally:
+        await _cleanup(email, sub)
+
+
+async def test_a_refused_token_is_not_spent(db):
+    email, sub = _email(), _sub()
+    token = _token(sub=sub, email=None)
+    try:
+        async with _client() as c:
+            assert (await _post(c, token)).status_code == 403
+            await _account(email, sub)  # the reader links Apple some other way meanwhile
+            r = await _post(c, token)
+        assert r.status_code == 200, r.text
     finally:
         await _cleanup(email, sub)
 
