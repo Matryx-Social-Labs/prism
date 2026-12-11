@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.73] - 2026-12-11
+
+### Fixed — api and worker log lines carry their true level in Railway; one line per exception (T-094)
+- **uvicorn's and alembic's lines are JSON at `info` on stdout.** Railway paints a line that is not JSON by its
+  stream, and both printed plain text to stderr, so six start-up lines per deploy (`Uvicorn running…`,
+  `Running upgrade…`) showed as errors. uvicorn's own log config, langfuse's handler on httpx and
+  huggingface_hub's handler now give way to the app's JSON handler, and `db/env.py` uses it instead of
+  `alembic.ini`'s logging.
+- **One exception is one line.** uvicorn's "Exception in ASGI application" printed one stderr line per
+  traceback frame (5,000 error lines for 25 failed requests); it is now one `error` line with the traceback in
+  `exception`, like every other log line.
+- **A publisher's 4xx/5xx is a `warning` with `status` and `host` and no traceback** (`rss_fetch_failed`,
+  `fulltext_fetch_failed`, names unchanged). A parse crash or a database fault stays `error` with its traceback.
+- **Third-party loggers (`trafilatura` and the libraries it uses) print at most `warning`** unless the record
+  carries an exception; trafilatura's "empty HTML tree" is a page with no article, not our failure. No line is dropped.
+- **Known gap:** a refused feed is now a warning, so Sentry no longer raises an event for it. Until T-096-c
+  (feeds refused without anyone being told) lands, refused feeds show in the worker's `rss_fetch_failed`
+  warnings (`railway_logs.py`).
+- Postgres is unchanged: it writes everything to stderr; T-095's collation repair removes >99% of its volume
+  (docs/DEPLOYMENT.md). No migration, no new setting.
+
 ## [0.0.141.67] - 2026-12-11
 
 ### Changed — a story's nearest members are exact on every run; big stories are found once per ten minutes (T-011 phase 2b)
