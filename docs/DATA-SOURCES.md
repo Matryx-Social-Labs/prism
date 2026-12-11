@@ -140,7 +140,7 @@ outlets are read from their feeds' summaries.
 | Sakshi | sakshi | te | sakshi.com/rss.xml | ~405 | 0.1 h | OK (1463 chars) | n=10 sample, lower confidence on rate |
 | Dinamani | dinamani | ta | dinamani.com/stories.rss | ~60* | 0.15 h | OK (1734 chars) | *rate estimate unreliable; URL from `<link rel=alternate>` |
 | Mathrubhumi | mathrubhumi | ml | mathrubhumi.com/sitemaps/mathrubhumi/rss | ~306 | 0.3 h | OK (1326 chars on non-video article) | `state="IN-KL"`; URL discovered via homepage link tag |
-| Madhyamam | madhyamam | ml | madhyamam.com/feeds.xml | ~267 | 0.03 h | OK (1357 chars on non-video article) | `state="IN-KL"`; URL discovered via homepage link tag |
+| Madhyamam | madhyamam | ml | madhyamam.com/feeds.xml | ~267 | 0.03 h | **Paused since 2026-12-08** (was OK, 1357 chars on non-video article) | the publisher serves a browser challenge to every automated client; not passed, `enabled=False` until the legal question (PRISM-104) is answered. `state="IN-KL"` |
 | Malayala Manorama | manoramaonline | ml | manoramaonline.com/news/latest-news.feeds.rss.xml | ~91 | 0.4 h | OK (2230 chars) | `state="IN-KL"`; n=10 sample |
 | Dharitri | dharitri | or | dharitri.com/feed | ~98 | 0.05 h | OK (1376 chars on 2nd article) | `state="IN-OD"`; first item was borderline (380 chars), 2nd confirmed fine |
 | Sambad | sambad | or | sambad.in/rss | ~198 | 0.07 h | OK (6160 chars) | `state="IN-OD"`; URL from homepage link tag |
@@ -157,7 +157,8 @@ figure or fabricating false precision.
 Malayalam went from **0 → 3 sources** (task's hard requirement of ≥2 met with
 margin — three added together on purpose, since Malayalam's own memory notes
 mention no prior clustering measurement, so a single source would sit at real
-risk of never corroborating). Odia and Assamese are also brand-new (0 → 2 and
+risk of never corroborating). Since 2026-12-08 Madhyamam is paused (above), so
+**2** Malayalam feeds are enabled: Mathrubhumi and Malayala Manorama. Odia and Assamese are also brand-new (0 → 2 and
 0 → 1).
 
 ### Rejected (recorded so they are not retried blind)

@@ -11,6 +11,7 @@ The old average query is kept here as the oracle.
 """
 
 import asyncio
+import time
 import uuid
 
 import pytest
@@ -132,6 +133,103 @@ async def test_big_story_centroids_from_the_stored_sum_match_the_average():
                         {"a": str(one), "b": str(two)})
         got = await stories._big_story_centroids(s, rec)
         assert got[0].story_id == two and abs(float(got[0].d) - float(want[0].d)) < 1e-5
+        await s.rollback()
+
+
+def _count_discovery(monkeypatch) -> list[int]:
+    calls = [0]
+    real = stories._big_story_ids
+
+    async def counted(session):
+        calls[0] += 1
+        return await real(session)
+
+    monkeypatch.setattr(stories, "_big_story_ids", counted)
+    return calls
+
+
+async def test_a_warm_cache_skips_the_discovery_and_proposes_as_the_uncached_path(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    calls = _count_discovery(monkeypatch)
+    tag = uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        g1, g2 = _direction(), _direction()
+        one, _ = await _story(s, g1, stories.BIG_STORY, f"one {tag}")
+        two, _ = await _story(s, g2, stories.BIG_STORY, f"two {tag}")
+        for g, sid in ((g1, one), (g2, two)):
+            rec = await stories._record(s, await _event_with_member(s, f"Probe {tag}", _at(g, 0.05)))
+            got = await stories._big_story_centroids(s, rec)
+            assert got[0].story_id == sid and _same_proposals(got, await _oracle(s, rec))
+        assert calls[0] == 1, "the second placement read the cached ids"
+        await s.rollback()
+
+
+async def test_an_expired_cache_recomputes(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    calls = _count_discovery(monkeypatch)
+    tag = uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        g = _direction()
+        sid, _ = await _story(s, g, stories.BIG_STORY, tag)
+        monkeypatch.setattr(stories, "_big_ids", (time.monotonic() - stories.BIG_IDS_TTL_S - 1, []))
+        rec = await stories._record(s, await _event_with_member(s, f"Probe {tag}", _at(g, 0.05)))
+        got = await stories._big_story_centroids(s, rec)
+        assert calls[0] == 1 and got[0].story_id == sid
+        await s.rollback()
+
+
+async def test_an_old_reference_time_bypasses_the_cache(monkeypatch):
+    """tools/assign_stories places a backfill oldest first: its window is not now's."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    calls = _count_discovery(monkeypatch)
+    tag = uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        g = _direction()
+        sid, _ = await _story(s, g, stories.BIG_STORY, tag)
+        monkeypatch.setattr(stories, "_big_ids", (time.monotonic(), []))  # warm, and missing the story
+        old = await _event_with_member(s, f"Old probe {tag}", _at(g, 0.05))
+        await s.execute(text("UPDATE events SET first_published_at = now() - interval '30 days' WHERE id = :e"),
+                        {"e": str(old)})
+        rec = await stories._record(s, old)
+        got = await stories._big_story_centroids(s, rec)
+        assert calls[0] == 0 and got[0].story_id == sid and _same_proposals(got, await _oracle(s, rec))
+        await s.rollback()
+
+
+async def test_a_story_merged_after_caching_is_not_proposed(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    calls = _count_discovery(monkeypatch)
+    tag = uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        g = _direction()
+        sid, _ = await _story(s, g, stories.BIG_STORY, tag)
+        into, _ = await _story(s, _direction(), 2, f"into {tag}")
+        rec = await stories._record(s, await _event_with_member(s, f"Probe {tag}", _at(g, 0.05)))
+        assert (await stories._big_story_centroids(s, rec))[0].story_id == sid
+        await s.execute(text("UPDATE stories SET merged_into = :i WHERE id = :s"), {"i": str(into), "s": str(sid)})
+        assert sid not in [r.story_id for r in await stories._big_story_centroids(s, rec)]
+        assert calls[0] == 1
+        await s.rollback()
+
+
+async def test_a_cached_story_that_falls_below_big_story_is_not_proposed(monkeypatch):
+    """correlation/merge.py deletes story_events rows: a cached story can shrink."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    calls = _count_discovery(monkeypatch)
+    tag = uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        g = _direction()
+        sid, eids = await _story(s, g, stories.BIG_STORY, tag)
+        rec = await stories._record(s, await _event_with_member(s, f"Probe {tag}", _at(g, 0.05)))
+        assert (await stories._big_story_centroids(s, rec))[0].story_id == sid
+        await s.execute(text("DELETE FROM story_events WHERE event_id = :e"), {"e": str(eids[-1])})
+        assert sid not in [r.story_id for r in await stories._big_story_centroids(s, rec)]
+        assert calls[0] == 1
         await s.rollback()
 
 

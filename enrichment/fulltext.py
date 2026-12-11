@@ -291,6 +291,10 @@ async def retrieve_fulltext(
                 # canonical belong to the page that was actually served.
                 page_url = str(getattr(response, "url", None) or url)
                 return extracted, "direct", image, await _page_meta_or_none(response.text, page_url, doc)
+        except httpx.HTTPStatusError as exc:
+            # The publisher's answer, not our fault: one line, no traceback.
+            logger.warning("fulltext_fetch_failed", url=url, status=exc.response.status_code,
+                           host=exc.request.url.host)
         except Exception:
             logger.warning("fulltext_fetch_failed", url=url, exc_info=True)
 
