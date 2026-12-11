@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.59] - 2026-12-11
+
+### Added — Sign in with Apple for the phone app (T-034 phase 3)
+- **`POST /api/v1/auth/apple`** takes the ID token Apple gives the phone app, with the raw nonce the app
+  hashed into its request, and starts the same session a magic link does: the app gets the token and no
+  cookie, a browser gets the cookie and no token. There is no Apple button on the web.
+- **It ships dark.** With `APPLE_CLIENT_IDS` unset, every Apple token is refused.
+- **An Apple sign-in never takes over an account it should not.** The second time, Apple's own id finds the
+  account, even when the token carries no email. The first time, it joins an existing account only when
+  Apple says the address is verified, the address is not one of Apple's hide-my-email relays, and that
+  account has no Apple id yet. A relay address gets its own account; an account linked to another Apple id
+  is never moved. A first sign-in with no verified address is refused and told to sign in by email.
+- **The name Apple offers is never read or stored.**
+- 30 Apple sign-ins an hour from one connection, counted apart from the 30 code guesses.
+- A new Apple account gets the same one welcome email as any new account.
+- Migration `e56d10a8ab6c` adds `users.apple_sub`, Apple's id for the reader, unique.
+
 ## [0.0.141.57] - 2026-12-11
 
 ### Added — sign in with a 6-digit code from the email (T-034 phase 2)

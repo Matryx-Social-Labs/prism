@@ -58,7 +58,7 @@ Every error body is `{"detail": ..., "error": {code, message, details}}` (`api/e
 
 ## Auth (`api/routes/auth.py`)
 
-Passwordless magic link + Google sign-in.
+Passwordless magic link + Google and Apple sign-in.
 
 | Method & path | Body | Response | Auth | Notes |
 |---|---|---|---|---|
@@ -68,6 +68,7 @@ Passwordless magic link + Google sign-in.
 | `POST /api/v1/auth/verify` | `{token}` | `SessionResponse` | public | `401` on invalid/expired token. Sets the session cookie. |
 | `POST /api/v1/auth/verify-code` | `{email, code, link?, device?}` | `SessionResponse` | public | The 6-digit code from the sign-in email (`^[0-9]{6}$`, else `422`); link and code are one sign-in, so either spends both. Native (`device`, no `Origin`, no `Sec-Fetch-Site`) gets `token` and no cookie; a browser gets the cookie and no `token`. One `401 "invalid or expired code"` for every failure (unknown email, wrong, used, expired, 5 tries per code, 10 per email an hour). `429` past 30 tries an hour from one connection (Redis; fails open). |
 | `POST /api/v1/auth/google` | `{credential?, access_token?}` | `SessionResponse` | public | Accepts a Google ID token (button/One Tap) or an OAuth access token — one of the two. `422` if neither given, `401` on `GoogleTokenInvalid`. |
+| `POST /api/v1/auth/apple` | `{id_token, nonce, link?, device?}` | `SessionResponse` | public | Sign in with Apple from the app. The app makes a random raw nonce, gives Apple its sha256 hex, and sends us the RAW value (16–128 chars); the token must carry sha256(raw), be RS256-signed by Apple's key, have `iss` `https://appleid.apple.com`, an `aud` in `APPLE_CLIENT_IDS` (unset → every token refused), and an `iat` under 10 minutes old. The account is found by Apple's `sub` first; a first sign-in joins the account holding its verified (`email_verified` true), non-relay address if that account has no Apple id yet, else makes its own account; the name is never stored. Native/browser as verify-code. `200`; `401 "invalid Apple sign-in"`; `403` (no verified address, a relay address or an account already holding another Apple id: the reader is told to sign in by email); `429` past 30 tries an hour from one connection (its own budget, not the code-guess one; Redis, fails open); `503` when Apple's keys cannot be fetched. |
 | `POST /api/v1/auth/profile` | `{name, profession, state?, languages[]=[], consent=false}` | `MeResponse` | session (required) | `422` on missing name, invalid profession, no valid language, or `consent=false` (DPDP requirement). |
 | `DELETE /api/v1/auth/session` | — | `204` | none required | Revokes whatever token is presented; always `204`. |
 | `POST /api/v1/auth/cookie` | — | `204` | Bearer header required | "Adopts" a page's localStorage bearer token into the HttpOnly cookie. `401` if the token is invalid. |

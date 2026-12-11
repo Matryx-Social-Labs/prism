@@ -314,6 +314,55 @@ async def verify_apple_id_token(id_token: str, nonce: str) -> dict:
     return claims
 
 
+APPLE_RELAY_DOMAIN = "@privaterelay.appleid.com"
+
+
+class AppleRefused(Exception):
+    """No account this Apple id may sign in to: no verified address in the token, or
+    the address belongs to an account it must not join (relay, or another Apple id)."""
+
+
+def _apple_true(value: object) -> bool:
+    # Apple sends these claims as a boolean or as the string "true"/"false".
+    return value is True or value == "true"
+
+
+async def _user_by_apple_sub(session: AsyncSession, sub: str) -> UUID | None:
+    return (await session.execute(text("SELECT id FROM users WHERE apple_sub = :s"), {"s": sub})).scalar_one_or_none()
+
+
+async def account_for_apple(session: AsyncSession, claims: dict) -> tuple[UUID, bool]:
+    """The account for verified Apple claims, and whether this call created it.
+    Apple's `sub` first (a later sign-in may carry no email); then a first sign-in
+    joins the account holding its VERIFIED, non-relay address if that account has no
+    Apple id yet; else it makes its own account. Never re-points an Apple id, never
+    merges a relay address, never reads the name. Raises AppleRefused."""
+    sub = claims["sub"]
+    if (user_id := await _user_by_apple_sub(session, sub)) is not None:
+        return user_id, False
+    email = str(claims.get("email") or "").strip().lower()
+    if not email or not _apple_true(claims.get("email_verified")):
+        raise AppleRefused
+    relay = _apple_true(claims.get("is_private_email")) or email.endswith(APPLE_RELAY_DOMAIN)
+    if not relay:
+        user_id = (await session.execute(
+            text("UPDATE users SET apple_sub = :s WHERE email = :e AND apple_sub IS NULL RETURNING id"),
+            {"s": sub, "e": email},
+        )).scalar_one_or_none()
+        if user_id is not None:
+            return user_id, False
+    user_id = (await session.execute(
+        text("INSERT INTO users (id, email, apple_sub) VALUES (gen_random_uuid(), :e, :s) "
+             "ON CONFLICT DO NOTHING RETURNING id"),
+        {"e": email, "s": sub},
+    )).scalar_one_or_none()
+    if user_id is not None:
+        return user_id, True
+    if (user_id := await _user_by_apple_sub(session, sub)) is not None:  # two first sign-ins at once
+        return user_id, False
+    raise AppleRefused
+
+
 async def profile_complete(session: AsyncSession, user_id: UUID) -> bool:
     """A profile is complete once the reader has picked a profession (the gate the
     onboarding step fills). Drives the `needs_profile` flag returned on verify."""

@@ -126,7 +126,7 @@ export async function verifyCode(email: string, code: string, link?: string | nu
     body: { email, code, link: link ?? undefined },
   });
   if (!response.ok || !d) throw new Error(detailOf(error, "This code is invalid or expired"), { cause: response.status });
-  // The email's way in, as the link is: common/usage.SIGNIN_METHODS keeps only "link" and "google".
+  // The email's way in, as the link is: common/usage.SIGNIN_METHODS keeps only "link", "google" and "apple".
   track("Sign in", { method: "link" });
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }

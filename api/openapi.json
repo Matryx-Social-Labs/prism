@@ -1,6 +1,48 @@
 {
   "components": {
     "schemas": {
+      "AppleSignIn": {
+        "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id_token": {
+            "maxLength": 4096,
+            "title": "Id Token",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "nonce": {
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id_token",
+          "nonce"
+        ],
+        "title": "AppleSignIn",
+        "type": "object"
+      },
       "ArchiveDay": {
         "properties": {
           "date": {
@@ -6658,6 +6700,60 @@
         "summary": "Archive Day",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/v1/auth/apple": {
+      "post": {
+        "description": "An Apple ID token from the app → the session a magic link gets (native: the\ntoken, no cookie; a browser: the cookie, no token). Shipped dark: with\nAPPLE_CLIENT_IDS unset every token is refused (401).",
+        "operationId": "auth_apple_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "invalid Apple sign-in"
+          },
+          "403": {
+            "description": "We could not sign you in with Apple. Sign in with your email address instead."
+          },
+          "429": {
+            "description": "too many tries"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          },
+          "503": {
+            "description": "Apple unreachable"
+          }
+        },
+        "summary": "Apple Sign In",
+        "tags": [
+          "reader"
         ]
       }
     },
