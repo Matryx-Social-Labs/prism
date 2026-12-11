@@ -12,7 +12,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api import deps
-from api.deps import ADMIN_TOKEN_PLACEHOLDER, assert_admin_token_configured, require_admin
+from api.deps import (
+    ADMIN_TOKEN_PLACEHOLDER,
+    assert_admin_token_configured,
+    assert_email_provider_configured,
+    require_admin,
+)
 from common import auth, llm, moderation, quota
 from common.config import get_settings
 from common.db import session_scope
@@ -30,6 +35,43 @@ def test_the_placeholder_token_refuses_to_serve_off_a_laptop(monkeypatch):
         assert_admin_token_configured(s)
     monkeypatch.setattr(s, "prism_web_url", "http://localhost:3000")
     assert_admin_token_configured(s)  # a laptop may keep the default
+
+
+def test_the_console_email_provider_is_allowed_on_a_laptop(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "prism_email_provider", "console")
+    monkeypatch.setattr(s, "prism_web_url", "http://localhost:3000")
+    assert_email_provider_configured(s)
+
+
+def test_the_console_email_provider_refuses_to_serve_off_a_laptop(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "prism_email_provider", "console")
+    monkeypatch.setattr(s, "prism_web_url", "https://www.readprism.news")
+    with pytest.raises(RuntimeError, match="PRISM_EMAIL_PROVIDER"):
+        assert_email_provider_configured(s)
+
+
+def test_a_real_email_provider_serves_off_a_laptop(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "prism_email_provider", "resend")
+    monkeypatch.setattr(s, "prism_web_url", "https://www.readprism.news")
+    assert_email_provider_configured(s)
+
+
+def test_the_worker_refuses_to_start_with_the_console_provider_before_doing_anything(monkeypatch):
+    from worker import __main__ as worker_main
+
+    s = get_settings()
+    monkeypatch.setattr(s, "prism_email_provider", "console")
+    monkeypatch.setattr(s, "prism_web_url", "https://www.readprism.news")
+
+    def _started(_timeout: str) -> None:  # main's first step; reaching it means the check came too late
+        raise AssertionError("the worker started before refusing the console provider")
+
+    monkeypatch.setattr(worker_main, "set_default_statement_timeout", _started)
+    with pytest.raises(RuntimeError, match="PRISM_EMAIL_PROVIDER"):
+        asyncio.run(worker_main.main(["correlation"]))
 
 
 def test_require_admin_compares_in_constant_time_and_rejects_the_wrong_token(monkeypatch):

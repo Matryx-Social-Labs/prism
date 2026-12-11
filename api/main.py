@@ -11,7 +11,12 @@ from fastapi.routing import APIRoute
 
 from api import errors
 from api.cache_headers import ErrorInsideCors, NoIndex, PublicCacheHeaders
-from api.deps import PREVIEW_ORIGIN, assert_admin_token_configured, docs_urls
+from api.deps import (
+    PREVIEW_ORIGIN,
+    assert_admin_token_configured,
+    assert_email_provider_configured,
+    docs_urls,
+)
 from api.routes import (
     admin,
     admin_controls,
@@ -61,6 +66,7 @@ app = FastAPI(
     **docs_urls(settings),  # closed outside local; the schema itself stays served
 )
 assert_admin_token_configured(settings)
+assert_email_provider_configured(settings)
 errors.install(app)  # every error body: `detail` as before, plus the `error` envelope
 # Each add_middleware wraps the ones added earlier, so the first added sits innermost.
 # Browser cache headers on the public reads (api/cache_headers.py). Innermost on purpose: it

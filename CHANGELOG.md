@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.88] - 2026-12-12
+
+### Fixed — the API and the worker no longer start off a laptop with the console email provider (T-034-c)
+- **Why:** `PRISM_EMAIL_PROVIDER` defaults to `console`, which writes the whole email to the log instead of
+  sending it. A deploy that forgot the variable would have printed every sign-in link and six-digit code into
+  the logs, and nobody would have received an email.
+- **What:** with `PRISM_EMAIL_PROVIDER` unset or `console` and `PRISM_WEB_URL` not on localhost, the API refuses
+  to start, and so does the worker, before it schedules anything; both exit with an error that names the
+  variable. Set it to `resend` (with `RESEND_API_KEY`) on every deployed service. A laptop keeps `console`.
+
 ## [0.0.141.87] - 2026-12-12
 
 ### Added — every source's last seven days at /admin/sources, and adding or pausing one without a deploy (T-015 phase 2)

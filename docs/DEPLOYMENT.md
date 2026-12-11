@@ -273,6 +273,7 @@ composite inside a composite.
    real `PRISM_EMAIL_PROVIDER` too: it emails the founders when collection stops under the
    LLM budget floor, when less than two days of credit remain, and when items are given up
    after repeated permanent failures (`common/alerts.py`, 0.0.117.0).
+   With `console` (the default) off localhost, the API and the worker refuse to start (0.0.141.88).
 
 ### 2.4 Verify
 
