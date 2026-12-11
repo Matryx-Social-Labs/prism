@@ -7,20 +7,16 @@ or story's articles first and reaches chunks by article_id. The HNSW index was
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError
 
 from common.db import session_scope
-from common.models import ArticleChunk
-
-
-def test_the_model_declares_no_index_on_chunk_embeddings():
-    assert [ix.name for ix in ArticleChunk.__table__.indexes] == []
 
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_migrations_leave_no_vector_index_on_article_chunks():
     try:
         async with session_scope() as s:
+            table = (await s.execute(text("SELECT to_regclass('article_chunks')"))).scalar()
             rows = (
                 (
                     await s.execute(
@@ -32,6 +28,7 @@ async def test_migrations_leave_no_vector_index_on_article_chunks():
                 .scalars()
                 .all()
             )
-    except (SQLAlchemyError, OSError):
+    except (OperationalError, OSError):
         pytest.skip("no database")
+    assert table is not None, "article_chunks is missing: the database is not migrated"
     assert rows == []

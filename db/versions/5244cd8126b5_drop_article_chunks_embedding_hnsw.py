@@ -12,11 +12,13 @@ was only written: every chunk insert walked the graph and pushed pages readers
 need out of a 6 GB container's file cache. An index is not stored data: the
 downgrade rebuilds it from article_chunks.embedding.
 
-lock_timeout 0 (db/README.md): DROP CONCURRENTLY waits for older transactions on
-article_chunks without blocking anyone; a 5 s timeout part-way would leave an
-INVALID index that is still written. statement_timeout 0: the migration role has
-none today, and the downgrade's serial rebuild of ~955k vectors takes far longer
-than any timeout would allow.
+Upgrade lock_timeout 30 s: DROP CONCURRENTLY waits for every transaction holding
+a lock on article_chunks (a nightly pg_dump, a stuck worker transaction). Unbounded,
+the API container would not start for as long as that lasts. Bounded, a failed wait
+fails the deploy fast, the old release keeps serving, and the next deploy finishes
+the drop: IF EXISTS drops an INVALID leftover too. The downgrade is a CREATE, so it
+keeps lock_timeout 0 (db/README.md). statement_timeout 0 in both: the migration role
+has none today, and the serial rebuild of ~955k vectors outlasts any limit.
 """
 
 from collections.abc import Sequence
@@ -31,7 +33,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     with op.get_context().autocommit_block():
-        op.execute("SET lock_timeout = 0")
+        op.execute("SET lock_timeout = '30s'")
         op.execute("SET statement_timeout = 0")
         # IF EXISTS also drops an INVALID leftover of an interrupted run.
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS ix_article_chunks_embedding_hnsw")
