@@ -18,7 +18,7 @@ from tests.test_verified_tier import _at, _db_reachable, _direction, _event_with
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
-NEAR_SQL = "x.story_id = :s"  # a fragment only the near-members query has
+NEAR_SQL = "story_events x"  # the near-members query; the tests call _near_members alone
 
 
 async def _seeded(s, g: list[float], tag: str):
@@ -51,7 +51,6 @@ def _spy(s, seen: list):
         return await execute(statement, *args, **kwargs)
 
     s.execute = spied
-    return execute
 
 
 async def test_the_default_is_exact():
@@ -69,8 +68,9 @@ async def test_exact_sorts_every_member_and_matches_a_brute_force_ranking(monkey
         _spy(s, seen)
         got = await stories._near_members(s, sid, probe)
         assert got == _brute_force(g, gists)
-        (sql, _), = seen
+        (sql, mode), = seen
         assert "<=> CAST(:vec AS vector)) + 0" in sql, "the index-defeating form keeps the sort exact on every run"
+        assert mode != "force_custom_plan"
         await s.rollback()
 
 

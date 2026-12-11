@@ -143,6 +143,7 @@ def _fresh_big_story_ids():
 
     stories._big_ids = None
     yield
+    stories._big_ids = None
 
 
 # --- PRISM_REQUIRE_DB: make skip-as-pass impossible in CI ---------------------
