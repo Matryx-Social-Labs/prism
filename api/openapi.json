@@ -7536,16 +7536,6 @@
               "title": "Event Id",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Authorization",
-              "type": "string"
-            }
           }
         ],
         "responses": {

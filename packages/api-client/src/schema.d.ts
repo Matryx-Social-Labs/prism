@@ -4075,9 +4075,7 @@ export interface operations {
     events_get_event: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string;
-            };
+            header?: never;
             path: {
                 event_id: string;
             };
