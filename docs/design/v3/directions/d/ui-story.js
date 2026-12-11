@@ -42,7 +42,7 @@
     var prov = S.status === 'provisional';
     return '<div class="st-id"><p class="label st-subj">' + esc(P.subject(S.sector)) + '</p>' + (prov ? UI.state(t('provisional')) : '') + UI.test(S) +
       '<h1 class="head st-name"' + la('en') + '>' + esc(S.label) + '</h1>' + (prov ? '<p class="body">' + esc(t('provisionalSentence')) + '</p>' : '') +
-      (S.outlets === 1 ? UI.oneSource() : '') + '<div class="st-line">' + span(S) + UI.follow(true) + '</div>' +
+      (S.outlets === 1 ? UI.oneSource() : '') + '<div class="st-line">' + span(S) + UI.follow(S.label) + '</div>' +
       (quiet ? UI.state(t('quiet', { d: quiet })) : '') + '</div>';
   }
   // Latest or Began: its label and time, the development's headline (a link to its record), whose headline it is,

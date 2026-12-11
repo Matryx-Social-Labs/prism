@@ -67,13 +67,36 @@
     lensFree: ['{n} lens readings a day with a free account', 'मुफ़्त खाते के साथ रोज़ {n} लेंस पढ़ाई', 'ಉಚಿತ ಖಾತೆಯೊಂದಿಗೆ ದಿನಕ್ಕೆ {n} ಲೆನ್ಸ್ ಓದುಗಳು', 'مفت اکاؤنٹ کے ساتھ روزانہ {n} لینس مطالعے'],
     lensThrough: ['Read this story through the {lens} lens:', 'इस ख़बर को {lens} लेंस से पढ़ें:', 'ಈ ಸುದ್ದಿಯನ್ನು {lens} ಲೆನ್ಸ್ ಮೂಲಕ ಓದಿ:', 'اس خبر کو {lens} لینس سے پڑھیں:'],
     signIn: ['Sign in to keep reading', 'पढ़ते रहने के लिए साइन इन करें', 'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', 'پڑھتے رہنے کے لیے سائن ان کریں'],
-    writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…']
+    writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…'],
+    // From here, phase 2c's: English in every language, since the web has no translation of them (ruling B7, README 7).
+    // said once before a record's reports (ruling M3): no mark on each link, the outlet is named before its headline
+    reportsLeave: ['Each headline opens its report on the publisher\'s site.'],
+    // spec 02 (What opens from Following; Could not save), verbatim; the state words of a switch (spec 03's on / off; T-046)
+    alertsStory: ['Alerts for this story'],
+    alertsWhen: ['When a development is reported by 2 or more outlets. At most 3 a day.'],
+    unfollow: ['Unfollow'],
+    unfollowed: ['Unfollowed.'], // spec 02's message, said (a status) with no Undo: the control in place is the undo
+    notSaved: ['That did not save. Try again.'], // in place, an alert, in a head and a row alike (ruling C1): never a toast
+    on: ['On'],
+    off: ['Off'],
+    // ruling R1 1B: a record's corrected line and its Corrections section (DESIGN.md, Numbers)
+    corrected: ['Corrected {day}'],
+    corrSource: ['The outlet corrected its report.'],
+    corrPrism: ['{brand} corrected its own error.']
   };
   function dt(key, vars) { // a number is printed as a count; a name as it is
-    var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
-    return s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
+    var own = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)], s = own || UI.ltr(DS[key][0]); // one string: English everywhere (README 7)
+    vars = Object.assign({ brand: P.brand.name }, vars);
+    s = s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
+    return own ? s : UI.en(s);
   }
   UI.dt = dt;
+  // English in a right-to-left page is isolated left to right (LRI ... PDI), so its full stop stays at its end
+  UI.ltr = function (x) { return P.params.lang !== 'en' && P.dirOf(P.params.lang) === 'rtl' ? '\u2066' + x + '\u2069' : x; };
+  // An English fallback string in another language's page (ruling X3): it carries the mark, and the element that holds
+  // it writes lang="en" (lx), so it is read in an English voice and set at Latin size and leading (tokens.css [lang]:lang(en))
+  UI.en = function (x) { var o = new String(x); o.en = true; return o; }; // eslint-disable-line no-new-wrappers
+  function lx(x) { return x && x.en ? ' lang="en"' : ''; }
   // a D sentence with a lens's English name in it, isolated (and bold in the lens's hue where o.b)
   function withName(key, name, vars, b) {
     var tag = b ? 'b' : 'bdi';
@@ -109,10 +132,22 @@
     var tag = o.href ? 'a' : 'button';
     return '<' + tag + (o.href ? ' href="' + o.href + '"' : ' type="button"') + ' class="btn' + (o.main ? ' btn--main' : '') + (o.cls ? ' ' + o.cls : '') + '"' +
       (o.busy ? ' aria-busy="true"' : '') + (o.disabled ? ' aria-disabled="true"' : '') + (o.attrs || '') + '>' +
-      (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span>' + esc(label) + '</span></' + tag + '>';
+      (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span' + lx(label) + '>' + esc(label) + '</span></' + tag + '>';
   };
   UI.shareSt = '<span class="share-st" role="status"></span>'; // drawn empty with Share, so its first line is announced
-  UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow' }); }; // the label says the state (no aria-pressed too)
+  // Follow (spec 02; ruling R3): outlined everywhere; its word says the state (no aria-pressed), and the story's name
+  // completes its accessible name ("Follow {story}"). Its four words share one grid cell, so it is as wide as the longest
+  // in every language and never changes size when pressed (ruling M5). state: one of FOLLOW_WORDS (the sheet draws busy)
+  var FOLLOW_WORDS = ['follow', 'followingState', 'followBusy', 'unfollowBusy'];
+  function followAttrs(w) { // busy: aria-busy and aria-disabled; Following: it opens a dialog (spec 02, What opens)
+    return (/Busy$/.test(w) ? ' aria-busy="true" aria-disabled="true"' : '') + (w === 'followingState' ? ' data-on aria-haspopup="dialog" aria-expanded="false"' : '');
+  }
+  UI.follow = function (story, state) {
+    var w = state || 'follow';
+    return '<button type="button" class="btn" data-follow' + followAttrs(w) + '><span class="fw">' + FOLLOW_WORDS.map(function (k) {
+      return '<span data-w="' + k + '"' + (k === w ? ' class="on"' : '') + '>' + esc(t(k)) + '</span>';
+    }).join('') + '</span><span class="vh"' + la('en') + '> ' + esc(story) + '</span></button>';
+  };
   UI.subjects = function (rows) { // All, then the subjects the rows have, most rows first
     var n = {};
     rows.forEach(function (r) { var k = r.subject.split('.')[0]; n[k] = (n[k] || 0) + 1; });
@@ -128,17 +163,69 @@
       codes.map(function (c) { return Array.isArray(c) ? chip(c[0], sel, c[1]) : chip(c, sel); }).join('') +
       '<button type="button" class="chip chip-more" hidden></button></div>';
   };
-  UI.field = function (val, cls, h1) { // the search field; h1: its label is the page's heading
+  UI.field = function (val, cls, h1, err) { // the search field; h1: its label is the page's heading; err: the id of its error line
     var fid = id('q'), lab = '<label class="label" for="' + fid + '">' + esc(t('navSearch')) + '</label>';
     return (h1 ? '<h1>' + lab + '</h1>' : lab) + '<div class="field' + (cls ? ' ' + cls : '') + '">' + icon('search') +
-      '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto">' +
+      '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto"' + (err ? ' aria-invalid="true" aria-describedby="' + err + '"' : '') + '>' +
       (val ? '<button type="button" class="linkish" data-clear>' + esc(t('clear')) + '</button>' : '') + '</div>';
+  };
+  // A switch (form-inputs.md; ruling B1): the whole row is the control, a button with role="switch"; its name is the
+  // label, its sentence the description; the state is the word beside the capsule (On / Off), never the knob's place
+  // alone. Only where the press takes effect at once (Following's panel, /you); a choice confirmed later is choice
+  // rows. o: {cls (is-focus, is-pressed), attrs}
+  UI.switchRow = function (label, desc, on, o) {
+    o = o || {};
+    var lid = id('swl'), did = id('swd');
+    return '<button type="button" class="sw' + (o.cls ? ' ' + o.cls : '') + '" role="switch" aria-checked="' + !!on + '" aria-labelledby="' + lid + '"' +
+      (desc ? ' aria-describedby="' + did + '"' : '') + (o.attrs || '') + '><span class="sw-l" id="' + lid + '"' + lx(label) + '>' + esc(label) + '</span>' +
+      (desc ? '<span class="sw-d" id="' + did + '"' + lx(desc) + '>' + esc(desc) + '</span>' : '') + '<span class="sw-c" aria-hidden="true"><span class="sw-w"' + lx(dt('on')) + '>' +
+      '<span data-w="on"' + (on ? ' class="on"' : '') + '>' + esc(dt('on')) + '</span><span data-w="off"' + (on ? '' : ' class="on"') + '>' + esc(dt('off')) + '</span></span>' +
+      '<span class="sw-t"></span></span></button>';
+  };
+  // A text field (form-inputs.md): the label above, the help under it; an error is words in an alert under the field
+  // (ruling R4 4A), never the 2 px edge. The busy line (a polite status) and the alert are in the page from the start,
+  // empty, and the words are written into them (ruling X9); an empty one takes no room (tokens.css .tf > p:empty).
+  // o: {type, value, help, err (the error line's words), busy (Saving… replaces the help), cls, autocomplete}
+  UI.textField = function (label, o) {
+    o = o || {};
+    var fid = id('tf'), hid = id('tfh'), bid = id('tfb'), eid = id('tfe'), help = o.busy ? null : o.help, desc = [help ? hid : null, bid, eid].filter(Boolean).join(' ');
+    return '<div class="tf"' + (o.busy ? ' aria-busy="true"' : '') + '><label class="label" for="' + fid + '"' + lx(label) + '>' + esc(label) + '</label>' +
+      '<input class="tf-i' + (o.cls ? ' ' + o.cls : '') + '" id="' + fid + '" type="' + (o.type || 'text') + '" value="' + esc(o.value || '') + '"' +
+      (o.autocomplete ? ' autocomplete="' + o.autocomplete + '"' : '') + ' dir="auto" aria-describedby="' + desc + '"' + (o.err ? ' aria-invalid="true"' : '') + (o.busy ? ' readonly' : '') + '>' +
+      (help ? '<p class="tf-h" id="' + hid + '"' + lx(help) + '>' + esc(help) + '</p>' : '') +
+      '<p class="tf-h" id="' + bid + '" role="status"' + lx(o.busy) + '>' + (o.busy ? esc(o.busy) : '') + '</p>' +
+      '<p class="state" id="' + eid + '" role="alert"' + lx(o.err) + '>' + (o.err ? esc(o.err) : '') + '</p></div>';
+  };
+  // A native select styled as the small field, with the disclosure icon; after: text beside it (a time's zone).
+  // opts: [[value, label, lang]]. o: {value, help, after, cls}
+  UI.select = function (label, opts, o) {
+    o = o || {};
+    var fid = id('sel'), hid = id('selh');
+    return '<div class="tf"><label class="label" for="' + fid + '"' + lx(label) + '>' + esc(label) + '</label><span class="sel-row"><span class="sel">' +
+      '<select id="' + fid + '"' + (o.cls ? ' class="' + o.cls + '"' : '') + (o.help ? ' aria-describedby="' + hid + '"' : '') + '>' + opts.map(function (x) {
+        return '<option value="' + esc(x[0]) + '"' + (x[0] === o.value ? ' selected' : '') + (x[2] ? la(x[2]) : '') + '>' + esc(x[1]) + '</option>';
+      }).join('') + '</select>' + icon('chevron', 'i--s') + '</span>' + (o.after ? '<span class="facts">' + esc(o.after) + '</span>' : '') + '</span>' +
+      (o.help ? '<p class="tf-h" id="' + hid + '"' + lx(o.help) + '>' + esc(o.help) + '</p>' : '') + '</div>';
+  };
+  // Choice rows (form-inputs.md; rulings B2, B3): the real input visually hidden, the row its label; chosen is the 2 px ink
+  // edge, ink and weight 600, and in a multiple choice a check icon too, a run of chosen rows one edge. Never native
+  // radios. items: [[value, name, lang, second line]]; legend null: o.titled, the id of the sheet's title, names the group
+  UI.choices = function (legend, items, o) { // o: {multi, chosen: [values], desc, name, titled, cls: {value: 'is-focus'}}
+    o = o || {};
+    var nm = o.name || id('ch'), did = o.desc ? id('chd') : '';
+    return '<fieldset class="chs"' + (legend ? '' : ' aria-labelledby="' + o.titled + '"') + (did ? ' aria-describedby="' + did + '"' : '') + '>' + (legend ? '<legend class="label"' + lx(legend) + '>' + esc(legend) + '</legend>' : '') +
+      (did ? '<p class="sec-l" id="' + did + '"' + lx(o.desc) + '>' + esc(o.desc) + '</p>' : '') + '<div class="ch-list">' + items.map(function (x) {
+        var on = (o.chosen || []).indexOf(x[0]) >= 0, st = (o.cls || {})[x[0]];
+        return '<label class="ch' + (st ? ' ' + st : '') + '"><input class="vh" type="' + (o.multi ? 'checkbox' : 'radio') + '" name="' + nm + '" value="' + esc(x[0]) + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="ch-t"><span class="ch-l"' + (x[2] ? la(x[2]) : lx(x[1])) + '>' + esc(x[1]) + '</span>' + (x[3] ? '<span class="ch-s"' + lx(x[3]) + '>' + esc(x[3]) + '</span>' : '') + '</span>' +
+          icon('check', 'ch-k') + '</label>';
+      }).join('') + '</div></fieldset>';
   };
 
   // ---- Words about a thing ----
   UI.state = function (text, o) { // o: {one: the ring, which means one source; attrs}
     o = o || {};
-    return '<p class="state"' + (o.attrs || '') + '>' + (o.one ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(text) + '</p>';
+    return '<p class="state"' + lx(text) + (o.attrs || '') + '>' + (o.one ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(text) + '</p>';
   };
   UI.oneSource = function () { return UI.state(t('oneSource'), { one: true }); };
   function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
@@ -152,6 +239,13 @@
   };
   // the outlet isolated (first-strong isolate), so a right-to-left line keeps the colon where it belongs
   UI.credit = function (ph) { return esc(t('photoCredit', { outlet: '\u2068' + ph.creditOutlet + '\u2069' })); };
+  // a cover's photograph that fails: the no-photograph form, and its credit goes with it (ruling M6)
+  UI.photoFailed = function (img) {
+    var cv = img.closest('.cv');
+    cv.classList.add('cv--bare');
+    cv.querySelectorAll('.pos .cr').forEach(function (c) { c.remove(); });
+    img.parentNode.remove();
+  };
 
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
   // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
@@ -307,9 +401,8 @@
   UI.cover = function (it, o) {
     o = o || {};
     var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? UI.credit(ph) : '', q = o.quote === true ? it.quote : o.quote;
-    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" ' +
-      'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
-      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" onerror="UI.photoFailed(this)"></figure>' : '') + // the alt says the credit; the visible credit is not said again (R5)
+      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr" aria-hidden="true">' + cr + '</span>' : '') + '</p>' +
       UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) + (q ? UI.quote(q) : '') + '</div></article>';
   };
   // A row: the headline and whose it is, languages · time, "<Lens> reading" when the chosen lens reads it, then the
@@ -326,11 +419,17 @@
       '<span class="ri-c" role="img" aria-label="' + esc(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '"><span class="ri-n" dir="ltr">' + esc(P.count(it.outlets)) +
       '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span>') + '</' + tag + '>';
   };
-  UI.reportRow = function (r) { // one report: its time in the gutter, the outlet and [n], the headline as printed, linking to it
+  // one report: its time in the gutter, the outlet (in ink), the headline as printed, linking to it in the same tab.
+  // No [n]: no brief prints a citation it would match (ruling R2 2B, an Open item for T-084)
+  // leave: the id of the said-once sentence that the publisher's site opens, each link's description (ruling X14)
+  UI.reportRow = function (r, leave) {
     return '<li><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + outletName(r.outlet) +
-      (r.n ? ' <span class="mono" dir="ltr">[' + r.n + ']</span>' : '') + '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + '>' + esc(r.title) + '</a></div></li>';
+      '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + (leave ? ' aria-describedby="' + leave + '"' : '') + '>' + esc(r.title) + '</a></div></li>';
   };
-  UI.reports = function (list) { return '<ol class="reps">' + list.map(UI.reportRow).join('') + '</ol>'; };
+  UI.reports = function (list) {
+    var said = dt('reportsLeave'), lid = id('leave');
+    return '<p class="vh" id="' + lid + '"' + lx(said) + '>' + esc(said) + '</p><ol class="reps">' + list.map(function (r) { return UI.reportRow(r, lid); }).join('') + '</ol>';
+  };
 
   // ---- Sections of a record: who reported it, the exact words, the story over days. Ink: a name, a figure, a rule ----
   UI.sectionsOf = function (it, o) { // o.hero: the outlets are the count figure, so `who` does not print them twice
@@ -439,12 +538,29 @@
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
-  UI.panel = function (pid, title, body, o) { // o: {static}: drawn open on the component sheet
+  // o: {static: drawn open on the component sheet; lang: the title's; cls; anchor: spec 02's non-modal form (no Close,
+  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the scrolling body, always in view; one
+  // that dismisses it carries data-close, and then the head has no Close (one close) and focus starts on the title;
+  // hid: the title's id, when the body needs it (a choice group the title names)}. The body is a Tab stop, a region named
+  // by the title, only while it scrolls (UI.scrollStop; ruling X15)
+  UI.panel = function (pid, title, body, o) {
     o = o || {};
-    var hid = id('ph');
-    return '<dialog class="panel' + (o.static ? ' panel--static' : '') + '"' + (pid ? ' id="' + pid + '"' : '') + ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') +
-      '><div class="panel-head"><h2 class="sec-h" id="' + hid + '">' + esc(title) + '</h2>' + UI.button(t('close'), { icon: 'close', attrs: ' data-close' }) + '</div>' +
-      '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">' + body + '</div></dialog>';
+    var hid = o.hid || id('ph'), oneClose = o.anchor || (o.acts && /data-close/.test(o.acts));
+    return '<dialog class="panel' + (o.static ? ' panel--static' : '') + (o.anchor ? ' panel--anchor' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (pid ? ' id="' + pid + '"' : '') +
+      ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="sec-h" id="' + hid + '"' + (la(o.lang) || lx(title)) + (oneClose && !o.anchor && !o.static ? ' tabindex="-1" autofocus' : '') + '>' + esc(title) + '</h2>' +
+      (oneClose ? '' : UI.button(t('close'), { icon: 'close', attrs: ' data-close' })) + '</div>' +
+      '<div class="panel-body">' + body + '</div>' +
+      (o.acts ? '<div class="panel-acts">' + o.acts + '</div>' : '') + '</dialog>';
+  };
+  // What opens from Following (spec 02): the alerts switch, then Unfollow, the outlined button it is in every panel (an
+  // action, not a choice; ruling X10)
+  UI.followBody = function (on) {
+    return UI.switchRow(dt('alertsStory'), dt('alertsWhen'), on) + UI.button(dt('unfollow'), { attrs: ' data-unfollow' });
+  };
+  UI.scrollStop = function (b) {
+    var on = b.scrollHeight > b.clientHeight;
+    if (on) { b.tabIndex = 0; b.setAttribute('role', 'region'); b.setAttribute('aria-labelledby', b.closest('dialog').getAttribute('aria-labelledby')); }
+    else ['tabindex', 'role', 'aria-labelledby'].forEach(function (a) { b.removeAttribute(a); });
   };
   UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: the words alone
     if (!S.outletsByLanguage) return '<p class="facts">' + esc(t('notCounted')) + '</p>'; // the words alone, no dash (R21)
@@ -455,8 +571,8 @@
   };
   UI.toast = function (text, o) { return '<p class="toast' + (o && o.static ? ' toast--static' : '') + '" role="status" aria-live="polite">' + (text ? icon('check', 'i--s') + esc(text) : '') + '</p>'; };
   // An area's one live region: drawn empty, its words written SAY_MS later (UI.fit), so it is announced; a region
-  // created with its words often is not (a11y H2). html: escaped markup; cls: 'vh' (read, not shown); role: status or alert
-  UI.status = function (html, cls, role) { return '<p class="' + (cls || 'vh') + '" role="' + (role || 'status') + '" data-say="' + esc(html) + '"></p>'; };
+  // created with its words often is not (a11y H2). html: escaped markup; cls: 'vh' (read, not shown); role: status or alert; attrs (lang)
+  UI.status = function (html, cls, role, attrs) { return '<p class="' + (cls || 'vh') + '" role="' + (role || 'status') + '"' + (attrs || '') + ' data-say="' + esc(html) + '"></p>'; };
   // still blocks the shape of a row, busy, hidden from assistive technology; the area's status says Loading (no status inside)
   UI.loading = function (n) {
     var one = '<span aria-hidden="true"><i class="skel" style="width:92%;height:1.4em"></i><i class="skel" style="width:64%;height:1.4em;margin-top:6px"></i><i class="skel" style="width:40%;margin-top:12px"></i></span>';
@@ -611,7 +727,7 @@
   function toast(root, text) {
     var el = root.querySelector('.toast:not(.toast--static)') || document.querySelector('.toast:not(.toast--static)');
     if (!el) return;
-    el.innerHTML = icon('check', 'i--s') + esc(text);
+    el.innerHTML = icon('check', 'i--s') + '<span' + lx(text) + '>' + esc(text) + '</span>';
     el.classList.add('is-on');
     clearTimeout(el.timer);
     el.timer = setTimeout(function () {
@@ -627,11 +743,78 @@
     if (groups.length) groups.forEach(function (g) { g.hidden = code !== 'all' && g.dataset.group !== code; });
     else scope.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
   }
-  function follow(root, el) { // the label says the state, then one line says so (the toast is Follow's alone)
-    var on = !el.hasAttribute('data-on');
+  // Follow: busy in place (its word, aria-busy, aria-disabled; focus stays), then Following and the toast with no
+  // control (DESIGN.md; ruling R3 3C). D has no request, so the busy word shows FOLLOW_MS
+  var FOLLOW_MS = 600;
+  function followSet(el, w) {
+    el.querySelectorAll('.fw > span').forEach(function (s) { s.classList.toggle('on', s.dataset.w === w); });
+    var busy = /Busy$/.test(w), on = w === 'followingState';
+    ['aria-busy', 'aria-disabled'].forEach(function (a) { if (busy) el.setAttribute(a, 'true'); else el.removeAttribute(a); });
     el.toggleAttribute('data-on', on);
-    el.querySelector('span').textContent = t(on ? 'followingState' : 'follow');
-    if (on) toast(root, t('followingState'));
+    if (on) { el.setAttribute('aria-haspopup', 'dialog'); el.setAttribute('aria-expanded', 'false'); } else { el.removeAttribute('aria-haspopup'); el.removeAttribute('aria-expanded'); }
+  }
+  UI.followSet = followSet;
+  function follow(root, el) {
+    if (el.getAttribute('aria-busy') === 'true') return;
+    if (el.hasAttribute('data-on')) { UI.openFollowing(root, el); return; }
+    followSet(el, 'followBusy');
+    setTimeout(function () { followSet(el, 'followingState'); toast(root, t('followingState')); }, FOLLOW_MS);
+  }
+  // The panel's Unfollow: busy in place, then Follow again and the toast "Unfollowed." with no control (the control in
+  // place is the undo). The story's alert setting is kept, so a re-follow restores it (ruling C2)
+  function unfollow(root, el) {
+    followSet(el, 'unfollowBusy');
+    setTimeout(function () { followSet(el, 'follow'); toast(root, dt('unfollowed')); }, FOLLOW_MS);
+  }
+  // Pressing Following opens spec 02's panel: at compact (under 600, spec 05) the modal sheet, named by the story, with
+  // Close; from medium the non-modal panel anchored under the control, next in tab order, closing on Escape, on a press
+  // outside and when focus leaves it. aria-expanded says it is open; focus starts on the switch and returns to the control
+  var MEDIUM = 600; // spec 05's medium size class; tokens.css has no query at 600, so this is the one place it is written
+  UI.openFollowing = function (root, el) {
+    var open = el.nextElementSibling;
+    if (open && open.matches('dialog.panel--anchor[open]')) { open.close(); return; } // a second press closes it
+    var anchor = window.innerWidth >= MEDIUM, story = el.querySelector('.vh').textContent.trim(), w = document.createElement('div');
+    w.innerHTML = UI.panel(null, story, UI.followBody(el.dataset.alerts === 'on'), { anchor: anchor, lang: 'en' });
+    var d = w.firstChild;
+    d.opener = el;
+    el.setAttribute('aria-expanded', 'true');
+    if (anchor) { el.after(d); d.show(); place(d, el); } else { (el.closest('.shell') || root).appendChild(d); d.showModal(); UI.scrollStop(d.querySelector('.panel-body')); }
+    var outside = function (e) {
+      if (d.contains(e.target) || el.contains(e.target)) return; // a press on the control is its own: the second press closes
+      if (e.target.closest && e.target.closest('a,button,input,select,textarea,[tabindex]')) d.opener = null; // the press goes where it was aimed
+      d.close();
+    };
+    var gone = new AbortController(); // the document's and the window's listeners go with the panel, on one path
+    if (anchor) {
+      document.addEventListener('pointerdown', outside, { capture: true, signal: gone.signal });
+      window.addEventListener('resize', function () { d.close(); }, { signal: gone.signal }); // placed once: a resize closes it, never misplaces it
+      d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); d.close(); } });
+      // focus leaving closes it, but not to the control: the control's own press then closes it (ruling X4)
+      d.addEventListener('focusout', function (e) { var to = e.relatedTarget; if (to && !d.contains(to) && !el.contains(to)) { d.opener = null; d.close(); } });
+    }
+    d.addEventListener('close', function () { // the document's capture listener has returned focus already
+      gone.abort();
+      var again = el.nextElementSibling && el.nextElementSibling.matches('dialog.panel--anchor[open]'); // a newer panel is open
+      if (el.hasAttribute('aria-haspopup') && !again) el.setAttribute('aria-expanded', 'false'); // not after an Unfollow (it is Follow again)
+      d.remove();
+    });
+    d.querySelector('[role="switch"]').focus();
+  };
+  // under its control, its start on the control's start (mirrored right to left), kept inside the page's gutters
+  function place(d, el) {
+    var a = el.getBoundingClientRect(), op = d.offsetParent, o = (op && op !== document.body ? op : document.documentElement).getBoundingClientRect();
+    var g = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) || 0, vw = document.documentElement.clientWidth, wd = d.offsetWidth;
+    var x = getComputedStyle(el).direction === 'rtl' ? a.right - wd : a.left;
+    x = Math.max(g, Math.min(x, vw - wd - g));
+    d.style.left = (x - o.left) + 'px';
+    d.style.top = (a.bottom - o.top + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-2'))) + 'px';
+  }
+  function toggle(sw) { // a switch: its state and its word (the board's other forms are inputs, which the browser toggles)
+    var on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', String(on));
+    sw.querySelectorAll('.sw-w > span').forEach(function (s) { s.classList.toggle('on', s.dataset.w === (on ? 'on' : 'off')); });
+    var d = sw.closest('dialog');
+    if (d && d.opener && d.opener.hasAttribute('data-follow')) d.opener.dataset.alerts = on ? 'on' : 'off'; // the story's own setting
   }
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
@@ -651,8 +834,15 @@
     el.setAttribute('aria-busy', 'true'); el.setAttribute('aria-disabled', 'true');
     setTimeout(function () { root.dispatchEvent(new CustomEvent('retry')); }, RETRY_MS);
   }
+  function offBox(d, e) { var r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom; }
+  var scrimPressed = null; // the modal sheet whose scrim the current press began on
+  function onDown(e) { var d = e.target; scrimPressed = d.matches && d.matches('dialog.panel:modal') && offBox(d, e) ? d : null; }
   function onClick(root, e, keep) {
-    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow],[data-retry]');
+    var dg = e.target;
+    // a press on the scrim (outside the sheet's box) closes it (ruling R9), only when it began there: a drag from inside
+    // the sheet released on the scrim keeps it open (ruling X4)
+    if (dg.matches && dg.matches('dialog.panel:modal')) { if (scrimPressed === dg && offBox(dg, e)) dg.close(); return; }
+    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow],[data-retry],.sw[role="switch"],[data-unfollow]');
     root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.textContent = ''; });
     if (!el) return;
     if (el.classList.contains('lk')) { // a keyboard press (detail 0) swaps at once; in the sheet of lenses a tap, Enter or Space also closes it
@@ -663,8 +853,11 @@
       var d = document.getElementById(el.dataset.open);
       if (!d) return; // the component sheet's compact demos have no sheet to open
       d.opener = el; d.showModal(); d.querySelectorAll('.bar').forEach(function (b) { seat(b, true); });
+      d.querySelectorAll('.panel-body').forEach(UI.scrollStop);
     }
     else if (el.hasAttribute('data-follow')) follow(root, el);
+    else if (el.matches('.sw[role="switch"]')) toggle(el);
+    else if (el.hasAttribute('data-unfollow')) { var pd = el.closest('dialog'), ctl = pd && pd.opener; if (pd) pd.close(); if (ctl) unfollow(root, ctl); }
     else if (el.hasAttribute('data-retry')) retry(root, el);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
     else if (el.classList.contains('chip-more')) { // the row opens; focus goes to the first chip it revealed
@@ -733,6 +926,7 @@
       setTimeout(function () { if (el.dataset.say != null) { el.innerHTML = el.dataset.say; el.removeAttribute('data-say'); } }, SAY_MS);
     });
     root.querySelectorAll('.chips').forEach(UI.fitChips);
+    root.querySelectorAll('dialog[open]:not(.panel--anchor) > .panel-body').forEach(UI.scrollStop);
     lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
     requestAnimationFrame(function () {
       root.querySelectorAll('.bar').forEach(function (b) { fitBar(b); seat(b, true); b.classList.add('placed'); });
@@ -744,10 +938,12 @@
   UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
     var keep = !o || o.keep !== false;
     defs();
+    root.addEventListener('pointerdown', onDown);
     root.addEventListener('click', function (e) { onClick(root, e, keep); });
     root.addEventListener('keydown', function (e) { onKey(e, keep); });
-    // a row's ring is round the whole row (tokens.css): bring the row, not just its headline link, clear of the bar
-    root.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.ri'); if (r) r.scrollIntoView({ block: 'nearest' }); });
+    // a row's ring is round the whole row (tokens.css): bring the row, not just its headline link or its hidden input,
+    // clear of the bar or of a scrolling sheet's edge
+    root.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.ri, .ch'); if (r) r.scrollIntoView({ block: 'nearest' }); });
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
     if (document.fonts) document.fonts.addEventListener('loadingdone', function () { UI.fit(root); }); // a late face changes the names' widths, not the root's

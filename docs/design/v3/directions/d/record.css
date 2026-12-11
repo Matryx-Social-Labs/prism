@@ -16,11 +16,11 @@
 /* the record's photograph: after the brief (README §4: never before the headline), a band of light that dissolves
    into the ground at both edges, so it reads as the page's own light and not as a card */
 .rc-ph { position: relative; margin: var(--s-7) calc(-1 * var(--gutter)) 0; }
-.rc-ph img { display: block; width: 100%; height: 240px; object-fit: cover; object-position: 50% 35%; filter: var(--img);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
-          mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent); }
+.rc-ph img { display: block; width: 100%; height: var(--ph-band); object-fit: cover; object-position: 50% 35%; filter: var(--img);
+  -webkit-mask-image: var(--mask-band);
+          mask-image: var(--mask-band); }
 /* the credit under the band, on the ground (over the photograph it fell to 3.4:1) */
-.rc-ph figcaption { margin-top: var(--s-1); padding: 0 var(--gutter); text-align: end; color: var(--ink-2); }
+.rc-ph > p { margin-top: var(--s-1); padding: 0 var(--gutter); text-align: end; color: var(--ink-2); }
 
 /* From 1024: the record as a page of evidence, not one stretched column. The reading runs down the left (headline,
    count, brief, exact words, the story, the actions); who reported it is the ledger on the right, beside it from the
@@ -33,13 +33,13 @@
   .rc-top .head:lang(en) { font-size: var(--fs-head-d); }
   .rc > .brief { grid-column: 1; grid-row: 2; margin-top: var(--s-8); }
   .rc-ph { grid-column: 2; grid-row: 1; align-self: stretch; display: flex; flex-direction: column; margin: 0; margin-inline-end: calc(-1 * var(--page-x)); }
-  .rc-ph img { flex: 1; height: auto; min-height: 360px;
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+  .rc-ph img { flex: 1; height: auto; min-height: var(--ph-band-d);
+    -webkit-mask-image: var(--mask-band-d);
     -webkit-mask-composite: source-in;
-    mask-image: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent); mask-composite: intersect; }
-  .rc-ph img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
-    mask-image: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent); }
-  .rc-ph figcaption { padding: 0; padding-inline-end: var(--page-x); }
+    mask-image: var(--mask-band-d); mask-composite: intersect; }
+  .rc-ph img:dir(rtl) { -webkit-mask-image: var(--mask-band-d-rtl);
+    mask-image: var(--mask-band-d-rtl); }
+  .rc-ph > p { padding: 0; padding-inline-end: var(--page-x); }
   .rc > [data-sec="who"] { grid-column: 2; grid-row: 2 / -1; }
   .rc > [data-sec="words"] { grid-column: 1; grid-row: 3; }
   .rc > [data-sec="story"] { grid-column: 1; grid-row: 4; }

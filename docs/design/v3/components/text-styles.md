@@ -76,7 +76,7 @@ Only these. A new role is a change to DESIGN.md, not to a page.
 | state | what it looks like | where it exists |
 |---|---|---|
 | default | the role as the table sets it | every page |
-| hover | a headline that is a link underlines (1 px, offset 0.18em); a footer link turns ink and underlines; gated to `(hover: hover) and (pointer: fine)` | `a.open:hover`, `.foot-links a:hover` |
+| hover | a headline that is a link underlines (`primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`); a footer link turns ink and underlines; gated to `(hover: hover) and (pointer: fine)` | `a.open:hover`, `.foot-links a:hover` |
 | pressed | text that is a link takes the buttons' tone over its whole target, at once | rows, timeline entries, `.tb`, `.dest` |
 | focus | the ring goes round the link's target, not the glyphs; on a row it is drawn on the row; see Accessibility | every link |
 | disabled | does not apply: text is never disabled; an unavailable control's text is in `button.md` | |
@@ -111,7 +111,7 @@ All sizes are rem at a 16 px root, so a reader's text size applies. D's CSS stat
   Urdu never under 16 px: steps `1` and `2` become step `3`, weight 400 at every role, text-voice leading
   `primitive.lineHeight.urdu`. A run in another script inside a line keeps its own floor.
 - **Marking.** Every run not in the interface language carries `lang`, and `dir` where it runs the other way. Latin
-  names, digits and `[n]` inside Urdu are isolated (`bdi`). No letter-spacing and no capitals on a non-Latin script.
+  names and digits inside Urdu are isolated (`bdi`). No letter-spacing and no capitals on a non-Latin script.
   Italic is for Latin quotes only.
 - **Worst cases** (D's `?stress=1`): a long Malayalam outlet name in a fact line; a five-digit count; a long Urdu
   headline among Latin rows; a three-digit bare count in Urdu at 320 (fixed in D by the shrinking figure).

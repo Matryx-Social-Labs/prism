@@ -3,6 +3,30 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.93] - 2026-12-12
+
+### Added — Design System v3, phase 2c: nine more component specs (T-082 phase 2c)
+- **Nine component specs in `docs/design/v3/components/`:** state marker (the state line and the record's
+  Corrections section), report list item, follow control (with the panel it opens), form inputs (text field,
+  select, switch, choice rows), photograph, link, dialog (the sheet's task variant, centred from 1024, and the
+  anchored panel), and two short specs that say what the system does not contain and where the need goes:
+  icon button and tabs. Each follows the template: references for mobile and desktop, anatomy, variants, nine
+  states, sizes, content rules, accessibility, right and wrong uses, the native note, Open.
+- **`docs/design/v3/directions/d/components-2c.html`** draws the new components and states in both themes, with
+  Hindi and right-to-left frames. Following now opens the panel on D's pages.
+- **`docs/design/v3/measurements/phase-2c.md`:** the figures behind the specs, before and after each fix.
+
+### Changed
+- **`DESIGN.md`:** a correction is shown on the record; a field's error is words, never the 2 px ink edge; an
+  error is never a toast; underline means pressable words in a line; the check icon means "yes" and never stands
+  alone; a photograph's credit is said once and sits on the ground; no tabs, no segmented control other than the
+  lens bar, no icon-only control. Review M13 (the light photograph at desktop) stays open for phase 3.
+- **D's pages:** report rows lose `[n]`, take the focus ring on the row and say once that links open the
+  publisher's site; Follow is outlined everywhere and keeps its width; a foot sheet is full width on a phone and
+  closes on a backdrop press; a task sheet's actions stay in view; English fallback strings carry `lang="en"`.
+- **`design/tokens.v3.json` and the token check:** tokens for the new components and the photograph masks; the
+  check now also guards the sheet against the scrim and refuses a literal mask in a page's CSS.
+- Documents and static reference files only: nothing in the product reads them.
 ## [0.0.141.92] - 2026-12-12
 
 ### Fixed — a test run leaves `sources` and `users` as it found them (T-034-d)

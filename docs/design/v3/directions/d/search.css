@@ -58,25 +58,12 @@
 .pane-in { animation: fade-in var(--t-fade) var(--ease-out) both; }
 .pane-in.is-instant { animation: none; }
 /* a story: its name, its developments and latest in words (no figure: the large figure means outlets), the reports found in it */
+.sp > a.open { display: block; } /* a headline, not a link in a line: a block round a block, as the cover's (M4) */
 .sp .head { font-size: var(--fs-head-rec); line-height: 1.1; letter-spacing: -0.012em; }
 .sp > .facts { margin-top: var(--s-4); }
 .sp-h { margin-top: var(--s-7); font-size: var(--fs-ui); }
-/* a report: its cover, the photograph dissolving into the ground at the pane's top (as on a phone's Today) */
-.detail .cv { min-height: 0; }
-.detail .cv-img { position: relative; top: auto; inset-inline-end: auto; width: auto; height: 280px;
-  margin-block: calc(-1 * var(--s-6)) 0; margin-inline: calc(-1 * var(--s-6)) calc(-1 * var(--page-x)); }
-.detail .cv-img img, .detail .cv-img img:dir(rtl) {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
-          mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
-.detail .cv-cr { display: none; }
+/* a report: its cover in the pane is tokens.css's (component.cover.dissolve-pane, --cv-h-pane); here only the credit shows */
 .detail .cv .pos .cr { display: inline; }
-.detail .cv-t { width: auto; margin-top: -58px; padding-top: 0; }
-.detail .cv--bare .cv-t { margin-top: 0; }
-.detail .cv .head { font-size: var(--fs-head-rec); line-height: 1.1; letter-spacing: -0.012em; }
-.detail .cv .head:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; }
-.detail .cv .head:lang(ur) { line-height: var(--lh-head-ur); }
-.detail .cv .fig-n { font-size: var(--fs-fig); }
-.detail .cv .fig-t { font-size: var(--fs-ui); }
 
 /* A one-line headline's link: the base gives it a 44 px box, which left a gap above the facts; the target keeps 44 px
    by padding drawn back with a negative margin, so the row sets tight */

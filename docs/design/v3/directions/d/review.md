@@ -273,3 +273,15 @@ Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (befor
 - L9: closed by DESIGN.md §Numbers ("the way to those reports follows it"), which D meets: at 1440 the note is
   followed by "Who reported it · 21 outlets", a link to the record's list. One residue goes to T-046 (DESIGN.md Open
   items): "below" names a link, not a list printed under the note.
+
+## Disposition in phase 2c (T-082, 2026-12-12)
+
+Numbers from `.context/t082-2c/for-docs-3.md` (headless Chromium, one photograph).
+
+- M13: half closed. On a phone and in search's detail pane the mask now ends where the credit's line starts
+  (`component.cover.dissolve`, `dissolve-pane`), so the credit and "1 of n" stand on flat ground in both themes
+  (light, phone: credit min 5.39 → 6.85, "1 of n" 5.37 → 6.85; pane 5.60 / 5.59 → 6.85; dark 6.68 / 8.16 → 8.37)
+  and the milky tail under the phone's picture is shorter. The desktop bleach stays open, assigned to phase 3
+  (layouts) in DESIGN.md Open items: a fourth light-only form, the record band's shorter side ramp, to be measured on
+  five or more photographs, a bright one among them. The comparison board's three forms did not fix it (their
+  screenshots: `.context/t082-2c/boards/photo-form*`).

@@ -81,7 +81,7 @@ cool or saturated colour on a screen.
 | `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
 | `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
 | `hair` | ink at 12% | ink at 12% | a hairline: separates rows that have no count column; carries no state |
-| `scrim` | black at 66% | ink at 40% | behind an open sheet |
+| `scrim` | black at 66% | ink at 43% | behind an open sheet (light: the least that sets the sheet's white face at 3:1 against the dimmed page) |
 | `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, over its blurred, tone-mapped backdrop (Material) |
 | `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
 | `on-glass` · `on-glass-2` | `#EEEBE5` · `#CBC6BE` | `#161513` · `#4A4741` | a name on the bar: chosen Reader · resting |
@@ -119,15 +119,22 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
   this file holds in both themes and is measured in both.
 - **Photographs.** A publisher's photograph takes the theme's filter (`semantic.dark.img`, `semantic.light.img`)
   and dissolves into the ground through a mask (`component.cover.dissolve`, from 1024
-  `component.cover.dissolve-desktop`, mirrored right to left). Its credit, "Photograph: {outlet}", sits on the
-  ground beside or under the picture, never on it. A photograph is content, not decoration: its `alt` is never
+  `component.cover.dissolve-desktop`, mirrored right to left; in search's detail pane `component.cover.dissolve-pane`).
+  Its credit, "Photograph: {outlet}", sits on the ground beside or under the picture, never on it: on a phone and in
+  the pane the mask is gone where the credit's line starts, so the credit and "1 of n" stand on flat ground. A photograph is content, not decoration: its `alt` is never
   empty. The `alt` is the publisher's caption verbatim, with its `lang`; where there is none, "Photograph:
-  {outlet}"; never generated text. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
-  turns its block into the no-photograph form.
+  {outlet}"; never generated text. **Said once:** the `alt` carries it, and the visible credit beside or under the
+  picture is `aria-hidden`, so a screen reader hears it once. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
+  turns its block into the no-photograph form, and its credit goes with it (nothing credits a picture that is not shown).
+  Sizes: the cover `component.cover.photo-height` (248), from 1024 `photo-height-desktop` (540), in search's
+  detail pane `photo-height-pane` (280); a record's band `component.photo.band-height` (240), from 1024 a column
+  of at least `component.photo.band-min-height-desktop` (360), its masks `component.photo.dissolve-band` and
+  `dissolve-band-desktop`.
 - **More contrast** (`prefers-contrast: more`): `ink-3` steps up to `ink-2`; the bar becomes the ground with an
   ink rim, ink names and a 1.5 px ink line inside the chosen segment: the chosen mark, not a focus ring. **Forced colours:** system colours only;
   the bar is Canvas with a CanvasText rim, panes are CanvasText outlines, no drop is drawn, and the chosen
-  segment is Highlight with HighlightText, as a native radio.
+  segment is Highlight with HighlightText, as a native radio; so is a chosen choice row, and a switch that is on
+  is a Highlight track with a HighlightText knob (an off knob is CanvasText).
 
 **Contrast** (WCAG 2.x; produced by `node docs/design/v3/tokens-check.mjs` from the tokens, both themes). Text
 over the glass and over photographs is measured from pixels, worst pixel with the text hidden, in system.md §3;
@@ -199,6 +206,8 @@ every text pair there passes AA as well.
 | cyber chosen name on the drop, glass over #ffffff | 7.73 | 7.71 | 5.3 | yes |
 | search field edge: ink-3 on ground (non-text) | 5.83 | 5.27 | 3 | yes |
 | search field edge: ink-3 on raised, its fill (non-text) | 5.33 | 5.65 | 3 | yes |
+| sheet face: raised-2 on scrim over ground (non-text) | 1.21 | 3.08 | - / 3 | yes |
+| sheet edge: ink-3 on scrim over ground (non-text) | 6.07 | 1.91 | 3 / - | yes |
 | focus ring on ground (non-text) | 16.63 | 16.30 | 3 | yes |
 | focus ring on raised (non-text) | 15.20 | 17.49 | 3 | yes |
 | focus ring on raised-2 (non-text) | 14.28 | 18.25 | 3 | yes |
@@ -295,7 +304,7 @@ abut when each segment is at least 44 px.
 ## Shape
 
 Records are cut square: `primitive.radius.record` (2). A toast is `primitive.radius.toast` (12), a sheet
-`primitive.radius.sheet` (16; top corners only on a phone). Controls are capsules: `primitive.radius.control`
+`primitive.radius.sheet` (16; top corners only where it rises from the foot, under 1024). Controls are capsules: `primitive.radius.control`
 (22); a bar segment and the drop over it `primitive.radius.seat` (23); the bar `primitive.radius.bar` (28).
 
 No cards: no fill behind a row, no box around a record. The capsule is a control's shape and nothing else's.
@@ -333,6 +342,20 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
   field's hairline in `ink-3` (the search field's included: a control's boundary needs 3:1, and `ink-3` gives it
   on the ground and on the field's raised fill, rows of the contrast table), and the 2 px ink edge of a chosen or
   current item.
+- **The 2 px ink edge means chosen or current, and nothing else: never an error.** A field in error keeps its
+  `ink-3` hairline; the error is words under it, in a `role="alert"` element already in the page, with
+  `aria-invalid="true"` and `aria-describedby` on the input.
+- **A switch** is an ink capsule with its state word beside it ("On", "Off"; the word says the state, the knob and
+  the fill repeat it), the whole row its target. It is used only where the press takes effect at once (the alerts
+  in what opens from Following, `/you`); a choice that waits for a confirming action (Turn on, Save) is choice rows.
+- **Choice rows**: one choice is a row, the row the input's label, the input never drawn by the platform (no native
+  radio or checkbox: an empty ring and a filled dot already mean one source and many). Chosen in a single choice is
+  the 2 px ink edge, ink and 600; in a multiple choice the check icon too, and a run of adjacent chosen rows draws one
+  edge round the run, never stacked boxes. A multiple choice says in words that several may be chosen.
+- **A sheet's edge** is a hairline in `ink-3`; its head's divider stays `hair`. The open sheet stands 3:1 against the
+  scrimmed page by its face in light (the scrim is set to the least that gives it) and by that hairline in dark, where no
+  scrim lifts `raised-2` to 3:1 over black (rows of the contrast table). A press that begins and ends on the scrim
+  closes the sheet; a drag from inside the sheet released on the scrim does not.
 - **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
   (`primitive.stroke.ring-offset`), in both themes, at 3:1 or more against what is under it at its worst pixel.
   It carries a **halo** in the ground's colour, `primitive.stroke.ring-halo` wide, so whatever lies under the ring
@@ -349,7 +372,13 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
   under the bar: the page's `scroll-padding-block-end` is the floating bar's height (`component.lens-key.height`
   plus twice `component.bar.padding` plus its two hairlines) plus its offset from the foot (16 px or the safe-area
   inset, whichever is larger), so a focused control scrolls clear of it (WCAG 2.4.11).
-- A link inside prose is underlined, as D's text links are (`.more-link`, `.linkish`).
+- **An underline means pressable words in a line**, whether they go somewhere or open something
+  (`aria-haspopup` says which): a way on (`.more-link`), a count that opens (the story's figures), Clear, and a
+  link inside prose, which is underlined at rest so it is never told by colour alone (WCAG 1.4.1). One set:
+  `primitive.stroke.underline` (1 px), offset `primitive.stroke.underline-offset` (0.2em), `ink-3` at rest and
+  `currentColor` on hover. A headline that is a link (a row, a report, a cover) is not underlined at rest and is
+  on hover. There is no `:visited` style: "Read" does that job. `.linkish` is a button set as words (Clear), not a
+  link (`components/button.md`).
 
 ## Material
 
@@ -412,8 +441,11 @@ retired so that no lens echoes the mark (founder, D-24). Reader's segment carrie
 - Shapes are never mirrored. Sizes: 22 in the bar, `component.pane.size-small` (14) inline,
   `component.pane.size-brief` (18) beside a brief's label.
 
-**Interface icons** are line drawings at 20 px (16 small), stroke 1.75, round caps and joins, in the text's
+**Interface icons** are line drawings at `primitive.size.icon` (20; `icon-small` 16), stroke
+`primitive.stroke.icon` (1.75), round caps and joins, in the text's
 colour; a directional icon mirrors in a right-to-left page. An icon never stands in for a word a reader needs.
+The check means "yes" and never stands alone: it sits beside the word or the edge that says what is affirmed
+("Read"; a chosen row's label and edge; a toast's sentence). One icon, one meaning.
 The mark (its triangle and its band) belongs to the wordmark alone.
 
 ## Motion
@@ -436,7 +468,7 @@ untokened duration.
 | the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
 | "{Lens} reading" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
 | the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
-| a sheet | slides in from the foot, leaves the same way | `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
+| a sheet | slides in from the foot, leaves the same way; a modal sheet from 1024 fades in, no slide | `primitive.duration.sheet` · `primitive.easing.drawer`; from 1024 `primitive.duration.fade` · `primitive.easing.out` | instant |
 | a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
 | a step in the edition's sequence | the next happening slides `primitive.space.6` (28 px) in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
 | the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` · `primitive.easing.out` (the bar's names and panes: CSS `ease`) | instant |
@@ -491,6 +523,12 @@ nothing scrolls sideways.
   (back · `{k} of {n}` · Share).
 - **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day
   or the scope, the five and the bar. A rail of `component.shell.rail` (264) where a page has one.
+- **From 1024, a modal sheet is centred** over the dimmed page (a task sheet, or any other sheet that opens there), all
+  corners `primitive.radius.sheet`, at most `component.sheet.width` wide and `min(85vh,
+  component.sheet.max-height-centred)` (720) tall; under 1024 it rises from the foot. The size class is a media
+  query, not the page's container: a modal is in the top layer. A task sheet whose actions dismiss it (Not now,
+  Cancel) has no Close of its own; focus starts on its title. Spec 02's panel from Following stays anchored and
+  non-modal from 600. Phase 3 places the centred sheet in the layouts.
 - **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
   takes one line.
 - **Right to left by logical properties.** Every padding, margin and inset that has a side is set as
@@ -554,10 +592,18 @@ the audit's aim of eight. The misses are phase 3's.
 - **One source versus many** is told without colour: "One source so far" in words with its ring mark (an
   unfilled 1.5 px ring), said once on a record; on the timeline a ring node for one source and a filled node
   for many, always beside the words.
-- **Moving versus gone quiet**: `Nothing new in {d} days.` and `Last development` (spec 06: no development in 7
-  days or more). **Provisional**: "Provisional grouping" with its sentence. **Read**: "Read" on an item opened
-  in this visit ("{Lens} reading" is the lens's mark, never "read"). Every state is words; a mark may repeat a word
-  and never replaces it.
+- **Moving versus gone quiet.** Moving is the fact `Latest {time}` and needs no word of its own. Gone quiet is
+  the exception (spec 06: no development in 7 days or more): `Last development` replaces `Latest`, and `Nothing new
+  in {d} days.` is a state line of its own, apart from the line of facts, never one of its items.
+- **Corrected** is said on a record only, never on a row: a state line in the record's head, `Corrected {day}`,
+  a link to the "Corrections" section at the record's end, where each correction gives its day (mono), its reason
+  in words (the outlet corrected its report, or Prism corrected its own error) and its note verbatim.
+- **One form for a state line everywhere:** the text voice at `semantic.role.small`, weight 600, `ink` (Urdu 400),
+  the timeline entry included; the one-source ring is `component.state.ring` (10), and on the timeline the node is
+  the ring. **Provisional**: "Provisional grouping" with its sentence. Every state is words; a mark may repeat a
+  word and never replaces it.
+- **Read**: the word "Read" with its check (`semantic.role.meta`, 400, `ink-2`) on an item opened in this visit: a
+  mark on the row, not a state line ("{Lens} reading" is the lens's mark, never "read").
 - **Only a button is ever disabled**, in its `aria-disabled` form (still focusable, its reason in words beside
   it; `components/button.md`). Nothing a reader reads is disabled: what is unavailable is left out, or said in words
   that are not a control.
@@ -575,7 +621,11 @@ the audit's aim of eight. The misses are phase 3's.
   never the hidden `h1`), on failure the line stays and so does focus.
 - **A toast** is `role="status"`, shows for 5 s, holds no control and never takes focus. It is allowed only when
   the same news is also shown in place (Follow's button now reads Following), so its going away takes nothing from
-  the reader. Follow may toast. **Share does not toast:** it confirms with a status line in place, beside the
+  the reader. Follow may toast: "Following", and Unfollow "Unfollowed." (spec 02's words), each with no control,
+  because the control in place, now reading Follow, is the undo, and "Turn on alerts" lives in the panel Following opens (spec 02's
+  messages with actions are a founder question, listed under Open there). Follow is outlined on every surface,
+  keeps the width of its longest word in every language, and is busy in place with its word, `aria-busy` and
+  `aria-disabled`. **Share does not toast:** it confirms with a status line in place, beside the
   control (`role="status"`), and reports a failure with one `role="alert"` line.
 - **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
   hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
@@ -624,6 +674,9 @@ T-046's words.
   or moves behind Menu.
 - Eyebrows, hero-metric tiles, a mono costume on prose, a dash used as decoration.
 - A placeholder, plate or gradient where a photograph is missing.
+- Tabs, and a segmented control other than the lens bar: destinations are navigation, filters are chips, a two-
+  to four-way setting is choice rows.
+- An icon-only control: every icon sits beside its word (a quiet control with an icon is `components/button.md`'s).
 - A badge for the normal state, a coverage bar, outlet logos without names, language codes, anything that
   loops or shimmers, anything that means something only on hover.
 
@@ -650,9 +703,18 @@ T-046's words.
    - (T-038) an outlet name's language (Type: every outlet name carries `lang`): the data does not carry it, so
      D marks a name in Latin letters `lang="en"` and leaves whose lines unmarked (a11y M3);
    - (3) the medium size class;
+   - (3) the wordmark overflows at 200% text on a 320 px screen on every page (`.wm` does not wrap: 335 px wide in
+     320; in Urdu it is clipped at the start). It was so before phase 2c (a11y M5); the masthead's layout is phase
+     3's;
+   - (T-084) a photograph's `alt` is its credit alone ("Photograph: {outlet}"), because the API carries no caption:
+     it says who, not what, so 1.1.1 is not met until the caption arrives (photograph.md Open 3; a11y M7);
+   - (3) the light photograph at desktop still bleaches (review M13): the side and foot ramps turn the picture's
+     reading side and lower third to milk. A fourth form (the record band's shorter side ramp, light only) is to be
+     drawn and measured on five photographs or more, a bright one among them, before it is ruled; the phone and
+     pane masks are fixed (the credit on the ground);
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;
-   - (4a) values in D's CSS with no token yet: the field's radius, the timeline node, the in-bar ring's inset and
+   - (4a) values in D's CSS with no token yet: the timeline node, the in-bar ring's inset and
      corners, the sheet's maximum height, the toast's offset above the bar;
    - (4a) every state a component spec marks "not yet drawn in D" (in `docs/design/v3/components/`): the gallery
      draws them;

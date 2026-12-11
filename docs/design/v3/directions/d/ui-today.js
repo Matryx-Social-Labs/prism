@@ -40,7 +40,7 @@
   // The story it belongs to: its name (the way in), its developments, Follow. o.label: print "Part of" above
   UI.storyBody = function (s, o) {
     return '<div class="td-story">' + (o && o.label === false ? '' : '<p class="label">' + esc(t('partOf')) + '</p>') + '<a class="open" href="story.html' + UI.keep() + '"><h3 class="st-n"' +
-      la('en') + '>' + esc(s.label) + '</h3></a><p class="facts">' + figs(t('developments', { d: s.developments })) + '</p>' + UI.follow(false) + '</div>';
+      la('en') + '>' + esc(s.label) + '</h3></a><p class="facts">' + figs(t('developments', { d: s.developments })) + '</p>' + UI.follow(s.label) + '</div>';
   };
 
   // ---- The cover ----

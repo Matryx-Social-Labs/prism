@@ -44,9 +44,11 @@
   }
 
   // ---- The results ----
-  function latestOf(s) { // "{d} developments · Latest {time}" (README: a moving story's time carries its word), or quiet in words
+  // "{d} developments · Latest {time}": a moving story's time carries its word (a fact). Gone quiet is the exception: a
+  // state line of its own under the facts, never inside them (DESIGN.md Density; ruling R1 1A)
+  function latestOf(s) {
     var at = s.latest_published_at || s.lastUpdatedAt, d = UI.quietDays(at), n = figs(P.count(s.developments) + ' ' + t('figDevelopments', { n: s.developments }));
-    return '<p class="facts sf-d">' + dots([n, d ? figs(t('quiet', { d: d })) : esc(t('latest')) + ' <span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>';
+    return '<p class="facts sf-d">' + dots(d ? [n] : [n, esc(t('latest')) + ' <span class="mono">' + esc(P.time(at)) + '</span>']) + '</p>' + (d ? UI.state(t('quiet', { d: d })) : '');
   }
   function storyFound(s, i) { // a story reads as a story: its name, then how much has happened and when it last moved
     return '<li class="found sf" data-sel="s' + i + '">' + UI.headline({ text: s.label, lang: 'en' }, 'h3', 'row-h', 'story.html') + latestOf(s) + '</li>';

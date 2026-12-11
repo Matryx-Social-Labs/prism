@@ -41,7 +41,9 @@ top right beside the headline, dissolves left and down, and the credit sits unde
 
 **Who reported it (`#f-who`).** Section head with the report count; "21 of the 41 outlets Prism reads"; the split
 in words and counts ("13 Indian-language · 8 English national"); then every report in the data's order: time,
-outlet in ink with its citation number (a Latin name marked `lang="en"`), the outlet's own headline in its script.
+outlet in ink (a Latin name marked `lang="en"`; no citation number is printed until a brief prints matching citations, an Open item for T-084, [`report-list-item.md`](../components/report-list-item.md)), the outlet's own headline in its script.
+One visually hidden sentence before the list says the headlines open the publishers' sites, and every headline link
+is described by it (`aria-describedby`), so it is heard when tabbing link to link.
 One source: the single report. A
 report's time never runs into its outlet's name: the time's gutter grows with the widest time, so it holds under
 the reader's own text spacing (in Hindi and Urdu the fixed gutter did not, phase-2b §9).
@@ -71,7 +73,7 @@ foot), then the headline, the brief, the sections in order (each report link, ea
 Ask, Share. Focus is never under the floating bar (`scroll-padding-block-end`).
 Section anchors (`#f-who`) are real targets: Today's "Who reported it" link lands on them. Every target 44 px or
 more at 390 and 1440, measured (each report's headline link has a 44 px hit area). Menu opens the five as a dialog;
-Escape closes it and returns focus to Menu.
+Escape, or a press that begins and ends on the scrim, closes it and returns focus to Menu.
 
 ## Right to left and scripts
 
