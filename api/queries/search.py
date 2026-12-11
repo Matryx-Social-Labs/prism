@@ -3,6 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.queries.records import LISTED
 from api.queries.stories import story_members_sql
 from api.schemas import SearchStoryOut
 from common.images import placeholders, report_photo_join
@@ -56,10 +57,9 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
                        e.projection, e.last_updated_at, e.occurred_at,
                        COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at
                 FROM events e
+                JOIN event_listing l ON l.event_id = e.id AND {LISTED}
                 {report_photo_join("e")}
                 WHERE {every_word}
-                  AND e.merged_into IS NULL
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
                 -- The record the query NAMES leads: a title match outranks a
                 -- fresher record that only mentions it in its summary or cast
                 -- ("Sun Pharma" sank below the day's market wraps, audit

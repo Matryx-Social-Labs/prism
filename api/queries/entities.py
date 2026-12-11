@@ -10,8 +10,9 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.queries.records import LISTED
 from common.images import placeholders, report_photo_join
-from common.outlets import record_indexable_sql
+from common.outlets import RECORD_MIN_OUTLETS, record_indexable_sql
 from common.regions import HUB_SLUGS
 from enrichment.claims import speaker_key
 
@@ -63,19 +64,26 @@ def indexable_sql(id_column: str) -> str:
         LIMIT {INDEXABLE_MIN_RECORDS}) indexed) >= {INDEXABLE_MIN_RECORDS}"""
 
 
+# An actor's records newest first, in a total order, cut on the listing before events is
+# opened: sorting on events read the heap for every record of the actor (a magnet has 15k).
+# `{keyset}` is a constant clause or nothing; the caller adds LIMIT.
+_NEWEST = f"""
+    SELECT l.event_id, l.last_updated_at
+    FROM event_entities ee JOIN event_listing l ON l.event_id = ee.event_id
+    WHERE ee.entity_id = :eid AND {LISTED} {{keyset}}
+    ORDER BY l.last_updated_at DESC, l.event_id"""
+
+
 # The story page's article rows (api/routes/events.get_event), for each of the
 # entity's newest records whose stored claims name it. The speaker test here is
 # only a pre-filter (Postgres lower() is not Python's casefold): entity_quotes
 # decides, and a speaker the filter misses loses a quote, never gains one.
 _QUOTED_RECORD_SOURCES = text(
-    """
+    f"""
     WITH recent AS MATERIALIZED (
         SELECT e.id, e.title, e.last_updated_at
-        FROM event_entities ee JOIN events e ON e.id = ee.event_id
-        WHERE ee.entity_id = :eid
-          AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-        ORDER BY e.last_updated_at DESC
-        LIMIT :window
+        FROM ({_NEWEST.replace("{keyset}", "")} LIMIT :window) page
+        JOIN events e ON e.id = page.event_id
     ), said AS MATERIALIZED (
         SELECT r.id AS event_id, r.title, r.last_updated_at, em.article_id,
                CASE WHEN jsonb_typeof(en.shared_fields -> 'claims') = 'array'
@@ -131,11 +139,10 @@ async def entity_record_counts(db: AsyncSession, entity_id: Any):
             text(
                 f"""
                 WITH mine AS MATERIALIZED (
-                    SELECT jsonb_build_object('source_slugs', e.projection->'source_slugs') AS projection
+                    SELECT jsonb_build_object('source_slugs', l.source_slugs) AS projection
                     FROM event_entities ee
-                    JOIN events e ON e.id = ee.event_id
-                    WHERE ee.entity_id = :eid
-                      AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
+                    JOIN event_listing l ON l.event_id = ee.event_id
+                    WHERE ee.entity_id = :eid AND {LISTED}
                 )
                 SELECT (SELECT count(*) FROM mine),
                        (SELECT count(*) FROM (SELECT 1 FROM mine m WHERE {record_indexable_sql("m")}
@@ -154,7 +161,7 @@ async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: i
     index bound (T-031 phase 5: 450 ms → 7 ms at depth 3,000). A separate text, not `:t IS NULL OR`."""
     keyset, params = "", {}
     if before is not None:
-        keyset = "AND e.last_updated_at <= :t AND (e.last_updated_at < :t OR e.id > CAST(:bid AS uuid))"
+        keyset = "AND l.last_updated_at <= :t AND (l.last_updated_at < :t OR l.event_id > CAST(:bid AS uuid))"
         params = {"t": before[0], "bid": str(before[1])}
     # asyncpg prepares statements; from a connection's 6th run the generic plan ignores `<= :t` (prod BJP 10-20 ms → 1.6-1.7 s).
     await db.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
@@ -165,14 +172,10 @@ async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: i
                 SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.regions,
                        img.image_url AS image_url, e.projection, e.last_updated_at,
                        e.occurred_at, img.slug AS image_source_slug
-                FROM event_entities ee
-                JOIN events e ON e.id = ee.event_id
+                FROM ({_NEWEST.replace("{keyset}", keyset)} LIMIT :limit OFFSET :offset) page
+                JOIN events e ON e.id = page.event_id
                 {report_photo_join("e")}
-                WHERE ee.entity_id = :eid
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-                {keyset}
-                ORDER BY e.last_updated_at DESC, e.id
-                LIMIT :limit OFFSET :offset
+                ORDER BY page.last_updated_at DESC, page.event_id
                 """
             ),
             {"eid": entity_id, "limit": limit, "offset": offset, "placeholders": list(await placeholders(db)),
@@ -187,16 +190,25 @@ async def sitemap_entity_rows(db: AsyncSession):
         await db.execute(
             text(
                 f"""
-                WITH indexed AS (SELECT e.id, e.last_updated_at FROM events e WHERE {record_indexable_sql("e")})
-                SELECT en.slug, max(e.last_updated_at) AS last_updated_at,
-                       count(DISTINCT e.id) AS n
-                FROM entities en
-                JOIN event_entities ee ON ee.entity_id = en.id
-                JOIN indexed e ON e.id = ee.event_id
+                -- Two slugs at least before the outlet rule (it can pass no fewer): the rule
+                -- then runs on those records alone, and on the listing, never a projection.
+                WITH two AS MATERIALIZED (
+                    SELECT l.event_id, l.last_updated_at,
+                           jsonb_build_object('source_slugs', l.source_slugs) AS projection
+                    FROM event_listing l WHERE jsonb_array_length(l.source_slugs) >= {RECORD_MIN_OUTLETS}
+                ), indexed AS MATERIALIZED (
+                    SELECT t.event_id, t.last_updated_at FROM two t WHERE {record_indexable_sql("t")}
+                ), floor AS (
+                    -- event_entities is unique on (event_id, entity_id): rows are records.
+                    SELECT ee.entity_id, max(i.last_updated_at) AS last_updated_at, count(*) AS n
+                    FROM indexed i JOIN event_entities ee ON ee.event_id = i.event_id
+                    GROUP BY ee.entity_id
+                    HAVING count(*) >= :floor
+                )
+                SELECT en.slug, f.last_updated_at, f.n
+                FROM floor f JOIN entities en ON en.id = f.entity_id
                 WHERE en.slug <> ALL(:state_hubs)
-                GROUP BY en.slug
-                HAVING count(DISTINCT e.id) >= :floor
-                ORDER BY n DESC
+                ORDER BY f.n DESC
                 LIMIT 50000
                 """
             ),

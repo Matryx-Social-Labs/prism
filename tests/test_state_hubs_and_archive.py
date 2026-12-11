@@ -728,6 +728,82 @@ async def test_the_listing_follows_a_changed_sector_subject_path_and_last_update
         await seed.teardown()
 
 
+async def _explain(s, stmt, params: dict) -> str:
+    return "\n".join(r[0] for r in await s.execute(text(f"EXPLAIN (VERBOSE) {stmt.text}"), params))
+
+
+class _LastStatement:
+    """A session that runs every statement and keeps the last: the query function's own."""
+
+    def __init__(self, s) -> None:
+        self.s, self.last = s, None
+
+    async def execute(self, stmt, params=None):
+        self.last = (stmt, params or {})
+        return await self.s.execute(stmt, params or {})
+
+
+def _phase2_cases():
+    from api.queries import entities as ent
+    from api.queries import records as rec
+    from api.queries import search as srch
+
+    eid = uuid.uuid4()
+    before = (dt.datetime(2026, 1, 1, tzinfo=dt.UTC), uuid.uuid4())
+    return {
+        "feed": lambda db: rec.feed_window(db, None, None, None),
+        "feed_sectors": lambda db: rec.feed_window(db, ["politics", "sports"], None, None),
+        "feed_state": lambda db: rec.feed_window(db, None, "IN-KA", "region"),
+        "feed_national": lambda db: rec.feed_window(db, None, None, "national"),
+        "feed_world": lambda db: rec.feed_window(db, None, None, "world"),
+        "subject_record_count": lambda db: rec.subject_record_count(db, "politics"),
+        "subject_counts": lambda db: rec.subject_counts(db),
+        "subject_records": lambda db: rec.subject_records(db, "politics", 30),
+        "entity_record_counts": lambda db: ent.entity_record_counts(db, eid),
+        "entity_records": lambda db: ent.entity_records(db, eid, 30, 0),
+        "entity_records_before": lambda db: ent.entity_records(db, eid, 30, 0, before),
+        "quoted_records": lambda db: ent._quoted_records(db, eid, {"modi"}),
+        "sitemap_entity_rows": lambda db: ent.sitemap_entity_rows(db),
+        "search_rows": lambda db: srch.search_rows(db, "modi", ["modi"], 20),
+    }
+
+
+# Statements that count or list from the listing alone; the record page is never opened.
+_NO_EVENTS = {"subject_record_count", "subject_counts", "entity_record_counts", "sitemap_entity_rows"}
+# Statements that open events only for the rows they return, by key.
+_EVENTS_BY_KEY = {"feed", "feed_sectors", "feed_state", "feed_national", "feed_world",
+                  "entity_records", "entity_records_before"}
+_PREDICATES = ("Filter:", "Join Filter:", "Sort Key:", "Group Key:", "Hash Cond:", "Index Cond:")
+
+
+@pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize("name", sorted(_phase2_cases()))
+async def test_the_serving_queries_pick_their_rows_on_the_listing(name):
+    """T-096-b phase 2: a cold read of events.projection (336 MB out of line) or a walk of
+    the events heap per candidate timed these out on production; the listing holds what
+    they filter, sort and group on."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with session_scope() as s:
+        db = _LastStatement(s)
+        await _phase2_cases()[name](db)
+        if name in _EVENTS_BY_KEY:
+            # A test database's few rows make a scan of events the cheapest plan whatever the
+            # statement; with scans and hashed joins priced out, events is read the one way
+            # the statement allows: by key, if that is all it allows.
+            for knob in ("enable_seqscan", "enable_hashjoin", "enable_mergejoin"):
+                await s.execute(text(f"SET LOCAL {knob} = off"))
+        plan = await _explain(s, *db.last)
+    lines = [ln.strip().removeprefix("->").strip() for ln in plan.splitlines()]
+    assert "public.event_listing" in plan
+    assert not [ln for ln in lines if ln.startswith(_PREDICATES) and "projection" in ln]
+    if name in _NO_EVENTS:
+        assert "public.events " not in plan
+    if name in _EVENTS_BY_KEY:
+        reads = [ln for ln in lines if " on public.events " in ln]
+        assert reads and all("using events_pkey" in ln for ln in reads), reads
+
+
 @pytest.mark.asyncio(loop_scope="session")
 async def test_the_list_queries_read_the_listing_and_never_the_projection():
     if not await _db_reachable():
@@ -744,9 +820,7 @@ async def test_the_list_queries_read_the_listing_and_never_the_projection():
     }
     async with session_scope() as s:
         for name, (stmt, params) in statements.items():
-            plan = "\n".join(
-                r[0] for r in await s.execute(text(f"EXPLAIN (VERBOSE) {stmt.text}"), params)
-            )
+            plan = await _explain(s, stmt, params)
             assert "public.event_listing" in plan, name
             assert "public.events " not in plan and "projection" not in plan, name
 

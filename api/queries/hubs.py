@@ -7,16 +7,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.entities import indexable_sql
-from api.queries.records import CVE_ONLY_JSON
+from api.queries.records import CVE_ONLY_JSON, SERVED
 from common.images import placeholders, report_photo_join
-
-# A served record, as the feed serves it: from at least one report, and not
-# wholly a raw-record feed (api/queries/records._WINDOW_FILTERS); not merged
-# away is the listing's own (a merged record has no row). Read from
-# event_listing, not events.projection: 228k records, projection 336 MB stored
-# out of line, cold reads past the 30 s timeout on production 2026-12-11.
-_SERVED = """COALESCE(jsonb_array_length(l.source_slugs), 0) > 0
-    AND NOT (l.source_slugs <@ CAST(:cve_only AS jsonb))"""
 
 _RECENT_HUB_RECORDS = text(
     f"""
@@ -25,7 +17,7 @@ _RECENT_HUB_RECORDS = text(
     WHERE r.code = ANY(:codes)
       AND l.first_seen_at >= now() - make_interval(days => :days)
       AND COALESCE(jsonb_array_length(l.source_slugs), 0) >= 2
-      AND {_SERVED}
+      AND {SERVED}
     """
 )
 
@@ -37,7 +29,7 @@ _PLACED_RECORDS = text(
     FROM event_listing l
     LEFT JOIN events e ON e.id = l.event_id AND jsonb_array_length(l.source_slugs) >= 2
     WHERE :code = ANY(l.regions) AND l.first_seen_at >= now() - make_interval(days => :days)
-      AND {_SERVED}
+      AND {SERVED}
     ORDER BY l.first_seen_at DESC
     """
 )
@@ -46,14 +38,14 @@ _FIRST_SEEN_DAYS = text(
     f"""
     SELECT (l.first_seen_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
            CASE WHEN jsonb_array_length(l.source_slugs) >= 2 THEN l.source_slugs END AS slugs
-    FROM event_listing l WHERE {_SERVED}
+    FROM event_listing l WHERE {SERVED}
     """
 )
 
 _DAY_RECORDS = text(
     f"""
     SELECT l.event_id AS id, l.source_slugs AS slugs FROM event_listing l
-    WHERE l.first_seen_at >= :start AND l.first_seen_at < :end AND {_SERVED}
+    WHERE l.first_seen_at >= :start AND l.first_seen_at < :end AND {SERVED}
     """
 )
 
