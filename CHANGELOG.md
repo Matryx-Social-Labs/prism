@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.76] - 2026-12-12
+
+### Fixed — the record candidate search no longer scans 20,000 rows to find nothing; a refused feed is reported once (T-096-c)
+- **Record matching's two vector searches stop at the nearest record.** The distance limit was a SQL filter,
+  applied after the index; when no record was near enough (most articles) pgvector's iterative scan kept
+  going to its 20,000-row cap, which timed out on a cold cache. The query now returns the nearest record in
+  the window and the limit is compared in code — the same answer. Measured on production with one probe:
+  980 ms and about 210,000 buffers before, 13 ms and about 1,100 after.
+- **A feed that fails 12 polls in a row (one hour) is logged once as `feed_refused`** with its status and the
+  time it last delivered, and reaches the founder's alert email (at most once a day per feed). It is then
+  polled every 30 minutes instead of every 5, and `feed_recovered` is logged when it answers again. A 200 or
+  202 that carries no feed (a challenge page, an empty body) counts as a failure; a failure in our own
+  database does not.
+- **Madhyamam is paused.** Since 2026-12-08 the publisher answers every automated client with a browser
+  challenge. Prism does not pass it; the feed is switched off and the source list says so.
+
 ## [0.0.141.75] - 2026-12-11
 
 ### Fixed — api and worker log lines carry their true level in Railway; one line per exception (T-094)
