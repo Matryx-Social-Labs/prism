@@ -28,7 +28,7 @@ from api.schemas import (
 from api.serialization import outlet_refs
 from common import outlets
 from common.config import get_settings
-from common.images import placeholders, report_photo_join
+from common.images import https_only, placeholders, report_photo_join
 from common.taxonomy import TAXONOMY
 from enrichment.claims import (
     Said,
@@ -643,7 +643,7 @@ async def with_photos(db: AsyncSession, page: list[FeedItem], reg: dict[str, out
         photo = photos.get(item.id) or {}
         slug = photo.get("slug")
         out.append(item.model_copy(update={
-            "image_url": photo.get("image_url"),
+            "image_url": https_only(photo.get("image_url")),
             "image_outlet": next(iter(outlet_refs([slug], reg)), None) if slug else None,
         }))
     return out

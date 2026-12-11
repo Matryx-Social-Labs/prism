@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.84] - 2026-12-12
+
+### Fixed — a publisher photo reaches the reader on https or not at all (T-096-b phase 3)
+- **Why:** the site's content policy refuses images on plain `http://`, rightly. Publisher photos stored with
+  an http address were handed to readers as they were and blocked: 181 of the 183 `csp_violation` warnings in
+  19 hours of API logs (`p.imgci.com` 142, `cms.therecord.media` 35, one S3 bucket 4). All three hosts answer
+  on https with a valid certificate (checked 2026-12-11).
+- **`common/images.py` `https_only`:** `http://` and `//` addresses become `https://`, an https address is
+  left as it is, anything else (empty, `data:`, a relative path) is no photo. Applied wherever the API hands a
+  reader a photo address: the feed, a record and its reports, story photos and developments, the trending
+  chart's lead photo, and the rows of the state hubs, archive, subject, entity and search pages.
+- A story photo with no usable address is left out of the story's photos instead of failing the response.
+- **Not changed:** stored addresses, ingestion, the policy itself, the web. A photo whose host fails on https
+  fails to load as a blocked one did. Settled archive day pages are cached for 7 days and keep the old
+  addresses until they are rebuilt. X account pictures are not covered (that tier is not served).
 ## [0.0.141.83] - 2026-12-12
 
 ### Changed — the feeds live in the `sources` table, not in code (T-015 phase 1)
