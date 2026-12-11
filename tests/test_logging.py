@@ -8,6 +8,7 @@ config and alembic's are applied for real and nothing leaks into this process's 
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,10 @@ def _run(*argv: str) -> list[dict]:
     env["PYTHONWARNINGS"] = "ignore"  # a library's DeprecationWarning is not what this guards
     done = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
     assert done.returncode == 0, done.stderr
-    assert done.stderr == "", f"stderr (Railway paints it red):\n{done.stderr}"
+    # onnxruntime's C++ logger writes to stderr itself, outside Python logging, e.g. a GPU-probe
+    # warning on a Linux machine with no GPU (CI, Railway). Not ours and not routable; anything else is.
+    python_stderr = [x for x in done.stderr.splitlines() if not re.search(r"\[[WE]:onnxruntime:", x)]
+    assert python_stderr == [], f"stderr (Railway paints it red):\n{done.stderr}"
     return [json.loads(line) for line in done.stdout.splitlines()]  # every line is JSON
 
 

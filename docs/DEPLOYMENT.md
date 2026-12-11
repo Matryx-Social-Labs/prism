@@ -103,7 +103,9 @@ Railway colours a line by its JSON `level`, and a line that is not JSON by its s
   print at most `warning` unless the record carries an exception. A red api or worker line is a failure.
   A refused feed is now a warning, so Sentry no longer raises an event for it; until T-096-c (feeds
   refused without anyone being told) lands, see refused feeds in the worker's `rss_fetch_failed`
-  warnings in `railway_logs.py`.
+  warnings in `railway_logs.py`. One red line per process start is expected: onnxruntime's own C++
+  logger warns on stderr that it found no GPU (`[W:onnxruntime:… GetGpuDevices]`). It is not ours and
+  does not go through Python logging.
 - **Postgres:** it writes everything to stderr, so Railway shows all of it red. Nothing to change there:
   ~99.9% of it is one collation-mismatch WARNING on every new connection, which T-095's collation repair
   removes (the volume drops by more than 99%). Do not "fix" it a second time in the service's logging.
