@@ -51,6 +51,7 @@ def uuid_pk() -> Mapped[uuid.UUID]:
 
 class Source(TimestampMixin, Base):
     __tablename__ = "sources"
+    __table_args__ = (CheckConstraint("NOT enabled OR url IS NOT NULL", name="ck_sources_enabled_has_url"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     slug: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -64,6 +65,14 @@ class Source(TimestampMixin, Base):
     language: Mapped[str | None] = mapped_column(Text)
     reliability: Mapped[dict | None] = mapped_column(JSONB)
     watermark: Mapped[dict | None] = mapped_column(JSONB)  # per-source incremental cursor
+    # The registry (T-015): the row is the feed. Off by default, so a row with no
+    # url (the CVE rows) is never collected; a set sector skips the LLM gate.
+    url: Mapped[str | None] = mapped_column(Text)
+    sector: Mapped[str | None] = mapped_column(Text)
+    subsector: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str | None] = mapped_column(Text)  # ISO 3166-2, the feed's desk
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    paused_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class RawItem(TimestampMixin, Base):
