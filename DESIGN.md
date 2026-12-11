@@ -81,7 +81,7 @@ cool or saturated colour on a screen.
 | `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
 | `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
 | `hair` | ink at 12% | ink at 12% | a hairline: separates rows that have no count column; carries no state |
-| `scrim` | black at 66% | ink at 20% | behind an open sheet (light at most 25%, so the sheet's `ink-3` edge keeps 3:1 over it) |
+| `scrim` | black at 66% | ink at 43% | behind an open sheet (light: the least that sets the sheet's white face at 3:1 against the dimmed page) |
 | `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, over its blurred, tone-mapped backdrop (Material) |
 | `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
 | `on-glass` · `on-glass-2` | `#EEEBE5` · `#CBC6BE` | `#161513` · `#4A4741` | a name on the bar: chosen Reader · resting |
@@ -206,7 +206,8 @@ every text pair there passes AA as well.
 | cyber chosen name on the drop, glass over #ffffff | 7.73 | 7.71 | 5.3 | yes |
 | search field edge: ink-3 on ground (non-text) | 5.83 | 5.27 | 3 | yes |
 | search field edge: ink-3 on raised, its fill (non-text) | 5.33 | 5.65 | 3 | yes |
-| sheet edge: ink-3 on scrim over ground (non-text) | 6.07 | 3.45 | 3 | yes |
+| sheet face: raised-2 on scrim over ground (non-text) | 1.21 | 3.08 | - / 3 | yes |
+| sheet edge: ink-3 on scrim over ground (non-text) | 6.07 | 1.91 | 3 / - | yes |
 | focus ring on ground (non-text) | 16.63 | 16.30 | 3 | yes |
 | focus ring on raised (non-text) | 15.20 | 17.49 | 3 | yes |
 | focus ring on raised-2 (non-text) | 14.28 | 18.25 | 3 | yes |
@@ -351,8 +352,10 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
   radio or checkbox: an empty ring and a filled dot already mean one source and many). Chosen in a single choice is
   the 2 px ink edge, ink and 600; in a multiple choice the check icon too, and a run of adjacent chosen rows draws one
   edge round the run, never stacked boxes. A multiple choice says in words that several may be chosen.
-- **A sheet's edge** is a hairline in `ink-3`, which holds 3:1 against the scrimmed page around it in both themes
-  (row of the contrast table); its head's divider stays `hair`. A press on the scrim closes the sheet.
+- **A sheet's edge** is a hairline in `ink-3`; its head's divider stays `hair`. The open sheet stands 3:1 against the
+  scrimmed page by its face in light (the scrim is set to the least that gives it) and by that hairline in dark, where no
+  scrim lifts `raised-2` to 3:1 over black (rows of the contrast table). A press that begins and ends on the scrim
+  closes the sheet; a drag from inside the sheet released on the scrim does not.
 - **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
   (`primitive.stroke.ring-offset`), in both themes, at 3:1 or more against what is under it at its worst pixel.
   It carries a **halo** in the ground's colour, `primitive.stroke.ring-halo` wide, so whatever lies under the ring
@@ -615,8 +618,8 @@ the audit's aim of eight. The misses are phase 3's.
   never the hidden `h1`), on failure the line stays and so does focus.
 - **A toast** is `role="status"`, shows for 5 s, holds no control and never takes focus. It is allowed only when
   the same news is also shown in place (Follow's button now reads Following), so its going away takes nothing from
-  the reader. Follow may toast: "Following", with no control; unfollowing says nothing, because the control
-  in place, now reading Follow, is the undo, and "Turn on alerts" lives in the panel Following opens (spec 02's
+  the reader. Follow may toast: "Following", and Unfollow "Unfollowed." (spec 02's words), each with no control,
+  because the control in place, now reading Follow, is the undo, and "Turn on alerts" lives in the panel Following opens (spec 02's
   messages with actions are a founder question, listed under Open there). Follow is outlined on every surface,
   keeps the width of its longest word in every language, and is busy in place with its word, `aria-busy` and
   `aria-disabled`. **Share does not toast:** it confirms with a status line in place, beside the
@@ -703,7 +706,7 @@ T-046's words.
      pane masks are fixed (the credit on the ground);
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;
-   - (4a) values in D's CSS with no token yet: the field's radius, the timeline node, the in-bar ring's inset and
+   - (4a) values in D's CSS with no token yet: the timeline node, the in-bar ring's inset and
      corners, the sheet's maximum height, the toast's offset above the bar;
    - (4a) every state a component spec marks "not yet drawn in D" (in `docs/design/v3/components/`): the gallery
      draws them;

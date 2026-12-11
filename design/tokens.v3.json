@@ -54,8 +54,8 @@
     "fontSize": {
       "$type": "dimension",
       "$description": "One scale of twelve steps; no size outside it. rem at 16 px (tokens.css has px, which ignores a reader's text-size setting: QA M9).",
-      "1": { "$value": { "value": 0.8125, "unit": "rem" }, "$description": "13 px. An Indian script never sets under 14 px (its smallest step is 15: step 2), Urdu never under 16.", "$extensions": { "prism": { "css-var": "--fs-1", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
-      "2": { "$value": { "value": 0.9375, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-2", "overrides": { "urdu": "{primitive.fontSize.3}" } } } },
+      "1": { "$value": { "value": 0.8125, "unit": "rem" }, "$description": "13 px. An Indian script never sets under 14 px (its smallest step is 15: step 2), Urdu never under 16.", "$extensions": { "prism": { "css-var": "--fs-1", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.1}" } } } },
+      "2": { "$value": { "value": 0.9375, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-2", "overrides": { "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.2}" } } } },
       "3": { "$value": { "value": 1, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-3" } } },
       "4": { "$value": { "value": 1.1875, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-4" } } },
       "5": { "$value": { "value": 1.4375, "unit": "rem" }, "$extensions": { "prism": { "css-var": "--fs-5" } } },
@@ -83,6 +83,7 @@
       "latin-meta": { "$value": 1.45 },
       "indic": { "$value": 1.6, "$extensions": { "prism": { "css-var": "--lh-b", "scope": "indic" } } },
       "urdu": { "$value": 1.9, "$extensions": { "prism": { "css-var": "--lh-b", "scope": "urdu" } } },
+      "latin": { "$value": "initial", "$description": "English inside another script's page (a fallback string, lang=\"en\"; ruling X3): --lh-b is unset, so each role takes its Latin leading again.", "$extensions": { "prism": { "css-var": "--lh-b", "scope": "latin" } } },
       "indic-head": { "$value": 1.42, "$description": "A headline (cover, record, the End) in an Indian script, on a phone.", "$extensions": { "prism": { "css-var": "--lh-head-in" } } },
       "indic-head-desktop": { "$value": 1.35, "$description": "The same headline from 1024.", "$extensions": { "prism": { "css-var": "--lh-head-in-d" } } },
       "indic-row": { "$value": 1.55, "$description": "A row's headline in an Indian script. Measured least clear ink gap 5.0 px (Kannada, 320; phase 2b measure.md).", "$extensions": { "prism": { "css-var": "--lh-row-in" } } },
@@ -118,7 +119,7 @@
       "control": { "$value": { "value": 22, "unit": "px" }, "$extensions": { "prism": { "css-var": "--r-control" } } },
       "seat": { "$value": { "value": 23, "unit": "px" }, "$description": "A segment of the lens bar, and the drop over it.", "$extensions": { "prism": { "css-var": "--r-seat" } } },
       "bar": { "$value": { "value": 28, "unit": "px" }, "$extensions": { "prism": { "css-var": "--r-bar" } } },
-      "field": { "$value": { "value": 24, "unit": "px" }, "$description": "The search field.", "$extensions": { "prism": { "css-var": "--r-field" } } },
+      "field": { "$value": { "value": 24, "unit": "px" }, "$description": "Every field: search, text, select.", "$extensions": { "prism": { "css-var": "--r-field" } } },
       "ring": { "$value": { "value": 6, "unit": "px" }, "$description": "The focus ring's corners.", "$extensions": { "prism": { "css-var": "--r-ring" } } }
     },
     "stroke": {
@@ -185,11 +186,11 @@
     "role": {
       "$type": "dimension",
       "$description": "The type roles the screens use, each an alias onto a step. In an Indian script or Urdu the small steps they point at are re-declared (primitive.fontSize overrides), so a role follows its script.",
-      "mono-min": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono-min", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
-      "mono": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
-      "meta": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-meta", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}" } } } },
-      "small": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-small", "overrides": { "urdu": "{primitive.fontSize.3}" } } } },
-      "ui": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-ui", "overrides": { "urdu": "{primitive.fontSize.3}" } } } },
+      "mono-min": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono-min", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.1}" } } } },
+      "mono": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-mono", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.1}" } } } },
+      "meta": { "$value": "{primitive.fontSize.1}", "$extensions": { "prism": { "css-var": "--fs-meta", "overrides": { "indic": "{primitive.fontSize.2}", "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.1}" } } } },
+      "small": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-small", "overrides": { "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.2}" } } } },
+      "ui": { "$value": "{primitive.fontSize.2}", "$extensions": { "prism": { "css-var": "--fs-ui", "overrides": { "urdu": "{primitive.fontSize.3}", "latin": "{primitive.fontSize.2}" } } } },
       "body": { "$value": "{primitive.fontSize.3}", "$extensions": { "prism": { "css-var": "--fs-body" } } },
       "src": { "$value": "{primitive.fontSize.3}", "$extensions": { "prism": { "css-var": "--fs-src" } } },
       "brief": { "$value": "{primitive.fontSize.4}", "$extensions": { "prism": { "css-var": "--fs-brief" } } },
@@ -293,7 +294,7 @@
       "ink-2": { "$type": "color", "$value": "{primitive.neutral.6}", "$extensions": { "prism": { "css-var": "--ink-2", "scope": "light" } } },
       "ink-3": { "$type": "color", "$value": "{primitive.neutral.7}", "$extensions": { "prism": { "css-var": "--ink-3", "scope": "light", "overrides": { "contrast-more": "{semantic.light.ink-2}" } } } },
       "hair": { "$type": "color", "$value": "#1615131F", "$description": "rgb(22 21 19 / 0.12) in tokens.css.", "$extensions": { "prism": { "css-var": "--hair", "scope": "light" } } },
-      "scrim": { "$type": "color", "$value": "#16151333", "$description": "rgb(22 21 19 / 0.2) in tokens.css: at most 0.25, so the sheet's ink-3 edge keeps 3:1 over the scrimmed ground.", "$extensions": { "prism": { "css-var": "--scrim", "scope": "light" } } },
+      "scrim": { "$type": "color", "$value": "#1615136E", "$description": "rgb(22 21 19 / 0.43) in tokens.css: the least ink that sets the sheet's white face (raised-2) at 3:1 against the scrimmed ground (ruling X8; 40% gives 2.83).", "$extensions": { "prism": { "css-var": "--scrim", "scope": "light" } } },
       "img": { "$value": "saturate(0.96)", "$extensions": { "prism": { "css": "saturate(0.96)", "css-var": "--img", "scope": "light" } } },
       "focus": { "$type": "color", "$value": "{semantic.light.ink}", "$extensions": { "prism": { "css-var": "--ink", "scope": "light" } } },
       "lens": {

@@ -83,7 +83,7 @@
 /* ---- Light, the second theme: the comp's daylight frame ---- */
 [data-theme="light"] {
   --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
-  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.2); /* at most 0.25: the sheet's ink-3 edge keeps 3:1 over it */ --img: saturate(0.96);
+  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.43); /* the least that sets the white sheet's face at 3:1 against the dimmed page (ruling X8) */ --img: saturate(0.96);
   /* in the bar the chosen name is a step darker than the hue: the drop can sit over a photograph under the glass */
   --lens-health: #BA2B71; --lens-health-rim: #D63D85; --on-lens-health: #95225A;
   --lens-policy: #6F3B00; --lens-policy-rim: #914F01; --on-lens-policy: #6F3B00;
@@ -125,6 +125,9 @@
   --lh-b: 1.6; --fs-1: var(--fs-2); --fs-mono-min: var(--fs-2); --fs-mono: var(--fs-2); --fs-meta: var(--fs-2); }
 :lang(ur) { --lh-b: 1.9; --fs-1: var(--fs-3); --fs-2: var(--fs-3); --fs-mono-min: var(--fs-3); --fs-mono: var(--fs-3); --fs-meta: var(--fs-3);
   --fs-small: var(--fs-3); --fs-ui: var(--fs-3); }
+/* English inside another script's page (a fallback string, lang="en"; ruling X3) takes Latin sizes and leading again */
+[lang]:lang(en) { --lh-b: initial; --fs-1: 0.8125rem; --fs-2: 0.9375rem; --fs-mono-min: var(--fs-1); --fs-mono: var(--fs-1); --fs-meta: var(--fs-1);
+  --fs-small: var(--fs-2); --fs-ui: var(--fs-2); }
 /* a run in another script inside a line (a language's name, a quote's source) keeps its script's floor */
 :is(span, bdi, b, a)[lang]:is(:lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa)) { font-size: max(1em, var(--fs-2)); }
 :is(span, bdi, b, a)[lang]:lang(ur) { font-size: max(1em, var(--fs-3)); }
@@ -193,7 +196,7 @@ svg { flex: none; }
 .dots { display: block; overflow: hidden; }
 .dl { display: block; margin-inline-start: -1em; }
 .dp { display: inline-block; max-width: 100%; padding-inline-start: 1em; position: relative; }
-.dp::before { content: "·"; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
+.dp::before { content: "·" / ""; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
 
 /* ---- The wordmark (kept: web/src/lib/mark.ts; the band is the mark's own gradient). One labelled unit, as a logo
    image is: the address is its accessible name, and "read" and ".news" are drawn quiet around Prism ---- */
@@ -512,7 +515,7 @@ svg { flex: none; }
    link, whose box touches the row's own meta line */
 .ri:has(a.open:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
   box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
-.ri a.open:focus-visible { outline: none; box-shadow: none; }
+@supports selector(:has(*)) { .ri a.open:focus-visible { outline: none; box-shadow: none; } } /* without :has the link keeps its own ring */
 .ri-m { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-1) 10px; margin-top: 6px; font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-3); }
 .ri-m .lread { font-size: var(--fs-meta); }
 .ri .read, .ri > div > .state { margin-top: 6px; }
@@ -533,7 +536,7 @@ svg { flex: none; }
 /* a report's focus: the ring and its halo round the row, as on every row, not round the headline */
 .reps > li:has(a.t:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
   box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
-.reps a.t:focus-visible { outline: none; box-shadow: none; }
+@supports selector(:has(*)) { .reps a.t:focus-visible { outline: none; box-shadow: none; } } /* without :has the link keeps its own ring */
 .reps .t { margin-top: -8px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
 .reps .t:not(:lang(en)) { font-size: var(--fs-body); line-height: 1.65; }
 .reps .t:lang(ur) { line-height: var(--lh-rep-ur); }
@@ -643,10 +646,12 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .tf-i, .sel select { min-height: 48px; padding: 0 var(--s-4); border: var(--hairline) solid var(--ink-3); border-radius: var(--r-field); background: var(--raised);
   color: var(--ink); font: var(--w-text) var(--fs-src)/1.3 var(--f-text); transition: border-color var(--t-fade) var(--ease-out); }
 .tf-i { width: 100%; }
-.tf-i:focus-visible, .tf-i.is-focus, .sel select:is(:focus-visible, .is-focus) { border-color: var(--ink); border-radius: var(--r-field); } /* the ring and its halo, the field's own corners */
+.tf-i:focus-visible, .tf-i.is-focus, .sel select:is(:focus-visible, .is-focus) { border-color: var(--ink); } /* the ring and its halo, the field's own corners */
 .tf-h { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); }
 .tf[aria-busy="true"] .tf-h { color: var(--ink); }
-.tf > .state { margin-top: var(--s-1); }
+.tf > .state { font-weight: var(--w-text); } /* an error is a sentence under its field (and under the help), never set like a label */
+.tf + .tf { margin-top: var(--s-5); } /* the next field's label stands clear of this field's error, so the error groups with its own field */
+.tf > p:empty { position: absolute; } /* the busy line and the alert are in the page from the start, empty, out of the layout */
 /* the select: the small field, the platform's own picker, the disclosure icon at its end */
 .sel-row { display: inline-flex; align-items: center; gap: var(--s-3); }
 .sel { position: relative; display: inline-grid; }
@@ -669,7 +674,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .sw[aria-checked="true"] .sw-t { background: var(--ink); border-color: var(--ink); }
 .sw[aria-checked="true"] .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
 .sw[aria-checked="true"]:dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
-:is(.sw, .pf-row, .ch):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+:is(.sw, .ch):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 /* choice rows: one row a choice, the row the input's label; chosen is the 2 px ink edge, ink and 600 (a check icon too
    when several may be chosen); the input itself is visually hidden, its focus drawn on the row */
 .chs { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -684,6 +689,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .ch-k { visibility: hidden; flex: none; }
 .ch:has(input[type="radio"]) .ch-k { display: none; } /* one choice: the edge alone; several: the check too */
 .ch:has(input:checked) { color: var(--ink); font-weight: var(--w-strong); box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink); border-color: transparent; }
+:lang(ur) .ch:has(input:checked) { font-weight: var(--w-text); } /* Urdu never takes 600: the edge alone says chosen (ruling X12) */
 .ch:has(input:checked) + .ch { border-top-color: transparent; }
 .ch:has(input:checked) .ch-k { visibility: visible; }
 /* a run of adjacent chosen rows (several may be chosen) is one box: the first has no foot edge, the middle side edges only,
@@ -697,19 +703,19 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   border-start-start-radius: 0; border-start-end-radius: 0; }
 .ch:has(input:checked) + .ch:has(input[type="checkbox"]:checked):has(+ .ch input:checked) {
   box-shadow: inset calc(2 * var(--hairline)) 0 var(--ink), inset calc(-2 * var(--hairline)) 0 var(--ink); border-radius: 0; }
-.ch input:focus-visible { outline: none; box-shadow: none; } /* drawn on the row */
+@supports selector(:has(*)) { .ch input:focus-visible { outline: none; box-shadow: none; } } /* drawn on the row; the chosen state needs :has too */
 .ch:has(input:focus-visible), .ch.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
 /* Forced colours drop box-shadow and backgrounds: the chosen row is Highlight, as a native radio (the bar's chosen segment);
    the knob is CanvasText, and on the track is Highlight with a HighlightText knob, so on and off differ beyond the word */
 @media (forced-colors: active) {
   .ch:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .ch:has(input:checked) .ch-k { color: HighlightText; }
+  .ch:has(input:checked) :is(.ch-k, .ch-l, .ch-s) { color: HighlightText; } /* forced-color-adjust: none reaches the lines too */
   .sw-t::after { forced-color-adjust: none; background: CanvasText; }
   .sw[aria-checked="true"] .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .sw[aria-checked="true"] .sw-t::after { background: HighlightText; }
 }
-@media (hover: hover) and (pointer: fine) { :is(.sw, .pf-row, .ch):hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); } }
+@media (hover: hover) and (pointer: fine) { :is(.sw, .ch):hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); } }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(.btn--main):not([aria-disabled="true"]):hover, .chip:hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
   .lk:not([aria-checked="true"]):hover { color: var(--on-glass); }
@@ -727,10 +733,10 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---- Sheet (a panel rises from the foot, solid: no glass), toast (solid, above the bar), loading, empty, error ---- */
-.panel { width: min(100%, var(--sheet-w)); max-height: 85vh; margin: auto auto 0; padding: 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+.panel { width: min(100%, var(--sheet-w)); max-width: 100%; max-height: 85vh; margin: auto auto 0; overflow: hidden; padding: 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--raised-2); color: var(--ink); transform: translateY(var(--sheet-shift));
   transition: transform var(--t-sheet) var(--ease-drawer), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
-.panel[open] { transform: none; }
+.panel[open] { display: flex; flex-direction: column; transform: none; } /* the body scrolls, never the dialog (a11y M6) */
 @starting-style { .panel[open] { transform: translateY(var(--sheet-shift)); } }
 .panel::backdrop { background: rgb(0 0 0 / 0); transition: background-color var(--t-sheet) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
 .panel[open]::backdrop { background: var(--scrim); }
@@ -739,7 +745,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--hairline) solid var(--hair); }
 .panel-head { flex-wrap: wrap; } .panel-head > .sec-h { flex: 1 1 0; } /* the title wraps first; Close goes under it only when its longest word and Close cannot share a line (200% text) */
 .panel-head > .btn { flex: none; margin-inline-start: auto; }
-.panel-body { overflow: auto; overscroll-behavior: contain; max-height: calc(85vh - 72px); padding: var(--s-4); }
+.panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--s-4); }
 .panel--static .panel-body { max-height: 340px; }
 .panel-body:focus-visible { outline-offset: calc(-1 * var(--ring)); box-shadow: none; } /* inset on the sheet: no halo */
 /* from 1024 a modal sheet is centred over the dimmed page (a media query: a modal dialog sits in the top layer, outside
@@ -749,19 +755,15 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
     transition: opacity var(--t-fade) var(--ease-out), overlay var(--t-sheet) allow-discrete, display var(--t-sheet) allow-discrete; }
   @starting-style { .panel:not(.panel--anchor)[open] { opacity: 0; } }
 }
-/* one close (H2): a task sheet whose actions dismiss it has no Close in its head; focus starts on its title, ring shown */
-.panel-head > .sec-h[tabindex="-1"]:focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); }
+/* one close (H2): a task sheet whose actions dismiss it has no Close in its head; focus starts on its title. Its ring is
+   the page's (:focus-visible, so after a keyboard only; with the halo), clear of the glyphs by an inline padding (ruling X6) */
+.panel-head > .sec-h[tabindex="-1"] { margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2); }
 /* spec 02's non-modal panel from medium: under its control, all corners rounded, no scrim, no slide (it is not from the foot) */
 .panel.panel--anchor { position: absolute; inset: auto; z-index: 6; width: min(var(--sheet-anchor-w), calc(100vw - 2 * var(--gutter))); max-height: none; margin: 0;
   border-radius: var(--r-sheet); transform: none; transition: none; }
 .panel--anchor .panel-body { max-height: none; }
-/* a plain row in a panel (Unfollow): words, the row its target, the press tone; not destructive, so in ink */
-.pf-row { display: flex; align-items: center; width: calc(100% + 2 * var(--s-2)); min-height: var(--target); margin: var(--s-2) calc(-1 * var(--s-2)) 0; padding: var(--s-2);
-  border: 0; border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); background: none; color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text);
-  text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* a task sheet (sheet.md, task): a few inputs, then its actions, the main one first and the other under it, as wide */
 .panel-body > * + * { margin-top: var(--s-4); }
-.panel-body > .pf-row { margin-top: var(--s-2); }
 .panel-acts { display: grid; gap: var(--s-2); margin-top: var(--s-5); }
 .panel-acts .btn { width: 100%; }
 .panel-acts--pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); } /* two answers offered equally (spec 02's ask): side by side, stacked only where they cannot share a line */
