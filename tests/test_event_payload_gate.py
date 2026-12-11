@@ -9,8 +9,12 @@ reader had not unlocked. Same class as the /questions leak closed in 4bde965.
 
 `available_lenses` is deliberately computed from the UNFILTERED projection: WHICH
 lenses exist is public, WHAT they say is not. These tests pin both halves.
+
+T-033: the record is public and the same bytes for every caller, so an edge cache
+may hold it. A paid lens reaches a reader only through `/brief`, gated there.
 """
 
+import json
 import uuid
 from datetime import UTC, datetime
 
@@ -20,13 +24,14 @@ from httpx import ASGITransport, AsyncClient
 T0 = datetime(2026, 7, 27, 10, 0, tzinfo=UTC)
 PROJECTION = {
     "lens_briefs": {"reader": "free prose", "cyber": "PAID cyber prose", "markets": "PAID markets prose"},
-    "lens_points": {"cyber": ["paid point"]},
+    "lens_points": {"cyber": ["PAID point"]},
     "lens_cites": {
         "reader": [{"text": "free prose", "cites": ["a1"], "method": "single", "supported": True}],
         "cyber": [{"text": "PAID cyber prose", "cites": ["a2"], "method": "single", "supported": True}],
     },
-    "cyber": {"cve_ids": ["CVE-2026-1"], "cvss": {"score": 9.8}, "exploitation": {"kev_listed": True}},
-    "finance": {"tickers": ["INFY"], "catalyst": "regulatory_action"},
+    "cyber": {"cve_ids": ["CVE-2026-1"], "cvss": {"score": 9.8}, "exploitation": {"kev_listed": True},
+              "weakness": ["PAID weakness"]},
+    "finance": {"tickers": ["INFY"], "catalyst": "PAID regulatory_action"},
     "coverage": {"single_origin": False, "origins": {"IN": 2}},
 }
 
@@ -40,9 +45,13 @@ def _client(unlocked: set[str], user):
     eid = uuid.uuid4()
 
     class _R:
-        def __init__(self, sql): self.sql = sql
+        def __init__(self, sql, params): self.sql, self.params = sql, params
         def mappings(self): return self
         def scalars(self): return self
+        def scalar_one_or_none(self):
+            # /brief's gate: no merge, and a lens claim that already exists is an open lens
+            claimed = "INSERT INTO lens_unlocks" in self.sql and self.params.get("lens") not in unlocked
+            return 1 if claimed else None
         def first(self):
             if "FROM events WHERE id" in self.sql:
                 return {"id": eid, "title": "t", "headline_by": None, "summary": "s", "sector": "cybersecurity",
@@ -55,7 +64,7 @@ def _client(unlocked: set[str], user):
             return []
 
     class _S:
-        async def execute(self, stmt, *a, **kw): return _R(str(stmt))
+        async def execute(self, stmt, params=None, *a, **kw): return _R(str(stmt), params or {})
 
     async def fake_db():
         yield _S()
@@ -74,14 +83,14 @@ async def _get(unlocked, user, headers=None, monkeypatch=None):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
             r = await c.get(f"/api/v1/events/{eid}", headers=headers or {})
             assert r.status_code == 200, r.text
-            return r.json()
+            return r
     finally:
         app.dependency_overrides.pop(events.get_db, None)
 
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_anonymous_gets_no_paid_prose_and_no_paid_facts(monkeypatch):
-    body = await _get(set(), None, monkeypatch=monkeypatch)
+    body = (await _get(set(), None, monkeypatch=monkeypatch)).json()
     # the prose gate from f230e0d
     assert set(body["lens_briefs"]) == {"reader"}
     assert body["lens_points"] == {}
@@ -98,11 +107,55 @@ async def test_anonymous_gets_no_paid_prose_and_no_paid_facts(monkeypatch):
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_one_unlock_opens_exactly_that_lens(monkeypatch):
-    uid = uuid.uuid4()
-    body = await _get({"cyber"}, uid, headers={"Authorization": "Bearer good"}, monkeypatch=monkeypatch)
-    assert set(body["lens_briefs"]) == {"reader", "cyber"}
-    assert body["projection"]["cyber"] == PROJECTION["cyber"], "the lens they paid for lost its facts"
-    assert body["projection"]["finance"] is None, "an unlock of cyber must not open markets"
-    assert body["lens_points"] == {"cyber": ["paid point"]}
-    assert body["projection"]["lens_cites"] == PROJECTION["lens_cites"]
+async def test_every_caller_gets_the_same_bytes(monkeypatch):
+    """The Done-when test: an anonymous reader, a signed-in reader holding a cyber unlock
+    (Bearer) and the same reader by cookie get one body, with no paid text in it."""
+    from common.config import get_settings
+
+    cookie = f"{get_settings().prism_session_cookie}=good"
+    app, events, auth, fake_db, resolve, eid = _client({"cyber"}, uuid.uuid4())
+    monkeypatch.setattr(auth, "resolve_session", resolve)
+    app.dependency_overrides[events.get_db] = fake_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+            replies = [await c.get(f"/api/v1/events/{eid}", headers=h)
+                       for h in ({}, {"Authorization": "Bearer good"}, {"Cookie": cookie})]
+            # The control: the same reader IS entitled to cyber, where it is served.
+            paid = await c.get(f"/api/v1/events/{eid}/brief?lens=cyber", headers={"Authorization": "Bearer good"})
+            refused = await c.get(f"/api/v1/events/{eid}/brief?lens=cyber")
+    finally:
+        app.dependency_overrides.pop(events.get_db, None)
+    assert paid.status_code == 200 and paid.json()["brief"] == "PAID cyber prose", paid.text
+    assert refused.status_code == 401 and b"PAID" not in refused.content
+    assert [r.status_code for r in replies] == [200, 200, 200]
+    bodies = [r.content for r in replies]
+    assert bodies[0] == bodies[1] == bodies[2], "the record differs by who asks, so no cache may hold it"
+    assert b"PAID" not in bodies[0]
+    body = json.loads(bodies[0])
+    assert set(body["lens_briefs"]) == {"reader"}
+    assert body["projection"]["cyber"] is None and body["projection"]["finance"] is None
+    assert body["lens_points"] == {} and body["projection"]["lens_points"] == {}
+    assert body["projection"]["lens_cites"] == {"reader": PROJECTION["lens_cites"]["reader"]}
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_record_revalidates_to_304(monkeypatch):
+    """A browser or the edge asks again with the tag it holds and gets a 304 with no
+    body, which keeps the policy, the tag and the CORS headers."""
+    from common.config import get_settings
+
+    origin = {"Origin": get_settings().cors_origin_list[0]}
+    app, events, _, fake_db, _, eid = _client(set(), None)
+    app.dependency_overrides[events.get_db] = fake_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+            first = await c.get(f"/api/v1/events/{eid}", headers=origin)
+            again = await c.get(f"/api/v1/events/{eid}", headers={**origin, "If-None-Match": first.headers["etag"]})
+    finally:
+        app.dependency_overrides.pop(events.get_db, None)
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "public, max-age=30, stale-while-revalidate=600"
+    assert again.status_code == 304 and again.content == b""
+    for h in ("cache-control", "etag", "vary", "access-control-allow-origin"):
+        assert again.headers[h] == first.headers[h], h
+    assert "content-type" not in again.headers

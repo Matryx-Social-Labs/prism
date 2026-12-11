@@ -397,11 +397,122 @@ Off until a DSN is set: with no `SENTRY_DSN` the API, the worker and the web do 
   SENTRY_ENVIRONMENT=local railway run --service worker uv run python -c "from common.sentry import init; init('worker'); import logging; logging.getLogger('check').error('sentry_check')"
   ```
 
+## Part 6 — Cloudflare in front of the API (FA-14)
+
+**The founder follows this runbook after the release that carries it (0.0.141.65, T-033) is promoted, not before.**
+Before that release the record at `GET /api/v1/events/{id}` varied by reader: a signed-in reader with a paid lens
+got that lens's brief inside it. A cache at the edge could have handed a paid brief to an anonymous reader. From
+this release the record is identical for every caller and carries only the free Reader brief; paid lenses come
+from `GET /api/v1/events/{id}/brief?lens=`, which is never cached. Verify the promote is live (step 7) before you
+switch the proxy on. The settings below are described, not click-by-click; Cloudflare's menus move.
+
+1. **Proxy the host.** Proxy `api.readprism.news` through Cloudflare. SSL mode: Full (strict).
+2. **Two cache rules.** One cache rule has one cache key, so the record needs its own rule. Both rules share the
+   same eligibility conditions. All of these must hold:
+   - method is `GET`;
+   - there is no `Authorization` header;
+   - the `Cookie` header does not contain the session cookie's name followed by `=`. The name is the API's
+     `PRISM_SESSION_COOKIE` setting (`prism_session` when unset). Check production's value on the API service
+     before you write `prism_session=` into the rule;
+   - the path does not contain `%`. An encoded slash would let `/api/v1/events/<id>%2Fbrief` look like a record to
+     the edge while the origin serves the paid brief;
+   - there is no `Origin` header. The API echoes the caller's origin in its CORS header and Cloudflare ignores
+     `Vary: Origin`, so a cached copy would carry the wrong origin. Server-side fetches (Vercel, crawlers) send
+     none;
+   - the path matches the rule's own list below.
+
+   Settings on both rules:
+   - Eligible for cache.
+   - Edge TTL: use the origin's `Cache-Control`; bypass the cache when the header is absent.
+   - Browser TTL: respect the origin.
+   - Serve stale while revalidating.
+   - Respect strong ETags. The API sends one on a listed route that does not set its own `Cache-Control`, and
+     answers a matching `If-None-Match` with `304`. The entity page and the routes in `api/routes/hubs.py` set
+     their own `Cache-Control` and get no ETag; neither does a body over 2 MB (`MAX_TAGGED_BYTES`).
+
+   **Rule A, "API record" (the record path only).** Cache key: ignore the query string. The record takes no
+   query, and every unknown query string would otherwise be a separate miss sent to the origin. Place it above
+   rule B so it applies to the record. The path, as a regular expression:
+
+   ```
+   ^/api/v1/events/[0-9a-f-]{36}$
+   ```
+
+   **Rule B, "API public reads" (the other public paths).** Cache key: the default, which includes the query
+   string. Paths (from `api/cache_headers.py`, plus the routes in `api/routes/hubs.py` that set their own
+   `s-maxage`):
+
+   ```
+   ^/api/v1/(feed|search|trending|corrections|sources|digest/markets|billing/plans|lenses|regions|taxonomy|professions|languages|archive)$
+   ^/api/v1/trending/[^/]+(/developments)?$
+   ^/api/v1/entity/[^/]+$
+   ^/api/v1/events/[0-9a-f-]{36}/versions$
+   ^/api/v1/regions/[^/]+$
+   ^/api/v1/archive/[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   ```
+
+   `/api/v1/regions/hubs` is covered by the `regions/[^/]+` line. A record id is a UUID, written as the API
+   writes it (36 characters, lower case), so the record lines match that shape and nothing else.
+   `/api/v1/events/{id}/brief`, `/questions` and `/ask` are not in either list and must never be added. If
+   `api/cache_headers.py` gains a row, add it here too.
+
+   There is no separate bypass rule. Anything that does not match a rule is not cached, so a signed-in request
+   (a Bearer token or the `prism_session` cookie) always reaches the origin.
+3. **Close the origin to direct traffic.** Removing the `*.up.railway.app` domain does not prove the origin is
+   closed: the custom domain may still answer at Railway's edge when called with that Host header. The proof is a
+   request for `api.readprism.news` sent straight to Railway's edge, skipping Cloudflare, and it must fail:
+   ```bash
+   curl --resolve api.readprism.news:443:<Railway edge address> https://api.readprism.news/healthz
+   ```
+   To check: whether Railway can restrict inbound traffic to Cloudflare's published address ranges, and whether
+   Railway's proxy appends to `X-Forwarded-For`. Until the direct request fails, anyone who learns the Railway
+   address can skip the edge.
+4. **Trusted proxy hops, only after the direct request in step 3 fails.** `client_ip` in `api/deps.py` reads
+   `X-Forwarded-For` from the right, stepping back over `PRISM_TRUSTED_PROXY_HOPS` proxy hops. Raise it by one on
+   the API service only once that request fails. With the extra hop trusted and the origin still reachable, a
+   caller who skips Cloudflare can forge `X-Forwarded-For` and pick their own address, which defeats the Ask caps
+   and the anonymous lens meter. If the direct request cannot be made to fail, leave the hops as they are and
+   accept the trade-off: the anonymous caps then key on Cloudflare's address, not the reader's, so readers who
+   arrive through the same Cloudflare address share one allowance.
+
+   Do steps 1, 3 and 4 in one sitting. Between the proxy going on and the hops change, the anonymous Ask and
+   lens-meter caps key on Cloudflare's address, so all anonymous readers share one cap.
+5. **Crawler rules** on this host:
+   - Block AI bots: on.
+   - Verified search bots: allowed (a page render may call the API).
+   - Never challenge or block Vercel's server-side fetches (they carry no browser and cannot solve a
+     challenge), or the Razorpay webhook, `POST /api/v1/billing/razorpay/webhook`. Cover both with a skip rule
+     placed above any bot or challenge rule.
+   - Candidate, not applied: a block on the scraper networks named in the Vercel cost notes (Tencent, Alibaba).
+     Decide whether to enable it after reading a week of edge analytics.
+6. **Purge by URL** after a takedown or a record merge. Purge both forms, with and without the trailing query the
+   web uses, for the record and the pages that list it:
+   - `https://api.readprism.news/api/v1/events/{id}` (its cache key ignores the query, so this one URL covers it;
+     a merged record answers with a 308 to its survivor, so purge the old id and the survivor);
+   - `https://api.readprism.news/api/v1/events/{id}/versions`;
+   - the feed, entity and region URLs that showed it, if a takedown must disappear at once. They expire on their
+     own within their `Cache-Control` window otherwise.
+   **Browsers.** An edge purge does not reach a browser that already holds the record. With
+   `max-age=30, stale-while-revalidate=600`, a browser may show a taken-down or merged record once more, for up
+   to ten minutes after its copy went stale, before it revalidates. This is a known limit, not a fixed one.
+7. **Verify.**
+   ```bash
+   curl -s -D - -o /dev/null https://api.readprism.news/api/v1/events/<id>           # run twice: the second shows cf-cache-status: HIT
+   curl -s -D - -o /dev/null -H 'Authorization: Bearer x' https://api.readprism.news/api/v1/events/<id>   # not HIT (BYPASS or DYNAMIC)
+   curl -s -D - -o /dev/null -H 'If-None-Match: <etag from the first reply>' https://api.readprism.news/api/v1/events/<id>   # 304
+   ```
+   Each command is a GET that prints the headers only (`curl -sI` sends HEAD, which the API refuses with 405).
+   Also confirm the reply has an `ETag` header before the first step; if it does not, the release is not live.
+8. **To verify later (T-033):** after a week, the edge hit ratio on anonymous record reads should be at least 90%.
+   Only then may the per-process memo in `api/routes/hubs.py` be deleted and a second API worker be added: until
+   then the memo is the only cache those routes have.
+
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | API 500s with `InvalidPasswordError` / connection refused | Check `DATABASE_URL` reference points at the pgvector service and includes `+asyncpg` |
+| A burst of 500s with `QueryCanceledError: canceling statement due to statement timeout` on several unrelated routes at once (and `statement_timeout_hit` / `story_assign_failed` on the worker in the same minutes) | **The database's file cache is too small for what is being read, not one bad query.** Postgres here runs with `shared_buffers` = 128 MB (the template default) on a 19 GB database, so nearly every read is served by the operating system's file cache inside the container's memory limit. Measured 2026-12-11 (T-096): Postgres logged 2 statement timeouts in the 18 days before its memory was capped at 6 GB and 286 in the 31 hours after; the `/hubs` scan took 21 s on a cold cache and 2 s warm, with the same plan. Count them per hour: `railway logs --service Postgres --lines 5000 --json --filter "statement timeout"` (add a deployment id from `railway deployment list --service Postgres` for the period before a restart; the filter reaches across the whole deployment, the unfiltered read only the last 5,000 lines). Which queries: `railway logs <api deployment id> --service api --lines 5000 --json --filter "/app/api/queries"`. Then either give Postgres more memory (the service's memory limit in Railway) or shrink what must stay warm (T-091, T-096-b). `pg_stat_database.blks_read` does not answer this: with 128 MB of shared buffers a "read" is usually a copy from the file cache, and `track_io_timing` is off. Run a suspect query twice with `EXPLAIN (ANALYZE, BUFFERS)` through the read-only role — the gap between the first and second run is the cache |
 | `extension "vector" is not available` | The Postgres service isn't a pgvector image — redeploy using a pgvector template |
 | Feed is empty | Check worker logs for collector errors; trigger manually: `curl -X POST -H "X-Admin-Token: $PRISM_ADMIN_TOKEN" https://<api-domain>/api/v1/admin/pipeline/run` |
 | No traces in Langfuse | Verify the three `LANGFUSE_*` vars on **both** services; keys are project-scoped |

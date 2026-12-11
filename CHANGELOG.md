@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.63] - 2026-12-11
+## [0.0.141.66] - 2026-12-11
 
 ### Added — Railway deploy settings for `api` and `worker` in `.railway/railway.ts`, not live until the founder's cutover (T-027-b)
 - **`.railway/railway.ts`**, written by `railway config migrate --apply --variables unmanaged` (CLI 5.71.0),
@@ -25,6 +25,36 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   evaluates the file with it. `.railway/.cac-migration.json` (the cutover's undo snapshot) is gitignored.
 - **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
   `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
+
+## [0.0.141.65] - 2026-12-11
+
+### Changed — the record is public and cacheable (T-033)
+- **`GET /api/v1/events/{id}` is the same for every caller.** It no longer reads the session: a signed-in
+  reader, a Plus reader and an anonymous one get the same bytes, with the free Reader brief only. Paid lenses
+  come from `GET /api/v1/events/{id}/brief?lens=`, which was already gated on the server and is unchanged.
+  A test sends three kinds of caller and asserts the bodies are equal and hold no paid text.
+- **Public reads carry an `ETag` and honour `If-None-Match`.** The tag is a hash of the body, not of
+  `last_updated_at`, so a record that changes through its clips, corrections or photos is never served stale
+  with a `304`. The record is sent with `Cache-Control: public, max-age=30, stale-while-revalidate=600`.
+- **The web fetches the record with no identity:** no token, no credentials, no `no-store`. The `authorization`
+  header is gone from the record in the API schema and the generated client.
+- **Operators:** `docs/DEPLOYMENT.md` Part 6 is the runbook for putting Cloudflare in front of the API (FA-14).
+  Follow it only after this release is promoted. The hit ratio is to be measured for a week before the
+  per-process memo in `hubs.py` goes.
+- **What changes at promote, before any CDN:** a signed-in or Plus caller of `GET /events/{id}` no longer gets
+  paid lenses inside the record (the web never relied on this; paid lenses come from `/brief`). The metered
+  routes (`/brief`, `/questions`, Ask's errors) now send `Cache-Control: private, no-store`. Public reads carry
+  an `ETag`. Nothing is cached at an edge until the founder applies Part 6.
+- No migration.
+
+## [0.0.141.64] - 2026-12-11
+
+### Docs — what a burst of statement timeouts on unrelated routes means (T-096)
+- **`docs/DEPLOYMENT.md`, Troubleshooting:** the database runs with 128 MB of shared buffers on 19 GB of data,
+  so reads depend on the file cache inside the container's memory limit. Postgres logged 2 statement timeouts
+  in the 18 days before the limit was set to 6 GB and 286 in the 31 hours after. The row gives the commands
+  that count them per hour and name the queries, and says why `blks_read` does not answer the question.
+- No code changes. The queries and the pipeline's handling are follow-ups T-096-b and T-096-c.
 
 ## [0.0.141.62] - 2026-12-11
 
