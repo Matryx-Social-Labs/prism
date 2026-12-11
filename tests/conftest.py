@@ -56,7 +56,7 @@ def refuse_non_test_database() -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def _start_from_no_records(refuse_non_test_database: None) -> None:
-    """Empty `events`, and every table that hangs off it, before the first test.
+    """Empty `events` and `raw_items`, and every table that hangs off them, before the first test.
 
     CI runs on a new database; a workspace reuses one, and many DB tests leave
     their records behind (about 160 a run, dated now). The feed keeps the newest
@@ -64,6 +64,9 @@ def _start_from_no_records(refuse_non_test_database: None) -> None:
     a test had just seeded: test_geo's feed test, then test_atom_feed's, failed on
     a reused database and passed in CI (T-032-d). Starting every run where CI
     starts makes run N the same as run 1, whichever test leaks next.
+    `raw_items` (and its articles and enrichments) for the same reason: emptying
+    `events` orphans every leftover article, and requeue_stalled pages through
+    them oldest first (500 a pass), so a test's own stalled row fell off the page.
 
     Only ever a `_test` database: this depends on the guard above. Any pytest
     start empties it, so two runs at once on one test database (a single file
@@ -88,7 +91,7 @@ def _start_from_no_records(refuse_non_test_database: None) -> None:
                 # ponytail: no lock between suites. Another suite's open transaction makes
                 # this fail after 10 s rather than hang; an advisory lock if overlap is real.
                 await s.execute(text("SET LOCAL lock_timeout = '10s'"))
-                await s.execute(text("TRUNCATE events CASCADE"))
+                await s.execute(text("TRUNCATE events, raw_items CASCADE"))
         finally:
             await get_engine().dispose()  # the pool belongs to this loop, not a test's
 

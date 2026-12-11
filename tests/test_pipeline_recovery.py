@@ -28,10 +28,43 @@ async def _db_reachable() -> bool:
         return False
 
 
+# Sources the seeds below commit (also test_requeue_skips_queued's and
+# test_correlation_invariants'), with everything under them dropped after each test:
+# left behind, each is stalled work that the next run's requeue_stalled pages
+# through oldest first, until a test's own stalled row falls off the page.
+SEEDED_SOURCES: list[uuid.UUID] = []
+_DROP_SEEDED = [
+    "DELETE FROM event_memberships WHERE article_id IN (SELECT id FROM articles WHERE raw_item_id IN "
+    "(SELECT id FROM raw_items WHERE source_id = ANY(:s)))",
+    "DELETE FROM field_provenance WHERE source_id = ANY(:s) OR enrichment_id IN (SELECT id FROM enrichments "
+    "WHERE article_id IN (SELECT id FROM articles WHERE raw_item_id IN (SELECT id FROM raw_items WHERE source_id = ANY(:s))))",
+    "DELETE FROM enrichments WHERE article_id IN (SELECT id FROM articles WHERE raw_item_id IN "
+    "(SELECT id FROM raw_items WHERE source_id = ANY(:s)))",
+    "DELETE FROM article_chunks WHERE article_id IN (SELECT id FROM articles WHERE raw_item_id IN "
+    "(SELECT id FROM raw_items WHERE source_id = ANY(:s)))",
+    "DELETE FROM articles WHERE raw_item_id IN (SELECT id FROM raw_items WHERE source_id = ANY(:s))",
+    "DELETE FROM raw_items WHERE source_id = ANY(:s)",
+    "DELETE FROM sources WHERE id = ANY(:s)",
+]
+
+
+@pytest.fixture(autouse=True)
+async def drop_seeded():
+    yield
+    if not SEEDED_SOURCES:
+        return
+    ids = SEEDED_SOURCES.copy()
+    SEEDED_SOURCES.clear()
+    async with session_scope() as s:
+        for stmt in _DROP_SEEDED:
+            await s.execute(text(stmt), {"s": ids})
+
+
 async def _seed_enriched(*, attached: bool, minutes_old: int) -> uuid.UUID:
     """An article with an enrichment, optionally already attached to an event."""
     async with session_scope() as s:
         src = Source(id=uuid.uuid4(), slug=f"t-{uuid.uuid4().hex[:8]}", name="t", source_type="rss")
+        SEEDED_SOURCES.append(src.id)
         s.add(src)
         await s.flush()
         raw = RawItem(id=uuid.uuid4(), source_id=src.id, external_id=uuid.uuid4().hex, title="t",
