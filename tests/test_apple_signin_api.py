@@ -22,7 +22,8 @@ import api.routes.auth as auth_routes
 from common import auth
 from common.config import get_settings
 from common.db import session_scope
-from tests.test_auth_apple import _JWK, AUD, NONCE, _token
+from tests.test_auth_apple import _JWK, AUD, NONCE
+from tests.test_auth_apple import _token as _signed
 from tests.test_projection_summary import _db_reachable
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -53,6 +54,12 @@ def _address() -> str:
 
 def _email(domain: str = "example.com") -> str:
     return f"ap-{uuid.uuid4().hex[:8]}@{domain}"
+
+
+def _token(**claims) -> str:
+    # A fresh jti per token: two tokens minted in one second are otherwise the same
+    # bytes, and a token is accepted once.
+    return _signed(jti=uuid.uuid4().hex, **claims)
 
 
 def _sub() -> str:
@@ -127,19 +134,23 @@ async def test_a_browser_gets_the_cookie_and_no_token(db):
         async with _client() as c:
             r = await _post(c, _token(sub=sub, email=email, email_verified=True), headers={"Origin": OURS})
         assert r.status_code == 200, r.text
-        assert "HttpOnly" in r.headers["set-cookie"] and "token" not in r.json()
+        cookie = r.headers["set-cookie"].lower()
+        assert "prism_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
+        assert "secure" in cookie and "path=/" in cookie and "token" not in r.json()
         assert r.headers["cache-control"] == "private, no-store"
     finally:
         await _cleanup(email, sub)
 
 
+@pytest.mark.parametrize("private", [None, False, "false", "FALSE"])
 @pytest.mark.parametrize("verified", [True, "true"])
-async def test_a_verified_address_joins_its_existing_account(db, verified):
+async def test_a_verified_address_joins_its_existing_account(db, verified, private):
     email, sub = _email(), _sub()
     try:
         user_id = await _account(email)
         async with _client() as c:
-            r = await _post(c, _token(sub=sub, email=email.upper(), email_verified=verified))
+            r = await _post(c, _token(sub=sub, email=f"  {email.upper()} ", email_verified=verified,
+                                      is_private_email=private))
         assert r.status_code == 200, r.text
         assert r.json()["user_id"] == str(user_id)
         assert (await _row(sub)).id == user_id
@@ -164,7 +175,8 @@ async def test_an_unverified_address_never_claims_an_account(db, verified):
 
 
 @pytest.mark.parametrize(("domain", "private"), [
-    ("example.com", True), ("example.com", "true"), ("privaterelay.appleid.com", None),
+    ("example.com", True), ("example.com", "true"), ("example.com", "True"), ("example.com", 1),
+    ("example.com", "yes"), ("privaterelay.appleid.com", None),
     ("PrivateRelay.AppleID.com", None),
 ])
 async def test_a_relay_address_never_joins_an_account_holding_it(db, domain, private):
@@ -232,6 +244,8 @@ async def test_a_bad_token_is_401_and_apple_away_is_503(db, monkeypatch):
     async with _client() as c:
         bad = await _post(c, _token(sub=_sub(), email=_email(), email_verified=True, aud="com.someone.else"))
         assert (bad.status_code, bad.json()["detail"]) == (401, "invalid Apple sign-in")
+        numeric = await _post(c, _token(sub=12345, email=_email(), email_verified=True))
+        assert (numeric.status_code, numeric.json()["detail"]) == (401, "invalid Apple sign-in")
 
         def down(_t):
             raise jwt.PyJWKClientConnectionError("connection refused")
@@ -268,7 +282,62 @@ async def test_a_malformed_body_is_refused_by_validation(db):
             assert r.status_code == 422, body
 
 
-async def test_two_first_sign_ins_at_once_end_with_one_account(db):
+async def test_a_token_is_accepted_once(db):
+    email, sub = _email(), _sub()
+    token = _token(sub=sub, email=email, email_verified=True)
+    try:
+        async with _client() as c:
+            assert (await _post(c, token)).status_code == 200
+            again = await _post(c, token)
+        assert (again.status_code, again.json()["detail"]) == (401, "invalid Apple sign-in")
+        assert (await _row(sub)).sessions == 1
+    finally:
+        await _cleanup(email, sub)
+
+
+async def test_with_redis_down_a_good_token_still_signs_in(db, monkeypatch):
+    def _down():
+        raise ConnectionError("redis away")
+
+    monkeypatch.setattr(auth_routes, "get_redis", _down)
+    email, sub = _email(), _sub()
+    try:
+        async with _client() as c:
+            r = await _post(c, _token(sub=sub, email=email, email_verified=True))
+        assert r.status_code == 200, r.text
+    finally:
+        await _cleanup(email, sub)
+
+
+async def test_an_apple_id_taken_by_another_account_meanwhile_is_not_an_error(db, monkeypatch):
+    # The race made deterministic: sub S joins X; a sign-in for S with Y's address
+    # missed S in its first lookup (as if X's join committed just after it), so its
+    # UPDATE on Y hits the unique apple_sub. It must land in X and leave Y alone.
+    x, y, sub = _email(), _email(), _sub()
+    try:
+        x_id = await _account(x)
+        await _account(y)
+        async with session_scope() as s:
+            assert await auth.account_for_apple(s, {"sub": sub, "email": x, "email_verified": True}) == (x_id, False)
+        real, missed = auth._user_by_apple_sub, []
+
+        async def _miss_once(session, s):
+            if not missed:
+                missed.append(s)
+                return None
+            return await real(session, s)
+
+        monkeypatch.setattr(auth, "_user_by_apple_sub", _miss_once)
+        async with session_scope() as s:
+            assert await auth.account_for_apple(s, {"sub": sub, "email": y, "email_verified": True}) == (x_id, False)
+        assert (await _row(email=y)).apple_sub is None
+    finally:
+        await _cleanup(x, y, sub)
+
+
+async def test_two_first_sign_ins_at_once_smoke(db):
+    # A smoke test: two real sessions usually overlap, but nothing forces the
+    # conflict path; the test above does.
     email, sub = _email(), _sub()
     claims = {"sub": sub, "email": email, "email_verified": True}
 

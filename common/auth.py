@@ -21,6 +21,7 @@ from uuid import UUID
 
 import jwt
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.config import get_settings
@@ -327,6 +328,11 @@ def _apple_true(value: object) -> bool:
     return value is True or value == "true"
 
 
+def _apple_relay(value: object) -> bool:
+    # Fails closed: anything but absent, False or "false" counts as a relay address.
+    return not (value is None or value is False or str(value).lower() == "false")
+
+
 async def _user_by_apple_sub(session: AsyncSession, sub: str) -> UUID | None:
     return (await session.execute(text("SELECT id FROM users WHERE apple_sub = :s"), {"s": sub})).scalar_one_or_none()
 
@@ -343,12 +349,16 @@ async def account_for_apple(session: AsyncSession, claims: dict) -> tuple[UUID, 
     email = str(claims.get("email") or "").strip().lower()
     if not email or not _apple_true(claims.get("email_verified")):
         raise AppleRefused
-    relay = _apple_true(claims.get("is_private_email")) or email.endswith(APPLE_RELAY_DOMAIN)
+    relay = _apple_relay(claims.get("is_private_email")) or email.endswith(APPLE_RELAY_DOMAIN)
     if not relay:
-        user_id = (await session.execute(
-            text("UPDATE users SET apple_sub = :s WHERE email = :e AND apple_sub IS NULL RETURNING id"),
-            {"s": sub, "e": email},
-        )).scalar_one_or_none()
+        try:
+            async with session.begin_nested():  # another account took this sub meanwhile: no 500
+                user_id = (await session.execute(
+                    text("UPDATE users SET apple_sub = :s WHERE email = :e AND apple_sub IS NULL RETURNING id"),
+                    {"s": sub, "e": email},
+                )).scalar_one_or_none()
+        except IntegrityError:
+            user_id = None
         if user_id is not None:
             return user_id, False
     user_id = (await session.execute(

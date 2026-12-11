@@ -99,6 +99,18 @@ async def test_a_token_signed_by_another_key_is_refused():
         await auth.verify_apple_id_token(_token(key=_OTHER_KEY), NONCE)
 
 
+async def test_an_iat_in_the_future_beyond_the_leeway_is_refused():
+    now = int(time.time())
+    with pytest.raises(auth.AppleTokenInvalid):
+        await auth.verify_apple_id_token(_token(iat=now + auth.APPLE_LEEWAY_S + 120, exp=now + 900), NONCE)
+
+
+async def test_an_aud_list_holding_our_id_is_accepted_even_beside_another_app():
+    # PyJWT accepts a list aud that intersects ours, a foreign extra included.
+    assert (await auth.verify_apple_id_token(_token(aud=[AUD]), NONCE))["aud"] == [AUD]
+    assert await auth.verify_apple_id_token(_token(aud=[AUD, "com.someone.else"]), NONCE)
+
+
 async def test_a_nonce_mismatch_is_refused():
     with pytest.raises(auth.AppleTokenInvalid):
         await auth.verify_apple_id_token(_token(), "another-nonce")
