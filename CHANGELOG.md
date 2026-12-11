@@ -15,6 +15,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   Apple says the address is verified, the address is not one of Apple's hide-my-email relays, and that
   account has no Apple id yet. A relay address gets its own account; an account linked to another Apple id
   is never moved. A first sign-in with no verified address is refused and told to sign in by email.
+- **A token is accepted once.** Sending the same Apple token again is refused, so a copied token cannot
+  open a second session.
 - **The name Apple offers is never read or stored.**
 - 30 Apple sign-ins an hour from one connection, counted apart from the 30 code guesses.
 - A new Apple account gets the same one welcome email as any new account.

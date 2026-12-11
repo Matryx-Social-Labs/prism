@@ -1719,7 +1719,7 @@ requires-dist = [
     { name = "pgvector", specifier = ">=0.3" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "pydantic-settings", specifier = ">=2.4" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10.1" },
     { name = "python-dateutil", specifier = ">=2.9" },
     { name = "redis", specifier = ">=5.0" },
     { name = "sentry-sdk", specifier = ">=3.0.2" },

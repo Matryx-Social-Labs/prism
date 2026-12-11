@@ -28,7 +28,7 @@ dependencies = [
     "python-dateutil>=2.9",
     "structlog>=26.1.0",
     "sentry-sdk>=3.0.2",
-    "pyjwt[crypto]>=2.8",
+    "pyjwt[crypto]>=2.10.1",  # CVE-2024-53861 in 2.10.0
 ]
 
 [dependency-groups]

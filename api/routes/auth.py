@@ -4,6 +4,7 @@ The email delivery backend is pluggable (common/email.py) and defaults to a
 console sender, so the flow works end-to-end in dev with no provider configured.
 """
 
+import hashlib
 import re
 import secrets
 from datetime import UTC, datetime
@@ -297,6 +298,19 @@ async def google_sign_in(body: GoogleSignIn, request: Request, response: Respons
     return await _signed_in(db, request, response, background, account, body.link, body.device)
 
 
+async def _apple_token_spent(id_token: str) -> bool:
+    """Mark a verified Apple token used; True when it already was (a replay). Kept
+    for the longest a token can pass verify (its iat may sit a leeway ahead, and is
+    accepted up to max age + leeway behind). Redis away → not spent: the token is
+    still fully verified (signature, audience, nonce, age)."""
+    key = f"prism:auth-apple-used:{hashlib.sha256(id_token.encode()).hexdigest()}"
+    try:
+        return not await get_redis().set(key, 1, nx=True, ex=auth.APPLE_TOKEN_MAX_AGE_S + 2 * auth.APPLE_LEEWAY_S)
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        logger.warning("apple_token_spent_unavailable", error_type=type(exc).__name__)
+        return False
+
+
 class AppleSignIn(BaseModel):
     id_token: str = Field(max_length=4096)  # Apple's are ~1 KB
     # The raw nonce; the app gave Apple its sha256 hex (common/auth.verify_apple_id_token).
@@ -322,6 +336,8 @@ async def apple_sign_in(body: AppleSignIn, request: Request, response: Response,
                             headers=no_store)
     try:
         claims = await auth.verify_apple_id_token(body.id_token, body.nonce)
+        if await _apple_token_spent(body.id_token):
+            raise auth.AppleTokenInvalid("token already used")
         account = await auth.account_for_apple(db, claims)
     except auth.AppleTokenInvalid as exc:
         raise HTTPException(status_code=401, detail="invalid Apple sign-in", headers=no_store) from exc
