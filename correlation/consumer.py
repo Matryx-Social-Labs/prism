@@ -578,6 +578,7 @@ async def _link_follow_up(session, article_id: uuid.UUID, event_id: uuid.UUID) -
 
 DIRTY_KEY = "dirty:events"
 STORY_KEY = "dirty:stories"  # new records for the story loop (PRISM_STORY_LOOP), due at once
+STORY_RETRY_KEY = "dirty:story_retry"  # placements that raised, retried in every PRISM_STORY_LOOP mode
 ANALYSIS_DEBOUNCE_S = 90  # coalesce a burst of coverage for one story into one pass
 RETRY_BACKOFF_S = 300  # _requeue: the first retry's delay, doubling
 MAX_RETRIES = 8
@@ -598,6 +599,12 @@ ANALYSIS_LOGS = _QueueLogs("analysis_claimed", "analysis.queue_age", "deferred_a
                            "analysis_requeue_failed", "analysis_abandoned")
 STORY_LOGS = _QueueLogs("story_claimed", "story.queue_age", "deferred_story_failed",
                         "story_requeue_failed", "story_abandoned")
+STORY_RETRY_LOGS = _QueueLogs("story_retry_claimed", "story_retry.queue_age", "story_retry_failed",
+                              "story_retry_requeue_failed", "story_retry_abandoned")
+# queue_unplaced: a live record this old with no story_events row lost its placement.
+UNPLACED_AFTER_S = 3600
+UNPLACED_WINDOW_H = 72  # by last_updated_at (ix_events_last_updated); older orphans need tools/assign_stories
+UNPLACED_BATCH = 50
 
 
 async def mark_event_dirty(event_id: uuid.UUID) -> None:
@@ -627,6 +634,45 @@ async def run_due_analyses() -> int:
 async def run_due_stories() -> int:
     """Place the records the story loop has queued (PRISM_STORY_LOOP)."""
     return await _drain(STORY_KEY, STORY_LOGS, _place_early)
+
+
+async def run_story_retries() -> int:
+    """Retry the placements that raised (analyze_event_now, queue_unplaced)."""
+    return await _drain(STORY_RETRY_KEY, STORY_RETRY_LOGS, _place_now)
+
+
+async def _place_now(event_id: uuid.UUID) -> None:
+    async with session_scope() as session:
+        await assign_story(session, event_id)  # once per record; a no-op when placed or PRISM_STORIES=off
+
+
+async def queue_unplaced() -> int:
+    """Queue for a retry the live records older than UNPLACED_AFTER_S that have no
+    story, and say so at error level (Sentry): what a failed retry, a lost queue item
+    or a crash left behind. The index range on last_updated_at bounds the scan; each
+    row is one probe of story_events' primary key."""
+    if get_settings().prism_stories not in ("shadow", "live"):
+        return 0
+    async with session_scope() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT e.id, extract(epoch FROM now() - e.first_seen_at) AS age_s FROM events e "
+                    "WHERE e.last_updated_at >= now() - make_interval(hours => :window) "
+                    "AND e.first_seen_at < now() - make_interval(secs => :after) "
+                    "AND e.merged_into IS NULL "
+                    "AND NOT EXISTS (SELECT 1 FROM story_events se WHERE se.event_id = e.id) "
+                    "ORDER BY e.first_seen_at LIMIT :n"
+                ),
+                {"window": UNPLACED_WINDOW_H, "after": UNPLACED_AFTER_S, "n": UNPLACED_BATCH},
+            )
+        ).all()
+    if not rows:
+        return 0
+    # NX: an item already backing off keeps its delay.
+    await get_redis().zadd(STORY_RETRY_KEY, {str(r.id): time.time() for r in rows}, nx=True)
+    logger.error("stories_unplaced", count=len(rows), oldest_s=round(rows[0].age_s))
+    return len(rows)
 
 
 async def _drain(key: str, logs: _QueueLogs, work: Callable[[uuid.UUID], Awaitable[object]]) -> int:
@@ -667,7 +713,8 @@ async def _requeue(key: str, logs: _QueueLogs, eid: str) -> None:
     RETRY_BACKOFF_S, doubling, and after MAX_RETRIES (~21 h) drop it. A dropped
     analysis runs again only if another member joins the record (mark_event_dirty);
     with none, the error line is its only trace. A dropped placement was already
-    made by the analysis' assign_story."""
+    made by the analysis' assign_story; a dropped retry is queued again by
+    queue_unplaced's next pass."""
     attempts_key = f"{key}:attempts"
     try:
         redis = get_redis()
@@ -712,11 +759,11 @@ async def analysis_queue() -> dict | None:
 async def analyze_event_now(event_id: uuid.UUID) -> None:
     """The deferred work: the record's story, perspectives/impacts/briefs + thread linking + republish."""
     try:
-        async with session_scope() as session:
-            await assign_story(session, event_id)  # once per record; a no-op when placed or PRISM_STORIES=off
+        await _place_now(event_id)
     except Exception:
-        # Stories are additive; never fail analysis over them. The backfill tool places it later.
+        # Stories are additive; never fail analysis over them. Retried with the queues' back-off.
         logger.exception("story_assign_failed", event_id=str(event_id))
+        await _requeue(STORY_RETRY_KEY, STORY_RETRY_LOGS, str(event_id))
     has_news, ran_llm = await _analyze_event(event_id)
     if has_news and ran_llm:
         try:

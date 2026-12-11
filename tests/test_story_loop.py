@@ -52,6 +52,7 @@ async def keys(monkeypatch):
     tag = uuid.uuid4().hex[:8]
     monkeypatch.setattr(consumer, "STORY_KEY", f"test.stories.{tag}")
     monkeypatch.setattr(consumer, "DIRTY_KEY", f"test.events.{tag}")
+    monkeypatch.setattr(consumer, "STORY_RETRY_KEY", f"test.retry.{tag}")
     monkeypatch.setattr(stories, "SHADOW_PREFIX", f"test.shadow.{tag}:")
     yield
     r = get_redis()
@@ -61,6 +62,8 @@ async def keys(monkeypatch):
         f"{consumer.STORY_KEY}:attempts",
         consumer.DIRTY_KEY,
         f"{consumer.DIRTY_KEY}:attempts",
+        consumer.STORY_RETRY_KEY,
+        f"{consumer.STORY_RETRY_KEY}:attempts",
         *shadows,
     )
 
@@ -228,6 +231,7 @@ async def test_the_mark_sees_its_record_committed(monkeypatch, jev, keys, match)
     "queue, sweep, work, abandoned",
     [
         ("STORY_KEY", "run_due_stories", "_place_early", "story_abandoned"),
+        ("STORY_RETRY_KEY", "run_story_retries", "_place_now", "story_retry_abandoned"),
         # the analysis queue retried every 300 s for ever before T-011
         ("DIRTY_KEY", "run_due_analyses", "analyze_event_now", "analysis_abandoned"),
     ],
@@ -525,3 +529,77 @@ async def test_in_shadow_an_unstored_decision_is_not_retried(
     assert await consumer.run_due_stories() == 1
     assert await get_redis().hget(f"{consumer.STORY_KEY}:attempts", str(near)) is None
     assert await get_redis().zscore(consumer.STORY_KEY, str(near)) is None
+
+
+# ── T-096-d: a placement that raised is retried, and a record left unplaced is seen ──
+
+
+@pytest.mark.parametrize("mode", ["off", "shadow", "on"])
+async def test_a_placement_that_raises_in_the_analysis_is_retried_and_placed(
+    monkeypatch,
+    jev,  # noqa: F811
+    keys,
+    mode,
+):
+    """A statement timeout in assign_story was logged and dropped: the record
+    stayed live with no story for good. Production runs the loop off/shadow."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    _loop(monkeypatch, mode)
+    eid = await _committed_record()
+    real, calls = consumer.assign_story, []
+
+    async def times_out_once(session, event_id, **kw):
+        calls.append(event_id)
+        if len(calls) == 1:
+            raise RuntimeError("canceling statement due to statement timeout")
+        return await real(session, event_id, **kw)
+
+    async def no_analysis(_event_id):
+        return False, False
+
+    monkeypatch.setattr(consumer, "assign_story", times_out_once)
+    monkeypatch.setattr(consumer, "_analyze_event", no_analysis)
+    r = get_redis()
+
+    before = time.time()
+    await consumer.analyze_event_now(eid)
+
+    assert await r.zscore(consumer.STORY_RETRY_KEY, str(eid)) >= before + consumer.RETRY_BACKOFF_S
+    await r.zadd(consumer.STORY_RETRY_KEY, {str(eid): time.time() - 1}, xx=True)  # due
+    assert await consumer.run_story_retries() == 1
+    async with session_scope() as s:
+        assert await _story_of(s, eid) is not None
+
+
+async def test_a_record_left_unplaced_for_an_hour_is_queued_and_alerted(monkeypatch, jev, keys):  # noqa: F811
+    """The orphans already in production (oldest ~80,000 s) and any a lost queue
+    item leaves: the hourly watch finds them, retries them, and says so at error."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(consumer, "logger", structlog.get_logger())
+    orphan, fresh, placed = [await _committed_record() for _ in range(3)]
+    async with session_scope() as s:
+        await stories.assign_story(s, placed)
+        await s.execute(
+            text(
+                "UPDATE events SET first_seen_at = now() - interval '2 hours', "
+                "last_updated_at = now() - interval '2 hours' WHERE id = ANY(CAST(:ids AS uuid[]))"
+            ),
+            {"ids": [str(orphan), str(placed)]},
+        )
+    r = get_redis()
+
+    with capture_logs() as logs:
+        await consumer.queue_unplaced()
+
+    assert await r.zscore(consumer.STORY_RETRY_KEY, str(orphan)) <= time.time()
+    assert await r.zscore(consumer.STORY_RETRY_KEY, str(fresh)) is None, (
+        "its analysis is still to come"
+    )
+    assert await r.zscore(consumer.STORY_RETRY_KEY, str(placed)) is None
+    [alert] = [e for e in logs if e["event"] == "stories_unplaced"]
+    assert alert["log_level"] == "error" and alert["count"] >= 1 and alert["oldest_s"] >= 7200
+    assert await consumer.run_story_retries() >= 1
+    async with session_scope() as s:
+        assert await _story_of(s, orphan) is not None
