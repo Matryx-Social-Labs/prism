@@ -331,6 +331,9 @@ class Story(TimestampMixin, Base):
     pinned_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The list's count inputs and picked photos (api/queries/stories.refresh_summaries); NULL = counted live.
     summary: Mapped[dict | None] = mapped_column(JSONB)
+    # The SUM of the live members' founder gists, the stored centroid (cosine distance
+    # is scale-free); NULL = unknown, healed by refresh_stories (correlation/stories.py).
+    gist_sum: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
 
 
 class Perspective(TimestampMixin, Base):

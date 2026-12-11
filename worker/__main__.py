@@ -18,6 +18,7 @@ replicas): give each replica a unique PRISM_CONSUMER_NAME.
 import argparse
 import asyncio
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -28,7 +29,7 @@ from common import stream
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
 from common.sentry import init as init_sentry
-from correlation.consumer import handle_enriched_item, run_due_analyses
+from correlation.consumer import handle_enriched_item, run_due_analyses, run_due_stories
 from enrichment.consumer import handle_classified_item
 from ingestion.runner import requeue_stalled, run_all
 
@@ -62,6 +63,38 @@ def parse_stages() -> list[str]:
 
 SWEEP_INTERVAL_S = 5
 
+# The API migrates at boot (Dockerfile CMD) while the worker deploys from the same
+# commit, so a worker that starts first would name a column that does not exist
+# yet. It waits for the newest column it names; move this with the next migration
+# that adds one the worker writes. Past the ceiling it exits for a platform restart.
+SCHEMA_COLUMN = ("stories", "gist_sum")
+SCHEMA_WAIT_S = 600
+SCHEMA_POLL_S = 5
+
+
+async def wait_for_schema(table: str, column: str, *, wait_s: float = SCHEMA_WAIT_S,
+                          poll_s: float = SCHEMA_POLL_S) -> None:
+    """Return once `table.column` exists; exit non-zero after `wait_s`."""
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    deadline = time.monotonic() + wait_s
+    waiting = False
+    while True:
+        async with session_scope() as s:
+            if (await s.execute(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns "
+                                     "WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c)"),
+                                {"t": table, "c": column})).scalar():
+                return
+        if time.monotonic() >= deadline:
+            logger.error("worker_schema_missing", table=table, column=column, waited_s=wait_s)
+            raise SystemExit(1)
+        if not waiting:
+            logger.info("worker_waiting_for_schema", table=table, column=column)
+            waiting = True
+        await asyncio.sleep(poll_s)
+
 
 BUDGET_INTERVAL_S = int(os.environ.get("PRISM_BUDGET_INTERVAL_S", "900"))
 # LLM calls in flight for enrichment. OpenRouter reserves each call's ceiling
@@ -89,6 +122,16 @@ async def _analysis_sweeper() -> None:
             await run_due_analyses()
         except Exception:
             logger.exception("analysis_sweeper_error")
+        await asyncio.sleep(SWEEP_INTERVAL_S)
+
+
+async def _story_sweeper() -> None:
+    """Place new records in their stories as they are founded (PRISM_STORY_LOOP)."""
+    while True:
+        try:
+            await run_due_stories()
+        except Exception:
+            logger.exception("story_sweeper_error")
         await asyncio.sleep(SWEEP_INTERVAL_S)
 
 
@@ -254,6 +297,7 @@ async def main(stages: list[str]) -> None:
     logger.info("worker_starting", stages=stages, consumer=CONSUMER_NAME, statement_timeout=statement_timeout)
 
     tasks = [asyncio.create_task(_health_server())]
+    await wait_for_schema(*SCHEMA_COLUMN)
 
     if "ingestion" in stages:
         scheduler = AsyncIOScheduler()
@@ -429,6 +473,7 @@ async def main(stages: list[str]) -> None:
         # Debounced analysis sweeper: attach is real-time (above); the expensive
         # per-story LLM analysis runs here, coalesced, off the ingest hot path.
         tasks.append(asyncio.create_task(_analysis_sweeper()))
+        tasks.append(asyncio.create_task(_story_sweeper()))
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))

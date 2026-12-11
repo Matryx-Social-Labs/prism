@@ -3,6 +3,109 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.67] - 2026-12-11
+
+### Changed — a story's nearest members are exact on every run; big stories are found once per ten minutes (T-011 phase 2b)
+- **The two members the judge reads beside a story are now exact on every run.** Before, the query was neither
+  exact nor ANN: a prepared statement's first five runs on each pooled connection got a custom plan, which
+  used the HNSW index for stories of about 733 members or more, and later runs got a generic plan that sorted
+  every member (856-1,407 ms on the 6,114-record story). The query now orders by the distance `+ 0`, so the
+  planner never takes the index. Nothing else changes at the default.
+- **`PRISM_STORY_NEAR=exact|ann`, shipped at `exact`.** `ann` keeps the query as it was and forces a custom
+  plan on every run (`plan_cache_mode = force_custom_plan`, with the HNSW scan settings), so the planner picks
+  the index for a big story and a sort for a small one. Measured on production (read-only): 10.4 ms p50 and
+  41 ms p95 on the largest story; the top two matched on 124 of 136 index-served pairs, and each miss was a
+  swap with a member a median 0.0027 further away. Below 100% the founder rules on switching it. Under `ann`
+  `plan_cache_mode` and the HNSW scan settings stay in force for the rest of the transaction: every later
+  statement is custom-planned, and story_merge's other vector query orders a CTE, so no index serves it.
+- **The big stories are no longer found on every placement.** Finding them scanned the window's stories and
+  grouped 70,502 story_events rows under the placement lock: 127 ms p50 on production, with spikes of 2.3 s
+  and 7.6 s. Given the ids the read is 1.7 ms p50. A record first reported within the last day now reads ids
+  found at most ten minutes ago (per process); the window, merges, the story's size and the stored sum are
+  still read for each record. An older record (`tools/assign_stories`, backfills) finds them in the query as before.
+- **Known and accepted:** inside the ten minutes, a story that reaches BIG_STORY records (20 today), and a
+  story idle past the window that a new record revives, is not proposed by its centroid until the ids are
+  found again (2-8 stories a day reach BIG_STORY on production); its nearest members still propose it.
+- No migration.
+
+## [0.0.141.65] - 2026-12-11
+
+### Changed — the record is public and cacheable (T-033)
+- **`GET /api/v1/events/{id}` is the same for every caller.** It no longer reads the session: a signed-in
+  reader, a Plus reader and an anonymous one get the same bytes, with the free Reader brief only. Paid lenses
+  come from `GET /api/v1/events/{id}/brief?lens=`, which was already gated on the server and is unchanged.
+  A test sends three kinds of caller and asserts the bodies are equal and hold no paid text.
+- **Public reads carry an `ETag` and honour `If-None-Match`.** The tag is a hash of the body, not of
+  `last_updated_at`, so a record that changes through its clips, corrections or photos is never served stale
+  with a `304`. The record is sent with `Cache-Control: public, max-age=30, stale-while-revalidate=600`.
+- **The web fetches the record with no identity:** no token, no credentials, no `no-store`. The `authorization`
+  header is gone from the record in the API schema and the generated client.
+- **Operators:** `docs/DEPLOYMENT.md` Part 6 is the runbook for putting Cloudflare in front of the API (FA-14).
+  Follow it only after this release is promoted. The hit ratio is to be measured for a week before the
+  per-process memo in `hubs.py` goes.
+- **What changes at promote, before any CDN:** a signed-in or Plus caller of `GET /events/{id}` no longer gets
+  paid lenses inside the record (the web never relied on this; paid lenses come from `/brief`). The metered
+  routes (`/brief`, `/questions`, Ask's errors) now send `Cache-Control: private, no-store`. Public reads carry
+  an `ETag`. Nothing is cached at an edge until the founder applies Part 6.
+- No migration.
+
+## [0.0.141.64] - 2026-12-11
+
+### Docs — what a burst of statement timeouts on unrelated routes means (T-096)
+- **`docs/DEPLOYMENT.md`, Troubleshooting:** the database runs with 128 MB of shared buffers on 19 GB of data,
+  so reads depend on the file cache inside the container's memory limit. Postgres logged 2 statement timeouts
+  in the 18 days before the limit was set to 6 GB and 286 in the 31 hours after. The row gives the commands
+  that count them per hour and name the queries, and says why `blks_read` does not answer the question.
+- No code changes. The queries and the pipeline's handling are follow-ups T-096-b and T-096-c.
+
+## [0.0.141.62] - 2026-12-11
+
+### Changed — a story's centroid is stored, not recomputed per record (T-011 phase 2a)
+- **`stories.gist_sum`:** the sum of the member gists (pgvector 0.8.5 has no vector x scalar, and cosine
+  distance does not change with scale, so the sum ranks as the average did). It is set when a story is
+  founded, added to atomically when a record joins, and summed when a story is absorbed. An unknown sum is
+  NULL, and the reader falls back to the average for that story.
+- **Why:** on production the per-record average over every big story's member gists took 1,269-1,504 ms
+  inside the placement lock (measured 2026-12-11, read-only role). The new read could not be timed in
+  production before the column exists.
+- **Measured:** on 200 recent production records the sum and the average gave identical proposals for
+  200 of 200.
+- **`refresh_stories`** heals the sums of big in-window stories in one statement. It writes only when the
+  sum differs beyond a tolerance (1e-6 cosine distance) and skips a story that changed during the pass, and
+  it logs `story_sums_healed` (healed, still_null). It relabels all touched stories with one read and one
+  write instead of one per story; a story whose facts vanished between the two reads is skipped with a
+  warning.
+- **Migration 71405fdc1fd5** (on b25acba8cf37): the nullable column and two indexes built CONCURRENTLY,
+  `stories(anchor_event_id)` and `stories(merged_into)`.
+- **The worker waits at start until `stories.gist_sum` exists** (checks every 5 s, exits after 10 minutes so
+  the platform restarts it), because only the API runs migrations.
+- **Not added:** `events(first_published_at)` (every reader uses the coalesce with first_seen_at) and
+  `raw_items(relevance, created_at)` (no query would use it).
+- **For the release:** check `alembic_version` is 71405fdc1fd5 after the promote and that
+  `worker_waiting_for_schema` stops. No flag; placement proposals are unchanged.
+
+## [0.0.141.58] - 2026-12-11
+
+### Added — stories get their own placement loop, off by default (T-011 phase 1)
+- **`PRISM_STORY_LOOP=off|shadow|on`.** `on` places a new record in its story as soon as its founding
+  commits: the record is queued on its own due-queue and a worker sweeper runs `assign_story` at once. The
+  debounced analysis keeps `assign_story` as the fallback, and a record is placed exactly once whichever
+  path gets there first. `shadow` decides early, with no lock and no writes, and the later placement logs
+  one `story_loop_shadow` line per record (early, late, same); a record the loop never decided, or a judge
+  that failed, logs `same` as neither agreement nor disagreement. Shadow costs one extra judge call per new
+  record that has candidate stories. `off` queues nothing.
+- **Why:** measured on production on 2026-12-11 from `/healthz`, placement lag was p50 110 s and p95 526 s
+  over 4,803 records in 24 h. Placement ran only inside the analysis, behind its 90 s debounce and a serial
+  queue of analyses.
+- **The due-queues' retry is capped:** a failed item is retried after 300 s, doubling, and dropped after 8
+  retries with an error line; the analysis queue's retry was unbounded. A claim cancelled mid-run (a
+  shutdown) is put back. With the loop on, a failed judge is retried instead of founding a story; the
+  analysis' fallback still founds one, as before.
+- **A story placement row's `created_at` is now the moment of the write (`clock_timestamp()`),** not the
+  start of its transaction. The freshness lag figure is therefore not comparable with earlier days and
+  must be re-baselined before the flag is switched.
+- No migration. Nothing changes in production until the founder sets the flag.
+
 ## [0.0.141.55] - 2026-12-11
 
 ### Added — Design System v3, phase 2a: the seven frame component specs (T-082 phase 2a)
