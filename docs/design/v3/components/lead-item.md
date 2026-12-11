@@ -34,15 +34,15 @@ black (the design-refs file says so); the web dissolve is taken from the mobile 
 
 ## Anatomy
 
-DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption.cv-cr`) > `div.cv-t` (`p.pos`,
+DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, no figcaption) > `div.cv-t` (`p.pos`,
 `a.open > h2.head`, `p.whose`, `div.cnt` (`div.fig-c[role=img]` > `.fig-n` + `.fig-t`; `.lreads`), `p.langs`,
 `p.state` one source, `figure.qt`, desktop `.td-lb`).
 
 | part | token |
 |---|---|
-| photograph | height `component.cover.photo-height`, from 1024 `component.cover.photo-height-desktop`; filter `semantic.{theme}.img`; mask `component.cover.dissolve`, from 1024 `component.cover.dissolve-desktop`, mirrored right to left |
+| photograph | [`photograph.md`](photograph.md) holds its rules; here its placement: height `component.cover.photo-height`, from 1024 `component.cover.photo-height-desktop`; filter `semantic.{theme}.img`; mask `component.cover.dissolve` (gone where the position line starts), from 1024 `component.cover.dissolve-desktop`, mirrored right to left |
 | no photograph (`.cv--bare`) | no plate, no placeholder, no gradient; the text starts 36 px under the top (system.md §9; no token, Open) |
-| position line (`p.pos`) | `{k} of {n}` and the credit "Photograph: {outlet}" on one line, `semantic.role.mono` size, `primitive.fontFamily.text`, `ink-2`; from 1024 gap `primitive.space.6` |
+| position line (`p.pos`) | `{k} of {n}` and the credit "Photograph: {outlet}" on one line, on the ground, `semantic.role.mono` size, `primitive.fontFamily.text`, `ink-2`; from 1024 gap `primitive.space.6`. The credit is `aria-hidden`: the `alt` says it once |
 | headline | `semantic.role.head` (phone), `semantic.role.head-d` (from 1024); record 500; another script steps `6` · `8` at `primitive.lineHeight.indic-head` · `indic-head-desktop`; Urdu 400 at `urdu-head` · `urdu-head-desktop` |
 | whose headline | `semantic.role.meta`, `ink-3`, tight under the headline and apart from the count |
 | count | [`count-and-meta.md`](count-and-meta.md): `.fig-n` at `semantic.role.fig` (phone), `fig-d` (from 1024, with or without a photograph), `fig-bare` (no photograph, under 1024 only); `.fig-t` at `semantic.role.ui`; `primitive.space.6` above |
@@ -54,17 +54,19 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 
 ## Variants
 
-- **With a photograph** (`.cv`): the dissolve, the credit on the ground beside "{k} of {n}", never on the picture.
+- **With a photograph** (`.cv`): the dissolve, the credit on the ground beside "{k} of {n}", never on the picture
+  (the phone mask ends where their line starts, [`photograph.md`](photograph.md)).
 - **No photograph** (`.cv--bare`, `?photo=0`): type on the ground; the figure at `semantic.role.fig-bare` under
   1024, shrinking below its step where a three-digit figure would pass the edge (`min(…, 52cqi)`); from 1024 it
   stays `fig-d` (measured 184 px at 390, 176 at 1440, phase-2b §9). A photograph that fails to load turns its
-  block into this form (`onerror`).
+  block into this form (`UI.photoFailed`): its credit goes, "{k} of {n}" stays (ruling A1), and the headline moves
+  up once, 144 px at 390 and 0 at 1440 ([phase-2c.md](../measurements/phase-2c.md), Photograph and masks).
 - **The lead on Today** (`.td-front`): `h2.head` links to step 1 of the sequence; "1 of {n}".
 - **One happening open** (`article.td-seq`, named by its headline, described by `{k} of {n}`): the same block for
   item k, always with its quote, then the brief, the way to the record and the story with Follow (pages/today.md).
   The headline links to the record.
-- **Search's detail pane** (from 1280, `.detail .cv`): headline at step `7`, figure at `hero`, photograph 280 px
-  (no token, Open).
+- **Search's detail pane** (from 1280, `.detail .cv`): headline at step `7`, figure at `hero`, photograph
+  `component.cover.photo-height-pane`, mask `component.cover.dissolve-pane`.
 - **Under a lens**: the figure re-inks in the lens hue and "{Lens} reading" appears under it, only when the chosen
   lens reads the happening.
 
@@ -73,14 +75,14 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 | state | what it looks like | in D |
 |---|---|---|
 | default | as Anatomy | drawn (`today.html`, `?photo=0`, `?view=seq`) |
-| hover | the headline underlines; nothing else changes | in CSS, not gated to a fine pointer in D (Open) |
+| hover | the headline underlines (`primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`), gated to a fine pointer; nothing else changes | in CSS |
 | pressed | the ink tone over the headline link, instant (DESIGN.md Motion: a press on a link) | not drawn |
 | focus | the 2 px ink ring round the headline block (`.cv-t a.open` is a block), with its ground halo, so whatever lies under it (the photograph) is never the ring's neighbour | drawn |
 | disabled | does not apply: no reading component is ever disabled; what is missing is left out | |
 | busy | does not apply: the cover arrives with the edition; a photograph still loading shows the ground, then appears with no fade | |
 | selected | does not apply: the cover is never a choice among others; in search's pane the chosen result is marked on its row | |
 | empty | no lead is drawn when the edition is empty ("No edition today.", see [`edition-item.md`](edition-item.md)); each missing part is left out: no photograph, the bare form; no quote, nothing | drawn (`?state=empty`, `?photo=0`) |
-| error | a failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form | drawn (`?state=error`); the photograph failure not drawn |
+| error | a failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form, without its credit | drawn (`?state=error`; the failed photograph on `d/components-2c.html`, section F) |
 
 ## Sizes per size class
 
@@ -98,7 +100,7 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 - The count's sentence holds at most 15 characters a line beside its figure, 22 in another script or right to left
   (DESIGN.md Reading measure); it wraps under the figure when the two do not fit.
 - The `alt` is the publisher's caption verbatim with its `lang`, else "Photograph: {outlet}"; never generated, never
-  empty. The credit sits on the ground.
+  empty. The credit sits on the ground and is said once ([`photograph.md`](photograph.md)).
 - The brief's sentence is whole, never cut mid-word.
 - Devanagari and Kannada headlines: 1.42 on a phone, 1.35 from 1024; least clear ink gap 6 px over the Indian
   scripts on a cover or record (Telugu at 768, phase-2b §1).
@@ -126,8 +128,10 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 - **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 195 css px or 200% text; the languages line wraps
   to 5 lines at 320 with 200% text (phase-2b §4). Under the 1.4.12 text spacing at 390 in en, hi and ur, Today
   shows no sideways scroll, no clipped and no overlapping text (phase-2b §9).
-- **Contrast** (dark · light): headline where the photograph dissolves 15.95 · 15.32; "{k} of {n}" over the dissolving
-  photograph, phone, 7.97 · 5.37; the credit, phone 6.68 · 5.39, desktop 8.37 · 6.85 (system.md §3); figure and
+- **Contrast** (dark · light): the headline, the credit and "{k} of {n}" on a phone now stand on flat ground, no
+  picture pixel under them: headline 16.63 · 16.30, credit and "{k} of {n}" 8.37 · 6.85 (before the phone mask
+  moved: headline 15.95 · 15.32 min, credit 6.68 · 5.39 min, [phase-2c.md](../measurements/phase-2c.md), Fix
+  round); desktop credit 8.37 · 6.85 (system.md §3); figure and
   sentence, ink on ground 16.63 · 16.30; whose, ink-3 on ground 5.83 · 5.27; language names, ink-2 on ground 8.37 ·
   6.85 (DESIGN.md contrast table).
 - **Reduced motion.** The re-ink and the lens mark are instant. No photograph fades in (phase-2b §7).
@@ -159,10 +163,11 @@ Wrong:
 
 ## Open
 
-- No token: the bare cover's 36 px top, the phone's −58 px overlap of text on the photograph, the detail pane's
-  280 px photograph and `.pos`'s 10 px gap (phase 4a).
+- No token: the bare cover's 36 px top, the phone's −58 px overlap of text on the photograph and `.pos`'s 10 px gap
+  (phase 4a).
 - "Written by software from the {k} reports below" prints with no reports below it on desktop (review L9; T-046).
 - D's data carries no publisher captions, so every `alt` in D is the credit; the caption comes from T-038's document.
 - The lead's story line (`Part of · {story} · {d} developments`) is on spec 01's items; the cover prints it only
   in the sequence (T-051).
-- Hover, pressed, a photograph that fails to load: not yet drawn in D: gallery, phase 4a.
+- Hover and pressed: not yet drawn in D: gallery, phase 4a.
+- The light photograph at desktop still bleaches (review M13): [`photograph.md`](photograph.md) Open, phase 3.

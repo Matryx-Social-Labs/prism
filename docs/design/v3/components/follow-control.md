@@ -83,7 +83,7 @@ Panels it opens (spec 02):
 | busy | `Following…` or `Unfollowing…` in the same box, `aria-busy="true"` and `aria-disabled="true"`; focus stays; a second press is ignored. While the follow state has not loaded, `Follow`, busy (spec 02) | drawn (busy); not loaded: not drawn |
 | selected | `Following`: the word alone says it; no fill and no tone (M5); `aria-haspopup="dialog"`, `aria-expanded="false"`. Open: `aria-expanded="true"` and the panel | drawn, both panel forms live from 600 |
 | empty | does not apply: the control always carries its word | |
-| error | could not save: the control returns to its word. In a story's head, under it, the line "That did not save. Try again." (`role="alert"`). In a row, the toast "That did not save." with no control: the control is the retry (R3 3C; Open 3). Follow state failed to load: `Follow`, nothing said (spec 02) | drawn as static frames (A3): D has no request |
+| error | could not save: the control returns to its earlier word, and a state line says so in place (`role="alert"`), never a toast (ruling C1): "That did not save. Try again." (spec 02's words), under it in a story's head, beside or under it in a row; the control is the retry (Open 3). Follow state failed to load: `Follow`, nothing said (spec 02) | drawn as static frames (A3): D has no request; the row's frame still draws the toast (Open 15) |
 
 Pressing `Following` again while its anchored panel is open closes it.
 
@@ -156,7 +156,7 @@ Wrong:
 - Follow filled on the story page, or a tone that says Following.
 - Unfollow on the second press with no panel, or a confirm before unfollowing.
 - A bell or check beside the word for alerts.
-- An Undo or "Turn on alerts" inside the toast.
+- An Undo or "Turn on alerts" inside the toast, or "That did not save. Try again." as a toast.
 - The control growing when its word changes.
 
 ## Native note
@@ -184,12 +184,16 @@ decisions §12 question 1). Each is carried by the founder request.
    until used, dismissed (`Dismiss`) or replaced; one without leaves after 6 s (rules 4 to 7). This system follows
    DESIGN.md: the toast "Following" with no control for 5 s, an unfollow says nothing, and `Turn on alerts` lives in
    the panel's switch and spec 03's offer in place.
-2. **Undo restores the alert setting** (spec 02 rule 4). The default here is that a re-follow restores it, kept by
-   T-036; D clears the setting on unfollow (`delete el.dataset.alerts`), so a re-follow in D starts with alerts off.
+2. **Undo restores the alert setting** (spec 02 rule 4). Here the control in place is the undo: an unfollow keeps
+   the story's alert setting, so a re-follow restores it (ruling C2; decisions §3C default; T-036 keeps it). D's
+   `unfollow()` still clears it at this commit (`delete el.dataset.alerts`, ui.js), so a re-follow in D starts with
+   alerts off: the fix is in d/, not yet made.
 3. **Could not save in a row.** Spec 02: a message `That did not save. Try again.` with the action `Try again`.
-   Here: the toast "That did not save." with no control (R3 3C). That toast says news not shown in place, which
-   DESIGN.md's toast rule and [`toast.md`](toast.md) ("an error is never a toast") do not allow. To settle with the
-   founder's answer.
+   Spec 02 keeps the row's sentence out of the row because it would move the row's neighbours. Here: the control
+   returns to its earlier word and `That did not save. Try again.` stands beside or under it as a state line with
+   `role="alert"`, moving what follows; the control is the retry. A failed save is never a toast (ruling C1, which
+   settles the conflict with DESIGN.md's toast rule and [`toast.md`](toast.md)); what stays open is the difference
+   from spec 02: no message, no `Try again` action, and the row grows.
 4. **The limit panel's swap message** `Following. Unfollowed {story}.` with `Undo`, and its failure line, are spec
    02's; no form is ruled for them without a control. Not drawn.
 5. **The message region.** Spec 02 names one region `Notifications` and keeps a message while it has focus or the
@@ -211,3 +215,6 @@ Other open items:
 13. **The story page's Follow** was filled in D; it is outlined now (R3 3B), a note for the founder.
 14. **Medium.** D switches to the anchored form at 600 while DESIGN.md defers the medium layout to phase 3, which
     places it.
+15. **The row's could-not-save frame** on `d/components-2c.html` (`ui-2c.js`, section C) still draws the toast
+    "That did not save."; ruling C1 moves it into a state line beside the control, in spec 02's words `That did not
+    save. Try again.` (D's `notSavedRow` string). The fix round redraws it.

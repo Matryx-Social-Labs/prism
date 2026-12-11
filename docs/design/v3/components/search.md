@@ -50,7 +50,7 @@ named "Selected result".
 | status | `p.vh[role=status]`, visually hidden, present from first paint: `{n} results for "{q}"`, then `Showing {name}` when a result is chosen with the pane on |
 | group | `section.sg`, `primitive.space.7` above (`primitive.space.8` from 1024) |
 | group heading | `h2.sh`: the section's name (text voice 600, `semantic.role.brief`) over the 2 px rule (`primitive.stroke.rule`, `ink`); its count at the far end in `semantic.role.meta`, `ink-2`, in the heading's own voice (never mono) |
-| a story found | `li.found.sf`: its name `a.open > h3.row-h` at `semantic.role.row`, full width; then one facts line, `{d} developments · Latest {time}` (the time mono) or `{d} developments · Nothing new in {d} days.`; padding `primitive.space.4` above, `primitive.space.3` below |
+| a story found | `li.found.sf`: its name `a.open > h3.row-h` at `semantic.role.row`, full width; then one facts line, `{d} developments · Latest {time}` (the time mono), or, for a story gone quiet, `{d} developments` alone and the state line `Nothing new in {d} days.` under it, apart from the facts ([`state-marker.md`](state-marker.md)); padding `primitive.space.4` above, `primitive.space.3` below |
 | a report found | `li.found.ri`: the story row ([`story-row.md`](story-row.md)); the rows of the list share one count column |
 | between rows | between story results, `primitive.stroke.hairline` in `semantic.{theme}.hair`; between report results none: the count column draws the row's start (DESIGN.md, Lines) |
 | scope line | under a lens only: `{Lens} reads {k} of the {n} shown here` or `No {Lens} reading here` ([`lens-switch.md`](lens-switch.md)) |
@@ -142,7 +142,7 @@ named "Selected result".
 
 Right:
 - The query run, large, in the field; the chips with each kind's count; the stories, then the reports.
-- A story found as its name and one line in words, with no figure.
+- A story found as its name and one line in words, with no figure; a quiet one with its state line under the facts.
 - `Nothing found for "{q}".` alone under the field.
 
 Wrong:
@@ -176,8 +176,9 @@ Wrong:
    DOM. Phase 4a.
 5. **How a query runs** (on Enter or as typed), and what the results do after Clear (D leaves them), are not decided
    in D. Phase 3.
-6. **D's component sheet draws a field error** (a 2 px ink edge and an alert line) that no page uses; the 2 px ink
-   edge already means a chosen or current item (DESIGN.md, Lines). Phase 4a.
+6. **Closed: the field's error.** The edge stays the `ink-3` hairline; the error is words in a pre-existing
+   `role="alert"` under the field, with `aria-invalid` and `aria-describedby` on the input (ruling R4 4A; the 2 px
+   edge means chosen only). Its rules are [`form-inputs.md`](form-inputs.md)'s; no page uses it on search.
 7. **The pane's heading** prints "Reports {n}" beside the list's own "Reports {n}"; its words must say it counts the
    chosen story's reports. T-046.
 8. **Strings.** `{n} results for "{q}"`, `Showing {name}` and "Selected result" are D's drafts (en, hi, kn, ur).

@@ -34,7 +34,9 @@ keeps the phone's position at every width, though the bar is docked in the masth
 both: one line naming what happened, no Undo, gone by itself.
 
 **Why no Undo and no close.** Every action that confirms with a toast is undone by its own control in place
-(Follow becomes Following and back); a toast with no control needs no close, and stays out of the focus order.
+(Follow becomes Following; pressing Following opens its panel, whose Unfollow turns it back). An unfollow says
+nothing, because the control in place, now reading Follow, is the undo, and it clears a "Following" still showing
+([`follow-control.md`](follow-control.md)). A toast with no control needs no close, and stays out of the focus order.
 
 ## Anatomy
 
@@ -69,7 +71,7 @@ no toast with a title.
 | busy | does not apply: a toast reports a finished action; an action in progress is busy on its own control (Follow's "Following…", `aria-busy`) | |
 | selected | does not apply | |
 | empty | at rest the live region is in the page, empty and invisible; its text is removed when a message leaves, so browse mode never reads stale words | before any message, and after one leaves |
-| error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast; it shows its alert line in place | |
+| error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast; it shows its alert line in place. A Follow that did not save returns to its earlier word and "That did not save. Try again." appears beside or under it as a `role="alert"` state line, in a story's head and in a row alike; the control is the retry (ruling C1) | |
 
 A second message while one shows replaces its words and starts its time again; toasts never stack.
 
@@ -142,7 +144,8 @@ Right:
 
 Wrong:
 
-- An error, a lost connection or a failed load as a toast.
+- An error, a lost connection or a failed load as a toast; "That did not save. Try again." after a Follow in a row.
+- A toast after an unfollow.
 - "Link copied" as a toast: Share confirms in place, beside the control.
 - An Undo, a link or a close button in a toast.
 - A toast to explain a lens, announce a new edition, or advertise anything.

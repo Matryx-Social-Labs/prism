@@ -71,7 +71,7 @@ one-outlet row has no `span.ri-c` at all.
 | state | what it looks like | in D |
 |---|---|---|
 | default | as Anatomy | drawn (Today, the chart, the End's recap, search) |
-| hover | the headline underlines (1 px, offset 0.18em); nothing else changes | in CSS, but not gated to `(hover: hover) and (pointer: fine)` in D (Open) |
+| hover | the headline underlines (`primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`); nothing else changes; gated to `(hover: hover) and (pointer: fine)` | in CSS |
 | pressed | the ink tone over the whole row, instant (DESIGN.md Motion: a press on a row) | in CSS at ink 6%, no token (Open) |
 | focus | the 2 px ink ring and its ground halo on the row, not on the link (`.ri:has(a.open:focus-visible)`) | drawn |
 | disabled | does not apply: no reading component is ever disabled; a row that cannot open is not drawn (DESIGN.md Numbers) | |
@@ -175,5 +175,4 @@ Wrong:
 - The link's name is the headline alone, so a list of links cannot tell a read row from an unread one (a11y L2):
   whether "Read" joins the name is phase 4a's.
 - No token: the row's 6 px bottom padding and facts gap, the pressed tone (6%), the lens mark's 6 px gap (phase 4a).
-- Row hover is not gated to a fine pointer in D, which DESIGN.md Motion requires (phase 4a).
 - Hover, pressed, the lens mark's forced-colours and more-contrast forms: not yet drawn in D: gallery, phase 4a.

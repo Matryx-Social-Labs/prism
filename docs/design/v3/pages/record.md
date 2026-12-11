@@ -41,7 +41,7 @@ top right beside the headline, dissolves left and down, and the credit sits unde
 
 **Who reported it (`#f-who`).** Section head with the report count; "21 of the 41 outlets Prism reads"; the split
 in words and counts ("13 Indian-language · 8 English national"); then every report in the data's order: time,
-outlet in ink with its citation number (a Latin name marked `lang="en"`), the outlet's own headline in its script.
+outlet in ink (a Latin name marked `lang="en"`; no citation number is printed until a brief prints matching citations, an Open item for T-084, [`report-list-item.md`](../components/report-list-item.md)), the outlet's own headline in its script.
 One source: the single report. A
 report's time never runs into its outlet's name: the time's gutter grows with the widest time, so it holds under
 the reader's own text spacing (in Hindi and Urdu the fixed gutter did not, phase-2b §9).
