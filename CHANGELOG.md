@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.74] - 2026-12-11
+
+### Added — a tool and a runbook for the text indexes after a Postgres image moves the collation version (T-095)
+- **Why:** the 2026-12-10 restart pulled a newer Postgres image (Debian 12 → 13), which moved glibc from 2.36
+  to 2.41. The database still records 2.36, so every new connection logs a collation version WARNING, and
+  44 indexes (536 MB) that sort text were built under the old order. Such an index can miss a row on lookup
+  or let a unique key in twice.
+- **`tools/collation_repair.py`, a dry run by default on a read-only session.** It lists each database's
+  recorded and actual collation version, and every index that orders or compares text under a versioned
+  collation, with its size. `--check-duplicates` counts the duplicate keys of each unique index with index
+  scans off. It prints counts only, never key values. `--amcheck` runs `bt_index_check` on each B-tree. Both
+  read whole tables, so run them in a quiet hour.
+- **`--apply --yes` is the repair.** It re-checks duplicates and refuses on any, because which row survives
+  is a data decision. It also refuses during the nightly backup (20:00–23:45 UTC). Then it runs `REINDEX
+  INDEX CONCURRENTLY` one index at a time, smallest first, so reads and writes carry on. When a busy moment
+  outlasts the lock timeout it drops that attempt's leftover and retries. Only when every index is rebuilt
+  does it refresh the recorded versions, for this database and for `postgres`, `template0` and
+  `template1`. Every step is journalled.
+- **Runbook:** `docs/DEPLOYMENT.md` §2.1a. After any Postgres restart, read its first log lines and run the
+  dry run. It also gives the founder's steps for the repair, what to do if it stops, and how to verify.
+- **Nothing runs in production on merge.** The production run is the founder's. No migration.
+
 ## [0.0.141.71] - 2026-12-11
 
 ### Fixed — a record whose story placement fails is placed later, and records left without a story raise an alert (T-096-d)
