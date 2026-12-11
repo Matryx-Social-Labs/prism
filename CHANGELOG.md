@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.89] - 2026-12-12
+
+### Fixed — the collector connects to the address the guard vetted (T-015-b)
+- **Why:** the public-address check looked a feed's host up, then the connection looked it up again. A host
+  with a short DNS lifetime could answer with a public address to the check and a private one to the
+  connection, so a feed address added from /admin/sources could reach inside the deployment. Found by the
+  security review of T-015 phase 2.
+- **What:** feed, podcast, full-text and image fetches now look the host up once, when they connect, refuse
+  unless every address it gives is public (the same rule as before), and connect only to one of those
+  addresses. The connection still names the host, so certificates are checked against it as before. Redirects
+  are still checked on every hop.
+- **One connect deadline** covers the lookup and every address, tried IPv4 first; each address gets its share
+  of the time left, so a dead one cannot use it all before the next is tried.
+- **Environment proxies are no longer used** by these fetches: a proxy would look the host up itself. None is
+  configured.
+- **No migration.**
 ## [0.0.141.87] - 2026-12-12
 
 ### Added — every source's last seven days at /admin/sources, and adding or pausing one without a deploy (T-015 phase 2)
