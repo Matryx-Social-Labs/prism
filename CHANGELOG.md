@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.66] - 2026-12-11
+## [0.0.141.77] - 2026-12-11
 
 ### Added — Railway deploy settings for `api` and `worker` in `.railway/railway.ts`, not live until the founder's cutover (T-027-b)
 - **`.railway/railway.ts`**, written by `railway config migrate --apply --variables unmanaged` (CLI 5.71.0),
@@ -25,6 +25,88 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   evaluates the file with it. `.railway/.cac-migration.json` (the cutover's undo snapshot) is gitignored.
 - **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
   `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
+
+## [0.0.141.75] - 2026-12-11
+
+### Fixed — api and worker log lines carry their true level in Railway; one line per exception (T-094)
+- **uvicorn's and alembic's lines are JSON at `info` on stdout.** Railway paints a line that is not JSON by its
+  stream, and both printed plain text to stderr, so six start-up lines per deploy (`Uvicorn running…`,
+  `Running upgrade…`) showed as errors. uvicorn's own log config, langfuse's handler on httpx and
+  huggingface_hub's handler now give way to the app's JSON handler, and `db/env.py` uses it instead of
+  `alembic.ini`'s logging.
+- **One exception is one line.** uvicorn's "Exception in ASGI application" printed one stderr line per
+  traceback frame (5,000 error lines for 25 failed requests); it is now one `error` line with the traceback in
+  `exception`, like every other log line.
+- **A publisher's 4xx/5xx is a `warning` with `status` and `host` and no traceback** (`rss_fetch_failed`,
+  `fulltext_fetch_failed`, names unchanged). A parse crash or a database fault stays `error` with its traceback.
+- **Third-party loggers (`trafilatura` and the libraries it uses) print at most `warning`** unless the record
+  carries an exception; trafilatura's "empty HTML tree" is a page with no article, not our failure. No line is dropped.
+- **Known gap:** a refused feed is now a warning, so Sentry no longer raises an event for it. Until T-096-c
+  (feeds refused without anyone being told) lands, refused feeds show in the worker's `rss_fetch_failed`
+  warnings (`railway_logs.py`).
+- Postgres is unchanged: it writes everything to stderr; T-095's collation repair removes >99% of its volume
+  (docs/DEPLOYMENT.md). No migration, no new setting.
+
+## [0.0.141.74] - 2026-12-11
+
+### Added — a tool and a runbook for the text indexes after a Postgres image moves the collation version (T-095)
+- **Why:** the 2026-12-10 restart pulled a newer Postgres image (Debian 12 → 13), which moved glibc from 2.36
+  to 2.41. The database still records 2.36, so every new connection logs a collation version WARNING, and
+  44 indexes (536 MB) that sort text were built under the old order. Such an index can miss a row on lookup
+  or let a unique key in twice.
+- **`tools/collation_repair.py`, a dry run by default on a read-only session.** It lists each database's
+  recorded and actual collation version, and every index that orders or compares text under a versioned
+  collation, with its size. `--check-duplicates` counts the duplicate keys of each unique index with index
+  scans off. It prints counts only, never key values. `--amcheck` runs `bt_index_check` on each B-tree. Both
+  read whole tables, so run them in a quiet hour.
+- **`--apply --yes` is the repair.** It re-checks duplicates and refuses on any, because which row survives
+  is a data decision. It also refuses during the nightly backup (20:00–23:45 UTC). Then it runs `REINDEX
+  INDEX CONCURRENTLY` one index at a time, smallest first, so reads and writes carry on. When a busy moment
+  outlasts the lock timeout it drops that attempt's leftover and retries. Only when every index is rebuilt
+  does it refresh the recorded versions, for this database and for `postgres`, `template0` and
+  `template1`. Every step is journalled.
+- **Runbook:** `docs/DEPLOYMENT.md` §2.1a. After any Postgres restart, read its first log lines and run the
+  dry run. It also gives the founder's steps for the repair, what to do if it stops, and how to verify.
+- **Nothing runs in production on merge.** The production run is the founder's. No migration.
+
+## [0.0.141.71] - 2026-12-11
+
+### Fixed — a record whose story placement fails is placed later, and records left without a story raise an alert (T-096-d)
+- **A failed placement is retried.** When `assign_story` raised inside the analysis (statement timeouts, about
+  five a day while the database is short of memory), the failure was logged as `story_assign_failed` and the
+  record stayed without a story for ever; with `PRISM_STORY_LOOP` at `off` or `shadow` nothing tried again.
+  The failure now goes to a retry queue (`dirty:story_retry`) with the story loop's back-off and cap, drained
+  by the worker in every mode; a record that uses up its retries logs `story_retry_abandoned` as an error.
+- **Records left without a story are found and reported.** At start and then hourly the worker queues records
+  older than an hour (first seen within 72 hours) that have no story, at most 50 a pass and spaced 30 seconds
+  apart, and logs `stories_unplaced` as an error with the full count, the oldest age and the first ten ids.
+  No new setting; it runs wherever `PRISM_STORIES` does.
+
+## [0.0.141.67] - 2026-12-11
+
+### Changed — a story's nearest members are exact on every run; big stories are found once per ten minutes (T-011 phase 2b)
+- **The two members the judge reads beside a story are now exact on every run.** Before, the query was neither
+  exact nor ANN: a prepared statement's first five runs on each pooled connection got a custom plan, which
+  used the HNSW index for stories of about 733 members or more, and later runs got a generic plan that sorted
+  every member (856-1,407 ms on the 6,114-record story). The query now orders by the distance `+ 0`, so the
+  planner never takes the index. Nothing else changes at the default.
+- **`PRISM_STORY_NEAR=exact|ann`, shipped at `exact`.** `ann` keeps the query as it was and forces a custom
+  plan on every run (`plan_cache_mode = force_custom_plan`, with the HNSW scan settings), so the planner picks
+  the index for a big story and a sort for a small one. Measured on production (read-only): 10.4 ms p50 and
+  41 ms p95 on the largest story; the top two matched on 124 of 136 index-served pairs, and each miss was a
+  swap with a member a median 0.0027 further away. Below 100% the founder rules on switching it. Under `ann`
+  `plan_cache_mode` and the HNSW scan settings stay in force for the rest of the transaction: every later
+  statement is custom-planned, and story_merge's other vector query orders a CTE, so no index serves it.
+- **The big stories are no longer found on every placement.** Finding them scanned the window's stories and
+  grouped 70,502 story_events rows under the placement lock: 127 ms p50 on production, with spikes of 2.3 s
+  and 7.6 s. Given the ids the read is 1.7 ms p50. A record first reported within the last day now reads ids
+  found at most ten minutes ago (per process); the window, merges, the story's size and the stored sum are
+  still read for each record. An older record (`tools/assign_stories`, backfills) finds them in the query as before.
+- **Known and accepted:** inside the ten minutes, a story that reaches BIG_STORY records (20 today), and a
+  story idle past the window that a new record revives, is not proposed by its centroid until the ids are
+  found again (2-8 stories a day reach BIG_STORY on production); its nearest members still propose it.
+- No migration.
+
 
 ## [0.0.141.65] - 2026-12-11
 

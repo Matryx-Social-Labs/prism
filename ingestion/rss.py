@@ -240,7 +240,12 @@ async def _collect_one(
                 await set_watermark(spec.slug, watermark)
             except Exception:
                 logger.exception("rss_watermark_failed", feed=spec.slug)
-            logger.exception("rss_fetch_failed", feed=spec.slug)
+            if isinstance(exc, httpx.HTTPStatusError):
+                # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
+                logger.warning("rss_fetch_failed", feed=spec.slug, status=exc.response.status_code,
+                               host=exc.request.url.host)
+            else:
+                logger.exception("rss_fetch_failed", feed=spec.slug)
             return 0
 
         envelopes: list[RawItemEnvelope] = []
