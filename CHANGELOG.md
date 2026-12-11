@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.71] - 2026-12-11
+
+### Fixed — a record whose story placement fails is placed later, and records left without a story raise an alert (T-096-d)
+- **A failed placement is retried.** When `assign_story` raised inside the analysis (statement timeouts, about
+  five a day while the database is short of memory), the failure was logged as `story_assign_failed` and the
+  record stayed without a story for ever; with `PRISM_STORY_LOOP` at `off` or `shadow` nothing tried again.
+  The failure now goes to a retry queue (`dirty:story_retry`) with the story loop's back-off and cap, drained
+  by the worker in every mode; a record that uses up its retries logs `story_retry_abandoned` as an error.
+- **Records left without a story are found and reported.** At start and then hourly the worker queues records
+  older than an hour (first seen within 72 hours) that have no story, at most 50 a pass and spaced 30 seconds
+  apart, and logs `stories_unplaced` as an error with the full count, the oldest age and the first ten ids.
+  No new setting; it runs wherever `PRISM_STORIES` does.
+
 ## [0.0.141.67] - 2026-12-11
 
 ### Changed — a story's nearest members are exact on every run; big stories are found once per ten minutes (T-011 phase 2b)
