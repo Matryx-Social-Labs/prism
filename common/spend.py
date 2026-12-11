@@ -30,6 +30,13 @@ def _key(day: dt.date) -> str:
     return f"spend:{day.isoformat()}"
 
 
+def _source_key(day: dt.date) -> str:
+    """Cost per source slug for the day (/admin/sources). Only the stages whose
+    metadata carry a source_slug (gate, classifier, subject leaf, extraction)
+    land here; correlation and briefs have none, so this is attributed cost."""
+    return f"spend_source:{day.isoformat()}"
+
+
 def usage_of(response: Any) -> tuple[int, int, int, float | None]:
     """(input, cached, output, cost) off an OpenAI-shaped completion. OpenRouter
     puts `cost` beside the standard usage fields; None when it did not."""
@@ -44,7 +51,7 @@ def usage_of(response: Any) -> tuple[int, int, int, float | None]:
 
 async def record(
     stage: str, model: str, *, input_tokens: int = 0, cached_tokens: int = 0, output_tokens: int = 0,
-    cost: float | None = None, when: dt.datetime | None = None,
+    cost: float | None = None, when: dt.datetime | None = None, source: str | None = None,
 ) -> None:
     day = (when or dt.datetime.now(dt.UTC)).date()
     prefix = f"{stage or 'unnamed'}|{model}|"
@@ -57,12 +64,15 @@ async def record(
         pipe.hincrby(key, prefix + "output_tokens", int(output_tokens))
         pipe.hincrbyfloat(key, prefix + "cost", float(cost or 0.0))
         pipe.expire(key, KEEP_DAYS * 86400)
+        if source and cost is not None:  # an unpriced call attributes nothing: absent, never $0
+            pipe.hincrbyfloat(_source_key(day), source, float(cost))
+            pipe.expire(_source_key(day), KEEP_DAYS * 86400)
         await pipe.execute()
     except Exception as exc:  # noqa: BLE001 — the ledger is observability; it never costs a call
         logger.warning("spend_record_failed", stage=stage, error=str(exc)[:160])
 
 
-async def record_response(response: Any, stage: str, model: str) -> None:
+async def record_response(response: Any, stage: str, model: str, *, source: str | None = None) -> None:
     """Log one chat call's usage and add it to the day's ledger."""
     inp, cached, out, cost = usage_of(response)
     served = getattr(response, "model", None) or model
@@ -71,7 +81,7 @@ async def record_response(response: Any, stage: str, model: str) -> None:
     provider = (getattr(response, "model_extra", None) or {}).get("provider")
     logger.info("llm_call", trace=stage, model=served, provider=provider, input_tokens=inp, cached_tokens=cached,
                 output_tokens=out, cost=cost)
-    await record(stage, served, input_tokens=inp, cached_tokens=cached, output_tokens=out, cost=cost)
+    await record(stage, served, input_tokens=inp, cached_tokens=cached, output_tokens=out, cost=cost, source=source)
 
 
 async def days(n: int, today: dt.date | None = None) -> list[dict]:
@@ -99,3 +109,19 @@ async def days(n: int, today: dt.date | None = None) -> list[dict]:
             "stages": [{**r, "cost": round(r["cost"], 5)} for r in rows],
         })
     return out
+
+
+async def by_source(n: int, today: dt.date | None = None) -> tuple[int, dict[str, float]]:
+    """(days of the last n that have attribution, slug → cost summed over them).
+    A day before attribution shipped has no hash and is not counted, so zero
+    recorded days means "unknown", never $0."""
+    today = today or dt.datetime.now(dt.UTC).date()
+    pipe = get_redis().pipeline(transaction=False)
+    for i in range(n):
+        pipe.hgetall(_source_key(today - dt.timedelta(days=i)))
+    recorded, costs = 0, {}
+    for h in await pipe.execute():
+        recorded += bool(h)
+        for slug, value in (h or {}).items():
+            costs[slug] = costs.get(slug, 0.0) + float(value)
+    return recorded, costs

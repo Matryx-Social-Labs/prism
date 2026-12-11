@@ -3,6 +3,32 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.87] - 2026-12-12
+
+### Added — every source's last seven days at /admin/sources, and adding or pausing one without a deploy (T-015 phase 2)
+- **Why:** phase 1 made the `sources` table the registry, but changing a row still needed the database, and
+  nothing said whether a source was worth reading: how much of what it sends the gate rejects, how often it is
+  another feed's copy, how often only a snippet could be read, how long its articles are, how often they join
+  an existing record, and what it costs.
+- **`/admin/sources`** (founders only): one table of every source over the last seven UTC days, sortable by any
+  column. Fetched, with a bar per day; rejected (at the gate or at extraction), duplicate and snippet-only
+  shares, printed "k of n" below 30; median words with its n; how many of its articles joined an existing
+  record; attributed cost; and the last poll, the last success and the failures in a row. A figure with nothing
+  to count prints "—", never 0. If the counters run out of time the page says so and still lists every source
+  with its controls.
+- **Pause or resume a source** with its reason, which stays on the row and in the audit log, a replaced reason
+  included; the confirm shows it again before a resume. A resumed source is collected on the next cycle, even
+  one that was resting after repeated refusals.
+- **Add a source** from the same page: it is collected from the collector's next cycle, with no deploy. The
+  address must be a public http(s) host; a taken slug or address is refused in words. There is no sector
+  field: the gate and the classifier decide what its reports are about. Every change is audited.
+- **Attributed cost** counts only the stages that carry a source (the gate, the classifier, extraction) and
+  starts from this release; earlier days read as not recorded, never $0. The ledger at /admin/spend is
+  unchanged.
+- **The feed-address guard** now refuses, rather than fails on, a malformed address (a bad port, an over-long
+  name, a scoped IPv6 address).
+- **No migration.** The counters read existing tables: measured on production, seven days take under half a
+  second, so no index was added; the query has a 10-second limit.
 ## [0.0.141.86] - 2026-12-12
 
 ### Fixed — a record's ETag holds for as long as the record does (T-033-b)

@@ -34,23 +34,17 @@ def public_http_url(url: str) -> bool:
     compromised feed controls, and the worker fetches it from inside the
     deployment — so loopback, private, link-local (cloud metadata) and any
     non-http scheme are refused before a socket is opened."""
+    # A bad port, an over-long label (UnicodeError) or a scoped address raises
+    # ValueError somewhere in here; any of them is a refusal, never a crash.
     try:
         u = urlparse(url)
-    except ValueError:
-        return False
-    if u.scheme not in ("http", "https") or not u.hostname:
-        return False
-    try:
-        infos = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
-    except OSError:
-        return False
-    if not infos:
-        return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global:
+        if u.scheme not in ("http", "https") or not u.hostname:
             return False
-    return True
+        infos = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+        ips = [ipaddress.ip_address(info[4][0]) for info in infos]
+    except (OSError, ValueError):
+        return False
+    return bool(ips) and all(ip.is_global for ip in ips)
 
 
 async def refuse_non_public(request: httpx.Request) -> None:
