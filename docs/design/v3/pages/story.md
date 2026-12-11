@@ -77,7 +77,7 @@ grouped by language.
 |---|---|---|
 | Follow press | the base button press | no scale |
 | Lens marks an entry | "{Lens} reading" appears (`primitive.duration.lens-read` · `primitive.easing.out`, opacity); the node stays ink | instant |
-| Who reported it opens | base sheet, slides from the foot, `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
+| Who reported it opens | base sheet: under 1024 it slides from the foot (`primitive.duration.sheet` · `primitive.easing.drawer`); from 1024 it is centred and fades in, no slide (`primitive.duration.fade` · `primitive.easing.out`) | instant |
 | Hover (underline, ink) | none, a state change | same |
 
 Hovers are gated to `(hover: hover) and (pointer: fine)`, so a tap never leaves an underline behind.

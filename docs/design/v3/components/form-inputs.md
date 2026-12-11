@@ -40,26 +40,28 @@ words. No reference's hue-only error or hue-only switch is taken.
 
 ## Anatomy
 
-DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + `p.tf-h` (help) + `p.state[role=alert]`
-(error); `UI.select` → `div.tf` > `label.label` + `span.sel-row` > `span.sel` (`select` + the chevron icon) +
+DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + `p.tf-h` (help) +
+`p.tf-h[role=status]` (busy, empty unless busy) + `p.state[role=alert]` (error, empty unless there is one); the input's
+`aria-describedby` names the help, the status and the alert, always (an empty one adds nothing); `UI.select` → `div.tf` > `label.label` + `span.sel-row` > `span.sel` (`select` + the chevron icon) +
 `span.facts` (text beside it); `UI.switchRow` → `button.sw[role=switch][aria-checked]` > `span.sw-l` + `span.sw-d` +
 `span.sw-c[aria-hidden]` (`span.sw-w`, the two words, + `span.sw-t`, the capsule); `UI.choices` →
-`fieldset.chs` > `legend.label` + `p.sec-l` + `div.ch-list` > `label.ch` (`input.vh` + `span.ch-t` + the check icon).
+`fieldset.chs` > `legend.label` (or `aria-labelledby` the sheet's title) + `p.sec-l` + `div.ch-list` > `label.ch`
+(`input.vh` + `span.ch-t` + the check icon).
 
 | part | token |
 |---|---|
 | label | `.label`: the text voice, `semantic.role.meta`, `primitive.fontWeight.strong`, `semantic.{theme}.ink` (Urdu 400); above the input, `primitive.space.1` gap |
 | text field | fill `semantic.{theme}.raised`; edge `primitive.stroke.hairline` in `semantic.{theme}.ink-3`; corners `primitive.radius.field`; padding-inline `primitive.space.4`; at least 48 px tall (no token, Open 4); the text voice at `semantic.role.src` in `ink`, leading 1.3 (no token, Open 4); never glass |
-| help | `.tf-h`: `semantic.role.meta` in `ink-2`, under the field |
-| error | `p.state` in `role="alert"`: the text voice at `semantic.role.small`, 600, `ink` (Urdu 400), `primitive.space.1` under the field; the edge stays the `ink-3` hairline |
+| help | `.tf-h`: `semantic.role.meta` in `ink-2`, under the field; it stays when an error shows |
+| error | `p.state` in `role="alert"`: the text voice at `semantic.role.small`, `primitive.fontWeight.text` (400, never set like a label), `ink`; under the help when there is one, else under the field, by the field's own gap `primitive.space.1`; the next field's label stands `primitive.space.5` below, so the error groups with its own field; the edge stays the `ink-3` hairline |
 | select | the small field: `primitive.radius.field`, the `ink-3` hairline, `raised`, at least `primitive.size.target` tall; padding-inline-end makes room for the chevron (`primitive.size.icon-small`, `ink-2`, `primitive.space.4` from the inline end); `appearance: none` on a native `<select>` |
 | beside a select | `span.facts` (the zone, "IST"), `primitive.space.3` after it |
 | switch row | the whole row is the button: at least `primitive.size.target`, padding `primitive.space.2` taken back by an equal negative margin, corners `primitive.radius.record`; the label `semantic.role.ui` 600 in `ink`, its sentence `semantic.role.meta` in `ink-2`, gap `primitive.space.1` by `primitive.space.4` |
 | state word | "On" or "Off", `semantic.role.meta`, `ink-2` off and `ink` on; both words stacked in one cell so the width is the longer word's; the control leading, never 1 |
 | capsule | `primitive.size.target` by `primitive.space.6`, edge `primitive.stroke.outline` in `ink-3`, corners `primitive.radius.control`; knob a `primitive.space.4` disc in `ink-2` at the inline start, `primitive.space.1` in. On: the track `ink` (fill and edge), the knob `ground` at the inline end |
-| choice group | `fieldset` with its `legend` (`.label`, `ink`), or no legend where a sheet's title names it; the sentence `.sec-l` (`semantic.role.small`, `ink-2`) names the group's rule and describes it |
+| choice group | `fieldset` with its `legend` (`.label`, `ink`), or, where a sheet's title is the question, no legend and `aria-labelledby` the title's id (no fieldset is left without a name); the sentence `.sec-l` (`semantic.role.small`, `ink-2`) names the group's rule and describes it |
 | choice row | `label.ch`: at least `primitive.size.target`, padding `primitive.space.2` by `primitive.space.3`, gap `primitive.space.3`, corners `primitive.radius.record`; the text voice `semantic.role.ui`, `ink-2` at rest; a second line `semantic.role.meta` in `ink-2` (leading 1.4, no token); a hairline in `hair` between rows; the real input visually hidden |
-| chosen row | `ink`, `primitive.fontWeight.strong`, an inset edge of `2 × primitive.stroke.hairline` in `ink`; the hairline beside it hidden. Multiple: the check icon (`primitive.size.icon`, stroke `primitive.stroke.icon`) at the row's end too, and a run of adjacent chosen rows draws one edge round the run |
+| chosen row | `ink`, `primitive.fontWeight.strong` (Urdu `primitive.fontWeight.text`: the edge alone), an inset edge of `2 × primitive.stroke.hairline` in `ink`; the hairline beside it hidden. Multiple: the check icon (`primitive.size.icon`, stroke `primitive.stroke.icon`) at the row's end too, and a run of adjacent chosen rows draws one edge round the run |
 | press and hover (switch, choice row) | the press 6% `ink` over the row, at once; the hover `semantic.{theme}.flood-reader` over the row, gated to `(hover: hover) and (pointer: fine)` |
 
 ## Variants
@@ -75,7 +77,8 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
   onboarding. The edge and the weight mark the chosen row; no check (the lens sheet's chosen row is the same form).
 - **Choice rows, multiple.** Several of a list, settled by a later action: spec 04's `Read the news in` (Save,
   Cancel) and spec 03's explanation (Turn on, Not now; ruling F1). The check and the edge; the group says in words
-  that several may be chosen.
+  that several may be chosen (spec 04's sentence does; the explanation's group, named by its sheet's title, has no
+  such sentence yet: Open 3).
 
 ## States
 
@@ -86,16 +89,16 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 | pressed | does not apply | 6% ink over the row, at once; the knob moves on `primitive.duration.press` | 6% ink over the row | drawn |
 | focus | the edge turns `ink`, the 2 px ring and its ground halo, on the field's own corners | the ring and its halo round the row | the ring and its halo on the row, never on the hidden input; a chosen row keeps its own full edge inside the ring | drawn |
 | disabled | does not apply: only a button is ever disabled (DESIGN.md Numbers). A switch the browser blocks stays operable and opens spec 03's explanation | as the field | as the field | |
-| busy | "Saving…" replaces the help, in `ink`; the group `aria-busy="true"` (spec 03) | spec 03's "Saving…" in place of the sentence | not drawn: a choice is settled by its sheet's action, which goes busy | the field drawn; the switch's not yet drawn in D: gallery, phase 4a |
+| busy | "Saving…" replaces the help, in `ink`, in the field's polite status (`role="status"`, in the page empty before); the group `aria-busy="true"`, the input `readonly` (spec 03) | spec 03's "Saving…" in place of the sentence | not drawn: a choice is settled by its sheet's action, which goes busy | the field drawn; the switch's not yet drawn in D: gallery, phase 4a |
 | selected | the select shows its chosen option; a field has no selected state | on: the `ink` track, the `ground` knob at the inline end, the word "On" in `ink` | single: the 2 px edge, `ink`, 600; multiple: the check too, a run as one edge | drawn, two and three adjacent rows in a run, right to left too |
 | empty | an empty field shows its label and help; the placeholder is never the label (D draws none) | does not apply: a switch is always on or off | a multiple choice with none chosen is a valid answer where its sentence says so ("Choose none to see every language", spec 04) | drawn |
-| error | the words under the field in its `role="alert"`, `aria-invalid="true"` and `aria-describedby` on the input; the edge stays the hairline, never the 2 px edge ("Enter a valid email address.", spec 03) | could not save: "That did not save. Try again." under the row, and the switch returns to what it was (spec 03) | the same, under the group | the field drawn; the others: not yet drawn in D: gallery, phase 4a |
+| error | the words written into the field's `role="alert"` (in the page empty before), under the help, which stays; `aria-invalid="true"` on the input; the edge stays the hairline, never the 2 px edge ("Enter a valid email address.", spec 03) | could not save: "That did not save. Try again." under the row, and the switch returns to what it was (spec 03) | the same, under the group | the field drawn; the others: not yet drawn in D: gallery, phase 4a |
 
 ## Sizes per size class
 
 | class | rule |
 |---|---|
-| compact-narrow | as compact; at 320 with 200% text the page stays 320 wide and nothing in an input scrolls sideways ([phase-2c.md](../measurements/phase-2c.md), Fields) |
+| compact-narrow | as compact; at 320 with 200% text the inputs stay inside 320 and nothing in an input scrolls sideways ([phase-2c.md](../measurements/phase-2c.md), Fields; the masthead's wordmark does not, DESIGN.md Open items) |
 | compact | a field runs its column's width; a switch row and a choice row run the column's width, the row the target; a select is as wide as its longest option |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
 | expanded | in a task sheet at most `component.sheet.width` ([`sheet.md`](sheet.md)); on `/you`, phase 3 places the column |
@@ -118,8 +121,12 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
   language's own name in a select or a row carries its `lang`.
 - **Urdu and right to left.** The capsule and the knob mirror (the knob starts at the right); the chevron sits at
   the left; a run's edges mirror; every weight is 400, so in Urdu a chosen row is told by its edge and, in a
-  multiple choice, its check. An English fallback inside an Urdu page is isolated (LRI … PDI) so its full stop stays
-  at its end. The email field takes `dir="auto"` (Open 6).
+  multiple choice, its check; the chosen row stays at 400 too. An English fallback inside an Urdu page is isolated
+  (LRI … PDI) so its full stop stays at its end. The email field takes `dir="auto"` (Open 6).
+- **English fallbacks** in a Hindi, Kannada or Urdu page carry `lang="en"` on the element that holds them (a label,
+  a sentence, a choice, an error), so they are read in an English voice and set at the Latin size and leading
+  (`primitive.lineHeight.latin` and the Latin size steps, under `[lang]:lang(en)`). In Urdu their weight stays 400
+  (Open 5).
 - **Worst cases.** At 200% text the switch's sentence wraps under its label and the capsule keeps the row's end;
   the time list runs 30 options.
 
@@ -128,11 +135,16 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 - **Roles and names.** A text field and a select are named by their `<label for>`. A switch is a `button` with
   `role="switch"` and `aria-checked`, named by its label (`aria-labelledby`), its sentence its description
   (`aria-describedby`, spec 02 and 03); the visible word and capsule are `aria-hidden`, since `aria-checked` says
-  it. Choice rows are a `fieldset` named by its `legend` (or the sheet's title), described by its sentence, with
-  real `radio` or `checkbox` inputs, each row its input's `label` (spec 04).
+  it. Choice rows are a `fieldset` named by its `legend`, or by the sheet's title through `aria-labelledby` (on the
+  page 20 by a legend, 14 by a title, 0 without a name), described by its sentence, with real `radio` or `checkbox` inputs, each
+  row its input's `label` (spec 04).
 - **Errors (3.3.1, 4.1.3).** The alert is in the DOM before the error, empty; the words are written into it; the
-  input takes `aria-invalid="true"` and `aria-describedby` pointing at it (ruling M9). Measured: both present and
-  pointing at the alert directly after the field ([phase-2c.md](../measurements/phase-2c.md), Fields).
+  input takes `aria-invalid="true"`, and its `aria-describedby` always names the alert (ruling M9). Measured on the
+  18 text fields of `d/components-2c.html`: the alert present in 18 (empty in 13; the 5 error frames hold words),
+  named by `aria-describedby` in 18 ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews). The
+  page's frames are static, so they cannot show the moment an alert fills; the gallery (phase 4a) measures it live.
+- **Busy (4.1.3).** "Saving…" sits in a polite status that is in the page from the start, empty, so it is
+  announced; the input is `readonly` while busy (present in 18 of 18 fields, "Saving…" in the 3 busy frames).
 - **Keyboard.** Tab reaches each input in DOM order; Space or Enter turns a switch; arrow keys move and choose
   inside a single choice (native radios); Space ticks a multiple choice's row. Focus stays where it was after a
   switch turns.
@@ -141,9 +153,17 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 - **Targets and gaps.** Every input and row at least 44 × 44: 240 controls on the page, 0 under 44 at every width
   in both themes; separate controls at least `primitive.space.2` apart; the rows of a group abut, each at least 44
   (README decision 19's rule for a list) ([phase-2c.md](../measurements/phase-2c.md), Switch and choice rows).
-- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 390, 768 and 1440, nor at 200% text at 320. With
-  text spacing overridden: not measured yet.
-- **Forced colours.** The chosen row is Highlight with HighlightText, its check HighlightText; an off switch is a
+- **Focus and chosen.** Both use a 2 px ink line, so they are told apart by more than the line: the focus ring is a
+  full outline at `primitive.stroke.ring-offset` with its ground halo and `primitive.radius.ring`; the chosen edge is
+  inset, on `primitive.radius.record`, with no halo, plus the check in a multiple choice. In a single choice the
+  arrow keys move and choose together (native radios), so focus never rests on an unchosen row while another is
+  chosen (ruling X16).
+- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 390, 768 and 1440, nor at 200% text at 320 inside
+  the components (the page's wordmark overflows at 200% at 320, DESIGN.md Open items). With the 1.4.12 text spacing
+  values: 0 px sideways and no clipped ink on five pages at 320 ([phase-2c.md](../measurements/phase-2c.md), Fix
+  round after the reviews).
+- **Forced colours.** The chosen row is Highlight with HighlightText on both its lines (the second line 14.37 dark
+  scheme, 19.09 light, where it was 1.62 and 2.49), its check HighlightText; an off switch is a
   CanvasText edge and knob on a transparent track, an on switch a Highlight track and edge with a HighlightText
   knob (DESIGN.md Colour); the field's edge and the ring survive as border and outline
   ([phase-2c.md](../measurements/phase-2c.md), Forced colours).
@@ -170,7 +190,7 @@ Right:
 - `Email` as single choice rows `Daily · Weekly · Off`, the chosen one with the 2 px edge.
 - `Read the news in` as multiple choice rows with the check, its sentence above them, then Save and Cancel.
 - The time as a native select with "IST" beside it as text.
-- "Enter a valid email address." under the field, the edge unchanged.
+- "Enter a valid email address." under the field's help, the edge unchanged, the next label well below it.
 
 Wrong:
 - A switch in spec 03's explanation, where nothing is on until Turn on.
@@ -179,6 +199,9 @@ Wrong:
   and many.
 - Three chosen rows drawn as three stacked boxes.
 - A placeholder as a field's only label, or a disabled field.
+- An error that sits as close to the next field's label as to its own field, or one set at 600 like a label.
+- A custom single choice where focus can rest on an unchosen row (roving focus without selection): the ring and the
+  chosen edge would then be the only difference.
 
 ## Native note
 
@@ -209,18 +232,30 @@ Differences from `docs/design/specs/02-follow.md`, `03-notifications.md` and `04
 Other open items:
 
 3. **The explanation's two rows carry no sentence** saying several may be chosen (DESIGN.md Lines asks for one);
-   spec 03 gives none and none is invented. T-046.
+   spec 03 gives none and none is invented. The group now takes its name from the sheet's title (ruling X11); the
+   sentence stays T-046's.
 4. **No token** for the text field's 48 px height, its text's 1.3 leading or a choice row's second-line 1.4 leading.
    Phase 4a.
 5. **"On" and "Off"** are derived from spec 03's wording, not spec strings; English in every language (ruling B7).
-   Inside a Hindi or Urdu page an English fallback still carries the page's `lang`, not `lang="en"` (WCAG 3.1.2):
-   the fix round marks it (ruling F2). T-046 for the words.
+   Inside a Hindi or Urdu page an English fallback is marked: `lang="en"` on the element that holds it, the Latin
+   size and leading under `[lang]:lang(en)` (190 unmarked runs on the page before, 10 after, and those 10 are Hindi
+   and Urdu sentences holding a Latin name). In Urdu the weight rule (`:lang(ur)`, a descendant selector) still sets
+   400 on an English label; setting it by the element's own language would move weights on many controls, so it is
+   left. T-046 for the words.
 6. **The email field in an Urdu page** takes `dir="auto"`, so an empty or template value starts at the right;
    `dir="ltr"` for an address is proposed (the critic, below its bar). Phase 4a.
-7. **When a field is checked** (on leaving it, or on the sheet's action) is not decided in D; D draws the error as a
-   static frame whose alert already holds its words. Phase 3, and the gallery (phase 4a) draws it live.
-8. **"Saving…" for a switch or a select**, and "That did not save. Try again." under a changed row: not yet drawn in
-   D: gallery, phase 4a.
-9. **The check also marks "Read"** ([`state-marker.md`](state-marker.md)). It always sits beside words and never in
-   a list of readable rows next to a choice; if the founder wants one meaning per mark, the check leaves "Read".
+7. **When a field is checked** (on leaving it, or on the sheet's action) is not decided in D. Every field draws its
+   alert empty; the error frames hold their words, as static frames. Phase 3, and the gallery (phase 4a) draws the
+   moment it fills.
+8. **"Saving…" for a switch or a select**, and "That did not save. Try again." under a changed switch or select row:
+   not yet drawn in D (the Follow control's is drawn, in a head and in a row): gallery, phase 4a.
+9. **The check marks a chosen row and "Read".** Kept by ruling X16: "Read" always carries its word, and a chosen row
+   always carries its edge, so the check is never the only mark in either place and the two never share a list.
 10. **Medium, and `/you`'s settings page**: phase 3.
+11. **Text metrics were measured with web fonts blocked** in most runs (fallback fonts); widths, lines and heights
+    need a re-measure with the fonts loaded in phase 4a.
+12. **"Read Prism in" changes the page on an arrow press**: in Chromium on Windows and Linux an arrow key on a closed
+    select changes the value, and so the language. The spec's "Choosing one changes this page at once" meets 3.2.2;
+    committing on Enter or blur, or a choice-row sheet with Save, is phase 4a's.
+13. **Switches side by side** on the board are 4 px apart (the row's negative margin); the 8 px rule holds for the
+    visible capsule and for stacked rows. A board gap, phase 4a.

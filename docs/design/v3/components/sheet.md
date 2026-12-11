@@ -40,15 +40,15 @@ what the sheet is.
 | part | token | note |
 |---|---|---|
 | surface | `semantic.{theme}.raised-2` | solid; never glass |
-| edge | `primitive.stroke.hairline` in `semantic.{theme}.ink-3` | holds 3:1 against the scrimmed page (ruling M8); carries no state |
+| edge | `primitive.stroke.hairline` in `semantic.{theme}.ink-3` | carries no state. In dark it is what sets the sheet apart, 6.07:1 against the scrimmed page; in light the white face does that, 3.08:1, and the edge is 1.91:1 (ruling X8) |
 | corners | `primitive.radius.sheet`: the top corners only under 1024; all four from 1024 and on the anchored panel | |
 | width | at most `component.sheet.width`; the full width below it; the anchored panel `component.sheet.anchor-width` | |
 | height | partial: as tall as its content up to a maximum, then the body scrolls; from 1024 at most `min(85vh, component.sheet.max-height-centred)` | the foot sheet's maximum has no token (Open 2) |
-| scrim | `semantic.{theme}.scrim` (dark black at 66%, light ink at 20%, at most 25%) | behind a modal sheet, over the whole page and the bar; the anchored panel has none |
+| scrim | `semantic.{theme}.scrim` (dark black at 66%; light ink at 43%, the least that sets the face at 3:1, where 40% gives 2.83 and 42% 2.98) | behind a modal sheet, over the whole page and the bar; the anchored panel has none |
 | head | padding `primitive.space.3` by `primitive.space.4`, gap `primitive.space.3`, a hairline in `hair` under it | it wraps: the title first, Close under it only at 200% text |
 | title | the text voice, `semantic.role.brief`, `primitive.fontWeight.strong` (a section's name), `semantic.{theme}.ink` | an `h2`; names the sheet |
 | Close | the button ([`button.md`](button.md)): the close icon and the word | at the head's inline end; absent where an action dismisses the sheet (one close, ruling B6) and on the anchored panel |
-| body | padding `primitive.space.4`; scrolls inside the sheet | a focusable region named by the title (not on the anchored panel) |
+| body | padding `primitive.space.4`; scrolls inside the sheet, never the dialog round it | a focusable region named by the title only while it scrolls (not on the anchored panel) |
 | actions (task) | `.panel-acts`: full-width buttons, `primitive.space.2` apart, `primitive.space.5` above | the main action filled, the dismissing one outlined |
 | layer | the browser's top layer (a modal `<dialog>`) | above every `primitive.z.*`; the anchored panel is in the page (Open 6) |
 
@@ -82,25 +82,26 @@ same group ([`chip.md`](chip.md)). A task: its inputs ([`form-inputs.md`](form-i
 
 | state | what it looks like | trigger |
 |---|---|---|
-| default | open over the scrim; focus on Close (in the choice sheet the chosen row is the group's one Tab stop, one Tab away); in a task sheet with no Close, focus on its title with the ring shown | the reader opens it |
+| default | open over the scrim; focus on Close (in the choice sheet the chosen row is the group's one Tab stop, one Tab away); in a task sheet with no Close, focus on its title, its ring and halo shown only when focus came from the keyboard (`:focus-visible`) | the reader opens it |
 | hover | does not apply to the surface; Close and links inside take their own | |
 | pressed | does not apply to the surface; Close takes the button's press | |
-| focus | the 2 px ink ring on the focused control, with its ground halo (`primitive.stroke.ring-halo`); the body region's ring sits inside its edge; a focused title takes the ring at `primitive.stroke.ring-offset` | keyboard |
+| focus | the 2 px ink ring on the focused control, with its ground halo (`primitive.stroke.ring-halo`); the body region's ring sits inside its edge; a focused title takes the ring and halo at `primitive.stroke.ring-offset`, clear of its glyphs by `primitive.space.2` of inline padding taken back by an equal negative margin | keyboard |
 | disabled | does not apply: a sheet with nothing to do is not offered; its opener is not drawn. Inside a task sheet only a button may be disabled, in its `aria-disabled` form | |
 | busy | the body holds the skeleton (`raised-2` blocks on `raised-2`; see Open), announced; the head and Close stay. A task's main action busy in place ("Turning on…", `aria-busy`, `aria-disabled`, its fill kept) | its content is loading, or a task is being saved. The task's busy action is drawn on `d/components-2c.html`; a loading body: not yet drawn in D: gallery, phase 4a |
 | selected | choice sheet only: the chosen row with a 2 px ink edge, in ink and weight 600, `aria-checked="true"` (or `aria-pressed` for chips) | the current lens or chip. Drawn in the sheet of lenses (2 px inset edge); a chip's sheet is not drawn (chip.md Open) |
 | empty | does not apply: a sheet is never opened empty; a part with no data is left out; a count not made yet prints "Not counted yet" alone (drawn) | |
 | error | one line saying what could not load, with Try again (`role="alert"`); nothing from the failed load drawn. In a task sheet, "That did not save. Try again." above the actions (specs 03, 04); a field's error under the field | the field's error is drawn; the others: not yet drawn in D: gallery, phase 4a |
 
-Closing: Close, Escape, a press on the scrim (outside the sheet's box), choosing in the choice sheet, or a task's
-dismissing action. A press inside the sheet keeps it open. Focus returns to the control that opened it.
+Closing: Close, Escape, a press on the scrim (one that begins and ends outside the sheet's box), choosing in the
+choice sheet, or a task's dismissing action. A press inside the sheet keeps it open, and so does a drag that begins
+inside and ends on the scrim. Focus returns to the control that opened it.
 
 ## Sizes per size class
 
 | class | form |
 |---|---|
-| compact-narrow | the full width, top corners rounded, from the foot; the body scrolls past the maximum height |
-| compact | as compact-narrow up to `component.sheet.width`, then centred at that width at the foot (D: 352 px at 390, Open 7) |
+| compact-narrow | the full width, top corners `primitive.radius.sheet`, bottom corners square on the screen's edge, from the foot; the body scrolls past the maximum height. Measured 320 wide at 320 |
+| compact | as compact-narrow up to `component.sheet.width` (390 wide at 390), then centred at that width at the foot ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews) |
 | medium | the foot sheet until phase 3 designs medium; spec 02's anchored panel from 600 |
 | expanded | a modal sheet centred over the dimmed page, all corners `primitive.radius.sheet`, at most `component.sheet.width` and `min(85vh, component.sheet.max-height-centred)`; measured a 520 × 416 box at x 460, y 242 in a 1440 × 900 window and at x 252, y 176 in 1024 × 768, exactly centred ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal) |
 | expanded-wide | as expanded |
@@ -134,11 +135,15 @@ The size class is a media query, not the page's container: a modal dialog is in 
   `aria-labelledby` points at the title. The opener carries `aria-haspopup="dialog"`. The anchored panel is opened
   with `show()` and is not modal ([`dialog.md`](dialog.md)).
 - **Keyboard.** Tab cycles inside the sheet. Escape closes it. Focus moves to Close on open (to the title, with
-  `tabindex="-1"`, in a task sheet with no Close) and returns to the opener on close. The body is a focusable region
-  (`tabindex="0"`, `role="region"`, named by the title) so a long list can be scrolled from the keyboard.
-- **Pointer.** A press on the scrim closes a modal sheet; a press inside does not. Measured: it closes in every run
-  (Who reported it at 320, 390, 1440; Menu at 320, 390; both themes) and focus returns to the opener, where before
-  it closed 0 of 28 ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal).
+  `tabindex="-1"`, in a task sheet with no Close) and returns to the opener on close. Only while the body scrolls
+  (its content taller than its box) is it a focusable region (`tabindex="0"`, `role="region"`, named by the title),
+  so a long list can be scrolled from the keyboard; a body that fits is no Tab stop (measured: the Following sheet
+  at 390 none, Who reported it at 320 kept).
+- **Pointer.** A press that begins and ends on the scrim closes a modal sheet; a press inside does not, nor a drag
+  from inside released on the scrim (open in 4 of 4 runs, where before it closed in 4 of 4). Measured: a press on
+  the scrim closes in every run (Who reported it at 320, 390, 1440; Menu at 320, 390; both themes) and focus returns
+  to the opener, where before it closed 0 of 28 ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred
+  modal, and Fix round after the reviews).
 - **The page behind** is inert (`showModal`) and does not scroll while the sheet is open: the root takes
   `overflow: hidden` and the body `overscroll-behavior: contain`.
 - **Focus ring.** 2 px ink, offset 2 px, with its ground halo (README decision 4); inside the body's edge for the
@@ -148,8 +153,10 @@ The size class is a media query, not the page's container: a modal dialog is in 
 - **Reflow and text (1.4.10, 1.4.12).** At 320 css px the sheet is the full width and the title wraps before Close
   shrinks. Who reported it at 200% text at 320 in four languages, and in Kannada at 390: 0 px overflow and no
   sideways scroll, the count going under the name (before: rows +39 to +92 px, the body +23 to +76 px)
-  ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal). Text spacing overridden: not measured
-  yet.
+  ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal). The body scrolls and the dialog does
+  not: at 320 × 800 the dialog's scroll height equals its height (678 of 678), at 200% text too (788 of 678 before).
+  Text spacing overridden (the 1.4.12 values): 0 px sideways and no clipped ink on five pages at 320
+  ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews); with a sheet open: not measured.
 - **Targets.** Close and every control inside at least 44 × 44 (measured: every Menu sheet control at 320 and
   390; 240 controls on `d/components-2c.html`, 0 under 44); separate controls at least `primitive.space.2` apart (the
   head's gap is `primitive.space.3`, the actions' `primitive.space.2`).
@@ -161,7 +168,8 @@ The size class is a media query, not the page's container: a modal dialog is in 
 | title, outlets: `ink` on `raised-2` | 14.28 | 18.25 | DESIGN.md |
 | `ink-2` on `raised-2` | 7.19 | 7.66 | DESIGN.md |
 | facts: `ink-3` on `raised-2` | 5.01 | 5.90 | DESIGN.md |
-| edge: `ink-3` on the scrim over the ground (non-text) | 6.07 | 3.45 | DESIGN.md (token check); rendered 6.07 · 3.44, [phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal |
+| the sheet's face: `raised-2` on the scrim over the ground (non-text; required in light) | 1.21 | 3.08 | DESIGN.md (token check) |
+| edge: `ink-3` on the scrim over the ground (non-text; required in dark) | 6.07 | 1.91 | DESIGN.md (token check) |
 | focus ring on Close, on `raised-2` (non-text) | 14.28 | 18.25 | [phase-2a.md](../measurements/phase-2a.md) §2 (pixel) |
 | focus ring on the body region (non-text) | 10.28 | 14.21 | [phase-2a.md](../measurements/phase-2a.md) §2 (pixel) |
 
@@ -223,8 +231,8 @@ VoiceOver and TalkBack read the title first on open and land back on the opener 
 1. **The desktop form, placed.** From 1024 a modal sheet is centred (ruling B4, picked from three forms drawn at
    1440: the foot sheet, centred, anchored). Phase 3 places it in the layouts, and decides whether a long list (Who
    reported it) takes a side panel as the references do.
-2. **No token** for the foot sheet's maximum height (D: 85% of the viewport) or the head's allowance in the body's
-   height (D: 72 px, which the Height rule above replaces). Phase 4a.
+2. **No token** for the foot sheet's maximum height (D: 85% of the viewport). The head's 72 px allowance in the
+   body's height is gone from D: the body takes what the head leaves (the Height rule above). Phase 4a.
 3. **Closed:** a press on the scrim closes a modal sheet (ruling R9, measured in phase 2c).
 4. The loading body and the load error: not yet drawn in D: gallery, phase 4a. The skeleton is `raised-2`, the same
    as the sheet's surface, so it would not show inside a sheet: phase 4a picks its tone.
@@ -233,7 +241,6 @@ VoiceOver and TalkBack read the title first on open and land back on the opener 
 6. **A toast under a sheet.** The modal `<dialog>` is in the top layer, above `primitive.z.toast`, so a toast fired
    while a sheet is open is hidden behind it. DESIGN.md's stacking list does not name the sheet, nor the anchored
    panel's layer (a literal 6 in D). Phase 3.
-7. **The foot sheet at 390 is 352 px wide**, 19 px short of each edge, from Chromium's default `dialog:modal`
-   margin; this spec says the full width up to `component.sheet.width`. The same on every D sheet before phase 2c.
-   Checked in the fix round (ruling F2).
-8. **Medium.** The foot sheet runs to 1023 while spec 05 rule 8 does not allow the phone form there. Phase 3.
+7. **Medium.** The foot sheet runs to 1023 while spec 05 rule 8 does not allow the phone form there. Phase 3.
+8. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
+   fonts); they need a re-measure with the fonts loaded in phase 4a.

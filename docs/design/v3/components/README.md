@@ -73,7 +73,8 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
    every language, never tone alone.
 10. **A toast** is `role="status"`, 5 s, holds no control and never takes focus, and is allowed only when the same
     news also shows in place. Share does not toast: it confirms with a status line in place and reports a failure
-    with a `role="alert"` line. Follow may toast "Following" only; an unfollow says nothing (R3 3C). A failed save is
+    with a `role="alert"` line. Follow toasts "Following" and an unfollow "Unfollowed.", neither with a control (R3 3C; the control in place is
+    the undo). A failed save is
     never a toast: the control returns to its earlier word and "That did not save. Try again." stands beside or under it as a
     `role="alert"` state line, the control the retry (ruling C1).
 11. **Separate controls keep at least `primitive.space.2` (8 px) apart** (a house rule, stricter than WCAG 2.5.8).
@@ -82,7 +83,8 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     fixed 1 or 1.2. Sizes that hold text are rem; bars use `min-height`. A chip's press under reduced motion
     shows by colour.
 13. **Motion is DESIGN.md's table.** No scan line; "{Lens} reading" appears on `primitive.duration.lens-read`; the
-    sheet slides in from the foot and leaves the same way.
+    sheet slides in from the foot and leaves the same way under 1024; from 1024 a modal sheet fades in, with no
+    slide (decision 40).
 14. **Accessibility sections name** 1.4.10 (reflow at 320 css px), 1.4.12 (text spacing) and 2.4.11 (focus not
     obscured) where they apply. Under 1.4.12's values nothing overlaps: a line wraps or its gap grows (a report's
     time column on a record grows with its time and keeps `primitive.space.2` before the outlet's name, so its
@@ -154,9 +156,11 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     place (`Following…`, `Unfollowing…`, `aria-busy` and `aria-disabled`). `Following` carries
     `aria-haspopup="dialog"` and `aria-expanded` and opens the panel: a modal sheet named by the story at compact, a
     non-modal panel anchored under the control from medium (`component.sheet.anchor-width`). Its name is
-    `Follow {story}` / `Following {story}`. A follow toasts "Following"; an unfollow says nothing and keeps the
-    story's alert setting, so a re-follow restores it (C2); a failed save is a state line in place (C1, decision 10).
-    The differences from spec 02 are follow-control.md Open 1 to 6.
+    `Follow {story}` / `Following {story}`. A second press on `Following` closes the anchored panel, and
+    `aria-expanded` always says whether it is open. A follow toasts "Following"; an unfollow toasts "Unfollowed."
+    and keeps the story's alert setting, so a re-follow restores it (C2); a failed save is a state line in place,
+    `role="alert"`, never a toast (C1, decision 10). Unfollow is the outlined button in every panel: it is an action,
+    not a choice (X10). The differences from spec 02 are follow-control.md Open 1 to 6.
 34. **One underline** (R7, M4): pressable words in a line, whether they go or open (`aria-haspopup` says which);
     `primitive.stroke.underline`, `primitive.stroke.underline-offset`, `ink-3` at rest, `currentColor` on hover, every
     hover gated to a fine pointer. A headline link underlines on hover only; a link in prose is underlined at rest.
@@ -171,22 +175,29 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     `/you`); a choice that waits for Turn on or Save is choice rows. Under forced colours an on track is Highlight
     with a HighlightText knob ([`form-inputs.md`](form-inputs.md)).
 38. **Choice rows** (B2, B3): the real input visually hidden, the row its label; never a native radio or checkbox.
-    A chosen row in a single choice is the 2 px ink edge, ink and 600; in a multiple choice the check icon too, and a
-    run of adjacent chosen rows draws one edge round the run. A multiple choice says in words that several may be
-    chosen. Under forced colours a chosen row is Highlight with HighlightText.
-39. **A field's error is words** (R4 4A, M9): a sentence under the field in a `role="alert"` already in the page,
-    with `aria-invalid="true"` and `aria-describedby` on the input. The edge stays the `ink-3` hairline: the 2 px ink
+    A chosen row in a single choice is the 2 px ink edge, ink and 600 (Urdu 400: the edge alone); in a multiple
+    choice the check icon too, and a run of adjacent chosen rows draws one edge round the run. A multiple choice
+    says in words that several may be chosen (spec 03's explanation has no such sentence yet: form-inputs.md Open 3).
+    A group with no legend is named by its sheet's title (`aria-labelledby`). Under forced colours a chosen row is
+    Highlight with HighlightText on both its lines.
+39. **A field's error is words** (R4 4A, M9): a sentence at weight 400 under the field's help (which stays), written
+    into a `role="alert"` already in the page and empty before, with `aria-invalid="true"` on the input and
+    `aria-describedby` naming the alert always. "Saving…" is written into a polite status, also there from the start. The edge stays the `ink-3` hairline: the 2 px ink
     edge means chosen or current and is never an error. A select is the native `<select>` styled as the small field.
 40. **The dialog is the sheet** (R9, B4, B6, M8). A task sheet holds one short job (a few inputs, at most one main
     action); the body is never a long form or a reading. Under 1024 a modal sheet rises from the foot and slides, with
     no opacity fade; from 1024 it is centred, all corners `primitive.radius.sheet`, at most `component.sheet.width`
     and `min(85vh, component.sheet.max-height-centred)`, and fades in (a media query, not the page's container). One
-    close: a sheet whose actions dismiss it (Not now, Cancel) has no Close and focus starts on its title; a press on
-    the scrim closes a modal sheet; its edge is an `ink-3` hairline at 3:1 over the scrimmed page. Spec 02's panel
+    close: a sheet whose actions dismiss it (Not now, Cancel) has no Close and focus starts on its title (its ring
+    shown only when focus came from the keyboard); a press that begins and ends on the scrim closes a modal sheet.
+    Under 600 the foot sheet is the full width, its bottom corners square. In light the sheet's white face holds
+    3:1 against the scrimmed page (the scrim ink at 43%); in dark no scrim can do that, so its `ink-3` hairline does
+    (6.07:1). The body is a Tab stop only while it scrolls, and the dialog never scrolls round it. Spec 02's panel
     from Following is the one non-modal form, anchored from 600 ([`dialog.md`](dialog.md)). A busy button keeps its
     fill.
-41. **A photograph is said once** (R5, M6, A1, B5): the `alt` carries the caption or "Photograph: {outlet}", the
-    printed credit is `aria-hidden`. The credit and "{k} of {n}" stand on flat ground: on a phone and in the pane the
+41. **A photograph is said once** (R5, M6, A1, B5): the `alt` carries the caption or "Photograph: {outlet}" (the
+    API has no caption yet, so D's `alt` is the credit alone: photograph.md Open, T-084), the printed credit is
+    `aria-hidden`. The credit and "{k} of {n}" stand on flat ground: on a phone and in the pane the
     mask (`component.cover.dissolve`, `component.cover.dissolve-pane`) is gone where their line starts. A failed load
     is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
     phase 3's ([`photograph.md`](photograph.md)).

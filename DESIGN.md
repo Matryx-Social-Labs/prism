@@ -700,6 +700,11 @@ T-046's words.
    - (T-038) an outlet name's language (Type: every outlet name carries `lang`): the data does not carry it, so
      D marks a name in Latin letters `lang="en"` and leaves whose lines unmarked (a11y M3);
    - (3) the medium size class;
+   - (3) the wordmark overflows at 200% text on a 320 px screen on every page (`.wm` does not wrap: 335 px wide in
+     320; in Urdu it is clipped at the start). It was so before phase 2c (a11y M5); the masthead's layout is phase
+     3's;
+   - (T-084) a photograph's `alt` is its credit alone ("Photograph: {outlet}"), because the API carries no caption:
+     it says who, not what, so 1.1.1 is not met until the caption arrives (photograph.md Open 3; a11y M7);
    - (3) the light photograph at desktop still bleaches (review M13): the side and foot ramps turn the picture's
      reading side and lower third to milk. A fourth form (the record band's shorter side ramp, light only) is to be
      drawn and measured on five photographs or more, a bright one among them, before it is ruled; the phone and

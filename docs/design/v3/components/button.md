@@ -98,6 +98,9 @@ The word's size is rem, so the button grows with the reader's text size; its hei
   strings; the longest D carries is "Share today's edition", and its Kannada and Urdu forms are longer.
 - A long word wraps inside the button to a second line and the button grows; it is never cut or shrunk.
 - Busy and done words are their own strings ("Following…", "Unfollowing…", "Following"), translated with the rest.
+  They must differ by more than punctuation in every language: "Following…" and "Following" differ by the ellipsis
+  alone, and so do D's Hindi and Urdu drafts, so the spoken name does not tell busy from done; `aria-busy` carries
+  the state until T-046 settles the words ([`follow-control.md`](follow-control.md) Open 15).
 - In Urdu the word sets at weight 400 (Nastaliq's joins break above it), so main and outlined differ by fill and edge,
   and busy by its word. In Devanagari and Kannada the word keeps its script's floor (step `2`).
 - An icon never replaces the word. A button with only an icon does not exist in this system ([`icon-button.md`](icon-button.md)).

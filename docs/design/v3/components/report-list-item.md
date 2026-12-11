@@ -38,8 +38,9 @@ would sit on every row and say nothing (R2 2C); the list says it once instead (M
 
 ## Anatomy
 
-DOM (D's `ui.js`, `UI.reports`, `UI.reportRow`): `p.vh` "Each headline opens its report on the publisher's site."
-then `ol.reps` > `li` > `span.mono[dir=ltr]` (the time) + `div` > `p.o` (the outlet) + `a.t[lang]` (the headline).
+DOM (D's `ui.js`, `UI.reports`, `UI.reportRow`): `p.vh[id]` "Each headline opens its report on the publisher's site."
+then `ol.reps` > `li` > `span.mono[dir=ltr]` (the time) + `div` > `p.o` (the outlet) + `a.t[lang][aria-describedby]`
+(the headline, described by that sentence).
 
 | part | token |
 |---|---|
@@ -49,7 +50,7 @@ then `ol.reps` > `li` > `span.mono[dir=ltr]` (the time) + `div` > `p.o` (the out
 | outlet | the text voice, `semantic.role.meta`, `primitive.fontWeight.text`, `semantic.{theme}.ink`; a Latin name is `<bdi lang="en">` |
 | headline | the record voice, `semantic.role.src`, `primitive.fontWeight.text`, leading 1.4, `text-wrap: pretty`; another script `semantic.role.body` at 1.65; Urdu `primitive.lineHeight.urdu-report`; the report's own `lang` |
 | target | the headline link is at least `primitive.size.target` high (10 px padding taken back by an equal negative margin, no token) |
-| what the list says once | a visually hidden sentence before the list: the links open the publishers' sites |
+| what the list says once | a visually hidden sentence before the list: the links open the publishers' sites; each headline link points at it with `aria-describedby`, so it is one sentence in the page |
 
 ## Variants
 
@@ -86,9 +87,10 @@ Not this component: the outlet list in the "Who reported it" sheet (outlets with
 | expanded | the ledger in the record's right column |
 | expanded-wide | as expanded; rows 73.2 to 124.4 px at 1440 |
 
-The gutter is `component.reports.time-gutter` (3.25 rem): 47 px in English, 53 in Hindi and Kannada, 56 in Urdu.
-At 200% text it is 86, 98 and 104 px, 27 to 33% of a 320 px screen, leaving the headline 176 px (phase-2c, Report
-row).
+The time column is the larger of `component.reports.time-gutter` (3.25 rem: 52 px at 16 px, 104 at 200% text) and
+the list's widest time. Measured with real fonts on the record at 390: 52 px in English (widest time 47), 53 in
+Hindi (53), 56 in Urdu (56); at 200% text 104 px in all three (times 86, 98 and 104), a third of a 320 px screen
+(phase-2c, Fix round after the reviews). Kannada was not re-measured.
 
 ## Content rules and limits
 
@@ -113,11 +115,16 @@ row).
   headline, in its `lang`. The time and the outlet are read before it.
 - **Leaving the site** (M3). Every report link opens the publisher's site in the same tab, with no `target`, no icon
   and no hidden text on the link. The list says it once, in the sentence before it, in every language (en, hi, kn,
-  ur measured: 25 of 25 links, Kannada 32 of 32, same tab; phase-2c, Report row).
+  ur measured: 25 of 25 links, Kannada 32 of 32, same tab; phase-2c, Report row). Each link is described by that
+  sentence (`aria-describedby`), so a reader tabbing link to link, or reading a links list, hears it after the
+  headline: 25 of 25 links on the record at 390, one sentence in the page (phase-2c, Fix round after the reviews).
+  The English sentence carries `lang="en"` in a Hindi, Kannada or Urdu page until T-046 translates it.
 - **Keyboard.** One Tab stop per row, Enter opens; focus order is DOM order.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners `primitive.radius.ring`,
   round the row, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`); 0 clipped at 320, 390 and
   1440 in four languages and both themes (phase-2c, Report row).
+- **Links in rows** rely on the row's layout, not an underline at rest: a headline is a block of its own, so it is
+  not told from the text round it by colour (1.4.1 does not apply); it underlines on hover.
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` brings the row clear of the floating bar.
 - **Target and gap.** Each headline link at least 44 high (smallest 676 × 44 at 768, 419 × 44 at 1440); 29.2 px
   to the next row's target.
@@ -168,8 +175,11 @@ the largest Dynamic Type size in Urdu; Indic headlines at large sizes; 44 pt row
 3. **Text spacing (1.4.12)** on the ledger from 1024, and the hover, pressed and focus forms on the ledger in the
    light theme: not yet drawn in D: gallery, phase 4a.
 4. No token: the row's 14 px block padding, the time's 3 px top offset, the headline's -8 px top margin, the link's
-   10 px padding, the 6% press tone (phase 4a).
-5. The gutter at 200% text takes up to a third of a 320 px screen; whether the time moves above the outlet there is
+   10 px padding, the 6% press tone (phase 4a). The 14 and 10 are off the space scale: phase 4a snaps them to
+   `primitive.space.3` or `primitive.space.4` rather than adding a token for 14 (the critic).
+5. The time column at 200% text takes a third of a 320 px screen (104 px); whether the time moves above the outlet there is
    phase 3's.
 6. **The native in-app browser** is this spec's reading of "same tab, Back returns"; the app lane confirms it
    (phase 3, app lane).
+7. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
+   fonts), except the time column, measured with real fonts; they need a re-measure with the fonts loaded in phase 4a.

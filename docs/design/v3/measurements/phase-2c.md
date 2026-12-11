@@ -1,8 +1,8 @@
 # T-082 phase 2c: measurements of the nine partly built components in direction D
 
 > Copied into the repo on 2026-12-12 from the phase's working notes: the measurements before the work
-> (`measure.md`) and the three coders' hand-overs (part one, part two with the comparison boards, the fix round
-> that applied the board picks). Figures are restated, not measured again here. Scripts, raw `*.json` and screenshots
+> (`measure.md`) and the coders' hand-overs (part one, part two with the comparison boards, the fix round that
+> applied the board picks, and the fix round after the three reviews, §16). Figures are restated, not measured again here. Scripts, raw `*.json` and screenshots
 > are kept outside the repo. "Before" is the frozen copy of D taken before phase 2c; "after" is D as each round left
 > it; where two rounds measured the same figure, the later one is given.
 
@@ -36,7 +36,7 @@ unclaimed 0, failing ratios 0, exit 0 (part one: 304 tokens, 260 custom properti
 | 6 | photograph | a failure moved the headline 144 px and kept the credit | the credit goes; the move stands by ruling |
 | 7 | photograph | `alt` and the record's caption said the credit twice | said once |
 | 8 | Who reported it | 200% text at 320: a row +60 px, the sheet +44 px sideways (Kannada at 390 +22) | 0 and 0 |
-| 9 | sheet | a press on the scrim closed 0 of 28; the edge `hair` 1.68 dark / 2.20 light against the scrimmed page | closes every run; the edge `ink-3` 6.07 / 3.44 |
+| 9 | sheet | a press on the scrim closed 0 of 28; the edge `hair` 1.68 dark / 2.20 light against the scrimmed page | closes every run; in dark the edge `ink-3` 6.07, in light the face 3.08 (scrim 43%, §16) |
 | 10 | field | the error had no `aria-invalid` and no `aria-describedby`, and a 2 px ink edge | both present; the edge the hairline |
 | 11 | photograph | the credit and "1 of n" over the picture on the phone cover and in the pane | on flat ground |
 
@@ -75,13 +75,14 @@ After the fix round: none on `components-2c`, Today, story, record and search ×
 | row height | 94 to 162 px at 320 and 390, 73.2 to 102 at 768, 73.2 to 124.4 at 1440 (en); Urdu 98.2 to 203.8 at 320 | unchanged |
 | headline target (`a.t`, padded 10 px, margin −10 px) | 228 × 64.8 (320), 298 × 64.8 (390), 676 × 44 (768), 419 × 44 (1440) at least; Kannada 227 × 46.4 at 320 | unchanged |
 | gap to the next row's target | 29.2 px at least | unchanged |
-| time gutter | 3.25 rem: 47 px en, 53 hi and kn, 56 ur; at 200% text 86 / 98 / 104 px, 27 to 33% of a 320 screen, the headline 176 px | unchanged |
-| lines | the outlet 1 line at 320 and 390 (3 and 2 at 200% text); the headline 4 lines at 320, 3 at 390, 11 and 8 at 200% text | unchanged |
+| time gutter | the widest time 47 px en, 53 hi and kn, 56 ur; at 200% text 86 / 98 / 104 px, 27 to 33% of a 320 screen, the headline 176 px (these are the time's box, not the column: §16) | the column is the larger of 3.25 rem and the widest time: 52 / 53 / 56 px, 104 at 200% (§16) |
+| lines | the outlet 1 line at 320 and 390 (3 and 2 at 200% text); the headline 4 lines at 320, 3 at 390, 11 and 8 at 200% text; the tallest row at 200% text 780 px (en, 320) and 797 px (ur) of a 900 px screen | unchanged |
+| Urdu | the time column at the start edge: the row 20 to 370, the time 314 to 370 at 320; the time `dir="ltr"`; one `[dir=rtl]` rule for its padding | unchanged |
 | outlet | `ink-2` 8.37 / 6.85, with `[n]` in mono | `ink` 16.63 / 16.30; `[n]` 0 |
 | time | `ink-3` 5.83 / 5.27 | unchanged |
 | focus ring | on `a.t` | on the row, with its halo, 16.63 / 16.30; 0 clipped at 320, 390, 1440 × 4 languages × 2 themes |
 | hover, press | none | the headline underlined 1 px, 3.2 px offset (0.2em at 16 px), `currentColor`; 6% ink over the row |
-| leaving the site | 25 of 25 links external; no `target`, `rel`, icon or hint | no per-link mark; a sentence before the list in 4 languages; 25 of 25 (Kannada 32 of 32) same tab |
+| leaving the site | 25 of 25 links external; no `target`, `rel`, icon or hint | no per-link mark; a sentence before the list in 4 languages; 25 of 25 (Kannada 32 of 32) same tab; each link described by it, 25 of 25 (§16) |
 
 ## 4. Follow
 
@@ -94,7 +95,7 @@ After the fix round: none on `components-2c`, Today, story, record and search ×
 | filled form (story) | on and off identical but for the word (face against ground 1.00) | gone: outlined everywhere |
 | outlined, on | an 11% ink flood, face against ground 1.36; edge 13.21; text 9.69 dark / 12.23 light | the word is the state; word and edge `ink` on `ground` 16.63 / 16.30 |
 | ARIA | none; the name flips Follow / Following | busy `aria-busy` + `aria-disabled` (focus stays); Following `aria-haspopup="dialog"`, `aria-expanded="false"`; the name `Follow {story}`; Enter and a click both work |
-| announcement | the toast "Following" for 5 s on; nothing off | the toast "Following" on a follow, none on an unfollow, and a standing one cleared |
+| announcement | the toast "Following" for 5 s on; nothing off | the toast "Following" on a follow; after §16 "Unfollowed." on an unfollow |
 | busy | static markup only, never reached | `Following…`, `Unfollowing…` in the same box |
 
 ## 5. Follow width
@@ -183,14 +184,14 @@ sides only / foot; the same right to left (Urdu).
 | figure | before | after |
 |---|---|---|
 | modal | `:modal` true 28 of 28; named by its `h2` 28 of 28 | unchanged |
-| focus on open | Close, 28 of 28 | Close where the sheet has it; in a task sheet with a dismissing action, its title with a 2 px ring and no Close in the head |
+| focus on open | Close, 28 of 28 | Close where the sheet has it; in a task sheet with a dismissing action, its title and no Close in the head (its ring only from the keyboard after §16) |
 | trap | 0 escapes to the page; Tab wraps through the dialog and the browser | Tab stays in the sheet (12 presses; it passes only through the browser's own chrome, as a native modal does) |
 | Escape | closes 28 of 28, focus back on the opener 28 of 28 | unchanged |
 | a press on the scrim | closes 0 of 28 | closes in every run (Who reported it at 320, 390, 1440; Menu at 320, 390; both themes); a press inside stays open; focus back on the opener |
-| the sheet's edge against the scrimmed page | `hair` over `raised-2`, 1.68 dark / 2.20 light (computed) | `ink-3` 6.07 / 3.44 (rendered; token check 6.07 / 3.45); against the sheet's face 5.01 / 5.90 |
-| scrim | dark black at 66%, 1.04:1 against the dark ground; light ink at 40%, 2.53:1 | light ink at 20% (at most 25%) |
+| the sheet's edge against the scrimmed page | `hair` over `raised-2`, 1.68 dark / 2.20 light (computed) | `ink-3` 6.07 / 3.44 (rendered; token check 6.07 / 3.45); against the sheet's face 5.01 / 5.90. After §16 the light edge is 1.91 and the light face 3.08 |
+| scrim | dark black at 66%, 1.04:1 against the dark ground; light ink at 40%, 2.53:1 | light ink at 20% (at most 25%) after part two; ink at 43% after §16 |
 | fade | opacity 0 → 1 over 320 ms with the slide | under 1024: opacity 1 at 40 ms into the slide (Menu mid-slide, transform 312 to 336 px); from 1024: an opacity fade, no transform |
-| size | Menu 282 / 352 / 520 × 355; Who reported it 282 / 352 / 520 × 716 (320 / 390 / 768 and 1440); corners 16 px | at 390 the foot sheet's bottom at 844, top corners 16, bottom 0, 352 wide (19 px a side, Chromium's `dialog:modal` margin); from 1024 centred: 520 × 416 at x 460, y 242 in 1440 × 900 and at x 252, y 176 in 1024 × 768, 16 px on all four corners |
+| size | Menu 282 / 352 / 520 × 355; Who reported it 282 / 352 / 520 × 716 (320 / 390 / 768 and 1440); corners 16 px | at 390 the foot sheet's bottom at 844, top corners 16, bottom 0, 352 wide (19 px a side, Chromium's `dialog:modal` margin), full width after §16 (320 at 320, 390 at 390); from 1024 centred: 520 × 416 at x 460, y 242 in 1440 × 900 and at x 252, y 176 in 1024 × 768, 16 px on all four corners |
 | Who reported it at 200% text | a row +60 / +39 / +92 / +65 px (en, hi, kn, ur at 320), the sheet +44 / 23 / 76 / 49 px sideways; Kannada at 390 +22 / +6 | 0 and 0 in every case, both themes; the count goes under the name (en at 320: 22 of 27 rows) |
 | two closes | Close and Not now (or Cancel) in the same task sheet | no sheet on the page has two closes |
 
@@ -256,3 +257,64 @@ The board picks (rulings B1 to B8) applied on HEAD 1716fa5.
   isolated (LRI … PDI).
 - The page after the round: 240 controls, 0 under 44 px; 0 clipped rings; 461 text elements, least 5.83 dark / 5.27
   light; the Following panel 18 of 18 runs.
+
+## 16. Fix round after the reviews
+
+After the critic, the accessibility review and the code review (rulings X1 to X18). Playwright, headless Chromium,
+`domcontentloaded`; "after" served from `directions/` and "before" from a copy of HEAD 31fc6d2. **Web fonts were
+blocked in these runs** unless "real fonts" is said, so widths, lines and heights here are fallback metrics; the
+accessibility review's runs were the same (its ink-clipping check was re-run with real fonts and found nothing).
+Text metrics are re-measured with the fonts loaded in phase 4a.
+
+- **Token check.** `node docs/design/v3/tokens-check.mjs`: exit 0 before and after; 307 → 308 tokens (the new
+  `primitive.lineHeight.latin`); drift 0, unclaimed 0, failing 0. Mutation: the light scrim at 42% in the CSS and
+  the json gives exit 1 ("sheet face: raised-2 on scrim over ground: dark 1.21, light 2.98, needs - / 3"); the
+  inverse edit restores exit 0.
+- **Sweep.** Five pages (components-2c, Today, record, story, search) × 320, 390, 768, 1440 × dark and light, en
+  (40 runs): console errors 0, sideways scroll 0, controls under 44 × 44 0 (333 controls on components-2c, 33 to 52
+  on the others). hi and ur × the five pages × 320 and 1440 × both themes (40 runs): errors 0, sideways scroll 0.
+  `components.html` (en, ur, 390): 0 errors, 0 sideways.
+- **Following, second press** (1024, story and record, by mouse): before open (`aria-expanded` true) → open
+  (false) → open (false); after open (true) → closed (false) → open (true). By keyboard (story, 1024): Enter opens,
+  focus on the switch, true; Escape closes, false, focus on the control; Tab out closes; Shift+Tab to the control
+  leaves it open (true), and Enter on the control then closes it; a press outside closes it.
+- **Unfollow** (the Following sheet at 390, alerts turned on first): the alert setting deleted → kept on; the toast
+  "" → "Unfollowed."; a re-follow opens with the switch's `aria-checked` false → true.
+- **Could not save.** The 6 "That did not save. Try again." nodes are put in the page with `role="alert"` and 0
+  characters, and hold 29 to 31 characters 150 ms later; before, 3 state lines and 3 toasts were put in with their
+  words and no role.
+- **Text fields** (18 on components-2c): alert present 0 → 18 (empty in 13; the 5 error frames hold words); polite
+  status present 0 → 18 ("Saving…" in the 3 busy frames); `aria-describedby` names the alert 3 → 18; the busy input
+  `readonly` 3 of 3. The error line's weight 600 → 400; it sits `primitive.space.1` under the help, the next label
+  `primitive.space.5` below.
+- **Choice groups.** Fieldsets with no name 14 → 0 (20 named by a legend, 14 by the sheet's title). Urdu chosen row
+  weight 600 → 400 (9 rows).
+- **English fallbacks** not under `lang="en"` on components-2c: 190 (hi 94, ur 96) → 10 (hi 5, ur 5); the 10 are
+  Hindi and Urdu sentences holding a Latin name, not fallbacks; Latin-only runs 180 → 0. The record in ur: 38 → 37,
+  the leaving-site sentence marked; the 37 left are data (speakers' names and roles, one English quote).
+- **Sheet face and edge against the scrimmed ground** (token model; computed colours confirmed in the page): light
+  face 1.71 (scrim 20%) → 3.08 (43%); 40% gives 2.83 and 42% 2.98, so 43% is the least that passes. Dark face 1.21,
+  unchanged: `raised-2` over black reaches 1.24 at most, so no scrim passes and the dark sheet stands by its `ink-3`
+  hairline, 6.07. The light edge 3.45 → 1.91 (not required: the face holds it).
+- **Foot sheet width:** 282 → 320 at 320 (left 19 → 0); 352 → 390 at 390; both themes; top corners 16 px, bottom 0.
+- **A drag from inside a task sheet** (30 px below its top) released 60 px above it on the scrim: closed 4 of 4 →
+  open 4 of 4 (dark and light × 320 and 390); a press on the scrim closes 4 of 4 before and after. Both task sheets
+  at 390 and 1440 × en and ur: Escape closes and returns focus, a backdrop press closes, a press inside stays open,
+  0 Tab stops outside: 8 of 8.
+- **Task sheet title:** opened by a press, `:focus-visible` false, outline `solid 2px` → none; from the keyboard
+  `solid 2px` with the halo `0 0 0 5px` ground, inline padding 0 → 8 px.
+- **Sheet body as a Tab stop:** the Following sheet at 390, body 161 of 161 with `tabindex="0"` and `role="region"`
+  → 169 of 169 with neither; Who reported it at 320 (1607 of 609) keeps them.
+- **The dialog as a scroller** (Who reported it, 320 × 800): scroll height of height 682 / 678 → 678 / 678; at 200%
+  text 788 / 678 → 678 / 678.
+- **Forced colours, chosen row** (390): the second line `.ch-s` 1.62 → 14.37 (dark scheme), 2.49 → 19.09 (light);
+  the first line 14.37 / 19.09, unchanged.
+- **Report links** (record, 390): described by the leaving-site sentence 0 of 25 → 25 of 25, one id.
+- **Report gutter, real fonts** (record, 390): the column en 52 px (widest time 47), hi 53 (53), ur 56 (56); at 200%
+  text 104 in all three (times 86, 98, 104). The column is the larger of 3.25 rem (52 px at 16, 104 at 200%) and the
+  widest time; §3's 47 / 53 / 56 are the time's box.
+- **Reduced motion:** 0 elements with a non-zero duration on the five pages under `reduce` (23 distinct rules
+  without it on components-2c).
+- **From the accessibility review** (before this round, unchanged by it): with the 1.4.12 text spacing values, 0 px
+  sideways and no clipped ink on the five pages at 320; at 200% text at 320 the wordmark is 335 px wide in 320 on
+  every page (pre-existing, DESIGN.md Open items).

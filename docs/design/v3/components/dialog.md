@@ -62,12 +62,12 @@ apart, `primitive.space.5` above; the main action filled). From 1024: all corner
 
 | state | task sheet | anchored panel |
 |---|---|---|
-| default | open over the scrim, focus on the title (ring shown) or on Close | open under its control, focus on the switch (on Unfollow where there is no switch) |
+| default | open over the scrim, focus on the title (its ring and halo shown only when focus came from the keyboard, `:focus-visible`) or on Close | open under its control, focus on the switch (on Unfollow where there is no switch) |
 | hover | does not apply to the surface; controls inside take their own | the same |
 | pressed | does not apply to the surface | the same |
-| focus | the ring and halo on the focused control; the title's ring at `primitive.stroke.ring-offset` | the same |
+| focus | the ring and halo on the focused control; the title's ring and halo at `primitive.stroke.ring-offset`, the title padded `primitive.space.2` inline and taken back by an equal negative margin, so the ring clears its glyphs | the same |
 | disabled | does not apply; inside, only a button in its `aria-disabled` form (spec 03: Turn on with nothing chosen) | does not apply |
-| busy | the main action busy in place, its fill kept ("Turning on…", `aria-busy`, `aria-disabled`) | Unfollow busy, then the panel closes and the control reads Follow |
+| busy | the main action busy in place, its fill kept ("Turning on…", `aria-busy`, `aria-disabled`) | on Unfollow the panel closes, the control reads `Unfollowing…`, then `Follow`, and the toast says "Unfollowed." |
 | selected | does not apply to the sheet; its choice rows mark their own | the switch's "On" |
 | empty | does not apply: a sheet is never opened empty | does not apply |
 | error | "That did not save. Try again." above the actions (specs 03, 04); a field's error under it; the sheet stays open and keeps what was set | not drawn in D (spec 02 names none for the panel) |
@@ -76,7 +76,7 @@ apart, `primitive.space.5` above; the main action filled). From 1024: all corner
 
 | class | task sheet | anchored panel |
 |---|---|---|
-| compact-narrow | the foot sheet, the full width | none: the modal sheet with Close |
+| compact-narrow | the foot sheet, the full width (320 at 320, 390 at 390), top corners `primitive.radius.sheet`, bottom corners square ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews) | none: the modal sheet with Close |
 | compact | the foot sheet | none: the modal sheet |
 | medium | the foot sheet until phase 3 | anchored, from 600 |
 | expanded | centred: a 520 × 416 box at x 252, y 176 in 1024 × 768 ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal) | anchored |
@@ -96,20 +96,24 @@ apart, `primitive.space.5` above; the main action filled). From 1024: all corner
 ## Accessibility
 
 - **Modal.** `showModal()`: the page inert, focus trapped (12 Tab presses stayed in the sheet), on the title
-  (`tabindex="-1"`, the ring shown) or on Close; Escape and a press on the backdrop close it and focus returns to
-  the opener; no sheet on the page has two closes ([phase-2c.md](../measurements/phase-2c.md), Task sheet and
-  centred modal).
-- **Anchored.** `show()`, after its control in the DOM and the tab order; no trap. Escape, a press outside, focus
-  leaving it and a second press of `Following` close it; Escape returns focus to the control; `aria-expanded` says
-  it is open. Measured on the story, record and Today at 390, 768 and 1440 in en and ur: 18 of 18 runs pass
-  ([phase-2c.md](../measurements/phase-2c.md), Following panel).
+  (`tabindex="-1"`; its ring and halo only when focus came from the keyboard) or on Close; Escape, and a press that
+  begins and ends on the backdrop, close it and focus returns to the opener; a drag from inside released on the
+  backdrop does not; no sheet on the page has two closes ([phase-2c.md](../measurements/phase-2c.md), Task sheet
+  and centred modal, and Fix round after the reviews).
+- **Anchored.** `show()`, after its control in the DOM and the tab order; no trap. Escape, a press outside, a second
+  press of `Following`, a resize of the window, and focus leaving it for anything but the control close it; Escape
+  returns focus to the control. Shift+Tab back to `Following` leaves it open, and Enter or a press on the control
+  then closes it. `aria-expanded` is `true` while it is open and `false` once it closes. Measured on the story,
+  record and Today at 390, 768 and 1440 in en and ur: 18 of 18 runs pass ([phase-2c.md](../measurements/phase-2c.md),
+  Following panel); the second and third press by mouse and keyboard at 1024 (Fix round after the reviews).
 - **Names.** `aria-labelledby` the title; the first-follow ask, which has no title in spec 02, by its sentence.
 - **Targets.** 44 × 44 at least, the actions `primitive.space.2` apart.
 - **Forced colours.** The edge is a border and the ring an outline, both kept; the focused title's ring too.
 
 | pair | dark | light | source |
 |---|---|---|---|
-| task sheet edge: `ink-3` on the scrim over the ground (non-text) | 6.07 | 3.45 | DESIGN.md (token check) |
+| task sheet face: `raised-2` on the scrim over the ground (non-text; required in light) | 1.21 | 3.08 | DESIGN.md (token check) |
+| task sheet edge: `ink-3` on the scrim over the ground (non-text; required in dark) | 6.07 | 1.91 | DESIGN.md (token check) |
 | anchored panel edge: `ink-3` against the page (non-text) | 5.83 | 5.27 | [phase-2c.md](../measurements/phase-2c.md), Following panel |
 | busy main action: `ground` on `ink-2` | 8.37 | 6.85 | DESIGN.md |
 
@@ -154,9 +158,12 @@ Differences from specs 02 to 04, which are not edited:
 Other open items:
 
 4. **The centred sheet is placed by phase 3** in the layouts; medium keeps the foot sheet until then.
-5. **The limit panel's five outlined Unfollow buttons** read as a wall of equal controls; quiet rows (`.pf-row`)
-   are proposed (the critic, below its bar). Phase 4a.
-6. **The task sheet's save error** and the explanation's blocked body and its "Check {address} and confirm" body (the cannot-notify body is drawn): not yet drawn in D: gallery,
+5. **The task sheet's save error** and the explanation's blocked body and its "Check {address} and confirm" body (the cannot-notify body is drawn): not yet drawn in D: gallery,
    phase 4a.
-7. **A sheet that opens another sheet** (the alerts switch with no permission opening the explanation) is not ruled
+6. **A sheet that opens another sheet** (the alerts switch with no permission opening the explanation) is not ruled
    (follow-control.md Open 11). Phase 3.
+7. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
+   fonts); they need a re-measure with the fonts loaded in phase 4a.
+8. **The explanation's choice group** is named by its sheet's title (ruling X11) but carries no sentence saying
+   several may be chosen; spec 03 gives none and none is invented ([`form-inputs.md`](form-inputs.md) Open 3,
+   T-046).

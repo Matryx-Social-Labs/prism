@@ -104,7 +104,9 @@ Measured boxes ([phase-2c.md](../measurements/phase-2c.md), Photograph and masks
 ## Accessibility
 
 - **Role and name.** An `img` with its `alt`; the printed credit is `aria-hidden`, so the accessibility tree names
-  the picture once (ariaSnapshot: only the `img`).
+  the picture once (ariaSnapshot: only the `img`). With no caption in the data the `alt` is the credit,
+  "Photograph: {outlet}", which says who took it and not what it shows: a known gap against 1.1.1, not a pass
+  (Open 3).
 - **Text beside the picture (1.4.3).** Measured ink over the real pixels with the text hidden, the least pixel
   under each text box. After the phone and pane masks moved, the phone cover's headline, credit and "{k} of {n}" and
   the pane's sit on flat ground, no picture pixel under them ([phase-2c.md](../measurements/phase-2c.md), Fix round):
@@ -120,7 +122,7 @@ Measured boxes ([phase-2c.md](../measurements/phase-2c.md), Photograph and masks
 
 - **Reduced motion.** Nothing moves: there is no fade and no motion to reduce.
 - **Forced colours.** The photograph is content and is not recoloured; the credit and the position line are text
-  on Canvas. Not measured under forced colours in phase 2c.
+  on Canvas; the accessibility review saw no issue under emulated forced colours, with no figure taken.
 - **Reflow (1.4.10).** No sideways scroll at 320, 390, 768 and 1440 in four languages; a photograph bleeding to the
   screen's edge keeps the page margin in both directions.
 
@@ -162,11 +164,15 @@ No difference from specs 02 to 04: none of them places a photograph.
    one among them, before it is ruled. Every figure here is from one photograph. Phase 3 (DESIGN.md Open items).
 2. **The pane mask's 0.6 stop at 56%** is the coder's own, scaled from the phone's; the critic gave the 68% and 79%
    stops. Phase 3, with M13.
-3. **No caption in the data**, so every `alt` in D is the credit; the caption comes from T-038's document. A record's
+3. **No caption in the data**, so every `alt` in D is the credit (who, not what: 1.1.1 is not met); the caption
+   comes from T-038's document (T-084). A record's
    detail carries an image but no image outlet, so its credit has no source in the live data (T-084).
 4. **No token** for the crop's focus (50% 30% on the cover, 50% 35% on the band) or the desktop cover's width (at most
    880 px or 68%). Phase 4a.
 5. **The failure's one move** (144 px at 390) stands by ruling M6 as the price of having no plate; it is a layout
-   shift the reader sees once.
+   shift the reader sees once. Kept as it is (the critic's option b, no code): Chromium's scroll anchoring hides
+   the move when the cover fails after the reader has scrolled, and WebKit's support has been missing, so measure
+   on iOS Safari whether the page jumps when the cover fails after a scroll (phase 4a, on a device).
 6. **A story's photographs** exist in the API; D draws none on a story. Phase 3 or 2d.
-7. Forced colours for the photograph's blocks: not measured; gallery, phase 4a.
+7. Forced colours for the photograph's blocks: no figure taken (seen without issue in the accessibility review);
+   gallery, phase 4a.

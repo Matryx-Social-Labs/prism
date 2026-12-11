@@ -81,10 +81,9 @@ its control (Kannada and Urdu at 320 take two lines; phase-2c, Icon and word con
 ## Accessibility
 
 Every control that holds an icon is named by its visible word, the icon `aria-hidden`. Measured: no icon-only button
-in 164 loads; every icon-and-word control at least 44 × 44 (smallest `button.tb` Share 82.1 × 44, `a.tb` Back
-65.2 × 44, Menu 69 × 44, Close 104 × 44); gaps at least 8 px; icons 20 px at stroke 1.75 in ink, 16.63:1. These
-widths are from before `.tb`'s gap and padding moved onto `primitive.space.2`, after which each top-bar control is
-2 px narrower (phase-2c, Icon and word controls).
+in 164 loads; every icon-and-word control at least 44 × 44, after `.tb`'s gap and padding moved onto
+`primitive.space.2`; gaps at least 8 px; icons 20 px at stroke 1.75 in ink, 16.63:1 (phase-2c, Icon and word
+controls).
 
 ## Right and wrong uses
 

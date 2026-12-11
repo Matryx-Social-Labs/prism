@@ -7,8 +7,8 @@ appear in Following. It is the same everywhere a story is named (spec 02 rule 1)
 says the state, `Follow` or `Following`, never by a fill, a tone or a symbol. While a press is saved it says so
 in its word (`Following…`, `Unfollowing…`) and stays the same width, so nothing beside it moves. Pressing
 `Following` opens a small panel holding the story's alerts switch and `Unfollow`: a sheet that blocks the page on a
-phone, a panel anchored under the control from medium. A follow is confirmed by the toast "Following"; an unfollow
-says nothing, because the control in place, now reading `Follow`, is the undo.
+phone, a panel anchored under the control from medium. A follow is confirmed by the toast "Following", an unfollow by
+the toast "Unfollowed.", neither with a control: the control in place, now reading `Follow`, is the undo.
 
 ## References
 
@@ -48,11 +48,11 @@ DOM (D's `ui.js`, `UI.follow`): `button.btn[data-follow]` > `span.fw` (four `spa
 | the control | [`button.md`](button.md)'s outlined button: target `primitive.size.target`, shape `primitive.radius.control`, side padding `primitive.space.5`, edge `primitive.stroke.outline` in `semantic.{theme}.ink`, no fill in either state |
 | its words | the text voice, `semantic.role.ui`, `primitive.fontWeight.strong` (Urdu `text`); the four words (follow, following, following busy, unfollowing busy) share one grid cell and the hidden ones are `visibility: hidden`, so the control is as wide as its longest word in every language (M5) |
 | the story's name | visually hidden after the word, `lang="en"` in D, completing the accessible name |
-| compact panel | the modal sheet ([`sheet.md`](sheet.md)): `semantic.{theme}.raised-2`, edge `primitive.stroke.hairline` in `semantic.{theme}.ink-3`, top corners `primitive.radius.sheet`, at most `component.sheet.width`; head: the story's name as its `h2`, Close |
-| anchored panel (from medium) | `semantic.{theme}.raised-2`, the same `ink-3` hairline edge, all corners `primitive.radius.sheet`, width `component.sheet.anchor-width` (at most the screen less two `component.shell.gutter`), `primitive.space.2` under the control, its start on the control's start (mirrored right to left), kept inside the gutters; no scrim, no Close, no slide; head: the story's name |
+| compact panel | the modal sheet ([`sheet.md`](sheet.md)); head: the story's name as its `h2`, Close |
+| anchored panel (from medium) | [`dialog.md`](dialog.md)'s anchored panel (its anatomy is written there only); head: the story's name |
 | the switch row | "Alerts for this story", its sentence under it, the state word and the capsule ([`form-inputs.md`](form-inputs.md)) |
-| Unfollow | a plain row (`button.pf-row`): the text voice at `semantic.role.ui`, `ink`, a `primitive.stroke.hairline` in `hair` above, at least `primitive.size.target`, the 6% press tone; not drawn as destructive |
-| the toast | [`toast.md`](toast.md): "Following", no control, 5 s |
+| Unfollow | [`button.md`](button.md)'s outlined button (`button.btn[data-unfollow]`, edge `primitive.stroke.outline` in `ink`), the same form in this panel and in the limit panel: it is an action, not a choice (ruling X10); not drawn as destructive |
+| the toast | [`toast.md`](toast.md): "Following" on a follow, "Unfollowed." on an unfollow, no control, 5 s |
 
 ## Variants
 
@@ -83,9 +83,10 @@ Panels it opens (spec 02):
 | busy | `Following…` or `Unfollowing…` in the same box, `aria-busy="true"` and `aria-disabled="true"`; focus stays; a second press is ignored. While the follow state has not loaded, `Follow`, busy (spec 02) | drawn (busy); not loaded: not drawn |
 | selected | `Following`: the word alone says it; no fill and no tone (M5); `aria-haspopup="dialog"`, `aria-expanded="false"`. Open: `aria-expanded="true"` and the panel | drawn, both panel forms live from 600 |
 | empty | does not apply: the control always carries its word | |
-| error | could not save: the control returns to its earlier word, and a state line says so in place (`role="alert"`), never a toast (ruling C1): "That did not save. Try again." (spec 02's words), under it in a story's head, beside or under it in a row; the control is the retry (Open 3). Follow state failed to load: `Follow`, nothing said (spec 02) | drawn as static frames (A3): D has no request; the row's frame still draws the toast (Open 15) |
+| error | could not save: the control returns to its earlier word, and a state line says so in place (`role="alert"`), never a toast (ruling C1): "That did not save. Try again." (spec 02's words), under it in a story's head, beside or under it in a row; the control is the retry (Open 3). Follow state failed to load: `Follow`, nothing said (spec 02) | drawn as static frames (A3): D has no request; in a head and in a row the frame draws the control and a state line with `role="alert"`, in the page empty and its words written 150 ms later, never a toast |
 
-Pressing `Following` again while its anchored panel is open closes it.
+Pressing `Following` again while its anchored panel is open closes it; a third press opens it again
+([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews).
 
 ## Sizes per size class
 
@@ -111,7 +112,8 @@ hi 160.8, kn 204.0, ur 167.1 px; 0.00 px change on story, record and sequence at
 - **No second symbol** on the control: whether alerts are on is said in the panel, in words (spec 02 rule 2).
 - **Devanagari and Kannada** keep their script's floor; Kannada's longest word gives the widest control (204 px).
 - **Urdu.** The word at weight 400; the panel's start mirrors to the control's right edge.
-- **Worst case.** At 200% text at 320 the page does not scroll sideways; the first-follow ask's two answers stack
+- **Worst case.** At 200% text at 320 nothing of Follow or its panels scrolls sideways (the masthead's wordmark
+  does, before phase 2c too: DESIGN.md Open items); the first-follow ask's two answers stack
   to one column; the panel's head wraps with Close kept at its end (phase-2c, Following panel).
 
 ## Accessibility
@@ -121,16 +123,22 @@ hi 160.8, kn 204.0, ur 167.1 px; 0.00 px change on story, record and sequence at
 - **What opens.** `aria-haspopup="dialog"` and `aria-expanded` on `Following` at every size: it holds a switch and a
   button, never menu items. The panel is a dialog named by the story (`aria-labelledby` its `h2`). On open, focus
   moves to the switch (to `Unfollow` where there is no switch).
-- **Modal (compact).** Focus is trapped; Escape, Close and a press on the scrim close it; focus returns to the control.
+- **Modal (compact).** Focus is trapped; Escape, Close and a press that begins and ends on the scrim close it; focus
+  returns to the control.
 - **Anchored (from medium).** It follows the control in the DOM and the tab order; no trap. Escape, a press outside,
-  focus leaving it and a second press of `Following` close it; Escape returns focus to the control. Measured on the
-  story, record and Today at 390, 768 and 1440 in en and ur (18 runs, all pass): modal under 600, anchored from 600
-  inside the screen, 8 px under the control; Space toggles the switch; the setting is kept on reopen; Tab out
-  closes the anchored form and stays trapped in the modal one; `Unfollow` goes busy, then `Follow` (phase-2c,
-  Following panel).
+  a second press of `Following`, a resize of the window, and focus leaving it for anything but the control close
+  it; Escape returns focus to the control. Shift+Tab from the switch back to `Following` leaves the panel open, and
+  Enter or a press on the control then closes it. `aria-expanded` follows the panel: `true` while it is open,
+  `false` once it closes. Measured on the story, record and Today at 390, 768 and 1440 in en and ur (18 runs, all
+  pass): modal under 600, anchored from 600 inside the screen, 8 px under the control; Space toggles the switch;
+  the setting is kept on reopen; Tab out closes the anchored form and stays trapped in the modal one; `Unfollow`
+  goes busy, then `Follow` (phase-2c, Following panel). The 18 runs held no mouse press on the control; the second
+  and third press, by mouse and by keyboard, were measured at 1024 on the story and the record (phase-2c, Fix
+  round after the reviews).
 - **The switch** is `role="switch"` with `aria-checked`, its sentence its description (`aria-describedby`).
-- **The toast** is `role="status"`, said on a follow; nothing is said on an unfollow, and a "Following" still
-  showing is cleared ([`toast.md`](toast.md)).
+- **The toast** is `role="status"`: "Following" is said on a follow and "Unfollowed." on an unfollow, which
+  replaces a "Following" still showing ([`toast.md`](toast.md)). While a press is saved, `aria-busy` carries the
+  state (Open 15).
 - **Target and gap.** At least 44 high; 8 px to Share on a record at 320 (phase-2c, Follow).
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps the control clear of the floating bar.
 
@@ -139,7 +147,8 @@ hi 160.8, kn 204.0, ur 167.1 px; 0.00 px change on story, record and sequence at
 | word and edge: `ink` on `ground` | 16.63 | 16.30 | phase-2c, Follow |
 | panel text: `ink` on `raised-2` | 14.28 | 18.25 | DESIGN.md |
 | anchored panel edge: `ink-3` against the page (non-text) | 5.83 | 5.27 | phase-2c, Following panel |
-| modal sheet edge: `ink-3` on the scrimmed page (non-text) | 6.07 | 3.45 | DESIGN.md (token check) |
+| modal sheet face: `raised-2` on the scrimmed page (non-text; required in light) | 1.21 | 3.08 | DESIGN.md (token check) |
+| modal sheet edge: `ink-3` on the scrimmed page (non-text; required in dark) | 6.07 | 1.91 | DESIGN.md (token check) |
 
 - **Reduced motion.** The press is colour only; the modal sheet appears without sliding; the anchored panel never
   slides; the switch moves at once.
@@ -182,18 +191,19 @@ decisions §12 question 1). Each is carried by the founder request.
    in Following.` with `Turn on alerts`; `Following on this device.` with `Turn on alerts` (signed out);
    `Following. Stories on {name} appear in Following.`; `Unfollowed.` with `Undo`. A message with an action stays
    until used, dismissed (`Dismiss`) or replaced; one without leaves after 6 s (rules 4 to 7). This system follows
-   DESIGN.md: the toast "Following" with no control for 5 s, an unfollow says nothing, and `Turn on alerts` lives in
-   the panel's switch and spec 03's offer in place.
+   DESIGN.md: the toast "Following" with no control for 5 s, an unfollow toasts "Unfollowed." with no control (no
+   `Undo`), and `Turn on alerts` lives in the panel's switch and spec 03's offer in place.
 2. **Undo restores the alert setting** (spec 02 rule 4). Here the control in place is the undo: an unfollow keeps
-   the story's alert setting, so a re-follow restores it (ruling C2; decisions §3C default; T-036 keeps it). D's
-   `unfollow()` still clears it at this commit (`delete el.dataset.alerts`, ui.js), so a re-follow in D starts with
-   alerts off: the fix is in d/, not yet made.
+   the story's alert setting, so a re-follow restores it (ruling C2; decisions §3C default; T-036 keeps it). D keeps
+   it (measured: alerts turned on, Unfollow, re-follow, the switch is on). What stays open is only the difference
+   from spec 02: no `Undo` in the message.
 3. **Could not save in a row.** Spec 02: a message `That did not save. Try again.` with the action `Try again`.
    Spec 02 keeps the row's sentence out of the row because it would move the row's neighbours. Here: the control
    returns to its earlier word and `That did not save. Try again.` stands beside or under it as a state line with
    `role="alert"`, moving what follows; the control is the retry. A failed save is never a toast (ruling C1, which
    settles the conflict with DESIGN.md's toast rule and [`toast.md`](toast.md)); what stays open is the difference
-   from spec 02: no message, no `Try again` action, and the row grows.
+   from spec 02: no message, no `Try again` action, and the row grows. The sentence names an action whose control
+   is labelled `Follow`; T-046 may prefer "Press Follow again." (the critic).
 4. **The limit panel's swap message** `Following. Unfollowed {story}.` with `Undo`, and its failure line, are spec
    02's; no form is ruled for them without a control. Not drawn.
 5. **The message region.** Spec 02 names one region `Notifications` and keeps a message while it has focus or the
@@ -205,16 +215,21 @@ Other open items:
 
 7. **The limit panel's other forms** (Plus on sale; over the limit, `You follow {k} stories`): no copy or price to
    print. Not yet drawn in D: gallery, phase 4a.
-8. **The accessible name's word order** in Hindi, Kannada and Urdu (A4): T-046; an `aria-label` would lose the
+8. **The first-follow ask is named by its whole sentence**, which is then read again as content;
+   a short name and the sentence as its description need a string spec 02 does not give (T-046). And **the
+   accessible name's word order** in Hindi, Kannada and Urdu (A4): T-046; an `aria-label` would lose the
    story's `lang`.
 9. **Rows in Stories and the Following tab**, and person, subject and company pages: not drawn (phase 3).
 10. **Follow state not loaded** (busy `Follow`) and **failed to load**: not yet drawn in D: gallery, phase 4a.
 11. **Turning the switch on with no permission** should open spec 03's explanation; a sheet that opens another
     sheet is not ruled, so D does not wire it (phase 3).
-12. **The anchored panel's layer** is a literal 6 in D (the toast's value); no token names it (phase 4a).
+12. **The anchored panel's layer**: one Open item, [`sheet.md`](sheet.md) Open 6.
 13. **The story page's Follow** was filled in D; it is outlined now (R3 3B), a note for the founder.
 14. **Medium.** D switches to the anchored form at 600 while DESIGN.md defers the medium layout to phase 3, which
     places it.
-15. **The row's could-not-save frame** on `d/components-2c.html` (`ui-2c.js`, section C) still draws the toast
-    "That did not save."; ruling C1 moves it into a state line beside the control, in spec 02's words `That did not
-    save. Try again.` (D's `notSavedRow` string). The fix round redraws it.
+15. **The busy and done words differ by punctuation alone**: `Following…` and `Following` in English, and in the
+    Hindi and Urdu drafts the follow-busy and Following words differ only by the ellipsis, so the spoken name does
+    not tell busy from done. They must differ by more than punctuation in every language; the strings are
+    `shared/lib.js`'s: T-046. Meanwhile `aria-busy` carries the state (ruling X16).
+16. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
+    fonts); they need a re-measure with the fonts loaded in phase 4a.

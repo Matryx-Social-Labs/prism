@@ -60,15 +60,20 @@ icon + "Read" (`UI.readMark`).
   head it is under the span line; in search's story results the facts hold `{d} developments` alone and the state
   line sits under them (R1 1A).
 - **Read** (the check and "Read"). On an edition row and the End's recap once the item was opened in this visit.
-  It is not a `p.state`: it is a word on the row ([`story-row.md`](story-row.md)).
+  It is not a `p.state`: it is a word on the row ([`story-row.md`](story-row.md)). The same check marks a chosen
+  row in a multiple choice ([`form-inputs.md`](form-inputs.md)); it is kept in both places (ruling X16) because it is
+  never the only mark: "Read" always carries its word, and a chosen row always carries its 2 px edge, so neither
+  is read from the check, and the two never stand in one list.
 - **Corrected** (`Corrected {day}`, a link). In a record's head only, never on a row. It leads to a "Corrections"
   section at the record's end, one entry per correction: the day (mono), the reason in words ("The outlet corrected
   its report." or "{brand} corrected its own error."), and the note verbatim (R1 1B).
 - **Moving is not a variant.** `Latest {time}` is a fact on the facts line; it needs no word of its own, and a
   badge for the normal state is not in the system (DESIGN.md, does not contain).
 
-D uses the same `p.state` form for an error line (`role="alert"`, [`empty-and-error.md`](empty-and-error.md)) and for
-"Test content, not news" on its stress data; neither is a state of the happening.
+D uses the same `p.state` form for an error line (`role="alert"`, [`empty-and-error.md`](empty-and-error.md)), for
+Follow's "That did not save. Try again." ([`follow-control.md`](follow-control.md)) and a field's error
+([`form-inputs.md`](form-inputs.md), there at weight 400), and for "Test content, not news" on its stress data; none
+is a state of the happening.
 
 ## States
 
@@ -131,7 +136,8 @@ Its size is rem, so it grows with the reader's text; it wraps rather than cuts.
 - **Not by hue.** Every line is ink or ink-2; none uses a lens hue. A greyscale screenshot of the story loses
   nothing (phase-2c, State lines).
 - **Reflow and text (1.4.10, 1.4.12).** One line at 320 in en, hi, kn and ur, 0 px overflow (phase-2c, State
-  lines); under larger text it wraps. Text spacing is not measured on the state lines (Open 6).
+  lines); under larger text it wraps. With the 1.4.12 text spacing values: 0 px sideways and no clipped ink on the
+  five pages at 320 ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews).
 
 | pair | dark | light | source |
 |---|---|---|---|
@@ -179,8 +185,8 @@ corrected link's 44 pt target.
 4. **Moving and quiet on a Stories row:** the Stories page is not drawn (phase 3). The audit asks that every row in
    a mixed list says moving or quiet, or sits under a heading that does.
 5. **The corrected link's press tone** is not in D's `:active` rules: not yet drawn in D: gallery, phase 4a.
-6. **Text spacing (1.4.12)** on the state lines, and the corrected link under forced colours: not measured
-   (phase 4a). The row's 6 px gap above a state line has no token (phase 4a, as story-row.md).
+6. **Text spacing (1.4.12)** on the state lines at widths above 320, and the corrected link under forced colours:
+   not measured (phase 4a). The row's 6 px gap above a state line has no token (phase 4a, as story-row.md).
 7. **Provisional is unreachable** on D's pages (`story.html` always loads a verified story); it is drawn on
    `components-2c.html` only. Gallery, phase 4a.
 8. The footer's site-wide "Corrections" link and the record's "Corrections" section share a name; whether the

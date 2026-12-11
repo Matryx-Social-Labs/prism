@@ -3,7 +3,7 @@
 ## Purpose
 
 A toast says, in one short line, that an action the reader just took has worked: "Following" after Follow (D's
-string). It is allowed only when the same news also shows in place (the button now reads Following), so it is a
+string), "Unfollowed." after Unfollow (spec 02's message without its `Undo`). It is allowed only when the same news also shows in place (the button now reads Following), so it is a
 second, passing voice for a result the page already shows. It appears above the lens bar, stays 5 s, and goes by
 itself. It holds no control and never takes focus. It is never an error, a warning, a choice or news found nowhere
 else. **Share does not toast:** it confirms with a status line in place and reports a failure with a
@@ -34,9 +34,15 @@ keeps the phone's position at every width, though the bar is docked in the masth
 both: one line naming what happened, no Undo, gone by itself.
 
 **Why no Undo and no close.** Every action that confirms with a toast is undone by its own control in place
-(Follow becomes Following; pressing Following opens its panel, whose Unfollow turns it back). An unfollow says
-nothing, because the control in place, now reading Follow, is the undo, and it clears a "Following" still showing
-([`follow-control.md`](follow-control.md)). A toast with no control needs no close, and stays out of the focus order.
+(Follow becomes Following; pressing Following opens its panel, whose Unfollow turns it back). An unfollow toasts
+"Unfollowed." with no `Undo`, because the control in place, now reading Follow, is the undo; its words replace a
+"Following" still showing ([`follow-control.md`](follow-control.md)). A toast with no control needs no close, and
+stays out of the focus order.
+
+**Why the toast repeats the control's word.** "Following" and "Unfollowed." say what the control in place already
+shows. They earn their place as the status announcement: a focused button's changed name is not re-read by every
+screen reader, and the toast's `role="status"` says it. They are not there to add news, so nobody adds words to
+them.
 
 ## Anatomy
 
@@ -63,7 +69,7 @@ no toast with a title.
 
 | state | what it looks like | trigger |
 |---|---|---|
-| default | shown: surface, check, words; above the bar | Follow succeeds |
+| default | shown: surface, check, words; above the bar | Follow or Unfollow succeeds |
 | hover | does not apply: the toast holds no control and takes no pointer (`pointer-events: none`), so nothing under it is blocked | |
 | pressed | does not apply, as hover | |
 | focus | does not apply: the toast never takes focus; focus stays on the control that acted | |
@@ -140,12 +146,13 @@ On a screen under 480 px high, where the bar is not pinned, the toast keeps its 
 Right:
 
 - "Following" after Follow is pressed, while the button itself now reads Following.
+- "Unfollowed." after Unfollow, while the button reads Follow again.
 - One toast at a time, the newest words replacing the old.
 
 Wrong:
 
 - An error, a lost connection or a failed load as a toast; "That did not save. Try again." after a Follow in a row.
-- A toast after an unfollow.
+- An Undo in the toast after an unfollow, or a longer sentence than "Unfollowed.".
 - "Link copied" as a toast: Share confirms in place, beside the control.
 - An Undo, a link or a close button in a toast.
 - A toast to explain a lens, announce a new edition, or advertise anything.

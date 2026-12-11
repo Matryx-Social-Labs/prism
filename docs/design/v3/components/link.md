@@ -52,7 +52,9 @@ D draws five forms (decisions §7; every underline now the one set, phase-2c, Li
 
 1. **A headline link** (`a.open` on a row, a cover, a timeline entry; `a.t` on a report): no underline at rest; on
    hover the headline underlines in `currentColor`. The ring is drawn on the row, and the target is the row
-   ([`story-row.md`](story-row.md), [`report-list-item.md`](report-list-item.md)).
+   ([`story-row.md`](story-row.md), [`report-list-item.md`](report-list-item.md)). A headline in a row is told by
+   the row's layout, a block of its own, not by an underline at rest; it is never in a line of other text, so it
+   needs no underline to be found (1.4.1).
 2. **A way on** (`.more-link`, `UI.moreLink`): words and the arrow, underlined at rest; D's one use is the cover's
    "Who reported it · {k} outlets", after the brief, to the record's `#f-who`. A way to more is never a heading with
    nothing under it. ("Older developments" is a button, [`timeline.md`](timeline.md).)
