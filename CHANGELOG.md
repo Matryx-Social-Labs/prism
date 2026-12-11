@@ -26,6 +26,32 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
   `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
 
+## [0.0.141.62] - 2026-12-11
+
+### Changed — a story's centroid is stored, not recomputed per record (T-011 phase 2a)
+- **`stories.gist_sum`:** the sum of the member gists (pgvector 0.8.5 has no vector x scalar, and cosine
+  distance does not change with scale, so the sum ranks as the average did). It is set when a story is
+  founded, added to atomically when a record joins, and summed when a story is absorbed. An unknown sum is
+  NULL, and the reader falls back to the average for that story.
+- **Why:** on production the per-record average over every big story's member gists took 1,269-1,504 ms
+  inside the placement lock (measured 2026-12-11, read-only role). The new read could not be timed in
+  production before the column exists.
+- **Measured:** on 200 recent production records the sum and the average gave identical proposals for
+  200 of 200.
+- **`refresh_stories`** heals the sums of big in-window stories in one statement. It writes only when the
+  sum differs beyond a tolerance (1e-6 cosine distance) and skips a story that changed during the pass, and
+  it logs `story_sums_healed` (healed, still_null). It relabels all touched stories with one read and one
+  write instead of one per story; a story whose facts vanished between the two reads is skipped with a
+  warning.
+- **Migration 71405fdc1fd5** (on b25acba8cf37): the nullable column and two indexes built CONCURRENTLY,
+  `stories(anchor_event_id)` and `stories(merged_into)`.
+- **The worker waits at start until `stories.gist_sum` exists** (checks every 5 s, exits after 10 minutes so
+  the platform restarts it), because only the API runs migrations.
+- **Not added:** `events(first_published_at)` (every reader uses the coalesce with first_seen_at) and
+  `raw_items(relevance, created_at)` (no query would use it).
+- **For the release:** check `alembic_version` is 71405fdc1fd5 after the promote and that
+  `worker_waiting_for_schema` stops. No flag; placement proposals are unchanged.
+
 ## [0.0.141.58] - 2026-12-11
 
 ### Added — stories get their own placement loop, off by default (T-011 phase 1)
