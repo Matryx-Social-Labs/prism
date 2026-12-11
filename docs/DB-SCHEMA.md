@@ -137,8 +137,12 @@ HNSW cosine index `ix_article_chunks_embedding_hnsw` (added in `51de411d824c`) w
 was only written: every chunk insert walked the graph and pushed out of a 6 GB container's file cache
 the pages readers need. Do not add it back for Ask: a filtered top-k over a few hundred rows is a sort,
 not an index scan. This is the one step taken early out of T-091 (database diet); T-091 keeps chunk
-retention and deletion. Rebuild if ever needed: `alembic downgrade 71405fdc1fd5`, or the `CREATE INDEX
-CONCURRENTLY` in that migration's `downgrade` (serial, no statement timeout).
+retention and deletion. Rebuild if ever needed with the statement, not `alembic downgrade` (which would
+also undo every later migration): `SET statement_timeout = 0; SET max_parallel_maintenance_workers = 0;
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_article_chunks_embedding_hnsw ON public.article_chunks USING
+hnsw (embedding vector_cosine_ops);` as a write role. The build waits on every older snapshot in the
+database before it starts and again before it finishes; if it is interrupted, drop the INVALID index
+it leaves before retrying.
 
 ### `enrichments`
 ORM `common/models.py`. `enrichments`: one row per article's LLM extraction — `id` PK,

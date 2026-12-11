@@ -13,10 +13,13 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   story's articles first: `EXPLAIN` on production of both shapes, the largest event (177 articles) included,
   reaches chunks through `uq_article_chunks_article_idx` and sorts them, never this index. That event took
   10.3 s on a cold cache, spent reading chunks, not sorting them.
-- **Migration `5244cd8126b5`:** `DROP INDEX CONCURRENTLY IF EXISTS`, with `lock_timeout` and `statement_timeout`
-  off for the statement (it waits for older transactions on `article_chunks` without blocking them; a timeout
-  part-way would leave an INVALID index that is still written). The downgrade rebuilds it serially with
-  production's definition. A test asserts the migrated database and the model hold no vector index on chunks.
+- **Migration `5244cd8126b5`:** `DROP INDEX CONCURRENTLY IF EXISTS` with `lock_timeout` 30 s and no
+  `statement_timeout`. The drop waits for every transaction holding a lock on `article_chunks` (a nightly
+  `pg_dump`, a stuck worker transaction); if 30 s is not enough the deploy fails fast, the old release keeps
+  serving, and the next deploy finishes the drop (`IF EXISTS` also drops an INVALID leftover). A test asserts
+  the migrated database holds no vector index on chunks.
+- **Rollback** is the `CREATE INDEX CONCURRENTLY` in `docs/DB-SCHEMA.md` (`article_chunks`), not
+  `alembic downgrade`, which would also undo every later migration.
 
 ## [0.0.141.71] - 2026-12-11
 
