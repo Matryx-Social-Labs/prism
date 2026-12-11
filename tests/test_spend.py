@@ -190,16 +190,18 @@ async def test_a_source_is_attributed_beside_the_stage_ledger_never_in_it(fresh_
         await spend.record("gate-classify", "jev", input_tokens=5000, cost=0.0002, when=when, source="t_a")
         await spend.record("extract-shared", "gemini", cost=0.0030, when=when, source="t_a")
         await spend.record("brief", "gemini", cost=0.0100, when=when)
+        await spend.record("gate-classify", "jev", when=when, source="t_unpriced")  # no cost came back
         stage_fields = await r.hgetall(spend._key(day))
         recorded, costs = await spend.by_source(2, today=day + dt.timedelta(days=1))
         ttl = await r.ttl(spend._source_key(day))
     finally:
         await r.delete(spend._key(day), spend._source_key(day))
+    # An unpriced call attributes nothing: absent, never $0.
     assert (recorded, costs) == (1, {"t_a": pytest.approx(0.0032)})
     assert 0 < ttl <= spend.KEEP_DAYS * 86400
     # The stage ledger /admin/spend reads is exactly what it was: no source in it.
     assert not any("t_a" in f for f in stage_fields)
-    assert len(stage_fields) == 3 * len(spend._FIELDS)
+    assert len(stage_fields) == 3 * len(spend._FIELDS), "the unpriced call is still counted under its stage"
 
 
 def test_usage_reads_openrouter_cost_and_cached_tokens():

@@ -13,12 +13,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import require_admin, require_admin_user
 from common import admin_audit, budget, outlets, spend, stream
 from common.config import get_settings
-from common.db import get_db
+from common.db import QUERY_CANCELED, get_db, sqlstate_in_chain
 from common.imagehash import public_http_url
 from common.languages import LANGUAGES
 from common.logging import get_logger
@@ -68,8 +69,9 @@ async def admin_audit_log(
 
 
 # ── /admin/sources (T-015) ──────────────────────────────────────────────────
-# One scan of the window's raw_items, joined one-to-one to its article and its
-# membership. Measured on production 2026-12-12 (7 days, 43k of 448k rows): 0.45 s
+# One scan of the window's raw_items, joined one-to-one to its article
+# (uq_articles_raw_item, migration b8c4f1d20e57) and its membership
+# (uq_event_memberships_article), so plain counts never double. Measured on production 2026-12-12 (7 days, 43k of 448k rows): 0.45 s
 # with no index on created_at, so none is added; the timeout bounds a bad day.
 # ponytail: a seq scan of raw_items, grows with the table; index created_at when it is slow.
 COUNTERS_TIMEOUT = "10s"
@@ -86,8 +88,8 @@ _COUNTERS = text(
            count(a.id) FILTER (WHERE a.retrieval_tier <> 'duplicate_url') AS articles,
            percentile_cont(0.5) WITHIN GROUP (ORDER BY a.word_count)
                FILTER (WHERE a.retrieval_tier <> 'duplicate_url') AS median_words,
-           count(m.id) FILTER (WHERE m.match_type <> 'new_event') AS attached,
-           count(m.id) AS placed
+           count(m.id) FILTER (WHERE m.match_type <> 'new_event' AND a.retrieval_tier <> 'duplicate_url') AS attached,
+           count(m.id) FILTER (WHERE a.retrieval_tier <> 'duplicate_url') AS placed
     FROM raw_items r
     LEFT JOIN articles a ON a.raw_item_id = r.id
     LEFT JOIN event_memberships m ON m.article_id = a.id
@@ -116,9 +118,16 @@ async def list_sources(
     window = [today - dt.timedelta(days=i) for i in range(days - 1, -1, -1)]
     since = dt.datetime.combine(window[0], dt.time(), dt.UTC)
     await db.execute(text(f"SET LOCAL statement_timeout = '{COUNTERS_TIMEOUT}'"))
+    try:
+        counted = (await db.execute(_COUNTERS, {"since": since})).mappings().all()
+    except DBAPIError as exc:
+        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+            raise
+        logger.warning("source_counters_timed_out", days=days, timeout=COUNTERS_TIMEOUT)
+        raise HTTPException(status_code=503, detail="counters timed out") from exc
     totals: dict[Any, Any] = {}
     per_day: dict[Any, dict[dt.date, int]] = {}
-    for r in (await db.execute(_COUNTERS, {"since": since})).mappings():
+    for r in counted:
         if r["day"] is None:
             totals[r["source_id"]] = r
         else:
@@ -188,17 +197,27 @@ async def add_source(
     # The worker will fetch this from inside the deployment (getaddrinfo blocks).
     if not await asyncio.to_thread(public_http_url, body.url):
         raise HTTPException(status_code=422, detail="the feed address is not a public http(s) host")
-    taken = (await db.execute(text("SELECT slug FROM sources WHERE slug = :s OR url = :u LIMIT 1"),
-                              {"s": body.slug, "u": body.url})).scalar()
-    if taken:
+    if taken := await _taken(db, body.slug, body.url):
         raise HTTPException(status_code=409, detail=f"already a source: {taken}")
-    await db.execute(text(
-        "INSERT INTO sources (id, slug, name, source_type, publisher, country, language, state, url, enabled) "
-        "VALUES (gen_random_uuid(), :slug, :name, 'rss', :publisher, :country, :language, :state, :url, true)"), body.model_dump())
+    try:
+        await db.execute(text(
+            "INSERT INTO sources (id, slug, name, source_type, publisher, country, language, state, url, enabled) "
+            "VALUES (gen_random_uuid(), :slug, :name, 'rss', :publisher, :country, :language, :state, :url, true)"),
+            body.model_dump())
+    except IntegrityError as exc:  # the slug was taken between the check and the insert
+        raise HTTPException(status_code=409, detail=f"already a source: {body.slug}") from exc
     await admin_audit.audit(db, actor, "source.add", body.slug, body.model_dump())
     await db.commit()
     _sources_changed()
     return {"slug": body.slug, "enabled": True}
+
+
+async def _taken(db: AsyncSession, slug: str, url: str) -> str | None:
+    """The source already holding this slug or feed address.
+    ponytail: sources.url has no unique index, so two adds of one URL racing
+    under different slugs both land; add one if the form ever has more than founders."""
+    return (await db.execute(text("SELECT slug FROM sources WHERE slug = :s OR url = :u LIMIT 1"),
+                             {"s": slug, "u": url})).scalar()
 
 
 class EnabledIn(BaseModel):
@@ -231,7 +250,8 @@ async def set_source_enabled(
     if body.enabled:
         await admin_audit.audit(db, actor, "source.resume", slug, {"was": row["paused_reason"], "reason": reason})
     else:
-        await admin_audit.audit(db, actor, "source.pause", slug, {"reason": reason})
+        # A replaced reason (a legal hold) is kept in the audit, never lost.
+        await admin_audit.audit(db, actor, "source.pause", slug, {"reason": reason, "was": row["paused_reason"]})
     await db.commit()
     _sources_changed()
     return {"slug": slug, "enabled": body.enabled, "paused_reason": None if body.enabled else reason}

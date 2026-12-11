@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import SourcesPage from "@/app/admin/sources/page";
@@ -80,12 +80,23 @@ describe("the sources page", () => {
     expect(cell(a, "Median words")).toHaveTextContent("n 8");
   });
 
-  it("leaves a counter with nothing to count empty, never 0 or a dash", async () => {
+  it("prints a counter with nothing to count as not counted yet, never 0", async () => {
     render(<SourcesPage />);
     const c = bodyRows(await table()).find((r) => r.textContent?.includes("t_c"))!;
     for (const column of ["Gate rejected", "Duplicate", "Snippet only", "Median words", "Attached", "Attributed cost"]) {
-      expect(cell(c, column).textContent, column).toBe("");
+      expect(cell(c, column).textContent, column).toBe("—");
+      expect(within(cell(c, column)).getByLabelText("Not counted yet"), column).toBeInTheDocument();
     }
+  });
+
+  it("says it is loading until the sources arrive, and a timed-out count in words", async () => {
+    let fail: (e: unknown) => void = () => {};
+    fetchSources.mockReset().mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    render(<SourcesPage />);
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    fail(new AdminError(503, "counters timed out"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("counters timed out");
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
   });
 
   it("sorts by a clicked header and says so with aria-sort", async () => {
@@ -93,7 +104,8 @@ describe("the sources page", () => {
     render(<SourcesPage />);
     const t = await table();
     const head = t.getByRole("columnheader", { name: /Fetched/ });
-    expect(head).not.toHaveAttribute("aria-sort", "descending");
+    expect(t.getByRole("columnheader", { name: /Source/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(head).not.toHaveAttribute("aria-sort");
     await user.click(within(head).getByRole("button"));
     expect(head).toHaveAttribute("aria-sort", "descending");
     expect(bodyRows(t).map((r) => r.querySelector("th")!.textContent)[0]).toContain("t_b");
@@ -102,17 +114,53 @@ describe("the sources page", () => {
     expect(bodyRows(t).map((r) => r.querySelector("th")!.textContent)[0]).toContain("t_c");
   });
 
+  it("sorts attributed cost both ways with the uncounted row last each time", async () => {
+    const user = userEvent.setup();
+    render(<SourcesPage />);
+    const t = await table();
+    const cost = within(t.getByRole("columnheader", { name: /Attributed cost/ })).getByRole("button");
+    const order = () => bodyRows(t).map((r) => r.querySelector("th")!.textContent!.match(/t_[a-z]/)![0]);
+    await user.click(cost);
+    expect(order()).toEqual(["t_b", "t_a", "t_c"]);
+    await user.click(cost);
+    expect(order()).toEqual(["t_a", "t_b", "t_c"]);
+  });
+
   it("asks before pausing, refuses without a reason, then posts it", async () => {
     const user = userEvent.setup();
     render(<SourcesPage />);
     await user.click(await screen.findByRole("button", { name: "Pause t_a" }));
     const ask = screen.getByRole("group", { name: "Yes, pause" });
+    expect(screen.getByLabelText(/Why pause/)).toHaveFocus();
     expect(within(ask).getByRole("button", { name: "Yes, pause" })).toBeDisabled();
     await user.click(within(ask).getByRole("button", { name: "Yes, pause" }));
     expect(setSourceEnabled).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText(/Why pause/), "Paywalled now");
     await user.click(within(ask).getByRole("button", { name: "Yes, pause" }));
     expect(setSourceEnabled).toHaveBeenCalledWith(ADMIN.session, "t_a", false, "Paywalled now");
+    expect(screen.queryByRole("group", { name: "Yes, pause" })).not.toBeInTheDocument();
+    await waitFor(() => expect(fetchSources).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Pause t_a" })).toHaveFocus();
+  });
+
+  it("keeps the confirm open and says so when a pause is refused", async () => {
+    const user = userEvent.setup();
+    setSourceEnabled.mockRejectedValueOnce(new AdminError(422, "say why the source is paused"));
+    render(<SourcesPage />);
+    await user.click(await screen.findByRole("button", { name: "Pause t_a" }));
+    await user.type(screen.getByLabelText(/Why pause/), "x");
+    await user.click(screen.getByRole("button", { name: "Yes, pause" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("say why the source is paused");
+    expect(screen.getByRole("group", { name: "Yes, pause" })).toBeInTheDocument();
+  });
+
+  it("gives focus back to the row's button when the confirm is dismissed", async () => {
+    const user = userEvent.setup();
+    render(<SourcesPage />);
+    await user.click(await screen.findByRole("button", { name: "Resume t_c" }));
+    expect(screen.getByRole("button", { name: "Yes, resume" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.getByRole("button", { name: "Resume t_c" })).toHaveFocus();
   });
 
   it("shows why a source was paused before it is resumed", async () => {
@@ -123,6 +171,8 @@ describe("the sources page", () => {
     expect(ask).toHaveTextContent("Publisher asked us to stop");
     await user.click(within(ask).getByRole("button", { name: "Yes, resume" }));
     expect(setSourceEnabled).toHaveBeenCalledWith(ADMIN.session, "t_c", true, undefined);
+    expect(screen.queryByRole("group", { name: "Yes, resume" })).not.toBeInTheDocument();
+    await waitFor(() => expect(fetchSources).toHaveBeenCalledTimes(2));
   });
 
   it("adds a source and shows the API's refusal in its words", async () => {

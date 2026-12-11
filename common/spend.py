@@ -64,8 +64,8 @@ async def record(
         pipe.hincrby(key, prefix + "output_tokens", int(output_tokens))
         pipe.hincrbyfloat(key, prefix + "cost", float(cost or 0.0))
         pipe.expire(key, KEEP_DAYS * 86400)
-        if source:
-            pipe.hincrbyfloat(_source_key(day), source, float(cost or 0.0))
+        if source and cost is not None:  # an unpriced call attributes nothing: absent, never $0
+            pipe.hincrbyfloat(_source_key(day), source, float(cost))
             pipe.expire(_source_key(day), KEEP_DAYS * 86400)
         await pipe.execute()
     except Exception as exc:  # noqa: BLE001 — the ledger is observability; it never costs a call

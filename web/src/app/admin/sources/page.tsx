@@ -4,16 +4,17 @@
  * Every source Prism reads, and whether it is worth its cost (T-015): seven
  * UTC days of counters from api/routes/admin.py, one row per source, sortable
  * by any counted column. A share is "k of n" below 30 (format.share); a
- * counter with nothing to count is an empty cell, never 0. Pause asks for a
+ * counter with nothing to count is "—", named "Not counted yet" (DESIGN-v2
+ * content rules; as People prints an absent value), never 0. Pause asks for a
  * reason (it is where a legal hold is written) and resume shows it again;
  * every change is audited server-side. An added source is collected from the
  * collector's next cycle, with no deploy.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { AdminHead, Quiet, useAdmin } from "@/components/admin/AdminShell";
-import { dayLabel, share } from "@/components/admin/charts/format";
+import { dayLabel, figure, share } from "@/components/admin/charts/format";
 import { Act, Badge, Confirm } from "@/components/admin/ui";
 import { ArrowDown, ArrowUp } from "@/components/icons";
 import { Alert, SelectField, TextField } from "@/components/ui";
@@ -43,6 +44,13 @@ const COUNTERS: Array<{ key: Key; label: string; of: (s: AdminSource) => KofN }>
   { key: "snippet", label: "Snippet only", of: (s) => s.snippet },
 ];
 
+/** "—", read aloud as "Not counted yet": nothing in the window to count. */
+const NOT_COUNTED = (
+  <span aria-label="Not counted yet" style={{ color: "var(--ink-3)" }}>
+    {figure(null)}
+  </span>
+);
+
 function sorted(rows: AdminSource[], { key, dir }: Sort): AdminSource[] {
   const sign = dir === "ascending" ? 1 : -1;
   return [...rows].sort((a, b) => {
@@ -63,7 +71,6 @@ function FetchedStrip({ s }: { s: AdminSource }) {
       {s.fetched_by_day.map((d) => (
         <span
           key={d.day}
-          title={`${dayLabel(d.day)} · ${d.fetched.toLocaleString("en-IN")}`}
           className="w-[6px]"
           style={{ height: d.fetched ? `${Math.max(12, (d.fetched / top) * 100)}%` : 1, background: d.fetched ? "var(--ink)" : "var(--line-strong)" }}
         />
@@ -93,6 +100,10 @@ export default function SourcesPage() {
   const [asking, setAsking] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const table = useRef<HTMLTableElement>(null);
+  const confirm = useRef<HTMLDivElement>(null);
+  // The row whose button gets focus back once its confirm closes.
+  const returnTo = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -106,18 +117,32 @@ export default function SourcesPage() {
     void load();
   }, [load]);
 
+  // Open: focus the reason (pause) or the yes (resume). Closed: back to the row's button.
+  useEffect(() => {
+    if (asking) {
+      confirm.current?.querySelector<HTMLElement>("input, button")?.focus();
+    } else if (returnTo.current) {
+      table.current?.querySelector<HTMLElement>(`td[data-action="${returnTo.current}"] button`)?.focus();
+      returnTo.current = null;
+    }
+  }, [asking]);
+
   const onSort = (key: Key) =>
     setSort((s) => ({ key, dir: s.key === key ? (s.dir === "ascending" ? "descending" : "ascending") : key === "slug" ? "ascending" : "descending" }));
   const ask = (slug: string) => {
     setAsking(slug);
     setReason("");
   };
+  const close = () => {
+    returnTo.current = asking;
+    setAsking(null);
+  };
   const change = async (s: AdminSource) => {
     setBusy(true);
     setError("");
     try {
       await setSourceEnabled(session, s.slug, !s.enabled, s.enabled ? reason.trim() : undefined);
-      setAsking(null);
+      close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "That change was refused");
     }
@@ -127,7 +152,8 @@ export default function SourcesPage() {
 
   const rows = data ? sorted(data.sources, sort) : [];
   const collecting = rows.filter((s) => s.enabled).length;
-  const columns = 13;
+  // Source, State, Fetched, the strip, the counters, Median, Attached, Cost, Last checked, Fails, Action.
+  const columns = COUNTERS.length + 10;
 
   return (
     <>
@@ -136,22 +162,23 @@ export default function SourcesPage() {
         line={data ? `LAST ${data.days} UTC DAYS · ${rows.length} SOURCES · ${collecting} COLLECTING` : null}
       />
       {error && <Alert tone="error">{error}</Alert>}
+      {!data && !error && <Quiet>Loading…</Quiet>}
       {data && (
         <p className="text-[13.5px] leading-[1.45]" style={{ color: "var(--ink-2)" }}>
           Attributed cost counts only the stages that carry a source (the gate, the classifier, extraction), from the day it shipped:{" "}
-          {data.cost_recorded_days} of the last {data.days} days are recorded. An empty cell had nothing to count.
+          {data.cost_recorded_days} of the last {data.days} days are recorded. A dash is not counted yet: nothing in the window to count.
         </p>
       )}
       {data?.sources.length === 0 && <Quiet>No sources yet.</Quiet>}
-      {rows.length > 0 && (
+      {data && rows.length > 0 && (
         <div role="region" aria-label="Sources table" tabIndex={0} className="min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain">
-          <table className="p-table">
+          <table ref={table} className="p-table">
             <thead>
               <tr>
                 <Head k="slug" label="Source" sort={sort} onSort={onSort} />
                 <th scope="col">State</th>
                 <Head k="fetched" label="Fetched" sort={sort} onSort={onSort} num />
-                <th scope="col">Last {data!.days} days</th>
+                <th scope="col">Last {data.days} days</th>
                 {COUNTERS.map((c) => (
                   <Head key={c.key} k={c.key} label={c.label} sort={sort} onSort={onSort} num />
                 ))}
@@ -165,17 +192,18 @@ export default function SourcesPage() {
             </thead>
             <tbody>
               {rows.map((s) => (
-                <SourceRow key={s.slug} s={s} onAsk={() => ask(s.slug)}>
+                <Fragment key={s.slug}>
+                  <SourceRow s={s} onAsk={() => ask(s.slug)} />
                   {asking === s.slug && (
                     <tr>
                       <td colSpan={columns}>
-                        <div className="grid max-w-[640px] gap-2.5">
+                        <div ref={confirm} className="grid max-w-[640px] gap-2.5">
                           {s.enabled && <TextField label="Why pause it?" value={reason} maxLength={500} onChange={setReason} />}
                           <Confirm
                             yes={s.enabled ? "Yes, pause" : "Yes, resume"}
                             busy={busy || (s.enabled && !reason.trim())}
                             onYes={() => void change(s)}
-                            onNo={() => setAsking(null)}
+                            onNo={close}
                           >
                             {s.enabled
                               ? `Stop collecting ${s.name}? The reason is kept on the source.`
@@ -185,7 +213,7 @@ export default function SourcesPage() {
                       </td>
                     </tr>
                   )}
-                </SourceRow>
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -196,48 +224,51 @@ export default function SourcesPage() {
   );
 }
 
-function SourceRow({ s, onAsk, children }: { s: AdminSource; onAsk: () => void; children: React.ReactNode }) {
+function SourceRow({ s, onAsk }: { s: AdminSource; onAsk: () => void }) {
   return (
-    <>
-      <tr>
-        <th scope="row" className="min-w-[160px] text-left" style={{ fontWeight: 500, padding: 10, borderBottom: "1px solid var(--line)", verticalAlign: "top" }}>
-          <span className="block text-[14px]" style={{ color: "var(--ink)" }}>{s.name}</span>
-          <span className="p-count block">{s.slug}</span>
-        </th>
-        <td className="min-w-[140px]">
-          {s.enabled ? <Badge tone="ink">COLLECTING</Badge> : <Badge tone="dashed">{s.url ? "PAUSED" : "OFF · NO FEED"}</Badge>}
-          {!s.enabled && s.paused_reason && (
-            <span className="mt-1 block text-[13px] leading-[1.4]" style={{ color: "var(--ink-2)" }}>{s.paused_reason}</span>
-          )}
-        </td>
-        <td className="num">{s.fetched.toLocaleString("en-IN")}</td>
-        <td><FetchedStrip s={s} /></td>
-        {COUNTERS.map((c) => {
-          const v = c.of(s);
-          return <td key={c.key} className="num">{v ? share(v.k, v.n) : ""}</td>;
-        })}
-        <td className="num whitespace-nowrap">
-          {s.median_words && (
-            <>
-              {s.median_words.value.toLocaleString("en-IN")}
-              <span className="p-count block">n {s.median_words.n.toLocaleString("en-IN")}</span>
-            </>
-          )}
-        </td>
-        <td className="num">{s.attached ? share(s.attached.k, s.attached.n) : ""}</td>
-        <td className="num">{s.cost_usd === null ? "" : usd(s.cost_usd)}</td>
-        <td className="num whitespace-nowrap" style={{ textAlign: "left" }}>
-          {s.checked_at && istTime(s.checked_at)}
-          {s.ok_at && <span className="p-count block">OK {istTime(s.ok_at)}</span>}
-        </td>
-        <td className="num">{s.fail_count}</td>
-        <td>
-          {s.enabled && <Act label={`Pause ${s.slug}`} onClick={onAsk}>Pause</Act>}
-          {!s.enabled && s.url && <Act variant="secondary" label={`Resume ${s.slug}`} onClick={onAsk}>Resume</Act>}
-        </td>
-      </tr>
-      {children}
-    </>
+    <tr>
+      <th scope="row" className="min-w-[160px] text-left" style={{ fontWeight: 500, padding: 10, borderBottom: "1px solid var(--line)", verticalAlign: "top" }}>
+        <span className="block text-[14px]" style={{ color: "var(--ink)" }}>{s.name}</span>
+        <span className="p-count block">{s.slug}</span>
+      </th>
+      <td className="min-w-[140px]">
+        {s.enabled ? <Badge tone="ink">COLLECTING</Badge> : <Badge tone="dashed">{s.url ? "PAUSED" : "OFF · NO FEED"}</Badge>}
+        {!s.enabled && s.paused_reason && (
+          <span className="mt-1 block text-[13px] leading-[1.4]" style={{ color: "var(--ink-2)" }}>{s.paused_reason}</span>
+        )}
+      </td>
+      <td className="num">{s.fetched.toLocaleString("en-IN")}</td>
+      <td><FetchedStrip s={s} /></td>
+      {COUNTERS.map((c) => {
+        const v = c.of(s);
+        return <td key={c.key} className="num">{v ? share(v.k, v.n) : NOT_COUNTED}</td>;
+      })}
+      <td className="num whitespace-nowrap">
+        {s.median_words ? (
+          <>
+            {s.median_words.value.toLocaleString("en-IN")}
+            <span className="p-count block">n {s.median_words.n.toLocaleString("en-IN")}</span>
+          </>
+        ) : (
+          NOT_COUNTED
+        )}
+      </td>
+      <td className="num">{s.attached ? share(s.attached.k, s.attached.n) : NOT_COUNTED}</td>
+      <td className="num">{s.cost_usd === null ? NOT_COUNTED : usd(s.cost_usd)}</td>
+      <td className="num whitespace-nowrap" style={{ textAlign: "left" }}>
+        {s.checked_at && istTime(s.checked_at)}
+        {s.ok_at && <span className="p-count block">OK {istTime(s.ok_at)}</span>}
+      </td>
+      <td className="num">{s.fail_count}</td>
+      {/* One button that changes its words, so focus survives a pause or a resume. */}
+      <td data-action={s.slug}>
+        {(s.enabled || s.url) && (
+          <Act variant={s.enabled ? "ghost" : "secondary"} label={`${s.enabled ? "Pause" : "Resume"} ${s.slug}`} onClick={onAsk}>
+            {s.enabled ? "Pause" : "Resume"}
+          </Act>
+        )}
+      </td>
+    </tr>
   );
 }
 
