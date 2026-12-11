@@ -26,7 +26,7 @@ Read-only, from production through the read-only role. No code was changed. No t
 - **A "firing" in the data** is `events.breaking_at IS NOT NULL`. A refusal is `breaking_sudden IS NOT NULL AND breaking_at IS NULL`. The 11 earliest firings predate the judge and have `breaking_sudden` NULL.
 - **There is no exit rule.** `breaking_at` is set once and never cleared. No "until" or decay exists, and nothing marks a story as "developing". A strip would need its exit rule and hysteresis built from scratch.
 - **The judge shipped in 0.0.133.0 on 2026-10-05.** The last unjudged firing was 2026-10-05 10:30 UTC and the first judged one 2026-10-06 06:02 UTC. ARCHITECTURE §13 mentions a "10-08 fresh breaking shadow read". No record of it exists in the repo or the programme folder.
-- **No must-hit gold set exists.** `~/prism-program/evidence/stories-breaking-segments.plan.md` (D2) planned `tools/replay_heat.py` with 30 must-hit and 30 must-not entries, model-labelled. Neither the tool nor the lists were ever made.
+- **No must-hit gold set exists.** The earlier breaking plan (stories-breaking-segments, D2) planned `tools/replay_heat.py` with 30 must-hit and 30 must-not entries, model-labelled. Neither the tool nor the lists were ever made.
 
 ## 2. Was ingestion live? (per ISO week)
 
