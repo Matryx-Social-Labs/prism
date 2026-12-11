@@ -48,7 +48,7 @@ DOM: `section.unf` (its `h2.sh`) > `.tl` > [`h3.tl-day`] + `ol.tl-l` (under a da
 | headline | the record voice, `semantic.role.row`, `primitive.fontWeight.mid`, leading 1.26; another script `primitive.fontSize.3` with `primitive.lineHeight.indic-row`; Urdu `primitive.lineHeight.urdu-head` at 400; a 44 px target from 11 px of padding that an equal negative margin takes back |
 | whose headline | `semantic.role.meta`, `semantic.{theme}.ink-3` |
 | count | the text voice, `semantic.role.meta`, `semantic.{theme}.ink-3`, its figures in the sentence's own voice (never mono); never a leading figure |
-| one source | `p.state` "One source so far" at `semantic.role.meta`, `primitive.fontWeight.text`, `semantic.{theme}.ink-2`; its own ring mark is hidden because the node is the ring |
+| one source | `p.state` "One source so far", the common state line ([`state-marker.md`](state-marker.md)): the text voice at `semantic.role.small`, `primitive.fontWeight.strong`, `semantic.{theme}.ink` (Urdu `primitive.fontWeight.text`); its own ring mark is hidden because the node is the ring |
 | lens mark | "{Lens} reading" with its pane (`component.pane.size-small`) in the chosen lens's hue, only on an item the chosen lens reads ([`lens-switch.md`](lens-switch.md)); the node stays ink |
 | day header | `h3.tl-day`: the record voice, `semantic.role.src`, `primitive.fontWeight.mid`, `semantic.{theme}.ink`, leading 1.3 (no token); `primitive.space.6` above (none when first), `primitive.space.1` below |
 | day header from 1024 | in a 136 px gutter column (no token, Open 1) at `semantic.role.row`, `primitive.space.4` from the line (`padding-inline-end`) |
@@ -123,7 +123,7 @@ in D (Open 4).
 - **Targets and gaps.** Every headline target is 44 px tall at every width; 66 px to the nearest other target
   ([phase-2b.md](../measurements/phase-2b.md) §2). The day header is not a target.
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps a focused headline clear of the floating bar.
-- **Contrast** (dark · light): day header, ink on ground 16.63 · 16.30; time, ink-2 on ground 8.37 · 6.85; count and
+- **Contrast** (dark · light): day header and the one-source line, ink on ground 16.63 · 16.30; time, ink-2 on ground 8.37 · 6.85; count and
   whose line, ink-3 on ground 5.83 · 5.27 ([phase-2b.md](../measurements/phase-2b.md) §3); the line, ink-3 on ground 5.83 · 5.27 and the node, ink
   on ground 16.63 · 16.30, non-text at 3:1 (DESIGN.md).
 - **Reflow and text (1.4.10, 1.4.12).** No sideways scroll on the story at 320, 390, 200% text or 195 css px

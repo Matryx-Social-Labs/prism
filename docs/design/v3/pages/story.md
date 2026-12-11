@@ -48,9 +48,9 @@ edition, so the edition's "{Lens} reads {k} of {n}" is not printed here (ruling 
 - Where it stands (`section.st-now`, the 2 px section rule and its name): `Latest` and its time, the headline
   (`.head`, 28 px phone in English, a step under the name; 35 px desktop), whose headline it is tight under it, `{k} outlets · {l}
   languages`; at one outlet the count gives way to the words: the line is `{l} languages` alone, then "One source
-  so far" once, with its line-form mark, and no "1 outlet" figure (DESIGN.md, Numbers; [phase-2b.md](../measurements/phase-2b.md) §9). `Began` and its date when it differs, at row scale in ink-2, a
+  so far" once, with its ring mark, and no "1 outlet" figure (DESIGN.md, Numbers; [phase-2b.md](../measurements/phase-2b.md) §9). `Began` and its date when it differs, at row scale in ink-2, a
   hairline above it on a phone. From 1024 they stand side by side, now (7fr) | then (5fr).
-- States: moving, quiet, provisional, one source, not counted. Each in words and line form, never hue.
+- States: moving, quiet, provisional, one source, not counted. Each in words (one source with its ring mark), never hue ([`state-marker.md`](../components/state-marker.md)).
 
 **How it unfolded (`section.unf`).** Newest first (spec 02). The three newest entries stand without a date; the rest
 of the three most recent days sit under a date heading (`h3`), their headlines `h4` and each day's list named by

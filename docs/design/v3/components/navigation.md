@@ -37,12 +37,12 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 |---|---|---|
 | skip link | first in the DOM: "Skip to the content", to `main` | fill `semantic.{theme}.raised-2`, padding `primitive.space.3`, stacking `primitive.z.skip-link` |
 | masthead | not pinned; scrolls with the page | `primitive.z.masthead`; side margin `component.shell.gutter` (phone), `component.shell.page-x` (from 1024); row `min-height` `component.shell.masthead-height`, from 1024 `component.shell.masthead-height-desktop` |
-| wordmark | one link, named by the address, "readPrism.news" | Newsreader (`primitive.fontFamily.record`), `semantic.role.row`; "Prism" `fontWeight.strong` in `ink`, "read" and ".news" `fontWeight.text` in `ink-2`; the mark at 20 px (no token) |
+| wordmark | one link, named by the address, "readPrism.news" | Newsreader (`primitive.fontFamily.record`), `semantic.role.row`; "Prism" `fontWeight.strong` in `ink`, "read" and ".news" `fontWeight.text` in `ink-2`; the mark at `primitive.size.icon` |
 | the day, or the scope | a status line, Today, the End and search only | `semantic.role.small`, `ink-2`; the lens name in its hue (see `lens-switch.md`) |
 | the five | a `nav` of five links | `semantic.role.ui`, `fontWeight.text`, `ink-2`; current: `fontWeight.strong`, `ink` and a 2 px ink edge, shape `primitive.radius.control`; target `primitive.size.target`; gap at least `primitive.space.2`; side padding 10 px, 4 px under 375 (no token) |
 | Following's count | how many followed stories moved, beside the word | a number in the text voice, `semantic.role.ui`, `ink` (never mono: it is a count, not provenance) |
-| Menu | a button with the menu icon and the word "Menu"; it carries Following's count when Following is behind it | `semantic.role.ui`, `ink`; target `primitive.size.target` |
-| top bar | the way back · `{k} of {n}` · Share | row `min-height` `component.shell.masthead-height`; controls as Menu; `{k} of {n}` in `semantic.role.meta`, its digits mono |
+| Menu | a button with the menu icon and the word "Menu" ([`button.md`](button.md)'s quiet control with icon); it carries Following's count when Following is behind it | `semantic.role.ui`, `ink`; target `primitive.size.target` |
+| top bar | the way back · `{k} of {n}` · Share | row `min-height` `component.shell.masthead-height`, side padding `component.shell.topbar-padding`; the way back and Share are [`button.md`](button.md)'s quiet control with icon (gap and padding `primitive.space.2`); `{k} of {n}` in `semantic.role.meta`, its digits mono |
 | press tone | the buttons' tone over a pressed target | ink mixed at 11% (no token), shape `primitive.radius.control` |
 | rail | a `nav` named by its label, from 1024, only where a page has one | width `component.shell.rail`; sticky |
 
@@ -166,7 +166,7 @@ Wrong:
   when the current destination is behind it the row shows no current item. Its form is not decided (phase 4a, with
   the founder).
 - **A shorter Kannada "Following"** would keep it on the first screen at 320 (T-046).
-- No token for the press tone (11%), the destinations' side padding (7 px), the top bar's control gap, the
-  wordmark's gap and mark (20 px) (phase 4a, with T-084).
+- No token for the press tone (11%), the destinations' side padding (7 px), the wordmark's gap (phase 4a, with
+  T-084). The top bar's controls are on the space scale now (button.md, quiet control with icon).
 - The five's words over the photograph from 1024 are not measured; only the ring is (phase 4a).
 - Pressed and the focus halo on every placement: not yet drawn in D: gallery, phase 4a.

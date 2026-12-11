@@ -6,7 +6,7 @@ The coverage indicator tells a reader how widely a happening was reported: how m
 many Prism reads, in which languages, and, on a record, which outlets and of what kind. **There is no coverage bar
 in D.** The indicator is the counted words and the figure: a count in one of two forms, the languages on their own
 line, "One source so far" when one outlet carries it, and inside a record "Who reported it", the split in words and
-counts and then every report. State is carried by words and line form (a ring or a filled node beside the
+counts and then every report. State is carried by words and the ring mark (a ring or a filled node beside the
 words; "Not counted yet" where a figure is missing), never by hue alone. A lens hue may reach the count's figure only, and only when the chosen lens reads
 the happening.
 
@@ -38,11 +38,11 @@ references' bar disappears on both: a bar would put a proportion in hue where a 
 | the share | a figure leads (the cover, a record, a row's label) | `{k} of the {N} outlets Prism reads`; the figure and the sentence are one image ([`count-and-meta.md`](count-and-meta.md)) |
 | the sentence | no figure leads (a timeline entry) | `Reported by {k} outlets in {l} languages`; no language data: `{k} outlets`; `semantic.role.meta` |
 | the languages | under the share | `{l} languages`, then each name in its own script (`p.langs`, `semantic.role.small`) |
-| one source | k = 1 | "One source so far", text 600 at `semantic.role.small`, `ink`, with the ring mark: an unfilled ring in `primitive.stroke.outline`; in the count's place, said once, with no figure or label repeating it |
+| one source | k = 1 | "One source so far", text 600 at `semantic.role.small`, `ink`, with the ring mark: an unfilled ring, `component.state.ring`, in `primitive.stroke.outline` ([`state-marker.md`](state-marker.md)); in the count's place, said once, with no figure or label repeating it |
 | not counted | a figure missing | the words "Not counted yet" in the figure's place, the label kept, `ink-2` (`.nc`); no dash; never a control |
 | Who reported it, head | a record (`#f-who`) | the section's name and its report count over a `primitive.stroke.rule` ink rule (`.sh`, `.sh-n`) |
 | the split | under the head | the kinds of outlet in words and counts, joined by ` · ` (`.sec-l`, `semantic.role.small`, `ink-2`) |
-| the reports | under the split | every report in the data's order: time in the gutter (`component.reports.time-gutter`, `semantic.role.mono`, `ink-3`), the outlet in ink with its `[n]`, the outlet's own headline in its script; hairline between (`semantic.{theme}.hair`; these rows have no count column) |
+| the reports | under the split | every report in the data's order: time in the gutter (`component.reports.time-gutter`, `semantic.role.mono`, `ink-3`), the outlet in ink (no `[n]`), the outlet's own headline in its script; hairline between (`semantic.{theme}.hair`; these rows have no count column); the row is [`report-list-item.md`](report-list-item.md) |
 | the span's counts | a story's span line | outlets and languages as buttons (`.sp-i`, `aria-haspopup="dialog"`) that open the Who reported it sheet ([`sheet.md`](sheet.md)): outlets grouped by language, each group's count |
 | the timeline node | a story's entries | a ring for one source, filled for many, always beside the words (`component.timeline.node-size`) |
 
@@ -71,7 +71,7 @@ references' bar disappears on both: a bar would put a proportion in hue where a 
 | empty | k = 1: "One source so far" in words with its ring; no languages data: the sentence prints the outlets alone | drawn (`record.html?one=1`, the timeline) |
 | error | does not apply on its own: the count fails with its happening, whose error line says so; nothing from a failed load is drawn as if true | |
 
-"One source versus many" is a state told in words and line form: the ring mark and the ring node beside the
+"One source versus many" is a state told in words and the ring mark: the ring mark and the ring node beside the
 words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
 
 ## Sizes per size class
@@ -152,7 +152,7 @@ Wrong:
 ## Open
 
 - The final strings of both forms, "Not counted yet" and "One source so far" in every language (T-046).
-- The span count's pressed tone (11%) and the ring mark's 10 px size have no token (phase 4a).
+- The span count's pressed tone (11%) has no token (phase 4a).
 - "Written by software from the {k} reports below" points at reports not on screen on the desktop cover and the
   open happening (review L9); "below" goes to T-046.
 - An outlet name's language: the data does not carry it, so D marks Latin names `lang="en"`; whose lines carry

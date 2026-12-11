@@ -37,7 +37,7 @@ the hover flood; nothing else changes.
 | edge | `primitive.stroke.outline` in `semantic.{theme}.ink` (outlined and main alike) |
 | main fill · its word | `semantic.{theme}.ink` · `semantic.{theme}.ground` |
 | word | `primitive.fontFamily.text`, `semantic.role.ui`, `primitive.fontWeight.strong`; leading the control leading (1.3), the script's own under `:lang()`, never a fixed 1 |
-| icon (optional, before the word) | an interface icon from the line set, gap `primitive.space.2`; size and stroke have no token (Open) |
+| icon (optional, before the word) | an interface icon from the line set at `primitive.size.icon` (`icon-small` 16), stroke `primitive.stroke.icon`, gap `primitive.space.2` |
 | hover flood | ink mixed at `semantic.{theme}.flood-reader` |
 | press | `component.press.scale`, `primitive.duration.press`, `primitive.easing.out` |
 | pressed flood (outlined) | ink mixed at 11% in both themes in D: no token (Open) |
@@ -50,10 +50,18 @@ the hover flood; nothing else changes.
 - **Main** (`.btn--main`): filled ink. One per screen at most: Next and End at the foot of a happening, Ask on a
   record. It has no hover flood.
 - **Outlined** (`.btn`): every other action. Follow, Share, the End's follow prompt, Try again.
-- **Toggle**: an outlined button whose word says the state: Follow, then "Following". Pressing it again undoes it.
-  D's Follow. It carries **no `aria-pressed`**: the changing word is the state, as DESIGN.md's "words carry state"
+- **Toggle**: an outlined button whose word says the state: Follow, then "Following". Pressing "Following" opens
+  what opens from it (spec 02): the alerts switch and Unfollow ([`follow-control.md`](follow-control.md)). D's
+  Follow, outlined on every surface, as wide as its longest word in every language, busy in place. It carries **no `aria-pressed`**: the changing word is the state, as DESIGN.md's "words carry state"
   and its vocabulary ("Follow") ask, and a changing label with `aria-pressed` would announce the state twice.
-- **With an icon**: an icon before the word (Share). The icon mirrors in a right-to-left page when it points.
+- **With an icon**: an icon before the word (Share, Close, Previous). The icon mirrors in a right-to-left page when
+  it points.
+- **Quiet control with icon** (`.tb`): the icon and its word, no edge and no fill, for the top bar's way back, Share
+  and Menu ([`navigation.md`](navigation.md)). Gap and inline padding `primitive.space.2`, at least
+  `primitive.size.target` either way; the word in the text voice at `semantic.role.ui`, `primitive.fontWeight.text`,
+  `ink`; the top bar's side padding is `component.shell.topbar-padding`. No hover flood; pressed, the 11% ink tone
+  over the target in the shape `primitive.radius.control`, instant; focus, the ring and its halo. It is what this
+  system has in place of an icon button ([`icon-button.md`](icon-button.md)).
 - **Quiet text control** (`.linkish`): an underlined word with no edge, for an action inside a line or a field
   (Clear). It keeps the 44 px target.
 - **As a link**: an `a` styled as a button when it navigates (Next to the next happening). It keeps every rule here.
@@ -68,7 +76,7 @@ the hover flood; nothing else changes.
 | focus | the 2 px ink ring, offset 2 px, corners `primitive.radius.ring`, with its ground halo (`primitive.stroke.ring-halo`) outside it | drawn, ring and halo (sheet: Focus) |
 | disabled | `aria-disabled="true"`: edge ink-3, word ink-2, no fill, no press; it stays focusable and its reason is visible text beside it, joined by `aria-describedby` | drawn (sheet: Unavailable, with its reason) |
 | busy | the word becomes the verb in progress ("Following…"), `aria-busy="true"`, the same box; no spinner | drawn (sheet: Busy) |
-| selected | a toggle that is on: its word says so ("Following"); the edge stays ink; a toast may confirm, since the word already shows the news in place | in the pages' behaviour (ui.js `follow`); not drawn on the sheet |
+| selected | a toggle that is on: its word says so ("Following"); the edge stays ink, with no fill or tone; a toast may confirm, since the word already shows the news in place; pressing it opens its panel ([`follow-control.md`](follow-control.md)) | drawn (`components-2c.html` C) |
 | empty | does not apply: a button always carries its word | |
 | error | the button returns to its previous word and state, and one line beside it says what failed, with `role="alert"` | not drawn in D |
 
@@ -92,7 +100,7 @@ The word's size is rem, so the button grows with the reader's text size; its hei
 - Busy and done words are their own strings ("Following…", "Unfollowing…", "Following"), translated with the rest.
 - In Urdu the word sets at weight 400 (Nastaliq's joins break above it), so main and outlined differ by fill and edge,
   and busy by its word. In Devanagari and Kannada the word keeps its script's floor (step `2`).
-- An icon never replaces the word. A button with only an icon does not exist in this system.
+- An icon never replaces the word. A button with only an icon does not exist in this system ([`icon-button.md`](icon-button.md)).
 
 ## Accessibility
 
@@ -150,7 +158,6 @@ Wrong:
 
 ## Open
 
-- The interface icon's sizes (20 px, 16 px) and stroke (1.75) have no token (phase 4a).
 - **D differs from the token set:** the outlined button's pressed flood is a literal 11% in both themes, where the
   hover flood is `flood-reader` (11% dark, 7% light). Tokenise it, and measure ink on the light 11% flood (phase 4a).
 - DESIGN.md lists the disabled state as undecided (Open items, phase 2b); this spec takes D's form (focusable,

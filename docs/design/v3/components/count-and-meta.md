@@ -40,7 +40,7 @@ with no photograph) and `fig-d` from 1024, with or without a photograph; its sen
 | languages (`p.langs`) | `{l} languages` in ink, then each name in its script in `ink-2`; `semantic.role.small`, leading 1.8; gap `primitive.space.3` between names; Urdu names at `semantic.role.body` |
 | the sentence form | `p.facts`: `semantic.role.meta`, `primitive.fontFamily.text`, `ink-3` |
 | meta line on a row (`.ri-m`) | `semantic.role.meta`, `ink-3`: `{l} languages` · the latest time; `primitive.space.1` row gap, 10 px column gap (no token) |
-| time | `semantic.role.mono`, `primitive.fontFamily.mono` 500, tabular, `ink-3`; `mono-urdu` in an Urdu page. Times and `[n]` are the only mono |
+| time | `semantic.role.mono`, `primitive.fontFamily.mono` 500, tabular, `ink-3`; `mono-urdu` in an Urdu page. Times are the only mono (no `[n]` is printed, R2 2B) |
 | a count inside a line | `{k} of {n}`, the outlets of `Reported by {k} outlets…`, the N of the share, a section's or a chip's count: the line's own voice and weight, never mono (DESIGN.md Type); the digits isolated (`b.fig[dir=ltr]`) in a right-to-left line |
 | separator | ` · ` drawn only between two parts on one line (`.dots > .dl > .dp`); never stranded at a wrapped line's start |
 | whose headline | `p.whose`, `semantic.role.meta`, `ink-3`, `primitive.space.1` under the headline |
