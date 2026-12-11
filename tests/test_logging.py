@@ -156,7 +156,7 @@ async def _fetch(monkeypatch, handler) -> list[dict]:
         pass
 
     monkeypatch.setattr(fulltext, "refuse_non_public", allow)
-    monkeypatch.setattr(fulltext.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(fulltext.httpx, "AsyncClient", lambda **kw: real(**{**kw, "transport": httpx.MockTransport(handler)}))
     monkeypatch.setattr(fulltext, "logger", structlog.get_logger())
     with capture_logs() as logs:
         await fulltext.retrieve_fulltext("https://news.example.test/a", "summary")

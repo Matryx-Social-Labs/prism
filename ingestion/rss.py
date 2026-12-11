@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from common import alerts
 from common.db import session_scope
-from common.imagehash import refuse_non_public
+from common.imagehash import public_transport, refuse_non_public
 from common.logging import get_logger
 from common.schemas import RawItemEnvelope
 from ingestion.base import (
@@ -251,7 +251,7 @@ def _client() -> httpx.AsyncClient:
     # never reach a private address from inside the deployment.
     return httpx.AsyncClient(
         timeout=60, follow_redirects=True, headers={"User-Agent": USER_AGENT},
-        event_hooks={"request": [refuse_non_public]},
+        event_hooks={"request": [refuse_non_public]}, transport=public_transport(),
     )
 
 

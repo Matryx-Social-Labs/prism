@@ -188,7 +188,6 @@ async def test_a_row_added_with_no_watermark_is_collected_on_the_next_cycle(monk
     """Adding a source is adding a row: no deploy, no watermark, next cycle."""
     if not await _db_reachable():
         pytest.skip("no database")
-    import functools
     import uuid
 
     import httpx
@@ -211,7 +210,7 @@ async def test_a_row_added_with_no_watermark_is_collected_on_the_next_cycle(monk
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text=FEED_XML))
     monkeypatch.setattr(rss, "_collect_one", only_ours)
     monkeypatch.setattr(rss, "refuse_non_public", public)
-    monkeypatch.setattr(rss.httpx, "AsyncClient", functools.partial(httpx.AsyncClient, transport=transport))
+    monkeypatch.setattr(rss.httpx, "AsyncClient", lambda real=httpx.AsyncClient, **kw: real(**{**kw, "transport": transport}))
     monkeypatch.setattr(base.stream, "publish", no_publish)
     try:
         await _add_source(slug, enabled=True)
