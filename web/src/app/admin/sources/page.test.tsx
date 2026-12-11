@@ -41,7 +41,9 @@ const data: Sources = {
 };
 
 const table = async () => within(await screen.findByRole("table"));
-const bodyRows = (t: ReturnType<typeof within>) => t.getAllByRole("row").slice(1).filter((r) => r.querySelector("th[scope=row]"));
+/** The table's source rows (a <tr> with a row header), not the confirm rows between them. */
+const bodyRows = (t: ReturnType<typeof within>): HTMLElement[] =>
+  t.getAllByRole("row").slice(1).filter((r: HTMLElement) => r.querySelector("th[scope=row]"));
 const cell = (r: HTMLElement, column: string) => {
   const heads = [...r.closest("table")!.querySelectorAll("thead th")].map((h) => h.textContent?.trim());
   return r.children[heads.indexOf(column)] as HTMLElement;
