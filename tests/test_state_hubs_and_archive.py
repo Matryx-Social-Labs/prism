@@ -6,6 +6,7 @@ nothing; a day after which Prism stopped reading is not settled.
 """
 
 import datetime as dt
+import functools
 import json
 import uuid
 from types import SimpleNamespace
@@ -743,6 +744,7 @@ class _LastStatement:
         return await self.s.execute(stmt, params or {})
 
 
+@functools.cache
 def _phase2_cases():
     from api.queries import entities as ent
     from api.queries import records as rec
@@ -771,9 +773,20 @@ def _phase2_cases():
 # Statements that count or list from the listing alone; the record page is never opened.
 _NO_EVENTS = {"subject_record_count", "subject_counts", "entity_record_counts", "sitemap_entity_rows"}
 # Statements that open events only for the rows they return, by key.
+# Not search_rows: it still scans events (T-096-e).
 _EVENTS_BY_KEY = {"feed", "feed_sectors", "feed_state", "feed_national", "feed_world",
-                  "entity_records", "entity_records_before"}
+                  "entity_records", "entity_records_before", "subject_records", "quoted_records"}
 _PREDICATES = ("Filter:", "Join Filter:", "Sort Key:", "Group Key:", "Hash Cond:", "Index Cond:")
+
+
+def _by_key(lines: list[str], i: int) -> bool:
+    """events read at lines[i] by its key: on events_pkey, or a bitmap of events_pkey."""
+    if "using events_pkey" in lines[i]:
+        return True
+    if not lines[i].startswith("Bitmap Heap Scan"):
+        return False
+    child = next(ln for ln in lines[i + 1:] if ln.startswith(("Bitmap Index Scan", "BitmapAnd", "BitmapOr")))
+    return child.startswith("Bitmap Index Scan on events_pkey")
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -800,8 +813,8 @@ async def test_the_serving_queries_pick_their_rows_on_the_listing(name):
     if name in _NO_EVENTS:
         assert "public.events " not in plan
     if name in _EVENTS_BY_KEY:
-        reads = [ln for ln in lines if " on public.events " in ln]
-        assert reads and all("using events_pkey" in ln for ln in reads), reads
+        reads = [i for i, ln in enumerate(lines) if " on public.events " in ln]
+        assert reads and all(_by_key(lines, i) for i in reads), [lines[i] for i in reads]
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -823,6 +836,24 @@ async def test_the_list_queries_read_the_listing_and_never_the_projection():
             plan = await _explain(s, stmt, params)
             assert "public.event_listing" in plan, name
             assert "public.events " not in plan and "projection" not in plan, name
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_record_with_no_outlet_slugs_is_still_in_the_feed_window():
+    """The feed drops a record wholly from raw-record feeds, never one with no slugs at all
+    (not SERVED: an empty list is not 'only raw-record feeds')."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries import records as rec
+
+    seed = Seed()
+    try:
+        async with session_scope() as s:
+            eid = await seed.record(s, 0, dt.datetime.now(dt.UTC), ["IN"])
+        async with session_scope() as s:
+            assert eid in {str(r["id"]) for r in await rec.feed_window(s, ["politics"], None, None)}
+    finally:
+        await seed.teardown()
 
 
 @pytest.mark.asyncio(loop_scope="session")

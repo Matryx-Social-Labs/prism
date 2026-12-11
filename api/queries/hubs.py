@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.entities import indexable_sql
-from api.queries.records import CVE_ONLY_JSON, SERVED
+from api.queries.listing import CVE_ONLY_JSON, SERVED
 from common.images import placeholders, report_photo_join
 
 _RECENT_HUB_RECORDS = text(

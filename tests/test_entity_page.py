@@ -139,6 +139,17 @@ async def test_an_actor_in_three_records_is_still_a_stub():
     assert body["record_count"] == 3 and body["indexable"] is False
 
 
+async def test_a_record_from_a_raw_record_feed_alone_is_still_on_its_actors_page():
+    """Kept out of the feed (SERVED), never off an actor's page (LISTED)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.records import CVE_ONLY_SOURCES
+
+    slug = await _seed(2, sources=sorted(CVE_ONLY_SOURCES)[:1])
+    body = (await _get(f"/api/v1/entity/{slug}")).json()
+    assert body["record_count"] == 2 and len(body["records"]) == 2
+
+
 async def test_an_actor_whose_records_are_all_one_outlet_is_a_stub_everywhere():
     """Search Console, 2026-11-02: 7,953 pages discovered and not crawled. 11,120 of
     27,824 indexable actor pages listed fewer than two records that are indexed

@@ -3,7 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.queries.records import LISTED
+from api.queries.listing import LISTED
 from api.queries.stories import story_members_sql
 from api.schemas import SearchStoryOut
 from common.images import placeholders, report_photo_join

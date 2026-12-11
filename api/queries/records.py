@@ -9,6 +9,10 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.queries.entities import indexable_sql
+from api.queries.listing import CVE_ONLY, CVE_ONLY_JSON, LISTED
+from api.queries.listing import CVE_ONLY_SOURCES as CVE_ONLY_SOURCES  # tests read it from here
+from api.queries.stories import story_members_sql
 from api.schemas import (
     ClaimOut,
     ClipOut,
@@ -25,7 +29,6 @@ from api.serialization import outlet_refs
 from common import outlets
 from common.config import get_settings
 from common.images import placeholders, report_photo_join
-from common.outlets import RAW_RECORD_FEEDS
 from common.taxonomy import TAXONOMY
 from enrichment.claims import (
     Said,
@@ -462,8 +465,6 @@ async def event_impacts(db: AsyncSession, event_id: uuid.UUID):
 
 
 async def event_entities(db: AsyncSession, event_id: uuid.UUID):
-    from api.queries.entities import indexable_sql  # entities imports LISTED from here
-
     return (
         await db.execute(
             text(
@@ -482,9 +483,6 @@ async def event_entities(db: AsyncSession, event_id: uuid.UUID):
 
 
 async def event_story_slug(db: AsyncSession, event_id: uuid.UUID):
-    # Here, not at the top: stories imports entities, which imports LISTED from here.
-    from api.queries.stories import story_members_sql
-
     # No story_timeline() call here: the arc belongs to /trending/{slug}, which
     # builds it from the story's frozen member set. Serving it from here as well
     # meant two member sets for one story. Dropping it also takes a Redis lookup
@@ -553,30 +551,13 @@ async def corrections_for(db: AsyncSession, event_id: uuid.UUID) -> list[Correct
     return [CorrectionOut(created_at=r["created_at"].isoformat(), reason=r["reason"], note=r["note"]) for r in rows]
 
 
-# Feeds that published raw database records rather than journalism (their
-# collectors are gone; see common/outlets.RAW_RECORD_FEEDS). An event sourced
-# WHOLLY from these is a record and is never served, to any lens; one that also
-# carries a newsroom slug is real coverage. Declared once — the SQL and the JSON
-# form have to agree, and when they drifted the window quotaed one set of rows
-# while the filter dropped another.
-CVE_ONLY_SOURCES = RAW_RECORD_FEEDS
-CVE_ONLY_JSON = json.dumps(sorted(CVE_ONLY_SOURCES))
-
-# The served rule, once, on event_listing `l` (a record merged away has no row):
-# LISTED is from one outlet or more; SERVED is LISTED and not wholly a raw-record
-# feed (needs :cve_only). Read from the listing, never events.projection: 228k
-# records, projection 336 MB out of line, cold reads past the 30 s timeout (T-096-b).
-LISTED = "COALESCE(jsonb_array_length(l.source_slugs), 0) > 0"
-_CVE_ONLY = "l.source_slugs <@ CAST(:cve_only AS jsonb)"
-SERVED = f"{LISTED} AND NOT ({_CVE_ONLY})"
-
 # The candidate window, per sector (see get_feed). Constants, never input.
 _PER_SECTOR = 120
 _WINDOW_COLS = ("e.id, e.title, e.summary, e.sector, e.subsector, e.regions, e.image_url, "
                 "e.projection, e.last_updated_at, e.occurred_at")
 # Not SERVED: the feed has always kept a record with no slugs (only the CVE-only test).
 _WINDOW_FILTERS = f"""
-    AND NOT ({LISTED} AND {_CVE_ONLY})
+    AND NOT ({LISTED} AND {CVE_ONLY})
     AND (CAST(:state_only AS text) IS NULL OR :state_only = ANY(l.regions))
     AND (NOT :national OR (
         'IN' = ANY(l.regions)

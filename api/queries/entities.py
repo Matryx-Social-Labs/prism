@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.queries.records import LISTED
+from api.queries.listing import LISTED
 from common.images import placeholders, report_photo_join
 from common.outlets import RECORD_MIN_OUTLETS, record_indexable_sql
 from common.regions import HUB_SLUGS
@@ -157,13 +157,17 @@ async def entity_record_counts(db: AsyncSession, entity_id: Any):
 async def entity_records(db: AsyncSession, entity_id: Any, limit: int, offset: int,
                          before: tuple[datetime, uuid.UUID] | None = None):
     """Newest first, in a total order (one row per record). `before` (a parsed `next_before`)
-    starts after that row. The `<= :t` is load-bearing (the OR alone admits newer rows) and is the
-    index bound (T-031 phase 5: 450 ms → 7 ms at depth 3,000). A separate text, not `:t IS NULL OR`."""
+    starts after that row. The actor's rows are read from the listing, sorted and cut there
+    (bounded by the listing, never events); events is opened by key for the page alone. The
+    `<= :t` is load-bearing (the OR alone admits newer rows) and lets a deep page start from the
+    listing rows older than the cursor. A separate text, not `:t IS NULL OR`."""
     keyset, params = "", {}
     if before is not None:
         keyset = "AND l.last_updated_at <= :t AND (l.last_updated_at < :t OR l.event_id > CAST(:bid AS uuid))"
         params = {"t": before[0], "bid": str(before[1])}
-    # asyncpg prepares statements; from a connection's 6th run the generic plan ignores `<= :t` (prod BJP 10-20 ms → 1.6-1.7 s).
+    # asyncpg prepares statements; from a connection's 6th run a generic plan cannot see how few
+    # listing rows `<= :t` leaves and hashes every record of the actor; a custom plan starts a deep
+    # page from those rows (checked locally, T-096-b: nested loop from the listing vs hash join).
     await db.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
     return (
         await db.execute(
@@ -198,7 +202,7 @@ async def sitemap_entity_rows(db: AsyncSession):
                     FROM event_listing l WHERE jsonb_array_length(l.source_slugs) >= {RECORD_MIN_OUTLETS}
                 ), indexed AS MATERIALIZED (
                     SELECT t.event_id, t.last_updated_at FROM two t WHERE {record_indexable_sql("t")}
-                ), floor AS (
+                ), busy AS (
                     -- event_entities is unique on (event_id, entity_id): rows are records.
                     SELECT ee.entity_id, max(i.last_updated_at) AS last_updated_at, count(*) AS n
                     FROM indexed i JOIN event_entities ee ON ee.event_id = i.event_id
@@ -206,7 +210,7 @@ async def sitemap_entity_rows(db: AsyncSession):
                     HAVING count(*) >= :floor
                 )
                 SELECT en.slug, f.last_updated_at, f.n
-                FROM floor f JOIN entities en ON en.id = f.entity_id
+                FROM busy f JOIN entities en ON en.id = f.entity_id
                 WHERE en.slug <> ALL(:state_hubs)
                 ORDER BY f.n DESC
                 LIMIT 50000
