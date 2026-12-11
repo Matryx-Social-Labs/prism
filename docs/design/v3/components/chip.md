@@ -62,10 +62,10 @@ of them, and a fine pointer adds the hover flood. The bottom Continue of the ref
 | default | hairline ink-3 edge, ink-2 word at 400, no fill | drawn (sheet: Chips) |
 | hover | the ink flood at `flood-reader`; gated to `(hover: hover) and (pointer: fine)` | in CSS; not drawn |
 | pressed | shrinks to `component.press.scale` while held, and takes the ink flood at once; under reduced motion the flood only, so a press always shows | the scale in CSS; the flood is phase 2a's fix to D (a11y L2) |
-| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`); the row's clip box leaves room for both | drawn: ring and halo unclipped (measure.md "Fix round", G) |
+| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`); the row's clip box leaves room for both | drawn: ring and halo unclipped ([phase-2a.md](../measurements/phase-2a.md) "Fix round", G) |
 | disabled | does not apply: a chip exists only for a subject or kind the list has, so none is ever unavailable | |
 | busy | does not apply: a choice filters rows already loaded, at once | |
-| selected | 2 px ink edge, ink word at 600, the ink flood, `aria-pressed="true"`; exactly one chip in a row | drawn: chosen 2 px, resting 1 px, both 50.47 × 44 at weight 600, no shift (measure.md "After") |
+| selected | 2 px ink edge, ink word at 600, the ink flood, `aria-pressed="true"`; exactly one chip in a row | drawn: chosen 2 px, resting 1 px, both 50.47 × 44 at weight 600, no shift ([phase-2a.md](../measurements/phase-2a.md) "After") |
 | empty | a row that would hold All alone is not drawn; with no results there is no chip row (search's empty state) | search's empty state drawn; the All-alone case not drawn |
 | error | does not apply: chips come from the same load as their list; a failed load draws neither, only its error line | |
 
@@ -111,7 +111,7 @@ larger text size never clips a chip.
   fit is measured on resize only in D: it must also run when text spacing or the font changes (not measured yet).
 - **Target and gap.** At least 44 × 44 (measured: `button.chip` 49.4 × 44, "{n} more" 66.1 × 44). Chips are separate
   controls and keep 8 px apart (measured at 390: 8, passes).
-- **Contrast** (measure.md §3, dark · light): the chosen fill against the ground 1.25 · 1.16, which is why it never
+- **Contrast** ([phase-2a.md](../measurements/phase-2a.md) §3, dark · light): the chosen fill against the ground 1.25 · 1.16, which is why it never
   marks the choice alone; chosen word, ink on the flood 13.35 · 13.99; chosen edge, ink on ground 16.63 · 16.30;
   resting word, ink-2 on ground 8.37 · 6.85; resting edge, ink-3 on ground 5.83 · 5.27 (non-text, 3:1 required).
 - **Reduced motion.** The press scale becomes 1; the press shows by colour, the flood only.

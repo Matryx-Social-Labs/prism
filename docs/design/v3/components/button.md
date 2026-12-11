@@ -116,7 +116,7 @@ The word's size is rem, so the button grows with the reader's text size; its hei
   measured yet.
 - **Contrast** (dark · light): main word, ground on ink 16.63 · 16.30; main pressed, ground on ink-2 8.37 · 6.85;
   outlined word and edge, ink on ground 16.63 · 16.30; unavailable word, ink-2 on ground 8.37 · 6.85, its edge ink-3
-  on ground 5.83 · 5.27 (non-text, 3:1 required); ink on the hover flood 13.35 · 13.99 (measure.md §3, the same
+  on ground 5.83 · 5.27 (non-text, 3:1 required); ink on the hover flood 13.35 · 13.99 ([phase-2a.md](../measurements/phase-2a.md) §3, the same
   flood on a chip).
 - **Reduced motion.** `component.press.scale` becomes 1 and `primitive.duration.press` 0: the press is colour only.
 

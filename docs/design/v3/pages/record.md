@@ -2,7 +2,7 @@
 
 Comp: `docs/design/v3/directions/d/record.html` (`ui-record.js`, `record.css`; it also loads `today.css` for the
 brief's no-data form and the story block), comp frame 4. Addresses: `record.html` (the edition's lead, with a
-Reader brief and 18 quotes), `?reading=1` (item 2, which carries a Markets reading), `?one=1` (a one-outlet
+Reader brief and 18 quotes), `?reading=1` (item 2, which carries a lens reading), `?one=1` (a one-outlet
 happening from the chart), `?photo=0` (no photograph), `?lang=hi|kn|ur`.
 
 ## What the page is for, and its hero
@@ -17,7 +17,7 @@ outlet rating. Next the reader follows the story it belongs to, asks, shares, or
 
 **Masthead and top bar.** The wordmark and **Menu** (the five destinations in a sheet) on a phone; the full
 masthead with the five from 1024. No scope line on a record (it counts a day's list, which is not on screen); a lens
-says what it does here by the count ("Markets read") and in the brief. Under it: "← Back to Today · k of n · Share"
+says what it does here by the count ("{Lens} reading") and in the brief. Under it: "← Back to Today · k of n · Share"
 (k of n only for a happening in the edition; the one-source record is from the chart, so the middle is empty; from
 1024, where that bar spans the page, k of n stands above the headline instead, as on the cover). The
 back link keeps theme, language and lens.
@@ -25,12 +25,13 @@ back link keeps theme, language and lens.
 **Header (`header.rc-top`).** Headline (`h1`), whose headline it is (outlet; "in Hindi" when the headline is not in
 the page's language) tight under it and apart from the count, the count and its sentence (one image to a screen
 reader; in Hindi, Kannada and Urdu the figure follows the clause), the languages in their own scripts, "Latest 14:01". One outlet:
-"One source so far" in words and its ring mark, said once here and nowhere else on the page.
+"One source so far" in words and its ring mark in the count's place, said once here and nowhere else on the page;
+no figure repeats it.
 
 **The brief.** Under Reader: "The brief", "Written by software from the 25 reports below", the summary. Under a
 lens that reads this happening: the lens's pane and short name, "Written by software from the 6 reports below"
 (the reports are below it, in Who reported it), the reading, with the label and the 2 px rule in the lens hue and the prose in ink. A lens with no reading
-here: "No Markets reading for this happening." No brief in the data: nothing under Reader, the honest line under
+here: "No {Lens} reading for this happening." No brief in the data: nothing under Reader, the honest line under
 a lens. The flip between them is ui.js's mask reveal.
 
 **The photograph (`figure.rc-ph`).** After the brief on the phone (never before the headline): a 240 px band
@@ -40,11 +41,15 @@ top right beside the headline, dissolves left and down, and the credit sits unde
 
 **Who reported it (`#f-who`).** Section head with the report count; "21 of the 41 outlets Prism reads"; the split
 in words and counts ("13 Indian-language · 8 English national"); then every report in the data's order: time,
-outlet in ink with its citation number, the outlet's own headline in its script. One source: the single report.
+outlet in ink with its citation number (a Latin name marked `lang="en"`), the outlet's own headline in its script.
+One source: the single report. A
+report's time never runs into its outlet's name: the time's gutter grows with the widest time, so it holds under
+the reader's own text spacing (in Hindi and Urdu the fixed gutter did not, phase-2b §9).
 
 **The exact words (`#f-words`, when there are quotes).** The rule line, then every quote verbatim, 40 px between
 quotes, each with one attribution form: the speaker in ink, their role, then the outlet and time; reported speech is
-labelled "reported" and never set as a quote; a translation says so.
+labelled "reported" and never set as a quote. A quote is printed in the language the article printed it; there is
+no translated quote.
 
 **The story it belongs to (`#f-story`).** "Part of" as the section head, the story's name (a 44 px link to the
 story), its developments in words and counts, and Follow (outlined; its word says the state, Follow or Following).
@@ -55,8 +60,8 @@ failed copy is one `role="alert"` line; it never toasts.
 ## Motion
 
 A lens change: DESIGN.md's motions (the count re-inks in the hue, `primitive.duration.ink`; the brief's mask
-reveal, `primitive.duration.diffuse`; reduced motion swaps instantly). No scan line. The photograph fades in
-(320 ms; DESIGN.md Open items, phase 2b). The page adds no motion of its own.
+reveal, `primitive.duration.diffuse`; reduced motion swaps instantly). No scan line. The page adds no motion of
+its own; a photograph appears when it has loaded.
 
 ## Gestures, keyboard and focus
 
@@ -71,7 +76,8 @@ Escape closes it and returns focus to Menu.
 ## Right to left and scripts
 
 Urdu mirrors the bar, the header and the section heads; the dissolve flips its left fade; figures and times stay
-LTR. English summaries and readings inside an Urdu page stay `lang=en dir=ltr` and left-aligned. Headlines and
+LTR. English summaries, readings, headlines and quotes inside an Urdu page keep `lang=en dir=ltr` and align to the
+page's start edge (right), so each stays with its section (DESIGN.md Type; phase-2b §9). Headlines and
 quotes keep their own script's serif and line height. Shot in Hindi, Kannada and Urdu at 390.
 
 ## Loading, empty, error, offline

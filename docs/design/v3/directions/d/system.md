@@ -17,17 +17,17 @@ lenses that come. Nothing on screen draws a prism, a beam, a ray or a split; the
 colour. The one glass object is the lens bar, floating at the foot of the phone and at the end of the desktop
 masthead. Choosing a lens sends a drop of clear glass along the bar to settle over it, its rim lit in that lens's hue,
 and the lens's hue then appears only where that
-lens has something to say: the count of a happening it reads, the words "Markets read", and the label and rule of its
+lens has something to say: the count of a happening it reads, the words "Markets reading", and the label and rule of its
 brief. With Reader chosen the page is ink and photographs, and the bar's panes are the only colour.
 
 ## 2. What a hue means
 
 **A hue is a lens and nothing else.** Each lens has one hue, one shape and its name, always together: Markets a
-circle, Cyber a square, Health a diamond, Policy a triangle, the fifth and sixth lenses a hexagon and a wide bar (slots
-`slot-5`, `slot-6`, for lenses the registry does not know yet). Reader is clear glass and ink. A hue reaches:
+circle, Cyber a square, Health a diamond, Policy a hexagon (founder), the fifth and sixth lenses a portrait and a landscape
+rectangle (slots `slot-5`, `slot-6`, for lenses the registry does not know yet; ui.js SHAPE). Reader is clear glass and ink. A hue reaches:
 
-- the lens panes in the bar, the scope line and the "<Lens> read" marker;
-- the **count figure** of a happening the chosen lens reads (and of its row), always with "<Lens> read" in words;
+- the lens panes in the bar, the scope line and the "<Lens> reading" marker;
+- the **count figure** of a happening the chosen lens reads (and of its row), always with "<Lens> reading" in words;
 - the **label and the 2 px top rule** of that lens's brief.
 
 Never prose, never a control, never a state, never language. Who reported it is a count and a sentence; the exact
@@ -106,7 +106,7 @@ where the photograph dissolves). Every text pair passes AA. The credit figures a
 the text hidden, re-measured in the fix round (2026-12-10, a working script not in the repository, every Today view and the record
 at 390 and 1440, dark and light, 32 page loads). That run flagged one item, and it is the method, not the page: the
 desktop record's 176 px Markets figure read 1.48 because a 176 px Newsreader text box is 440 px tall and takes in the
-green "Markets read" mark below the glyphs; the earlier table printed 6.61 / 5.39 for the phone
+green "Markets reading" mark below the glyphs; the earlier table printed 6.61 / 5.39 for the phone
 and 8.32 / 6.49 for a desktop credit that has since moved. The drop figures are the worst pixel behind the name with the name hidden (2026-12-10,
 the lens bar's working shoot script in its contrast mode, the sheet's drop section). The light names keep the base's darker
 `--on-lens-*` step, not the study's hue-coloured ones (the study measured 4.70 for Markets on its own caustic in
@@ -241,7 +241,7 @@ Transitions (not keyframes), so a second input retargets the first. Every durati
 | a press on a link, a destination, a row | the buttons' tone over the target (a row's whole area), on the press | instant | — |
 | the scope line (the day → "Markets reads 1 of 6") | crossfade of words in one place | 260 ms · ease-out | `--t-scope` |
 | the count re-inks in the lens hue | colour tween | 420 ms · ease-out | `--t-ink` |
-| "Markets read" appears | fade in | 300 ms · ease-out | `--t-lread` |
+| "Markets reading" appears | fade in | 300 ms · ease-out | `--t-lread` |
 | the brief's new reading | origin-aware reveal by a soft radial **mask** spreading from the chosen pane ("dye through water"), confined to the brief's own cell, so the layout never moves and no line is drawn | 560 ms · `cubic-bezier(.25,.6,.2,1)` | `--t-diffuse`, `--diffuse-edge` |
 | a sheet | slide in from the foot | 320 ms · drawer | `--t-sheet` |
 | a toast | fade and 12 px translate; leaves faster than it comes | 400 / 200 ms | `--t-toast-in`, `--t-toast-out` |
@@ -260,13 +260,13 @@ cheaper form, if a phone needs it, crossfades two pre-painted rim layers by opac
   visit: in the address (`?lens=markets`, the kit's way of holding page state) and in session storage keyed by the
   edition's day (`prism.d.lens:2026-12-04`). A new day opens in Reader. Nothing reorders and nothing jumps: "k of n"
   stays true.
-- **Marks only.** A happening the lens reads shows its count in the lens hue and "<Lens> read" in words; one it does
+- **Marks only.** A happening the lens reads shows its count in the lens hue and "<Lens> reading" in words; one it does
   not read stays in Reader form. On the record the brief shows that lens's reading; with none, it says "No Markets
   reading for this happening. The Reader brief:" and shows the Reader brief.
 - **The scope is printed, only where a day's list is on screen** (Today's cover and End, search): at rest the
   masthead says the day; under a lens it says "Markets reads 1 of 6", counted from the edition. A lens with nothing
   today says "No Cyber reading today". On a record and in the sequence the masthead carries the wordmark and Menu, and
-  the page says "Markets read" by the count, or "No Markets reading for this happening" in the brief.
+  the page says "Markets reading" by the count, or "No Markets reading for this happening" in the brief.
 - **Keyboard and direction:** the bar is a radio group; arrows move and choose in reading order (mirrored right to
   left), Home and End jump; one segment is in the tab order. The bar's order follows the page's direction; shapes are
   never mirrored.
@@ -300,7 +300,7 @@ glass bar, the cover, the type scale, the motion.
 ## 12. Open for the founder
 
 1. **Policy's triangle** is the mark's own shape. Keep it for Policy, or give Policy another shape?
-2. **"<Lens> read" on edition items, and a lens as a sticky mode for the day,** are changes to spec 01 (it has
+2. **"<Lens> reading" on edition items, and a lens as a sticky mode for the day,** are changes to spec 01 (it has
    neither). The base builds both; the spec needs his yes.
 3. **The amount of colour at rest:** in Reader the bar's panes are the only colour. More, or right?
 4. **The chosen lens as a drop of glass** (his fifth note): construction C is in the base (§6, §7). Open: how it

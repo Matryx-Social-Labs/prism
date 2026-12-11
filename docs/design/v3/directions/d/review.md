@@ -249,7 +249,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 
 ## Disposition in phase 2a (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2a/measure.md` (§4, §7, "After" and "Fix round").
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§4, §7, "After" and "Fix round").
 
 - M4: closed by DESIGN.md §Material (the compact form, by fit) and §Size classes and the shell (destinations behind
   Menu). At 320 with three lenses the finding was refuted (bar 296 px, Markets 100% visible; the five on one row,
@@ -259,3 +259,17 @@ Numbers from `.context/t082-2a/measure.md` (§4, §7, "After" and "Fix round").
 - L2: deferred to phase 4b. Confirmed in dark, refuted in light: the specular is 6 × 2 px at opacity 0.7, 5.33:1
   against the bar in dark (half-maximum area 1.5 css px²), 1.05:1 in light. DESIGN.md has no rule for its size or
   strength beyond "one specular, top left" (Open items).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
+
+- L7: closed in D and by DESIGN.md §Voice (where the sentence ends on the figure, the clause comes first). On
+  screen and to assistive technology it was already true: a CSS class (since removed) drew the clause first in Hindi, Kannada
+  and Urdu, and the count's accessible name is the whole sentence ("Prism जिन 41 … उनमें से 21"). The measurement
+  still read "21 / Prism जिन 41 …" because the DOM kept the figure first and only CSS moved it; the DOM now follows
+  the sentence too (copying the text, or reading without CSS, gives the clause first). Checked on Today and a
+  record in en, hi, kn and ur at 390. The Indian-language words stay drafts for T-046.
+- L9: closed by DESIGN.md §Numbers ("the way to those reports follows it"), which D meets: at 1440 the note is
+  followed by "Who reported it · 21 outlets", a link to the record's list. One residue goes to T-046 (DESIGN.md Open
+  items): "below" names a link, not a list printed under the note.
