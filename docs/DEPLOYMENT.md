@@ -126,6 +126,76 @@ Local dev can point at this same instance (put the three values in `.env`).
    image just needs the extension available, which pgvector images are.)
 3. **Add Redis**: `⌘K → Database → Redis`.
 
+### 2.1a After any Postgres restart: the collation version
+
+A restart can pull a newer Postgres image, and a newer image can bring a newer glibc. Text indexes
+are sorted by glibc's collation, so when it moves the database's recorded collation version no
+longer matches the library's. Postgres then logs `WARNING: database "railway" has a collation
+version mismatch` on every new connection, and an index built under the old order can miss a row
+on lookup or let a unique key in twice. This happened on 2026-12-10: Debian 12 → 13, glibc 2.36 →
+2.41, 44 indexes (536 MB) in `public` on the default collation (T-095).
+
+**After every Postgres restart**, read its first log lines (`python3 ~/prism-program/ops/railway_logs.py
+Postgres`, from a checkout linked to the Railway project) and run the dry run below. Both versions
+equal, and no WARNING: nothing to do.
+
+`tools/collation_repair.py` reads its URL from `REPAIR_DATABASE_URL` only (never `DATABASE_URL`) and
+never prints it. The dry run (the default) opens a read-only session, so give it the read-only role.
+Apply needs the admin URL, set in the environment for that one command. Never print a service's
+variables to find a URL.
+
+**The repair (founder's run).** Before you start:
+- A backup you have confirmed (T-026, bucket `prism-db-backups`): note its time.
+- Outside 20:00–23:45 UTC (the nightly backup). `--apply` refuses inside that window, and stops
+  between indexes if the window begins during the run.
+- A quiet hour. The duplicate check and amcheck read whole tables one after another. With Postgres
+  capped at 6 GB, a burst of full scans makes readers' queries hit their statement timeout (see the
+  troubleshooting row on statement timeouts).
+
+In order:
+
+```bash
+# 1. What is mismatched, and which indexes depend on it (read-only, cheap)
+REPAIR_DATABASE_URL="$PROD_RO_DATABASE_URL" uv run python -m tools.collation_repair
+# 2. Duplicate keys in every unique index, with index scans off (quiet hour). The read-only role
+#    reports people, session and billing tables as "not readable by this role"; --apply re-checks
+#    them as admin.
+REPAIR_DATABASE_URL="$PROD_RO_DATABASE_URL" uv run python -m tools.collation_repair --check-duplicates
+# 3. Optional: amcheck on every B-tree (quiet hour). Needs the extension installed; a dry run never
+#    creates it, but --apply --amcheck does.
+REPAIR_DATABASE_URL="<admin url>" uv run python -m tools.collation_repair --amcheck
+# 4. The repair: re-checks duplicates as admin, rebuilds each index smallest first, then refreshes
+#    the recorded versions. Without --yes it prints the plan and stops.
+REPAIR_DATABASE_URL="<admin url>" uv run python -m tools.collation_repair --apply --yes
+```
+
+Expected duration: 536 MB of indexes is minutes of rebuild, plus the duplicate scans. Each step is
+journalled to `.context/collation_repair-<time>.jsonl` with its duration.
+
+What `REINDEX INDEX CONCURRENTLY` locks: a SHARE UPDATE EXCLUSIVE lock on the table and the index
+while it builds a second copy beside the first. Reads and writes carry on. Vacuum (autovacuum too),
+schema changes and another index build on that table wait. It needs disk for the second copy while
+it builds. It waits for running transactions at its swap step. The tool sets a 10 s `lock_timeout`,
+so it stops instead of queueing writers behind it.
+
+**If it stops** (lock timeout, lost connection, the backup window), the version is NOT refreshed and
+the warning stays until a full run. Run the dry run. It lists any INVALID `…_ccnew` / `…_ccold`
+leftover index with the `DROP INDEX CONCURRENTLY IF EXISTS …;` to run as admin. `_ccnew` is an
+unfinished copy, and the original index is intact. `_ccold` is the old index after a rebuild that
+succeeded. Drop them, then run `--apply --yes` again. The tool keeps no state, so a re-run rebuilds
+every index again. It refuses while leftovers remain.
+
+**If duplicates are listed**, stop. The tool prints counts per index, never key values, and never
+deletes a row. Which row survives is a data decision: file it with the index names and counts.
+`--apply` refuses until every unique index checks clean.
+
+**Verify:** the tool's `AFTER` table shows every database `ok` (re-run the dry run to see it again).
+A fresh connection prints no WARNING (`psql "$PROD_RO_DATABASE_URL" -c 'select 1'`).
+`railway_logs.py Postgres` shows checkpoint lines and no "collation version mismatch". The tool
+also refreshes `postgres` and `template1` if they mismatch, from the same connection (they hold no
+user indexes). It refreshes any libc/ICU collation in `pg_collation` whose own version moved. It
+lists any other mismatched database for a run connected to that database.
+
 ### 2.2 The `api` service
 
 1. `⌘K → New Service → GitHub Repo` → select **Matryx-Social-Labs/prism** (grant repo access
