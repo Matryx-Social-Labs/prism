@@ -35,7 +35,7 @@
   function span(S) { // days opens the first record (as Began), developments the timeline, outlets and languages the panel
     var who = 'button type="button" data-open="who" aria-haspopup="dialog"', dev = S.status === 'provisional' ? 'figReports' : 'figDevelopments';
     return '<div class="dots st-span"><ul class="dl">' + spanItem(S.daysRunning, 'figDays', 'a href="record.html"') +
-      spanItem(S.developments, dev, 'a href="#unf-h"') + spanItem(S.outlets, 'figOutlets', who) +
+      spanItem(S.developments, dev, 'a href="#unf-h"') + (S.outlets === 1 ? '' : spanItem(S.outlets, 'figOutlets', who)) + // one outlet: "One source so far" alone (R19)
       spanItem(S.languages ? S.languages.length : null, 'figLanguages', who) + '</ul></div>';
   }
   function identity(S, quiet) {

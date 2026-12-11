@@ -88,7 +88,7 @@ is live the edition shows only the second and third states and that last fallbac
 
 | State | What the reader is given |
 |---|---|
-| Loading | The head with a loading state with no text for the provenance line, and five items' worth of loading state with no text. It is announced as loading to assistive technology. *Amended 2026-12-11 (D-24, T-082 phase 2b): three rows' worth, not five (a quiet day has three items, and the skeleton is never a screenful). The region carries `aria-busy="true"`, its blocks are hidden from assistive technology, and "Loading" is said once by the area's one status element, never by a status nested inside another.* |
+| Loading | The head with a loading state with no text for the provenance line, and three items' worth of loading state with no text. It is announced as loading to assistive technology. *Amended 2026-12-11 (D-24, T-082 phase 2b): three rows' worth, not five, because D draws three and the founder chose D's screens. The region carries `aria-busy="true"`, its blocks are hidden from assistive technology, and "Loading" is said once by the area's one status element, never by a status nested inside another.* |
 | Ready | As above. |
 | Empty — today's edition has no items (nothing qualified) | The head, then `No edition today.` then everything reported today, directly below. Yesterday's edition is not shown in its place. |
 | A quiet day (fewer than five qualified) | The edition prints what there is: `3 stories`, three items, `3 of 3`. Never padded. |

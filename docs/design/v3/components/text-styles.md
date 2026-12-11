@@ -38,7 +38,12 @@ A text style is four values. Each role below names them by token.
 - **Weight:** `primitive.fontWeight.light` (300), `.text` (400), `.mid` (500), `.strong` (600).
 - **Leading:** `primitive.lineHeight.latin-page`, `.latin-body`, `.latin-meta`; `.indic` and `.urdu` replace them in
   those scripts. A control's label (a button, a chip, a destination, a top-bar control) takes the control leading
-  (1.3) in Latin and the script's own under `:lang()`, never a fixed 1 or 1.2. The record's leadings (0.8, 0.9, 1.08, 1.26, 1.36, 1.42, 1.55, 2) have no token: see Open.
+  (1.3) in Latin and the script's own under `:lang()`, never a fixed 1 or 1.2. The headline leadings in the other scripts have tokens: Indian scripts `primitive.lineHeight.indic-head` (1.42),
+  `.indic-head-desktop` (1.35 from 1024), `.indic-row` (1.55, a row); Urdu `.urdu-head` (2.2 under 1024 and on every
+  row), `.urdu-head-desktop` (2 from 1024), `.urdu-quote` (2.3, a quote) and `.urdu-report` (2.35, a report's
+  headline on a record); each is the least that keeps 2 px of clear ink between lines, measured gaps in
+  [phase-2b.md](../measurements/phase-2b.md) (§9 for the fix round). The record's other leadings have no token: see
+  Open.
 - **Colour:** `semantic.{theme}.ink` (headlines, figures, controls), `.ink-2` (labels, the languages, secondary
   words), `.ink-3` (facts, whose headline, times). A lens hue (`semantic.{theme}.lens.<slot>.hue`) reaches text only
   where DESIGN.md's Colour rules allow: "{Lens} reading", the scope's lens name, the count of a happening the chosen
@@ -77,7 +82,7 @@ Only these. A new role is a change to DESIGN.md, not to a page.
 | disabled | does not apply: text is never disabled; an unavailable control's text is in `button.md` | |
 | busy | the skeleton: `semantic.{theme}.raised-2` blocks cut square (`primitive.radius.record`), one line high, announced | `UI.loading` |
 | selected | a reader's own selection is `semantic.{theme}.ground` on `.ink`; the current item in a list is ink and weight 600 | `::selection`; the rail, search's pressed row |
-| empty | one honest sentence; a figure not counted yet prints `—` with "Not counted yet" and keeps its label | `UI.empty`, `UI.figures` |
+| empty | one honest sentence; a figure not counted yet prints "Not counted yet" alone, in its place, and keeps its label | `UI.empty`, `UI.figures` |
 | error | one line in the text voice with Try again, `role="alert"`; nothing from the failed load is drawn as if it were true | `UI.error` |
 
 ## Sizes per size class
@@ -164,7 +169,7 @@ Wrong:
 
 ## Open
 
-- The record's leadings (0.8, 0.9, 1.03, 1.08, 1.26, 1.35, 1.36, 1.42, 1.55, 1.9, 2, 2.15) and the letter-spacings
+- The record's leadings (0.8, 0.9, 1.03, 1.08, 1.26, 1.36, 2.15) and the letter-spacings
   (−0.045em, −0.03em, −0.02em, −0.014em) have no token; DESIGN.md states them in the Type table. Tokenise (phase 4a,
   with T-084).
 - **D differs from DESIGN.md:** text-voice lines that are not controls fix their own leading in D (`.whose` 1.4;

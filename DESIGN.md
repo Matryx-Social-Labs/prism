@@ -655,4 +655,6 @@ T-046's words.
      draws them;
    - (4b) the drop's specular highlight has no rule beyond "one specular, top left": its size and strength are
      measured (it reads as a stray dash in dark, review L2) but not ruled;
+   - (T-046) spec 01's Copy line says "Record, lens and coverage do not appear" in reader copy, while the bar is
+     named "Lens": the reader vocabulary is T-046's to settle;
    - (T-084) the live API's lens ranking must not reorder anything once a lens is chosen: a T-084 blocker.

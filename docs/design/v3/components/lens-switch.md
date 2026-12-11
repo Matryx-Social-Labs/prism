@@ -288,19 +288,16 @@ Dynamic Type and font scale; 44 pt targets; the drop's rim against OLED black.
    The hexagon is close to the circle at 12 to 14 px at 1x: keep a 1x render on the gallery's checklist (phase 4a).
 2. **The compact form and its sheet** follow DESIGN.md (Material) and are drawn in D, with the chosen row's 2 px
    edge and the locked word ([phase-2a.md](../measurements/phase-2a.md) "Fix round", H3); their gallery cards are phase 4a.
-3. **Lens names** are drawn in English in D, against DESIGN.md's translated strings: T-046. Translated into Urdu, a
-   chosen name loses weight 600 (Urdu is 400 at every role), and "{Lens} reading" already breaks that rule in D
-   (`.lread` at 600); D also sets it `white-space: nowrap`, which can overflow a row at 200%. Phase 2b.
+3. **Lens names** are drawn in English in D, against DESIGN.md's translated strings: T-046 (DESIGN.md Open items).
+   "{Lens} reading" no longer breaks Urdu's 400: phase 2b put `.lread` in tokens.css's Urdu 400 list and let it wrap.
 4. **D prints** `No {Lens} reading for this happening. The Reader brief:`; DESIGN.md has the sentence alone.
-   DESIGN.md stands; the wording with T-046 (phase 2b).
-5. **"Read" means two things on one row** (the visited mark and "{Lens} reading"); `{k} of {n} read` against
-   `{Lens} reads {k} of {n}`. Phase 2b with T-046 (DESIGN.md Open items).
-6. **No token** for the in-bar ring's inset and corners, the drop's specular geometry, the segment's inner padding,
+   DESIGN.md stands; the wording with T-046.
+5. **No token** for the in-bar ring's inset and corners, the drop's specular geometry, the segment's inner padding,
    the name-to-pane gap, or the spring's own `linear()` timing beside `primitive.duration.seat`. Phase 4a. The
    specular has no rule beyond "one, top left" (phase 4b).
-7. **Held from DESIGN.md:** two lens hues share a lightness (founder to rule; shape and name carry them); the live
+6. **Held from DESIGN.md:** two lens hues share a lightness (founder to rule; shape and name carry them); the live
    API's lens ranking must not reorder anything (T-084 blocker); the droplet on a mid-range Android (phone test);
    a set wider than the docked bar on desktop (phase 3).
-8. **Screen-reader checks:** the scope's single message when the words change (some readers miss a change made by
+7. **Screen-reader checks:** the scope's single message when the words change (some readers miss a change made by
    toggling `aria-hidden`; one text node is safer), and the bar under `dir="rtl"` (drop and ring placement are not
    measured). Phase 4a.

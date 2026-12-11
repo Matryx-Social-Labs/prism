@@ -49,8 +49,8 @@ behind, a title that says what the sheet is.
 **The bodies.** Menu: the five destinations, one a line (see [`navigation.md`](navigation.md)). Who reported it:
 the count line, the split by kind of outlet in words and counts (DESIGN.md, Numbers), then the outlets, one group a
 language, its label the language's own name in its script with the group's count, each outlet (in ink) with its
-count of reports in the facts style, a hairline between outlets; a breakdown not counted yet prints `—` with "Not
-counted yet". The lens choice: the radio group of [`lens-switch.md`](lens-switch.md) as plain rows, no capsule,
+count of reports in the facts style, a hairline between outlets; a breakdown not counted yet prints "Not
+counted yet" alone. The lens choice: the radio group of [`lens-switch.md`](lens-switch.md) as plain rows, no capsule,
 each row the shape's column then the name's column (Reader's shape column empty, so the names align). A chip row's
 rest: the chips behind "{n} more" as plain rows, the same group ([`chip.md`](chip.md)).
 
@@ -76,7 +76,7 @@ rest: the chips behind "{n} more" as plain rows, the same group ([`chip.md`](chi
 | disabled | does not apply: a sheet with nothing to do is not offered; its opener is not drawn | |
 | busy | the body holds the skeleton (`raised-2` blocks on `raised-2`; see Open), announced; the head and Close stay | its content is loading. Not yet drawn in D: gallery, phase 4a |
 | selected | choice sheet only: the chosen row with a 2 px ink edge, in ink and weight 600, `aria-checked="true"` (or `aria-pressed` for chips) | the current lens or chip. Drawn in the sheet of lenses (2 px inset edge); a chip's sheet is not drawn (chip.md Open) |
-| empty | does not apply: a sheet is never opened empty; a part with no data is left out; a count not made yet prints `—` with "Not counted yet" (drawn) | |
+| empty | does not apply: a sheet is never opened empty; a part with no data is left out; a count not made yet prints "Not counted yet" alone (drawn) | |
 | error | one line saying what could not load, with Try again (`role="alert"`); nothing from the failed load drawn | not yet drawn in D: gallery, phase 4a |
 
 Closing: Close, Escape, or choosing in the choice sheet. Focus returns to the control that opened it.
