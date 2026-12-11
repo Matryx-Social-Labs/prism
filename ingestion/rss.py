@@ -241,7 +241,8 @@ async def _refused(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
     status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
     last = watermark.get("rss_last_success_at")
     if fails == FEED_REFUSED_AFTER:
-        logger.error("feed_refused", feed=spec.slug, status=status, last_success_at=last, fail_count=fails)
+        logger.error("feed_refused", feed=spec.slug, status=status, last_success_at=last, fail_count=fails,
+                     error=watermark.get("rss_last_error"))
     else:
         logger.debug("rss_fetch_failed", feed=spec.slug, status=status, fail_count=fails)
     await alerts.notify(
@@ -261,45 +262,67 @@ def _log_recovery(spec: FeedSpec, watermark: dict) -> None:
                     last_success_at=watermark.get("rss_last_success_at"))
 
 
+async def _record_failure(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
+    """A failed fetch: count it, keep the last good validators, and say so once."""
+    # A feed failure is isolated from the other 26 concurrent requests.
+    # Keep the last good validators and expose when/why this source failed.
+    watermark = dict(watermark)
+    watermark.update({
+        "rss_last_checked_at": datetime.now(UTC).isoformat(),
+        "rss_last_error": f"{type(exc).__name__}: {exc}"[:500],
+        "rss_fail_count": int(watermark.get("rss_fail_count") or 0) + 1,
+    })
+    try:
+        await set_watermark(spec.slug, watermark)
+    except Exception:
+        logger.exception("rss_watermark_failed", feed=spec.slug)
+    if watermark["rss_fail_count"] >= FEED_REFUSED_AFTER:
+        try:
+            await _refused(spec, watermark, exc)
+        except Exception:
+            logger.exception("feed_alert_failed", feed=spec.slug)
+        return
+    if isinstance(exc, httpx.HTTPStatusError):
+        # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
+        logger.warning("rss_fetch_failed", feed=spec.slug, status=exc.response.status_code,
+                       host=exc.request.url.host)
+    else:
+        logger.exception("rss_fetch_failed", feed=spec.slug)
+
+
 async def _collect_one(
     client: httpx.AsyncClient, spec: FeedSpec, semaphore: asyncio.Semaphore,
 ) -> int:
     async with semaphore:
-        watermark: dict = {}
         try:
             watermark = await get_watermark(spec.slug)
-            if _resting(watermark):
-                return 0
+        except Exception:
+            # Our database, not the feed: writing a fresh row now would wipe its
+            # validators, last success and fail count. Skip it this poll.
+            logger.exception("rss_watermark_read_failed", feed=spec.slug)
+            return 0
+        if _resting(watermark):
+            return 0
+        # Only the fetch and the parse count against the feed.
+        try:
             response = await client.get(spec.url, headers=_conditional_headers(watermark))
-            if response.status_code == 304:
-                _log_recovery(spec, watermark)
-                await set_watermark(spec.slug, _response_watermark(watermark, response))
-                logger.info("collector_not_modified", collector=f"rss:{spec.slug}")
-                return 0
-            response.raise_for_status()
-            parsed = await asyncio.to_thread(feedparser.parse, response.text)
+            if response.status_code != 304:
+                response.raise_for_status()
+                parsed = await asyncio.to_thread(feedparser.parse, response.text)
+                # A challenge page answers 200 (or Madhyamam's empty 202) and parses
+                # to nothing; a real feed with no items still has a version.
+                if not parsed.entries and (parsed.bozo or not parsed.get("version")):
+                    raise ValueError(f"not a feed (HTTP {response.status_code})")
         except Exception as exc:
-            # A feed failure is isolated from the other 26 concurrent requests.
-            # Keep the last good validators and expose when/why this source failed.
-            watermark = dict(watermark)
-            watermark.update({
-                "rss_last_checked_at": datetime.now(UTC).isoformat(),
-                "rss_last_error": f"{type(exc).__name__}: {exc}"[:500],
-                "rss_fail_count": int(watermark.get("rss_fail_count") or 0) + 1,
-            })
+            await _record_failure(spec, watermark, exc)
+            return 0
+        _log_recovery(spec, watermark)
+        if response.status_code == 304:
             try:
-                await set_watermark(spec.slug, watermark)
+                await set_watermark(spec.slug, _response_watermark(watermark, response))
             except Exception:
                 logger.exception("rss_watermark_failed", feed=spec.slug)
-            if watermark["rss_fail_count"] >= FEED_REFUSED_AFTER:
-                await _refused(spec, watermark, exc)
-                return 0
-            if isinstance(exc, httpx.HTTPStatusError):
-                # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
-                logger.warning("rss_fetch_failed", feed=spec.slug, status=exc.response.status_code,
-                               host=exc.request.url.host)
-            else:
-                logger.exception("rss_fetch_failed", feed=spec.slug)
+            logger.info("collector_not_modified", collector=f"rss:{spec.slug}")
             return 0
 
         envelopes: list[RawItemEnvelope] = []
@@ -331,6 +354,7 @@ async def _collect_one(
             failed.update({
                 "rss_last_checked_at": datetime.now(UTC).isoformat(),
                 "rss_last_error": f"persist {type(exc).__name__}: {exc}"[:500],
+                "rss_fail_count": 0,  # the feed answered; the failure is ours
             })
             try:
                 await set_watermark(spec.slug, failed)
@@ -338,7 +362,6 @@ async def _collect_one(
                 logger.exception("rss_watermark_failed", feed=spec.slug)
             logger.exception("rss_persist_failed", feed=spec.slug)
             return 0
-        _log_recovery(spec, watermark)
         try:
             await set_watermark(spec.slug, _response_watermark(watermark, response))
         except Exception:

@@ -640,7 +640,7 @@ async def _boilerplate_body(session: AsyncSession, embedding: list[float], title
     # in distance order and post-filters, so a distance predicate that rejects
     # every row ran it to hnsw.max_scan_tuples on every no-match (measured
     # 2026-12-12: 210k buffers and ~1 s warm, against 1.1k and 13 ms). Same result.
-    if row is None or row.dist > max_dist or not row.founder_title:
+    if row is None or not (row.dist <= max_dist) or not row.founder_title:  # NaN is no match
         return False
     share = title_share(title, row.founder_title)
     if share is None or share >= RELATED_TITLE_SHARE:
@@ -669,11 +669,9 @@ async def _match_by_embedding(
     )
     row = result.first()
     # Compared here rather than in the WHERE, for the reason in _boilerplate_body.
-    if row and row.dist <= EMBEDDING_DISTANCE_THRESHOLD:
-        return Match(
-            event_id=row.id, match_type="embedding", match_score=1.0 - float(row.dist)
-        )
-    return None
+    if row is None or not (row.dist <= EMBEDDING_DISTANCE_THRESHOLD):  # NaN is no match
+        return None
+    return Match(event_id=row.id, match_type="embedding", match_score=1.0 - float(row.dist))
 
 
 GIST_CANDIDATES = 5

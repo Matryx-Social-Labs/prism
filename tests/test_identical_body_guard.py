@@ -128,6 +128,22 @@ async def test_the_guard_reads_only_a_body_within_its_distance(factor, refused):
         await _purge(*seeded)
 
 
+async def test_a_nan_distance_is_not_a_body_within_the_guard():
+    """A zero vector has no cosine distance (pgvector answers NaN); the old SQL
+    predicate rejected it, and so must the comparison in Python."""
+    if clustering._scale().get("identical_body") is None:
+        pytest.skip("identical-body guard is off for this model")
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seeded = await _seed(uuid.uuid4().hex[:8])
+    try:
+        async with session_scope() as s:
+            got = await clustering._boilerplate_body(s, [0.0] * 768, "ED chargesheets EaseMyTrip promoter", None)
+        assert got is False
+    finally:
+        await _purge(*seeded)
+
+
 async def test_an_identical_body_under_its_own_headline_still_merges():
     """The same story re-filed under a second URL with a reworded headline."""
     if not await _db_reachable():

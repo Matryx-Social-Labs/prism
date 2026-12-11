@@ -119,9 +119,10 @@ class _Feed:
     """One source's watermark row, a feed that answers `answer` (a status, or an
     exception to raise), and the founder alerts sent."""
 
-    def __init__(self, monkeypatch, watermark: dict | None = None, answer=403):
+    def __init__(self, monkeypatch, watermark: dict | None = None, answer=403, body: str | None = None):
         self.wm = dict(watermark or {"rss_last_success_at": LAST_DELIVERY})
         self.answer = answer
+        self.body = FEED_XML if body is None else body
         self.fetches = 0
         self.alerts: list[tuple] = []
 
@@ -151,7 +152,7 @@ class _Feed:
             self.fetches += 1
             if isinstance(self.answer, Exception):
                 raise self.answer
-            return httpx.Response(self.answer, text=FEED_XML if self.answer == 200 else "", request=request)
+            return httpx.Response(self.answer, text=self.body if self.answer == 200 else "", request=request)
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             return await rss._collect_one(client, rss.FeedSpec("test", "https://example.test/feed"),
@@ -179,6 +180,7 @@ async def test_a_feed_is_refused_once_after_twelve_failed_polls(monkeypatch, ans
     assert len(refused) == 1 and refused[0]["log_level"] == "error"
     assert refused[0]["status"] == status and refused[0]["fail_count"] == rss.FEED_REFUSED_AFTER
     assert refused[0]["last_success_at"] == LAST_DELIVERY
+    assert refused[0]["error"] == feed.wm["rss_last_error"] and refused[0]["error"]
     [(key, _subject, body, every)] = feed.alerts
     assert key == "feed_refused:test" and every == 24
     assert "test" in body and str(rss.FEED_REFUSED_AFTER) in body and LAST_DELIVERY in body
@@ -229,4 +231,65 @@ async def test_a_failure_to_persist_is_ours_and_not_counted_against_the_feed(mon
 
     monkeypatch.setattr(rss, "persist_envelopes", broken)
     await feed.poll()
-    assert feed.wm["rss_fail_count"] == 3 and feed.alerts == []
+    # The feed answered: the count is cleared, so a refused feed does not keep resting.
+    assert feed.wm["rss_fail_count"] == 0 and feed.alerts == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer, body, counted", [
+    (200, "<html><head><title>Checking your browser</title></head><body></body></html>", True),
+    (202, "", True),  # the challenge Madhyamam serves: 202, empty body
+    (200, "<?xml version='1.0'?><rss version='2.0'><channel><title>T</title></channel></rss>", False),
+], ids=["html-200", "empty-202", "valid-empty-feed"])
+async def test_an_answer_that_is_not_a_feed_counts_as_a_failure(monkeypatch, answer, body, counted):
+    feed = _Feed(monkeypatch, {"rss_fail_count": 3, "rss_last_success_at": LAST_DELIVERY}, answer=answer, body=body)
+    await feed.poll()
+    assert feed.wm["rss_fail_count"] == (4 if counted else 0)
+
+
+@pytest.mark.asyncio
+async def test_our_own_watermark_write_failing_on_a_304_is_not_the_feeds_failure(monkeypatch):
+    feed = _Feed(monkeypatch, {"rss_fail_count": 3, "rss_etag": '"same"'}, answer=304)
+    writes = []
+
+    async def flaky(_slug, value):
+        writes.append(value)
+        if len(writes) == 1:
+            raise RuntimeError("database down")
+        feed.wm = dict(value)
+
+    monkeypatch.setattr(rss, "set_watermark", flaky)
+    await feed.poll()
+    assert len(writes) == 1 and feed.wm["rss_fail_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_watermark_skips_the_poll_without_wiping_the_row(monkeypatch):
+    feed = _Feed(monkeypatch, {"rss_fail_count": 3, "rss_etag": '"same"'})
+
+    async def down(_slug):
+        raise RuntimeError("database down")
+
+    writes = []
+
+    async def save(_slug, value):  # an assertion raised here would be caught by the collector
+        writes.append(value)
+
+    monkeypatch.setattr(rss, "get_watermark", down)
+    monkeypatch.setattr(rss, "set_watermark", save)
+    assert await feed.poll() == 0
+    assert feed.fetches == 0 and writes == [], "a watermark was written without reading the old one"
+
+
+@pytest.mark.asyncio
+async def test_a_broken_alert_path_does_not_break_the_poll(monkeypatch):
+    feed = _Feed(monkeypatch, {"rss_fail_count": rss.FEED_REFUSED_AFTER - 1, "rss_last_success_at": LAST_DELIVERY})
+
+    async def broken(*_a, **_k):
+        raise RuntimeError("smtp down")
+
+    monkeypatch.setattr(alerts, "notify", broken)
+    with capture_logs() as logs:
+        assert await feed.poll() == 0
+    assert [x["log_level"] for x in logs if x["event"] == "feed_alert_failed"] == ["error"]
+    assert feed.wm["rss_fail_count"] == rss.FEED_REFUSED_AFTER
