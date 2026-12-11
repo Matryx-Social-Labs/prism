@@ -3,6 +3,15 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.64] - 2026-12-11
+
+### Docs — what a burst of statement timeouts on unrelated routes means (T-096)
+- **`docs/DEPLOYMENT.md`, Troubleshooting:** the database runs with 128 MB of shared buffers on 19 GB of data,
+  so reads depend on the file cache inside the container's memory limit. Postgres logged 2 statement timeouts
+  in the 18 days before the limit was set to 6 GB and 286 in the 31 hours after. The row gives the commands
+  that count them per hour and name the queries, and says why `blks_read` does not answer the question.
+- No code changes. The queries and the pipeline's handling are follow-ups T-096-b and T-096-c.
+
 ## [0.0.141.62] - 2026-12-11
 
 ### Changed — a story's centroid is stored, not recomputed per record (T-011 phase 2a)
