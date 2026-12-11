@@ -419,8 +419,8 @@ written. Treat it as background, not a spec.
 
 `handle_raw_item()` (`classification/consumer.py`) picks one of two paths per item:
 
-1. **Deterministic single-topic feed path** — the feed declares a fixed `sector` in its
-   `FeedSpec` (`ingestion/rss.py`): built with `confidence=0.8`, `role_interests=["markets"]` iff
+1. **Deterministic single-topic feed path** — the feed's `sources` row declares a fixed
+   `sector`: built with `confidence=0.8`, `role_interests=["markets"]` iff
    sector is finance/business. Only genuinely single-topic feeds declare one (ESPNcricinfo, RBI):
    Mint, BusinessLine and ET's general feeds did until 2026-09-27 and filed a Punjab campus
    protest under Business & Markets, skipping the gate entirely.

@@ -54,3 +54,22 @@ def test_only_public_http_urls_are_fetched():
     for bad in ["http://127.0.0.1/x.jpg", "http://169.254.169.254/latest/meta-data", "http://10.0.0.5/a.png", "http://[::1]/a.png", "file:///etc/passwd", "ftp://example.com/a.jpg", "http://localhost/a.jpg", ""]:
         assert public_http_url(bad) is False, bad
     assert public_http_url("https://ichef.bbci.co.uk/ace/ws/800/a.jpg.webp") is True
+
+
+async def test_the_request_hook_resolves_off_the_event_loop(monkeypatch):
+    """getaddrinfo blocks: on the loop it stalls every concurrent feed and page fetch."""
+    import threading
+
+    import httpx
+
+    from common import imagehash
+
+    threads = []
+
+    def public(url):
+        threads.append(threading.current_thread())
+        return True
+
+    monkeypatch.setattr(imagehash, "public_http_url", public)
+    await imagehash.refuse_non_public(httpx.Request("GET", "https://example.org/"))
+    assert threads and threads[0] is not threading.main_thread()
