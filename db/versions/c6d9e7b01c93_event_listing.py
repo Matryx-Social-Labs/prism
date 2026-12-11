@@ -22,26 +22,25 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.exc import IntegrityError
 
 revision: str = "c6d9e7b01c93"
 down_revision: str | None = "71405fdc1fd5"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-# Small, so the row locks below are held for a moment: a writer that holds one
-# of a batch's records and wants another would deadlock with it, and one of the
-# two is then cancelled (the worker retries; this migration can be run again).
 BATCH = 1000
+RETRIES = 3
 
-# FOR SHARE: a merge or a new report on these records waits for the batch
-# rather than leaving a stale row; ON CONFLICT DO NOTHING keeps what the
-# trigger wrote since, and makes a re-run harmless.
-_BACKFILL = sa.text(
-    f"""
+# No row locks: locking 228k records to read them would dirty the whole 330 MB
+# heap. ON CONFLICT DO NOTHING keeps what the trigger wrote meanwhile (a new
+# report) and makes a re-run harmless; the two things it cannot see are below.
+_BATCH = sa.text(
+    """
     WITH b AS (
         SELECT id, first_seen_at, regions, merged_into, projection->'source_slugs' AS slugs
         FROM events WHERE (CAST(:last AS uuid) IS NULL OR id > CAST(:last AS uuid))
-        ORDER BY id LIMIT {BATCH} FOR SHARE
+        ORDER BY id LIMIT :batch
     ), ins AS (
         INSERT INTO event_listing SELECT id, first_seen_at, regions, slugs FROM b
         WHERE merged_into IS NULL ON CONFLICT DO NOTHING
@@ -49,6 +48,30 @@ _BACKFILL = sa.text(
     SELECT id FROM b ORDER BY id DESC LIMIT 1
     """
 )
+# A record merged between a batch's read and its insert: the trigger found no
+# row to drop. Run after the last batch, when every row is there to be dropped.
+_MERGED = sa.text(
+    "DELETE FROM event_listing l USING events e WHERE e.id = l.event_id AND e.merged_into IS NOT NULL"
+)
+
+
+def backfill(bind, batch: int = BATCH) -> None:
+    """One statement a batch, each its own transaction (the caller is in autocommit)."""
+    last, failures = None, 0
+    while True:
+        try:
+            nxt = bind.execute(_BATCH, {"last": last, "batch": batch}).scalar()
+        except IntegrityError:
+            # A record deleted between the read and the insert fails the foreign
+            # key: the same batch read again no longer holds it.
+            failures += 1
+            if failures > RETRIES:
+                raise
+            continue
+        if nxt is None:
+            break
+        last = nxt
+    bind.execute(_MERGED)
 
 
 def upgrade() -> None:
@@ -93,14 +116,16 @@ def upgrade() -> None:
     # Commits the table and the trigger first, so writers wait only for the
     # instant of CREATE TRIGGER; then the backfill, a batch a statement.
     with op.get_context().autocommit_block():
+        # An insert waits for a writer that has the same record's row in an open
+        # transaction; the connection's lock_timeout would fail the batch instead.
         op.execute("SET lock_timeout = 0")
         op.execute("SET statement_timeout = 0")
-        bind = op.get_bind()
-        last = None
-        while (last := bind.execute(_BACKFILL, {"last": last}).scalar()) is not None:
-            pass
-        op.execute("RESET statement_timeout")
-        op.execute("RESET lock_timeout")
+        try:
+            backfill(op.get_bind())
+            op.execute("ANALYZE event_listing")  # no statistics until autovacuum otherwise
+        finally:
+            op.execute("RESET statement_timeout")
+            op.execute("RESET lock_timeout")
 
 
 def downgrade() -> None:
