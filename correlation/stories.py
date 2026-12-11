@@ -100,35 +100,6 @@ async def _facts_by_story(session: AsyncSession, members: dict[str, list[str]]) 
             for r in rows}
 
 
-_NO_FACTS = {"cast": [], "hero_event_id": None, "hero_title": None, "hero_en_title": None, "sector": None,
-             "regions": []}
-
-
-async def _community_facts(session: AsyncSession, member_ids: list[str]) -> dict:
-    """Aggregate the display + ranking facts for a community from its members."""
-    agg = (
-        await session.execute(
-            text(
-                f"""
-                SELECT count(DISTINCT COALESCE(s.publisher, s.slug)) AS total_sources,
-                       count(DISTINCT COALESCE(s.publisher, s.slug)) FILTER (
-                           WHERE em.created_at > now() - interval '{HEAT_H} hours'
-                       ) AS recent_sources
-                FROM event_memberships em
-                JOIN articles a ON a.id = em.article_id
-                JOIN raw_items ri ON ri.id = a.raw_item_id
-                JOIN sources s ON s.id = ri.source_id AND s.source_type = 'rss'
-                WHERE em.event_id = ANY(CAST(:ids AS uuid[]))
-                """
-            ),
-            {"ids": member_ids},
-        )
-    ).mappings().one()
-    facts = (await _facts_by_story(session, {"": member_ids})).get("", _NO_FACTS)
-    return {"total_sources": int(agg["total_sources"] or 0), "recent_sources": int(agg["recent_sources"] or 0),
-            **facts}
-
-
 def _label(cast: list[str], hero_title: str | None, hero_en_title: str | None = None) -> str:
     """The story's headline, not its cast list.
 
@@ -666,10 +637,18 @@ RETURNING st.status
 # so the guard skips it (its sum carried that addend) and the next pass heals it.
 _HEAL_SUMS = f"""
 WITH big AS MATERIALIZED ({_big_sql("now()")}),
-total AS (SELECT big.story_id, sum(a.gist_embedding) AS g FROM big {_MEMBER_GISTS} GROUP BY big.story_id)
-UPDATE stories st SET gist_sum = total.g
+total AS (SELECT big.story_id, sum(a.gist_embedding) AS g FROM big {_MEMBER_GISTS} GROUP BY big.story_id),
+healed AS (
+    UPDATE stories st SET gist_sum = total.g
+    FROM big LEFT JOIN total ON total.story_id = big.story_id
+    WHERE st.id = big.story_id AND st.last_updated_at = big.last_updated_at
+      AND st.gist_sum IS DISTINCT FROM total.g
+    RETURNING st.id
+)
+SELECT (SELECT count(*) FROM healed) AS healed,
+       count(*) FILTER (WHERE CASE WHEN big.story_id IN (SELECT id FROM healed) THEN total.g IS NULL
+                                   ELSE big.gist_sum IS NULL END) AS still_null
 FROM big LEFT JOIN total ON total.story_id = big.story_id
-WHERE st.id = big.story_id AND st.last_updated_at = big.last_updated_at
 """
 
 _TOUCHED = f"""
@@ -715,7 +694,9 @@ async def refresh_stories(session: AsyncSession, *, everything: bool = False) ->
     Every read comes before the first write: no story row is locked across them
     (assign_story's _join waits on those locks)."""
     relabels = await _relabels(session, everything)
-    await session.execute(text(_HEAL_SUMS), {"big": BIG_STORY})
+    heal = (await session.execute(text(_HEAL_SUMS), {"big": BIG_STORY})).one()
+    # still_null: big in-window stories left unknown (no gisted member, or skipped by the guard)
+    logger.info("story_sums_healed", healed=heal.healed, still_null=heal.still_null)
     states = (await session.execute(text(_REFRESH), {"everything": everything})).scalars().all()
     if relabels:
         await session.execute(text(_RELABEL), {"rows": json.dumps(relabels)})

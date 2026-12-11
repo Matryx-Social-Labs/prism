@@ -121,11 +121,17 @@ async def test_big_story_centroids_from_the_stored_sum_match_the_average():
     tag = uuid.uuid4().hex[:6]
     async with session_scope() as s:
         g1, g2 = _direction(), _direction()
-        await _story(s, g1, stories.BIG_STORY, f"one {tag}")
-        await _story(s, g2, stories.BIG_STORY, f"two {tag}")
+        one, _ = await _story(s, g1, stories.BIG_STORY, f"one {tag}")
+        two, _ = await _story(s, g2, stories.BIG_STORY, f"two {tag}")
         rec = await stories._record(s, await _event_with_member(s, f"Probe {tag}", _at(g1, 0.05)))
         got, want = await stories._big_story_centroids(s, rec), await _oracle(s, rec)
-        assert len(want) == 2 and _same_proposals(got, want)
+        assert got[0].story_id == want[0].story_id == one and abs(float(got[0].d) - float(want[0].d)) < 1e-5
+        # Swap the stored sums: the ranking follows what is stored, not the members.
+        await s.execute(text("UPDATE stories x SET gist_sum = y.gist_sum FROM stories y "
+                             "WHERE (x.id, y.id) IN ((CAST(:a AS uuid), CAST(:b AS uuid)), (CAST(:b AS uuid), CAST(:a AS uuid)))"),
+                        {"a": str(one), "b": str(two)})
+        got = await stories._big_story_centroids(s, rec)
+        assert got[0].story_id == two and abs(float(got[0].d) - float(want[0].d)) < 1e-5
         await s.rollback()
 
 
@@ -161,39 +167,120 @@ async def test_absorb_adds_the_absorbed_storys_sum():
         await s.execute(text("UPDATE stories SET gist_sum = NULL WHERE id = :s"), {"s": str(unknown)})
         await stories.absorb(s, into, unknown)
         assert await _stored(s, into) is None, "an unknown addend makes the sum unknown, never partial"
+        known, _ = await _story(s, _direction(), 2, f"known {tag}")
+        await stories.absorb(s, into, known)
+        assert await _stored(s, into) is None, "an unknown target stays unknown, never just the addend"
         await s.rollback()
+
+
+async def _blocked(statement: str) -> None:
+    """Return once another session waits on a row lock in `statement`; fail after 5 s."""
+    deadline = asyncio.get_running_loop().time() + 5
+    while asyncio.get_running_loop().time() < deadline:
+        async with session_scope() as s:
+            if (await s.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                                     "AND wait_event_type = 'Lock' AND query LIKE :q"),
+                                {"q": f"%{statement}%"})).scalar_one():
+                return
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"nothing waited on a row lock in {statement!r}")
+
+
+async def _drop(sid: uuid.UUID, eids: list[uuid.UUID]) -> None:
+    """Remove a committed fixture story and its records."""
+    async with session_scope() as s:
+        await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(sid)})
+        await s.execute(text("DELETE FROM stories WHERE id = :s"), {"s": str(sid)})
+        await s.execute(text(
+            "WITH m AS (DELETE FROM event_memberships WHERE event_id = ANY(CAST(:e AS uuid[])) RETURNING article_id), "
+            "a AS (DELETE FROM articles WHERE id IN (SELECT article_id FROM m) RETURNING raw_item_id), "
+            "r AS (DELETE FROM raw_items WHERE id IN (SELECT raw_item_id FROM a) RETURNING source_id) "
+            "DELETE FROM sources WHERE id IN (SELECT source_id FROM r)"), {"e": [str(e) for e in eids]})
+        await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"), {"e": [str(e) for e in eids]})
+
+
+async def _held_join(eid: uuid.UUID, sid: uuid.UUID, wrote: asyncio.Event, release: asyncio.Event) -> None:
+    """A join whose transaction stays open, holding the story row, until `release`."""
+    async with session_scope() as s:
+        await stories._join(s, await stories._record(s, eid), sid, 0.9, "event")
+        wrote.set()
+        await release.wait()
 
 
 async def test_two_joins_at_once_both_land_in_the_sum():
     """`gist_sum = gist_sum + v` re-reads the row a concurrent join committed."""
     if not await _db_reachable():
         pytest.skip("no database")
-    tag = uuid.uuid4().hex[:6]
-    g = _direction()
+    tag, g = uuid.uuid4().hex[:6], _direction()
     async with session_scope() as s:
-        founder, a, b = [await _event_with_member(s, f"Race {k} {tag}", _at(g, 0.1)) for k in range(3)]
-        sid = await stories._found(s, await stories._record(s, founder), "shadow")
-    first_wrote = asyncio.Event()
+        eids = [await _event_with_member(s, f"Race {k} {tag}", _at(g, 0.1)) for k in range(3)]
+        sid = await stories._found(s, await stories._record(s, eids[0]), "shadow")
+    wrote, release = asyncio.Event(), asyncio.Event()
 
-    async def join(eid, *, hold: bool) -> None:
+    async def join(eid) -> None:
         async with session_scope() as s:
             await stories._join(s, await stories._record(s, eid), sid, 0.9, "event")
-            if hold:
-                first_wrote.set()
-                await asyncio.sleep(0.3)  # the second join waits on this row lock
-
-    async def second() -> None:
-        await first_wrote.wait()
-        await join(b, hold=False)
 
     try:
-        await asyncio.gather(join(a, hold=True), second())
+        first = asyncio.create_task(_held_join(eids[1], sid, wrote, release))
+        await wrote.wait()
+        second = asyncio.create_task(join(eids[2]))
+        await _blocked("UPDATE stories SET member_event_ids")
+        release.set()
+        await asyncio.gather(first, second)
         async with session_scope() as s:
             assert _close(await _stored(s, sid), await _member_sum(s, sid))
     finally:
+        release.set()
+        await _drop(sid, eids)
+
+
+async def test_the_heal_skips_a_story_a_join_changed_under_it():
+    """Refresh computes the sums from its snapshot; a join that commits while the
+    heal waits on its row must not be overwritten by a sum missing its record."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag, g = uuid.uuid4().hex[:6], _direction()
+    async with session_scope() as s:
+        sid, eids = await _story(s, g, stories.BIG_STORY, tag)
+        await s.execute(text("UPDATE stories SET gist_sum = NULL WHERE id = :s"), {"s": str(sid)})
+        eids.append(await _event_with_member(s, f"Late record {tag}", _at(g, 0.1)))
+    wrote, release = asyncio.Event(), asyncio.Event()
+
+    async def refresh() -> None:
         async with session_scope() as s:
-            await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(sid)})
-            await s.execute(text("DELETE FROM stories WHERE id = :s"), {"s": str(sid)})
+            await stories.refresh_stories(s)
+
+    try:
+        join = asyncio.create_task(_held_join(eids[-1], sid, wrote, release))
+        await wrote.wait()
+        heal = asyncio.create_task(refresh())
+        await _blocked("healed AS")
+        release.set()
+        await asyncio.gather(join, heal)
+        async with session_scope() as s:
+            stored = await _stored(s, sid)
+            assert stored is None or _close(stored, await _member_sum(s, sid)), "a stale sum missed the join"
+    finally:
+        release.set()
+        await _drop(sid, eids)
+
+
+async def test_the_heal_replaces_a_wrong_sum_and_leaves_a_right_one_alone():
+    """A record merge (correlation/merge.py) leaves a known but wrong sum."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with session_scope() as s:
+        sid, _ = await _story(s, _direction(), stories.BIG_STORY, uuid.uuid4().hex[:6])
+        await s.execute(text("UPDATE stories SET gist_sum = CAST(:v AS vector) WHERE id = :s"),
+                        {"s": str(sid), "v": _vec_text(_direction())})
+        await stories.refresh_stories(s)
+        assert _close(await _stored(s, sid), await _member_sum(s, sid))
+        ctid = (await s.execute(text("SELECT ctid::text FROM stories WHERE id = :s"), {"s": str(sid)})).scalar_one()
+        await stories.refresh_stories(s)
+        assert (await s.execute(text("SELECT ctid::text FROM stories WHERE id = :s"),
+                                {"s": str(sid)})).scalar_one() == ctid, "a right sum is not rewritten"
+        await s.rollback()
 
 
 async def _extra_member(s, eid: uuid.UUID) -> None:
@@ -220,6 +307,24 @@ async def _cast_member(s, name: str, eids: list[uuid.UUID]) -> None:
                         {"i": str(uuid.uuid4()), "e": str(e), "x": str(ent)})
 
 
+async def _refresh_counted(s) -> int:
+    """refresh_stories, returning the statements it ran."""
+    statements = 0
+    execute = s.execute
+
+    async def counted(*args, **kwargs):
+        nonlocal statements
+        statements += 1
+        return await execute(*args, **kwargs)
+
+    s.execute = counted
+    try:
+        await stories.refresh_stories(s)
+    finally:
+        s.execute = execute
+    return statements
+
+
 async def test_one_refresh_relabels_every_touched_story_in_a_fixed_number_of_statements():
     """Labels as the per-story loop gave them (hero's readable title, else its
     English headline, a running story keeps its title), from one read of every
@@ -233,6 +338,7 @@ async def test_one_refresh_relabels_every_touched_story_in_a_fixed_number_of_sta
         b = [await _event_with_member(s, f"दिल्ली में बारिश {tag}", _direction()),
              await _event_with_member(s, f"Bravo other {tag}", _direction())]
         c = [await _event_with_member(s, f"Charlie {k} {tag}", _direction()) for k in range(2)]
+        d = [await _event_with_member(s, f"Delta {k} {tag}", _direction()) for k in range(2)]
         for hero in (a[0], b[0], c[1]):
             await _extra_member(s, hero)
         await s.execute(text("UPDATE events SET projection = CAST(:p AS jsonb) WHERE id = :e"),
@@ -240,18 +346,10 @@ async def test_one_refresh_relabels_every_touched_story_in_a_fixed_number_of_sta
         await s.execute(text("UPDATE events SET regions = ARRAY['IN-TN','IN-KA'] WHERE id = :e"), {"e": str(a[1])})
         await _cast_member(s, f"Person {tag}", a)
         sa, sb = await _story_of_records(s, a), await _story_of_records(s, b)
+        with_two = await _refresh_counted(s)
         sc = await _story_of_records(s, c, scope=f"A running story {tag}")
-        statements = 0
-        execute = s.execute
-
-        async def counted(*args, **kwargs):
-            nonlocal statements
-            statements += 1
-            return await execute(*args, **kwargs)
-
-        s.execute = counted
-        await stories.refresh_stories(s)
-        s.execute = execute
+        await _story_of_records(s, d)
+        with_four = await _refresh_counted(s)
         rows = {r.id: r for r in (await s.execute(text(
             'SELECT id, label, "cast", hero_event_id, regions FROM stories WHERE id = ANY(CAST(:i AS uuid[]))'),
             {"i": [str(sa), str(sb), str(sc)]})).all()}
@@ -259,5 +357,5 @@ async def test_one_refresh_relabels_every_touched_story_in_a_fixed_number_of_sta
         assert rows[sa].cast == [f"Person {tag}"] and rows[sa].regions == ["IN-KA", "IN-TN"]
         assert (rows[sb].label, rows[sb].hero_event_id) == (f"Rain in Delhi {tag}", b[0])
         assert (rows[sc].label, rows[sc].hero_event_id) == ("x", c[1]), "a running story keeps its title"
-        assert statements <= 5, f"{statements} statements: relabelled per story"
+        assert with_four == with_two, f"{with_two} statements for two stories, {with_four} for four"
         await s.rollback()
