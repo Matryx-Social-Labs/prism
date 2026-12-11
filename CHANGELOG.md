@@ -8,7 +8,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ### Fixed — the feed, subject, entity, entity-sitemap and search queries pick their rows on the listing (T-096-b phase 2)
 - **Why:** these still filtered or sorted on `events`, so each walked its heap or unpacked `projection` for
   rows it never returned. Measured on production on 2026-12-11, cold: the count under one subject 18.5 s
-  (projection read on 73,631 records), the entity sitemap 26.0 s (933,000 buffers), a state's feed 11.7 s
+  (projection read on 73,631 records), the entity sitemap 26.0 s (933,247 buffers from memory and 246,149 from disk), a state's feed 11.7 s
   (692,650 records walked for 1,125 kept), search 27.4 s. The API cancels a statement at 30 s.
 - **What changed:** each query chooses its rows on `event_listing` (phase 1's table) and opens `events` by
   primary key only for the rows it returns. The subject counts, the entity counts and the entity sitemap
@@ -19,8 +19,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   entity, so those copies were counted twice.
 - **Search is not fixed.** It gets the same rule from the listing and nothing else; its 27.4 s statement
   still scans `events` (T-096-e).
-- **Tests:** a test fails if any of the 14 statements filters, sorts or joins on `projection` again, or
-  reads `events` other than by key; new tests pin that a CVE-only record stays on entity, subject and
+- **Tests:** a test fails if any of the 14 statements filters, sorts or joins on `projection` again; nine
+  of them must read `events` by key only, four not at all (search is exempt); new tests pin that a CVE-only record stays on entity, subject and
   search pages and that a record with no outlet stays in the feed.
 - **Test database:** three older fixtures left stalled articles behind on every run until two recovery
   tests failed; they now clean up, and a run starts by emptying `raw_items` in the test database.
