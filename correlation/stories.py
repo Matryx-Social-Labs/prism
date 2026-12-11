@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 from sqlalchemy import Row, text
@@ -236,15 +238,61 @@ def _big_sql(at: str) -> str:
 """
 
 
+# Finding the big stories scans the window's stories and groups their story_events
+# (127 ms p50 on production, spikes to 7.6 s, on every placement and under the
+# lock); handed the ids, the read is 1.7 ms p50. So a now-ish record (first
+# reported within NOW_ISH_H) reads ids found at most BIG_IDS_TTL_S ago, over a
+# window NOW_ISH_H wider, and the window, merges, size and sums are re-read per
+# record. ponytail: inside the TTL a story is not proposed by its centroid until
+# the ids are found again when it crosses BIG_STORY records or is a new running
+# story (2-8 stories a day on production), or when it sat idle past the window
+# and a new member revives it; its nearest members still propose it. Upgrade
+# path: recompute the ids in refresh_stories, or add a story to the list in _join
+# when it crosses BIG_STORY. Per process, not shared; two placements racing to
+# fill it both find the same ids, and the last write wins harmlessly.
+BIG_IDS_TTL_S = 600
+NOW_ISH_H = 24
+_big_ids: tuple[float, list[str]] | None = None  # (monotonic time found, story ids)
+
+# The size test is the discovery's (BIG_STORY records or a running story), read
+# from ix_story_events_story and stopped at BIG_STORY rows per story: a record
+# merge (correlation/merge.py) deletes story_events rows, so a story can shrink.
+_BIG_BY_IDS = f"""
+    SELECT s.id AS story_id, s.gist_sum FROM stories s
+    WHERE s.id = ANY(CAST(:ids AS uuid[])) AND s.merged_into IS NULL
+      AND s.last_updated_at >= CAST(:at AS timestamptz) - interval '{WINDOW_DAYS} days'
+      AND (s.scope IS NOT NULL
+           OR (SELECT count(*) FROM (SELECT 1 FROM story_events se WHERE se.story_id = s.id LIMIT :big) n) >= :big)
+"""
+
+
+async def _big_story_ids(session: AsyncSession) -> list[str]:
+    sql = _big_sql(f"(now() - interval '{NOW_ISH_H} hours')")
+    return [str(r.story_id) for r in await session.execute(text(sql), {"big": BIG_STORY})]
+
+
+async def _cached_big_ids(session: AsyncSession, at: datetime) -> list[str] | None:
+    """The big stories' ids for a now-ish record; None (find them in the query, as
+    before) for an older one: tools/assign_stories and backfills."""
+    global _big_ids
+    if at < datetime.now(UTC) - timedelta(hours=NOW_ISH_H):
+        return None
+    if _big_ids is None or time.monotonic() - _big_ids[0] >= BIG_IDS_TTL_S:
+        _big_ids = (time.monotonic(), await _big_story_ids(session))
+    return _big_ids[1]
+
+
 async def _big_story_centroids(session: AsyncSession, rec):
     """The big stories moving in the window whose centroid is nearest the record:
     the stored sum (cosine distance is scale-free, so it ranks as the average),
     or the average of the member gists while the sum is unknown (NULL)."""
+    ids = await _cached_big_ids(session, rec.at)
+    big = _big_sql("CAST(:at AS timestamptz)") if ids is None else _BIG_BY_IDS
     return (
         await session.execute(
             text(
                 f"""
-                WITH big AS MATERIALIZED ({_big_sql("CAST(:at AS timestamptz)")})
+                WITH big AS MATERIALIZED ({big})
                 SELECT story_id, gist_sum <=> CAST(:vec AS vector) AS d FROM big WHERE gist_sum IS NOT NULL
                 UNION ALL
                 SELECT big.story_id, avg(a.gist_embedding) <=> CAST(:vec AS vector) AS d
@@ -255,13 +303,50 @@ async def _big_story_centroids(session: AsyncSession, rec):
                 LIMIT :k
                 """
             ),
-            {"vec": rec.gist, "at": rec.at, "big": BIG_STORY, "k": CENTROID_CANDIDATES},
+            {"vec": rec.gist, "at": rec.at, "big": BIG_STORY, "k": CENTROID_CANDIDATES, "ids": ids},
         )
     ).all()
 
 
 def _report_block(rec) -> str:
     return f"First reported {rec.at:%Y-%m-%d %H:%M}.\nHeadline: {rec.title}\nSummary: {(rec.summary or '')[:400]}"
+
+
+async def _near_members(session: AsyncSession, story_id: uuid.UUID, rec) -> list[str]:
+    """Titles of the story's NEAR_MEMBERS members nearest the record (PRISM_STORY_NEAR).
+    A prepared statement's first five runs per connection get a custom plan (HNSW
+    for a story of ~733+ members), the rest a generic one that sorts every member
+    (856-1,407 ms on a 6,114-record story). exact: `+ 0` keeps the planner off the
+    index on every run. ann: a custom plan on every run, so the planner picks the
+    index for a big story (10.4 ms p50 on the largest) and a sort for a small one;
+    the SET LOCALs hold to the end of the transaction."""
+    dist = "a.gist_embedding <=> CAST(:vec AS vector)"
+    if get_settings().prism_story_near == "ann":
+        await ann_scan(session)  # story_merge reads blocks without _candidates' scan settings
+        # Both stay in force for the rest of the transaction: every later statement
+        # is custom-planned (each planned afresh, under a millisecond), and
+        # story_merge's other vector query orders a CTE, so no index serves it.
+        await session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
+    else:
+        dist = f"({dist}) + 0"
+    return list(
+        (
+            await session.execute(
+                text(
+                    f"""
+                    SELECT e.title FROM story_events x
+                    JOIN events e ON e.id = x.event_id AND e.merged_into IS NULL
+                    JOIN stories s ON s.id = x.story_id
+                    JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
+                    JOIN articles a ON a.id = m.article_id
+                    WHERE x.story_id = :s AND e.id IS DISTINCT FROM s.anchor_event_id AND a.gist_embedding IS NOT NULL
+                    ORDER BY {dist} LIMIT :n
+                    """
+                ),
+                {"s": str(story_id), "vec": rec.gist, "n": NEAR_MEMBERS},
+            )
+        ).scalars().all()
+    )
 
 
 async def _story_block(session: AsyncSession, story_id: uuid.UUID, rec) -> str:
@@ -284,26 +369,7 @@ async def _story_block(session: AsyncSession, story_id: uuid.UUID, rec) -> str:
             {"s": str(story_id)},
         )
     ).one()
-    near: list[str] = []
-    if rec.gist is not None:
-        near = list(
-            (
-                await session.execute(
-                    text(
-                        """
-                        SELECT e.title FROM story_events x
-                        JOIN events e ON e.id = x.event_id AND e.merged_into IS NULL
-                        JOIN stories s ON s.id = x.story_id
-                        JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
-                        JOIN articles a ON a.id = m.article_id
-                        WHERE x.story_id = :s AND e.id IS DISTINCT FROM s.anchor_event_id AND a.gist_embedding IS NOT NULL
-                        ORDER BY a.gist_embedding <=> CAST(:vec AS vector) LIMIT :n
-                        """
-                    ),
-                    {"s": str(story_id), "vec": rec.gist, "n": NEAR_MEMBERS},
-                )
-            ).scalars().all()
-        )
+    near = await _near_members(session, story_id, rec) if rec.gist is not None else []
     if s.scope:
         lines = [f"Running story: {s.scope}"]
     else:

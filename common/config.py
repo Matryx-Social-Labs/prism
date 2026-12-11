@@ -185,6 +185,10 @@ class Settings(BaseSettings):
     # as soon as its founding commits, not inside the debounced analysis.
     # off | shadow (decide early, write nothing, log agreement with the late assign) | on.
     prism_story_loop: Literal["off", "shadow", "on"] = "off"
+    # The judge's two members of a story nearest the record: exact (every member
+    # sorted) or ann (the HNSW index for a big story; 124 of 136 index-served
+    # pairs had the same top 2 on production, 2026-12-11; the founder rules).
+    prism_story_near: Literal["exact", "ann"] = "exact"
     # The story merge pass (correlation/story_merge.py): a smaller story is absorbed
     # into a bigger one when its founding and latest reports each read as part of it
     # at the join floor + 0.15. off | shadow (log only) | live.
