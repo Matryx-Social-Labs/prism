@@ -32,8 +32,9 @@ headline's underline on hover; a phone has none.
 
 ## Anatomy
 
-DOM order (for-docs §2): `li.ri.row` > `div` (`a.open` > `h2|h3.row-h`, `p.whose`, `div.ri-m`, `p.state`, `span.read`)
-> `span.ri-c[role=img]` (`span.ri-n[dir=ltr]`, `span.ri-u`). The grid draws `.ri-c` in column 1.
+DOM order (D's `ui.js`, `UI.row`): `li.ri.row` > `div` (`a.open` > `h2|h3.row-h`, `p.whose`, `div.ri-m`, `p.state`,
+`span.read`) > `span.ri-c[role=img]` (`span.ri-n[dir=ltr]`, `span.ri-u`). The grid draws `.ri-c` in column 1. A
+one-outlet row has no `span.ri-c` at all.
 
 | part | token |
 |---|---|
@@ -46,10 +47,10 @@ DOM order (for-docs §2): `li.ri.row` > `div` (`a.open` > `h2|h3.row-h`, `p.whos
 | whose headline | `semantic.role.meta`, `ink-3`, `primitive.space.1` above |
 | facts line (`.ri-m`) | `semantic.role.meta`, `ink-3`: `{l} languages` · the latest time in `semantic.role.mono`; see [`count-and-meta.md`](count-and-meta.md) |
 | lens mark | `.lreads > .lread`: the lens's pane at `component.pane.size-small` and `{Lens} reading`, weight `.strong`, in the lens hue, at the facts line's end |
-| one source | `p.state` "One source so far", text 600 at `semantic.role.small`, `ink`, with its ring mark (`primitive.stroke.outline`) |
+| one source | `p.state` "One source so far", text 600 at `semantic.role.small`, `ink`, with its ring mark (`primitive.stroke.outline`), in column 2 under the facts; the count column stays empty |
 | read mark | `span.read`: the check icon and "Read", `semantic.role.meta`, `ink-2` |
 | target | `a.open::after` stretched over the `li`; the link is at least `primitive.size.target` (padding taken back by a negative margin) |
-| separator | none between the edition's and the chart's rows; a hairline (`primitive.stroke.hairline`, `semantic.{theme}.hair`) above the edition's list and between search's report rows |
+| separator | none between rows: every list of rows shares a count column, which draws the row's start (DESIGN.md Lines); a hairline (`primitive.stroke.hairline`, `semantic.{theme}.hair`) stands above the edition's list only |
 
 ## Variants
 
@@ -57,11 +58,13 @@ DOM order (for-docs §2): `li.ri.row` > `div` (`a.open` > `h2|h3.row-h`, `p.whos
   links to the item in the sequence; carries "Read" once opened in this visit.
 - **Chart row** (`ul.rows` under "Everything reported today"): headline `h3`, links to the record; filtered by the
   subject chips. From 1280 the chart runs in two columns and each row sizes its own count column (same formula).
-- **Search's report row** (`ol.rf-l`): headline `h3`, hairline between rows; at 1280 a chosen result fills the
-  detail pane (Selected below).
+- **Search's report row** (`ol.rf-l`): headline `h3`, no hairline between rows (phase-2b §9: border 0 on all 8);
+  at 1280 a chosen result fills the detail pane (Selected below).
 - **Under a lens**: the figure takes the lens hue and "{Lens} reading" appears on a row the chosen lens reads. A
   row it does not read stays in Reader form. Nothing reorders, filters or hides (DESIGN.md Lens behaviour).
-- **One source**: "One source so far" with its ring mark under the facts.
+- **One source** (k = 1): the count gives way to the words. No figure, no "outlet" and no count label: "One
+  source so far" with its ring mark, once, under the facts; the count column stays empty, so the headline keeps
+  the list's start (DESIGN.md Numbers).
 
 ## States
 
@@ -73,7 +76,7 @@ DOM order (for-docs §2): `li.ri.row` > `div` (`a.open` > `h2|h3.row-h`, `p.whos
 | focus | the 2 px ink ring and its ground halo on the row, not on the link (`.ri:has(a.open:focus-visible)`) | drawn |
 | disabled | does not apply: no reading component is ever disabled; a row that cannot open is not drawn (DESIGN.md Numbers) | |
 | busy | does not apply: rows arrive with their list; while it loads the list is the skeleton | |
-| selected | search at 1280 only: the pressed flood (`semantic.{theme}.flood-reader`) and `aria-current`; tone alone on screen (DESIGN.md Open items) | drawn (`.found.is-sel`) |
+| selected | search with the pane on (from 1280) only: the pressed flood (`semantic.{theme}.flood-reader`) and the 2 px ink edge at the row's inline start (DESIGN.md Lines; ink on ground 16.63 · 16.30); `aria-current="true"` on the row's link, never on the `li` | drawn (`.found.is-sel`, phase-2b §9) |
 | empty | a list with no rows draws no rows: Today prints "No edition today." and no edition list | drawn (`?state=empty`) |
 | error | a failed load draws no rows, only its error line and Try again | drawn (`?state=error`) |
 
@@ -83,51 +86,55 @@ DOM order (for-docs §2): `li.ri.row` > `div` (`a.open` > `h2|h3.row-h`, `p.whos
 
 | class | rule |
 |---|---|
-| compact-narrow | as compact; at 320 the smallest row measured 280 × 140 (measure.md §2) |
+| compact-narrow | as compact; at 320 the smallest row measured 280 × 140 (phase-2b §2) |
 | compact | full width inside `component.shell.gutter`; smallest row 350 × 116 at 390 |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact (728 × 92 at 768) |
 | expanded | one column from 1024 to 1279, the bar in the mast |
 | expanded-wide | the edition's rows beside the lead (556 × 92 at 1440); the chart in two columns, a count column per row |
 
-Sizes are rem; the row grows with the reader's text size. At 200% text the count column grows with it
-(128 / 128 / 173.9 px for two-, three- and four-digit figures, for-docs §2).
+Sizes are rem; the row grows with the reader's text size, and the count column with it (the list's grid track
+is at least `component.row.figure-column` and as wide as its widest figure, D's `tokens.css`, Rows).
 
 ## Content rules and limits
 
 - The headline wraps and is never cut; `text-wrap: balance`.
 - The figure is a count of outlets, never higher than N. Four- and five-digit figures are grouped and wrap whole.
-  The list's count column grows to its widest figure: measured gap to the headline 27 px ("41"), 12 px ("128",
-  "1,284"), every headline of the list at one start (for-docs §2).
+  The list's count column grows to its widest figure, so every headline of the list starts at one edge. A fixed
+  column is what let "1,284" overlap its headline (phase-2b §6).
 - One line of facts with at most two items: languages and time (DESIGN.md Density). A state ("One source so far")
   is separate from it and never cut.
-- No photograph on a row (spec 01, Decided #2).
+- No photograph on an edition row (spec 01, Decided #2). The chart's rows carry none in D either; spec 01 keeps
+  the chart's thumbnails (Open).
 - Devanagari and Kannada: the headline at step `3` and `primitive.lineHeight.indic-row` (1.55); least clear ink
-  gap between lines 5.0 / 4.5 / 5.5 / 5.5 px at 320 / 390 / 768 / 1440 (Kannada, for-docs §4).
+  gap between lines 5 / 6.5 / 6.5 / 6.5 px at 320 / 390 / 768 / 1440 (Kannada, phase-2b §1).
 - Urdu: the headline at `primitive.lineHeight.urdu-head` (2.2) and weight 400; least clear gap 4.72 / 2.7 / 2.33 /
-  2.33 px (for-docs §4). Nastaliq lines interleave by design; the gap is what is kept.
-- Right to left: the count column sits at the row's right (306 to 370 px at 390, for-docs §5); the figure stays
-  left to right (`dir=ltr`); the facts are isolated (`bdi`).
-- A headline not in the page's language carries its `lang` (and `dir`).
+  2.33 px (phase-2b §1, after the phase's own fixes). Nastaliq lines interleave by design; the gap is what is kept.
+- Right to left: the count column sits at the row's right (the figure at x 332 to 370 at 390, phase-2b §5); the
+  figure stays left to right (`dir=ltr`); the facts are isolated (`bdi`).
+- A headline not in the page's language carries its `lang` (and `dir`). One that runs the other way keeps its
+  `dir` and aligns to the page's start edge (`text-align: match-parent`), so it stays with its row: Latin
+  headlines on an Urdu page end at the row's edge, like their whose lines (phase-2b §9).
 
 ## Accessibility
 
 - **Role and name.** A `li` in a named list (`Today's edition, stories 2 to {n}`; the recap `Today's edition, {n}
   stories`). The one link's name is the headline. The count is `role="img"` named `{k} of the {N} outlets Prism
-  reads` and is not focusable.
+  reads` and is not focusable. A one-outlet row has no count image; "One source so far" is read once, as text.
 - **Reading order.** Headline, whose headline, facts, lens mark, state, Read, then the count (DESIGN.md Numbers);
   the grid draws the count first. Focus order is DOM order.
 - **Keyboard.** One Tab stop per row; Enter opens.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
   `primitive.radius.ring`, round the row, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`).
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` brings the whole row clear of the floating bar.
-- **Target and gap.** Each row is at least 44 px high (smallest 92 px, measure.md §2). Rows of one list abut (gap
+- **Target and gap.** Each row is at least 44 px high (smallest 92 px, phase-2b §2). Rows of one list abut (gap
   0): they are one list of equal targets, each at least 44 px, as segments of one control may (Decisions 11).
-- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 195 css px or 200% text (measure.md §4). The lens
-  mark wraps inside the row at 200% text (en 320: 152 × 73 px, 0 past the row, for-docs §7). Text spacing is not
-  measured yet.
-- **Contrast** (dark · light; DESIGN.md contrast table, measure.md §3): headline and figure, ink on ground 16.63 ·
+- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 195 css px or 200% text (phase-2b §4); the lens
+  mark wraps inside the row. Under the 1.4.12 text spacing at 390, in en, hi and ur, Today and search show no
+  sideways scroll, no clipped text and no overlapping rows (phase-2b §9).
+- **Contrast** (dark · light; DESIGN.md contrast table, phase-2b §3): headline and figure, ink on ground 16.63 ·
   16.30; whose, unit and facts, ink-3 on ground 5.83 · 5.27; Read, ink-2 on ground 8.37 · 6.85; a figure in a lens
-  hue, the hue on ground (lowest 4.94 light); on search's selected row ink-3 4.64 · 4.57.
+  hue, the hue on ground (lowest 4.94 light); on search's selected row ink-3 4.64 · 4.57, and its 2 px edge, ink
+  on ground 16.63 · 16.30.
 - **Reduced motion.** The figure's re-ink (`primitive.duration.ink`) and the lens mark (`primitive.duration.lens-read`)
   are instant.
 
@@ -137,12 +144,13 @@ Right:
 - The edition's rows under the cover, counts down one column, each opening its step of the sequence.
 - The chart's rows under "Everything reported today", filtered by a chip, the order unchanged.
 - A row the chosen lens reads: its figure in the hue and "{Lens} reading" at the end of its facts.
-- "One source so far" in words with its ring, under the facts.
+- "One source so far" in words with its ring, under the facts, and nothing in the count column.
 
 Wrong:
 - A second link on the row (the outlet, the time): one row is one target.
+- A "1" and "outlet" beside "One source so far": one fact printed twice.
 - The count drawn before the headline in the DOM.
-- A thumbnail, a dek, a fill or a card behind a row.
+- A dek, a fill or a card behind a row; a hairline between rows that share a count column.
 - A third item on the facts line, or a separator left at the start of a wrapped line.
 - A lens that moves a row up, or greys the rows it does not read.
 
@@ -160,14 +168,12 @@ Wrong:
 
 ## Open
 
-- **Reading order:** DESIGN.md (Numbers) puts the facts before the count; spec 01 (Decided #1, amended) says
-  headline, whose, count, facts. D follows DESIGN.md; the two documents need one order (T-051).
-- **Spec 01 differs from D:** each item an `<article>` whose h2 is the headline link, in one list 1 to n; D's rows
-  are `li` and the lead stands outside the list (for-docs §3). Spec 01 shows each item's position; D's rows print
-  none. Spec 01 says the chart keeps its thumbnails; D's chart rows have none (phase 3, with T-051).
-- An item's story line (`Part of · {story} · {d} developments`) and quote are on spec 01's items and on no row.
+- Spec 01 keeps the chart's thumbnails (Decided #2); D's chart rows have none (phase 3, with T-051).
+- An item's story line (`Part of · {story} · {d} developments`) is on spec 01's items and on no row of D's; the
+  quote is ruled off rows 2 to n (spec 01, amended 2026-12-11), the story line is not (T-051).
+- The noun the edition counts its items by ("stories 2 to {n}") while a story runs over days (T-046).
+- The link's name is the headline alone, so a list of links cannot tell a read row from an unread one (a11y L2):
+  whether "Read" joins the name is phase 4a's.
 - No token: the row's 6 px bottom padding and facts gap, the pressed tone (6%), the lens mark's 6 px gap (phase 4a).
 - Row hover is not gated to a fine pointer in D, which DESIGN.md Motion requires (phase 4a).
-- DESIGN.md Lines says a hairline separates rows; D draws none between the edition's and the chart's rows.
-- Search's selected row is tone alone on screen (DESIGN.md Open items; phase 3).
 - Hover, pressed, the lens mark's forced-colours and more-contrast forms: not yet drawn in D: gallery, phase 4a.

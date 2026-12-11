@@ -32,7 +32,7 @@ is the phone's; desktop steps by the foot and the arrow keys.
 
 ## Anatomy
 
-DOM (for-docs §6): `.td-front` > `article.cv` (the lead) + `.td-side` > `ol.rest[start=2]` + `p.facts.td-ed`; the
+DOM (D's `ui-today.js`): `.td-front` > `article.cv` (the lead) + `.td-side` > `ol.rest[start=2]` + `p.facts.td-ed`; the
 sequence `article.td-seq` + `nav.seqfoot`; the End `.td-end` > `section.end[aria-labelledby=end-h]` (`h2`,
 `p.facts`, `p.body`, `.btn-row`) + `ol.rest.td-recap`, then the chart.
 
@@ -45,7 +45,7 @@ sequence `article.td-seq` + `nav.seqfoot`; the End `.td-end` > `section.end[aria
 | read mark | "Read" on a row opened in this visit ([`story-row.md`](story-row.md)) |
 | sequence foot | `nav.seqfoot`, `primitive.space.8` above, a hairline at its top: Previous (outlined; "Today" at k = 1), `{k} of {n}`, Next (main; End after the last) ([`button.md`](button.md)) |
 | end block | `section.end`: a `primitive.stroke.rule` ink rule on top (`primitive.space.8` above it on the End page); fades in on `primitive.duration.fade` |
-| end heading | `h2` "You're up to date": `semantic.role.head-bare` on a phone, `head-d` from 1024, record 500; another script steps `6` · `8` at leading 1.45 (no token, Open) |
+| end heading | `h2` "You're up to date": `semantic.role.head-bare` on a phone, `head-d` from 1024, record 500; another script steps `6` · `8`, an Indian script at leading 1.45 (no token, Open), Urdu at `primitive.lineHeight.urdu-head`, from 1024 `urdu-head-desktop` |
 | end facts | `p.facts`: the day · `{n} of {n}` · `updated {time}`, separators only between two parts on a line |
 | follow prompt | `p.body` `Follow a story and its changes appear here.`, `ink-2`; the empty form of spec 01's Your stories slot |
 | actions | `.btn-row`, `primitive.space.5` above: `Tell me when tomorrow's edition is ready` (main), `Share today's edition` (outlined, with its icon) and its `role="status"` line |
@@ -55,7 +55,7 @@ sequence `article.td-seq` + `nav.seqfoot`; the End `.td-end` > `section.end[aria
 
 - **The cover** (`today.html`): the lead, rows 2 to n, the edition line, then "Everything reported today".
 - **One happening open** (`?view=seq&i=k`): the item's cover, its brief, the way to its record, its story with
-  Follow, then the foot. Each step moves focus to `main` without scrolling.
+  Follow, then the foot. Each step moves focus to the step's `article` (`tabindex="-1"`) without scrolling.
 - **The End** (`?view=end`): the end block, the recap of all n rows (counts, Read marks, lens marks), then the chart.
 - **Spec 01's other end forms**, not yet drawn in D: Your stories (up to three followed stories, `{k} new since you
   read` or `Nothing new since {day HH:MM}`, then `Following →`); `· {m} min` for one sitting under 15 minutes;
@@ -71,12 +71,12 @@ sequence `article.td-seq` + `nav.seqfoot`; the End `.td-end` > `section.end[aria
 | default | as Anatomy | drawn (cover, sequence, End) |
 | hover | the row's or the headline's underline; the foot's outlined buttons take the hover flood ([`button.md`](button.md)) | in CSS |
 | pressed | the row's ink tone; the foot's buttons press as buttons do | in CSS |
-| focus | each row's ring on the row; each button's ring; after a step, focus on `main` | drawn |
+| focus | each row's ring on the row; each button's ring; after a step, focus on the step's `article`, so its headline is announced | drawn |
 | disabled | does not apply: no reading component is ever disabled. At k = 1 Previous becomes "Today", never an unavailable button; a control inside uses `aria-disabled` ([`button.md`](button.md)) | drawn (the foot at k = 1) |
-| busy | the edition loading: the day's heading in place and skeleton rows, announced "Loading" (`role="status"`); Follow while its state loads shows `Follow` with `aria-busy` (spec 01) | loading drawn with three rows; Follow busy not drawn |
+| busy | the edition loading: the day's heading in place and three skeleton rows, the region `aria-busy="true"`, its blocks `aria-hidden`; "Loading" is written into the area's one status element, which sits outside the skeleton (DESIGN.md Numbers; spec 01 Loading, amended). Follow while its state loads shows `Follow` with `aria-busy` (spec 01) | loading drawn (three rows, phase-2b §9); Follow busy not drawn |
 | selected | does not apply: no item is chosen; where the reader is, is said by `{k} of {n}` and by "Read" | |
-| empty | `No edition today.` under the heading and no edition list; the chart beneath under its own heading when its own request succeeded (spec 01, Empty) | drawn (`?state=empty`) |
-| error | `Today's edition could not load.` with Try again (`role="alert"`); nothing from the failed load; the chart has its own request | drawn (`?state=error`, both requests failed) |
+| empty | `No edition today.` in the text voice (`semantic.role.body`, `ink`) under the heading, written into the same status element that said "Loading", and no edition list; the chart beneath under its own heading when its own request succeeded (spec 01, Empty) | drawn (`?state=empty`); D draws the status filled 150 ms after paint, not the change from loading |
+| error | `Today's edition could not load.` written into a pre-existing `role="alert"` line, with Try again beside it; nothing from the failed load; the chart has its own request. Try again stays in place, `aria-busy` and `aria-disabled` while it retries; on success focus goes to `main h1` (`tabindex="-1"`), on failure the line and focus stay | drawn (`?state=error`, both requests failed); failure after a retry not drawn |
 
 A quiet day prints what there is (`3 stories`, three items, `3 of 3`), never padded. Not ready yet (with and without
 yesterday's), finished earlier today, changed since read and offline are spec 01's, not yet drawn in D.
@@ -85,7 +85,7 @@ yesterday's), finished earlier today, changed since read and offline are spec 01
 
 | class | rule |
 |---|---|
-| compact-narrow | as compact; the end buttons keep 8 px apart (206.9 × 44, measure.md §2), and a row of buttons wraps rather than shrink ([`button.md`](button.md)); the foot's controls 8 px apart |
+| compact-narrow | as compact; the end buttons keep 8 px apart (206.9 × 44, phase-2b §2), and a row of buttons wraps rather than shrink ([`button.md`](button.md)); the foot's controls 8 px apart |
 | compact | one column: cover, rows, edition line, chart; the sequence one happening per screen; the End heading at `head-bare` |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
 | expanded | one column from 1024 to 1279, the bar in the mast; end heading at `head-d`; end buttons 12 px apart |
@@ -100,24 +100,26 @@ yesterday's), finished earlier today, changed since read and offline are spec 01
 - An item is read once its last line has scrolled above the viewport's middle, or it was opened; the edition is
   finished when half the end block has been on screen for one second (spec 01, rule 3).
 - In Hindi, Kannada and Urdu, `{k} of {n}` and `{n} of {n}` follow the language's order ("{n} में से {k}").
-- The End heading in another script sets at step `6` · `8`; in Urdu at weight 400. Right to left, the foot, its
-  arrows and the swipe mirror.
+- The End heading in another script sets at step `6` · `8`; in Urdu at weight 400, least clear ink gap 10.92 /
+  9.01 / 4.11 / 4.91 px at 320 / 390 / 768 / 1440 (phase-2b §9). Right to left, the foot, its arrows and the swipe
+  mirror; a headline in the other direction aligns to the page's start edge (DESIGN.md Type).
 
 ## Accessibility
 
 - **Structure.** Today's `h1` is "Today · {date}" (hidden in D). The lead `article.cv` stands before `ol.rest
   [start=2]`, named `Today's edition, stories 2 to {n}`; rows are `h2`. The recap is named `Today's edition, {n}
-  stories`, rows `h2`. The sequence is an `article` named `{k} of {n}`; the foot a `nav` named `Today's edition, {n}
-  stories`.
+  stories`, rows `h2`. The sequence's step is an `article` labelled by its headline (`aria-labelledby`) and
+  described by its foot's `{k} of {n}` (`aria-describedby`); the foot a `nav` named `Today's edition, {n} stories`.
 - **The end block** is a `section` labelled by its `h2`; reaching it moves no focus.
 - **Progress.** `{k} of {n} read` is plain text, not a live region, so it never announces while the reader scrolls.
 - **Keyboard.** ← and → step through the sequence (ignored in a field or an open dialog); Back walks the steps.
 - **Focus ring and halo** as every row and button; **focus not obscured (2.4.11)** by `scroll-padding-block-end`.
 - **Target and gap.** End buttons 206.9 × 44, 8 px apart at 320 and 390, 12 at 768 and 1440; the foot's smallest
-  control 72.9 × 44, 8 px apart at 320 (measure.md §2).
-- **Reflow (1.4.10).** No sideways scroll on the cover, the sequence, the End, empty, error or loading at 320,
-  195 css px or 200% text (measure.md §4).
-- **Contrast** (dark · light; DESIGN.md table, measure.md §3): heading, ink on ground 16.63 · 16.30; facts, ink-3
+  control 72.9 × 44, 8 px apart at 320 (phase-2b §2).
+- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll on the cover, the sequence, the End, empty, error or
+  loading at 320, 195 css px or 200% text (phase-2b §4); under the 1.4.12 text spacing at 390 in en, hi and ur,
+  Today has no sideways scroll, no clipped and no overlapping text (phase-2b §9).
+- **Contrast** (dark · light; DESIGN.md table, phase-2b §3): heading, ink on ground 16.63 · 16.30; facts, ink-3
   on ground 5.83 · 5.27; follow prompt, ink-2 on ground 8.37 · 6.85; main button, ground on ink 16.63 · 16.30.
 - **Reduced motion.** The step slide (`primitive.duration.step`) and the end block's fade (`primitive.duration.fade`)
   are instant.
@@ -154,11 +156,14 @@ Wrong:
 - `{k} of {n} read`: not yet drawn in D: gallery, phase 4a.
 - End block's missing lines (Your stories, `· {m} min`, `You'll be told at {HH:MM}.` with `Change`): not yet drawn
   in D: gallery, phase 4a. D adds the recap of the n rows, which stays.
-- **Spec 01 differs from D:** one list 1 to n of `<article>` items, each showing its position; D's lead stands
-  outside the list and rows print no position (for-docs §3).
-- **Spec 01 differs from D:** loading shows the head and five items' worth of skeleton; D draws three.
+- The noun the edition counts its items by: `{n} stories` and `stories 2 to {n}`, while a story runs over days
+  (DESIGN.md Open items; T-046).
+- **The page heading moves between states:** D hides the `h1` "Today · {date}" on the cover and shows it on
+  loading and empty, so it vanishes when the edition arrives, and the masthead prints the day a second time. One
+  rule for every state (hidden, as D's cover, or visible, as spec 01's edition head) is phase 4a's, with the
+  edition head.
 - Spec 01's Copy line "`Record`, `lens` and `coverage` do not appear on this surface" contradicts its rule 17 and the
-  bar named "Lens" (for-docs §9; no ruling yet).
-- The End heading's leading 1.45 in another script is not a token and was not measured in Urdu (for-docs §4).
+  bar named "Lens" (no ruling yet; T-046).
+- The End heading's leading 1.45 in an Indian script is not a token (phase 4a); Urdu takes the Urdu tokens.
 - Not ready yet, finished earlier today, changed since read, offline, Follow loading or failed, a muted subject, the
   chart's own error with the edition loaded: not yet drawn in D: gallery, phase 4a.

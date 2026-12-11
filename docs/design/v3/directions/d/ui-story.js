@@ -26,10 +26,10 @@
   }
 
   // ---- The header (spec 06's content; the figures as one line, Follow with the name) ----
-  // one figure of the line: its count at text scale and its label, the two its name; not counted: — and the words, no link
+  // one figure of the line: its count at text scale and its label, the two its name; not counted: the label and the words, no link
   function spanItem(n, key, open) {
     var ok = Number.isInteger(n), tag = ok ? open : 'span', end = '</' + tag.split(' ')[0] + '>';
-    return '<li class="dp"><' + tag + ' class="sp-i' + (ok ? '' : ' nc') + '"><b class="sp-n" dir="ltr">' + esc(ok ? P.count(n) : P.dash) + '</b> ' +
+    return '<li class="dp"><' + tag + ' class="sp-i' + (ok ? '' : ' nc') + '">' + (ok ? '<b class="sp-n" dir="ltr">' + esc(P.count(n)) + '</b> ' : '') + // not counted: no dash (R21)
       '<span class="sp-u">' + esc(t(key, { n: ok ? n : 2 })) + '</span>' + (ok ? '' : ' <span class="sp-nc">' + esc(t('notCounted')) + '</span>') + end + '</li>';
   }
   function span(S) { // days opens the first record (as Began), developments the timeline, outlets and languages the panel
@@ -48,10 +48,11 @@
   // Latest or Began: its label and time, the development's headline (a link to its record), whose headline it is,
   // its count in words; the chosen lens's "<Lens> reading" when it reads it
   function dev(when, e, cls, hcls) {
-    var h = P.headline(e), n = e.languages ? e.languages.length : null;
-    var facts = n === null ? P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets }) : t('outletsLanguages', { k: e.outlets, l: n });
+    var h = P.headline(e), n = e.languages ? e.languages.length : null, one = e.outlets === 1;
+    var facts = n === null ? (one ? '' : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) : t('outletsLanguages', { k: e.outlets, l: n });
+    if (one && n !== null) facts = facts.split(' · ')[1]; // one outlet: no "1 outlet" before "One source so far" (R19)
     return '<div class="st-dev ' + cls + '" data-reads="' + UI.readsOf(e).join(' ') + '">' + when + UI.headline(h, 'h3', hcls + ' st-dh', 'record.html') +
-      UI.whose(h) + '<p class="facts">' + dots(figs(facts).split(' · ')) + '</p>' + (e.outlets === 1 ? UI.oneSource() : '') + UI.lensRead(e) + '</div>';
+      UI.whose(h) + (facts ? '<p class="facts">' + dots(figs(facts).split(' · ')) + '</p>' : '') + (one ? UI.oneSource() : '') + UI.lensRead(e) + '</div>';
   }
   function when(key, at) { return '<p class="label st-when">' + dots([esc(t(key)), '<span class="mono">' + esc(at) + '</span>']) + '</p>'; }
   function now(S, quiet) { // Where it stands now: Latest (or Last development, quiet) loud; Began quiet when it differs

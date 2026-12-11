@@ -24,8 +24,7 @@
   function top(R, pos) { // pos: "k of n" when the record is one of the edition's; from 1024 it stands above the headline, as on the cover
     var h = P.headline(R);
     return '<header class="rc-top">' + (pos ? '<p class="pos rc-pos">' + pos + '</p>' : '') + UI.test(R, h) + '<h1 class="head"' + la(h.lang) + '>' + esc(h.text) + '</h1>' + UI.whose(h) + UI.count(R) +
-      UI.langs(R) + '<p class="facts rc-at">' + esc(t('latest')) + ' <span class="mono" dir="ltr">' + esc(P.time(R.latestPublishedAt)) + '</span></p>' +
-      (R.outlets === 1 ? UI.oneSource() : '') + '</header>';
+      UI.langs(R) + '<p class="facts rc-at">' + esc(t('latest')) + ' <span class="mono" dir="ltr">' + esc(P.time(R.latestPublishedAt)) + '</span></p></header>'; // one outlet: UI.count says so (R19)
   }
   function photo(R) { // the outlet's photograph, credited; it dissolves into the ground like the cover's
     var on = R.photo && new URLSearchParams(location.search).get('photo') !== '0'; // ?photo=0: the no-photograph record, as Today's

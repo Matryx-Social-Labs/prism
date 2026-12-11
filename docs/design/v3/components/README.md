@@ -5,8 +5,9 @@ a spec here may add detail and may not contradict it. Where D's pages (`../direc
 DESIGN.md wins and the spec lists the difference under **Open**. Values are named by their path in
 [`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
 names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
-contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a and 2b measurements
-(`.context/t082-2a/measure.md`, `.context/t082-2b/measure.md`).
+contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a and 2b measurements in the repo,
+[`../measurements/phase-2a.md`](../measurements/phase-2a.md) and [`../measurements/phase-2b.md`](../measurements/phase-2b.md),
+cited by file and section (the fix round's figures are phase-2b §9).
 The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
 
 ## Index
@@ -33,7 +34,7 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 
 Later batches (2c partly built, 2d new) add rows here and follow the template below.
 
-## Decisions every spec carries (orchestrator, phases 2a and 2b)
+## Decisions every spec carries (orchestrator, phases 2a and 2b, and the 2b fix round)
 
 These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
@@ -70,37 +71,59 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 13. **Motion is DESIGN.md's table.** No scan line; "{Lens} reading" appears on `primitive.duration.lens-read`; the
     sheet slides in from the foot and leaves the same way.
 14. **Accessibility sections name** 1.4.10 (reflow at 320 css px), 1.4.12 (text spacing) and 2.4.11 (focus not
-    obscured) where they apply. Chip filtering announces its result count in a polite status. Follow says its state
-    by its changing word, with no `aria-pressed` ([`button.md`](button.md)).
+    obscured) where they apply. Under 1.4.12's values nothing overlaps: a line wraps or its gap grows (a report's
+    time column on a record grows with its time and keeps `primitive.space.2` before the outlet's name, so its
+    25 overlaps in Hindi and Urdu are 0, [phase-2b.md](../measurements/phase-2b.md) §9).
+    Chip filtering announces its result count in a polite status. Follow says its state by its changing word, with
+    no `aria-pressed` ([`button.md`](button.md)).
 15. **A chosen chip** is marked by its 2 px edge, weight 600 and `aria-pressed="true"`, never by its fill alone
-    (the fill is 1.25 dark, 1.16 light against the ground, measure.md §3).
+    (the fill is 1.25 dark, 1.16 light against the ground, [phase-2a.md](../measurements/phase-2a.md) §3).
 16. **Focus order is DOM order.** No `tabindex` above 0.
 17. **The count has two forms** (phase 2b). Where a figure leads (the lead, a record, a row), `{k} of the {N}
     outlets Prism reads`, with the languages on their own line (`{l} languages`, then each name in its own script);
     a row prints the figure with "outlets" under it and that sentence as its label. Where none leads (a timeline
-    entry), `Reported by {k} outlets in {l} languages`. At k = 1 both give way to "One source so far". The final
-    strings are T-046's.
+    entry), `Reported by {k} outlets in {l} languages`. At k = 1 the count gives way to the words: a row, the cover (Today
+    and search's pane), a record's head and a story's Latest block print "One source so far" once, with its line-form mark, and
+    no figure, "outlet" or second label repeating it; the accessible name says it once. The final strings are
+    T-046's.
 18. **The lens mark reads `{Lens} reading`**, so "Read" keeps one meaning on a row (the visited mark). The scope
     strings (`{Lens} reads {k} of {n}`) and the token `primitive.duration.lens-read` are unchanged.
 19. **Rows look count-first; the headline is first in the DOM.** The grid draws the count in the leading column;
     reading order is headline, whose headline, facts, count. The rows of a list abut (each at least 44 px, one
     target per row) and share one count column, as wide as the widest figure plus `primitive.space.3` and never
-    narrower than `component.row.figure-column`.
+    narrower than `component.row.figure-column`. No hairline between rows where a count column leads (search's
+    report rows included); rows without one (search's stories) keep theirs.
 20. **No reading component is ever disabled.** What is unavailable is left out or said in words; a control inside
     one (Follow, Tell me, Share, Try again, Clear) uses [`button.md`](button.md)'s `aria-disabled` form.
-21. **No photograph fade.** A photograph appears when it has loaded; nothing in D fades it (phase 2b measure.md §7).
+21. **No photograph fade.** A photograph appears when it has loaded; nothing in D fades it ([phase-2b.md](../measurements/phase-2b.md) §7).
 22. **Today's empty state** is "No edition today." with the chart beneath when the chart's own request succeeds;
-    the edition's own list is not printed.
+    the edition's own list is not printed. Every empty sentence, search's too, takes one typography: the text voice
+    at `semantic.role.body` in ink.
 23. **Headline leading per script, and right to left.** Indian scripts 1.42 on a cover or record (1.35 from 1024)
-    and 1.55 on a row; Urdu raised to 2.2 on a phone and on every row, 2 from 1024 on a cover or record
-    (`primitive.lineHeight.*`; least clear gaps in DESIGN.md, Type). The reading components set every side with
-    logical properties; a physical pair stands only beside its `:dir(rtl)` or `[dir="rtl"]` twin.
+    and 1.55 on a row; Urdu raised to 2.2 on a phone and on every row, 2 from 1024 on a cover or record, an Urdu
+    quote `primitive.lineHeight.urdu-quote` and a record's Urdu report headline `primitive.lineHeight.urdu-report`
+    (`primitive.lineHeight.*`; least clear gaps in DESIGN.md, Type, and [phase-2b.md](../measurements/phase-2b.md) §9). No `:lang(ur)` rule sets a
+    literal leading; the token check fails on one. The reading components set every side with logical properties;
+    a physical pair stands only beside its `:dir(rtl)` or `[dir="rtl"]` twin.
 24. **A quote is verbatim or absent,** with its speaker and the outlet that printed it, in one attribution form. No
-    reference shows an outlet or a time on a quote: those are this product's rules.
+    reference shows an outlet or a time on a quote: those are this product's rules. It is printed in the language
+    the article printed it; there is no translated quote. It appears on the edition's lead, each sequence happening
+    and a record's "Exact words", never on rows 2 to n ([`quote.md`](quote.md)).
 25. **A skeleton never loops.** D animates nothing there: no shimmer, no pulse.
 26. **The search field scrolls its own text** when the query is longer than the field (measured: it clips at 200%
-    text at 320). The selected result in search's pane is marked by tone alone today; DESIGN.md defers its cue to
-    phase 3, so each spec keeps it under Open and none rules it.
+    text at 320); the hidden tail stays Open (a11y M4). Its edge is `ink-3`, a control's boundary at 3:1; its input
+    takes the interface `lang` and `dir="auto"`. The selected result in search's pane takes the 2 px ink edge at its
+    inline start beside the flood (decision 9), with `aria-current="true"` on its link.
+27. **Other-direction text** (a headline, quote or name that runs the other way from the page) keeps its own `dir`
+    but aligns to the page's start edge (`text-align: match-parent`), so it stays with its row ([phase-2b.md](../measurements/phase-2b.md) §9).
+28. **Counts inside a sentence are in the text voice,** never mono, `{k} of {n}` included; mono is for times and
+    `[n]` only.
+29. **States are announced from elements that were already there.** Each area has one persistent `role="status"`
+    from first paint: loading writes "Loading" into it, an empty result replaces it with the sentence. A loading
+    region is `aria-busy="true"` with `aria-hidden` blocks, three rows, and holds no status of its own; never a status
+    inside a status. An error writes its line into a pre-existing `role="alert"`. Try again stays in the DOM, busy in
+    place; on success focus goes to the region's heading (`tabindex="-1"`).
+30. **"Not counted yet" is printed alone,** in the figure's place, with no dash beside it.
 
 ## Size classes
 

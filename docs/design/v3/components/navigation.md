@@ -69,7 +69,7 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | default | the five in ink-2 at 400; Menu, back and Share in ink with their icons | drawn (sheet: The page shell) |
 | hover | does not apply: D gives navigation no hover; the press tone answers a pointer as it does a finger | |
 | pressed | the 11% ink tone over the whole target, capsule-shaped, at once (no transition); the platform's tap flash is off | in CSS; not drawn |
-| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`) outside it; nothing clips the ring | ring drawn; halo drawn on the destinations over the photograph (measure.md "After") |
+| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`) outside it; nothing clips the ring | ring drawn; halo drawn on the destinations over the photograph ([phase-2a.md](../measurements/phase-2a.md) "After") |
 | disabled | does not apply: no destination, Menu or Share is ever unavailable in D | |
 | busy | does not apply: a destination navigates and the page it opens shows its own loading; Menu opens at once | |
 | selected | the current destination: `aria-current="page"`, ink, weight 600 and a 2 px ink edge, in every language; the same in Menu's sheet and on the rail's current item; never tone alone, never a side stripe | drawn: ink, weight and the 2 px edge in the row, in Menu's sheet and on the story's rail |
@@ -115,9 +115,9 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
   and focus returns to Menu.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
   `primitive.radius.ring`, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`). Measured
-  without the halo (measure.md §2): on the skip link 1.99 · 2.38 (fails: it sits on the wordmark), with it
+  without the halo ([phase-2a.md](../measurements/phase-2a.md) §2): on the skip link 1.99 · 2.38 (fails: it sits on the wordmark), with it
   16.63 · 16.16; the photograph's worst pixel is 1.22 · 1.11, which is why the halo borders the ring. With the halo,
-  the five over the photograph measure at least 6.68 · 8.56 (measure.md "After").
+  the five over the photograph measure at least 6.68 · 8.56 ([phase-2a.md](../measurements/phase-2a.md) "After").
 - **Focus not obscured (2.4.11).** The masthead is not pinned; the floating lens bar never covers a focused control
   (`scroll-padding-block-end`, DESIGN.md Lines).
 - **Targets and gaps.** At least 44 × 44 (measured: `a.wm` 151.7 × 44, `a.dest` 44 × 44, Menu 69 × 44, back

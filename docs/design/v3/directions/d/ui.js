@@ -267,7 +267,8 @@
   // ---- A happening: its count, its languages, its words ----
   // The hero figure and its sentence, read as one sentence; hue only when the chosen lens reads it (.lit), and then
   // "<Lens> reading" under the count, never inside its sentence. Where the sentence ends on the figure, the figure comes last.
-  UI.count = function (it) {
+  UI.count = function (it) { // one outlet: the count gives way to "One source so far", said once, in its place (R4, R19)
+    if (it.outlets === 1) return '<div class="cnt" data-reads="' + UI.readsOf(it).join(' ') + '">' + UI.oneSource() + UI.lensRead(it) + '</div>';
     var k = it.outlets, n = P.count(k), full = t('outletsOfN', { k: k, N: P.data().monitoredOutlets });
     var at = full.search(new RegExp('(^|\\D)' + n + '(?!\\d)')), of = full.replace(new RegExp('(^|\\D)' + n + '(?!\\d)'), '$1').replace(/^[\s,،]+|[\s,،]+$/g, '');
     var after = at > 0 && !full.slice(at + n.length + 1).trim(); // the figure ends the sentence (hi, kn, ur)
@@ -309,8 +310,7 @@
     return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" ' +
       'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
       '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
-      UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +
-      (it.outlets === 1 ? UI.oneSource() : '') + (q ? UI.quote(q) : '') + '</div></article>';
+      UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) + (q ? UI.quote(q) : '') + '</div></article>';
   };
   // A row: the headline and whose it is, languages · time, "<Lens> reading" when the chosen lens reads it, then the
   // count and what it counts. Reading order is the headline first; the grid draws the count in the leading column
@@ -411,7 +411,7 @@
       (e.outlets === 1 ? UI.oneSource() : '<p class="facts">' + figs(e.languages && e.languages.length ? t('countSentence', { k: e.outlets, l: e.languages.length })
         : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) + '</p>') + '</li>'; // no language data: the outlets alone
   };
-  // The story header's four figures, each with its label; not counted: — and the words. Days and developments are links
+  // The story header's four figures, each with its label; not counted: the words alone. Days and developments are links
   // (o.hrefs); outlets and languages open the Who reported it panel (spec 06) when o.panel names it, else links too.
   UI.figures = function (S, o) {
     o = o || {};
@@ -419,7 +419,7 @@
       [S.languages && S.languages.length, 'figLanguages']];
     return '<p class="label">' + esc(t('whereItStands')) + '</p><div class="figs">' + f.map(function (x, i) {
       var ok = Number.isInteger(x[0]), tag = !ok ? 'div' : i > 1 && o.panel ? 'button type="button" data-open="' + o.panel + '" aria-haspopup="dialog"' : 'a href="' + ((o.hrefs || [])[i] || '#') + '"';
-      return '<' + tag + ' class="figure"><b class="fn' + (ok ? '' : ' nc') + '" dir="ltr">' + esc(ok ? P.count(x[0]) : P.dash) + '</b>' +
+      return '<' + tag + ' class="figure">' + (ok ? '<b class="fn" dir="ltr">' + esc(P.count(x[0])) + '</b>' : '') + // not counted: the words alone, no dash (R21)
         '<span class="fu">' + esc(t(x[1], { n: ok ? x[0] : 2 })) + '</span>' + (ok ? '' : '<span class="facts">' + esc(t('notCounted')) + '</span>') + '</' + tag.split(' ')[0] + '>';
     }).join('') + '</div>';
   };
@@ -446,8 +446,8 @@
       '><div class="panel-head"><h2 class="sec-h" id="' + hid + '">' + esc(title) + '</h2>' + UI.button(t('close'), { icon: 'close', attrs: ' data-close' }) + '</div>' +
       '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">' + body + '</div></dialog>';
   };
-  UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: — and the words
-    if (!S.outletsByLanguage) return '<p class="figure"><b class="fn nc">' + esc(P.dash) + '</b></p><p class="facts">' + esc(t('notCounted')) + '</p>';
+  UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: the words alone
+    if (!S.outletsByLanguage) return '<p class="facts">' + esc(t('notCounted')) + '</p>'; // the words alone, no dash (R21)
     return S.outletsByLanguage.map(function (g) {
       return '<div class="group"><h3 class="label"' + la(g.lang) + '>' + esc(P.langName(g.lang)) + ' <b class="fig" dir="ltr">' + esc(P.count(g.outlets.length)) + '</b></h3><ul>' +
         g.outlets.map(function (x) { return '<li><span' + la('en') + '>' + esc(x.name) + '</span><span class="facts">' + figs(P.count(x.reports) + ' ' + t('figReports', { n: x.reports })) + '</span></li>'; }).join('') + '</ul></div>';

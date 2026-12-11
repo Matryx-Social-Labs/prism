@@ -36,11 +36,10 @@ one column; on desktop in the column the content would take.
 
 | part | token |
 |---|---|
-| Today's empty sentence | `p.body.msg`: the text voice, `semantic.role.body`, `primitive.lineHeight.latin-body`, `semantic.{theme}.ink`, at most `component.shell.column` wide |
-| search's empty sentence | `p.nothing`: the record voice, `primitive.fontWeight.text`, `primitive.fontSize.5`, `semantic.{theme}.ink-2`, `text-wrap: balance`, `primitive.space.7` under the field; leading 1.35 and a 26ch measure have no token (Open 1) |
-| error | `div.msg[role="alert"]`: a grid, `primitive.space.3` between its parts, set at the start |
-| error line | `p.state`: the text voice, `semantic.role.small`, `primitive.fontWeight.strong`, `semantic.{theme}.ink` (Urdu 400) |
-| Try again | the outlined button ([`button.md`](button.md)) |
+| empty sentence | one typography everywhere, Today's and search's alike: `p.body.msg[role="status"]`, the text voice, `semantic.role.body`, `primitive.lineHeight.latin-body`, `semantic.{theme}.ink`, at most `component.shell.column` wide; the element exists, empty, from first paint and the sentence is written into it |
+| error | `div.msg`: a grid, `primitive.space.3` between its parts, set at the start; it carries no role |
+| error line | `p.state[role="alert"]`, present and empty before the error, the line written into it: the text voice, `semantic.role.small`, `primitive.fontWeight.strong`, `semantic.{theme}.ink` (Urdu 400) |
+| Try again | the outlined button ([`button.md`](button.md)), outside the alert, so the alert never reads the button's name |
 | place | in the region of what failed or is empty; under search's field `primitive.space.7` |
 
 ## Variants
@@ -68,24 +67,24 @@ lens's own lines (`No {Lens} reading today`, `No {Lens} reading here`, `No {Lens
 | default | the sentence, or the error line and Try again | drawn (`state=empty`, `state=error`; component sheet: Empty, Error) |
 | hover | does not apply to the words; Try again's hover is button.md's | |
 | pressed | Try again's press is button.md's | |
-| focus | the state never takes focus (the alert is announced instead); Try again is a Tab stop in DOM order | drawn |
+| focus | the state never takes focus (its status or alert is announced instead); Try again is a Tab stop in DOM order | drawn |
 | disabled | does not apply: no reading component is ever disabled; Try again is never disabled | |
-| busy | after Try again: the button busy on itself (`aria-busy` and `aria-disabled`, button.md), or the skeleton again in the region | not drawn |
+| busy | after Try again: the button stays in the DOM and turns `aria-busy="true"` and `aria-disabled="true"` in place, keeping focus (button.md); on success the content replaces the state and focus goes to the region's heading (`tabindex="-1"`) | drawn (Today focuses its `h1`, search its first group heading) |
 | selected | does not apply | |
 | empty | this is the empty state itself | drawn |
-| error | this is the error state itself; a retry that fails again keeps the same line | the repeat not drawn |
+| error | this is the error state itself; a retry that fails again keeps the same line, and focus stays on Try again | the repeat not drawn |
 
 ## Sizes per size class
 
 | class | rule |
 |---|---|
-| compact-narrow | the sentence wraps in the column; Try again keeps 44 px (measure.md §2: no target under 44 in any state) |
+| compact-narrow | the sentence wraps in the column; Try again keeps 44 px ([phase-2b.md](../measurements/phase-2b.md) §2: no target under 44 in any state) |
 | compact | as compact-narrow |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
 | expanded | in the content's column (search: `component.shell.search-column`); no pane on search's empty or error |
 | expanded-wide | as expanded |
 
-At 200% text the sentence wraps and nothing clips (measure.md §4: Today empty and error, search empty and error,
+At 200% text the sentence wraps and nothing clips ([phase-2b.md](../measurements/phase-2b.md) §4: Today empty and error, search empty and error,
 0 px sideways scroll in every mode).
 
 ## Content rules and limits
@@ -93,7 +92,9 @@ At 200% text the sentence wraps and nothing clips (measure.md §4: Today empty a
 - **One sentence.** It says what is missing in the reader's words ("Today's edition", "Search"). No cause is
   guessed, no code, no parser text, no apology, no illustration.
 - **Nothing from the failed or empty load is drawn.** No list, no count, no chips, no zero.
-- **Error is words with `role="alert"`**, never a hue, an icon alone or a toast.
+- **Error is words in an alert**, never a hue, an icon alone or a toast.
+- **One typography.** An empty sentence is the text voice in ink on every page; never the record voice, which is for
+  the record and would read as a headline.
 - **The query** in `Nothing found for "{q}".` is the reader's own text, verbatim; it wraps (a word longer than the
   column breaks).
 - **Devanagari and Kannada.** The text voice at the script's leading (`primitive.lineHeight.indic`) and floor.
@@ -102,16 +103,21 @@ At 200% text the sentence wraps and nothing clips (measure.md §4: Today empty a
 
 ## Accessibility
 
-- **Roles.** An error is `role="alert"`: announced once when it appears, without moving focus (specs README, rule 6).
-  An empty sentence is plain text.
-- **Keyboard.** Try again is a `button`, a Tab stop after the chrome; after a retry, focus stays on it or, when the
-  content arrives, on the page as it was (not drawn in D).
-- **Targets and gap.** Try again is at least 44 px tall (measure.md §2); it stands alone, so no gap applies.
+- **Announced (4.1.3).** Each area has one persistent `role="status"` from first paint: loading writes "Loading"
+  into it and an empty result replaces that with the empty sentence, in the same element, so a reader hears
+  "Loading" and then the sentence. An error writes its line into a pre-existing empty `role="alert"` (`p.state`),
+  announced once without moving focus. A region inserted with its text is often not announced, so neither is
+  (specs README, rule 6). Never a status inside a status. D writes the words 150 ms after the element paints
+  (`SAY_MS`).
+- **Keyboard.** Try again is a `button`, a Tab stop after the chrome. Pressed, it stays and goes busy in place, so
+  focus is never lost to the page (2.4.3); on success focus moves to the region's heading, on failure it stays on
+  the button.
+- **Targets and gap.** Try again is at least 44 px tall ([phase-2b.md](../measurements/phase-2b.md) §2); it stands alone, so no gap applies.
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps a focused Try again clear of the floating bar.
-- **Contrast** (dark · light): Today's sentence, ink on ground 16.63 · 16.30; search's sentence, ink-2 on ground
-  8.37 · 6.85 at 23 px (measure.md §3); the error line, ink on ground 16.63 · 16.30 (DESIGN.md); Try again per
-  button.md.
-- **Reflow and text (1.4.10, 1.4.12).** As Sizes; text spacing overridden: not measured yet.
+- **Contrast** (dark · light): the empty sentence, ink on ground 16.63 · 16.30 ([phase-2b.md](../measurements/phase-2b.md) §3); the error line,
+  ink on ground 16.63 · 16.30 (DESIGN.md); Try again per button.md.
+- **Reflow and text (1.4.10, 1.4.12).** As Sizes. Text spacing was measured on the four pages' loaded states at
+  390 (no sideways scroll, no clipped text, [phase-2b.md](../measurements/phase-2b.md) §9), not on the empty and error states (Open 3).
 - **Reduced motion.** Nothing moves: a state appears at once.
 
 ## Right and wrong uses
@@ -139,12 +145,13 @@ Wrong:
 
 ## Open
 
-1. **No token** for search's empty sentence leading (1.35) and its 26ch measure. Phase 4a, with T-084.
-2. **Search's empty sentence is not announced:** it arrives after a query as plain text; whether it is a polite
-   status, as the chips' count is, is phase 4a. The query inside it carries no `lang` or isolation in D (Open with
-   T-046).
-3. **Two empty typographies:** Today's in the text voice and ink, search's in the record voice and ink-2. Phase 4a.
+1. **The query's language.** Inside `Nothing found for "{q}".` D prints the query with no isolation and no `lang`;
+   the build isolates it in a `bdi`, with its `lang` only where the product knows the query's language. T-046.
+2. **One element through the states.** D's states are address parameters, so the loading status becoming the empty
+   sentence in one element is not drawn; the build writes into the same element. Phase 4a.
+3. **Text spacing** (1.4.12 values) on the empty and error states, in en, hi, kn and ur at 390: not measured.
+   Phase 3.
 4. Not yet drawn in D: gallery, phase 4a: the chart's own error with the edition loaded; the story's and the record's
-   errors; spec 01's not-ready-yet (with and without yesterday's) and offline; Try again busy and a failed retry;
-   `All stories` beside the story's error.
+   errors; spec 01's not-ready-yet (with and without yesterday's) and offline; a failed retry; `All stories` beside
+   the story's error.
 5. Strings marked "not from a spec" in D (`Nothing found for "{q}".`, `Search could not load.`): T-046.

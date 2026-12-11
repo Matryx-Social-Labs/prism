@@ -25,8 +25,8 @@ File: `~/prism-program/design-refs/components/count-and-meta.md` (8 mobile, 7 de
 | desktop | Otter AI | a share printed as numbers on one line | nothing |
 | desktop | Amplitude | figure and caption as a pair | the charts |
 
-**Phone and desktop.** The words are the same. The hero figure is 120 px on a phone and 176 from 1024, its
-sentence at `semantic.role.ui` beside it and wrapping under it when the two do not fit; the languages line moves from
+**Phone and desktop.** The words are the same. The hero figure is `semantic.role.fig` on a phone (`fig-bare`
+with no photograph) and `fig-d` from 1024, with or without a photograph; its sentence at `semantic.role.ui` beside it and wrapping under it when the two do not fit; the languages line moves from
 `semantic.role.small` to `semantic.role.ui` from 1024. A row's count and meta line do not change between classes.
 
 ## Anatomy
@@ -40,7 +40,8 @@ sentence at `semantic.role.ui` beside it and wrapping under it when the two do n
 | languages (`p.langs`) | `{l} languages` in ink, then each name in its script in `ink-2`; `semantic.role.small`, leading 1.8; gap `primitive.space.3` between names; Urdu names at `semantic.role.body` |
 | the sentence form | `p.facts`: `semantic.role.meta`, `primitive.fontFamily.text`, `ink-3` |
 | meta line on a row (`.ri-m`) | `semantic.role.meta`, `ink-3`: `{l} languages` · the latest time; `primitive.space.1` row gap, 10 px column gap (no token) |
-| time | `semantic.role.mono`, `primitive.fontFamily.mono` 500, tabular, `ink-3`; `mono-urdu` in an Urdu page |
+| time | `semantic.role.mono`, `primitive.fontFamily.mono` 500, tabular, `ink-3`; `mono-urdu` in an Urdu page. Times and `[n]` are the only mono |
+| a count inside a line | `{k} of {n}`, the outlets of `Reported by {k} outlets…`, the N of the share, a section's or a chip's count: the line's own voice and weight, never mono (DESIGN.md Type); the digits isolated (`b.fig[dir=ltr]`) in a right-to-left line |
 | separator | ` · ` drawn only between two parts on one line (`.dots > .dl > .dp`); never stranded at a wrapped line's start |
 | whose headline | `p.whose`, `semantic.role.meta`, `ink-3`, `primitive.space.1` under the headline |
 
@@ -50,7 +51,8 @@ sentence at `semantic.role.ui` beside it and wrapping under it when the two do n
   reader. In Hindi, Kannada and Urdu the clause comes first and the figure last (`.fig-c--after`).
 - **The share, row**: the figure with "outlets" under it; the share is the image's label only.
 - **The sentence** (timeline entry): `Reported by {k} outlets in {l} languages`; no language data: `{k} outlets`.
-- **k = 1**: "One source so far" with its ring mark, in place of either form ([`coverage-indicator.md`](coverage-indicator.md)).
+- **k = 1**: "One source so far" with its ring mark, once, in place of either form: no figure, no "outlet", no
+  count label ([`coverage-indicator.md`](coverage-indicator.md); DESIGN.md Numbers).
 - **The edition's lines**: `{n} stories · updated {time}` after the rows; the End's `{day} · {n} of {n} · updated
   {time}`; spec 01's provenance line (Open).
 - **Under a lens**: the figure takes the lens hue; the sentence stays ink; "{Lens} reading" sits under the hero
@@ -65,7 +67,7 @@ sentence at `semantic.role.ui` beside it and wrapping under it when the two do n
 | hover | does not apply: neither line is a control (a count that opens a sheet is the coverage indicator's) | |
 | pressed | does not apply: not a control | |
 | focus | does not apply: the count is `role="img"` and not focusable; the row's or the headline's ring covers it | |
-| disabled | does not apply: no reading component is ever disabled; a figure not counted is `—` with "Not counted yet" | drawn on the story (`?stress=1`) |
+| disabled | does not apply: no reading component is ever disabled; a figure not counted is the words "Not counted yet" | drawn on the story (`?stress=1`, with a dash: [`coverage-indicator.md`](coverage-indicator.md) Open) |
 | busy | does not apply: the lines arrive with their happening; a list loading is the skeleton | |
 | selected | does not apply | |
 | empty | a part with no data is left out: no languages data, the sentence prints the outlets alone and the row's meta line the time alone | drawn (the timeline) |
@@ -85,10 +87,11 @@ sentence at `semantic.role.ui` beside it and wrapping under it when the two do n
 
 - Counts are counted and printed as numbers; below 30 a share is `{k} of {n}`. Never a percent on a small n, never
   readers (DESIGN.md Numbers).
-- Four- and five-digit figures are grouped and wrap whole; a row's count column grows to the widest (for-docs §2).
+- Four- and five-digit figures are grouped and wrap whole; a row's count column grows to the widest
+  ([`story-row.md`](story-row.md)).
 - One line of facts per row, with at most two items; a state is separate from it (DESIGN.md Density).
 - The lines wrap; none is truncated or ends in an ellipsis. Longest measured: the cover's languages line, 74
-  characters, 3 lines at 320 and 5 at 200% text (measure.md §4).
+  characters, 3 lines at 320 and 5 at 200% text (phase-2b §4).
 - Indian scripts: step `1` and its aliases become step `2`, leading `primitive.lineHeight.indic`. Urdu: steps `1`
   and `2` become step `3`, weight 400, leading `primitive.lineHeight.urdu`; a figure inside an Urdu line has 0.3em
   either side.
@@ -100,12 +103,13 @@ sentence at `semantic.role.ui` beside it and wrapping under it when the two do n
 
 - **One image.** The hero figure and its sentence are one `role="img"` labelled `{k} of the {N} outlets Prism reads`
   (in the language's own order); a row's count likewise. Assistive technology never hears the figure and the words
-  apart.
+  apart. At k = 1 there is no image: "One source so far" is read once, as text.
 - **Order.** The count follows the headline and whose headline in the DOM; on a row it follows the facts.
 - **Not live.** None of these lines is a live region; the lens's scope line is the one status message.
 - **Reflow and text (1.4.10, 1.4.12).** Every line wraps at 320, 195 css px and 200% text; no sideways scroll
-  (measure.md §4). Text spacing is not measured yet.
-- **Contrast** (dark · light; DESIGN.md table, measure.md §3): figures and sentence, ink on ground 16.63 · 16.30;
+  (phase-2b §4). Under the 1.4.12 text spacing at 390 in en, hi and ur, no count or meta line clips or overlaps on
+  Today, the story or search (phase-2b §9); the record's report times are [`coverage-indicator.md`](coverage-indicator.md)'s.
+- **Contrast** (dark · light; DESIGN.md table, phase-2b §3): figures and sentence, ink on ground 16.63 · 16.30;
   language names, ink-2 on ground 8.37 · 6.85; meta line, unit, whose and times, ink-3 on ground 5.83 · 5.27 (the
   lowest text of the reading components); a figure in a lens hue, the hue on ground (lowest 4.94 light); ink-3 on
   search's selected row 4.64 · 4.57.
@@ -125,6 +129,7 @@ Wrong:
 - The share on a timeline entry, or the sentence under a hero figure.
 - A third fact on a row's meta line.
 - "{Lens} reading" inside the count's sentence.
+- A count set in mono, or in bold inside a sentence.
 - A separator left at the start of a wrapped line.
 
 ## Native note
@@ -139,10 +144,6 @@ Wrong:
 
 ## Open
 
-- **D differs from DESIGN.md:** D's `figs()` sets every number inside a sentence in mono (`b.fig`), so the outlet
-  count in `Reported by {k} outlets…`, the N of the share and the section counts are mono; DESIGN.md Type says mono
-  is never a count of outlets or developments. Meanwhile "{k} of {n}" on the cover is in the text voice, where
-  DESIGN.md puts its digits in mono (phase 4a).
 - The hero pair's 14 px column gap, the meta line's 10 px gap and the languages' Urdu leading 1.2 have no token
   (phase 4a).
 - The final strings of both forms, `outlets`, and the Indian-language drafts (T-046).

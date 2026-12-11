@@ -80,7 +80,7 @@ cool or saturated colour on a screen.
 | `ink` | `#EEEBE5` | `#161513` | headlines, figures, controls, the main action's fill, the focus ring |
 | `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
 | `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
-| `hair` | ink at 12% | ink at 12% | a hairline: separates rows; carries no state |
+| `hair` | ink at 12% | ink at 12% | a hairline: separates rows that have no count column; carries no state |
 | `scrim` | black at 66% | ink at 40% | behind an open sheet |
 | `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, over its blurred, tone-mapped backdrop (Material) |
 | `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
@@ -214,10 +214,11 @@ file loads only when its script is drawn.
 - **The record** (Newsreader and the per-script Noto Serif): headlines, the count, quotes, the brief, a row's
   headline, the figures of a count.
 - **The text voice** (Anek): everything read or tapped: body, labels, controls, facts, the languages, the
-  count's sentence.
-- **Mono** (Geist Mono 500, tabular figures): provenance only: times, `[n]`, the digits of `{k} of {n}`. Never
-  prose, a heading, a label, or a count of outlets or developments (those are the record's figures). In an Urdu
-  page mono falls to `primitive.fontFamily.mono-urdu`, so a weekday keeps its joins.
+  count's sentence. A count inside a sentence (`{k} of {n}`, the outlets in `Reported by {k} outlets…`, a
+  section's or a chip's count) takes the line's own voice and weight.
+- **Mono** (Geist Mono 500, tabular figures): provenance only: times and `[n]`. Never prose, a heading, a label,
+  or a count of any kind. In an Urdu page mono falls to `primitive.fontFamily.mono-urdu`, so a weekday keeps its
+  joins.
 - Urdu is Noto Nastaliq Urdu in both the record and the text voice. Italic is for Latin quotes only.
 
 **The scale.** Twelve steps and no size outside them, in any file. Sizes are specified in **rem** at a 16 px
@@ -232,10 +233,10 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
 
 | role | phone · desktop | face, weight / leading | token |
 |---|---|---|---|
-| the count | `hero` · `hero-d`; `hero-bare` with no photograph | record 300, opsz 72, −0.045em / 0.8 | `semantic.role.fig`, `fig-d`, `fig-bare` |
+| the count | `hero` · `hero-d`; `hero-bare` with no photograph, under 1024 only | record 300, opsz 72, −0.045em / 0.8 | `semantic.role.fig`, `fig-d`, `fig-bare` |
 | a headline | `7` · `9` | record 500, −0.014em / 1.08 (desktop −0.02em / 1.03) | `semantic.role.head`, `head-d` |
 | a headline in another script | `6` · `8` | 500 / 1.42 (desktop 1.35); Urdu 400 / 2.2 (desktop 2) | `primitive.lineHeight.indic-head`, `indic-head-desktop`, `urdu-head`, `urdu-head-desktop` |
-| a quote | `5` | record italic 400 / 1.36, the opening mark hung −0.38em; another script upright at `4` / 1.6, Urdu / 2.15 | `semantic.role.quote` |
+| a quote | `5` | record italic 400 / 1.36, the opening mark hung −0.38em; another script upright at `4` / 1.6, Urdu / 2.3 | `semantic.role.quote`; Urdu `primitive.lineHeight.urdu-quote` |
 | the brief | `4` | record 400 / 1.55 | `semantic.role.brief` |
 | a row's headline | `4`; another script `3` / 1.55, Urdu / 2.2 | record 500 / 1.26 | `semantic.role.row`; `primitive.lineHeight.indic-row`, `urdu-head` |
 | a row's count · its unit "outlets" | `7` · `1` | record 300 / 0.9 · text 400 | `semantic.role.row-n`, `meta` |
@@ -257,16 +258,21 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
 - A run in another script inside a line (a language's name, a quote's source) keeps its own script's floor.
 - Latin leading: `primitive.lineHeight.latin-page` 1.55, `latin-body` 1.65, `latin-meta` 1.45.
 - **Headline leading in another script** keeps at least 2 px of clear ink between lines at 320, 390, 768 and 1440
-  (measured on the real faces, phase 2b): Indian scripts at 1.42 (desktop 1.35) on a cover or record and 1.55 on a
-  row, least gap 5.0 px (Kannada, a row at 320); Urdu at 2.2 on a phone and on every row, 2 from 1024 on a cover or
-  record, least gap 2.0 px (a record at 1440; rows 2.33). Nastaliq lines interleave by design; the gap is what is
-  kept.
+  (measured on the real faces, [`docs/design/v3/measurements/phase-2b.md`](docs/design/v3/measurements/phase-2b.md)
+  §1 and §9): Indian scripts at 1.42 (desktop 1.35) on a cover or record and 1.55 on a row, least gap 5.0 px
+  (Kannada, a row at 320); Urdu at 2.2 on a phone and on every row, 2 from 1024 on a cover or record, least gap
+  2.0 px (a record at 1440; rows 2.33). An Urdu quote (19 px) sets at `primitive.lineHeight.urdu-quote` (2.3) and
+  a report's headline on a record (16 px) at `urdu-report` (2.35): at 2.2 they cleared 0 and −0.5 px at 390, and
+  these are the least values that keep 2 px. Nastaliq lines interleave by design; the gap is what is kept. No Urdu
+  rule sets a literal leading: each is a `primitive.lineHeight.*` token, and the token check fails on a literal.
 - **A control's leading** (a button, a chip, a destination, a top-bar control) is a token: the control leading
   (1.3) in Latin and, under `:lang()`, the script's own (`indic`, `urdu`), so a wrapped label never collides.
   Never a fixed 1 or 1.2; the control's `min-height` keeps its box at the target.
 - Every run of text not in the interface language carries `lang`, and `dir` where it runs the other way:
-  headlines, quotes, outlet names and each language's own name. No letter-spacing and no capitals on a non-Latin
-  script. Figures and times stay left to right; Latin names, digits and `[n]` inside Urdu are isolated.
+  headlines, quotes, outlet names and each language's own name. A run in the other direction keeps its own `dir`
+  but aligns to the page's start edge (`text-align: match-parent`, with its `-webkit-` form), so it stays with its
+  row. No letter-spacing and no capitals on a non-Latin script. Figures and times stay left to right; Latin names,
+  digits and `[n]` inside Urdu are isolated.
 - The count never passes the screen's edge: its sentence wraps under the figure when the two do not fit, and the
   bare figure shrinks below its step on a narrow screen. Headlines set with `text-wrap: balance`, prose with
   `pretty`.
@@ -309,7 +315,7 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 
 | line | token | what it means |
 |---|---|---|
-| hairline, `hair` | `primitive.stroke.hairline` | separates rows, reports, a sheet's head, the footer, the detail pane. It carries no state |
+| hairline, `hair` | `primitive.stroke.hairline` | separates rows without a count column (search's story results, a record's reports), a sheet's head, the footer, the detail pane; it also stands above the edition's list. Never between rows that share a count column (the edition, the chart, search's report results): there the column draws the row's start. It carries no state |
 | section rule, 2 px ink | `primitive.stroke.rule` | a section starts here (a section's name, the End) |
 | lens rule, 2 px in the lens hue | `primitive.stroke.rule` | the top of that lens's brief, and nothing else |
 | the timeline, 1 px `ink-3` | `primitive.stroke.hairline` | one story's developments in order; its node is a ring for one source and filled for many, always beside the words |
@@ -319,11 +325,14 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 - **The current or chosen item** among controls (the current destination, the rail's current item, the chosen row
   of a sheet, a chosen chip) carries a 2 px ink edge in every language, besides its ink and weight. Never tone or
   weight alone (Urdu holds every weight at 400), and never a side stripe: the 2 px rule keeps its one meaning.
-  A selected result in a list of rows (search's pane) takes the chosen chip's pressed flood and `aria-current`
-  (see Open items).
+  A selected result in a list of rows (search's, with the pane on) takes the pressed flood and the 2 px ink edge
+  at its inline start (ink on ground 16.63 dark, 16.30 light), and `aria-current="true"` on its link, never on the
+  `li`.
 - The timeline line is drawn only under one story's developments. A list of unrelated items is rows.
 - A control's edge is not a line: a button's 1.5 px outline (`primitive.stroke.outline`), a chip's and a
-  field's hairline in `ink-3`, and the 2 px ink edge of a chosen or current item.
+  field's hairline in `ink-3` (the search field's included: a control's boundary needs 3:1, and `ink-3` gives it
+  on the ground and on the field's raised fill, rows of the contrast table), and the 2 px ink edge of a chosen or
+  current item.
 - **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
   (`primitive.stroke.ring-offset`), in both themes, at 3:1 or more against what is under it at its worst pixel.
   It carries a **halo** in the ground's colour, `primitive.stroke.ring-halo` wide, so whatever lies under the ring
@@ -523,16 +532,18 @@ the audit's aim of eight. The misses are phase 3's.
 ## Numbers, coverage and state
 
 - **Counts.** Counted, printed as numbers; below 30 a share is `{k} of {n}`. Four- and five-digit figures are
-  grouped and wrap whole. A figure not counted yet prints `—` with "Not counted yet", keeps its label and is not
-  a control.
+  grouped and wrap whole. A figure not counted yet prints the words "Not counted yet" in its place, keeps its
+  label and is not a control; no dash stands beside the words (a dash says nothing they do not).
 - **The large figure means outlets, everywhere** (Today's cover and rows, a record, search's reports). A story
   leads with where it stands, not a figure; its days and developments are figures at the line's own size.
 - **A count says what it counts, in one of two forms.** Where a figure leads (the cover, a record, a row), the
   share: `{k} of the {N} outlets Prism reads`, the languages on their own line (`{l} languages`, then each name in
   its script); a row prints the figure with "outlets" under it and the same sentence as its label. Where no figure
   leads (a timeline entry), the sentence: `Reported by {k} outlets in {l} languages`. At k = 1 both give way to
-  "One source so far". To a screen reader the figure and its sentence are one image with one label. The final
-  words in every language are T-046's.
+  the words: a row, the hero count, a story's Latest block and a timeline entry print "One source so far" once,
+  with its ring mark, and no "1", no "outlet" and no second label repeats it; its accessible name says it once. A
+  one-outlet row leaves its count column empty, so its headline keeps the list's start. To a screen reader the
+  figure and its sentence are one image with one label. The final words in every language are T-046's.
 - **A row's count leads on screen and follows its headline in reading order:** the DOM is headline, whose
   headline, facts, then the count, and the grid draws the count in the leading column. The rows of one list share
   one count column, as wide as its widest figure plus `primitive.space.3` and never narrower than
@@ -549,10 +560,16 @@ the audit's aim of eight. The misses are phase 3's.
 - **Only a button is ever disabled**, in its `aria-disabled` form (still focusable, its reason in words beside
   it; `components/button.md`). Nothing a reader reads is disabled: what is unavailable is left out, or said in words
   that are not a control.
-- **Loading** is the skeleton (`raised-2` blocks, cut square), announced. **Empty** is one honest sentence, and
+- **Each area that loads has one status element**, present and empty from first paint (`role="status"`); the
+  product writes into it, so the change is announced. **Loading** is the skeleton (`raised-2` blocks, cut
+  square, three rows, never a screenful): the region carries `aria-busy="true"`, its blocks are `aria-hidden`, and
+  "Loading" is written into the status; a status never sits inside another. **Empty** is one honest sentence in
+  the text voice (`semantic.role.body`, `ink`), the same form on every page, written into the same status, and
   nothing from the empty list is drawn: Today's empty edition prints "No edition today." and no edition list; the
-  chart beneath has its own request and shows when that succeeded. **Error** is one line with Try again (`role="alert"`), and nothing from the failed load is drawn as if it
-  were true.
+  chart beneath has its own request and shows when that succeeded. **Error** is one line written into a
+  pre-existing, empty `role="alert"` element, with Try again beside it, and nothing from the failed load is drawn
+  as if it were true. Try again stays in place: pressed, it turns `aria-busy` and `aria-disabled`; on success focus
+  goes to the region's heading (`tabindex="-1"`), on failure the line stays and so does focus.
 - **A toast** is `role="status"`, shows for 5 s, holds no control and never takes focus. It is allowed only when
   the same news is also shown in place (Follow's button now reads Following), so its going away takes nothing from
   the reader. Follow may toast. **Share does not toast:** it confirms with a status line in place, beside the
@@ -560,10 +577,12 @@ the audit's aim of eight. The misses are phase 3's.
 - **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
   hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
   then the language's own name when it is not the interface language, the outlet and the time. Reported speech
-  is labelled "reported" and never set as a quote; a translation says so.
+  is labelled "reported" and never set as a quote. A quote is printed in the language the article printed it:
+  there is no translated quote (translation is held).
 - **On a phone, Today's cover drops the lead's quote when the lead has a photograph**, so the second story stays
   on the first screen; the quote is one tap away in the sequence and shows on desktop (founder, D-24; spec 01,
-  Decided #2).
+  Decided #2). The edition's rows 2 to n carry no quote; an item's quote is on the lead and on its step in the
+  sequence.
 - **What software wrote is labelled:** "Written by software from the {k} reports below" over a brief, and the way
   to those reports follows it.
 
@@ -609,9 +628,10 @@ T-046's words.
 
 1. **The founder's phone test of the droplet** on a mid-range Android: its cost there is unmeasured (system.md
    §7). If a phone needs it, the cheaper form crossfades two pre-painted rim layers by opacity.
-2. **Still to come, by phase** (T-082): 2b reading components; 2c partly built components; 2d new components; 3
-   layouts and templates (`docs/design/v3/layouts/`); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews
-   and the reshoot. Phase 2a's frame components are in `docs/design/v3/components/`.
+2. **Still to come, by phase** (T-082): 2c partly built components; 2d new components; 3 layouts and templates
+   (`docs/design/v3/layouts/`); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews and the reshoot. Phase
+   2a's frame components and phase 2b's reading components are in `docs/design/v3/components/`; their measurements
+   are in `docs/design/v3/measurements/` (`phase-2a.md`, `phase-2b.md`).
 3. **For the founder:**
    - the shapes of slots 5 and 6 (portrait and landscape rectangles, ruled in phase 2a; Iconography);
    - Markets and Cyber share a lightness (system.md §12, question 5); shape and name carry them meanwhile.
@@ -622,11 +642,13 @@ T-046's words.
    - (T-046) the final words of the count's two forms (Numbers) and of "{Lens} reading" in every language; and
      "Written by software from the {k} reports below", where "below" names a link to the reports, not a list under
      it (review L9);
+   - (T-046) the edition's noun for its items: it counts its happenings as "stories" (`{n} stories`, the list
+     `Today's edition, stories 2 to {n}`), while a story is what runs over days (Voice);
+   - (T-038) an outlet name's language (Type: every outlet name carries `lang`): the data does not carry it, so
+     D marks a name in Latin letters `lang="en"` and leaves whose lines unmarked (a11y M3);
    - (3) the medium size class;
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;
-   - (3) a selected result in search's pane is marked by the pressed flood and `aria-current`, which is tone
-     alone on screen; whether it takes the 2 px edge (Lines) or another cue is phase 3, with the pane;
    - (4a) values in D's CSS with no token yet: the field's radius, the timeline node, the in-bar ring's inset and
      corners, the sheet's maximum height, the toast's offset above the bar;
    - (4a) every state a component spec marks "not yet drawn in D" (in `docs/design/v3/components/`): the gallery

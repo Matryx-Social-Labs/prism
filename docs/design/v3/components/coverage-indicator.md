@@ -6,8 +6,8 @@ The coverage indicator tells a reader how widely a happening was reported: how m
 many Prism reads, in which languages, and, on a record, which outlets and of what kind. **There is no coverage bar
 in D.** The indicator is the counted words and the figure: a count in one of two forms, the languages on their own
 line, "One source so far" when one outlet carries it, and inside a record "Who reported it", the split in words and
-counts and then every report. State is carried by words and line form (a ring or a filled node, a dash for a figure
-not counted), never by hue alone. A lens hue may reach the count's figure only, and only when the chosen lens reads
+counts and then every report. State is carried by words and line form (a ring or a filled node beside the
+words; "Not counted yet" where a figure is missing), never by hue alone. A lens hue may reach the count's figure only, and only when the chosen lens reads
 the happening.
 
 ## References
@@ -38,11 +38,11 @@ references' bar disappears on both: a bar would put a proportion in hue where a 
 | the share | a figure leads (the cover, a record, a row's label) | `{k} of the {N} outlets Prism reads`; the figure and the sentence are one image ([`count-and-meta.md`](count-and-meta.md)) |
 | the sentence | no figure leads (a timeline entry) | `Reported by {k} outlets in {l} languages`; no language data: `{k} outlets`; `semantic.role.meta` |
 | the languages | under the share | `{l} languages`, then each name in its own script (`p.langs`, `semantic.role.small`) |
-| one source | k = 1 | "One source so far", text 600 at `semantic.role.small`, `ink`, with the ring mark: an unfilled ring in `primitive.stroke.outline`; said once on a record |
-| not counted | a figure missing | `—` with "Not counted yet", the label kept, `ink-2` (`.nc`); never a control |
+| one source | k = 1 | "One source so far", text 600 at `semantic.role.small`, `ink`, with the ring mark: an unfilled ring in `primitive.stroke.outline`; in the count's place, said once, with no figure or label repeating it |
+| not counted | a figure missing | the words "Not counted yet" in the figure's place, the label kept, `ink-2` (`.nc`); no dash; never a control |
 | Who reported it, head | a record (`#f-who`) | the section's name and its report count over a `primitive.stroke.rule` ink rule (`.sh`, `.sh-n`) |
 | the split | under the head | the kinds of outlet in words and counts, joined by ` · ` (`.sec-l`, `semantic.role.small`, `ink-2`) |
-| the reports | under the split | every report in the data's order: time in the gutter (`component.reports.time-gutter`, `semantic.role.mono`, `ink-3`), the outlet in ink with its `[n]`, the outlet's own headline in its script; hairline between (`semantic.{theme}.hair`) |
+| the reports | under the split | every report in the data's order: time in the gutter (`component.reports.time-gutter`, `semantic.role.mono`, `ink-3`), the outlet in ink with its `[n]`, the outlet's own headline in its script; hairline between (`semantic.{theme}.hair`; these rows have no count column) |
 | the span's counts | a story's span line | outlets and languages as buttons (`.sp-i`, `aria-haspopup="dialog"`) that open the Who reported it sheet ([`sheet.md`](sheet.md)): outlets grouped by language, each group's count |
 | the timeline node | a story's entries | a ring for one source, filled for many, always beside the words (`component.timeline.node-size`) |
 
@@ -51,8 +51,9 @@ references' bar disappears on both: a bar would put a proportion in hue where a 
 - **The share with its figure** (cover, record, row): which form appears is decided by whether a figure leads,
   never by space.
 - **The sentence** (a timeline entry): no figure leads; the count is words.
-- **One source**: both forms give way to "One source so far"; on a record the section shows the single report.
-- **Not counted**: `—` and "Not counted yet" in place of the figure; the span's item stops being a control.
+- **One source**: both forms give way to the words. "One source so far" with its ring, once, and no "1",
+  "outlet" or count label beside it (DESIGN.md Numbers); on a record the section shows the single report.
+- **Not counted**: "Not counted yet" in place of the figure; the span's item stops being a control.
 - **Under a lens**: the figure re-inks in the lens hue (`primitive.duration.ink`); the words stay ink; "{Lens}
   reading" goes under the count, never inside its sentence; timeline nodes stay ink.
 
@@ -64,7 +65,7 @@ references' bar disappears on both: a bar would put a proportion in hue where a 
 | hover | the span's counts: the underlined unit turns ink; a section head that is a link underlines its name; gated to a fine pointer | in CSS |
 | pressed | the span's counts: the ink tone at 11% over the target, instant (DESIGN.md Motion) | in CSS, no token (Open) |
 | focus | the 2 px ink ring and its ground halo on the span's count or the link | drawn |
-| disabled | does not apply: no reading component is ever disabled. A figure not counted is `—` with "Not counted yet" and is not a control; it is not a disabled button (measure.md §8) | drawn (`story.html?stress=1`) |
+| disabled | does not apply: no reading component is ever disabled. A figure not counted is "Not counted yet" and is not a control; it is not a disabled button (phase-2b §8) | drawn (`story.html?stress=1`) |
 | busy | does not apply: the count comes with its happening; the record's sections hold their places while it loads | |
 | selected | does not apply: nothing in the indicator is chosen | |
 | empty | k = 1: "One source so far" in words with its ring; no languages data: the sentence prints the outlets alone | drawn (`record.html?one=1`, the timeline) |
@@ -78,7 +79,7 @@ words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
 | class | rule |
 |---|---|
 | compact-narrow | as compact; the span line wraps by item, each a 44 px line box |
-| compact | Who reported it on a story opens in a sheet from the foot; on a record it is a section after the photograph band |
+| compact | Who reported it on a story opens in a sheet from the foot; on a record it is a section after the brief and the photograph band (pages/record.md) |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
 | expanded | the record's two columns: who reported it as the right-hand ledger |
 | expanded-wide | as expanded; the cover's lead brief adds "Who reported it · {k} outlets" |
@@ -90,8 +91,11 @@ words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
 - N is the outlets Prism reads, from T-038's document; k never exceeds it.
 - The split names kinds of outlet in words; no outlet or tone rating and nothing that can be read as one.
 - Four- and five-digit figures are grouped and wrap whole; the span line wraps by item (story `st-span`: 5 lines at
-  320, 11 at 195 css px, measure.md §4).
-- The outlet's own headline keeps its script and `lang`; its time stays left to right.
+  320, 11 at 195 css px, phase-2b §4).
+- The outlet's own headline keeps its script and `lang`; its time stays left to right. A headline in the other
+  direction aligns to the page's start edge (DESIGN.md Type).
+- An outlet's name in Latin letters is `<bdi lang="en">` in a report row and a quote's attribution (D's `ui.js`
+  `outletName()`); a name in another script keeps its line's `lang`.
 - In Hindi, Kannada and Urdu the clause comes first and the figure last (`.fig-c--after`). In Urdu a figure inside a
   line has 0.3em either side.
 - The final words of both forms in every language are T-046's.
@@ -106,9 +110,14 @@ words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
 - **Focus ring and halo** as everywhere; **focus not obscured (2.4.11)** by `scroll-padding-block-end`.
 - **Target and gap.** Span counts 66.1 × 44 at 390, 70.3 × 44 at 1440, 8 px apart at 320 and 390, 15 and 16 at 768
   and 1440; "Who reported it" 196.4 × 44, 66.8 px from the nearest target; a record's report links at least 44 high,
-  29 px apart (measure.md §2).
-- **Reflow (1.4.10).** No sideways scroll on the record or the story at 320, 195 css px or 200% text (measure.md §4).
-- **Contrast** (dark · light; DESIGN.md table, measure.md §3): figures, ink on ground 16.63 · 16.30; split and
+  29 px apart (phase-2b §2).
+- **Reflow (1.4.10).** No sideways scroll on the record or the story at 320, 195 css px or 200% text (phase-2b §4).
+- **Text spacing (1.4.12).** At 390 under the 1.4.12 values: the story clean in en, hi and ur; on the record, in
+  Hindi and Urdu, every report's time ran past a fixed `component.reports.time-gutter` into the outlet's name, by
+  2 px (hi) and 6 px (ur) (phase-2b §9). A time must never run into its outlet's name: the reports are now one grid
+  whose gutter is at least `component.reports.time-gutter` and grows with its widest time (D's `tokens.css`,
+  `.reps`).
+- **Contrast** (dark · light; DESIGN.md table, phase-2b §3): figures, ink on ground 16.63 · 16.30; split and
   section count, ink-2 on ground 8.37 · 6.85; report times and the timeline sentence, ink-3 on ground 5.83 · 5.27;
   a figure in a lens hue, the hue on ground (lowest 4.94 light).
 - **Forced colours.** The ring mark is a border in `currentColor`, so it survives; the words carry the state anyway.
@@ -120,14 +129,15 @@ Right:
 - The cover's figure with `of the {N} outlets Prism reads`, the languages on their own line under it.
 - A timeline entry's `Reported by {k} outlets in {l} languages`.
 - "One source so far" with its ring, once on a record.
-- `—` and "Not counted yet" where the languages were not counted.
+- "Not counted yet" where the languages were not counted.
 
 Wrong:
 - A coverage bar, a segmented strip or a percent.
 - One source told by a colour, or by the ring with no words.
 - The split coloured by kind of outlet.
 - The share's sentence on a timeline entry, where no figure leads.
-- A figure not counted drawn as a greyed button.
+- A figure not counted drawn as a greyed button, or as a dash beside its words.
+- "One source so far" beside a "1 outlet" that says the same.
 
 ## Native note
 
@@ -145,6 +155,12 @@ Wrong:
 - The span count's pressed tone (11%) and the ring mark's 10 px size have no token (phase 4a).
 - "Written by software from the {k} reports below" points at reports not on screen on the desktop cover and the
   open happening (review L9); "below" goes to T-046.
-- A selected report in search's pane is tone alone on screen (DESIGN.md Open items; phase 3).
+- **D differs from DESIGN.md:** the story header's figures and the Who reported it sheet still print `—` before "Not
+  counted yet" (D's `ui.js`, `UI.figures` and `UI.whoBody`), which a screen reader speaks as "em dash" (a11y
+  L4); DESIGN.md Numbers prints the words alone (critic M16; phase 4a).
+- The record's reports under the 1.4.12 values in Hindi and Urdu, after the gutter change: not yet re-measured
+  (phase 2b fix round; the figures go to phase-2b §9).
+- An outlet name's language: the data does not carry it, so D marks Latin names `lang="en"`; whose lines carry
+  none (a11y M3; the language from T-038's document).
 - Not yet drawn in D: gallery, phase 4a: hover and pressed on the span's counts, the record's loading and error
   forms, the ring mark under forced colours.

@@ -35,24 +35,27 @@ itself in the masthead from 1024; D keeps it a destination and the field on the 
 
 ## Anatomy
 
-DOM: `search.qbox` > `h1 > label.vh` "Search" + `div.field.qf` (search icon, `input[type=search]`, `button.linkish`
-Clear); then `.chips`, `p.pscope[role=status]`, `section.sg` × 2 (`h2.sh` + `ol.sf-l > li.found.sf` or
-`ol.rf-l > li.found.ri`); from 1280 the pane `.detail`.
+DOM: `search.qbox` > `h1 > label.vh` "Search" + `div.field.qf` (search icon, `input[type=search][dir=auto]`,
+`button.linkish` Clear); then `p.vh[role=status]` (the area's one status), `.chips`, `p.pscope[role=status]`,
+`section.sg` × 2 (`h2.sh` + `ol.sf-l > li.found.sf` or `ol.rf-l > li.found.ri`); from 1280 the pane `aside.detail`
+named "Selected result".
 
 | part | token |
 |---|---|
-| field | fill `semantic.{theme}.raised`; edge `primitive.stroke.hairline` (D: `hair`; DESIGN.md: `ink-3`, Open 3); `min-height` 64 px, from 1024 76 px, with corners of half that height (no token: `primitive.radius.field` is the small field's; Open 1); padding-inline `primitive.space.5` (from 1024 `primitive.space.6`) and `primitive.space.1`; gap `primitive.space.3`; never glass |
+| field | fill `semantic.{theme}.raised`; edge `primitive.stroke.hairline` in `semantic.{theme}.ink-3` (a control's boundary at 3:1); the field `min-height` 64 px (76 from 1024), its input 56 px tall, corners of half the field's height (no token: `primitive.radius.field` is the small field's; Open 1); padding-inline `primitive.space.5` (from 1024 `primitive.space.6`) and `primitive.space.1`; gap `primitive.space.3`; never glass |
 | icon | the search icon in `semantic.{theme}.ink-2`, drawn at 22 px in D (DESIGN.md: 20, Open 1) |
-| query | the record voice, `primitive.fontWeight.mid`, `primitive.fontSize.6`, from 1024 `primitive.fontSize.7`; leading 1.2 (no token); Urdu `primitive.fontSize.5` at 1.9 (the value of `primitive.lineHeight.urdu`); caret `semantic.{theme}.ink` |
+| query | the record voice, `primitive.fontWeight.mid`, `primitive.fontSize.6`, from 1024 `primitive.fontSize.7`; leading 1.2 (no token); Urdu `primitive.fontSize.5` at `primitive.lineHeight.urdu`; caret `semantic.{theme}.ink` |
 | placeholder | "Search stories, people, places" (spec 05) in `semantic.{theme}.ink-3`; on a phone it steps down to `primitive.fontSize.4` so it reads whole |
 | Clear | `.linkish` in the text voice, `semantic.role.small`, `semantic.{theme}.ink-2`, at least `primitive.size.target` tall; shown only while the field holds text |
+| status | `p.vh[role=status]`, visually hidden, present from first paint: `{n} results for "{q}"`, then `Showing {name}` when a result is chosen with the pane on |
 | group | `section.sg`, `primitive.space.7` above (`primitive.space.8` from 1024) |
-| group heading | `h2.sh`: the section's name (text voice 600, `semantic.role.brief`) over the 2 px rule (`primitive.stroke.rule`, `ink`); its count at the far end in `semantic.role.meta`, `ink-2` |
+| group heading | `h2.sh`: the section's name (text voice 600, `semantic.role.brief`) over the 2 px rule (`primitive.stroke.rule`, `ink`); its count at the far end in `semantic.role.meta`, `ink-2`, in the heading's own voice (never mono) |
 | a story found | `li.found.sf`: its name `a.open > h3.row-h` at `semantic.role.row`, full width; then one facts line, `{d} developments · Latest {time}` (the time mono) or `{d} developments · Nothing new in {d} days.`; padding `primitive.space.4` above, `primitive.space.3` below |
 | a report found | `li.found.ri`: the story row ([`story-row.md`](story-row.md)); the rows of the list share one count column |
-| between rows | `primitive.stroke.hairline` in `semantic.{theme}.hair` |
+| between rows | between story results, `primitive.stroke.hairline` in `semantic.{theme}.hair`; between report results none: the count column draws the row's start (DESIGN.md, Lines) |
 | scope line | under a lens only: `{Lens} reads {k} of the {n} shown here` or `No {Lens} reading here` ([`lens-switch.md`](lens-switch.md)) |
-| selected, from 1280 | the ink flood at `semantic.{theme}.flood-reader` behind the row, reaching `primitive.space.3` into the margin, corners `primitive.radius.record`, and `aria-current="true"` |
+| selected, from 1280 | the ink flood at `semantic.{theme}.flood-reader` behind the row, reaching `primitive.space.3` into the margin, corners `primitive.radius.record`, and a `2 × primitive.stroke.hairline` edge in `semantic.{theme}.ink` at its inline start (README decision 9); `aria-current="true"` on the row's link |
+| the pane's heading | names what it counts: only the chosen story's reports, never a bare "Reports" beside the list's (Open 7) |
 
 ## Variants
 
@@ -69,18 +72,18 @@ Clear); then `.chips`, `p.pscope[role=status]`, `section.sg` × 2 (`h2.sh` + `ol
 | default | the query in a raised capsule | Stories, then Reports | drawn |
 | hover | Clear turns ink, gated to `(hover: hover) and (pointer: fine)` | the headline underlines, gated | in CSS |
 | pressed | Clear: the text control's press ([`button.md`](button.md)) | the buttons' tone over the row at once | in CSS |
-| focus | the ring (`primitive.stroke.ring`, `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`) on the field while the input has focus, and its edge turns ink | the ring on the row; D draws a story result's ring on its link (Open 4) | drawn |
+| focus | the ring (`primitive.stroke.ring`, `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`) on the field while the input has focus, and its edge turns ink | the ring on the row; D draws a story result's ring on its link (Open 3) | drawn |
 | disabled | does not apply: the field is never disabled; Clear is left out when there is no text | does not apply: no reading component is ever disabled (DESIGN.md, Numbers) | |
-| busy | live, holding the query | three skeleton rows in their place ([`skeleton.md`](skeleton.md)) | drawn (`state=loading`) |
-| selected | does not apply | from 1280 the flood and `aria-current`: tone alone on screen (Open 2) | drawn |
+| busy | live, holding the query | three skeleton rows in their place, the region `aria-busy` ([`skeleton.md`](skeleton.md)); the status says "Loading" | drawn (`state=loading`) |
+| selected | does not apply | from 1280 the flood, the 2 px ink edge at the inline start and `aria-current` on the link | drawn |
 | empty | the placeholder, nothing below | `Nothing found for "{q}".` and no chips, no groups, no pane ([`empty-and-error.md`](empty-and-error.md)) | drawn (`field=empty`, `state=empty`) |
-| error | live, holding the query | `Search could not load.` with Try again (`role="alert"`) | drawn (`state=error`) |
+| error | live, holding the query | `Search could not load.` in an alert with Try again; on success focus goes to the first group's heading | drawn (`state=error`) |
 
 ## Sizes per size class
 
 | class | rule |
 |---|---|
-| compact-narrow | the input 144.7 × 56 at 320 (measure.md §2); the query scrolls inside it when longer |
+| compact-narrow | the input 144.7 × 56 at 320 ([phase-2b.md](../measurements/phase-2b.md) §2); the query scrolls inside it when longer |
 | compact | the input 214.7 × 56 at 390; no pane; a result opens its page |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact (592.7 × 56 at 768) |
 | expanded | the field at 76 px in the `component.shell.search-column` column; no pane |
@@ -91,33 +94,48 @@ Clear); then `.chips`, `p.pscope[role=status]`, `section.sg` × 2 (`h2.sh` + `ol
 - **A long query scrolls inside the field.** The input keeps one line; when the query is longer than the field the
   text scrolls within it (the caret's end stays in view while typing), it is never cut by an ellipsis and the page
   never scrolls sideways. Measured: at 320 with 200% text the field shows 113 px of a 264 px query; at 390 with 200%
-  text, 183 px; a plain Latin query is cut at 320 (111 px in 108) (measure.md §4).
+  text, 183 px; a plain Latin query is cut at 320 (111 px in 108) ([phase-2b.md](../measurements/phase-2b.md) §4).
 - **The label is never the placeholder.** "Search" is the `h1`'s label, read but not shown; the placeholder is a
   hint that goes when the reader types (DESIGN.md, Size classes).
 - **Groups.** Stories that run for days first, then Reports. A story never leads with a figure; a report leads with
   its count of outlets. Headlines and names wrap and are never truncated. The lens marks; it never reorders or
   filters (DESIGN.md, Lens behaviour).
-- **Counts.** Each group's count and each chip's are counted from the results, printed as numbers.
-- **Devanagari and Kannada.** A Kannada whose line runs 2 lines at 320 and 5 at 200% text (measure.md §4); it wraps.
+- **Counts.** Each group's count and each chip's are counted from the results, printed as numbers in the line's own
+  voice, never mono. A one-outlet report in the pane prints "One source so far" once in the count's place, with no
+  figure ([phase-2b.md](../measurements/phase-2b.md) §9).
+- **Devanagari and Kannada.** A Kannada whose line runs 2 lines at 320 and 5 at 200% text ([phase-2b.md](../measurements/phase-2b.md) §4); it wraps.
+- **Other direction.** A result whose headline runs the other way carries its `dir` on the headline alone and aligns
+  to the page's start edge (`text-align: match-parent`); its facts keep the page's direction ([phase-2b.md](../measurements/phase-2b.md) §9).
 - **Urdu and right to left.** The field mirrors (the icon at the right, Clear at the left); the selected row's flood
-  mirrors. A result whose headline runs the other way carries its direction on the headline alone; its facts keep the
-  page's. Urdu query at step 5 and 1.9 (not measured, for-docs §9).
+  and its edge mirror. The input takes the interface's `lang` and `dir="auto"`, so a query in another script shapes
+  and runs its own way; the query's echo in the status sits in a `bdi` with the query's language where the product
+  knows it. Urdu query at step 5 and `primitive.lineHeight.urdu`.
 
 ## Accessibility
 
 - **Roles and names.** `<search>` is the landmark; the input is `type="search"` named by its label "Search"; Clear
-  is a `button` named "Clear". Each group is a `section` named by its `h2`; each result's headline an `h3`.
+  is a `button` named "Clear search" (it holds the visible word, 2.5.3). Each group is a `section` named by its `h2`;
+  each result's headline an `h3`. The pane is an `aside` named "Selected result", never "Search", the landmark's name.
+  The page title carries the query (2.4.2).
+- **Announcements (4.1.3).** One polite status, present and empty from first paint, says `{n} results for "{q}"` when
+  results arrive; with the pane on, choosing a result rewrites it to `Showing {name}`. Loading, empty and error write
+  into their own persistent regions ([`empty-and-error.md`](empty-and-error.md)). Choosing a chip updates one polite
+  status with the count now shown (chip.md).
 - **Keyboard.** The field, Clear, the chips, each story, each report, in DOM order. Clear empties the field and puts
   focus in it (D, ui.js). With the pane on, Enter on a result selects it without a fade; with it off Enter opens the
-  page. Choosing a chip updates one polite status with the count now shown (chip.md).
-- **Targets and gaps.** The input 56 px tall; Clear 63.3 × 44 with 12 px to the input; chips 50.5 × 44 at 8 px; story
-  results at least 44 px tall (measure.md §2).
+  page. `aria-current="true"` sits on the chosen result's link, never on its `li`, which is not announced as current.
+- **Targets and gaps.** The field 64 px tall, its input 56; Clear 63.3 × 44 with 12 px to the input; chips 50.5 × 44
+  at 8 px; story results at least 44 px tall ([phase-2b.md](../measurements/phase-2b.md) §2).
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps a focused result clear of the floating bar.
-- **Contrast** (dark · light): the query, ink on raised 15.20 · 17.49; placeholder, ink-3 on raised 5.33 · 5.65;
-  Clear and icon, ink-2 on raised 7.65 · 7.35 (DESIGN.md); group count, ink-2 on ground 8.37 · 6.85; facts, ink-3 on
-  ground 5.83 · 5.27; on the selected row ink-3 4.64 · 4.57, the thinnest margin in these components (measure.md §3).
+- **Contrast** (dark · light): the field's edge, ink-3 on ground 5.83 · 5.27 and on raised 5.33 · 5.65 (non-text, 3:1
+  required; token check); the query, ink on raised 15.20 · 17.49; placeholder, ink-3 on raised 5.33 · 5.65; Clear and
+  icon, ink-2 on raised 7.65 · 7.35 (DESIGN.md); group count, ink-2 on ground 8.37 · 6.85; facts, ink-3 on ground
+  5.83 · 5.27; on the selected row ink-3 4.64 · 4.57, the thinnest margin in these components; the selected row's
+  edge, ink on ground 16.63 · 16.30 ([phase-2b.md](../measurements/phase-2b.md) §3, §9).
 - **Reflow and text (1.4.10, 1.4.12).** No sideways scroll on results, empty or error at 320, 200% text or 195 css px
-  (measure.md §4); the query scrolls in its field. Text spacing overridden: not measured yet.
+  ([phase-2b.md](../measurements/phase-2b.md) §4); the query scrolls in its field. With text spacing overridden at 390 in en, hi and ur: no
+  sideways scroll, no clipped text, no overlap; the query shows 161 px in a 206 px input (en, hi), 131 in 175 (ur)
+  ([phase-2b.md](../measurements/phase-2b.md) §9).
 - **Reduced motion.** The pane prints a result at once (its fade, `primitive.duration.fade`, becomes 0).
 
 ## Right and wrong uses
@@ -129,15 +147,19 @@ Right:
 
 Wrong:
 - Recent searches, trending queries or suggestions under an empty field (ruling 7).
-- Search results drawn on the timeline's line and nodes (review M8).
-- A glass field, or a placeholder used as the field's only label.
+- Search results drawn on the timeline's line and nodes (review M8); a hairline between report rows.
+- A glass field, a field edge in `hair`, or a placeholder used as the field's only label.
 - A query cut with an ellipsis, or a field that wraps the query onto two lines.
+- A selected result marked by its flood alone.
 
 ## Native note
 
 - **Field.** iOS `.searchable` in the navigation bar; Android `SearchBar`. `.searchable` may not take the serif query
   size: then the system field is the system's and the serif stays in the results (pages/search.md).
-- **Pane.** No pane on a phone; on an iPad the pane is the detail column of a split view.
+- **Pane.** No pane on a phone; on an iPad the pane is the detail column of a split view, its selection the list's
+  own selected state (`.isSelected` trait; Compose `selected`), with the 2 px edge drawn on the row.
+- **Announcements.** The result count is posted once as an announcement (iOS `AccessibilityNotification`; Android
+  a polite live region).
 - **Gestures.** A long press on a result previews it (context menu with preview) with Open and Share; no swipe; no
   pull to refresh (a search is run, not refreshed).
 - **Re-measure on a device:** the keyboard over the first result at 375; the Nastaliq query's height; the 44 pt
@@ -147,19 +169,18 @@ Wrong:
 
 1. **No token** for the field's heights (64, 76 px), its corners (32, 38 px), the query's 1.2 leading or the icon's
    22 px. Phase 4a, with T-084 (DESIGN.md Open items names the field's radius).
-2. **The selected result** in the pane is marked by the flood and `aria-current`, tone alone on screen (row against
-   its neighbour 1.257 dark, 1.151 light, measure.md §3). Whether it takes the 2 px edge or another cue is phase 3
-   (DESIGN.md Open items); not ruled here.
-3. **D differs from DESIGN.md:** the field's edge is `hair`, where DESIGN.md gives a field's hairline in `ink-3`
-   (5.83 · 5.27 on ground). DESIGN.md holds. Phase 4a.
-4. **D differs from DESIGN.md:** a story result's focus ring is on its link, not on the row. Phase 4a.
-5. **The field's language.** D sets `lang="en"` on the input whatever the reader types; a query in another script
-   needs the interface language and `dir="auto"`. Phase 4a, with T-046.
-6. **How a query runs** (on Enter or as typed), and what the results do after Clear (D leaves them), are not decided
+2. **The hidden tail of a long query** (a11y M4): the field scrolls its own text and the status, being visually
+   hidden, does not show the cut part; a visible echo would print the query twice. Phase 4a.
+3. **D differs from DESIGN.md:** a story result's focus ring is on its link, not on the row. Phase 4a.
+4. **D differs from this spec:** D names Clear "Clear", not "Clear search"; the pane stays after the footer in the
+   DOM. Phase 4a.
+5. **How a query runs** (on Enter or as typed), and what the results do after Clear (D leaves them), are not decided
    in D. Phase 3.
-7. **D's component sheet draws a field error** (a 2 px ink edge and an alert line) that no page uses; the 2 px ink
+6. **D's component sheet draws a field error** (a 2 px ink edge and an alert line) that no page uses; the 2 px ink
    edge already means a chosen or current item (DESIGN.md, Lines). Phase 4a.
-8. **Counts in mono.** The group heading's count and the kind chips' counts are set in `.fig` (mono); chip.md and
-   DESIGN.md keep counts out of mono. Phase 4a.
-9. A kind with no results (chip.md Open), the field at 195 css px (the input 20 px wide, beyond 1.4.10's 320), and an
-   offline search: not yet drawn in D: gallery, phase 4a.
+7. **The pane's heading** prints "Reports {n}" beside the list's own "Reports {n}"; its words must say it counts the
+   chosen story's reports. T-046.
+8. **Strings.** `{n} results for "{q}"`, `Showing {name}` and "Selected result" are D's drafts (en, hi, kn, ur).
+   T-046.
+9. A kind with no results (chip.md Open), the field at 195 css px (the input 20 px wide, beyond 1.4.10's 320), a
+   failed retry, and an offline search: not yet drawn in D: gallery, phase 4a.

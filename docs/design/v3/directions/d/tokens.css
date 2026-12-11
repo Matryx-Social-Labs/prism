@@ -24,6 +24,7 @@
   /* a headline's leading in another script: Indian scripts on a cover or record (desktop) and a row; Urdu (desktop).
      Urdu at 2.2 (2 from 1024) is the least that keeps 2 px of clear ink between lines at 320 to 1440 (phase 2b) */
   --lh-head-in: 1.42; --lh-head-in-d: 1.35; --lh-row-in: 1.55; --lh-head-ur: 2.2; --lh-head-ur-d: 2;
+  --lh-quote-ur: 2.3; --lh-rep-ur: 2.35; /* an Urdu quote (19 px) and a report's headline (16 px): 2.2 left 0 and -0.5 px at 390 (R18) */
   /* space: the comp's steps */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
   --gutter: 20px; --page-x: 72px; --mast-h: 3rem; --mast-h-d: 5.5rem; --tbar-x: 10px;
@@ -451,6 +452,7 @@ svg { flex: none; }
 .fig-t { display: grid; gap: var(--s-1); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink); max-width: 15ch; }
 .fig-t .mono { font-size: var(--fs-meta); }
 [dir="rtl"] .fig-t, .fig-t:not(:lang(en)) { max-width: 22ch; }
+.cnt > .state { margin-top: var(--s-6); } /* one outlet: "One source so far" where the figure stands (R19) */
 .lit .fig-n, .lit .ri-n { color: var(--lh); }
 /* "<Lens> reading": the pane and the words, only where the chosen lens reads this happening */
 .lreads { display: grid; }
@@ -476,7 +478,7 @@ svg { flex: none; }
 .qt { margin-top: var(--s-6); }
 .qt blockquote { font: italic var(--w-text) var(--fs-quote)/1.36 var(--f-record); text-indent: -0.38em; text-wrap: pretty; }
 .qt blockquote:not(:lang(en)) { font-style: normal; font-size: var(--fs-4); line-height: 1.6; text-indent: 0; }
-.qt blockquote:lang(ur) { line-height: var(--lh-head-ur); }
+.qt blockquote:lang(ur) { line-height: var(--lh-quote-ur); }
 /* the attribution, one form for a quote and for reported speech: speaker, role; then language, outlet and time */
 :is(.qt figcaption, .said .cap) { margin-top: 10px; font: var(--w-text) var(--fs-meta)/1.5 var(--f-text); color: var(--ink-2); }
 :is(.qt figcaption, .said .cap) b { font-weight: var(--w-text); color: var(--ink); } /* the speaker by ink, not weight */
@@ -513,12 +515,16 @@ svg { flex: none; }
 .ri .read, .ri > div > .state { margin-top: 6px; }
 a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 /* a record's reports: the time in a gutter, the outlet, the headline as printed */
-.reps > li { display: grid; grid-template-columns: var(--rep-gutter) minmax(0, 1fr); padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
-.reps .mono { justify-self: start; color: var(--ink-3); padding-top: 3px; }
+/* one time column for the whole list: the gutter, or wider when a time cannot break (a reader's own letter spacing,
+   WCAG 1.4.12: R20), so every outlet name keeps one start and a time never runs into it */
+.reps { display: grid; grid-template-columns: minmax(var(--rep-gutter), min-content) minmax(0, 1fr); }
+.reps > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 14px 0; border-bottom: var(--hairline) solid var(--hair); }
+.reps .mono { justify-self: start; color: var(--ink-3); padding-top: 3px; padding-inline-end: var(--s-2); }
+[dir="rtl"] .reps .mono { padding-inline: var(--s-2) 0; } /* the time is dir=ltr: its own end is the outer edge in a right-to-left page */
 .reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .reps .t { margin-top: -8px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
 .reps .t:not(:lang(en)) { font-size: var(--fs-body); line-height: 1.65; }
-.reps .t:lang(ur) { line-height: var(--lh-head-ur); }
+.reps .t:lang(ur) { line-height: var(--lh-rep-ur); }
 /* the strip: a section's figure and unit, ink, a facts line */
 .strip { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .strip a { display: inline-flex; align-items: center; gap: 0.3em; min-height: var(--target); }

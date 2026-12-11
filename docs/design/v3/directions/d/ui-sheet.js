@@ -174,7 +174,7 @@
   }
   function counts() {
     return labelled('In Reader: ink', lensed('reader', UI.count(mkt()))) + labelled('Under Markets, which reads it: the figure in Markets\' hue, and Markets reading in words', lensed('markets', UI.count(mkt()))) +
-      labelled('Under Markets, a happening it does not read: ink', lensed('markets', UI.count(lead()))) + labelled('One outlet', lensed('reader', UI.count(P.data().stress.oneOutletRecord) + UI.oneSource()));
+      labelled('Under Markets, a happening it does not read: ink', lensed('markets', UI.count(lead()))) + labelled('One outlet: the words in the count\'s place', lensed('reader', UI.count(P.data().stress.oneOutletRecord)));
   }
   function langs() { return labelled('Eleven languages, each in its own script (Urdu never under 16 px)', UI.langs(lead())) + labelled('Five', UI.langs(DR())); }
   function quotes() {

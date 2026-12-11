@@ -123,7 +123,7 @@ All sizes are rem at a 16 px root, so a reader's text size applies. D's CSS stat
 - **Focus ring** on a text link: 2 px `semantic.{theme}.focus` (`primitive.stroke.ring`), offset
   `primitive.stroke.ring-offset`, corners `primitive.radius.ring`, with its ground halo
   (`primitive.stroke.ring-halo`). A headline link inside a row draws its ring on the row, so the ring never lands
-  on the row's own meta words (measured at 1440 on the link: 2.85 · 3.09 against the meta glyphs, measure.md
+  on the row's own meta words (measured at 1440 on the link: 2.85 · 3.09 against the meta glyphs, [phase-2a.md](../measurements/phase-2a.md)
   "After"). A headline link is a block, so its ring is always drawn.
 - **Focus not obscured (2.4.11).** The floating bar never covers a focused link (`scroll-padding-block-end`).
 - **Reflow and text (1.4.10, 1.4.12).** Nothing scrolls sideways at 320 css px; no style uses an ellipsis or a line

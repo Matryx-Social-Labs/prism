@@ -45,22 +45,24 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 | position line (`p.pos`) | `{k} of {n}` and the credit "Photograph: {outlet}" on one line, `semantic.role.mono` size, `primitive.fontFamily.text`, `ink-2`; from 1024 gap `primitive.space.6` |
 | headline | `semantic.role.head` (phone), `semantic.role.head-d` (from 1024); record 500; another script steps `6` · `8` at `primitive.lineHeight.indic-head` · `indic-head-desktop`; Urdu 400 at `urdu-head` · `urdu-head-desktop` |
 | whose headline | `semantic.role.meta`, `ink-3`, tight under the headline and apart from the count |
-| count | [`count-and-meta.md`](count-and-meta.md): `.fig-n` at `semantic.role.fig` (phone), `fig-d` (from 1024), `fig-bare` (no photograph, phone); `.fig-t` at `semantic.role.ui`; `primitive.space.6` above |
+| count | [`count-and-meta.md`](count-and-meta.md): `.fig-n` at `semantic.role.fig` (phone), `fig-d` (from 1024, with or without a photograph), `fig-bare` (no photograph, under 1024 only); `.fig-t` at `semantic.role.ui`; `primitive.space.6` above |
 | lens mark | under the count, never inside its sentence: the pane and `{Lens} reading` at `semantic.role.ui`, `primitive.space.2` above |
 | languages | `p.langs`: `{l} languages` in ink, then each name in its own script in `ink-2`, `semantic.role.small` (from 1024 `semantic.role.ui`) |
-| one source | "One source so far" with its ring mark, said once |
+| one source | k = 1: "One source so far" with its ring mark in the count's place, said once; no figure and no sentence repeat it (DESIGN.md Numbers) |
 | quote | `figure.qt` (the quote spec); hidden on a phone when there is a photograph |
 | lead brief, from 1280 | `.td-lb`: `.bnote` "Written by software from the {k} reports below", `.td-lbt` its first whole sentence, `.more-link` "Who reported it · {k} outlets" |
 
 ## Variants
 
 - **With a photograph** (`.cv`): the dissolve, the credit on the ground beside "{k} of {n}", never on the picture.
-- **No photograph** (`.cv--bare`, `?photo=0`): type on the ground; the figure at `semantic.role.fig-bare` on a
-  phone, shrinking below its step where a three-digit figure would pass the edge (`min(…, 52cqi)`). A photograph
-  that fails to load turns its block into this form (`onerror`).
+- **No photograph** (`.cv--bare`, `?photo=0`): type on the ground; the figure at `semantic.role.fig-bare` under
+  1024, shrinking below its step where a three-digit figure would pass the edge (`min(…, 52cqi)`); from 1024 it
+  stays `fig-d` (measured 184 px at 390, 176 at 1440, phase-2b §9). A photograph that fails to load turns its
+  block into this form (`onerror`).
 - **The lead on Today** (`.td-front`): `h2.head` links to step 1 of the sequence; "1 of {n}".
-- **One happening open** (`article.td-seq`, named `{k} of {n}`): the same block for item k, always with its quote,
-  then the brief, the way to the record and the story with Follow (pages/today.md). The headline links to the record.
+- **One happening open** (`article.td-seq`, named by its headline, described by `{k} of {n}`): the same block for
+  item k, always with its quote, then the brief, the way to the record and the story with Follow (pages/today.md).
+  The headline links to the record.
 - **Search's detail pane** (from 1280, `.detail .cv`): headline at step `7`, figure at `hero`, photograph 280 px
   (no token, Open).
 - **Under a lens**: the figure re-inks in the lens hue and "{Lens} reading" appears under it, only when the chosen
@@ -84,7 +86,7 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 
 | class | rule |
 |---|---|
-| compact-narrow | as compact; the bare figure shrinks below its step (measured target 280 × 151 at 320, measure.md §2) |
+| compact-narrow | as compact; the bare figure shrinks below its step (measured target 280 × 151 at 320, phase-2b §2) |
 | compact | one column; photograph at `component.cover.photo-height`; no quote with a photograph; target 350 × 113 at 390 |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact (728 × 76 at 768) |
 | expanded | the photograph top right at `photo-height-desktop`, dissolving left and down; text column `component.cover.text-width`; the quote shows |
@@ -98,33 +100,37 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 - The `alt` is the publisher's caption verbatim with its `lang`, else "Photograph: {outlet}"; never generated, never
   empty. The credit sits on the ground.
 - The brief's sentence is whole, never cut mid-word.
-- Devanagari and Kannada headlines: 1.42 on a phone, 1.35 from 1024; least clear ink gap 5.0 px over every Indian-script
-  context (for-docs §4).
+- Devanagari and Kannada headlines: 1.42 on a phone, 1.35 from 1024; least clear ink gap 6 px over the Indian
+  scripts on a cover or record (Telugu at 768, phase-2b §1).
 - Urdu headline: 2.2 under 1024, 2 from 1024; least clear gap 10.74 / 9.01 / 3.8 px at 320 / 390 / 768, 4.89 at 1440
-  (for-docs §4).
+  (phase-2b §1, after the phase's own fixes).
 - In Hindi, Kannada and Urdu the count's clause comes first and the figure last, on screen, in the DOM and in its
   accessible name (`.fig-c--after`).
-- Right to left: the dissolve and its mask mirror; the photograph keeps the page margin at the screen's edge
-  (for-docs §5); figures stay left to right.
+- Right to left: the dissolve and its mask mirror (phase-2b §5); the photograph keeps the page margin at the
+  screen's edge; figures stay left to right.
+- A headline or quote in the other direction keeps its `dir` and aligns to the page's start edge (`text-align:
+  match-parent`), so it stays with the cover's text column (phase-2b §9).
 
 ## Accessibility
 
 - **Role and name.** `article`; the headline is the one link (`h2.head` on Today, the sequence's `h2`; search's in
-  its pane). The count is one `role="img"` named `{k} of the {N} outlets Prism reads`. The languages carry their
-  `lang` and `dir`. On Today the lead stands before the list `Today's edition, stories 2 to {n}` (for-docs §3).
+  its pane). The count is one `role="img"` named `{k} of the {N} outlets Prism reads`; at k = 1 there is no image
+  and "One source so far" is read once. The languages carry their `lang` and `dir`. On Today the lead stands
+  before the list `Today's edition, stories 2 to {n}` (spec 01, item 4 as amended).
 - **Keyboard.** The headline link is the cover's first Tab stop after the lens bar; the quote has none.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
   `primitive.radius.ring`, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`).
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps the headline clear of the floating bar.
 - **Target and gap.** The headline link is at least 44 px high (smallest 113 px); 135 px to the first row
-  (measure.md §2).
+  (phase-2b §2).
 - **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 195 css px or 200% text; the languages line wraps
-  to 5 lines at 320 with 200% text (measure.md §4). Text spacing is not measured yet.
+  to 5 lines at 320 with 200% text (phase-2b §4). Under the 1.4.12 text spacing at 390 in en, hi and ur, Today
+  shows no sideways scroll, no clipped and no overlapping text (phase-2b §9).
 - **Contrast** (dark · light): headline where the photograph dissolves 15.95 · 15.32; "{k} of {n}" over the dissolving
   photograph, phone, 7.97 · 5.37; the credit, phone 6.68 · 5.39, desktop 8.37 · 6.85 (system.md §3); figure and
   sentence, ink on ground 16.63 · 16.30; whose, ink-3 on ground 5.83 · 5.27; language names, ink-2 on ground 8.37 ·
   6.85 (DESIGN.md contrast table).
-- **Reduced motion.** The re-ink and the lens mark are instant. No photograph fades in (measure.md §7).
+- **Reduced motion.** The re-ink and the lens mark are instant. No photograph fades in (phase-2b §7).
 
 ## Right and wrong uses
 
@@ -153,14 +159,10 @@ Wrong:
 
 ## Open
 
-- **D differs from pages/today.md:** today.md says the bare figure is 184 px on desktop; D's CSS sets `fig-d` (176)
-  from 1024 for the bare cover too. DESIGN.md names `fig-bare` "with no photograph" without saying which class
-  (phase 3).
 - No token: the bare cover's 36 px top, the phone's −58 px overlap of text on the photograph, the detail pane's
   280 px photograph and `.pos`'s 10 px gap (phase 4a).
-- DESIGN.md Type puts the digits of `{k} of {n}` in mono; D sets "1 of {n}" in the text voice (phase 4a).
 - "Written by software from the {k} reports below" prints with no reports below it on desktop (review L9; T-046).
 - D's data carries no publisher captions, so every `alt` in D is the credit; the caption comes from T-038's document.
 - The lead's story line (`Part of · {story} · {d} developments`) is on spec 01's items; the cover prints it only
-  in the sequence.
+  in the sequence (T-051).
 - Hover, pressed, a photograph that fails to load: not yet drawn in D: gallery, phase 4a.

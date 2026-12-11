@@ -33,12 +33,14 @@ loads, so there is no pane skeleton.
 
 ## Anatomy
 
-DOM: `div.loading[role="status"]` > `span.vh` "Loading" + one `span` per row, each holding three `i.skel`.
+DOM: `p.vh[role="status"]` "Loading" (the area's one status, a sibling before the region), then
+`div.loading[aria-busy="true"]` > one `span[aria-hidden="true"]` per row, each holding three `i.skel`. No role and no
+text inside the region.
 
 | part | token |
 |---|---|
 | region | `display: grid`, rows `primitive.space.5` apart |
-| announcement | `span.vh` "Loading" (D's string, translated), visually hidden |
+| announcement | the area's status `p.vh[role="status"]`, present and empty from first paint; "Loading" (D's string, translated) is written into it, visually hidden |
 | block | `semantic.{theme}.raised-2` fill, corners `primitive.radius.record`, height 1em of the text voice |
 | one row | three blocks: 92% of the column by 1.4em; 64% by 1.4em, 6 px below; 40% by 1em, 12 px below (inline styles in ui.js; no token, Open 1) |
 | no edge, no line | a block has no outline, no hairline and no shadow |
@@ -47,8 +49,9 @@ DOM: `div.loading[role="status"]` > `span.vh` "Loading" + one `span` per row, ea
 ## Variants
 
 - **A list loading.** Three rows: Today's edition and search's results (`UI.loading(3)`), and, in the build, the
-  story's timeline (`pages/story.md`). Spec 01 asks for five items' worth on Today (Open 2).
-- **A reading being written.** One row under the brief's label, after `Writing the {Lens} reading…` in a status
+  story's timeline (`pages/story.md`). Spec 01's Loading is three rows' worth too (amended 2026-12-11).
+- **A reading being written.** One row under the brief's label; `Writing the {Lens} reading…` is the brief's own
+  status (`p.bnote[role="status"]`), and the row carries none, so one status is announced, never one inside another
   ([`lens-switch.md`](lens-switch.md)).
 - **No photograph form.** A photograph never has a skeleton, plate or placeholder (DESIGN.md, Colour); it appears when
   it has loaded, with no fade.
@@ -62,10 +65,10 @@ DOM: `div.loading[role="status"]` > `span.vh` "Loading" + one `span` per row, ea
 | pressed | does not apply: not interactive | |
 | focus | does not apply: holds nothing focusable and is not a Tab stop | |
 | disabled | does not apply: nothing in it can be used, and no reading component is ever disabled | |
-| busy | it is the busy form of the region it stands in; the region is announced as loading | drawn |
+| busy | it is the busy form of the region it stands in: the region carries `aria-busy="true"` and the area's status says "Loading" | drawn |
 | selected | does not apply | |
-| empty | the load found nothing: the skeleton gives way at once to the empty sentence ([`empty-and-error.md`](empty-and-error.md)) | drawn as the separate state |
-| error | the load failed: the skeleton gives way at once to the error line with Try again | drawn as the separate state |
+| empty | the load found nothing: the skeleton gives way at once to the empty sentence, written into the same status ([`empty-and-error.md`](empty-and-error.md)) | drawn as the separate state |
+| error | the load failed: the skeleton gives way at once to the error line, written into the area's alert, with Try again | drawn as the separate state |
 
 The content replaces the blocks at once, never by a crossfade (DESIGN.md has no motion for it, and a duration not in
 its table is not used).
@@ -74,7 +77,7 @@ its table is not used).
 
 | class | rule |
 |---|---|
-| compact-narrow | the blocks' widths are shares of the column, so they fit at 320 (measure.md §4: Today loading, 0 px sideways scroll) |
+| compact-narrow | the blocks' widths are shares of the column, so they fit at 320 ([phase-2b.md](../measurements/phase-2b.md) §4: Today loading, 0 px sideways scroll) |
 | compact | as compact-narrow |
 | medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
 | expanded | in the column the content takes (`component.shell.search-column` on search) |
@@ -87,7 +90,8 @@ At 200% text the blocks grow with the text (em) and nothing clips.
 - **No words, no numbers inside a block**, no sample headline and no fake count.
 - **Where it stands.** In the place of what is loading, and only there: under Today's heading, under search's field
   and chips' place, in the timeline's place under a story's header. Chrome and content that has arrived stay drawn.
-- **How many.** Three rows in D; Today's is five items' worth by spec 01 (Open 2). Never a screenful.
+- **How many.** Three rows, on Today, on search and under a story's header; one under a brief. Never a screenful: an
+  edition is never padded, so more rows than a quiet day holds would promise items that may not come.
 - **Right to left.** Blocks are block-level with share widths, so they start at the page's inline start: the right in
   Urdu.
 - **Scripts.** The blocks take the text voice's em, not a script's leading, so an Urdu or Kannada row lands taller
@@ -95,15 +99,19 @@ At 200% text the blocks grow with the text (em) and nothing clips.
 
 ## Accessibility
 
-- **Announced.** The region is `role="status"` holding the hidden word "Loading", so it is announced once, politely,
-  without moving focus. The specs' rule is `aria-busy="true"` with a hidden `Loading` (specs README, rule 6): Open 3.
+- **Announced (4.1.3).** The region is `aria-busy="true"` and its blocks are `aria-hidden`; the word "Loading" is
+  written into the area's one persistent `role="status"` element, which exists, empty, from first paint (a region
+  inserted with its text is often not announced). The empty sentence or the content replaces it in the same
+  element. Never a status inside a status (specs README, rule 6). Measured: three rows, each `aria-hidden`, no status
+  inside the region, one status in main ([phase-2b.md](../measurements/phase-2b.md) §9).
 - **Keyboard and focus.** Nothing to reach; focus stays where it was. Once the content arrives, focus is not moved.
 - **Targets.** None.
-- **Contrast.** A block, raised-2 on ground: 1.16 dark, 1.12 light (measure.md §3). No 3:1 is required: a block is
-  neither content nor a control. The state is carried by the announcement; on screen it has no word (Open 4).
-- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 390, 200% text or 195 css px (measure.md §4).
+- **Contrast.** A block, raised-2 on ground: 1.16 dark, 1.12 light ([phase-2b.md](../measurements/phase-2b.md) §3). No 3:1 is required: a block is
+  neither content nor a control. The state is carried by the announcement; on screen it has no word (Open 3).
+- **Reflow and text (1.4.10, 1.4.12).** No sideways scroll at 320, 390, 200% text or 195 css px ([phase-2b.md](../measurements/phase-2b.md) §4).
+  The blocks hold no text, so text spacing does not change them.
 - **Reduced motion.** Nothing moves in any mode, so nothing changes.
-- **Forced colours.** Backgrounds are dropped there, so the blocks vanish; the announcement stays (Open 5).
+- **Forced colours.** Backgrounds are dropped there, so the blocks vanish; the announcement stays (Open 4).
 
 ## Right and wrong uses
 
@@ -133,13 +141,11 @@ Wrong:
 
 1. **No token** for a row's three block widths and heights or their 6 px and 12 px gaps (inline styles in ui.js).
    Phase 4a, with T-084.
-2. **Spec 01 differs from D:** spec 01's Loading is the head, a loading state for the provenance line, and five
-   items' worth; D draws the heading and three rows. The spec stands; not yet drawn in D: gallery, phase 4a.
-3. **D differs from the specs README:** D marks the region `role="status"`; the rule is `aria-busy="true"` with a
-   hidden `Loading`. In the brief, D nests that status inside the `Writing the {Lens} reading…` status, so two are
-   announced. Phase 4a.
-4. **No visible word.** Every state is said in words (DESIGN.md, Fixed truths), but the loading word is hidden and the
+2. **Spec 01's provenance line** has a loading state of its own that D does not draw: not yet drawn in D: gallery,
+   phase 4a.
+3. **No visible word.** Every state is said in words (DESIGN.md, Fixed truths), but the loading word is hidden and the
    blocks hold 1.16 · 1.12 against the ground. Whether "Loading" shows on screen is phase 4a.
-5. **The blocks' shape.** D's row skeleton has no block in the count column, so a row's figure arrives in empty
-   space; whether it holds the count's place, and the forced-colours form: not yet drawn in D: gallery, phase 4a.
-6. **When it shows.** No delay is set before a skeleton appears, so a fast load flashes it. Phase 4a.
+4. **The blocks' shape.** D's row skeleton has no block in the count column, so a row's figure arrives in empty
+   space, and Today's skeleton has no shape for the cover, which arrives first and largest; whether they hold those
+   places, and the forced-colours form: not yet drawn in D: gallery, phase 4a.
+5. **When it shows.** No delay is set before a skeleton appears, so a fast load flashes it. Phase 4a.

@@ -173,10 +173,10 @@ Measured on `docs/design/v3/directions/d/` after the fix round (served from `.co
 | story, Latest (`.st-latest .st-dh`) | 28 px; 2.2 (was 1.9 from 1024) | 10.11 | 9.01 | 10.51 | 3.8 |
 | Today, the End heading (`.td-end .end h2`) | 28 px at 2.2 (was 1.45); 44 px at 2 from 1024 | 10.92 | 9.01 | 4.11 | 4.91 |
 | search, a report's cover in the pane (`.detail .cv .head`) | 28 px; 2.2 (was 1.45) | n/a | n/a | n/a | 9.21 |
-| record, a quote (`.qt blockquote`) | 19 px; 2.2 (was 2.15) | 1.08 | **0.00** | 5.5 | 5.58 |
-| record, a report's headline (`.reps .t`) | 16 px; 2.2 (was 2.1) | 4.52 | **-0.5** | 3.14 | 5.52 |
+| record, a quote (`.qt blockquote`) | 19 px; 2.3, `urdu-quote` (was 2.15; 2.2 earlier in the round) | 2.05 | 2.0 | 7.5 | 7.56 |
+| record, a report's headline (`.reps .t`) | 16 px; 2.35, `urdu-report` (was 2.1; 2.2 earlier in the round) | 5.6 | 2.5 | 6.08 | 8.0 |
 
-The three the fix round set out to correct clear 2 px at every width (least 3.8, Latest at 1440). The quote and the report headline improve on their old literals (at the old values: quote 0.21 / -0.5 / 4.5 / 4.6, report 4.42 / -0.5 / 1.74 / 4.03) but do not keep 2 px at 390 with sample B: the quote reaches 2.0 at 2.3, the report 1.0 at 2.3 and 2.5 at 2.4. The gap depends on where the line breaks, and the row figures in §1 were measured at a row's width.
+Every context clears 2 px at every width (least 2.0, the quote at 390). The quote and the report headline first moved to `urdu-head` (2.2) and still touched at 390 with sample B (quote 0.00, report -0.5; their old literals gave quote 0.21 / -0.5 / 4.5 / 4.6 and report 4.42 / -0.5 / 1.74 / 4.03), so each has its own token (ruling R18), the least value at 0.05 steps that keeps 2 px, checked by a real render at the next value down: quote 2.25 left 1.0 px and report 2.3 left 1.5 px at 390. The gap depends on where the line breaks, and the row figures in §1 were measured at a row's width.
 
 **Other-direction text (R6).** English story at 1440: the Urdu headline's ink now starts at x 493, the start of its whose line (was 822, a 330 px hole); in the newest-three list, at 336 with its whose line at 336. Urdu Today at 390 and 1440 and Urdu story at 390: every Latin headline's ink ends at its row's right edge (306 / 564 / 370 / 349 px, equal to the whose line's), where it ended 3 to 325 px short before (325: the lead's English quote on Urdu Today at 1440).
 
@@ -187,8 +187,14 @@ The three the fix round set out to correct clear 2 px at every width (least 3.8,
 | page | sideways scroll | clipped text | overlapping text after the override |
 |---|---|---|---|
 | Today | 0 | 0 | 0 (one transient overlap in en dark, the "3 more" chip 10 x 9.8 px over the next row's headline, inside the chips' clip box; gone once the chips refit, 2.5 s) |
-| record | 0 | 0 | en 0; **hi 25, ur 25**: in Who reported it, every report's time runs past its gutter (`--rep-gutter`, 3.25rem) into the outlet's name, 2 px in Hindi (15 px time) and 6 px in Urdu (16 px) |
+| record | 0 | 0 | 0 (before ruling R20: hi 25, ur 25: every report's time ran past its 3.25rem gutter into the outlet's name, 2 px in Hindi, 6 px in Urdu) |
 | story | 0 | 0 | 0 |
 | search | 0 | 0 | 0; the query's text 161 px in a 206 px input (en, hi), 131 in 175 (ur) |
 
 The same in both themes. Before the override every count is 0.
+
+**A report's time (ruling R20).** The reports list is one grid: the time column is `minmax(var(--rep-gutter), min-content)`, shared by every report (subgrid), with 8 px (`primitive.space.2`) kept after the time. Least ink gap between a time and its outlet's name, at 320, 390 and 1440 (the same at each): en 13 px (column 52) and 8 px under text spacing (column 54.8); hi 8 px (53) and 8 px (62); ur 8 px (56) and 8 px (65.6). Without the override the outlet's name moves 1 px in Hindi and 4 px in Urdu against before (English unchanged: the column stays 52). Every outlet name in a list keeps one start.
+
+**One outlet (rulings R4, R19).** A row, the cover (Today and the search pane), a record's head and the story's Latest block print "One source so far" once and no figure: `.fig-c`, `.ri-c` and `.fig-n` count 0 in each, and no "1 outlet" (record `?one=1` at 390, story at 1440, the search pane at 1440 with a one-outlet report chosen, the component sheet). The Latest block keeps "1 language".
+
+**Sweep after R18 to R20.** 174 views (the earlier 162 plus the one-outlet record in en and ur): sideways scroll 0, no page or console error.

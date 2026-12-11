@@ -134,8 +134,8 @@ Closing: Close, Escape, or choosing in the choice sheet. Focus returns to the co
 | title, outlets: `ink` on `raised-2` | 14.28 | 18.25 | DESIGN.md |
 | `ink-2` on `raised-2` | 7.19 | 7.66 | DESIGN.md |
 | facts: `ink-3` on `raised-2` | 5.01 | 5.90 | DESIGN.md |
-| focus ring on Close, on `raised-2` (non-text) | 14.28 | 18.25 | measure.md §2 (pixel) |
-| focus ring on the body region (non-text) | 10.28 | 14.21 | measure.md §2 (pixel) |
+| focus ring on Close, on `raised-2` (non-text) | 14.28 | 18.25 | [phase-2a.md](../measurements/phase-2a.md) §2 (pixel) |
+| focus ring on the body region (non-text) | 10.28 | 14.21 | [phase-2a.md](../measurements/phase-2a.md) §2 (pixel) |
 
 - **Reduced motion.** The sheet appears and leaves at once (`component.sheet.shift` and the duration are 0).
 

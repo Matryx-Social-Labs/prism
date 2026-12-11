@@ -8,7 +8,8 @@ here: the comp shows the photograph by default).
 ## What the page is for, and its hero
 
 The reader's job: learn what happened today, in the order the edition sets, and know when they are done. The hero
-is the lead's count (120 px phone, 176 desktop, 184 with no photograph) with its sentence ("of the 41 outlets
+is the lead's count (120 px phone, 184 on a phone with no photograph, 176 from 1024 with or without one;
+phase-2b §9) with its sentence ("of the 41 outlets
 Prism reads"), because how many outlets carried a happening is the edition's one claim. Above it the lead's
 photograph dissolves into the ground, "1 of 6", the headline and whose headline it is; below it the languages in
 their own scripts. Left out: subjects on the cover, the brief on the phone cover, any summary card. Next the reader
@@ -17,7 +18,7 @@ opens the lead (the cover's headline, the sequence's first step) or any row.
 ## Components
 
 **Masthead and bar.** The cover: the wordmark, the day or the chosen lens's scope (computed from the edition,
-"Markets reads 1 of 6", or "No Cyber reading today"), the five; the bar floats at the foot on a phone and docks in the
+"{Lens} reads 1 of 6", or "No {Lens} reading today"), the five; the bar floats at the foot on a phone and docks in the
 mast from 1024. The sequence and the End keep the wordmark and put the five behind **Menu** (a sheet), with the
 record top bar under them: "← Today · k of n · Share" ("End" on the End). The scope line is printed only where the
 day's list is on screen: the cover and the End (from 375 px wide; under that the End's own line carries the day),
@@ -34,20 +35,21 @@ link to the record's list, so the reports the note points to are one tap away.
 
 **Rows (`ol.rest`, rows 2 to n).** ui.js's row: the count with "outlets" under it (the number says what it counts;
 the whole is read as "19 of the 41 outlets Prism reads"), the headline, whose headline it is, one line of facts
-(languages, time), "Read" once opened in this visit, and "<Lens> reading" in the lens hue when the chosen lens reads
-it (the count takes the hue too). The headline is the link, with a 44 px hit area on phone and desktop. In reading
+(languages, time), "Read" once opened in this visit, and "{Lens} reading" in the lens hue when the chosen lens reads
+it (the count takes the hue too). A one-outlet row prints "One source so far" with its ring once, and nothing in
+the count column. The headline is the link, with a 44 px hit area on phone and desktop. In reading
 order (the DOM) the headline comes first and the count after it; the grid draws the count in the leading column,
 so the look is count first. The rows of one list share one count column, as wide as the widest figure (never
-narrower than `component.row.figure-column`), so a four-digit figure never reaches the headline. Then the edition
-line ("6 stories · updated 14:21").
+narrower than `component.row.figure-column`), so a four-digit figure never reaches the headline. No hairline
+between them: the count column draws each row's start. Then the edition line ("6 stories · updated 14:21").
 
 **Everything reported today.** Heading with its count (14), subject chips, the chart's rows; two columns from 1280.
 
 **One happening open (`article.td-seq`).** The cover form for item k (photograph, k of n, headline, whose, count,
 languages, one verbatim quote), then the brief: Reader with "Written by software…" over it, or the chosen lens's
 reading with its label and 2 px rule; its note says "from the 25 reports below", and the way to them follows it. A
-happening with no brief in the data draws nothing under Reader and, under a lens, the honest line "No Cyber reading
-for this happening." Then the way to the record ("Who reported it · 25 outlets", a quiet link with its arrow to
+happening with no brief in the data draws nothing under Reader and, under a lens, the honest line "No {Lens}
+reading for this happening." Then the way to the record ("Who reported it · 25 outlets", a quiet link with its arrow to
 `record.html#f-who`), then the story it belongs to with Follow (outlined). The quote keeps air above and below it and
 its attribution is one form: the speaker, their role, then the outlet and time.
 
@@ -58,10 +60,12 @@ last, Next becomes End. Next and End are the only filled controls.
 the follow prompt and its two buttons; then a recap of all six rows (counts, Read marks, lens marks), then the
 chart. Desktop: the closing words stay left, held in view, the six sit right.
 
-**States.** Loading: the day's heading in place and three skeleton rows (ui.js). Empty: the heading and its one
-sentence ("No edition today."), and no edition list; the chart follows under its own heading when its own request
+**States.** One status element per area, present from first paint; the product writes each state's words into
+it. Loading: the day's heading in place and three skeleton rows (ui.js), the region `aria-busy`, "Loading" in the
+status. Empty: the heading and its one sentence ("No edition today.", text voice, ink), and no edition list; the chart follows under its own heading when its own request
 succeeded (spec 01, Empty). Error: the heading and
-"Today's edition could not load." with Try again. Nothing from the failed edition load is drawn; the chart below
+"Today's edition could not load." in a pre-existing `role="alert"` line, with Try again, which stays in place and
+turns busy while it retries; on success the cover redraws and focus goes to `main h1`. Nothing from the failed edition load is drawn; the chart below
 has its own request (spec 01, rule 16) and shows when that request succeeded, with its own error otherwise. D's
 error frame draws the case where both requests failed, so it shows no chart.
 
@@ -83,7 +87,8 @@ error frame draws the case where both requests failed, so it shows no chart.
 - Focus order: the skip link, the wordmark, the five (cover and End) or Menu and the top bar (the sequence), then
   the lens bar, which follows the masthead on every page though a phone draws it at the foot (the lens changes how
   everything below reads); then the lead's headline link, rows in edition order, chips, chart rows, foot. After a
-  step focus moves to `main` without scrolling the page. Focus is never under the floating bar
+  step focus moves to the step's `article` (named by its headline, described by "k of n") without scrolling the
+  page. Focus is never under the floating bar
   (`scroll-padding-block-end`).
 - Every target 44 px or more at 390 and 1440, measured (rows, story name, foot, chips, Menu, the row links on
   desktop).
@@ -92,7 +97,9 @@ error frame draws the case where both requests failed, so it shows no chart.
 
 Urdu sets `dir=rtl`: the photograph's dissolve, the foot, the arrows and the swipe mirror; figures stay LTR
 (`dir=ltr` on the count). Headlines in Hindi, Kannada, Urdu and the other scripts take their own Noto serif at the
-script's line height; English strings in a translated page stay `lang=en`. Shot in Hindi, Kannada and Urdu at 390.
+script's line height; English strings in a translated page stay `lang=en`. A headline or quote in the other
+direction keeps its `dir` and aligns to the page's start edge, so it stays with its row (phase-2b §9). Shot in
+Hindi, Kannada and Urdu at 390.
 The scope line may wrap to two lines at 320 ("reads 1 of 6" never splits). The five destinations never wrap and never
 scroll: where a language's words are longer than the row (Kannada at 320 to 390), the destinations that do not fit
 move behind Menu, any that fits is shown, and Following's count moves onto Menu with it. No sideways scroll from 320 to 1920
@@ -102,7 +109,8 @@ under `stress=1` in English, Hindi, Kannada and Urdu (measured on the cover, the
 
 Covered above for the edition. Offline (not drawn): the edition last loaded stays readable with "updated <time>"
 true to it; Try again in place of the chart's refresh. A happening with no photograph takes the no-photograph form
-(`?photo=0` draws it): type on the ground, the count at 184 px on desktop.
+(`?photo=0` draws it): type on the ground, the count at 184 px under 1024 (`fig-bare`) and 176 from 1024, as with
+a photograph (phase-2b §9).
 
 ## Phone web, desktop web, the app
 
