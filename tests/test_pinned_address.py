@@ -6,12 +6,16 @@ private to the connect (DNS rebinding). The pinned transport resolves once, at
 connect time, and connects to one of the addresses it vetted.
 """
 
+import asyncio
 import socket
 import threading
+import time
 
 import httpcore
 import httpx
 import pytest
+import structlog
+from structlog.testing import capture_logs
 
 from common import imagehash
 from common.imagehash import fetch_dhash, public_transport, refuse_non_public
@@ -73,12 +77,38 @@ async def test_a_host_that_answers_public_then_private_is_never_connected(monkey
 async def test_one_private_address_among_public_ones_refuses_the_whole_connect(monkeypatch):
     _resolver(monkeypatch, [PUBLIC_V4, "10.0.0.7"])
     seen = _connects(monkeypatch)
+    monkeypatch.setattr(
+        imagehash, "logger", structlog.get_logger()
+    )  # a pinned module logger escapes capture_logs
 
-    async with httpx.AsyncClient(transport=public_transport()) as c:
-        with pytest.raises(httpx.ConnectError, match="refused non-public target"):
-            await c.get(f"https://{HOST}/rss")
+    with capture_logs() as logs:
+        async with httpx.AsyncClient(transport=public_transport()) as c:
+            with pytest.raises(httpx.ConnectError, match="refused non-public target"):
+                await c.get(f"https://{HOST}/rss")
 
     assert seen == []
+    # The host only: the resolved list would print private infrastructure into the logs.
+    assert [x for x in logs if x["event"] == "refused_non_public_target"] == [
+        {"event": "refused_non_public_target", "host": HOST, "log_level": "warning"}
+    ]
+
+
+async def test_one_deadline_covers_the_lookup_and_every_address(monkeypatch):
+    """Four dead addresses and a 0.1 s connect timeout: about 0.1 s in all, not 0.4."""
+    _resolver(monkeypatch, ["93.184.215.14", "93.184.215.15", "93.184.215.16", "93.184.215.17"])
+
+    async def dead(self, host, port, timeout=None, **kw):
+        await asyncio.sleep(timeout)
+        raise httpcore.ConnectTimeout(f"test: {host} does not answer")
+
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", dead)
+
+    started = time.monotonic()
+    async with httpx.AsyncClient(transport=public_transport()) as c:
+        with pytest.raises(httpx.ConnectTimeout):
+            await c.get(f"https://{HOST}/rss", timeout=httpx.Timeout(5.0, connect=0.1))
+
+    assert time.monotonic() - started < 0.25
 
 
 async def test_the_connect_goes_to_vetted_addresses_ipv4_first(monkeypatch):

@@ -15,6 +15,7 @@ import asyncio
 import io
 import ipaddress
 import socket
+import time
 from urllib.parse import urlparse
 
 import httpcore
@@ -66,17 +67,32 @@ class _VettedAddressBackend(httpcore.AnyIOBackend):
     not this address, to start_tls, and the Host header is never touched."""
 
     async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
-        try:
-            ips = await asyncio.to_thread(_public_addresses, host, port)  # getaddrinfo blocks
+        # One deadline for the lookup and every address, so N dead addresses
+        # cost one connect timeout, not N. None stays unbounded.
+        deadline = None if timeout is None else time.monotonic() + timeout
+
+        def remaining() -> float | None:
+            if deadline is None:
+                return None
+            if (left := deadline - time.monotonic()) <= 0:
+                raise httpcore.ConnectTimeout(f"connect to {host} timed out")
+            return left
+
+        try:  # getaddrinfo blocks: in a thread
+            ips = await asyncio.wait_for(asyncio.to_thread(_public_addresses, host, port), remaining())
+        except TimeoutError as exc:  # before OSError, which it subclasses
+            raise httpcore.ConnectTimeout(f"lookup of {host} timed out") from exc
         except (OSError, ValueError):
             ips = []
         if not ips:
+            logger.warning("refused_non_public_target", host=host)
             raise httpcore.ConnectError(f"refused non-public target {host}")
         last: Exception | None = None
         for ip in ips:
+            left = remaining()  # outside the try: a spent deadline ends the loop
             try:
                 return await super().connect_tcp(
-                    ip, port, timeout=timeout, local_address=local_address, socket_options=socket_options
+                    ip, port, timeout=left, local_address=local_address, socket_options=socket_options
                 )
             except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
                 last = exc
@@ -135,7 +151,7 @@ async def fetch_dhash(url: str, http: httpx.AsyncClient | None = None) -> str | 
     http = http or httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=False, transport=public_transport())
     try:
         for _ in range(MAX_HOPS + 1):
-            if not public_http_url(url):
+            if not await asyncio.to_thread(public_http_url, url):  # getaddrinfo blocks
                 logger.info("image_hash_refused", url=url[:120])
                 return None
             async with http.stream("GET", url, headers={"User-Agent": UA}, follow_redirects=False) as r:
