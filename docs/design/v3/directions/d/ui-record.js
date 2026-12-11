@@ -39,9 +39,9 @@
     return (R.outlets === 1 ? '' : UI.outlets(R)) + (kinds.length ? '<p class="sec-l">' + dots(kinds.map(function (k) { return figs(P.count(R.split[k])) + ' ' + esc(t('kind_' + k)); })) + '</p>' : '') +
       UI.reports(R.reports);
   }
-  function words(R) { // the rule, then each quote verbatim with its line; reported speech is labelled and never styled as a quote
+  function words(R) { // the rule, then each quote verbatim, in the language the article printed it (no translated quote: R3); reported speech is labelled and never styled as a quote
     return '<p class="sec-l">' + esc(t('exactRule')) + '</p><div class="rc-qs">' + R.quotes.map(function (q) {
-      return q.speech === 'reported' ? UI.said(q) : UI.quote(q, q.translated ? t('translated') : '');
+      return q.speech === 'reported' ? UI.said(q) : UI.quote(q);
     }).join('') + '</div>';
   }
   function section(k, name, n, unit, body) {

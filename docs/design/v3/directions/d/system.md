@@ -23,8 +23,8 @@ brief. With Reader chosen the page is ink and photographs, and the bar's panes a
 ## 2. What a hue means
 
 **A hue is a lens and nothing else.** Each lens has one hue, one shape and its name, always together: Markets a
-circle, Cyber a square, Health a diamond, Policy a triangle, the fifth and sixth lenses a hexagon and a wide bar (slots
-`slot-5`, `slot-6`, for lenses the registry does not know yet). Reader is clear glass and ink. A hue reaches:
+circle, Cyber a square, Health a diamond, Policy a hexagon (founder), the fifth and sixth lenses a portrait and a landscape
+rectangle (slots `slot-5`, `slot-6`, for lenses the registry does not know yet; ui.js SHAPE). Reader is clear glass and ink. A hue reaches:
 
 - the lens panes in the bar, the scope line and the "<Lens> reading" marker;
 - the **count figure** of a happening the chosen lens reads (and of its row), always with "<Lens> reading" in words;

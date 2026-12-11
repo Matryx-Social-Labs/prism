@@ -86,8 +86,8 @@
       "indic-head": { "$value": 1.42, "$description": "A headline (cover, record, the End) in an Indian script, on a phone.", "$extensions": { "prism": { "css-var": "--lh-head-in" } } },
       "indic-head-desktop": { "$value": 1.35, "$description": "The same headline from 1024.", "$extensions": { "prism": { "css-var": "--lh-head-in-d" } } },
       "indic-row": { "$value": 1.55, "$description": "A row's headline in an Indian script. Measured least clear ink gap 5.0 px (Kannada, 320; phase 2b measure.md).", "$extensions": { "prism": { "css-var": "--lh-row-in" } } },
-      "urdu-head": { "$value": 2.2, "$description": "A headline in Urdu under 1024, and a row's headline in Urdu at every width: the least leading that keeps 2 px of clear ink between Nastaliq lines at 320, 390, 768 and 1440 (phase 2b: least gap 2.33 px; 2 left 0.5 px, 2.15 left 1.62 px on a row).", "$extensions": { "prism": { "css-var": "--lh-head-ur" } } },
-      "urdu-head-desktop": { "$value": 2, "$description": "A headline in Urdu from 1024: least clear gap 2.0 px at 44 px (1.9 overlapped by 0.5 px).", "$extensions": { "prism": { "css-var": "--lh-head-ur-d" } } }
+      "urdu-head": { "$value": 2.2, "$description": "A headline in Urdu under 1024, and a row's headline in Urdu at every width: the least leading that keeps 2 px of clear ink between Nastaliq lines at 320, 390, 768 and 1440 (phase 2b: least gap 2.33 px; 2 left 0.5 px, 2.15 left 1.62 px on a row). Also, by token since the fix round, an Urdu quote, a report's headline on a record, the Latest headline on a story from 1024 (28 px there), the End heading under 1024 and a report cover in the search pane; no :lang(ur) rule in D sets a literal leading (tokens-check.mjs fails on one).", "$extensions": { "prism": { "css-var": "--lh-head-ur" } } },
+      "urdu-head-desktop": { "$value": 2, "$description": "A headline in Urdu from 1024: least clear gap 2.0 px at 44 px (1.9 overlapped by 0.5 px). Also the End heading from 1024 (44 px).", "$extensions": { "prism": { "css-var": "--lh-head-ur-d" } } }
     },
     "fontWeight": {
       "$type": "fontWeight",

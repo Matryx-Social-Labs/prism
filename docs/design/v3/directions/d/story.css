@@ -56,7 +56,6 @@
 .st-rail { display: grid; }
 .st-rail a { display: grid; gap: 2px; min-height: var(--target); padding-block: 10px; padding-inline: 0 var(--s-4); color: var(--ink-2); }
 .st-rn { font: var(--w-mid) var(--fs-ui)/1.3 var(--f-record); }
-.st-rail .facts .fig { font: inherit; font-family: var(--f-record); font-variant-numeric: lining-nums; } /* L3: a serif comma, not "1 , 452" */
 .st-rail a[aria-current] { position: relative; color: var(--ink); padding-inline-start: var(--s-3); }
 .st-rail a[aria-current]::after { content: ""; position: absolute; inset: 0; border: calc(2 * var(--hairline)) solid var(--ink); border-radius: var(--r-record); pointer-events: none; } /* never tone alone */
 .st-rail a[aria-current] .st-rn { font-weight: var(--w-strong); }
@@ -73,7 +72,7 @@
   .st-devs { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); align-items: start; margin-top: var(--s-5); }
   .st-latest .st-dh { font-size: var(--fs-7); line-height: 1.12; }
   .st-latest .st-dh:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.5; }
-  .st-latest .st-dh:lang(ur) { line-height: 1.9; }
+  .st-latest .st-dh:lang(ur) { line-height: var(--lh-head-ur); } /* 28 px here, as under 1024 */
   .st-began { margin-top: 0; padding-top: 0; border-top: 0; }
   .unf .tl, .unf .pscope { max-width: 920px; }
   .unf .tl { display: grid; grid-template-columns: 136px minmax(0, 1fr); margin-top: var(--s-5); border: 0; padding: 0; }

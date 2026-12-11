@@ -15,6 +15,17 @@
     some: ['{lens} reads {k} of the {n} shown here', '{lens} यहाँ दिखाई गई {n} में से {k} पढ़ता है', '{lens} ಇಲ್ಲಿ ತೋರಿಸಿದ {n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{lens} یہاں دکھائی گئی {n} میں سے {k} پڑھتا ہے'],
     none: ['No {lens} reading here', 'यहाँ कोई {lens} पढ़ाई नहीं', 'ಇಲ್ಲಿ {lens} ಓದು ಇಲ್ಲ', 'یہاں کوئی {lens} مطالعہ نہیں']
   };
+  // D's words for the area's one status and the pane's name (a11y H3). Drafts, as lib.js's are.
+  var SAY = {
+    found: ['{n} results for “{q}”', '“{q}” के लिए {n} नतीजे', '“{q}” ಗಾಗಿ {n} ಫಲಿತಾಂಶಗಳು', '“{q}” کے لیے {n} نتائج'],
+    showing: ['Showing {name}', '{name} दिखाया जा रहा है', '{name} ತೋರಿಸಲಾಗುತ್ತಿದೆ', '{name} دکھایا جا رہا ہے'],
+    pane: ['Selected result', 'चुना गया नतीजा', 'ಆಯ್ಕೆ ಮಾಡಿದ ಫಲಿತಾಂಶ', 'منتخب نتیجہ']
+  };
+  function say(key, vars) { // vars are markup already escaped
+    return esc(SAY[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)]).replace(/\{(\w+)\}/g, function (_, k) { return vars[k]; });
+  }
+  // the query echoed, isolated; the fixture's queries are English (where the product knows the language it sets it here)
+  function echo(q) { return '<bdi' + la('en') + '>' + esc(q) + '</bdi>'; }
   function pageScope(items) { // one span per lens; the base shows the chosen one (.scope > [data-l].on)
     var i = ['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang);
     return '<p class="scope pscope" role="status">' + UI.lensSet().map(function (l) {
@@ -63,13 +74,15 @@
     return key[0] === 's' ? storyPane(R.stories[i], R) : UI.cover(R.records[i], { href: 'record.html', tag: 'h2' });
   }
   function paneOn(root) { var d = root.querySelector('.detail'); return getComputedStyle(d).display !== 'none'; }
-  function select(root, R, key, instant) { // the row says it is the one shown; the pane prints its result in (a fade, --t-fade;
+  function select(root, R, key, instant, first) { // first: the first paint, which the area's status has already said // the row says it is the one shown; the pane prints its result in (a fade, --t-fade;
     // none on first paint or from the keyboard, where a fade only delays the reader)
     var on = paneOn(root), pane = root.querySelector('.detail');
     root.querySelectorAll('.found').forEach(function (li) {
       var sel = li.dataset.sel === key;
       li.classList.toggle('is-sel', sel && on);
-      if (sel && on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
+      var a = li.querySelector('a.open'); // on the link, which is announced as current; an li is not (a11y H1)
+      if (sel && on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      if (sel && on && !first) root.querySelector('.sq-st').innerHTML = say('showing', { name: esc(li.querySelector('.row-h').textContent) });
     });
     pane.innerHTML = '<div class="pane-in' + (instant ? ' is-instant' : '') + '">' + paneOf(R, key) + '</div>';
     var shell = root.querySelector('[data-lens-root]');
@@ -84,18 +97,32 @@
   }
   function body(D, s, blank) {
     if (blank) return '';
-    if (s === 'loading') return UI.loading(3);
+    if (s === 'loading') return UI.loadingSay() + UI.loading(3);
     if (s === 'error') return UI.error('searchError');
-    if (s === 'empty') return '<p class="nothing">' + esc(t('searchEmpty', { q: D.searchEmpty.query })) + '</p>';
-    return chips(D.search) + pageScope(D.search.records) + results(D.search);
+    if (s === 'empty') return UI.empty('searchEmpty', { q: D.searchEmpty.query }); // the one empty form (R14)
+    var R = D.search; // the area's one polite status: the count of what was found, and later what the pane shows
+    return UI.status(say('found', { n: esc(P.count(R.stories.length + R.records.length)), q: echo(R.query) })).replace('<p class="vh"', '<p class="vh sq-st"') +
+      chips(R) + pageScope(R.records) + results(R);
   }
   UI.search = function (root) {
     var D = P.data(), s = P.params.state, blank = !s && new URLSearchParams(location.search).get('field') === 'empty';
     var q = blank ? '' : s === 'empty' ? D.searchEmpty.query : D.search.query, results = !s && !blank;
-    root.innerHTML = UI.page({ kind: 'app', current: 'search', detailLabel: t('navSearch'), detail: results ? ' ' : '', main: field(q) + body(D, s, blank) });
+    root.innerHTML = UI.page({ kind: 'app', current: 'search', detailLabel: say('pane', {}), detail: results || s === 'error' ? ' ' : '', main: field(q) + body(D, s, blank) });
     if (!results) root.querySelector('.shell-grid').classList.add('no-detail');
     UI.wire(root);
-    if (results) select(root, D.search, 's0', true);
+    if (results) select(root, D.search, 's0', true, true);
+    root.addEventListener('retry', function () { // Try again succeeded: the results in place, focus on the first group's heading (a11y H4)
+      P.params.state = ''; // ponytail: D's states are address parameters; the loaded state is the same address without one
+      var u = new URL(location.href); u.searchParams.delete('state'); history.replaceState(null, '', u);
+      root.querySelector('main').innerHTML = field(D.search.query) + body(D, '', false);
+      root.querySelector('.shell-grid').classList.remove('no-detail');
+      results = true;
+      select(root, D.search, 's0', true, true);
+      UI.fit(root);
+      var h = root.querySelector('.sg .sh');
+      h.tabIndex = -1;
+      h.focus();
+    });
     root.addEventListener('click', function (e) {
       var a = e.target.closest('.found a.open');
       if (!a || !results || !paneOn(root)) return;

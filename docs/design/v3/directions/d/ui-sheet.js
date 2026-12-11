@@ -181,7 +181,7 @@
     var Q = P.data().record.quotes, direct = Q.filter(function (q) { return q.speech === 'direct' && q.lang === 'en'; })[0];
     var rep = Q.filter(function (q) { return q.speech === 'reported'; })[0], other = Q.filter(function (q) { return q.speech === 'direct' && q.lang !== 'en'; })[0];
     return labelled('Direct: italic record voice, the opening mark hung; speaker, role; outlet, time', UI.quote(mkt().quote)) +
-      labelled('Direct, in another language', UI.quote(other || direct)) + labelled('Translated', UI.quote(direct, t('translated'))) +
+      labelled('Direct, in another language', UI.quote(other || direct)) +
       labelled('Reported: body text, labelled, never quote-styled', rep ? UI.said(rep) : note('No reported speech in this record.'));
   }
   function briefs() {
@@ -233,7 +233,7 @@
       labelled('The foot of a happening: first · last', UI.seqFoot(1, n) + UI.seqFoot(n, n)) + labelled('The End', UI.endBlock(D));
   }
   function states() {
-    return labelled('Loading', UI.loading(2)) + labelled('Empty', UI.empty('noEdition')) + labelled('Error', UI.error('editionError')) +
+    return labelled('Loading', UI.loadingSay() + UI.loading(3)) + labelled('Empty', UI.empty('noEdition')) + labelled('Error', UI.error('editionError')) +
       labelled('Toast (solid, above the bar)', UI.toast(t('linkCopied'), { static: true })) +
       labelled('Sheet: Who reported it, grouped by language (solid; rises from the foot)', UI.panel(null, t('whoReported'), UI.whoBody(P.data().story), { static: true }));
   }

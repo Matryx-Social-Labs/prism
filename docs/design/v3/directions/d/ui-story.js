@@ -67,8 +67,8 @@
 
   // ---- How it unfolded: the story's line, by day. An entry is the base's timeline node (time, headline, whose, its
   // count in words or "One source so far"), plus the lens's "<Lens> reading" ----
-  function entry(e, clock) {
-    return UI.node(e, { clock: clock }).replace('<li class="tl-e"', '<li class="tl-e" data-reads="' + UI.readsOf(e).join(' ') + '"')
+  function entry(e, clock, h) {
+    return UI.node(e, { clock: clock, h: h }).replace('<li class="tl-e"', '<li class="tl-e" data-reads="' + UI.readsOf(e).join(' ') + '"')
       .replace(/<\/li>$/, UI.lensRead(e) + '</li>');
   }
   function byNewest(S) { return S.timeline.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }); }
@@ -81,8 +81,10 @@
   function unfolded(S, tl) {
     var groups = drawn(tl), shown = [].concat.apply([], groups.map(function (g) { return g[1]; }));
     var band = UI.sectionHead({ k: 'story', name: t('howUnfolded'), n: S.developments, unit: t(S.status === 'provisional' ? 'figReports' : 'figDevelopments', { n: S.developments }) }, { tag: 'h2', id: 'unf-h' });
-    var lists = groups.map(function (g) {
-      return (g[0] ? '<h3 class="tl-day">' + esc(g[0]) + '</h3>' : '') + '<ol class="tl-l">' + g[1].map(function (e) { return entry(e, !!g[0]); }).join('') + '</ol>';
+    var lists = groups.map(function (g) { // under a day header its entries are h4 and its list is named by it; the newest three h3 (R11)
+      var did = g[0] ? U.id('day') : '';
+      return (g[0] ? '<h3 class="tl-day" id="' + did + '">' + esc(g[0]) + '</h3>' : '') + '<ol class="tl-l"' + (did ? ' aria-labelledby="' + did + '"' : '') + '>' +
+        g[1].map(function (e) { return entry(e, !!g[0], g[0] ? 'h4' : 'h3'); }).join('') + '</ol>';
     }).join('');
     return '<section class="unf" aria-labelledby="unf-h">' + band + pageScope(shown.concat([S.latest, S.first])) + '<div class="tl">' + lists + '</div>' +
       (S.developments > shown.length ? '<p class="older">' + UI.button(t('olderDevelopments')) + '</p>' : '') + '</section>';

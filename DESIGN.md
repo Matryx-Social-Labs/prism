@@ -197,6 +197,8 @@ every text pair there passes AA as well.
 | slot-5 chosen name on the drop, glass over #ffffff | 8.96 | 8.22 | 5.3 | yes |
 | slot-6 chosen name on the drop, glass over #ffffff | 6.09 | 7.66 | 5.3 | yes |
 | cyber chosen name on the drop, glass over #ffffff | 7.73 | 7.71 | 5.3 | yes |
+| search field edge: ink-3 on ground (non-text) | 5.83 | 5.27 | 3 | yes |
+| search field edge: ink-3 on raised, its fill (non-text) | 5.33 | 5.65 | 3 | yes |
 | focus ring on ground (non-text) | 16.63 | 16.30 | 3 | yes |
 | focus ring on raised (non-text) | 15.20 | 17.49 | 3 | yes |
 | focus ring on raised-2 (non-text) | 14.28 | 18.25 | 3 | yes |

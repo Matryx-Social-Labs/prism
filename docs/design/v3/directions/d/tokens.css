@@ -128,6 +128,9 @@
 /* Urdu: a time's weekday falls back to the Urdu face, not letter by letter; a figure before an Urdu word keeps a space */
 :lang(ur) .mono { font-family: var(--f-mono-ur); }
 :lang(ur) :is(.facts, .sh-n) .fig { margin-inline: 0.3em; }
+/* a headline, quote or name in the other direction keeps its own dir (bidi) but aligns to the page's start edge, so it
+   stays with its row (ruling R6); :where keeps it at zero specificity, so a rule that aligns on purpose still wins */
+:where(body [dir]) { text-align: -webkit-match-parent; text-align: match-parent; } /* Chromium and WebKit know only the prefixed form */
 
 /* ---- Ground ---- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -153,7 +156,8 @@ svg { flex: none; }
 .snap, .snap * { transition: none !important; }
 
 /* ---- Type roles ---- */
-.mono, .fig { font: var(--w-mid) var(--fs-mono)/1.3 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.mono { font: var(--w-mid) var(--fs-mono)/1.3 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.fig { font: inherit; } /* a count inside a line: the line's own voice, never mono (ruling R10); the b isolates its digits */
 .head { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.014em; text-wrap: balance; color: var(--ink); }
 .head:not(:lang(en)) { font-size: var(--fs-6); line-height: var(--lh-head-in); letter-spacing: 0; }
 .head:lang(ur) { line-height: var(--lh-head-ur); font-weight: var(--w-text); }
@@ -434,6 +438,7 @@ svg { flex: none; }
 .detail .cv--bare .cv-t { margin-top: 0; }
 .detail .cv .head { font-size: var(--fs-7); line-height: 1.1; letter-spacing: -0.012em; }
 .detail .cv .head:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; }
+.detail .cv .head:lang(ur) { line-height: var(--lh-head-ur); }
 .detail .cv .fig-n { font-size: var(--fs-hero); }
 .detail .cv .fig-t { font-size: var(--fs-ui); }
 
@@ -471,7 +476,7 @@ svg { flex: none; }
 .qt { margin-top: var(--s-6); }
 .qt blockquote { font: italic var(--w-text) var(--fs-quote)/1.36 var(--f-record); text-indent: -0.38em; text-wrap: pretty; }
 .qt blockquote:not(:lang(en)) { font-style: normal; font-size: var(--fs-4); line-height: 1.6; text-indent: 0; }
-.qt blockquote:lang(ur) { line-height: 2.15; }
+.qt blockquote:lang(ur) { line-height: var(--lh-head-ur); }
 /* the attribution, one form for a quote and for reported speech: speaker, role; then language, outlet and time */
 :is(.qt figcaption, .said .cap) { margin-top: 10px; font: var(--w-text) var(--fs-meta)/1.5 var(--f-text); color: var(--ink-2); }
 :is(.qt figcaption, .said .cap) b { font-weight: var(--w-text); color: var(--ink); } /* the speaker by ink, not weight */
@@ -513,7 +518,7 @@ a.open:hover :is(.head, .row-h) { text-decoration: underline; text-decoration-th
 .reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .reps .t { margin-top: -8px; font: var(--w-text) var(--fs-src)/1.4 var(--f-record); text-wrap: pretty; }
 .reps .t:not(:lang(en)) { font-size: var(--fs-body); line-height: 1.65; }
-.reps .t:lang(ur) { line-height: 2.1; }
+.reps .t:lang(ur) { line-height: var(--lh-head-ur); }
 /* the strip: a section's figure and unit, ink, a facts line */
 .strip { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .strip a { display: inline-flex; align-items: center; gap: 0.3em; min-height: var(--target); }
