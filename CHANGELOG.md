@@ -3,8 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-<<<<<<< HEAD
-## [0.0.141.91] - 2026-12-12
+## [0.0.141.93] - 2026-12-12
 
 ### Added — Design System v3, phase 2c: nine more component specs (T-082 phase 2c)
 - **Nine component specs in `docs/design/v3/components/`:** state marker (the state line and the record's
@@ -28,7 +27,6 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **`design/tokens.v3.json` and the token check:** tokens for the new components and the photograph masks; the
   check now also guards the sheet against the scrim and refuses a literal mask in a page's CSS.
 - Documents and static reference files only: nothing in the product reads them.
-=======
 ## [0.0.141.92] - 2026-12-12
 
 ### Fixed — a test run leaves `sources` and `users` as it found them (T-034-d)
@@ -42,7 +40,6 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - Measured on one test database: three full runs in a row each end at 62 sources and 0 users (2,136 passed);
   with the end-of-run step taken out, a run ends at 213 and 2.
 - Tests only; nothing a reader or the API sees changes.
->>>>>>> origin/dev
 
 ## [0.0.141.90] - 2026-12-12
 
