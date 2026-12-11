@@ -11,6 +11,7 @@ serves it (DESIGN.md § Images).
 """
 from __future__ import annotations
 
+import asyncio
 import io
 import ipaddress
 import socket
@@ -56,7 +57,7 @@ async def refuse_non_public(request: httpx.Request) -> None:
     """httpx request hook: runs for the first request AND every redirect hop,
     so a client built with `event_hooks={"request": [refuse_non_public]}` can
     follow redirects and still never reach a private address."""
-    if not public_http_url(str(request.url)):
+    if not await asyncio.to_thread(public_http_url, str(request.url)):  # getaddrinfo blocks
         raise httpx.RequestError(f"refused non-public target {request.url.host}", request=request)
 
 

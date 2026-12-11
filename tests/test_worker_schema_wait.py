@@ -40,3 +40,10 @@ async def test_the_worker_exits_non_zero_when_the_column_never_arrives():
     with pytest.raises(SystemExit) as exited:
         await asyncio.wait_for(worker_main.wait_for_schema("stories", "never_added", wait_s=0.1, poll_s=0.02), 2)
     assert exited.value.code == 1
+
+
+def test_the_worker_waits_for_the_registry_columns():
+    """The collector selects sources.enabled and classification loads the Source
+    row (sector): a worker that starts before the API migrates must wait for them,
+    or every raw item dead-letters on UndefinedColumn."""
+    assert worker_main.SCHEMA_COLUMN == ("sources", "enabled")

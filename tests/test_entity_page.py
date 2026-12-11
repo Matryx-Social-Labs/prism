@@ -75,7 +75,9 @@ async def _remove_seeded_records():
 
 # Two outlets: a record of one outlet is not indexed (common/outlets.record_indexable),
 # so it does not count toward its actors' pages either.
-CORROBORATED = ["the_hindu", "ndtv"]
+# Fake slugs, never rows of sources (the migration seeds the real ones): one
+# registered slug beside an unregistered one counts as one publisher (outlets.publishers_of).
+CORROBORATED = ["t_a", "t_b"]
 
 
 async def _seed(n_records: int, sources: list[str] = CORROBORATED, times: list[datetime] | None = None) -> str:

@@ -67,26 +67,17 @@ Bengali, Gujarati and Punjabi candidates failed with 403/Cloudflare from a datac
 
 ### How a source reaches production
 
-- `ingestion/runner.py::run_all()` calls `await seed_sources()` as the FIRST step of
-  every ingestion cycle — the worker's scheduled tick, an admin-triggered run, and
-  the worker's own startup (`worker/__main__.py::_initial_ingest` /
-  `_handle_admin_trigger`, both go through `run_all()`).
-- `seed_sources()` (`ingestion/seed.py`) does `INSERT ... ON CONFLICT (slug) DO
-  NOTHING` for every row in `SOURCES`. It is fully idempotent and requires no
-  migration or manual seed command — a new row is picked up on the very next
-  ingestion cycle after a normal deploy.
-- **`seed.py` alone is not enough.** `SOURCES` in `seed.py` only carries outlet
-  *metadata* (name, country, language, publisher, reliability) — no feed URL. The
-  actual crawl target lives in `ingestion/rss.py`'s `FEEDS: list[FeedSpec]`
-  (url, sector/subsector/state, enabled). A slug seeded without a matching
-  `FeedSpec` is inert — it appears in `sources` but nothing ever fetches it, and a
-  slug in `FEEDS` without a seed row raises at fetch time
-  (`ingestion/base.py::get_source`: `"source '{slug}' not seeded"`). I verified
-  programmatically that every new slug added here has an entry in **both** files
-  (`uv run python3` importing `ingestion.rss.FEEDS`/`ingestion.seed.SOURCES` and
-  diffing the slug sets — zero mismatches, zero duplicate slugs).
-- `make seed` in the Makefile is unrelated — it loads a dev fixture corpus, not
-  this `SOURCES` list.
+Since T-015 the registry is the `sources` table: one row per feed carries the
+outlet (name, country, language, publisher, reliability) and the feed (`url`,
+`sector`/`subsector`, `state`, `enabled`, `paused_reason`). Adding a source is
+inserting a row with `enabled = true`; pausing one is `enabled = false` with a
+`paused_reason`. The collector reads `WHERE enabled AND source_type = 'rss'` every
+cycle, so either takes effect on the next poll with no deploy (phase 2 adds the
+form at `/admin/sources`). The 62 feeds of 2026-12-12 were seeded by migration
+`d9fa96a99d12`; nothing in code lists feeds any more. A row cannot be enabled
+without a url (`ck_sources_enabled_has_url`). Leave `sector` unset unless the feed
+is genuinely single-topic: a set sector skips the gate and the classifier.
+`make seed` is unrelated (a dev fixture corpus).
 - `common/outlets.py`'s `CODES`/`DOMAINS` dicts are optional (both have fallbacks:
   mechanical initials for the monogram, the feed's own host for the favicon) but
   the file curates every existing publisher explicitly, so the same was done here

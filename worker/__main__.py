@@ -73,7 +73,7 @@ SWEEP_INTERVAL_S = 5
 # commit, so a worker that starts first would name a column that does not exist
 # yet. It waits for the newest column it names; move this with the next migration
 # that adds one the worker writes. Past the ceiling it exits for a platform restart.
-SCHEMA_COLUMN = ("stories", "gist_sum")
+SCHEMA_COLUMN = ("sources", "enabled")  # T-015: the collector and classification read the registry
 SCHEMA_WAIT_S = 600
 SCHEMA_POLL_S = 5
 
