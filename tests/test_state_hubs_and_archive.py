@@ -860,8 +860,15 @@ async def test_the_backfill_lists_every_record_that_is_not_merged_away_batch_by_
             )
         async with get_engine().connect() as conn:
             conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
-            await conn.run_sync(migration.backfill, 1)
-            await conn.run_sync(migration.backfill, 1)  # a re-run changes nothing
+            # The whole table is read, other tests' rows and dead blocks included: three
+            # batches whatever its size (a block a batch was a statement per block of it).
+            blocks = max(1, -(-((await conn.execute(migration._BLOCK_COUNT)).scalar() + 1) // 3))
+            await conn.run_sync(migration.backfill, blocks)
+            await conn.run_sync(migration.backfill, blocks)  # a re-run changes nothing
+            listed = await conn.execute(
+                text("SELECT count(*) FROM event_listing WHERE event_id = ANY(CAST(:i AS uuid[]))"), {"i": kept}
+            )
+            assert listed.scalar() == len(kept), "the backfill lists this test's records"
             # The reconcile alone, as for a record the batches never saw.
             await conn.execute(text("DELETE FROM event_listing WHERE event_id = :i"), {"i": kept[1]})
             await conn.execute(migration._MISSING)
