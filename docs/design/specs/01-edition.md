@@ -34,6 +34,7 @@ sends a returning reader to `/feed`. The explanation of spec 03 is opened from t
    2. **Whose headline it is** — one of the five states in "Headline states" below.
    3. **The count, as a sentence**: `Reported by {k} outlets in {l} languages`, then ` · ` and the time of the
       latest report. One language prints `in 1 language`.
+      *Amended 2026-12-11 (D-24, T-082 phase 2b): see Decided here #1.*
    4. **One exact quote**, when the document carries one — only direct speech in the language it was printed
       in; never reported speech and never an outlet's translation: the words inside quotation marks, in the
       language they were printed in; then one provenance line — speaker · role · the language's own name when
@@ -141,8 +142,8 @@ Every string is given where it appears above. The rest:
 15. Sharing uses the system share sheet where there is one; otherwise it copies the link to `/feed` and says
     so in a brief confirmation message.
 16. The chart below keeps its own loading, empty and error states.
-17. A lens, once chosen, stays chosen for the day's visit. It marks the items it reads (`Markets read` on an
-    item; `Markets reads {k} of {n}` for the edition, printed as counts). It never reorders, filters or hides
+17. A lens, once chosen, stays chosen for the day's visit. It marks the items it reads (`Markets reading` on an
+    item, renamed from `Markets read` on 2026-12-11 so that "read" keeps one meaning on a row; `Markets reads {k} of {n}` for the edition, printed as counts). It never reorders, filters or hides
     an item: the edition's order is identical with or without a lens. (D-24, 2026-12-10.)
 
 ## Accessibility behaviour
@@ -163,6 +164,7 @@ Every string is given where it appears above. The rest:
 | Needs | From |
 |---|---|
 | Per item: headline and whose it is, outlet and language counts, latest report time, one quote with speaker / role / outlet / time / language, the story's name, slug and development count | T-038's document |
+| N, the number of outlets Prism reads (the whole a count is a share of: `{k} of the {N} outlets Prism reads`) | T-038's document |
 | Reading time, version time, the hour the edition is written | T-038's document (each optional; the line that prints it is omitted without it) |
 | Read marks, the followed-stories line | T-035 |
 | The Follow control and the limit panel | spec 02, T-050 |
@@ -180,6 +182,13 @@ Every string is given where it appears above. The rest:
    one with the headline first and the count as a plain sentence, one with an index of the n headlines before
    the items. The headline-first order read best: what happened, then who reported it in words. An index
    above the items made a phone reader meet every headline twice and pushed the first quote a screen down.
+   **Superseded for rows, 2026-12-11 (D-24):** a row of the edition and of the chart shows its count first, with
+   "outlets" under it; its reading order stays headline, whose headline, count, facts (the DOM is in that order
+   and the grid draws the count in the leading column). **The count's words, amended 2026-12-11 (D-24):** where a
+   figure leads (the lead item, a row), the count is the share `{k} of the {N} outlets Prism reads`, with the
+   languages on their own line; where no figure leads (a timeline entry), it is the sentence `Reported by {k}
+   outlets in {l} languages`. Both are DESIGN.md §Numbers' two forms; N comes from T-038's document (Needs from
+   the API); the final strings in every language are T-046's.
 2. **No photographs in the edition.** The chart below keeps its thumbnails. The edition is read to be
    finished, its document has a 150KB ceiling, and the reference phone is a low-end Android. This departs from
    the 2026-09-20 decision (a thumbnail on every story row) for this one list; if the lead should carry its

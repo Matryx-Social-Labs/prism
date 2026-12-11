@@ -233,3 +233,20 @@ Numbers from `.context/t082-2a/measure.md` (§5 to §7, "After" and "Fix round")
   scroll padding; D's `tokens.css` now sets it from the bar's tokens.
 - L8: closed in D. Before: 12 `a[href="#"]` in the DOM of Today, search and a record, 23 on the story, and activating
   one jumped from scroll 600 to 0. After: activating one keeps the scroll (400 stays 400).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from `.context/t082-2b/measure.md` (before) and `.context/t082-2b/after.json` (after).
+
+- M1: closed in D and by DESIGN.md §Numbers (one count column per list). Before: the column was a fixed 64 px per
+  row; on `today.html?stress=1` at 320 and 390 "128" left 7.9 px to the headline and "1,284" overlapped it by
+  16.9 px (-33.9 at 200% text). Now the rows of a list share one column, as wide as the widest figure plus
+  `primitive.space.3` and never under `component.row.figure-column`: "41" 64 px, gap 27 (unchanged); "128" 68.1 px,
+  gap 12; "1,284" 92.9 px, gap 12, every headline of the list moved to the same start; at 200% text 128 px, 128 px
+  and 173.9 px, gaps 54.1, 15.8, 12; English and Hindi alike; no sideways scroll. In the chart's two columns from
+  1280 each row sizes its own column the same way.
+- M5: closed in D by the orchestrator's ruling. Error already drew the heading, one sentence and Try again; empty
+  now draws only the heading and "No edition today." (0 rows, 0 chips; it printed the chart's 14 rows and 7 chips).
+  Spec 01's Empty row still prints the chart below; that difference is in DESIGN.md Open items.
+- M8: closed with review L7 (the same finding): the clause comes first on screen, in the DOM and in the accessible
+  name in Hindi, Kannada and Urdu.

@@ -45,7 +45,7 @@
 
   // ---- The cover ----
   // A row of the edition: ui.js's row (two facts at most, README); its place is the order itself, the cover and the foot print k of n
-  function row(it, k) { return UI.row(it, { href: esc(href('seq', k)), read: seen[k] }); }
+  function row(it, k) { return UI.row(it, { href: esc(href('seq', k)), read: seen[k], h: 'h2' }); } // an item of the edition: its headline an h2 (spec 01)
   // "Who reported it · 21 outlets", a link on to the record's list (the reports a brief says are below)
   function whoLink(it) {
     var rec = recordHref(it), who = UI.sectionsOf(it)[0];
@@ -60,7 +60,7 @@
   function front(D) {
     var E = D.edition, n = E.length, lead = E[0];
     var cv = UI.cover(lead, { k: 1, n: n, href: esc(href('seq', 1)), photo: photoOn(lead), quote: true }).replace(/<\/div><\/article>$/, leadSummary(lead) + '</div></article>');
-    return '<div class="td-front">' + cv + '<div class="td-side"><ol class="rest" aria-label="' + esc(t('listName', { n: n })) + '" start="2">' +
+    return '<div class="td-front">' + cv + '<div class="td-side"><ol class="rest" aria-label="' + esc(dt('restOf', { k: 2, n: n })) + '" start="2">' +
       E.slice(1).map(function (it, j) { return row(it, j + 2); }).join('') + '</ol><p class="facts td-ed">' + dots(figs(t('editionLine', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p></div></div>';
   }
   function chart(D) {
@@ -98,7 +98,7 @@
     if (at.view === 'end') return h + end(D);
     if (s === 'loading') return h + UI.loading(3);
     if (s === 'error') return h + UI.error('editionError'); // nothing loaded: no list under it
-    if (s) return h + UI.empty('noEdition') + chart(D);
+    if (s) return h + UI.empty('noEdition'); // empty: the one sentence and no list under it (qa M5, phase 2b)
     return h + front(D) + chart(D);
   }
   // inside the edition the phone's top is the way back to the cover · where the reader is · Share

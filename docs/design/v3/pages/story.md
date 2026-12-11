@@ -57,7 +57,7 @@ whose line, then the count sentence in words ("Reported by 21 outlets in 3 langu
 the data has no languages) or "One source so far". No figure leads an entry. "Older developments" loads the rest.
 
 **Lens marking (ruling 2).** Nodes stay ink under every lens. A development the chosen lens reads (in the header or
-on the line) carries "Markets read" with the lens's mark, as a row does on Today; nothing else changes, nothing
+on the line) carries "Markets reading" with the lens's mark, as a row does on Today; nothing else changes, nothing
 reorders. Ruling 3: no "k of n" on a story. If the lens reads nothing drawn here, one line says so under How it
 unfolded ("No Cyber reading here"); otherwise the marked entries speak and the line is absent. Hidden under Reader.
 
@@ -73,7 +73,7 @@ grouped by language.
 | Change | Duration, easing | Reduced motion |
 |---|---|---|
 | Follow press | the base button press | no scale |
-| Lens marks an entry | "Markets read" appears (`primitive.duration.lens-read` · `primitive.easing.out`, opacity); the node stays ink | instant |
+| Lens marks an entry | "Markets reading" appears (`primitive.duration.lens-read` · `primitive.easing.out`, opacity); the node stays ink | instant |
 | Who reported it opens | base sheet, slides from the foot, `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
 | Hover (underline, ink) | none, a state change | same |
 

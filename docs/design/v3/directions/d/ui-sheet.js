@@ -82,7 +82,7 @@
   var SLOTS = ['reader', 'markets', 'cyber', 'health', 'policy', 'slot-5', 'slot-6'];
   function panes() {
     var name = function (k) { return k === 'reader' ? 'Reader' : k.indexOf('slot') === 0 ? k + ' (unnamed)' : k[0].toUpperCase() + k.slice(1); };
-    return labelled('Each pane in its shape and hue, beside its name; at 22 px (the bar, the brief) and 14 px (the scope, Markets read)', '<p class="panes">' + SLOTS.map(function (k) {
+    return labelled('Each pane in its shape and hue, beside its name; at 22 px (the bar, the brief) and 14 px (the scope, Markets reading)', '<p class="panes">' + SLOTS.map(function (k) {
       return '<span data-lens="' + k + '">' + UI.lensMark(k) + UI.lensMark(k, { s: 1 }) + '<span lang="en" dir="ltr">' + esc(name(k)) + '</span></span>';
     }).join('') + '</p>') + note('Reader has no shape. Slot 5\'s portrait rectangle and slot 6\'s landscape rectangle are proposals: open for the founder.');
   }
@@ -173,7 +173,7 @@
       labelled('No photograph: the figure grows into the space', lensed('reader', UI.cover(P.data().edition[3], { k: 4, n: P.data().edition.length, photo: false })));
   }
   function counts() {
-    return labelled('In Reader: ink', lensed('reader', UI.count(mkt()))) + labelled('Under Markets, which reads it: the figure in Markets\' hue, and Markets read in words', lensed('markets', UI.count(mkt()))) +
+    return labelled('In Reader: ink', lensed('reader', UI.count(mkt()))) + labelled('Under Markets, which reads it: the figure in Markets\' hue, and Markets reading in words', lensed('markets', UI.count(mkt()))) +
       labelled('Under Markets, a happening it does not read: ink', lensed('markets', UI.count(lead()))) + labelled('One outlet', lensed('reader', UI.count(P.data().stress.oneOutletRecord) + UI.oneSource()));
   }
   function langs() { return labelled('Eleven languages, each in its own script (Urdu never under 16 px)', UI.langs(lead())) + labelled('Five', UI.langs(DR())); }
@@ -194,7 +194,7 @@
   function rows() {
     var D = P.data();
     return labelled('Edition rows in Reader', lensed('reader', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
-      labelled('Under Markets: the row it reads takes the hue on its count and says Markets read', lensed('markets', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
+      labelled('Under Markets: the row it reads takes the hue on its count and says Markets reading', lensed('markets', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
       labelled('Read · one source', lensed('reader', list([UI.row(D.chart[6], { read: true }), UI.row(D.stress.oneOutletRecord)]))) +
       labelled('An Urdu row among Latin rows', lensed('reader', list([UI.row(D.chart[7]), UI.row(urduRow(D)), UI.row(D.chart[8])]))) +
       labelled('A record\'s reports: time · outlet [n] · the headline as printed', UI.reports(D.record.reports.slice(0, 3)));

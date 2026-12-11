@@ -34,8 +34,11 @@ link to the record's list, so the reports the note points to are one tap away.
 
 **Rows (`ol.rest`, rows 2 to n).** ui.js's row: the count with "outlets" under it (the number says what it counts;
 the whole is read as "19 of the 41 outlets Prism reads"), the headline, whose headline it is, one line of facts
-(languages, time), "Read" once opened in this visit, and "<Lens> read" in the lens hue when the chosen lens reads it
-(the count takes the hue too). The headline is the link, with a 44 px hit area on phone and desktop. Then the edition
+(languages, time), "Read" once opened in this visit, and "<Lens> reading" in the lens hue when the chosen lens reads
+it (the count takes the hue too). The headline is the link, with a 44 px hit area on phone and desktop. In reading
+order (the DOM) the headline comes first and the count after it; the grid draws the count in the leading column,
+so the look is count first. The rows of one list share one count column, as wide as the widest figure (never
+narrower than `component.row.figure-column`), so a four-digit figure never reaches the headline. Then the edition
 line ("6 stories · updated 14:21").
 
 **Everything reported today.** Heading with its count (14), subject chips, the chart's rows; two columns from 1280.
@@ -56,8 +59,11 @@ the follow prompt and its two buttons; then a recap of all six rows (counts, Rea
 chart. Desktop: the closing words stay left, held in view, the six sit right.
 
 **States.** Loading: the day's heading in place and three skeleton rows (ui.js). Empty: the heading and its one
-sentence, then the chart, which is still true. Error: the heading and "Today's edition could not load." with Try
-again, and nothing else (the chart comes from the same load, so it is not drawn as if it were true).
+sentence ("No edition today."), and nothing else: no list is printed under it (qa M5, ruled in phase 2b; spec 01's
+Empty row still prints the chart below, a difference held open for the orchestrator). Error: the heading and
+"Today's edition could not load." with Try again. Nothing from the failed edition load is drawn; the chart below
+has its own request (spec 01, rule 16) and shows when that request succeeded, with its own error otherwise. D's
+error frame draws the case where both requests failed, so it shows no chart.
 
 ## Motion
 
@@ -66,7 +72,7 @@ again, and nothing else (the chart comes from the same load, so it is not drawn 
   No scan line. This page adds none.
 - A step: the new happening slides in from its side, 28 px and opacity 0 to rest, 240 ms (`--t-step`,
   `--ease-out`), on a tap of Previous/Next or a swipe. An arrow key steps instantly. Reduced motion: no slide.
-- Photographs fade in (ui.js, 320 ms). Nothing else moves.
+- Nothing else moves; a photograph appears when it has loaded.
 
 ## Gestures, keyboard and focus
 

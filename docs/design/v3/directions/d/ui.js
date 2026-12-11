@@ -52,6 +52,7 @@
     previous: ['Previous', 'पिछली', 'ಹಿಂದಿನದು', 'پچھلی'],
     next: ['Next', 'अगली', 'ಮುಂದಿನದು', 'اگلی'],
     end: ['End', 'अंत', 'ಕೊನೆ', 'اختتام'],
+    restOf: ['Today\'s edition, stories {k} to {n}', 'आज का संस्करण, ख़बरें {k} से {n}', 'ಇಂದಿನ ಆವೃತ್ತಿ, ಸುದ್ದಿಗಳು {k} ರಿಂದ {n}', 'آج کا شمارہ، خبریں {k} سے {n}'], // the list after the lead (phase 2b)
     kOfN: ['{k} of {n}', '{n} में से {k}', '{n} ರಲ್ಲಿ {k}', '{n} میں سے {k}'],
     lens: ['Lens', 'लेंस', 'ಲೆನ್ಸ್', 'لینس'],                                                       // the bar's name (DESIGN.md Open items 5)
     readsKofN: ['reads {k} of {n}', '{n} में से {k} पढ़ता है', '{n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{n} میں سے {k} پڑھتا ہے'],  // the scope
@@ -59,14 +60,14 @@
     noneHere: ['No {lens} reading for this happening. The Reader brief:', 'इस ख़बर की {lens} पढ़ाई नहीं। Reader संक्षेप:',
       'ಈ ಸುದ್ದಿಗೆ {lens} ಓದು ಇಲ್ಲ. Reader ಸಂಕ್ಷಿಪ್ತ:', 'اس خبر کا {lens} مطالعہ نہیں۔ Reader خلاصہ:'],
     theBrief: ['The brief', 'संक्षेप', 'ಸಂಕ್ಷಿಪ್ತ', 'خلاصہ'],                                      // LensBrief
-    lensRead: ['{lens} read', '{lens} पढ़ाई', '{lens} ಓದು', '{lens} مطالعہ'],                          // LensBrief
+    lensRead: ['{lens} reading', '{lens} पढ़ाई', '{lens} ಓದು', '{lens} مطالعہ'],                          // LensBrief
     lensSpent: ['Free readings spent', 'मुफ़्त पढ़ाई ख़त्म', 'ಉಚಿತ ಓದುಗಳು ಮುಗಿದಿವೆ', 'مفت مطالعے ختم'],          // a locked lens's description (its name is the radio's)
     locked: ['Locked', 'लॉक', 'ಲಾಕ್', 'مقفل'],                                                     // the word a locked lens shows after its name
     copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', 'ಲಿಂಕ್ ನಕಲಿಸಲಾಗಲಿಲ್ಲ', 'لنک کاپی نہیں ہو سکا'],
     lensFree: ['{n} lens readings a day with a free account', 'मुफ़्त खाते के साथ रोज़ {n} लेंस पढ़ाई', 'ಉಚಿತ ಖಾತೆಯೊಂದಿಗೆ ದಿನಕ್ಕೆ {n} ಲೆನ್ಸ್ ಓದುಗಳು', 'مفت اکاؤنٹ کے ساتھ روزانہ {n} لینس مطالعے'],
     lensThrough: ['Read this story through the {lens} lens:', 'इस ख़बर को {lens} लेंस से पढ़ें:', 'ಈ ಸುದ್ದಿಯನ್ನು {lens} ಲೆನ್ಸ್ ಮೂಲಕ ಓದಿ:', 'اس خبر کو {lens} لینس سے پڑھیں:'],
     signIn: ['Sign in to keep reading', 'पढ़ते रहने के लिए साइन इन करें', 'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', 'پڑھتے رہنے کے لیے سائن ان کریں'],
-    writing: ['Writing the {lens} read…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…']
+    writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…']
   };
   function dt(key, vars) { // a number is printed as a count; a name as it is
     var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
@@ -210,7 +211,7 @@
     return UI.lensSet().slice(1).map(function (l) { return l.slug; }).filter(function (s) { return readingOf(it, s); });
   };
   UI.scopeK = function (slug) { return P.data().edition.filter(function (it) { return readingOf(it, slug); }).length; };
-  // "<Lens> read", one per lens that reads this happening; the chosen lens's shows (tokens.css .lit .lread.on)
+  // "<Lens> reading", one per lens that reads this happening; the chosen lens's shows (tokens.css .lit .lread.on)
   UI.lensRead = function (it) {
     var set = UI.lensSet();
     return '<span class="lreads">' + UI.readsOf(it).map(function (s) {
@@ -265,13 +266,14 @@
 
   // ---- A happening: its count, its languages, its words ----
   // The hero figure and its sentence, read as one sentence; hue only when the chosen lens reads it (.lit), and then
-  // "<Lens> read" under the count, never inside its sentence. Where the sentence ends on the figure, the figure comes last.
+  // "<Lens> reading" under the count, never inside its sentence. Where the sentence ends on the figure, the figure comes last.
   UI.count = function (it) {
     var k = it.outlets, n = P.count(k), full = t('outletsOfN', { k: k, N: P.data().monitoredOutlets });
     var at = full.search(new RegExp('(^|\\D)' + n + '(?!\\d)')), of = full.replace(new RegExp('(^|\\D)' + n + '(?!\\d)'), '$1').replace(/^[\s,،]+|[\s,،]+$/g, '');
     var after = at > 0 && !full.slice(at + n.length + 1).trim(); // the figure ends the sentence (hi, kn, ur)
+    var fig = '<span class="fig-n" dir="ltr">' + esc(n) + '</span>', clause = '<span class="fig-t"><span>' + figs(of) + '</span></span>'; // in the sentence's own order (review L7)
     return '<div class="cnt" data-reads="' + UI.readsOf(it).join(' ') + '"><div class="fig-c' + (after ? ' fig-c--after' : '') + '" role="img" aria-label="' + esc(full) + '">' +
-      '<span class="fig-n" dir="ltr">' + esc(n) + '</span><span class="fig-t"><span>' + figs(of) + '</span></span></div>' + UI.lensRead(it) + '</div>';
+      (after ? clause + fig : fig + clause) + '</div>' + UI.lensRead(it) + '</div>';
   };
   UI.langs = function (it) { // how many languages, then each named in its own script
     var head = t('outletsLanguages', { k: it.outlets, l: it.languages.length }).split(' · ')[1];
@@ -307,18 +309,18 @@
       UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +
       (it.outlets === 1 ? UI.oneSource() : '') + (q ? UI.quote(q) : '') + '</div></article>';
   };
-  // A row: the count leads, the headline, languages · time, and "<Lens> read" when the chosen lens reads it.
-  // o: {read, href, tag ('li'; 'div' inside another list item)}
-  // A row: the count and what it counts, the headline and whose it is, languages · time, and "<Lens> read" when the
-  // chosen lens reads it. o: {read, href, tag ('li'; 'div' inside another list item)}
+  // A row: the headline and whose it is, languages · time, "<Lens> reading" when the chosen lens reads it, then the
+  // count and what it counts. Reading order is the headline first; the grid draws the count in the leading column
+  // (tokens.css .ri-c). o: {read, href, tag ('li'; 'div' inside another list item), h (the headline's level, 'h3')}
   UI.row = function (it, o) {
     o = o || {};
     var h = P.headline(it), tag = o.tag || 'li', l = Array.isArray(it.languages) ? it.languages.length : null;
     var meta = [l === null ? null : esc(t('outletsLanguages', { k: it.outlets, l: l }).split(' · ')[1]), '<span class="mono">' + esc(P.time(it.latestPublishedAt)) + '</span>'];
     return '<' + tag + ' class="ri row" data-subject="' + esc(it.subject.split('.')[0]) + '" data-reads="' + UI.readsOf(it).join(' ') + '">' + UI.test(it, h) +
+      '<div>' + UI.headline(h, o.h || 'h3', 'row-h', o.href || 'record.html') + UI.whose(h) +
+      '<div class="ri-m">' + dots(meta.filter(Boolean)) + UI.lensRead(it) + '</div>' + (it.outlets === 1 ? UI.oneSource() : '') + (o.read ? UI.readMark() : '') + '</div>' +
       '<span class="ri-c" role="img" aria-label="' + esc(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '"><span class="ri-n" dir="ltr">' + esc(P.count(it.outlets)) +
-      '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span><div>' + UI.headline(h, 'h3', 'row-h', o.href || 'record.html') + UI.whose(h) +
-      '<div class="ri-m">' + dots(meta.filter(Boolean)) + UI.lensRead(it) + '</div>' + (it.outlets === 1 ? UI.oneSource() : '') + (o.read ? UI.readMark() : '') + '</div></' + tag + '>';
+      '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span></' + tag + '>';
   };
   UI.reportRow = function (r) { // one report: its time in the gutter, the outlet and [n], the headline as printed, linking to it
     return '<li><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + esc(r.outlet) +

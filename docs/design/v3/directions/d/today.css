@@ -90,4 +90,5 @@ main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap o
   .td-side .rest { margin-top: 0; }
   .td-recap { margin-top: 0; padding-top: var(--s-8); }
   .td-all .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-9); }
+  .td-all .rows > .ri { grid-column: auto; grid-template-columns: minmax(var(--ri-col), max-content) minmax(0, 1fr); } /* two columns: each row sizes its own count column */
 }

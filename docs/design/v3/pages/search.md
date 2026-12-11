@@ -38,7 +38,7 @@ something else: the large figure means outlets everywhere in D.
 - **Reports (`section.sg`).** Heading "Reports" over the rule, its count at the far end. A report reads as a
   happening: Today's row, unchanged (the count of outlets leading with its word, the headline, whose it is,
   languages and time), a hairline between rows. A report a lens reads gets its count in the lens's hue and
-  "Markets read" in words. The lens marks; it never reorders or filters.
+  "Markets reading" in words. The lens marks; it never reorders or filters.
 
 **The pane (from 1280).** The selected result, printed in: for a story, its name, its developments and latest
 in words (no figure), and the found reports that belong to it, as rows; for a report, the base cover (the
@@ -66,7 +66,7 @@ Offline: no offline state in the base; a failed search shows `error`. Open quest
 | Change | Duration, easing | Reduced motion |
 |---|---|---|
 | Pane prints a new result | fade-in `--t-fade` 160 ms, `--ease-out`; none on first paint or from the keyboard | instant |
-| Lens marks a report | count colour `primitive.duration.ink`; "Markets read" `primitive.duration.lens-read`; scope line's words `primitive.duration.scope` | instant |
+| Lens marks a report | count colour `primitive.duration.ink`; "Markets reading" `primitive.duration.lens-read`; scope line's words `primitive.duration.scope` | instant |
 | Row press | base press, `--t-press` 120 ms, scale 0.97 | no scale |
 | Clear hover | ink colour, gated to `(hover: hover) and (pointer: fine)` | same |
 

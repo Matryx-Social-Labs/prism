@@ -66,7 +66,7 @@
 /* a report: its cover, the photograph dissolving into the ground at the pane's top (as on a phone's Today) */
 .detail .cv { min-height: 0; }
 .detail .cv-img { position: relative; top: auto; inset-inline-end: auto; width: auto; height: 280px;
-  margin: calc(-1 * var(--s-6)) calc(-1 * var(--page-x)) 0 calc(-1 * var(--s-6)); }
+  margin-block: calc(-1 * var(--s-6)) 0; margin-inline: calc(-1 * var(--s-6)) calc(-1 * var(--page-x)); }
 .detail .cv-img img, .detail .cv-img img:dir(rtl) {
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
           mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }

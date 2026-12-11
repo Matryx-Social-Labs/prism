@@ -108,7 +108,7 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
 - **Colour at rest is the photograph and the lit lens panes, nothing else** (founder, D-24). With Reader chosen
   the page is ink and photographs, and the bar's panes are the only colour. The band in the wordmark's mark is
   the one hue that is not a lens's: the mark is fixed (D-25).
-- **A hue reaches only:** the lens's pane in the bar and beside its name; the words "{Lens} read" and the scope
+- **A hue reaches only:** the lens's pane in the bar and beside its name; the words "{Lens} reading" and the scope
   line's lens name; the count figure of a happening the chosen lens reads (and of its row); the label and the
   2 px top rule of that lens's brief. Never prose, a control, a state, a language, a timeline node or a section
   rule. A page carries one lens hue at a time, the chosen one, so two hues never have to be told apart in content.
@@ -232,10 +232,10 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
 |---|---|---|---|
 | the count | `hero` · `hero-d`; `hero-bare` with no photograph | record 300, opsz 72, −0.045em / 0.8 | `semantic.role.fig`, `fig-d`, `fig-bare` |
 | a headline | `7` · `9` | record 500, −0.014em / 1.08 (desktop −0.02em / 1.03) | `semantic.role.head`, `head-d` |
-| a headline in another script | `6` · `8` | 500 / 1.42 (desktop 1.35); Urdu 400 / 2 (desktop 1.9) | |
+| a headline in another script | `6` · `8` | 500 / 1.42 (desktop 1.35); Urdu 400 / 2.2 (desktop 2) | `primitive.lineHeight.indic-head`, `indic-head-desktop`, `urdu-head`, `urdu-head-desktop` |
 | a quote | `5` | record italic 400 / 1.36, the opening mark hung −0.38em; another script upright at `4` / 1.6, Urdu / 2.15 | `semantic.role.quote` |
 | the brief | `4` | record 400 / 1.55 | `semantic.role.brief` |
-| a row's headline | `4`; another script `3` / 1.55, Urdu / 2 | record 500 / 1.26 | `semantic.role.row` |
+| a row's headline | `4`; another script `3` / 1.55, Urdu / 2.2 | record 500 / 1.26 | `semantic.role.row`; `primitive.lineHeight.indic-row`, `urdu-head` |
 | a row's count · its unit "outlets" | `7` · `1` | record 300 / 0.9 · text 400 | `semantic.role.row-n`, `meta` |
 | a section's name | `4` | text 600 / 1.3 | `semantic.role.brief` |
 | the count's sentence, a lens name, controls | `2` | text 400; 600 a button and the chosen lens | `semantic.role.ui` |
@@ -254,6 +254,11 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
   (Nastaliq's joins break above it); text-voice leading `primitive.lineHeight.urdu` (1.9).
 - A run in another script inside a line (a language's name, a quote's source) keeps its own script's floor.
 - Latin leading: `primitive.lineHeight.latin-page` 1.55, `latin-body` 1.65, `latin-meta` 1.45.
+- **Headline leading in another script** keeps at least 2 px of clear ink between lines at 320, 390, 768 and 1440
+  (measured on the real faces, phase 2b): Indian scripts at 1.42 (desktop 1.35) on a cover or record and 1.55 on a
+  row, least gap 5.0 px (Kannada, a row at 320); Urdu at 2.2 on a phone and on every row, 2 from 1024 on a cover or
+  record, least gap 2.0 px (a record at 1440; rows 2.33). Nastaliq lines interleave by design; the gap is what is
+  kept.
 - **A control's leading** (a button, a chip, a destination, a top-bar control) is a token: the control leading
   (1.3) in Latin and, under `:lang()`, the script's own (`indic`, `urdu`), so a wrapped label never collides.
   Never a fixed 1 or 1.2; the control's `min-height` keeps its box at the target.
@@ -383,7 +388,7 @@ forced colours use no backdrop filter at all.
 ## Iconography
 
 **Lens shapes** (`primitive.lens.shape.*`). A lens's hue, shape and name always appear together: in the bar,
-the scope line, the "{Lens} read" marker and the brief's label.
+the scope line, the "{Lens} reading" marker and the brief's label.
 
 **Markets a circle · Cyber a square · Health a diamond · Policy a hexagon · Reader none.** The triangle is
 retired so that no lens echoes the mark (founder, D-24). Reader's segment carries its name and no shape.
@@ -418,7 +423,7 @@ untokened duration.
 | a press on a link, a destination, a row | the buttons' tone over the target | instant | the same |
 | the scope line's words change | a crossfade of words in one place | `primitive.duration.scope` · `primitive.easing.out` | instant |
 | the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
-| "{Lens} read" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
+| "{Lens} reading" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
 | the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
 | a sheet | slides in from the foot, leaves the same way | `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
 | a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
@@ -435,14 +440,14 @@ untokened duration.
 - **A reading mode for the day.** A lens, once chosen, sets the whole page and stays chosen for the rest of the
   day's visit: in the address (`?lens=`) and in session storage keyed by the edition's day, so a new edition's
   day finds nothing stored and opens in Reader. Every way back keeps it.
-- **It marks, never rearranges.** A happening the lens reads shows its count in the lens hue and "{Lens} read"
+- **It marks, never rearranges.** A happening the lens reads shows its count in the lens hue and "{Lens} reading"
   in words with the pane, under the count and never inside the count's sentence. One it does not read stays in
   Reader form. A lens never reorders, filters or hides anything: **the reader sees the same order with or
   without a lens** (spec 01, rule 17; founder, D-24).
 - **The scope is printed only where a list is on screen.** Today's cover and End: the day at rest; under a lens
   `{Lens} reads {k} of {n}`, counted from the edition, or `No {Lens} reading today`. Search results:
   `{Lens} reads {k} of the {n} shown here` or `No {Lens} reading here`. A record, a story and the sequence print
-  no scope: there the count says "{Lens} read", the brief says `No {Lens} reading for this happening.` and then
+  no scope: there the count says "{Lens} reading", the brief says `No {Lens} reading for this happening.` and then
   shows the Reader brief, and a story with nothing read says `No {Lens} reading here`. One scope is on a page at
   a time; it is one status message, and the words going out are hidden from assistive technology.
 - **The brief under a lens** is that lens's reading: its pane and name as the label, the 2 px rule in its hue,
@@ -477,6 +482,10 @@ nothing scrolls sideways.
   or the scope, the five and the bar. A rail of `component.shell.rail` (264) where a page has one.
 - **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
   takes one line.
+- **Right to left by logical properties.** Every padding, margin and inset that has a side is set as
+  `inline-start` or `inline-end` (or `block-`), so an Urdu page mirrors; the rail, the detail pane and a bleeding
+  photograph keep the page margin at the screen's edge in both directions. A physical pair is allowed only with
+  its `[dir="rtl"]` or `:dir(rtl)` twin beside it (the languages' gaps, the timeline node, the masks).
 - **Every page** has one `h1`, which is its first heading (a rail's title is a label, not a heading); one
   `main`; a skip link first; and an accessible name on every `nav`. A field's placeholder text is never its label.
 - D designs no form of its own for medium: it uses the phone form up to 1023, which spec 05 rule 8 does not
@@ -516,8 +525,16 @@ the audit's aim of eight. The misses are phase 3's.
   a control.
 - **The large figure means outlets, everywhere** (Today's cover and rows, a record, search's reports). A story
   leads with where it stands, not a figure; its days and developments are figures at the line's own size.
-- **A count says what it counts.** A row's figure has "outlets" under it; the cover's has its sentence. To a
-  screen reader the figure and its sentence are one image with one label.
+- **A count says what it counts, in one of two forms.** Where a figure leads (the cover, a record, a row), the
+  share: `{k} of the {N} outlets Prism reads`, the languages on their own line (`{l} languages`, then each name in
+  its script); a row prints the figure with "outlets" under it and the same sentence as its label. Where no figure
+  leads (a timeline entry), the sentence: `Reported by {k} outlets in {l} languages`. At k = 1 both give way to
+  "One source so far". To a screen reader the figure and its sentence are one image with one label. The final
+  words in every language are T-046's.
+- **A row's count leads on screen and follows its headline in reading order:** the DOM is headline, whose
+  headline, facts, then the count, and the grid draws the count in the leading column. The rows of one list share
+  one count column, as wide as its widest figure plus `primitive.space.3` and never narrower than
+  `component.row.figure-column`, so no figure touches a headline.
 - **Coverage** is a count and a sentence. There is no coverage bar. Inside a record, "Who reported it" gives the
   split by kind of outlet in words and counts, then every report.
 - **One source versus many** is told without colour: "One source so far" in words with its ring mark (an
@@ -525,7 +542,11 @@ the audit's aim of eight. The misses are phase 3's.
   for many, always beside the words.
 - **Moving versus gone quiet**: `Nothing new in {d} days.` and `Last development` (spec 06: no development in 7
   days or more). **Provisional**: "Provisional grouping" with its sentence. **Read**: "Read" on an item opened
-  in this visit. Every state is words; a mark may repeat a word and never replaces it.
+  in this visit ("{Lens} reading" is the lens's mark, never "read"). Every state is words; a mark may repeat a word
+  and never replaces it.
+- **Only a button is ever disabled**, in its `aria-disabled` form (still focusable, its reason in words beside
+  it; `components/button.md`). Nothing a reader reads is disabled: what is unavailable is left out, or said in words
+  that are not a control.
 - **Loading** is the skeleton (`raised-2` blocks, cut square), announced. **Empty** is one honest sentence.
   **Error** is one line with Try again (`role="alert"`), and nothing from the failed load is drawn as if it
   were true.
@@ -550,7 +571,8 @@ T-046's words.
 
 - The nouns: a **report** is one article by one outlet; an **outlet** is a publisher; a **story** runs over
   days; a **development** is one dated entry in a story. "Record" is retired from reader labels.
-- Strings D prints, as templates: `{Outlet}'s headline` · `{k} of the {N} outlets Prism reads` · "outlets"
+- Strings D prints, as templates: `{Outlet}'s headline` · `{k} of the {N} outlets Prism reads` ·
+  `Reported by {k} outlets in {l} languages` · "outlets"
   under a row's figure · "Photograph: {outlet}" · "Written by software from the {k} reports below" ·
   "Who reported it" · "One source so far" · "Provisional grouping" · "Latest" · "Began" · "Part of" ·
   "Follow" · "Stories that run for days" · "Reports" · "You're up to date" · "Menu"; the state strings and the
@@ -594,16 +616,11 @@ T-046's words.
    - (T-046) lens names are translated strings (Lens behaviour); D prints them in English in every language
      because the product has no translated strings yet. Translated into Urdu, a chosen name loses weight 600
      (Urdu is 400 at every role);
-   - (T-046, 2b) the count's wording: D prints `{k} of the {N} outlets Prism reads` with the languages on their
-     own line, where spec 01 gives `Reported by {k} outlets in {l} languages`;
-   - (2b) the page notes mention a photograph fade-in (320 ms); it is not in D's CSS or system.md, so the motion
-     table above, which has none, stands until phase 2b decides;
-   - (2b, with T-046) "read" means two things on one row: the read mark against "{Lens} read", and
-     `{k} of {n} read` against `{Lens} reads {k} of {n}`;
-   - (2b) D's rows are count first, where spec 01 Decided #1 puts the headline first; the founder chose D's
-     screens, and spec 01 is reconciled in 2b;
-   - (2b) Indian-script headline leading (1.42, desktop 1.35) to be checked in Kannada, Malayalam and Telugu; the
-     disabled state; logical properties for right to left;
+   - (T-046) the final words of the count's two forms (Numbers) and of "{Lens} reading" in every language; and
+     "Written by software from the {k} reports below", where "below" names a link to the reports, not a list under
+     it (review L9);
+   - (orchestrator) Today's empty state: D prints only "No edition today." (qa M5, ruled in phase 2b), where spec
+     01's Empty row prints the chart under it;
    - (3) the medium size class;
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;

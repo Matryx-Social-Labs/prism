@@ -82,7 +82,12 @@
       "latin-body": { "$value": 1.65 },
       "latin-meta": { "$value": 1.45 },
       "indic": { "$value": 1.6, "$extensions": { "prism": { "css-var": "--lh-b", "scope": "indic" } } },
-      "urdu": { "$value": 1.9, "$extensions": { "prism": { "css-var": "--lh-b", "scope": "urdu" } } }
+      "urdu": { "$value": 1.9, "$extensions": { "prism": { "css-var": "--lh-b", "scope": "urdu" } } },
+      "indic-head": { "$value": 1.42, "$description": "A headline (cover, record, the End) in an Indian script, on a phone.", "$extensions": { "prism": { "css-var": "--lh-head-in" } } },
+      "indic-head-desktop": { "$value": 1.35, "$description": "The same headline from 1024.", "$extensions": { "prism": { "css-var": "--lh-head-in-d" } } },
+      "indic-row": { "$value": 1.55, "$description": "A row's headline in an Indian script. Measured least clear ink gap 5.0 px (Kannada, 320; phase 2b measure.md).", "$extensions": { "prism": { "css-var": "--lh-row-in" } } },
+      "urdu-head": { "$value": 2.2, "$description": "A headline in Urdu under 1024, and a row's headline in Urdu at every width: the least leading that keeps 2 px of clear ink between Nastaliq lines at 320, 390, 768 and 1440 (phase 2b: least gap 2.33 px; 2 left 0.5 px, 2.15 left 1.62 px on a row).", "$extensions": { "prism": { "css-var": "--lh-head-ur" } } },
+      "urdu-head-desktop": { "$value": 2, "$description": "A headline in Urdu from 1024: least clear gap 2.0 px at 44 px (1.9 overlapped by 0.5 px).", "$extensions": { "prism": { "css-var": "--lh-head-ur-d" } } }
     },
     "fontWeight": {
       "$type": "fontWeight",
@@ -399,7 +404,7 @@
       "squash": { "$description": "A press on the chosen segment: scale(x y), which no DTCG type holds.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9" } } }
     },
     "row": {
-      "figure-column": { "$type": "dimension", "$value": { "value": 4, "unit": "rem" }, "$description": "A row's count column: three digits and the word outlets (64 px at 16).", "$extensions": { "prism": { "css-var": "--ri-col" } } },
+      "figure-column": { "$type": "dimension", "$value": { "value": 4, "unit": "rem" }, "$description": "The least width of a list's count column (64 px at 16): the column is shared by every row of the list and grows to its widest figure plus space.3.", "$extensions": { "prism": { "css-var": "--ri-col" } } },
       "figure-size": { "$type": "dimension", "$value": "{semantic.role.row-n}" }
     },
     "cover": {

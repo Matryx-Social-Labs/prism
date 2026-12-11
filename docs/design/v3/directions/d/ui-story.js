@@ -14,7 +14,7 @@
   var NEWEST = 3, DAYS = 3; // README: the three newest, then what remains of the three most recent days
 
   // Ruling 3: no "k of n" on a story. Under a lens that reads nothing drawn here, the page says so; when it reads
-  // something, the entries it reads carry "<Lens> read" and the page says nothing more. A draft, as lib.js's are.
+  // something, the entries it reads carry "<Lens> reading" and the page says nothing more. A draft, as lib.js's are.
   var NONE = ['No {lens} reading here', 'यहाँ कोई {lens} पढ़ाई नहीं', 'ಇಲ್ಲಿ {lens} ಓದು ಇಲ್ಲ', 'یہاں کوئی {lens} مطالعہ نہیں'];
   function pageScope(items) { // one span per lens, the chosen one shown by the base (.scope > [data-l].on); empty when it reads here
     var none = NONE[['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
@@ -46,7 +46,7 @@
       (quiet ? UI.state(t('quiet', { d: quiet })) : '') + '</div>';
   }
   // Latest or Began: its label and time, the development's headline (a link to its record), whose headline it is,
-  // its count in words; the chosen lens's "<Lens> read" when it reads it
+  // its count in words; the chosen lens's "<Lens> reading" when it reads it
   function dev(when, e, cls, hcls) {
     var h = P.headline(e), n = e.languages ? e.languages.length : null;
     var facts = n === null ? P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets }) : t('outletsLanguages', { k: e.outlets, l: n });
@@ -66,7 +66,7 @@
   }
 
   // ---- How it unfolded: the story's line, by day. An entry is the base's timeline node (time, headline, whose, its
-  // count in words or "One source so far"), plus the lens's "<Lens> read" ----
+  // count in words or "One source so far"), plus the lens's "<Lens> reading" ----
   function entry(e, clock) {
     return UI.node(e, { clock: clock }).replace('<li class="tl-e"', '<li class="tl-e" data-reads="' + UI.readsOf(e).join(' ') + '"')
       .replace(/<\/li>$/, UI.lensRead(e) + '</li>');
