@@ -264,6 +264,40 @@ def _report_block(rec) -> str:
     return f"First reported {rec.at:%Y-%m-%d %H:%M}.\nHeadline: {rec.title}\nSummary: {(rec.summary or '')[:400]}"
 
 
+async def _near_members(session: AsyncSession, story_id: uuid.UUID, rec) -> list[str]:
+    """Titles of the story's NEAR_MEMBERS members nearest the record (PRISM_STORY_NEAR).
+    A prepared statement's first five runs per connection get a custom plan (HNSW
+    for a story of ~733+ members), the rest a generic one that sorts every member
+    (856-1,407 ms on a 6,114-record story). exact: `+ 0` keeps the planner off the
+    index on every run. ann: a custom plan on every run, so the planner picks the
+    index for a big story (10.4 ms p50 on the largest) and a sort for a small one;
+    the SET LOCALs hold to the end of the transaction."""
+    dist = "a.gist_embedding <=> CAST(:vec AS vector)"
+    if get_settings().prism_story_near == "ann":
+        await ann_scan(session)  # story_merge reads blocks without _candidates' scan settings
+        await session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
+    else:
+        dist = f"({dist}) + 0"
+    return list(
+        (
+            await session.execute(
+                text(
+                    f"""
+                    SELECT e.title FROM story_events x
+                    JOIN events e ON e.id = x.event_id AND e.merged_into IS NULL
+                    JOIN stories s ON s.id = x.story_id
+                    JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
+                    JOIN articles a ON a.id = m.article_id
+                    WHERE x.story_id = :s AND e.id IS DISTINCT FROM s.anchor_event_id AND a.gist_embedding IS NOT NULL
+                    ORDER BY {dist} LIMIT :n
+                    """
+                ),
+                {"s": str(story_id), "vec": rec.gist, "n": NEAR_MEMBERS},
+            )
+        ).scalars().all()
+    )
+
+
 async def _story_block(session: AsyncSession, story_id: uuid.UUID, rec) -> str:
     """The story as the judge reads it: its founding report (a running story's
     scope), its latest report, and the two members nearest the record."""
@@ -284,26 +318,7 @@ async def _story_block(session: AsyncSession, story_id: uuid.UUID, rec) -> str:
             {"s": str(story_id)},
         )
     ).one()
-    near: list[str] = []
-    if rec.gist is not None:
-        near = list(
-            (
-                await session.execute(
-                    text(
-                        """
-                        SELECT e.title FROM story_events x
-                        JOIN events e ON e.id = x.event_id AND e.merged_into IS NULL
-                        JOIN stories s ON s.id = x.story_id
-                        JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
-                        JOIN articles a ON a.id = m.article_id
-                        WHERE x.story_id = :s AND e.id IS DISTINCT FROM s.anchor_event_id AND a.gist_embedding IS NOT NULL
-                        ORDER BY a.gist_embedding <=> CAST(:vec AS vector) LIMIT :n
-                        """
-                    ),
-                    {"s": str(story_id), "vec": rec.gist, "n": NEAR_MEMBERS},
-                )
-            ).scalars().all()
-        )
+    near = await _near_members(session, story_id, rec) if rec.gist is not None else []
     if s.scope:
         lines = [f"Running story: {s.scope}"]
     else:
