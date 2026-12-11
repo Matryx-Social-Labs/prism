@@ -22,13 +22,19 @@ import structlog
 # Libraries whose ERROR is about a publisher's page, not our code: trafilatura logs
 # "empty HTML tree" at error for a page with no article. Without an exception their
 # lines print at most as warning; with one they keep their level. Nothing is dropped.
-CAPPED_LOGGERS = ("trafilatura", "htmldate", "courlan", "justext", "httpx")
+# (httpx is not here: it never logs above INFO, and its INFO is dropped by setLevel below.)
+CAPPED_LOGGERS = ("trafilatura", "htmldate", "courlan", "justext")
+# Loggers that bring their own plain-text stderr handler; setup_logging sends them through the root.
+REROUTED_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access", "httpx", "huggingface_hub")
+HANDLER_NAME = "prism_json"
 
 
 def _cap_third_party(record: logging.LogRecord) -> logging.LogRecord | bool:
     if record.levelno <= logging.WARNING or record.exc_info or record.name.split(".")[0] not in CAPPED_LOGGERS:
         return True
-    # A copy (Python 3.12+ filters may return one): Sentry reads the original record after the handlers.
+    # A copy, because Sentry reads the original record after the handlers. A handler filter may return a
+    # replacement record from Python 3.12 (requires-python >= 3.12). Sharing args with the original is
+    # safe; exc_info is never shared, since a record carrying one is not capped.
     return logging.makeLogRecord({**record.__dict__, "levelno": logging.WARNING, "levelname": "WARNING"})
 
 
@@ -78,6 +84,7 @@ def setup_logging() -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
     handler.addFilter(_cap_third_party)
+    handler.set_name(HANDLER_NAME)
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
@@ -86,13 +93,15 @@ def setup_logging() -> None:
     # These loggers come with their own plain-text stderr handler (uvicorn's dictConfig
     # runs before the app is imported; langfuse puts one on httpx; huggingface_hub on
     # itself), so their lines skipped this handler. They go through the root instead.
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access", "httpx", "huggingface_hub"):
+    # This runs once, so it must stay AFTER those libraries are imported: api.main and
+    # worker import langfuse, huggingface_hub and fastembed before calling setup_logging().
+    for name in REROUTED_LOGGERS:
         own = logging.getLogger(name)
         own.handlers = []
         own.propagate = True
 
-    # Noise control: transient Langfuse-export retries flooded logs; uvicorn
-    # access lines duplicate what the JSON request logs already carry.
+    # Noise control: transient Langfuse-export retries flooded logs. uvicorn's access
+    # lines stay: they printed before (plain text on stdout) and are the only request log.
     logging.getLogger("opentelemetry").setLevel(logging.ERROR)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("apscheduler").setLevel(logging.WARNING)

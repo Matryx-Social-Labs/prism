@@ -26,9 +26,10 @@ ROOT = Path(__file__).resolve().parent.parent
 def _run(*argv: str) -> list[dict]:
     """Run a process as production does (stdout and stderr are pipes); its stdout lines, parsed."""
     env = {k: v for k, v in os.environ.items() if k not in ("LOG_FORMAT", "SENTRY_DSN")}
+    env["PYTHONWARNINGS"] = "ignore"  # a library's DeprecationWarning is not what this guards
     done = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
     assert done.returncode == 0, done.stderr
-    assert done.stderr == ""  # Railway paints everything on stderr red
+    assert done.stderr == "", f"stderr (Railway paints it red):\n{done.stderr}"
     return [json.loads(line) for line in done.stdout.splitlines()]  # every line is JSON
 
 
@@ -60,7 +61,8 @@ except ZeroDivisionError:
     w.logger.exception("loop_failed")
     logging.getLogger("trafilatura.core").exception("trafilatura_crashed")
 logging.getLogger("trafilatura.core").error("empty HTML tree")
-logging.getLogger("httpx").error("transport noise")
+logging.getLogger("htmldate.core").error("date noise")
+logging.getLogger("httpx").warning("httpx_warning")  # langfuse's stderr handler on httpx must be gone
 logging.getLogger("ours").error("our_failure")
 """
 
@@ -85,11 +87,14 @@ def test_worker_exception_is_one_json_line_and_third_party_noise_is_capped():
     _assert_one_line_traceback(_one(lines, "loop_failed"))
     _assert_one_line_traceback(_one(lines, "trafilatura_crashed"))  # an exception is never capped
     assert _one(lines, "empty HTML tree")["level"] == "warning"
-    assert _one(lines, "transport noise")["level"] == "warning"
+    assert _one(lines, "date noise")["level"] == "warning"
+    assert _one(lines, "httpx_warning")["level"] == "warning"
     assert _one(lines, "our_failure")["level"] == "error"  # only the listed libraries are capped
 
 
-def test_alembic_lines_are_json_on_stdout():
+@pytest.mark.parametrize("log_level", ["INFO", "WARNING"])  # alembic's own lines print whatever LOG_LEVEL is
+def test_alembic_lines_are_json_on_stdout(monkeypatch, log_level):
+    monkeypatch.setenv("LOG_LEVEL", log_level)
     # The start command's own step, on the suite's database (conftest points DATABASE_URL at it),
     # which CI and `make fresh-test-db` have already migrated: nothing to apply.
     lines = _run(sys.executable, "-m", "alembic", "upgrade", "head")
