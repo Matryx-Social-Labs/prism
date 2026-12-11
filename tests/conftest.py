@@ -134,6 +134,13 @@ def _fresh_freshness_cache():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _fresh_big_story_ids(monkeypatch):
+    """correlation/stories caches the big-story ids per process; a test's
+    rolled-back stories must not be another test's cache."""
+    monkeypatch.setattr("correlation.stories._big_ids", None)
+
+
 # --- PRISM_REQUIRE_DB: make skip-as-pass impossible in CI ---------------------
 
 

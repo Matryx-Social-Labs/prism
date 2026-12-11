@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 from sqlalchemy import Row, text
@@ -236,15 +238,54 @@ def _big_sql(at: str) -> str:
 """
 
 
+# Finding the big stories scans the window's stories and groups their story_events
+# (127 ms p50 on production, spikes to 7.6 s, on every placement and under the
+# lock); handed the ids, the read is 1.7 ms p50. So a now-ish record (first
+# reported within NOW_ISH_H) reads ids found at most BIG_IDS_TTL_S ago, over a
+# window NOW_ISH_H wider, and the window, merges and sums are re-read per record.
+# ponytail: a story that crosses BIG_STORY records, or a running story created,
+# inside the TTL is not proposed by its centroid until the ids are found again
+# (2-8 stories a day on production; its nearest members still propose it).
+# Upgrade path: recompute the ids in refresh_stories, or add a story to the list
+# in _join when it crosses BIG_STORY. Per process, not shared.
+BIG_IDS_TTL_S = 600
+NOW_ISH_H = 24
+_big_ids: tuple[float, list[str]] | None = None  # (monotonic time found, story ids)
+
+_BIG_BY_IDS = f"""
+    SELECT s.id AS story_id, s.gist_sum FROM stories s
+    WHERE s.id = ANY(CAST(:ids AS uuid[])) AND s.merged_into IS NULL
+      AND s.last_updated_at >= CAST(:at AS timestamptz) - interval '{WINDOW_DAYS} days'
+"""
+
+
+async def _big_story_ids(session: AsyncSession) -> list[str]:
+    sql = _big_sql(f"(now() - interval '{NOW_ISH_H} hours')")
+    return [str(r.story_id) for r in await session.execute(text(sql), {"big": BIG_STORY})]
+
+
+async def _cached_big_ids(session: AsyncSession, at: datetime) -> list[str] | None:
+    """The big stories' ids for a now-ish record; None (find them in the query, as
+    before) for an older one: tools/assign_stories and backfills."""
+    global _big_ids
+    if at < datetime.now(UTC) - timedelta(hours=NOW_ISH_H):
+        return None
+    if _big_ids is None or time.monotonic() - _big_ids[0] >= BIG_IDS_TTL_S:
+        _big_ids = (time.monotonic(), await _big_story_ids(session))
+    return _big_ids[1]
+
+
 async def _big_story_centroids(session: AsyncSession, rec):
     """The big stories moving in the window whose centroid is nearest the record:
     the stored sum (cosine distance is scale-free, so it ranks as the average),
     or the average of the member gists while the sum is unknown (NULL)."""
+    ids = await _cached_big_ids(session, rec.at)
+    big = _big_sql("CAST(:at AS timestamptz)") if ids is None else _BIG_BY_IDS
     return (
         await session.execute(
             text(
                 f"""
-                WITH big AS MATERIALIZED ({_big_sql("CAST(:at AS timestamptz)")})
+                WITH big AS MATERIALIZED ({big})
                 SELECT story_id, gist_sum <=> CAST(:vec AS vector) AS d FROM big WHERE gist_sum IS NOT NULL
                 UNION ALL
                 SELECT big.story_id, avg(a.gist_embedding) <=> CAST(:vec AS vector) AS d
@@ -255,7 +296,7 @@ async def _big_story_centroids(session: AsyncSession, rec):
                 LIMIT :k
                 """
             ),
-            {"vec": rec.gist, "at": rec.at, "big": BIG_STORY, "k": CENTROID_CANDIDATES},
+            {"vec": rec.gist, "at": rec.at, "big": BIG_STORY, "k": CENTROID_CANDIDATES, "ids": ids},
         )
     ).all()
 
