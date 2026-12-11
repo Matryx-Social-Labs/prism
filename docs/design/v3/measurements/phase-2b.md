@@ -1,8 +1,8 @@
 # T-082 phase 2b: measurements of the frozen direction D reading components
 
-> Copied into the repo on 2026-12-11 (phase 2b fix round, ruling R5) from `.context/t082-2b/measure.md`. Two edits: a garbled sentence in §1 and the item-8 ratios (token pairs restated, not measured here) are removed. Figures the fix round changes are marked "after the fix round"; its measurements are §9. Scripts, raw `*.json` and screenshots stayed in `.context/t082-2b/` (fix round: `.context/t082-2b/fix/`).
+> Copied into the repo on 2026-12-11 (phase 2b fix round, ruling R5) from the phase's working notes. Two edits: a garbled sentence in §1 and the item-8 ratios (token pairs restated, not measured here) are removed. Figures the fix round changes are marked "after the fix round"; its measurements are §9. Scripts, raw `*.json` and screenshots are kept outside the repo.
 
-Source: `.context/t082-2b/d-before/` only, served by `python3 -m http.server 8766 --directory .context/t082-2b/site` (`site/d` -> d-before, `site/shared` -> docs/design/v3/directions/shared). Chromium (Playwright from gstack), `--use-angle=swiftshader`, device scale factor 2, `domcontentloaded` + `document.fonts.ready` (fonts come from Google Fonts; they loaded). Scripts: `m1.cjs` (item 1), `m2.cjs` (2), `m3.cjs` (3), `m4.cjs` (4), `m5.cjs` (5), `m6.cjs` (6); raw `m1-dark.json`, `m1-light.json`, `verify-*.json`, `m2.json` ... `m6.json`; screenshots `shots/rtl-*.png`. Paths in the tables are relative to d-before. `node docs/design/v3/tokens-check.mjs`: drift 0, failing ratios 0; its table holds ink / ink-2 / ink-3 on ground, raised, raised-2, the lens hues, the bar and the focus ring.
+Source: a copy of `docs/design/v3/directions/d/` frozen before the fix round (d-before) only, served by `python3 -m http.server 8766` (`site/d` -> d-before, `site/shared` -> docs/design/v3/directions/shared; scripts kept outside the repo). Chromium (Playwright from gstack), `--use-angle=swiftshader`, device scale factor 2, `domcontentloaded` + `document.fonts.ready` (fonts come from Google Fonts; they loaded). Scripts: `m1.cjs` (item 1), `m2.cjs` (2), `m3.cjs` (3), `m4.cjs` (4), `m5.cjs` (5), `m6.cjs` (6); raw `m1-dark.json`, `m1-light.json`, `verify-*.json`, `m2.json` ... `m6.json`; screenshots `shots/rtl-*.png`. Paths in the tables are relative to d-before. `node docs/design/v3/tokens-check.mjs`: drift 0, failing ratios 0; its table holds ink / ink-2 / ink-3 on ground, raised, raised-2, the lens hues, the bar and the focus ring.
 
 ## Failures at a glance
 
@@ -162,7 +162,7 @@ One form: `.btn[aria-disabled="true"]` (tokens.css:573: 1.5 px `ink-3` edge, `in
 
 ## 9. After the fix round (2026-12-11)
 
-Measured on `docs/design/v3/directions/d/` after the fix round (served from `.context/t082-2b/site-after`, port 8767), same browser and settings as above. Scripts and raw files: `.context/t082-2b/fix/` (`verify.cjs`, `probe.cjs`, `m1-fix.cjs`, `m5-spacing.cjs` and their `.json`); screenshots `.context/t082-2b/shots/fix-*.png`.
+Measured on `docs/design/v3/directions/d/` after the fix round (served on port 8767), same browser and settings as above. Scripts and raw files, kept outside the repo: (`verify.cjs`, `probe.cjs`, `m1-fix.cjs`, `m5-spacing.cjs` and their `.json`); screenshots `shots/fix-*.png`.
 
 **Sweep.** Today, record, story and search in en, hi and ur; Today and search loading, empty and error in en and ur; the End in Urdu, the no-photograph cover, the component sheet: each at 320, 390 and 1440, dark and light (162 views). Sideways scroll 0 everywhere; no page error and no console error.
 
@@ -196,5 +196,7 @@ The same in both themes. Before the override every count is 0.
 **A report's time (ruling R20).** The reports list is one grid: the time column is `minmax(var(--rep-gutter), min-content)`, shared by every report (subgrid), with 8 px (`primitive.space.2`) kept after the time. Least ink gap between a time and its outlet's name, at 320, 390 and 1440 (the same at each): en 13 px (column 52) and 8 px under text spacing (column 54.8); hi 8 px (53) and 8 px (62); ur 8 px (56) and 8 px (65.6). Without the override the outlet's name moves 1 px in Hindi and 4 px in Urdu against before (English unchanged: the column stays 52). Every outlet name in a list keeps one start.
 
 **One outlet (rulings R4, R19).** A row, the cover (Today and the search pane), a record's head and the story's Latest block print "One source so far" once and no figure: `.fig-c`, `.ri-c` and `.fig-n` count 0 in each, and no "1 outlet" (record `?one=1` at 390, story at 1440, the search pane at 1440 with a one-outlet report chosen, the component sheet). The Latest block keeps "1 language".
+
+**Search's field to its chips (final review H1).** The status moved between the field and the chips, so the chips' rule became `.qbox ~ .chips`. The field's edge to the first chip: 25 px at 320, 390 and 1440 in en and ur, the same as before the fix round.
 
 **Sweep after R18 to R20.** 174 views (the earlier 162 plus the one-outlet record in en and ur): sideways scroll 0, no page or console error.

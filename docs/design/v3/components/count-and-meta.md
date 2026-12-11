@@ -48,7 +48,7 @@ with no photograph) and `fig-d` from 1024, with or without a photograph; its sen
 ## Variants
 
 - **The share, hero** (cover, record): the figure, then `of the {N} outlets Prism reads`; one image to a screen
-  reader. In Hindi, Kannada and Urdu the clause comes first and the figure last (`.fig-c--after`).
+  reader. In Hindi, Kannada and Urdu the clause comes first and the figure last (the DOM puts the clause first: D's `UI.count`).
 - **The share, row**: the figure with "outlets" under it; the share is the image's label only.
 - **The sentence** (timeline entry): `Reported by {k} outlets in {l} languages`; no language data: `{k} outlets`.
 - **k = 1**: "One source so far" with its ring mark, once, in place of either form: no figure, no "outlet", no
@@ -67,7 +67,7 @@ with no photograph) and `fig-d` from 1024, with or without a photograph; its sen
 | hover | does not apply: neither line is a control (a count that opens a sheet is the coverage indicator's) | |
 | pressed | does not apply: not a control | |
 | focus | does not apply: the count is `role="img"` and not focusable; the row's or the headline's ring covers it | |
-| disabled | does not apply: no reading component is ever disabled; a figure not counted is the words "Not counted yet" | drawn on the story (`?stress=1`, with a dash: [`coverage-indicator.md`](coverage-indicator.md) Open) |
+| disabled | does not apply: no reading component is ever disabled; a figure not counted is the words "Not counted yet" | drawn on the story (`?stress=1`, the words alone, no dash) |
 | busy | does not apply: the lines arrive with their happening; a list loading is the skeleton | |
 | selected | does not apply | |
 | empty | a part with no data is left out: no languages data, the sentence prints the outlets alone and the row's meta line the time alone | drawn (the timeline) |

@@ -91,7 +91,8 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 19. **Rows look count-first; the headline is first in the DOM.** The grid draws the count in the leading column;
     reading order is headline, whose headline, facts, count. The rows of a list abut (each at least 44 px, one
     target per row) and share one count column, as wide as the widest figure plus `primitive.space.3` and never
-    narrower than `component.row.figure-column`. No hairline between rows where a count column leads (search's
+    narrower than `component.row.figure-column` (one exception: from 1280 Today's chart, in two columns, sizes a
+    count column per row by the same formula). No hairline between rows where a count column leads (search's
     report rows included); rows without one (search's stories) keep theirs.
 20. **No reading component is ever disabled.** What is unavailable is left out or said in words; a control inside
     one (Follow, Tell me, Share, Try again, Clear) uses [`button.md`](button.md)'s `aria-disabled` form.
@@ -118,11 +119,13 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     but aligns to the page's start edge (`text-align: match-parent`), so it stays with its row ([phase-2b.md](../measurements/phase-2b.md) §9).
 28. **Counts inside a sentence are in the text voice,** never mono, `{k} of {n}` included; mono is for times and
     `[n]` only.
-29. **States are announced from elements that were already there.** Each area has one persistent `role="status"`
-    from first paint: loading writes "Loading" into it, an empty result replaces it with the sentence. A loading
+29. **States are announced from elements that were already there.** Each area has one persistent, visually hidden
+    `role="status"` from first paint: loading writes "Loading" into it, the outcome's words replace it. The visible
+    empty sentence is a separate plain element whose words are also written to that status. A loading
     region is `aria-busy="true"` with `aria-hidden` blocks, three rows, and holds no status of its own; never a status
     inside a status. An error writes its line into a pre-existing `role="alert"`. Try again stays in the DOM, busy in
-    place; on success focus goes to the region's heading (`tabindex="-1"`).
+    place; on success focus goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown; on
+    Today the lead's headline, never the hidden `h1`).
 30. **"Not counted yet" is printed alone,** in the figure's place, with no dash beside it.
 
 ## Size classes

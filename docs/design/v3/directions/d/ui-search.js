@@ -121,7 +121,7 @@
       UI.fit(root);
       var h = root.querySelector('.sg .sh');
       h.tabIndex = -1;
-      h.focus();
+      h.focus({ focusVisible: true });
     });
     root.addEventListener('click', function (e) {
       var a = e.target.closest('.found a.open');

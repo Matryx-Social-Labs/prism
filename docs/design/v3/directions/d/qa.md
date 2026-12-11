@@ -208,7 +208,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 
 ## Disposition in phase 2a (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2a/measure.md` (§5 to §7, "After" and "Fix round").
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§5 to §7, "After" and "Fix round").
 
 - M10: closed by decision. The lens bar follows the masthead in the DOM and in focus order on every page, though on
   a phone it is drawn at the foot, because the lens changes how everything below it reads (DESIGN.md §Lens
@@ -236,7 +236,7 @@ Numbers from `.context/t082-2a/measure.md` (§5 to §7, "After" and "Fix round")
 
 ## Disposition in phase 2b (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2b/measure.md` (before) and `.context/t082-2b/after.json` (after).
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
 
 - M1: closed in D and by DESIGN.md §Numbers (one count column per list). Before: the column was a fixed 64 px per
   row; on `today.html?stress=1` at 320 and 390 "128" left 7.9 px to the headline and "1,284" overlapped it by

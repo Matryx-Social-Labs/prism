@@ -463,7 +463,8 @@
     return '<div class="loading" aria-busy="true">' + new Array(n + 1).join(one) + '</div>';
   };
   UI.loadingSay = function () { return UI.status(esc(t('loading'))); };
-  UI.empty = function (key, vars) { return UI.status(esc(t(key, vars)), 'body msg'); }; // text voice, ink: one empty form (R14)
+  // the visible sentence is plain (text voice, ink: one empty form, R14); its words also go to the area's hidden status
+  UI.empty = function (key, vars) { var w = esc(t(key, vars)); return '<p class="body msg">' + w + '</p>' + UI.status(w); };
   // the sentence into an alert drawn empty; Try again stays and turns busy in place (onClick, data-retry; a11y H4)
   UI.error = function (key) { return '<div class="msg">' + UI.status(esc(t(key)), 'state', 'alert') + UI.button(t('tryAgain'), { attrs: ' data-retry' }) + '</div>'; };
 
@@ -643,7 +644,7 @@
     navigator.clipboard.writeText(location.href).then(function () { say(true); }, function () { say(false); });
   }
   // Try again: busy and disabled in place (focus stays on it); D has no request, so after RETRY_MS the screen's own
-  // 'retry' handler draws the loaded state and moves focus to the region's heading. A failure would leave it as it was
+  // 'retry' handler draws the loaded state and moves focus to the region's first visible heading. A failure would leave it as it was
   var RETRY_MS = 600;
   function retry(root, el) {
     if (el.getAttribute('aria-busy') === 'true') return;

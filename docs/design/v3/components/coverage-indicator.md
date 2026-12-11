@@ -96,7 +96,7 @@ words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
   direction aligns to the page's start edge (DESIGN.md Type).
 - An outlet's name in Latin letters is `<bdi lang="en">` in a report row and a quote's attribution (D's `ui.js`
   `outletName()`); a name in another script keeps its line's `lang`.
-- In Hindi, Kannada and Urdu the clause comes first and the figure last (`.fig-c--after`). In Urdu a figure inside a
+- In Hindi, Kannada and Urdu the clause comes first and the figure last (the DOM puts the clause first: D's `UI.count`). In Urdu a figure inside a
   line has 0.3em either side.
 - The final words of both forms in every language are T-046's.
 
@@ -155,11 +155,6 @@ Wrong:
 - The span count's pressed tone (11%) and the ring mark's 10 px size have no token (phase 4a).
 - "Written by software from the {k} reports below" points at reports not on screen on the desktop cover and the
   open happening (review L9); "below" goes to T-046.
-- **D differs from DESIGN.md:** the story header's figures and the Who reported it sheet still print `—` before "Not
-  counted yet" (D's `ui.js`, `UI.figures` and `UI.whoBody`), which a screen reader speaks as "em dash" (a11y
-  L4); DESIGN.md Numbers prints the words alone (critic M16; phase 4a).
-- The record's reports under the 1.4.12 values in Hindi and Urdu, after the gutter change: not yet re-measured
-  (phase 2b fix round; the figures go to phase-2b §9).
 - An outlet name's language: the data does not carry it, so D marks Latin names `lang="en"`; whose lines carry
   none (a11y M3; the language from T-038's document).
 - Not yet drawn in D: gallery, phase 4a: hover and pressed on the span's counts, the record's loading and error

@@ -249,7 +249,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 
 ## Disposition in phase 2a (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2a/measure.md` (§4, §7, "After" and "Fix round").
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§4, §7, "After" and "Fix round").
 
 - M4: closed by DESIGN.md §Material (the compact form, by fit) and §Size classes and the shell (destinations behind
   Menu). At 320 with three lenses the finding was refuted (bar 296 px, Markets 100% visible; the five on one row,
@@ -262,10 +262,10 @@ Numbers from `.context/t082-2a/measure.md` (§4, §7, "After" and "Fix round").
 
 ## Disposition in phase 2b (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2b/measure.md` (before) and `.context/t082-2b/after.json` (after).
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
 
 - L7: closed in D and by DESIGN.md §Voice (where the sentence ends on the figure, the clause comes first). On
-  screen and to assistive technology it was already true: `fig-c--after` drew the clause first in Hindi, Kannada
+  screen and to assistive technology it was already true: a CSS class (since removed) drew the clause first in Hindi, Kannada
   and Urdu, and the count's accessible name is the whole sentence ("Prism जिन 41 … उनमें से 21"). The measurement
   still read "21 / Prism जिन 41 …" because the DOM kept the figure first and only CSS moved it; the DOM now follows
   the sentence too (copying the text, or reading without CSS, gives the clause first). Checked on Today and a

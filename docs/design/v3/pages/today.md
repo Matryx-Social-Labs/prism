@@ -65,7 +65,7 @@ it. Loading: the day's heading in place and three skeleton rows (ui.js), the reg
 status. Empty: the heading and its one sentence ("No edition today.", text voice, ink), and no edition list; the chart follows under its own heading when its own request
 succeeded (spec 01, Empty). Error: the heading and
 "Today's edition could not load." in a pre-existing `role="alert"` line, with Try again, which stays in place and
-turns busy while it retries; on success the cover redraws and focus goes to `main h1`. Nothing from the failed edition load is drawn; the chart below
+turns busy while it retries; on success the cover redraws and focus goes to the lead's headline (`tabindex="-1"`, the focus ring shown), never the hidden `h1`. Nothing from the failed edition load is drawn; the chart below
 has its own request (spec 01, rule 16) and shows when that request succeeded, with its own error otherwise. D's
 error frame draws the case where both requests failed, so it shows no chart.
 

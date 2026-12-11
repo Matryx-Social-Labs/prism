@@ -36,7 +36,7 @@ one column; on desktop in the column the content would take.
 
 | part | token |
 |---|---|
-| empty sentence | one typography everywhere, Today's and search's alike: `p.body.msg[role="status"]`, the text voice, `semantic.role.body`, `primitive.lineHeight.latin-body`, `semantic.{theme}.ink`, at most `component.shell.column` wide; the element exists, empty, from first paint and the sentence is written into it |
+| empty sentence | one typography everywhere, Today's and search's alike: a plain `p.body.msg` with no role, the text voice, `semantic.role.body`, `primitive.lineHeight.latin-body`, `semantic.{theme}.ink`, at most `component.shell.column` wide; its words are also written to the area's hidden status (Accessibility) |
 | error | `div.msg`: a grid, `primitive.space.3` between its parts, set at the start; it carries no role |
 | error line | `p.state[role="alert"]`, present and empty before the error, the line written into it: the text voice, `semantic.role.small`, `primitive.fontWeight.strong`, `semantic.{theme}.ink` (Urdu 400) |
 | Try again | the outlined button ([`button.md`](button.md)), outside the alert, so the alert never reads the button's name |
@@ -69,7 +69,7 @@ lens's own lines (`No {Lens} reading today`, `No {Lens} reading here`, `No {Lens
 | pressed | Try again's press is button.md's | |
 | focus | the state never takes focus (its status or alert is announced instead); Try again is a Tab stop in DOM order | drawn |
 | disabled | does not apply: no reading component is ever disabled; Try again is never disabled | |
-| busy | after Try again: the button stays in the DOM and turns `aria-busy="true"` and `aria-disabled="true"` in place, keeping focus (button.md); on success the content replaces the state and focus goes to the region's heading (`tabindex="-1"`) | drawn (Today focuses its `h1`, search its first group heading) |
+| busy | after Try again: the button stays in the DOM and turns `aria-busy="true"` and `aria-disabled="true"` in place, keeping focus (button.md); on success the content replaces the state and focus goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown) | drawn (Today focuses the lead's headline, never the hidden `h1`; search its first group heading) |
 | selected | does not apply | |
 | empty | this is the empty state itself | drawn |
 | error | this is the error state itself; a retry that fails again keeps the same line, and focus stays on Try again | the repeat not drawn |
@@ -103,14 +103,16 @@ At 200% text the sentence wraps and nothing clips ([phase-2b.md](../measurements
 
 ## Accessibility
 
-- **Announced (4.1.3).** Each area has one persistent `role="status"` from first paint: loading writes "Loading"
-  into it and an empty result replaces that with the empty sentence, in the same element, so a reader hears
-  "Loading" and then the sentence. An error writes its line into a pre-existing empty `role="alert"` (`p.state`),
-  announced once without moving focus. A region inserted with its text is often not announced, so neither is
-  (specs README, rule 6). Never a status inside a status. D writes the words 150 ms after the element paints
-  (`SAY_MS`).
+- **Announced (4.1.3).** Each area has one persistent, visually hidden `p.vh[role="status"]`,
+  present and empty from first paint. Loading writes "Loading" into it; the outcome's words then replace "Loading"
+  in the same element (the empty sentence; on search, the count of what was found). The visible empty sentence is a
+  separate plain `p.body.msg` with no role, whose words are also written to that status, so a reader hears
+  "Loading" and then the sentence once. A region inserted with its text is often not announced, so neither is
+  (specs README, rule 6). Never a status inside a status. An error writes its line into a pre-existing empty
+  `role="alert"` (`p.state`), announced once without moving focus. D writes the words 150 ms after the element
+  paints (`SAY_MS`).
 - **Keyboard.** Try again is a `button`, a Tab stop after the chrome. Pressed, it stays and goes busy in place, so
-  focus is never lost to the page (2.4.3); on success focus moves to the region's heading, on failure it stays on
+  focus is never lost to the page (2.4.3); on success focus moves to the region's first visible heading (on Today the lead's headline, with its ring), on failure it stays on
   the button.
 - **Targets and gap.** Try again is at least 44 px tall ([phase-2b.md](../measurements/phase-2b.md) §2); it stands alone, so no gap applies.
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps a focused Try again clear of the floating bar.
@@ -136,8 +138,10 @@ Wrong:
 
 ## Native note
 
-- **Semantics.** An error is announced once (iOS `AccessibilityNotification.Announcement`; Android a polite or
-  assertive live region; React Native `AccessibilityInfo.announceForAccessibility`); the empty sentence is plain text.
+- **Semantics.** The loading word and then the outcome's words, the empty sentence included, are announced through
+  the platform's accessibility announcement (React Native `AccessibilityInfo.announceForAccessibility`; iOS
+  `AccessibilityNotification.Announcement`; Android a polite live region), not left as plain text; the visible
+  sentence beside it is plain text. An error is announced once the same way (Android may use an assertive region).
 - **Offline.** The app shows the saved edition with its saved time under `You are offline.` (spec 01), not an error;
   the web has no offline copy, so offline there is "could not load".
 - **Re-measure on a device:** the error line and Try again with Dynamic Type at its largest; that VoiceOver and
@@ -147,8 +151,9 @@ Wrong:
 
 1. **The query's language.** Inside `Nothing found for "{q}".` D prints the query with no isolation and no `lang`;
    the build isolates it in a `bdi`, with its `lang` only where the product knows the query's language. T-046.
-2. **One element through the states.** D's states are address parameters, so the loading status becoming the empty
-   sentence in one element is not drawn; the build writes into the same element. Phase 4a.
+2. **One status through the states.** D's states are address parameters, so each state draws its own hidden
+   status; the one status carried from "Loading" to the outcome's words: not yet drawn in D: gallery, phase 4a. The
+   build keeps one element.
 3. **Text spacing** (1.4.12 values) on the empty and error states, in en, hi, kn and ur at 390: not measured.
    Phase 3.
 4. Not yet drawn in D: gallery, phase 4a: the chart's own error with the edition loaded; the story's and the record's

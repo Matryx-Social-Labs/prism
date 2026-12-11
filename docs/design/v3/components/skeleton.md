@@ -95,14 +95,17 @@ At 200% text the blocks grow with the text (em) and nothing clips.
 - **Right to left.** Blocks are block-level with share widths, so they start at the page's inline start: the right in
   Urdu.
 - **Scripts.** The blocks take the text voice's em, not a script's leading, so an Urdu or Kannada row lands taller
-  than its skeleton (not measured).
+  than its skeleton (Open 4).
 
 ## Accessibility
 
-- **Announced (4.1.3).** The region is `aria-busy="true"` and its blocks are `aria-hidden`; the word "Loading" is
-  written into the area's one persistent `role="status"` element, which exists, empty, from first paint (a region
-  inserted with its text is often not announced). The empty sentence or the content replaces it in the same
-  element. Never a status inside a status (specs README, rule 6). Measured: three rows, each `aria-hidden`, no status
+- **Announced (4.1.3).** Each area has one persistent, visually hidden `p.vh[role="status"]`,
+  present and empty from first paint. Loading writes "Loading" into it; the outcome's words then replace "Loading"
+  in the same element (the empty sentence; on search, the count of what was found). The visible empty sentence is a
+  separate plain `p.body.msg` with no role, whose words are also written to that status, so a reader hears
+  "Loading" and then the sentence once. A region inserted with its text is often not announced, so neither is
+  (specs README, rule 6). Never a status inside a status. The region is `aria-busy="true"` and its blocks are
+  `aria-hidden`. Measured: three rows, each `aria-hidden`, no status
   inside the region, one status in main ([phase-2b.md](../measurements/phase-2b.md) §9).
 - **Keyboard and focus.** Nothing to reach; focus stays where it was. Once the content arrives, focus is not moved.
 - **Targets.** None.
@@ -147,5 +150,6 @@ Wrong:
    blocks hold 1.16 · 1.12 against the ground. Whether "Loading" shows on screen is phase 4a.
 4. **The blocks' shape.** D's row skeleton has no block in the count column, so a row's figure arrives in empty
    space, and Today's skeleton has no shape for the cover, which arrives first and largest; whether they hold those
-   places, and the forced-colours form: not yet drawn in D: gallery, phase 4a.
+   places, and the forced-colours form: not yet drawn in D: gallery, phase 4a. How much taller an Urdu or Kannada
+   row lands than its skeleton: not measured, phase 4a.
 5. **When it shows.** No delay is set before a skeleton appears, so a fast load flashes it. Phase 4a.

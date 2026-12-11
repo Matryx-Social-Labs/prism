@@ -82,7 +82,7 @@ Offline: no offline state in the base; a failed search shows `error`. Open quest
 Focus order: skip link, wordmark, destinations, lens bar (one stop, arrows choose, mirrored right to left; it
 follows the masthead on every page though a phone draws it at the foot), the field, Clear, the chips (All,
 Stories, Reports), each story, each report. Focus is never under the floating bar (`scroll-padding-block-end`);
-a result's ring is drawn on its row. Enter on a result with the pane
+a report's ring is drawn on its row; D draws a story result's ring on its link ([`search.md`](../components/search.md) Open 3). Enter on a result with the pane
 on selects it without a fade and the status says what the pane shows; with the pane off it opens the page.
 Targets are 44 px; result headlines take their height from 11 px padding with an equal negative margin (10 px
 left a one-line headline at 43.9).

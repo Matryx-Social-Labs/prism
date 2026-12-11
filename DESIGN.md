@@ -547,7 +547,8 @@ the audit's aim of eight. The misses are phase 3's.
 - **A row's count leads on screen and follows its headline in reading order:** the DOM is headline, whose
   headline, facts, then the count, and the grid draws the count in the leading column. The rows of one list share
   one count column, as wide as its widest figure plus `primitive.space.3` and never narrower than
-  `component.row.figure-column`, so no figure touches a headline.
+  `component.row.figure-column`, so no figure touches a headline. One exception: from 1280 Today's chart runs in
+  two columns and each of its rows sizes its own count column by the same formula.
 - **Coverage** is a count and a sentence. There is no coverage bar. Inside a record, "Who reported it" gives the
   split by kind of outlet in words and counts, then every report.
 - **One source versus many** is told without colour: "One source so far" in words with its ring mark (an
@@ -564,12 +565,14 @@ the audit's aim of eight. The misses are phase 3's.
   product writes into it, so the change is announced. **Loading** is the skeleton (`raised-2` blocks, cut
   square, three rows, never a screenful): the region carries `aria-busy="true"`, its blocks are `aria-hidden`, and
   "Loading" is written into the status; a status never sits inside another. **Empty** is one honest sentence in
-  the text voice (`semantic.role.body`, `ink`), the same form on every page, written into the same status, and
+  the text voice (`semantic.role.body`, `ink`), the same form on every page, a plain element whose words are also
+  written to the area's status, and
   nothing from the empty list is drawn: Today's empty edition prints "No edition today." and no edition list; the
   chart beneath has its own request and shows when that succeeded. **Error** is one line written into a
   pre-existing, empty `role="alert"` element, with Try again beside it, and nothing from the failed load is drawn
   as if it were true. Try again stays in place: pressed, it turns `aria-busy` and `aria-disabled`; on success focus
-  goes to the region's heading (`tabindex="-1"`), on failure the line stays and so does focus.
+  goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown; on Today the lead's headline,
+  never the hidden `h1`), on failure the line stays and so does focus.
 - **A toast** is `role="status"`, shows for 5 s, holds no control and never takes focus. It is allowed only when
   the same news is also shown in place (Follow's button now reads Following), so its going away takes nothing from
   the reader. Follow may toast. **Share does not toast:** it confirms with a status line in place, beside the

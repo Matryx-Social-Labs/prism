@@ -18,7 +18,7 @@
 @media (hover: hover) and (pointer: fine) { .qf .linkish:hover { color: var(--ink); } }
 
 /* the filter, the page's lens line, then the groups */
-.qbox + .chips { margin-top: var(--s-5); }
+.qbox ~ .chips { margin-top: var(--s-5); }
 .pscope { justify-items: start; margin-top: var(--s-4); white-space: normal; font-size: var(--fs-small); }
 .pscope > [data-l="reader"] { display: none; }
 .pscope:has(> [data-l="reader"].on) { display: none; }

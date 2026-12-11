@@ -171,13 +171,13 @@
       show(new URL(a.href), true, from.view !== 'cover' && to.view !== 'cover' ? Math.sign(to.i - from.i) : 0);
     });
     window.addEventListener('popstate', function () { show(location, false); });
-    root.addEventListener('retry', function () { // Try again succeeded: the edition in place, focus on its heading (a11y H4)
+    root.addEventListener('retry', function () { // Try again succeeded: the edition in place, focus on its first visible heading, the lead's headline (a11y H4)
       P.params.state = ''; // ponytail: D's states are address parameters; the loaded state is the same address without one
       history.replaceState(null, '', href('cover'));
       draw(where(location.search));
-      var h = root.querySelector('main h1');
+      var h = root.querySelector('main .cv .head'); // never the h1: it is hidden on the cover
       h.tabIndex = -1;
-      h.focus();
+      h.focus({ focusVisible: true });
     });
     stepKeys(root, step);
   };

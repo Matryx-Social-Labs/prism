@@ -105,7 +105,7 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, `figcaption
 - Urdu headline: 2.2 under 1024, 2 from 1024; least clear gap 10.74 / 9.01 / 3.8 px at 320 / 390 / 768, 4.89 at 1440
   (phase-2b §1, after the phase's own fixes).
 - In Hindi, Kannada and Urdu the count's clause comes first and the figure last, on screen, in the DOM and in its
-  accessible name (`.fig-c--after`).
+  accessible name (the DOM puts the clause first: D's `UI.count`).
 - Right to left: the dissolve and its mask mirror (phase-2b §5); the photograph keeps the page margin at the
   screen's edge; figures stay left to right.
 - A headline or quote in the other direction keeps its `dir` and aligns to the page's start edge (`text-align:
