@@ -269,8 +269,8 @@ APPLE_ISS = "https://appleid.apple.com"
 APPLE_JWKS = "https://appleid.apple.com/auth/keys"
 APPLE_TOKEN_MAX_AGE_S = 600
 APPLE_LEEWAY_S = 60
-# Apple's keys, cached per kid; an unknown kid refetches the set (PyJWT's cooldown
-# stops a stream of junk kids from hammering Apple).
+# Apple's keys, cached per kid; an unknown kid refetches the set. The route's
+# per-connection limit (api/routes/auth.py) caps how often one caller can force that.
 _apple_jwks = jwt.PyJWKClient(APPLE_JWKS, cache_keys=True, timeout=5)
 
 
@@ -307,6 +307,8 @@ async def verify_apple_id_token(id_token: str, nonce: str) -> dict:
         raise AppleTokenInvalid("token rejected") from e
     if time.time() - int(claims["iat"]) > APPLE_TOKEN_MAX_AGE_S + APPLE_LEEWAY_S:
         raise AppleTokenInvalid("token too old")
+    if not isinstance(claims.get("aud"), str):  # PyJWT passes a list holding ours beside another app's
+        raise AppleTokenInvalid("audience is not one string")
     if not isinstance(claims["sub"], str) or not claims["sub"]:
         raise AppleTokenInvalid("no subject")
     expected = hashlib.sha256(nonce.encode()).hexdigest()
