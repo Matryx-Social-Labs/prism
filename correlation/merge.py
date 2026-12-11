@@ -80,8 +80,7 @@ KEYED = {
 # merge; a labelling task is history; a veto verdict is a cache keyed on a
 # story's signature. (event_revisions and event_corrections, which carry no
 # foreign key, stay too: they are the absorbed record's own history.)
-# event_listing: its trigger drops the absorbed row when merged_into is set.
-LEFT = {"event_match_verdicts", "label_tasks", "event_story", "event_listing"}  # event_story: dropped in T-028 (cascades)
+LEFT = {"event_match_verdicts", "label_tasks", "event_story"}  # event_story: dropped in T-028 (cascades)
 HANDLED_TABLES = (
     set(KEYED) | LEFT
     | {"event_memberships", "agent_sessions", "event_links", "perspectives", "impacts", "stories", "story_events"}

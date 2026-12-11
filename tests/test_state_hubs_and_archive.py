@@ -724,8 +724,8 @@ async def test_the_list_queries_read_the_listing_and_never_the_projection():
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_the_backfill_lists_every_record_that_is_not_merged_away_batch_by_batch():
-    """The records that existed before the trigger (the migration's backfill), read in
-    batches smaller than the table so the paging is crossed."""
+    """The records that existed before the trigger (the migration's backfill), read a
+    block a statement so the paging is crossed; rows of records merged away or gone are swept."""
     if not await _db_reachable():
         pytest.skip("no database")
     import importlib.util
@@ -745,18 +745,21 @@ async def test_the_backfill_lists_every_record_that_is_not_merged_away_batch_by_
             kept = [await seed.record(s, 2, seen, ["IN"]) for _ in range(5)]
             merged = await seed.record(s, 2, seen, ["IN"])
             await s.execute(text("UPDATE events SET merged_into = :t WHERE id = :i"), {"t": kept[0], "i": merged})
-            # As before the migration: no rows; and one the trigger never dropped.
+            # As before the migration: no rows; and two the trigger never dropped.
             await s.execute(text("DELETE FROM event_listing WHERE event_id = ANY(CAST(:i AS uuid[]))"), {"i": kept})
+            gone = str(uuid.uuid4())
             await s.execute(
-                text("INSERT INTO event_listing (event_id, first_seen_at) VALUES (:i, :w)"), {"i": merged, "w": seen}
+                text("INSERT INTO event_listing (event_id, first_seen_at) VALUES (:m, :w), (:g, :w)"),
+                {"m": merged, "g": gone, "w": seen},
             )
         async with get_engine().connect() as conn:
             conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
-            await conn.run_sync(migration.backfill, 2)
-            await conn.run_sync(migration.backfill, 2)  # a re-run changes nothing
+            await conn.run_sync(migration.backfill, 1)
+            await conn.run_sync(migration.backfill, 1)  # a re-run changes nothing
         async with session_scope() as s:
             rows = [await _listing(s, eid) for eid in kept]
             assert all(r is not None and len(r.source_slugs) == 2 for r in rows)
             assert await _listing(s, merged) is None, "merged away: swept"
+            assert await _listing(s, gone) is None, "no such record: swept"
     finally:
         await seed.teardown()
