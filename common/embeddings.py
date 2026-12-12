@@ -8,7 +8,6 @@ CPU-bound work runs in a thread so the event loop stays responsive.
 import asyncio
 import os
 import threading
-import weakref
 from functools import lru_cache
 
 from fastembed import TextEmbedding
@@ -87,14 +86,17 @@ EMBED_THREADS = int(os.environ.get("PRISM_EMBED_THREADS", "4"))
 # others in between its batches.
 EMBED_BATCH = 16
 _embed_lock = threading.Lock()
-_loop_locks: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+_loop_locks: dict[asyncio.AbstractEventLoop, asyncio.Lock] = {}
 
 
 def _turn() -> asyncio.Lock:
     """The running loop's queue for the model; one per loop, because an asyncio.Lock
-    binds to the first loop that contends on it."""
+    binds to the first loop that contends on it. Closed loops' entries go when a
+    new loop arrives (a contended lock holds its loop, so weak keys never drop)."""
     loop = asyncio.get_running_loop()
     if loop not in _loop_locks:
+        for old in [o for o in _loop_locks if o.is_closed()]:
+            del _loop_locks[old]
         _loop_locks[loop] = asyncio.Lock()
     return _loop_locks[loop]
 

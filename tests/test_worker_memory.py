@@ -120,7 +120,9 @@ def test_the_turn_lock_survives_a_second_event_loop(monkeypatch):
         await asyncio.gather(emb.embed_texts(_texts("x", 2)), emb.embed_texts(_texts("y", 2)))
 
     asyncio.run(contend())
+    first = set(emb._loop_locks)
     asyncio.run(contend())  # raised "bound to a different event loop" with one module-level lock
+    assert first and not first & set(emb._loop_locks), "a closed loop's lock was kept"
 
 
 async def test_the_worker_health_answer_carries_its_resident_memory(monkeypatch, unused_tcp_port):
