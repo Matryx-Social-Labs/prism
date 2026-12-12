@@ -96,7 +96,7 @@ def test_the_sheet_is_blind_and_holds_every_kept_item_and_capped_drops(run_dir):
 def test_the_columns_are_derived_in_the_sheets_order():
     assert gx.COLUMNS == [
         "n", "article_id", "language", "url", "title", "kind", "value", "identifier_kind", "quantity", "unit",
-        "counts", "bound", "span", "name", "level", "district", "state", "occurred_at", "is_identifier", "kind_ok",
+        "counts", "bound", "span", "name", "name_en", "level", "district", "state", "occurred_at", "is_identifier", "kind_ok",
         "quantity_ok", "unit_ok", "counts_ok", "bound_ok", "central", "is_where", "level_ok", "date_ok", "note"]
 
 

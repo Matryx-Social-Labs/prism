@@ -184,6 +184,7 @@ def _place(shared: SharedExtraction, folded: tuple[str, ...], rejects: Counter):
     if not _place_in(place.name, folded):
         rejects["place_not_verbatim"] += 1
         return None
+    # name_en rides along unchecked: provisional, never shown as fact nor a ledger value until checked (T-016/T-017).
     return place.model_copy(update={
         "level": place.level if place.level in PLACE_LEVELS else None,
         "district": place.district if _place_in(place.district, folded) else None,

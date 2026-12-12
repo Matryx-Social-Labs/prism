@@ -66,7 +66,7 @@ from tools import bench_extract_facts_report as rep
 
 LABELLED_KINDS = ("identifier", "figure", "place", "date")
 KIND_FIELDS = {"identifier": ["value", "identifier_kind"], "figure": ["quantity", "unit", "counts", "bound", "span"],
-               "place": ["name", "level", "district", "state"], "date": ["occurred_at"]}
+               "place": ["name", "name_en", "level", "district", "state"], "date": ["occurred_at"]}
 # Fixed before any label exists: an item is correct when every one of these deciding cells is y.
 # A deciding `n` or `u` makes the row wrong; otherwise a blank deciding cell leaves it unlabelled (left out, and counted).
 CORRECT_WHEN_ALL_Y = {"identifier": ("is_identifier",), "figure": ("quantity_ok", "unit_ok", "counts_ok"),

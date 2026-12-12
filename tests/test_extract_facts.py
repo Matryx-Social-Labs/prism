@@ -309,6 +309,35 @@ def test_place_not_in_the_article_is_dropped():
     assert rejects["place_not_verbatim"] == 1
 
 
+def test_a_place_found_in_its_own_script_keeps_its_english_name_unchecked():
+    shared = _shared(place={"name_en": "Chennai", "name": "சென்னை"})
+
+    out, _ = verify_facts(shared, "", "சென்னையில் கனமழை")
+
+    assert (out.place.name, out.place.name_en) == ("சென்னை", "Chennai")
+
+
+def test_an_english_name_in_the_text_never_rescues_an_unfound_place():
+    shared = _shared(place={"name_en": "Chennai", "name": "சென்னை"})
+
+    out, rejects = verify_facts(shared, "", "Floods. https://example.in/chennai-rain-news")
+
+    assert out.place is None
+    assert rejects["place_not_verbatim"] == 1
+
+
+def test_a_place_without_an_english_name_is_fine():
+    out, _ = verify_facts(_shared(place={"name": "Hunsur", "name_en": None}), "", "Rain in Hunsur.")
+
+    assert (out.place.name, out.place.name_en) == ("Hunsur", None)
+
+
+def test_the_english_name_is_written_before_the_name_the_article_prints():
+    props = list(Place.model_json_schema()["properties"])
+
+    assert props.index("name_en") < props.index("name")
+
+
 def test_place_found_with_an_unfound_district_keeps_the_place_without_it():
     shared = _shared(place={"name": "Hunsur", "level": "megacity", "district": "Mysuru", "state": "Karnataka"})
 

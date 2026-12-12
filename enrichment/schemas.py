@@ -230,11 +230,10 @@ _PARENT = "Copied like name; null when the article does not name it — never fr
 
 
 class Place(BaseModel):
+    # Before `name`: the model writes properties in schema order, so the English form is out before the copy.
+    name_en: str | None = Field(default=None, description="The most specific place of the happening, in English")
     name: str = Field(
-        description=(
-            "The most specific place where the happening took place, copied exactly as the article writes it, in its "
-            "own script, suffix included, never romanised or translated"
-        )
+        description="That place copied exactly as the article writes it, in its own script, suffix included, never romanised"
     )
     level: str | None = Field(default=None, description=_one_of(PLACE_LEVELS))
     district: str | None = Field(default=None, description=_PARENT)
