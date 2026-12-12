@@ -3,7 +3,7 @@
 uses common.text.entity_slug so no new duplicates form; this cleans the existing rows.
 
 Dry-run by default; pass `apply` to write. Re-points event_entities (dedup on the
-unique (event_id, entity_id)) and impacts to the survivor, folds loser names into
+unique (event_id, entity_id)), impacts and readers' follows to the survivor, folds loser names into
 survivor.aliases, then deletes the losers. Idempotent.
 
     uv run python scripts/backfill_entity_slugs.py          # dry run
@@ -18,6 +18,20 @@ from sqlalchemy import text
 
 from common.db import session_scope
 from common.text import entity_slug
+
+# follows.value is text with no foreign key, so deleting a loser would strand its follows
+# on an id no page shows (T-035-c). Grouped: a reader of two losers ends with one follow.
+# Each group is a handful of rows in a one-off script, so no reader locks are taken
+# (correlation/entity_fold.py takes them for the worker's fold).
+MOVE_FOLLOWS = text(
+    """
+    WITH gone AS (DELETE FROM follows WHERE kind = 'entity' AND value = ANY(CAST(:losers AS text[]))
+                  RETURNING reader_id, alerts, created_at)
+    INSERT INTO follows (reader_id, kind, value, alerts, created_at)
+    SELECT reader_id, 'entity', :sv, bool_or(alerts), min(created_at) FROM gone GROUP BY reader_id
+    ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts
+    """
+)
 
 
 async def main(apply: bool) -> None:
@@ -75,6 +89,7 @@ async def main(apply: bool) -> None:
                 text("UPDATE impacts SET entity_id = :sv WHERE entity_id = ANY(CAST(:losers AS uuid[]))"),
                 {"sv": str(survivor["id"]), "losers": loser_ids},
             )
+            await session.execute(MOVE_FOLLOWS, {"sv": str(survivor["id"]), "losers": loser_ids})
             # 4) delete losers FIRST (a loser may currently hold the canonical slug,
             #    so the survivor's slug update below would collide with it otherwise)
             await session.execute(
