@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.113] - 2026-12-12
+
+### Changed — the archive, state, name, corrections and set-up pages use the reader's words (T-046 phase 2c-i)
+Words only: no layout, element, address, page title or description changed. The words come from PRODUCT.md,
+"Words".
+- **A counted item is a story.** `records from two or more outlets` is `stories from two or more outlets` on
+  /archive, the day strip, the state list and each state's page; a name's page says `Newest stories` and
+  `Older stories`, and `As the reports put it:` before a role.
+- **`today’s record` is `today’s stories`** on the links out of /archive, /pulse and the Plus welcome.
+- **/corrections** says a story is fixed and that Prism keeps every earlier version of a story.
+- **/pulse.** The written section is `Summary`, `Written by software from the rows on this board, and
+  nothing else.`; when the board cannot load: `The board is rebuilt every half hour.`
+- **Set-up.** `States with a local outlet Prism reads`, `All states and union territories`, `Reading:`
+  before the chosen profession's reading, and a state `gets its own view on Today`.
+- The subject strip says `One page per story, from the outlets Prism reads. Every quote and report stays
+  open.`; the listen button's name is `Listen to this read aloud`.
+- Not changed here: the sign-in page, the Plus pages and emails, /for-publishers, /press and share text
+  (later phases), and Today.
+
 ## [0.0.141.111] - 2026-12-12
 
 ### Fixed — search matches what was typed as text (T-096-f)

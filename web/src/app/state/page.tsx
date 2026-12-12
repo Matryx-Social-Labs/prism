@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   ...social(title, description, "/state"),
 };
 
-const count = (n: number) => `${n} ${n === 1 ? "record" : "records"}`;
+const count = (n: number) => `${n} ${n === 1 ? "story" : "stories"}`;
 
 function HubList({ id, heading, hubs, counts, floor, days }: { id: string; heading: string; hubs: StateHub[]; counts: Map<string, StateHubCount> | null; floor: number; days: number }) {
   return (
@@ -39,7 +39,7 @@ function HubList({ id, heading, hubs, counts, floor, days }: { id: string; headi
                 {c ? (
                   <>
                     <span className="p-meta__prov">{count(c.multi_outlet)}</span>
-                    {!c.indexable && <span style={{ font: "400 12.5px/1.4 var(--font-read)", color: "var(--ink-3)" }}>fewer than {floor} records in {days} days</span>}
+                    {!c.indexable && <span style={{ font: "400 12.5px/1.4 var(--font-read)", color: "var(--ink-3)" }}>fewer than {floor} stories in {days} days</span>}
                   </>
                 ) : (
                   <span className="p-meta__prov">— · Not counted yet</span>
@@ -77,7 +77,7 @@ export default async function StatesIndex() {
         <header className="grid gap-2">
           <PageTitle>News by state</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            The records placed in each state and union territory. The count beside each is its records from two or more outlets in the last {days} days; it follows the outlets Prism reads with a desk there (<Link href="/sources" className="p-link">the full list</Link>), not how much news the place had.
+            The stories placed in each state and union territory. The count beside each is its stories from two or more outlets in the last {days} days; it follows the outlets Prism reads with a desk there (<Link href="/sources" className="p-link">the full list</Link>), not how much news the place had.
           </p>
         </header>
         <HubList id="states" heading="States" hubs={STATE_HUBS.filter((h) => h.kind === "State")} counts={counts} floor={floor} days={days} />

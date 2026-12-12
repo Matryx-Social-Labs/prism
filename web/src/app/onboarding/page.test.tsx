@@ -55,7 +55,7 @@ describe("Onboarding — three steps of the reservation form", () => {
 
     await screen.findByRole("option", { name: "Trader" });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Profession" }), "trader");
-    expect(screen.getByText(/Reads as/)).toHaveTextContent("Reads as Markets");
+    expect(screen.getByText(/Reading:/)).toHaveTextContent("Reading: Markets");
     expect(screen.getByText(/ticked for you in the next step/)).toHaveTextContent("Business & Markets is ticked for you in the next step.");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -75,7 +75,7 @@ describe("Onboarding — three steps of the reservation form", () => {
   // and a state scope; it re-sorts nothing, so no step may say it "leads".
   it("promises For you and a state scope, never a re-sorted Today", async () => {
     render(<OnboardingPage />);
-    expect(await screen.findByText(/Your state becomes a scope on Today/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your state gets its own view on Today/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/leads with/);
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
