@@ -4,7 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.listing import LISTED
-from api.queries.stories import story_members_sql
+from api.queries.stories import like_literal, story_members_sql
 from api.schemas import SearchStoryOut
 from common.images import placeholders, report_photo_join
 from common.stories import boundary_status
@@ -13,13 +13,8 @@ from common.stories import boundary_status
 SEARCH_GROUP_MIN = 2
 
 
-# What the reader typed is text: in a LIKE pattern % is any run, _ any character and a
-# backslash the escape, so "100%" found "1000 crore" and "abc\\" found nothing (T-096-f).
-_LIKE_ESCAPES = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
-
-
-def _contains(typed: str) -> str:
-    return f"%{typed.translate(_LIKE_ESCAPES)}%"
+def contains(typed: str) -> str:
+    return f"%{like_literal(typed)}%"
 
 
 async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
@@ -39,8 +34,8 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
     # Every word must be found in the title, summary or a cast name, not the whole
     # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
     # Only parameter names and integers are generated; the reader's words stay bound.
-    pattern = _contains(q.strip())
-    words = {f"w{i}": _contains(w) for i, w in enumerate(kept)}
+    pattern = contains(q.strip())
+    words = {f"w{i}": contains(w) for i, w in enumerate(kept)}
     # The matched ids are built ONCE, each place a word may sit through its own index (title
     # and summary trigrams, the cast by entity name), then ranked on the listing; `events` is
     # opened for the page's rows only. As one OR over `events` this was a scan of every record

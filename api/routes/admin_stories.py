@@ -19,6 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import require_admin_user
+from api.queries.search import contains
 from api.queries.stories import story_members_sql
 from common.admin_audit import audit
 from common.db import get_db
@@ -61,7 +62,7 @@ async def list_stories(
         rows = (await db.execute(
             text(f"SELECT {_COLUMNS} FROM stories st WHERE {served} AND st.label ILIKE :q "
                  "ORDER BY st.last_updated_at DESC LIMIT :n"),
-            {"q": f"%{q.strip()}%", "n": LISTED})).mappings().all()
+            {"q": contains(q.strip()), "n": LISTED})).mappings().all()
     else:
         rows = (await db.execute(
             text(f"SELECT {_COLUMNS} FROM stories st WHERE {served} "

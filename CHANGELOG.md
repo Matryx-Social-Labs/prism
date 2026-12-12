@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.116] - 2026-12-12
+
+### Fixed — the admin story filter and /trending?subject= match what was typed as text (T-096-g)
+- **The admin story filter matches `%`, `_` and a backslash as themselves.** Typing `%` or `_` listed every
+  served story, and a headline ending in a backslash could not be found by typing it.
+- **`/api/v1/trending?subject=` no longer matches by wildcard.** `subject=%`, or a subject with `_` in place
+  of a letter, listed stories as if it were a real subject; each now lists nothing. A real subject lists
+  what it did before.
+- The escape is one helper (`api/queries/stories.like_literal`) that search uses too.
+
 ## [0.0.141.114] - 2026-12-12
 
 ### Added — Design System v3: settings row, language picker, notification explanation (T-082 phase 2d-i)
