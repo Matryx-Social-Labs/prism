@@ -22,14 +22,14 @@ export type UpgradeReason = "ask-limit" | "ask-rest" | "lens-limit" | "generic";
 const HEADING: Record<UpgradeReason, string> = {
   "ask-limit": "Ask more of this story",
   "ask-rest": "Ask is resting for free readers today",
-  "lens-limit": "Every lens on this story",
+  "lens-limit": "Every closer reading on this story",
   generic: "Ask more of every story",
 };
 const PLUS_ASK = ASK_QUESTIONS.plus;
-const ASK_GAINS = [`${PLUS_ASK} questions a day, answered from the whole story`, "Ask stays on when the free tier rests"];
-const GAINS = [...ASK_GAINS, "Every lens on every story, as often as you like"];
+const ASK_GAINS = [`${PLUS_ASK} questions a day, answered from the whole story`, "Ask stays on when the day’s budget for free questions is spent"];
+const GAINS = [...ASK_GAINS, "Every closer reading on every story, as often as you like"];
 // At the lens wall the lens leads (audit 2026-09-29, P1-2).
-const LENS_GAINS = ["Every lens on every story that earns one, as often as you like", ...ASK_GAINS];
+const LENS_GAINS = ["Every closer reading on every story that earns one, as often as you like", ...ASK_GAINS];
 
 export function UpgradeSheet({
   open,
@@ -113,7 +113,7 @@ export function UpgradeSheet({
             <div role="status" className="grid gap-2.5">
               <h2 id="upgrade-title" style={{ font: "var(--t-display-m)", letterSpacing: "var(--track-display)" }}>You&rsquo;re on Plus.</h2>
               <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-                {reason === "lens-limit" && lensName ? `The ${lensName} read is open.` : `Ask is back on — ${PLUS_ASK} questions a day.`} Razorpay has emailed your receipt.
+                {reason === "lens-limit" && lensName ? `The ${lensName} reading is open.` : `Ask is back on — ${PLUS_ASK} questions a day.`} Razorpay has emailed your receipt.
               </p>
             </div>
             <button type="button" onClick={onClose} className="p-btn p-btn--primary p-btn--block">Back to the story</button>

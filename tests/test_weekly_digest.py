@@ -226,7 +226,7 @@ async def test_the_link_asks_its_button_withdraws_consent_and_a_forged_one_chang
             assert (await _row(b))["digest_unsubscribed_at"] is None
             # Opening the link (as a mail scanner does) only asks; nothing changes.
             asked = await c.get("/api/v1/digest/unsubscribe", params={"t": token})
-            assert asked.status_code == 200 and "Stop the week" in asked.text and 'method="post"' in asked.text
+            assert asked.status_code == 200 and "Stop the week's stories?" in asked.text and 'method="post"' in asked.text
             assert (await _row(a))["digest_unsubscribed_at"] is None
             # Its button POSTs the same token.
             ok = await c.post("/api/v1/digest/unsubscribe", params={"t": token})
@@ -336,7 +336,7 @@ async def test_one_copy_a_week_the_cap_holds_and_every_copy_can_leave_in_one_cli
         assert await wd._claim(never, "2031-W02") is False
         for m, uid in ((next(m for m in mine if m.to == emails[0]), first), (next(m for m in mine if m.to == emails[1]), second)):
             url = wd.unsubscribe_url(uid)
-            assert m.subject == "The week's record"
+            assert m.subject == "The week's stories"
             assert m.headers == {"List-Unsubscribe": f"<{url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
             assert url.replace("&", "&amp;") in m.html and url in m.body
     finally:

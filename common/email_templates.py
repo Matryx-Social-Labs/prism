@@ -229,9 +229,9 @@ def welcome_email(*, to: str) -> tuple[str, str]:
         title="Your Prism account",
         meta="Free account",
         paragraphs=[
-            f"Your account adds {USER_LENS_PER_DAY} lens readings and {USER_ASK_PER_DAY} questions a day, and a watchlist. "
+            f"Your account adds {USER_LENS_PER_DAY} closer readings and {USER_ASK_PER_DAY} questions a day, and a watchlist. "
             "Pick the subjects you follow and they make your For you tab.",
-            "The week's record by email is off. It stays off unless you turn it on in your account.",
+            "The week's stories by email are off. They stay off unless you turn them on in your account.",
             f"To delete your account and everything Prism holds, write to {CONTACT} from this address.",
         ],
         cta=("Pick what you follow", f"{_web()}/interests"),

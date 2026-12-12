@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.117] - 2026-12-12
+
+### Changed — the Plus pages and emails use the reader's words (T-046 phase 2c-ii)
+Words only: no limit, price, layout or behaviour changed.
+- **/plus, the upgrade sheet, the plan card, the Plus welcome and the Plus FAQ** say "closer reading" where they
+  said "lens" (`Every closer reading on every story`, `10 closer readings a day`), "story" and "report" where
+  they said "record" and "source", and "Reading the news stays free for everyone".
+- **Free Ask is named for what it reads:** `Answers from this development only`, against Plus's whole story.
+- **"The free box rests" is now plain:** Ask stops for free readers when `the day's budget for free questions
+  is spent`.
+- **The weekly email is "The week's stories"** on the toggle, in the email (subject, body, unsubscribe line) and
+  on its unsubscribe pages; the welcome and billing emails use the same words as the pages.
+- Not changed here: the sign-in page (T-034 holds it), Today's own plan line (`FrontPage.tsx`, phase 2b), the
+  legal text, page metadata, and "Ask is resting" on the Ask panel and its API message.
+
 ## [0.0.141.116] - 2026-12-12
 
 ### Fixed — the admin story filter and /trending?subject= match what was typed as text (T-096-g)
