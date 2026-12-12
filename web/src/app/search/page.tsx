@@ -36,7 +36,7 @@ import { useScrollRestore } from "@/lib/useScrollRestore";
  */
 const FIELD_ID = "search-q";
 /** What is searched, on the start screen: the API matches headline, summary and cast. */
-const START = "Search every story by its headline, its summary and the people and organisations it names: a story, a person or a place.";
+const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
 /** The API's page (api/routes/search.py, limit 30): a full page may hide more, so it prints "30+". */
 const SEARCH_CAP = 30;
 

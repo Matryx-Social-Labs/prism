@@ -49,7 +49,7 @@ export function AskBar({ suggestions, sourceCount }: { suggestions: string[]; so
         </div>
       )}
       <p className="text-[13px] leading-[1.4]" style={{ color: "var(--ink-3)" }}>
-        Answers cite the {sourceCount} {sourceCount === 1 ? "report" : "reports"} above, or say they can&apos;t.
+        Answers cite the {sourceCount} {sourceCount === 1 ? "report" : "reports"}, or say they can&apos;t.
       </p>
     </div>
   );

@@ -305,7 +305,7 @@ export function AskShell({
   return (
     <section role="dialog" aria-label="Ask about this story" className={`flex flex-col overflow-hidden ${className}`} style={{ background: "var(--elevated)", borderColor: "var(--line)", borderRadius: "var(--r-lg)", ...style }}>
       <div className="flex items-center gap-2 pb-1.5 pl-5 pr-3 pt-2.5">
-        <span className="min-w-0 flex-1" style={{ font: "var(--t-title-s)" }}>Ask this story</span>
+        <span className="min-w-0 flex-1" style={{ font: "var(--t-title-s)" }}>Ask about this story</span>
         <span className="p-count">answers cite the reports</span>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close" className="p-iconbtn">

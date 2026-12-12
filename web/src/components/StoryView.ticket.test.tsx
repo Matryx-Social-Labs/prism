@@ -170,7 +170,7 @@ describe("the record — the route", () => {
     expect(await screen.findByText("The reader take.")).toBeInTheDocument();
     expect(fetchTrendingStory).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: /how it unfolded/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /How it unfolded|Related reporting/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /How it unfolded|Provisional grouping/ })).toBeNull();
   });
 
   it("prints nothing when the owner has no tree for the story", async () => {
@@ -181,14 +181,14 @@ describe("the record — the route", () => {
     expect(within(route).queryByLabelText("Storyline structure")).toBeNull();
   });
 
-  it("renders a provisional group as related reporting without a route or chronology", async () => {
+  it("renders a provisional group as a provisional grouping without a route or chronology", async () => {
     fetchTrendingStory.mockResolvedValue({ ...TREE, boundary_status: "provisional" });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    expect(await screen.findByText("Provisional grouping")).toBeInTheDocument();
-    const coverage = await screen.findByRole("region", { name: /^related reporting$/i });
-    expect(within(coverage).getByText(/under human review\. No chronology is implied/i)).toBeInTheDocument();
+    expect((await screen.findAllByText("Provisional grouping")).length).toBeGreaterThan(0);
+    const coverage = await screen.findByRole("region", { name: /^provisional grouping$/i });
+    expect(within(coverage).getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
     expect(within(coverage).queryByLabelText("Storyline structure")).toBeNull();
-    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Related reporting" })).toHaveAttribute("href", "#route");
+    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
   });
 });
 

@@ -8,7 +8,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ### Changed — the record, story and search pages use the reader's words (T-046 phase 2a-i)
 Words only: no layout, element, address or page title changed. The words come from PRODUCT.md, "Words".
 - **Record page.** The sections are `Summary`, `Latest reports`, `Who reported it`, `From podcasts`,
-  `Posts on X`, `How it unfolded` and `Corrections`. A one-outlet story is marked `One source so far`. The
+  `Posts on X`, `How it unfolded` (`Provisional grouping` while the grouping is provisional) and
+  `Corrections`. A one-outlet story is marked `One source so far`. The
   summary's note reads `Written by software from {k} reports.` The question box is `Ask about this story`,
   and an answer the reports do not hold is `Not in the reports`. The way back is `← Today`.
 - **A lens is a reading.** The control is `Reading`, a professional view is `{Lens} reading`, and the limits
@@ -19,7 +20,9 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **Search.** The field is `Search stories`, the list is `Results`, and an empty search answers
   `Nothing found for “{term}”.`
 - "Record", "lens" and "coverage" no longer appear in these strings. Still to come: the landing, /about, the
-  footer and `{k} of {n} monitored outlets` (phase 2a-ii), and Today (phase 2b).
+  footer, the skip link, "{k} of {n} monitored outlets" and "Headline by Prism" (phase 2a-ii), and Today's
+  rows (phase 2b). Not changed, because each is more than a word: the Verified pill and the story rail's
+  Coverage heading.
 
 ## [0.0.141.106] - 2026-12-12
 

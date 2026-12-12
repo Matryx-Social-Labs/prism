@@ -61,7 +61,7 @@ function found(items: FeedItem[], stories: SearchStory[] = []): SearchResult {
 }
 
 /** The line that marks the start screen: what can be searched. */
-const START = "Search every story by its headline, its summary and the people and organisations it names: a story, a person or a place.";
+const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
 
 function input() {
   return screen.getByRole("searchbox", { name: "Search stories" });

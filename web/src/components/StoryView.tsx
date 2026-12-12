@@ -274,7 +274,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     ...(quoteCount > 0 ? [{ id: "said", label: "Who said what", count: quoteCount }] : []),
     ...(clips.length > 0 ? [{ id: "heard", label: "From podcasts", count: clips.length }] : []),
     ...(xposts.length > 0 ? [{ id: "on-x", label: "Posts on X", count: xposts.length }] : []),
-    ...(event.story_slug ? [{ id: "route", label: boundaryVerified ? "How it unfolded" : "Related reporting", count: developments > 1 ? developments : undefined }] : []),
+    ...(event.story_slug ? [{ id: "route", label: boundaryVerified ? "How it unfolded" : "Provisional grouping", count: developments > 1 ? developments : undefined }] : []),
     ...(event.impacts.length > 0 ? [{ id: "so-what", label: "Why it matters", count: event.impacts.length }] : []),
     { id: "sources", label: "Who reported it", count: outletCount },
     { id: "ask", label: "Ask" },
@@ -616,7 +616,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
                 title="Who said what"
                 // One speaker's card already counts the same; the strip is for the section.
                 sub={claims.length > 1 ? `${saidCount(claims.flatMap((sp) => sp.claims))} · ${saidOutlets} ${plural(saidOutlets, "outlet", "outlets")}${saidLangs > 1 ? ` · ${saidLangs} languages` : ""}` : undefined}
-                hint="Only words found exactly in the article are shown, attributed and linked to the line they came from."
+                hint="Only words found exactly in the report are shown, attributed and linked to the line they came from."
               />
               <div className="mt-3">
                 <Said claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id} />
@@ -650,11 +650,11 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             <section id="route" className={sec} aria-labelledby="route-title">
               <Head
                 id="route-title"
-                title={boundaryVerified ? "How it unfolded" : "Related reporting"}
+                title={boundaryVerified ? "How it unfolded" : "Provisional grouping"}
                 sub={developments > 1 ? `${developments} developments` : undefined}
                 hint={boundaryVerified
                   ? "Every development in this story, counted: what came first, what followed, what branched off."
-                  : "Grouped by subject or people and organisations named while the story boundary is under human review. No chronology is implied."}
+                  : "These reports may belong together. Prism has not confirmed an order of events."}
               />
               <div className="mt-3"><StoryRoute slug={event.story_slug} currentId={event.id} onLoad={setRouteStory} /></div>
             </section>
