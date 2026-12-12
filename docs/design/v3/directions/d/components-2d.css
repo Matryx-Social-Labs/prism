@@ -1,0 +1,109 @@
+/* Phase 2d-i: the settings row (.lr) and the pages round it (/you's column, the language step, the offer), as built
+   from the critic's hybrid. Only what tokens.css does not already draw: the switch, choice rows, select, text field,
+   task sheet and state line are 2c's, unchanged. Tokens only. The board's own layout is components-2c.css's. */
+
+/* ---- /you: one column at the reading measure, no rail (R11); a group under its section rule every settings.group ---- */
+.yo { max-width: var(--column); margin-inline: auto; }
+.yo-h, .ob-h { font-size: var(--fs-7); margin-top: var(--s-5); hyphens: auto; } /* at 200% text on 320 a word wider than the column breaks with a hyphen, not bare */
+@container page (min-width: 1024px) { .yo-h, .ob-h { font-size: var(--fs-8); margin-top: var(--s-7); } }
+.yo-h + .facts { margin-top: var(--s-1); }
+.yo .section { margin-top: var(--settings-group); }
+.yo .sec-body > .lg-h { margin-top: var(--s-5); color: var(--ink); } /* Per story, Email: a label heading inside the group (B) */
+.yo .sec-body > :is(.lg-h, .state) + * { margin-top: var(--s-2); }
+.yo .sec-body > .lg + :is(.facts, .sec-l) { margin-top: var(--s-3); }
+.yo-said:empty, .yo-busy:empty { position: absolute; } /* in the page from the start, empty, out of the layout until it speaks */
+.yo-said:empty + * { margin-top: 0; }
+.yo .sec-body > .yo-busy:empty + * { margin-top: var(--s-3); }
+.lr-out { margin-top: var(--s-6); } /* Sign out: a quiet control, last, apart (C); deletion stays on /account */
+.lr-out .linkish { color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+
+/* ---- The ledger: rows abut, a hairline between them on the column's edges (a row's press tone bleeds settings.row
+   past them, as the switch's does); a choice group's chosen edge sits on the column's edges too (fix 9) ---- */
+.lg { display: grid; }
+.lg > * { position: relative; }
+.lg > * + *::before { content: ""; position: absolute; top: 0; inset-inline: var(--s-2); border-top: var(--hairline) solid var(--hair); pointer-events: none; }
+.lg > .chs + *::before, .lg > * + .chs::before { inset-inline: 0; }
+.lg > :is(.sw, .lr) { padding-block: var(--settings-row); }
+.lg > .chs > .label { padding-top: var(--settings-row); }
+
+/* ---- The settings row: its name at the start, the current value in words at the end; a list value, or a row with a
+   visible Change, on the line under the name (A + C). Under 375 px every value goes under its name ---- */
+.lr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-4);
+  width: calc(100% + 2 * var(--s-2)); min-height: var(--target); margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2);
+  border-radius: var(--r-record); color: var(--ink); text-align: start; -webkit-tap-highlight-color: transparent; }
+.lr-l { grid-column: 1; font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+.lr-d { grid-column: 1; font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); }
+.lr-v { grid-column: 2; grid-row: 1; justify-self: end; text-align: end; font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); color: var(--ink); }
+.lr-d ~ .lr-v { grid-row: 1 / span 2; }
+:is(.lr--2, .lr--ch) .lr-v { grid-column: 1; grid-row: auto; justify-self: start; text-align: start; } /* never squeezed beside a control; no underline (fix 10) */
+.lr-v bdi[lang] { line-height: var(--lh-b, 1.3); } /* a name in another script at its own leading in the run: Urdu 1.9, Indian 1.6 (fix 6) */
+.lr > .state { grid-column: 1; }
+/* the one control at the row's end: a visible quiet Change (C's .linkish, 44 px), named Change {setting} */
+.lr-c { grid-column: 2; grid-row: 1 / span 2; justify-self: end; min-width: var(--target); color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+.lr-c:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); border-radius: var(--r-ring); }
+.lr-c.is-hover { text-decoration-color: currentColor; }
+/* a row that goes somewhere (Account and payments): the whole row the link, the back arrow turned on */
+.lr--go .lr-i { grid-column: 2; grid-row: 1; width: var(--icon-s); height: var(--icon-s); color: var(--ink-2); transform: scaleX(-1); }
+.lr--go .lr-i:dir(rtl) { transform: none; }
+/* a select that applies at once: the small field at the row's end; a press anywhere on the row opens it (A) */
+.lr--sel { cursor: pointer; }
+.lr--sel .sel-row { gap: var(--s-2); }
+.lr--sel :is(.lr-v, .sel, select) { max-width: 100%; min-width: 0; }
+:is(.lr--go, .lr--sel):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+:is(.lr--go, .lr--sel, .sw, .ch).is-hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); } /* the board's frozen hover */
+.lr--go.is-hover .lr-l { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.lr--go, .lr--sel):hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+  .lr--go:hover .lr-l { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+}
+@container page (max-width: 374px) {
+  .lr:not(.lr--go) { grid-template-columns: minmax(0, 1fr); }
+  .lr:not(.lr--go) > :is(.lr-v, .lr-c) { grid-column: 1; grid-row: auto; justify-self: start; text-align: start; }
+}
+
+/* ---- A task sheet's reason under its disabled action (spec 03: both kinds off), out of the layout while empty ---- */
+.panel-acts > p:empty { display: none; }
+.panel-acts > .sec-l { margin-top: 0; }
+
+/* ---- The language step (spec 04, onboarding, bare). Phone: one column; the actions pinned at the foot, opaque, the
+   screen's full width (fix 7), compact (C): the main action, Skip for now quiet beside or under it. ui-2d.js unpins
+   them when they would pass 128 px (200% text, fix 8), and nothing is pinned under 480 px high. From 1024 B's split:
+   the step, question 1 and the actions at the start, the list beside them, Continue in reach at 1440 x 900 ---- */
+.ob { padding-top: var(--s-4); padding-bottom: 0; }
+.ob-g { display: grid; grid-template-columns: minmax(0, 1fr); max-width: var(--column); margin-inline: auto; }
+.ob-side > .facts { margin-top: var(--s-2); }
+.ob-h { margin-top: var(--s-2); }
+.ob-q { margin-top: var(--s-6); }
+.ob-q .chs > .label { font-size: var(--fs-ui); } /* a question: the text voice, 600, ink (fix 5) */
+.ob-under { margin-top: var(--s-2); }
+.ob-acts { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5);
+  margin: var(--s-6) calc(50% - 50cqi) 0; padding: var(--s-3) calc(50cqi - 50%) max(var(--s-3), env(safe-area-inset-bottom));
+  background: var(--ground); border-top: var(--hairline) solid var(--hair); }
+.ob-acts > * { max-width: 100%; } /* the main action wraps its words rather than widen the page (fix 2) */
+.ob-acts .btn--main { flex: 1 1 auto; }
+.ob-skip { color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+.ob-acts.ob-acts--flow { position: static; }
+@media (max-height: 479px) { .ob-acts { position: static; } }
+@container page (min-width: 1024px) {
+  .ob { padding-top: var(--s-5); }
+  .ob-g { max-width: calc(var(--detail) + var(--s-9) + var(--column)); grid-template-columns: minmax(0, var(--detail)) minmax(0, var(--column));
+    grid-template-rows: auto 1fr; column-gap: var(--s-9); align-items: start; }
+  .ob-side { grid-column: 1; grid-row: 1; }
+  .ob-list { grid-column: 2; grid-row: 1 / span 2; margin-top: var(--s-2); padding-bottom: var(--s-9); }
+  .ob-acts { grid-column: 1; grid-row: 2; position: sticky; top: var(--s-5); bottom: auto; margin: var(--s-6) 0 0; padding: 0; border: 0; background: none; }
+  .ob-acts .btn--main { flex: none; }
+}
+
+/* ---- The offer under a story's header (spec 03): a sentence in the text voice, two equal answers in a line, no line
+   above it (fix 15); granted, its place says so (R7) ---- */
+.offer-at:empty { display: none; }
+.offer-at { margin-top: var(--s-4); }
+.offer { display: grid; gap: var(--s-3); }
+
+/* ---- The board: iframes of the real pages at their true size (they scroll inside their wrap on a narrow board) ---- */
+.ifr { display: block; border: 0; outline: var(--hairline) solid var(--hair); background: var(--ground); }
+.cells--w { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.na { font: var(--w-text) var(--fs-1)/1.45 var(--f-text); color: var(--ink-2); }
+.ifrs { display: flex; flex-wrap: wrap; gap: var(--s-5); align-items: start; }
+.ifrs > figure { margin: 0; min-width: 0; max-width: 100%; } /* the wrap scrolls the frame, the board never scrolls sideways */
+.bst > .yo, .cells--w > * { padding-inline: var(--s-2); } /* room for a row's bleed, so two specimens side by side stay 20px apart */
