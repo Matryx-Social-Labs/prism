@@ -2,6 +2,13 @@
 // region, and sector/sub-domain interests ("sports:cricket" or "politics").
 // Replaced by real accounts + user_profiles when auth lands (roadmap 1.4).
 
+import type { Schema } from "@prism/api-client";
+
+import { api } from "@/lib/api";
+import { reportError } from "@/lib/reportError";
+import { loadScope, saveScope } from "@/lib/scope";
+import { loadSession } from "@/lib/session";
+
 export interface Profile {
   lens: string;
   region: string | null;
@@ -35,4 +42,52 @@ export function loadProfile(): Profile | null {
 
 export function saveProfile(profile: Profile): void {
   window.localStorage.setItem(KEY, JSON.stringify(profile));
+}
+
+const SYNCED = "prism.profile.synced.v1";
+
+/** Once per browser, for a signed-in reader (T-035): the account's profile wins where it has a
+ *  value; this browser's profile and scope fill its blanks (one PUT, only those fields). `region`
+ *  has no server field and stays here; consent is never sent from here (T-050). */
+export async function syncProfileOnce(): Promise<void> {
+  if (!loadSession() || window.localStorage.getItem(SYNCED)) return;
+  try {
+    const { data: server, response } = await api.GET("/api/v1/me/profile", { credentials: "include" });
+    if (!response.ok || !server) {
+      if (response.status !== 401) reportError(new Error(`profile sync ${response.status}`));
+      return;
+    }
+    const local = loadProfile();
+    const scope = loadScope();
+    const fill: Schema<"ProfileUpdate"> = {
+      ...(!server.lens && local?.lens ? { lens: local.lens } : {}),
+      ...(!server.state && local?.state ? { state: local.state } : {}),
+      ...(!server.interests.length && local?.interests.length ? { interests: local.interests } : {}),
+      ...(!server.languages.length && local?.languages?.length ? { languages: local.languages } : {}),
+      ...(!server.scope && scope ? { scope } : {}),
+    };
+    if (Object.keys(fill).length) {
+      const put = await api.PUT("/api/v1/me/profile", { credentials: "include", body: fill });
+      if (!put.response.ok) {
+        reportError(new Error(`profile sync ${put.response.status}`));
+        // A refused value would be refused forever: only a 422 lets the sync finish.
+        if (put.response.status !== 422) return;
+      }
+    }
+    const lens = server.lens ?? local?.lens;
+    if (lens) {
+      saveProfile({
+        lens,
+        region: local?.region ?? null,
+        state: server.state ?? local?.state ?? null,
+        interests: server.interests.length ? server.interests : local?.interests ?? [],
+        languages: server.languages.length ? server.languages : local?.languages ?? ["en"],
+      });
+    }
+    const merged = server.scope ?? scope;
+    if (merged) saveScope(merged);
+    window.localStorage.setItem(SYNCED, "1");
+  } catch (e) {
+    reportError(e);
+  }
 }

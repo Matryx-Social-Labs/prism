@@ -9,7 +9,7 @@ const fetchFeed = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
 const loadProfile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({ fetchFeed, fetchTrending, fetchRegions: () => Promise.resolve([{ code: "IN-KL", name: "Kerala", covered: true }]) }));
-vi.mock("@/lib/profile", () => ({ loadProfile }));
+vi.mock("@/lib/profile", () => ({ loadProfile, syncProfileOnce: () => Promise.resolve() }));
 const useScrollRestore = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/useScrollRestore", () => ({ useScrollRestore }));
 const track = vi.hoisted(() => vi.fn());

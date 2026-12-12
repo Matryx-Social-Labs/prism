@@ -21,7 +21,7 @@ import { dayStrip, istToday } from "@/lib/archive";
 import { DayStrip } from "@/components/DayStrip";
 import { staleSince } from "@/lib/staleness";
 import { istTime, shortDate } from "@/lib/dateline";
-import { loadProfile, type Profile } from "@/lib/profile";
+import { loadProfile, syncProfileOnce, type Profile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope } from "@/lib/scope";
 import { markReturning } from "@/lib/returning";
 import { sectorGroup, sectorParam } from "@/lib/sectors";
@@ -74,6 +74,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
 
   useEffect(() => {
     markReturning();
+    void syncProfileOnce();
     setSignedIn(Boolean(loadSession()));
     const p = loadProfile();
     setProfile(p);
