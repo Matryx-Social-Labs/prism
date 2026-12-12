@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.97] - 2026-12-12
+
+### Added — what a reader follows lives on the server, for an account or a signed-out reader (T-035 phase 1)
+- **`api/routes/me.py`:** `GET`, `POST` and `DELETE /api/v1/me/follows` list, add and remove a follow of a
+  story, entity, subject, state or ticker. Signed in, the follows belong to the account and show on every
+  browser it signs in on. Signed out, the first follow issues an HttpOnly `prism_reader` cookie, stored only as
+  its hash; a cookie the server did not issue is never adopted, a cookie write from another site's page is
+  refused, and an address is issued at most 300 readers a day. Each write renews the cookie, so a reader who
+  keeps following keeps their follows. A GET creates and touches nothing. A reader follows at most 500 things.
+  A merged story or folded entity is followed as the one it became.
+- **Merging:** `POST /api/v1/me/follows/merge` moves the browser's signed-out follows into the account,
+  once, and clears the cookie. The web does not call it yet (`web/src/lib/follows.ts`): signing in moves
+  nothing by itself, and the follow UI will call it after asking the reader. A follow both sides have
+  keeps alerts on if either had them on. A merge past the 500 cap is refused whole and nothing is lost.
+- **`api/routes/watchlist.py`:** the watchlist reads and writes the same follows, so `/watchlist` and
+  `/me/follows` are one list.
+- **`correlation/stories.py`:** when a story is absorbed into another, its follows move to the survivor in one
+  statement; a reader who followed both keeps one follow, alerts on if either had them on.
+- **Migration `aca68aec92c6`:** adds `readers` and `follows` and copies every ticker and sector `watchlist` row into
+  follows (trimmed; tickers upper-cased, sectors lower-cased; two that match after that are kept once). The old `watchlist` table is kept, unused; T-035-b
+  drops it. The downgrade drops only the two new tables.
+
 ## [0.0.141.96] - 2026-12-12
 
 ### Fixed — Urdu is set in Noto Nastaliq Urdu and Noto Naskh Arabic on desktop browsers (T-008-c)
