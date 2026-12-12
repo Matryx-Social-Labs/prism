@@ -14,8 +14,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   `docs/archive/DESIGN-v2.md` (the live site).
 - **New section "Words":** a table, rows V-01 to V-41, from each internal term to the words a general reader
   sees and where the internal term may stay. It answers every string the v3 component and page specs left
-  open for this task; a string a spec already fixes is kept. Four rows are marked "Decided in T-046" for the
-  founder to overrule.
+  open for this task; a string a spec already fixes is kept. The rows where this task chose the word are marked "Decided in
+  T-046" for the founder to overrule.
 - **No reader sees a change yet:** the labels on the site are a later phase.
 
 ## [0.0.141.101] - 2026-12-12
