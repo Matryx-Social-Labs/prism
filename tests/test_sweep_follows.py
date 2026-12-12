@@ -123,3 +123,50 @@ async def test_a_follow_on_a_fold_that_never_ends_is_left_where_it_is():
         assert moved["entity"] == before - 1
         assert await _follows(s, reader) == [(reader, "entity", str(a), False)]
         await s.rollback()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+async def test_the_worker_sweeps_on_its_tick_and_a_failing_sweep_stops_nothing(monkeypatch, fails):
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    from structlog.testing import capture_logs
+
+    from common import db
+    from common.config import get_settings
+    from correlation import heat, stories
+    from worker import __main__ as worker_main
+
+    applied: list[bool] = []
+
+    @asynccontextmanager
+    async def scope(statement_timeout=None):
+        yield None
+
+    async def breaking(session):  # the second tick's ends the loop
+        breaking.calls += 1
+        if breaking.calls == 2:
+            raise asyncio.CancelledError
+
+    breaking.calls = 0
+
+    async def sweep(session, *, apply):
+        applied.append(apply)
+        if fails:
+            raise RuntimeError("boom")
+        return {"entity": 2, "story": 0}
+
+    monkeypatch.setattr(db, "session_scope", scope)
+    monkeypatch.setattr(heat, "mark_breaking", breaking)
+    monkeypatch.setattr(stories, "sweep_follows", sweep)
+    monkeypatch.setattr(get_settings(), "prism_stories", "off")  # follows do not wait for live stories
+    monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
+
+    # Act
+    with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
+        await worker_main._trending_reconciler()
+
+    # Assert
+    assert applied == [True]
+    said = [(x["event"], x.get("entity"), x.get("story")) for x in logs if x["event"].startswith("follows_")]
+    assert said == ([("follows_sweep_error", None, None)] if fails else [("follows_swept", 2, 0)])

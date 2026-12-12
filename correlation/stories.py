@@ -698,6 +698,10 @@ async def sweep_follows(session: AsyncSession, *, apply: bool) -> dict[str, int]
         out[kind] = await session.scalar(text(f"SELECT count(*) {stranded}"), p)
         if not (apply and out[kind]):
             continue
+        # A fold of the survivor itself, running now, takes the same follows in the other
+        # order. Give up before the deadlock check (1 s) can pick the fold as its victim:
+        # the sweep runs again in ten minutes, a failed fold costs more.
+        await session.execute(text("SET LOCAL lock_timeout = '500ms'"))
         await session.execute(
             text(f"SELECT 1 FROM readers WHERE id IN (SELECT f.reader_id {stranded}) ORDER BY id FOR KEY SHARE"), p)
         out[kind] = await session.scalar(text(f"""
