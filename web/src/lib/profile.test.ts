@@ -90,6 +90,24 @@ describe("syncProfileOnce", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("the flag is the account's id: the same account again makes no request", async () => {
+    signIn();
+    localStorage.setItem("prism.profile.synced.v1", "u1");
+    await syncProfileOnce();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("after another account synced here: GET only, no PUT from that account's profile, server values written", async () => {
+    signIn();
+    localStorage.setItem("prism.profile.synced.v1", "u0");
+    localStorage.setItem("prism.profile.v1", JSON.stringify(LOCAL));
+    serve({ ...SERVER, lens: "cyber", languages: ["hi"] });
+    await syncProfileOnce();
+    expect(calls().map((r) => r.method)).toEqual(["GET"]);
+    expect(loadProfile()).toEqual({ ...LOCAL, lens: "cyber", languages: ["hi"] });
+    expect(localStorage.getItem("prism.profile.synced.v1")).toBe("u1");
+  });
+
   it("reports a failed GET, leaves the browser's profile alone and tries again next time", async () => {
     signIn();
     localStorage.setItem("prism.profile.v1", JSON.stringify(LOCAL));

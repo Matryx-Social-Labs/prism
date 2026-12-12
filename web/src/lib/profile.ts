@@ -46,11 +46,14 @@ export function saveProfile(profile: Profile): void {
 
 const SYNCED = "prism.profile.synced.v1";
 
-/** Once per browser, for a signed-in reader (T-035): the account's profile wins where it has a
- *  value; this browser's profile and scope fill its blanks (one PUT, only those fields). `region`
- *  has no server field and stays here; consent is never sent from here (T-050). */
+/** Once per account per browser, for a signed-in reader (T-035): the account's profile wins where
+ *  it has a value; this browser's profile and scope fill its blanks (one PUT, only those fields),
+ *  unless another account synced here first, when it is that account's profile and fills nothing.
+ *  `region` has no server field and stays here; consent is never sent from here (T-050). */
 export async function syncProfileOnce(): Promise<void> {
-  if (!loadSession() || window.localStorage.getItem(SYNCED)) return;
+  const session = loadSession();
+  const synced = window.localStorage.getItem(SYNCED);
+  if (!session || synced === session.userId) return;
   try {
     const { data: server, response } = await api.GET("/api/v1/me/profile", { credentials: "include" });
     if (!response.ok || !server) {
@@ -66,7 +69,7 @@ export async function syncProfileOnce(): Promise<void> {
       ...(!server.languages.length && local?.languages?.length ? { languages: local.languages } : {}),
       ...(!server.scope && scope ? { scope } : {}),
     };
-    if (Object.keys(fill).length) {
+    if (!synced && Object.keys(fill).length) {
       const put = await api.PUT("/api/v1/me/profile", { credentials: "include", body: fill });
       if (!put.response.ok) {
         reportError(new Error(`profile sync ${put.response.status}`));
@@ -86,7 +89,7 @@ export async function syncProfileOnce(): Promise<void> {
     }
     const merged = server.scope ?? scope;
     if (merged) saveScope(merged);
-    window.localStorage.setItem(SYNCED, "1");
+    window.localStorage.setItem(SYNCED, session.userId);
   } catch (e) {
     reportError(e);
   }
