@@ -107,7 +107,7 @@ export default async function SourcesPage() {
           <section aria-labelledby="gaps-title" className="grid gap-1">
             <SectionHead id="gaps-title" title="Not read yet" />
             <p className="max-w-[60ch]" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-              Among the most-read Indian languages, Prism has no outlet yet in {missing.map(langName).join(", ")}. A story reported only in these languages is not on the record. More Indian-language outlets are next.
+              Among the most-read Indian languages, Prism has no outlet yet in {missing.map(langName).join(", ")}. A story reported only in these languages is not on Prism. More Indian-language outlets are next.
             </p>
           </section>
         )}

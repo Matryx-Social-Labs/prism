@@ -127,7 +127,7 @@ def monitored_text(k: int, n: int | None) -> str:
     """web/src/lib/coverage.ts monitoredText, word for word."""
     if not n or n < k:
         return f"{k} {'outlet' if k == 1 else 'outlets'}"
-    return f"{k} of {n} monitored outlets"
+    return f"{k} of the {n} outlets Prism reads"
 
 
 @dataclass(frozen=True)

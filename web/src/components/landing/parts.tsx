@@ -39,9 +39,9 @@ export function LiveLead({ row, outlets }: { row: FeedItem; outlets: OutletRef[]
 export function LiveUnavailable() {
   return (
     <div className="p-card" role="status">
-      <p style={{ font: "var(--t-title)" }}>Today is unavailable right now.</p>
+      <p style={{ font: "var(--t-title)" }}>Today&rsquo;s stories cannot be loaded right now.</p>
       <p className="mt-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Prism will show current reporting here when the live feed reconnects.</p>
-      <Link href="/feed" className="p-btn p-btn--secondary mt-4">Try Today</Link>
+      <Link href="/feed" className="p-btn p-btn--secondary mt-4">Try today&rsquo;s stories</Link>
     </div>
   );
 }

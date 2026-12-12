@@ -56,11 +56,11 @@ export const REFUSALS: [string, string][] = [
 export const WORDS: [string, string][] = [
   ["Report", "One article by one outlet, kept as it was published, with its outlet and time. Prism links to it; the journalism is the outlet\u2019s."],
   ["Story", "Everything Prism holds on one thing that happened: the reports, who said what, who reported it, and the summary written from them."],
-  ["Outlets Prism reads", "The fixed list of outlets Prism reads. Every count on a story is out of this list."],
+  ["Outlets Prism reads", "The fixed, public list of outlets whose feeds Prism checks every few minutes. Every count on a story is out of this list."],
   ["One source so far", "Only one of the outlets Prism reads has the story so far. It may be right; nobody else has confirmed it yet."],
   ["Who reported it", "Which kinds of outlet carry the story: English national, Indian-language, international or wire."],
   ["Prism\u2019s reading", "A line the software wrote about what the reports mean, such as why a story matters. It is not something an outlet reported."],
-  ["Reading", "The same story read for a kind of work. The facts underneath never change; only the reading does."],
+  ["Closer reading", "A story\u2019s facts read for one kind of work. The facts underneath never change; only the reading does."],
 ];
 
 // Editorial accountability, in the vocabulary a reader and a policy review
@@ -68,7 +68,7 @@ export const WORDS: [string, string][] = [
 // where a mistake goes. Bylines read "Headline by Prism" — this is the page
 // that says what that means.
 const ACCOUNTABILITY: [string, string][] = [
-  ["A story is written by machine, and says so.", "Every headline and summary on Prism is written by software from the reports listed under it, never by a journalist and never presented as one. That is why a story is bylined \u201CPrism\u2019s headline\u201D and names the reports it was written from."],
+  ["Prism\u2019s headlines and summaries are written by software, and say so.", "Every headline and summary Prism writes is written by software from the reports listed under it, never by a journalist and never presented as one. That is why a story is bylined \u201CPrism's headline\u201D and names the reports it was written from."],
   ["The reporting is the outlets\u2019.", "Prism does not report. It reads what registered outlets published, keeps each report as it was, and links to it. The journalism belongs to the outlet that did it. What Prism adds is the grouping, the counts and the reading."],
   ["A quote is the article\u2019s words or it is not there.", "Quotes are checked against the article they came from before they appear. When a check fails the quote is dropped rather than paraphrased."],
   ["A correction is public.", "A story that was wrong is fixed and says so, with the date, the reason and what was wrong, and every correction is listed on the corrections page. Every earlier version of a story is kept and can be opened on it."],
@@ -176,11 +176,11 @@ export async function HowItWorks() {
         <div className="min-w-0">
           <h1 className="max-w-[16ch] text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>How Prism works</h1>
           <p className="mt-3 max-w-[46ch]" style={{ font: "var(--t-body-l)", color: "var(--ink-2)" }}>
-            Prism gathers the day&rsquo;s reports from the outlets it reads and keeps one story for each thing that happened: what each outlet reported, who said what in their exact words, and a summary written only from those reports. Below, one story from Today goes through it, step by step.
+            Prism gathers the day&rsquo;s reports from the outlets it reads and keeps one story for each thing that happened: what each outlet reported, who said what in their exact words, and a summary written only from those reports. Below, one story from today goes through it, step by step.
           </p>
           <div className="mt-[22px] flex flex-col gap-2.5 lg:flex-row">
             <a href="#reports" className="p-btn p-btn--primary p-btn--lg w-full lg:w-auto">Start with the reports</a>
-            <Link href="/feed" className="p-btn p-btn--secondary p-btn--lg w-full lg:w-auto">Read Today</Link>
+            <Link href="/feed" className="p-btn p-btn--secondary p-btn--lg w-full lg:w-auto">Read today&rsquo;s stories</Link>
           </div>
         </div>
         <Reveal delay={120} className="min-w-0">
@@ -194,7 +194,7 @@ export async function HowItWorks() {
             </div>
           ) : (
             <div className="p-card" role="status">
-              <p style={{ font: "var(--t-title)" }}>Today is unavailable right now.</p>
+              <p style={{ font: "var(--t-title)" }}>Today&rsquo;s stories cannot be loaded right now.</p>
               <p className="mt-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>The steps below still explain how it works; the examples return when the live feed reconnects.</p>
             </div>
           )}
@@ -234,13 +234,13 @@ export async function HowItWorks() {
           <Step id="said" n="04" title="Who said what, in their exact words." rule="Verbatim or absent. Every quote links to the line in the article."
             example={event && quote ? (
               <Said claims={[{ ...quote, claims: quote.claims.slice(0, 2) }]} sourceIndex={indexSources(event.sources)} />
-            ) : <Unavailable what="A verified quote" />}>
+            ) : <Unavailable what="A quote in its exact words" />}>
             <p>Prism pulls out what named people and bodies said, and keeps a quote only if the article prints the same words inside quotation marks. Each one names the speaker and their office as the article gave it, the outlet that carried it, and opens the article at that line.</p>
             <p>Many Indian-language reports print what was said without quotation marks. Prism shows those words when the article names who said them, labelled <em>reported</em> and never set as a quote.</p>
             {quote?.role && <p>Here: {quote.speaker}, {quote.role}.</p>}
           </Step>
 
-          <Step id="brief" n="05" title="A summary written from the reports below it." rule="Written by software from the reports. Why it matters is Prism's reading."
+          <Step id="brief" n="05" title="A summary written from the story&rsquo;s reports." rule="Written by software from the reports. Why it matters is Prism's reading."
             example={event && points.length > 0 ? (
               <div className="grid gap-3" style={{ borderTop: "2px solid var(--ink)", background: "var(--surface)", padding: "14px 18px 18px", borderRadius: "0 0 var(--r-lg) var(--r-lg)" }}>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -265,7 +265,7 @@ export async function HowItWorks() {
             example={event && brief ? (
               <LensFlip story={{ id: event.id, title: event.title, reports: event.sources.length, brief, points: watch, available: event.available_lenses ?? [] }} />
             ) : <Unavailable what="A closer reading" />}>
-            <p>A closer reading is a professional reading of a story: what a story means for a line of work. Flip it and a scan line re-inks the block; the facts beneath stay exactly where they were.</p>
+            <p>A closer reading says what a story means for one kind of work. Flip it and a scan line re-inks the block; the facts beneath stay exactly where they were.</p>
             <div className="mt-1"><LensRegistry /></div>
           </Step>
 
@@ -328,7 +328,7 @@ export async function HowItWorks() {
           <section className="grid justify-items-start gap-3.5 border-t pb-6 pt-12" style={{ borderColor: "var(--line)" }} aria-labelledby="final-title">
             <h2 id="final-title" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>Now read one for yourself.</h2>
             <div className="flex flex-wrap gap-2.5">
-              {event ? <Link href={`/story/${event.id}`} className="p-btn p-btn--primary p-btn--lg">Open the example story</Link> : <Link href="/feed" className="p-btn p-btn--primary p-btn--lg">Read Today</Link>}
+              {event ? <Link href={`/story/${event.id}`} className="p-btn p-btn--primary p-btn--lg">Open the example story</Link> : <Link href="/feed" className="p-btn p-btn--primary p-btn--lg">Read today&rsquo;s stories</Link>}
               <Link href="/onboarding" className="p-btn p-btn--secondary p-btn--lg">Set up my feed</Link>
             </div>
             <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>Free. No account needed to read.</p>

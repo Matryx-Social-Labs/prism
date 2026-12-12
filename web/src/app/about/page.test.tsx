@@ -83,7 +83,7 @@ describe("/about — how Prism works, on one live story", () => {
   it("still explains every step when the record is unreachable, and says so", async () => {
     fetchFeed.mockRejectedValue(new Error("offline"));
     render(await AboutPage());
-    expect(screen.getByText(/Today is unavailable right now/)).toBeInTheDocument();
+    expect(screen.getByText(/Today’s stories cannot be loaded right now/)).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(8);
     expect(screen.getAllByText(/is not available in the current window/).length).toBeGreaterThan(0);
   });
@@ -110,9 +110,9 @@ describe("/about — how Prism works, on one live story", () => {
     const text = document.body.textContent!;
     expect(text).not.toMatch(/international press|the wires/);
     // The prose names none; the registry beside it renders whatever the lens API returns.
-    expect(screen.getByText(/A closer reading is a professional reading of a story/).textContent).not.toMatch(/markets|security/i);
+    expect(screen.getByText(/A closer reading says what a story means for one kind of work/).textContent).not.toMatch(/markets|security/i);
     expect(text).not.toMatch(/watchlists|alerts|model/i);
-    expect(text).toMatch(/What can be paid for is depth and convenience: every lens on every story and more questions\./);
+    expect(text).toMatch(/What can be paid for is depth and convenience: every reading on every story and more questions\./);
   });
 
   it("defines the words a record uses, and offers the structured ways to report a problem", async () => {
@@ -134,7 +134,7 @@ describe("/about — how Prism works, on one live story", () => {
     const anchor = ORGANIZATION.correctionsPolicy.split("#")[1];
     expect(anchor).toBeTruthy();
     expect(document.getElementById(anchor)).not.toBeNull();
-    expect(screen.getByText(/written by machine, and says so/i)).toBeInTheDocument();
+    expect(screen.getByText(/headlines and summaries are written by software, and say so/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /hello@readprism\.news/i })).toBeInTheDocument();
   });
 });

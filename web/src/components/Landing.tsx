@@ -39,7 +39,7 @@ import { Ago } from "@/components/Ago";
  * every headline, count, quote and brief comes from the API, and a
  * section whose data is missing is left out rather than filled in.
  */
-const CTA = "Read Today";
+const CTA = "Read today’s stories";
 /** The three refusals a first visitor needs most: counts, quotes, no ratings (the rest are on /about). */
 const LANDING_REFUSALS = [0, 2, 4].map((i) => REFUSALS[i]);
 
@@ -169,7 +169,7 @@ function Hero({ evidence, leadRow }: { evidence: Evidence | null; leadRow: FeedI
         <div className="mt-3.5"><IndicName languages={evidence?.monitoredLanguages ?? null} /></div>
         <h1 className="mt-[18px] max-w-[16ch] text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>Follow the story, not the headlines.</h1>
         <p className="mt-3 max-w-[44ch]" style={{ font: "var(--t-body-l)", color: "var(--ink-2)" }}>
-          Prism gathers each story&rsquo;s reports from the outlets it reads, in English and Indian languages, onto one page. See who said what, word for word, and which outlets covered it.
+          Prism gathers each story&rsquo;s reports from the outlets it reads, in English and Indian languages, onto one page. See who said what, word for word, and which outlets reported it.
         </p>
         <div className="mt-[22px] flex flex-col gap-2.5 lg:flex-row">
           {/* data-cta: counted by UsageBeacon, one word each (common/usage.CTAS). */}
@@ -212,7 +212,7 @@ function Proof({ event, monitored, checkedAt }: { event: EventDetail; monitored:
       body: (
         <>
           <Said claims={[{ ...quote, claims: quote.claims.slice(0, 1) }]} sourceIndex={indexSources(event.sources)} />
-          <Link href={`/story/${event.id}#said`} className="p-btn p-btn--text -ml-1 text-[13.5px]">Every verified quote on this story</Link>
+          <Link href={`/story/${event.id}#said`} className="p-btn p-btn--text -ml-1 text-[13.5px]">All the exact words on this story</Link>
         </>
       ),
     },
@@ -268,8 +268,8 @@ function LiveNow({ evidence }: { evidence: Evidence | null }) {
     <section className="sc-shell pb-6 pt-14" aria-labelledby="live-title">
       <Reveal>
         <div className="flex items-baseline gap-3">
-          <h2 id="live-title" className="flex-1" style={{ font: "var(--t-display-m)" }}>More on Today</h2>
-          <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center gap-1 text-[14.5px]">All of Today <ArrowRight size={14} /></Link>
+          <h2 id="live-title" className="flex-1" style={{ font: "var(--t-display-m)" }}>More stories today</h2>
+          <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center gap-1 text-[14.5px]">All of today&rsquo;s stories <ArrowRight size={14} /></Link>
         </div>
       </Reveal>
       {live.length > 0 ? (
@@ -282,7 +282,7 @@ function LiveNow({ evidence }: { evidence: Evidence | null }) {
         </div>
       ) : (
         <p className="p-card mt-3" style={{ font: "var(--t-body)", color: evidence ? "var(--ink-2)" : "var(--danger)" }}>
-          {evidence ? "Nothing else is on Today yet." : "Today cannot be reached right now."}
+          {evidence ? "No other stories today yet." : "Today’s stories cannot be loaded right now."}
         </p>
       )}
     </section>
@@ -301,7 +301,7 @@ function Signature({ event }: { event: EventDetail | null }) {
           <p className="p-eyebrow" style={{ color: "var(--accent)" }}>Closer readings</p>
           <h2 id="lens-title" className="mt-2" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>The same facts, read for your work.</h2>
           <p className="mt-2.5" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            {story ? "A closer reading re-reads a story for a kind of work. Tap one: the facts stay where they are, only the reading changes." : "Every story can get a closer reading for your work. The story underneath never changes; only the reading does."}
+            {story ? "A closer reading reads the story for one kind of work. Tap one: the facts stay where they are, only the reading changes." : "Every story can get a closer reading for your work. The story underneath never changes; only the reading does."}
           </p>
           <p className="mt-2.5" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
             The general reading is free on every story. Professional readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every reading is open on Plus.
