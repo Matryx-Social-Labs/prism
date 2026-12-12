@@ -274,6 +274,47 @@ composite inside a composite.
    LLM budget floor, when less than two days of credit remain, and when items are given up
    after repeated permanent failures (`common/alerts.py`, 0.0.117.0).
 
+### Worker memory (T-090)
+
+The worker held 13.9 GB (Railway, December 2026; `anon` memory, not cache). The cause is the
+embedding model's working memory, not a leak: each ONNX run needs memory in proportion to
+batch × sequence length, fastembed's default batch of 256 put every chunk of a long article (and
+every window of a podcast episode) into one run, and the twelve enrichment slots ran the model at
+the same time. The process kept the high-water mark.
+
+Measured with `tools/worker_memory_replay.py` (12 slots as in production, 500 production article
+bodies, every 25th replaced by a 50,000-character one, three 120-window podcast calls; LLM calls
+stubbed), inside Linux (`python:3.12-slim`, the lockfile's packages, a 7 GB container cap):
+
+| Variant | Peak RSS | End RSS | Articles/s |
+|---|---|---|---|
+| Before (batch 256, no lock) | killed at 7 GB before article 100 | — | 0.26 (first 50) |
+| `MALLOC_ARENA_MAX=2` alone | killed at 7 GB before article 100 | — | — |
+| ONNX `enable_cpu_mem_arena=False` alone | killed at 7 GB near article 275 | — | — |
+| One embedding run at a time (lock) alone, 100 articles | 6.4 GB | 5.9 GB | 0.11 |
+| Batches of 16 alone, 100 articles | 3.4 GB | 3.4 GB | 0.21 |
+| Lock + batches of 16, 100 articles | 2.4 GB | 2.4 GB | 0.12 |
+| Lock + batches of 16 + `MALLOC_ARENA_MAX=2`, 100 articles | 2.1 GB | 2.1 GB | 0.11 |
+| The same, all 500 articles | 2.2 GB | 2.2 GB | 0.12 |
+| **Shipped** (batches take turns on the event loop), 100 articles | 2.2 GB | 2.1 GB | 0.12 |
+
+The loaded model alone is 1.5 GB. Shipped: `common/embeddings.py` embeds in batches of 16
+(`EMBED_BATCH`), one batch at a time (async callers take turns per batch on the event loop), and the image sets `MALLOC_ARENA_MAX=2`. The arena switch is not
+shipped: with the lock it used more memory and ran slower. The lock caps embedding at one ONNX
+session's `PRISM_EMBED_THREADS` (default 4) cores, so the replay, which does nothing but embed, is
+slower; production averages 0.19 vCPU, so the extract call, not the embedding, sets its pace.
+If a backlog ever waits on embedding, raise `PRISM_EMBED_THREADS` (a redeploy, no code).
+
+**The figure.** The worker's `/healthz` answers `{"status": "ok", "rss_bytes": N}`: resident bytes
+of the worker process from `/proc/self/statm` (null off Linux). It is total resident memory (anonymous plus file-backed pages, the model included); in the replay
+it read about 45 MB above `anon`, because onnxruntime holds the model in anonymous memory. Read it with
+`railway ssh --service worker -- sh -c 'curl -s localhost:$PORT/healthz'`. `/admin/pipeline` does not
+show it yet: that needs the worker to publish it to Redis and the API and the page to read it.
+
+**Founder follow-up (FOUNDER-TODO S-20).** A week after the promote, read the worker's memory on
+Railway; then set a memory limit on the worker at twice that steady state, so a regression
+restarts the worker instead of growing the bill.
+
 ### 2.4 Verify
 
 - Both services deploy green; `https://<api-domain>/healthz` returns `{"status":"ok"}`.
