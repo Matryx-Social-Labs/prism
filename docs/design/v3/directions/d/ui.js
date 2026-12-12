@@ -949,6 +949,36 @@
     if (document.fonts) document.fonts.addEventListener('loadingdone', function () { UI.fit(root); }); // a late face changes the names' widths, not the root's
   };
 
+  // ---- Shared by the phase pages (ui-2c.js, ui-2d.js): their spec strings, the times, the languages, the boards' notes ----
+  UI.lx = lx;
+  UI.strings = function (S) { // a spec's English strings in every frame (ruling X3): marked, so the element that holds one writes lang="en"
+    return function (key, vars) {
+      vars = vars || {};
+      var x = UI.ltr(S[key]).replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
+      return P.params.lang === 'en' ? x : UI.en(x);
+    };
+  };
+  UI.times = function () { // spec 03's daily times, every half hour 07:00-21:30
+    var o = [];
+    for (var m = 7 * 60; m <= 21 * 60 + 30; m += 30) { var x = ('0' + Math.floor(m / 60)).slice(-2) + ':' + (m % 60 ? '30' : '00'); o.push([x, x]); }
+    return o;
+  };
+  // spec 04's order: the interface language, English, then the API's list. codes: an order fixed earlier (the step keeps
+  // the order it opened with). Each item: [code, own name, its lang, its name in the interface language or null]
+  UI.langItems = function (codes) {
+    var ui = P.params.lang, names = new Intl.DisplayNames([ui], { type: 'language' });
+    codes = codes || [ui].concat(ui === 'en' ? [] : ['en']).concat(P.data().languagesRead.map(function (x) { return x[0]; }).filter(function (c) { return c !== ui && c !== 'en'; }));
+    return codes.map(function (c) { var own = P.langName(c), sec = names.of(c); return [c, own, c, sec === own || c === ui ? null : sec]; });
+  };
+  UI.note = function (x, b) { return '<p class="note"' + la('en') + '>' + (b ? '<b>' + esc(x) + '</b>' : esc(x)) + '</p>'; };
+  UI.spec = function (sid, title, ref, body) { return '<section class="spec" id="' + sid + '"><h2' + la('en') + '>' + esc(title) + '</h2>' + UI.note(ref) + body + '</section>'; };
+  UI.inLangs = function (fn, langs, wrap) { // one cell per language, the page's language swapped while each is drawn
+    return '<div class="' + wrap + '">' + langs.map(function (l) {
+      var page = P.params.lang; P.params.lang = l;
+      try { return '<div class="cell" lang="' + l + '" dir="' + P.dirOf(l) + '">' + fn(l) + '</div>'; } finally { P.params.lang = page; }
+    }).join('') + '</div>';
+  };
+
   // ---- Faces for P.ready: the families each script drawn on the page needs ----
   var SCRIPTS = [[/[A-Za-z]/, 'latin', ['Newsreader', 'Anek Latin', 'Geist Mono']], [/[ऀ-ॿ]/, 'deva', ['Noto Serif Devanagari', 'Anek Devanagari']],
     [/[ಀ-೿]/, 'knda', ['Noto Serif Kannada', 'Anek Kannada']], [/[؀-ۿ]/, 'arab', ['Noto Nastaliq Urdu']], [/[ঀ-৿]+/, null, ['Noto Serif Bengali', 'Anek Bangla']],

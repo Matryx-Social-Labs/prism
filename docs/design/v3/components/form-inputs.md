@@ -5,8 +5,9 @@
 Form inputs are the few places where a reader tells Prism something: an email address, a time for the daily
 edition, whether a story's alerts are on, how often an email comes, which languages to read the news in. There are
 four: a **text field** (the email field), a **select** (the daily time, the interface language), a **switch** (a
-setting that takes effect the moment it is pressed) and **choice rows** (one of a few, or several of a list, settled
-by a later Save or Turn on). Every state is said in words: a label above every input, the switch's "On" or "Off",
+setting that takes effect the moment it is pressed) and **choice rows** (one of a few, or several of a list). A
+choice inside a settings row of `/you` applies at once and is announced; a choice inside a task sheet waits for its
+action, Save or Turn on (ruling R4, README decision 44). Every state is said in words: a label above every input, the switch's "On" or "Off",
 an error as a sentence under its field. The 2 px ink edge means chosen and nothing else, so an error never borrows
 it. The search field is not here: it is [`search.md`](search.md)'s.
 
@@ -73,12 +74,14 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 - **Switch.** Only where the press takes effect at once (ruling B1, DESIGN.md Lines): `Alerts for this story` in
   what opens from `Following` (spec 02), and `/you`'s settings (spec 03's daily edition, Stories you follow, Per
   story; spec 02's privacy switch).
-- **Choice rows, single.** One of a few: spec 03's Email `Daily · Weekly · Off`, spec 04's `Read Prism in` in
-  onboarding. The edge and the weight mark the chosen row; no check (the lens sheet's chosen row is the same form).
+- **Choice rows, single.** One of a few: spec 03's Email `Daily · Weekly · Off` and `Theme` (`System · Light ·
+  Dark`) on `/you`, which apply at once with `Saving…` in the group's status (R4); spec 04's `Read Prism in` in
+  onboarding, which applies at once by re-rendering the step. The edge and the weight mark the chosen row; no check
+  (the lens sheet's chosen row is the same form).
 - **Choice rows, multiple.** Several of a list, settled by a later action: spec 04's `Read the news in` (Save,
-  Cancel) and spec 03's explanation (Turn on, Not now; ruling F1). The check and the edge; the group says in words
-  that several may be chosen (spec 04's sentence does; the explanation's group, named by its sheet's title, has no
-  such sentence yet: Open 3).
+  Cancel) and spec 03's explanation (Turn on, Not now; ruling F1, R1). The check and the edge; the group says in
+  words that several may be chosen (spec 04's sentence does; the explanation's group, named by its sheet's title,
+  says `Choose any that apply.`, PRODUCT.md V-40).
 
 ## States
 
@@ -88,11 +91,11 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 | hover | does not apply: nothing changes under a pointer | the `flood-reader` tone over the row, gated | the same | in CSS |
 | pressed | does not apply | 6% ink over the row, at once; the knob moves on `primitive.duration.press` | 6% ink over the row | drawn |
 | focus | the edge turns `ink`, the 2 px ring and its ground halo, on the field's own corners | the ring and its halo round the row | the ring and its halo on the row, never on the hidden input; a chosen row keeps its own full edge inside the ring; a single choice draws it on the chosen row | drawn |
-| disabled | does not apply: only a button is ever disabled (DESIGN.md Numbers). A switch the browser blocks stays operable and opens spec 03's explanation | as the field | as the field | |
-| busy | "Saving…" replaces the help, in `ink`, in the field's polite status (`role="status"`, in the page empty before); the group `aria-busy="true"`, the input `readonly` (spec 03) | spec 03's "Saving…" in place of the sentence | not drawn: a choice is settled by its sheet's action, which goes busy | the field drawn; the switch's not yet drawn in D: gallery, phase 4a |
+| disabled | does not apply: only a button is ever disabled (DESIGN.md Numbers). A switch the browser blocks stays operable and opens spec 03's explanation: it is then a button with `aria-haspopup="dialog"`, not `role="switch"`, drawn with its stored value and that value at the end of its description; it does not move (README decision 55) | as the field | as the field | |
+| busy | "Saving…" replaces the help, in `ink`, in the field's polite status (`role="status"`, in the page empty before); the group `aria-busy="true"`, the input `readonly` (spec 03). A select at once on `/you` (`Time`): "Saving…" in the row's own status line (`p.lr-st`, in the page empty before); when it clears, the daily switch's sentence takes the new time | spec 03's "Saving…" in place of the sentence | in a settings row (R4): "Saving…" in the group's status line, in the page empty before; in a task sheet: the sheet's action goes busy | the field drawn; the Time row in `d/you.html`; the switch and the choice group on `d/components-2d.html` |
 | selected | the select shows its chosen option; a field has no selected state | on: the `ink` track, the `ground` knob at the inline end, the word "On" in `ink` | single: the 2 px edge, `ink`, 600; multiple: the check too, a run as one edge | drawn, two and three adjacent rows in a run, right to left too |
 | empty | an empty field shows its label and help; the placeholder is never the label (D draws none) | does not apply: a switch is always on or off | a multiple choice with none chosen is a valid answer where its sentence says so ("Choose none to see every language", spec 04) | drawn |
-| error | the words written into the field's `role="alert"` (in the page empty before), under the help, which stays; `aria-invalid="true"` on the input; the edge stays the hairline, never the 2 px edge ("Enter a valid email address.", spec 03) | could not save: "That did not save. Try again." under the row, and the switch returns to what it was (spec 03) | the same, under the group | the field drawn; the others: not yet drawn in D: gallery, phase 4a |
+| error | the words written into the field's `role="alert"` (in the page empty before), under the help, which stays; `aria-invalid="true"` on the input; the edge stays the hairline, never the 2 px edge ("Enter a valid email address.", spec 03) | could not save: "That did not save. Try again." under the row, and the switch returns to what it was (spec 03) | the same, under the group | the field drawn; the switch, the select and the choice group on `d/components-2d.html`; the moment an alert fills: gallery, phase 4a |
 
 ## Sizes per size class
 
@@ -114,7 +117,13 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
   T-046. The knob's place and the fill repeat the word and never replace it.
 - **A switch only where the press takes effect at once.** A setting that waits for Turn on or Save is choice rows,
   so no word says "On" for something that is not on (ruling F1).
-- **A multiple choice says so in words** (DESIGN.md Lines): spec 04's sentence does it for languages.
+- **At once in a settings row, on its action in a task sheet** (R4). A switch, a select or single choice rows in a
+  row of `/you` save on the press and say so (`Saving…` in a status line there from the start; on failure "That did
+  not save. Try again." under the row or the group, the control returned to what it was). The same rows inside a
+  task sheet change nothing until its action (`Save`, `Turn on`); Cancel, Escape and the scrim leave what was
+  stored. A switch whose press needs a permission not yet given does not move: it opens spec 03's explanation (R5).
+- **A multiple choice says so in words** (DESIGN.md Lines): spec 04's sentence does it for languages; elsewhere
+  `Choose any that apply.` (PRODUCT.md V-40).
 - **Lengths.** None is fixed by DESIGN.md or D. Labels, sentences and choices wrap and are never cut; the state
   word keeps the longer word's width so a long translation never moves the capsule.
 - **Devanagari and Kannada.** The script's floor and leading (`primitive.lineHeight.indic`) on every line; a
@@ -187,7 +196,8 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 
 Right:
 - `Alerts for this story` as a switch in what opens from `Following`, with "On" beside the capsule.
-- `Email` as single choice rows `Daily · Weekly · Off`, the chosen one with the 2 px edge.
+- `Email` as single choice rows `Daily · Weekly · Off` on `/you`, the chosen one with the 2 px edge, saved on the
+  press with `Saving…` in the group's status.
 - `Read the news in` as multiple choice rows with the check, its sentence above them, then Save and Cancel.
 - The time as a native select with "IST" beside it as text.
 - "Enter a valid email address." under the field's help, the edge unchanged, the next label well below it.
@@ -226,14 +236,15 @@ Differences from `docs/design/specs/02-follow.md`, `03-notifications.md` and `04
    "Both switches off" state becomes neither row chosen, with the same line `Choose at least one, or Not now.` A
    founder question, with the critic's reason.
 2. **Spec 03 and spec 02: turning a switch on with no permission yet** opens the explanation, so that press does not
-   take effect at once, against the switch rule above. D does not wire it (a sheet does not open another sheet:
-   follow-control.md Open 11). Phase 3.
+   take effect at once. Ruled (R5, README decision 45): the switch does not move and turns on only when permission
+   is granted. Built on `/you` (`d/you.html?device=off|blocked`); from Following's panel (the panel closes first,
+   then the sheet) not built: phase 3.
 
 Other open items:
 
-3. **The explanation's two rows carry no sentence** saying several may be chosen (DESIGN.md Lines asks for one);
-   spec 03 gives none and none is invented. The group now takes its name from the sheet's title (ruling X11); the
-   sentence stays T-046's.
+3. **The explanation's sentence saying several may be chosen**: answered by PRODUCT.md V-40, `Choose any that
+   apply.`, built in phase 2d-i as the group's description; the group keeps its name from the sheet's title (ruling
+   X11).
 4. **No token** for the text field's 48 px height, its text's 1.3 leading or a choice row's second-line 1.4 leading.
    Phase 4a.
 5. **"On" and "Off"** are derived from spec 03's wording, not spec strings; English in every language (ruling B7).
@@ -248,15 +259,22 @@ Other open items:
    alert empty; the error frames hold their words, as static frames. Phase 3, and the gallery (phase 4a) draws the
    moment it fills.
 8. **"Saving…" for a switch or a select**, and "That did not save. Try again." under a changed switch or select row:
-   not yet drawn in D (the Follow control's is drawn, in a head and in a row): gallery, phase 4a.
+   drawn on `d/components-2d.html` (phase 2d-i) and, for `Time`, live in `d/you.html`; a switch in the page redraws
+   at once with no busy word, and the moment an alert fills is the gallery's (phase 4a).
 9. **The check marks a chosen row, "Read" and a done toast.** Settled in DESIGN.md Iconography: the check means
    "yes" and never stands alone; it sits beside the word or the edge that says what is affirmed ("Read"; a chosen
    row's label and edge; a toast's sentence). One icon, one meaning.
-10. **Medium, and `/you`'s settings page**: phase 3.
+10. **Medium**: phase 3. `/you`'s settings page is [`settings-row.md`](settings-row.md) and
+    [`../pages/settings.md`](../pages/settings.md) (phase 2d-i); its column's width is phase 3's (R10).
 11. **Text metrics were measured with web fonts blocked** in most runs (fallback fonts); widths, lines and heights
     need a re-measure with the fonts loaded in phase 4a.
-12. **"Read Prism in" changes the page on an arrow press**: in Chromium on Windows and Linux an arrow key on a closed
-    select changes the value, and so the language. The spec's "Choosing one changes this page at once" meets 3.2.2;
-    committing on Enter or blur, or a choice-row sheet with Save, is phase 4a's.
+12. **Closed: "Read Prism in" changed the page on an arrow press** (in Chromium on Windows and Linux an arrow key on
+    a closed select changes the value). Since phase 2d-i's fix round a pointer's choice applies at once and an arrow
+    key's waits for Enter or for focus to leave the select (3.2.2, ruling F10); the reload returns focus to it.
 13. **Switches side by side** on the board are 4 px apart (the row's negative margin); the 8 px rule holds for the
     visible capsule and for stacked rows. A board gap, phase 4a.
+14. **An unchosen choice row has no visible boundary** (accessibility review M6, 1.4.11, 3.3.2): `.ch` draws no edge
+    and no box until chosen, so in "Choose any that apply" a row's being tickable shows only on focus. The chosen
+    row's edge and check make the state perceivable; the empty row as a control is not. Phase
+    2c's drawn comparison chose this form and phase 2d-i keeps it (ruling F12); a 3:1 empty box (`ink-3`) on every
+    row is the proposal. Owner: phase 4a.

@@ -6,8 +6,8 @@ DESIGN.md wins and the spec lists the difference under **Open**. Values are name
 [`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
 names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
 contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a, 2b and 2c measurements in the repo,
-[`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md)
-and [`../measurements/phase-2c.md`](../measurements/phase-2c.md), cited by file and section (phase 2b's fix round is
+[`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md),
+[`../measurements/phase-2c.md`](../measurements/phase-2c.md) and [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md), cited by file and section (phase 2b's fix round is
 phase-2b §9; phase 2c's sections are cited by name, its fix round is "Fix round").
 The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
 
@@ -41,11 +41,15 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 | [`link.md`](link.md) | the five link forms, the one underline set, what underline means, no visited style | 2c | written |
 | [`icon-button.md`](icon-button.md) | not in this system: where each need goes, the quiet control with icon | 2c | written |
 | [`tabs.md`](tabs.md) | not in this system: no tabs, no segmented control but the lens bar; where each need goes | 2c | written |
+| [`settings-row.md`](settings-row.md) | the row of `/you` and its ledger: onward, switch, select at once, Change, fact, state line, choice rows at once, Sign out | 2d-i | written |
+| [`language-picker.md`](language-picker.md) | spec 04's two questions: the onboarding step, the `/you` rows, the `Read the news in` sheet | 2d-i | written |
+| [`notification-explanation.md`](notification-explanation.md) | spec 03's offer, the explanation sheet and its blocked and email forms, the state on `/you` | 2d-i | written |
 
-Phase 2c's nine partly built components are written. Later batches (2d new components) add rows here and follow
-the template below.
+Phase 2c's nine partly built components and phase 2d-i's three new ones are written; their measurements are in
+[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and the `/you` page's behaviour in
+[`../pages/settings.md`](../pages/settings.md). Later batches add rows here and follow the template below.
 
-## Decisions every spec carries (orchestrator, phases 2a, 2b and 2c, and their fix rounds)
+## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c and 2d-i, and their fix rounds)
 
 These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
@@ -177,7 +181,7 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 38. **Choice rows** (B2, B3): the real input visually hidden, the row its label; never a native radio or checkbox.
     A chosen row in a single choice is the 2 px ink edge, ink and 600 (Urdu 400: the edge alone); in a multiple
     choice the check icon too, and a run of adjacent chosen rows draws one edge round the run. A multiple choice
-    says in words that several may be chosen (spec 03's explanation has no such sentence yet: form-inputs.md Open 3).
+    says in words that several may be chosen (the explanation's is `Choose any that apply.`, PRODUCT.md V-40: decision 49).
     A group with no legend is named by its sheet's title (`aria-labelledby`). Under forced colours a chosen row is
     Highlight with HighlightText on both its lines.
 39. **A field's error is words** (R4 4A, M9): a sentence at weight 400 under the field's help (which stays), written
@@ -204,6 +208,67 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     names a mask by its token's custom property, never a literal (the token check fails otherwise). A failed load
     is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
     phase 3's ([`photograph.md`](photograph.md)).
+
+Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
+
+42. **The settings row** (hybrid rows 2 to 5): a row shows its current value in words at its end; a list value and
+    a `Change` row's value sit on the line under the name, and under 375 px every value does. One control per row:
+    the row is a link, a switch, a select at once, or plain text with a visible quiet `Change` named
+    `Change {setting}`. Rows abut in a ledger, a hairline between them meeting the column's edges; a group is a
+    section rule and its name, `component.settings.group` above it; `Sign out` is quiet words, last and apart
+    ([`settings-row.md`](settings-row.md)).
+43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
+44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
+    (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
+    status line there from the start (a switch's `Saving…` is drawn on the board only; on the page only `Time` shows it) (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
+    ([`form-inputs.md`](form-inputs.md)).
+45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
+    form) and turns on only when permission is granted. From Following's panel the panel closes first, then the
+    sheet opens (not yet built: phase 3). How a gated switch is exposed: decision 55.
+46. **Chosen times and policy hours are in the text voice** (R6): `07:30`, `22:00`, `IST` in a setting or a
+    sentence. Mono stays for provenance times; this narrows decision 28's "mono is for times only".
+47. **A confirmation is said in place** (R7): `Alerts are on.` as a `role="status"` line where the offer stood or at
+    the top of `/you` · Notifications; never a toast with an action (decision 10).
+48. **Language names come from the API's list** (R8): the own name in its script with its `lang`, the interface
+    language's name as a second line; never a code such as `EN` and never a flag.
+49. **The explanation's kinds are multiple choice rows** (R1), not switches, and wait for `Turn on`; the group says
+    `Choose any that apply.` (PRODUCT.md V-40). Spec 03's "two switches" stays a founder question.
+50. **Stored per-story values are never overwritten** (critic's fix 1): blocked, never asked or `Stories you follow`
+    off, the `Per story` switches show what the reader stored, under `Alerts are off on this device.` (spec 03
+    States and rule 8). After a grant too, which differs from spec 03 rule 7: put to the founder
+    ([`notification-explanation.md`](notification-explanation.md), "Differs from spec 03").
+51. **Desktop `/you` is one `component.shell.column` column without a rail** (R11). The rail is the one question
+    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it. Where the column stands:
+    decision 56.
+52. **The language step's actions stay in reach** (hybrid row 6, fixes 7 and 8): on a phone pinned at the foot,
+    opaque and the screen's full width; past 128 px, decision 57; nothing pinned under 480 px high; from 1024 the
+    step splits, question 1 and the actions beside the list. No search.
+53. **Two tokens** (R13): `component.settings.row` (12, `primitive.space.3`) and `component.settings.group` (40,
+    `primitive.space.7`). Urdu names in a run reuse `primitive.lineHeight.urdu` (1.9); no second Urdu leading.
+54. **The profile group is not redesigned** (R2, R14): `State`, `Profession`, `Subjects` are plain rows with their
+    value in words (`Not set`), no lens and no hue; the live label `State` stays, PRODUCT.md V-37 (`Where`) is
+    recorded in [`settings-row.md`](settings-row.md) Open for T-083, which specifies the group. Amended by the fix
+    round (F5): the selects hold the product's own lists, and `Subjects` goes onward to where subjects are chosen
+    today, so no control on the page does nothing.
+
+Phase 2d-i, fix round after the reviews (rulings F1 to F15, 2026-12-12):
+
+55. **A gated switch is a button that opens a dialog** (F4, amends 45). While the device is off or blocked, every
+    switch whose On needs the permission (`The daily edition`, `Stories you follow`, and each story's switch stored
+    Off) is exposed as a button, not `role="switch"`: `aria-haspopup="dialog"`, its stored `On` or `Off` the end of
+    its description, drawn in the switch's form with that value. A press opens the explanation (blocked: the blocked
+    sheet); it does not move. A story's switch stored On stays a live switch (turning it off is free, decision 50).
+    Turning a story On while `Stories you follow` is off turns `Stories you follow` on and says so in the status
+    line (spec 03 rule 8). ([`settings-row.md`](settings-row.md).)
+56. **The `/you` column starts at the page's start edge** (F6, amends 51 and R11's "centred"): where D's other pages
+    start theirs, x 72 at 1440, 680 wide, not centred. Still no rail.
+57. **Past 128 px the step's foot holds the main action alone** (F8, amends 52): when the full foot would pass
+    128 px (200% text), it stays pinned with only the main action and `Skip for now` ends the list; the main action's
+    label may wrap (two lines in a 105 px foot at 320 × 640). Only if the main action alone passes 128 px does the
+    foot unpin. ([`language-picker.md`](language-picker.md).)
+58. **A page heading is the record voice** (F15): the `h1` of a page (`You`, `Your languages`) is Newsreader, as on
+    every D page; nothing else on these pages is serif. Amends the ruling "only the `You` heading" to "only page
+    headings". The same ruling has Theme's change announced in a status line (Open: string for T-046).
 
 ## Size classes
 

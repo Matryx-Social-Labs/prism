@@ -453,6 +453,10 @@
       "max-height-centred": { "$type": "dimension", "$value": { "value": 720, "unit": "px" }, "$description": "A modal sheet's most height from 1024, where it is centred over the dimmed page: min(85vh, this).", "$extensions": { "prism": { "css-var": "--sheet-max-h-centred" } } },
       "shift": { "$description": "Where a sheet rises from: a percentage of its own height, which DTCG cannot type.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--sheet-shift", "overrides": { "reduced-motion": "0px" } } } }
     },
+    "settings": {
+      "row": { "$type": "dimension", "$value": "{primitive.space.3}", "$description": "/you: a settings row's block padding (12 px); rows abut, a hairline between them.", "$extensions": { "prism": { "css-var": "--settings-row" } } },
+      "group": { "$type": "dimension", "$value": "{primitive.space.7}", "$description": "/you: the space above each group's section rule (40 px).", "$extensions": { "prism": { "css-var": "--settings-group" } } }
+    },
     "toast": {
       "width": { "$type": "dimension", "$value": { "value": 420, "unit": "px" }, "$description": "A toast's most width.", "$extensions": { "prism": { "css-var": "--toast-w" } } },
       "shift": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "prism": { "css-var": "--toast-shift", "overrides": { "reduced-motion": "0px" } } } }

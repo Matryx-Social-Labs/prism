@@ -36,7 +36,7 @@ anchored modal contradicts itself (a scrim says "modal", an anchor says "attache
 ## Anatomy
 
 The task sheet is sheet.md's anatomy plus its actions (`.panel-acts`: full-width buttons, `primitive.space.2`
-apart, `primitive.space.5` above; the main action filled). A task sheet's actions stand outside the scrolling body,
+apart, `primitive.space.2` below the scrolling body, phase 2d-i; the main action filled). A task sheet's actions stand outside the scrolling body,
 at the sheet's foot, always in view; only the body scrolls ([phase-2c.md](../measurements/phase-2c.md), Fix round
 after the final review). From 1024: all corners `primitive.radius.sheet`, at most
 `component.sheet.width` and `min(85vh, component.sheet.max-height-centred)`.
@@ -68,7 +68,7 @@ after the final review). From 1024: all corners `primitive.radius.sheet`, at mos
 | hover | does not apply to the surface; controls inside take their own | the same |
 | pressed | does not apply to the surface | the same |
 | focus | the ring and halo on the focused control; the title's ring and halo at `primitive.stroke.ring-offset`, the title padded `primitive.space.2` inline and taken back by an equal negative margin, so the ring clears its glyphs | the same |
-| disabled | does not apply; inside, only a button in its `aria-disabled` form (spec 03: Turn on with nothing chosen) | does not apply |
+| disabled | does not apply; inside, only a button in its `aria-disabled` form (spec 03: Turn on with nothing chosen), its reason written into a `role="status"` line under it that is in the sheet from the start, empty and `position: absolute` until written (phase 2d-i; it was `display: none`, which a reader does not announce) | does not apply |
 | busy | the main action busy in place, its fill kept ("Turning on…", `aria-busy`, `aria-disabled`) | on Unfollow the panel closes, the control reads `Unfollowing…`, then `Follow`, and the toast says "Unfollowed." |
 | selected | does not apply to the sheet; its choice rows mark their own | the switch's "On" |
 | empty | does not apply: a sheet is never opened empty | does not apply |
@@ -160,12 +160,13 @@ Differences from specs 02 to 04, which are not edited:
 Other open items:
 
 4. **The centred sheet is placed by phase 3** in the layouts; medium keeps the foot sheet until then.
-5. **The task sheet's save error** and the explanation's blocked body and its "Check {address} and confirm" body (the cannot-notify body is drawn): not yet drawn in D: gallery,
-   phase 4a.
-6. **A sheet that opens another sheet** (the alerts switch with no permission opening the explanation) is not ruled
-   (follow-control.md Open 11). Phase 3.
+5. **The task sheet's save error**: not yet drawn in D: gallery, phase 4a. The explanation's blocked body and its
+   "Check {address} and confirm" body are drawn in phase 2d-i (`d/you.html?f=offer&sheet=blocked`, and after `Send
+   by email` signed out).
+6. **A sheet that opens another sheet** (the alerts switch with no permission opening the explanation): ruled R5
+   (README decision 45), the panel closes first, then the sheet opens; not built (follow-control.md Open 11). Phase 3.
+   `Use email instead` closes the blocked sheet and opens `Get told by email`, never one over the other.
 7. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
    fonts); they need a re-measure with the fonts loaded in phase 4a.
-8. **The explanation's choice group** is named by its sheet's title (ruling X11) but carries no sentence saying
-   several may be chosen; spec 03 gives none and none is invented ([`form-inputs.md`](form-inputs.md) Open 3,
-   T-046).
+8. **The explanation's choice group** is named by its sheet's title (ruling X11) and described by `Choose any that
+   apply.` (PRODUCT.md V-40), built in phase 2d-i ([`notification-explanation.md`](notification-explanation.md)).

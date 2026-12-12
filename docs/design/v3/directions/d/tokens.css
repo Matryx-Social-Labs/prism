@@ -33,6 +33,7 @@
   --mask-band: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
   --mask-band-d: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
   --mask-band-d-rtl: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+  --settings-row: var(--s-3); --settings-group: var(--s-7); /* /you: a settings row's block padding; the space between its groups (R13) */
   --sheet-w: 520px; --sheet-anchor-w: 360px; --sheet-max-h-centred: 720px; --toast-w: 420px; --rep-gutter: 3.25rem; --node: 11px;
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
@@ -675,10 +676,10 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   transition: background-color var(--t-press) ease, border-color var(--t-press) ease; }
 .sw-t::after { content: ""; position: absolute; top: 50%; inset-inline-start: var(--s-1); width: var(--s-4); height: var(--s-4); border-radius: 50%; background: var(--ink-2);
   translate: 0 -50%; transition: translate var(--t-press) var(--ease-out), background-color var(--t-press) ease; }
-.sw[aria-checked="true"] .sw-w { color: var(--ink); }
-.sw[aria-checked="true"] .sw-t { background: var(--ink); border-color: var(--ink); }
-.sw[aria-checked="true"] .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
-.sw[aria-checked="true"]:dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
+.sw:is([aria-checked="true"], [data-on]) .sw-w { color: var(--ink); }
+.sw:is([aria-checked="true"], [data-on]) .sw-t { background: var(--ink); border-color: var(--ink); }
+.sw:is([aria-checked="true"], [data-on]) .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
+.sw:is([aria-checked="true"], [data-on]):dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
 :is(.sw, .ch):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 /* choice rows: one row a choice, the row the input's label; chosen is the 2 px ink edge, ink and 600 (a check icon too
    when several may be chosen); the input itself is visually hidden, its focus drawn on the row */
@@ -690,7 +691,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   color: var(--ink-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ch + .ch { border-top: var(--hairline) solid var(--hair); }
 .ch-t { display: grid; flex: 1; min-width: 0; }
-.ch-s { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.ch-l { line-height: var(--lh-b, 1.3); } /* a name in another script takes its own leading (Urdu 1.9, Indian 1.6), not the row's (2d fix 6) */
+.ch-s { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.4) var(--f-text); color: var(--ink-2); }
 .ch-k { visibility: hidden; flex: none; }
 .ch:has(input[type="radio"]) .ch-k { display: none; } /* one choice: the edge alone; several: the check too */
 .ch:has(input:checked) { color: var(--ink); font-weight: var(--w-strong); box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink); border-color: transparent; }
@@ -709,7 +711,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .ch:has(input:checked) + .ch:has(input[type="checkbox"]:checked):has(+ .ch input:checked) {
   box-shadow: inset calc(2 * var(--hairline)) 0 var(--ink), inset calc(-2 * var(--hairline)) 0 var(--ink); border-radius: 0; }
 /* focus on a row's hidden input brings the whole row and its ring into a scrolling sheet's view (ui.js, focusin) */
-.ch { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); }
+.ch, .tf-i { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); } /* scrolled to, the ring clears a sheet's edge (2d fix round) */
 @supports selector(:has(*)) { .ch input:focus-visible { outline: none; box-shadow: none; } } /* drawn on the row; the chosen state needs :has too */
 .ch:has(input:focus-visible), .ch.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
@@ -719,8 +721,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   .ch:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .ch:has(input:checked) :is(.ch-k, .ch-l, .ch-s) { color: HighlightText; } /* forced-color-adjust: none reaches the lines too */
   .sw-t::after { forced-color-adjust: none; background: CanvasText; }
-  .sw[aria-checked="true"] .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
-  .sw[aria-checked="true"] .sw-t::after { background: HighlightText; }
+  .sw:is([aria-checked="true"], [data-on]) .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .sw:is([aria-checked="true"], [data-on]) .sw-t::after { background: HighlightText; }
 }
 @media (hover: hover) and (pointer: fine) { :is(.sw, .ch):hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); } }
 @media (hover: hover) and (pointer: fine) {
@@ -773,7 +775,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
    The actions stand outside the scrolling body, at the sheet's foot, always in view (final review H2); the body's
    foot padding and theirs keep the gap and the foot the same as when they sat inside it */
 .panel-body > * + * { margin-top: var(--s-4); }
-.panel-acts { flex: none; display: grid; gap: var(--s-2); padding: calc(var(--s-5) - var(--s-4)) var(--s-4) var(--s-4); }
+.panel-acts { flex: none; display: grid; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-4); } /* s-2 above: a row scrolled to the body's edge stays 8px from the first action (2d; was 4px) */
 .panel-acts .btn { width: 100%; }
 .panel-acts--pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); } /* two answers offered equally (spec 02's ask): side by side, stacked only where they cannot share a line */
 .group li > .btn { flex: none; }
