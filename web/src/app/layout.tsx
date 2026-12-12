@@ -18,7 +18,10 @@ import "./globals.css";
 //
 // The record — headlines, titles, quotes, hero figures: Newsreader (drawn for
 // news, optical sizes), then a Noto Serif per Indic script and Nastaliq for Urdu.
-const newsreader = Newsreader({ subsets: ["latin"], weight: "variable", style: ["normal", "italic"], axes: ["opsz"], variable: "--font-newsreader" });
+// The three Latin faces' metric fallbacks are hand-written in globals.css (next's
+// own have no unicode-range and drew Urdu in local Times/Arial); `fallback` names
+// them so each --font-* variable still carries face + fallback.
+const newsreader = Newsreader({ subsets: ["latin"], weight: "variable", style: ["normal", "italic"], axes: ["opsz"], variable: "--font-newsreader", adjustFontFallback: false, fallback: ["Newsreader Fallback"] });
 // The Indic faces are unicode-ranged to their script and not preloaded: the
 // browser fetches one only when a glyph needs it. next/font has no metrics for
 // them, so it cannot size a fallback (adjustFontFallback off, as before).
@@ -38,7 +41,7 @@ const recordUr = Noto_Nastaliq_Urdu({ subsets: ["arabic"], weight: "variable", v
 // design across Latin, Devanagari, Kannada, Tamil, Telugu, Bangla, Gujarati,
 // Gurmukhi, Malayalam and Odia;
 // Noto Naskh Arabic for Urdu.
-const readLatin = Anek_Latin({ subsets: ["latin"], weight: "variable", variable: "--font-anek-latin" });
+const readLatin = Anek_Latin({ subsets: ["latin"], weight: "variable", variable: "--font-anek-latin", adjustFontFallback: false, fallback: ["Anek Latin Fallback"] });
 const readHi = Anek_Devanagari({ subsets: ["devanagari"], weight: "variable", variable: "--font-anek-devanagari", preload: false, adjustFontFallback: false });
 const readKn = Anek_Kannada({ subsets: ["kannada"], weight: "variable", variable: "--font-anek-kannada", preload: false, adjustFontFallback: false });
 const readTa = Anek_Tamil({ subsets: ["tamil"], weight: "variable", variable: "--font-anek-tamil", preload: false, adjustFontFallback: false });
@@ -51,7 +54,7 @@ const readOr = Anek_Odia({ subsets: ["oriya"], weight: "variable", variable: "--
 const readUr = Noto_Naskh_Arabic({ subsets: ["arabic"], weight: "variable", variable: "--font-noto-naskh-arabic", preload: false, adjustFontFallback: false });
 
 // Provenance ONLY: times, counts, [n], outlet codes, tickers, CVE ids. Tabular.
-const mono = Geist_Mono({ subsets: ["latin"], weight: "variable", variable: "--font-geist-mono" });
+const mono = Geist_Mono({ subsets: ["latin"], weight: "variable", variable: "--font-geist-mono", adjustFontFallback: false, fallback: ["Geist Mono Fallback"] });
 
 const FONT_VARIABLES = [newsreader, recordHi, recordKn, recordTa, recordTe, recordBn, recordGu, recordPa, recordMl, recordOr, recordUr, readLatin, readHi, readKn, readTa, readTe, readBn, readGu, readPa, readMl, readOr, readUr, mono]
   .map((f) => f.variable)

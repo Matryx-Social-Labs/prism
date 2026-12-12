@@ -3,7 +3,7 @@
 ## Purpose
 
 A toast says, in one short line, that an action the reader just took has worked: "Following" after Follow (D's
-string). It is allowed only when the same news also shows in place (the button now reads Following), so it is a
+string), "Unfollowed." after Unfollow (spec 02's message without its `Undo`). It is allowed only when the same news also shows in place (the button now reads Following), so it is a
 second, passing voice for a result the page already shows. It appears above the lens bar, stays 5 s, and goes by
 itself. It holds no control and never takes focus. It is never an error, a warning, a choice or news found nowhere
 else. **Share does not toast:** it confirms with a status line in place and reports a failure with a
@@ -34,7 +34,15 @@ keeps the phone's position at every width, though the bar is docked in the masth
 both: one line naming what happened, no Undo, gone by itself.
 
 **Why no Undo and no close.** Every action that confirms with a toast is undone by its own control in place
-(Follow becomes Following and back); a toast with no control needs no close, and stays out of the focus order.
+(Follow becomes Following; pressing Following opens its panel, whose Unfollow turns it back). An unfollow toasts
+"Unfollowed." with no `Undo`, because the control in place, now reading Follow, is the undo; its words replace a
+"Following" still showing ([`follow-control.md`](follow-control.md)). A toast with no control needs no close, and
+stays out of the focus order.
+
+**Why the toast repeats the control's word.** "Following" and "Unfollowed." say what the control in place already
+shows. They earn their place as the status announcement: a focused button's changed name is not re-read by every
+screen reader, and the toast's `role="status"` says it. They are not there to add news, so nobody adds words to
+them.
 
 ## Anatomy
 
@@ -43,7 +51,7 @@ both: one line naming what happened, no Undo, gone by itself.
 | surface | `semantic.{theme}.raised-2` | solid; never glass |
 | edge | `primitive.stroke.hairline` in `semantic.{theme}.hair` | |
 | corners | `primitive.radius.toast` | |
-| check icon | interface icon at 16 (small), stroke 1.75, in the text's colour | repeats the words, never replaces them |
+| check icon | interface icon at 16 (small), stroke 1.75, in the text's colour | repeats the words, never replaces them: the check means "yes" and never stands alone (DESIGN.md Iconography) |
 | words | the text voice, `semantic.role.small`, `primitive.fontWeight.text`, `semantic.{theme}.ink` | one line where it fits |
 | padding, gap | `primitive.space.2` by `primitive.space.4`; gap `primitive.space.2` | |
 | height | at least `primitive.size.target` | |
@@ -61,7 +69,7 @@ no toast with a title.
 
 | state | what it looks like | trigger |
 |---|---|---|
-| default | shown: surface, check, words; above the bar | Follow succeeds |
+| default | shown: surface, check, words; above the bar | Follow or Unfollow succeeds |
 | hover | does not apply: the toast holds no control and takes no pointer (`pointer-events: none`), so nothing under it is blocked | |
 | pressed | does not apply, as hover | |
 | focus | does not apply: the toast never takes focus; focus stays on the control that acted | |
@@ -69,7 +77,7 @@ no toast with a title.
 | busy | does not apply: a toast reports a finished action; an action in progress is busy on its own control (Follow's "Following…", `aria-busy`) | |
 | selected | does not apply | |
 | empty | at rest the live region is in the page, empty and invisible; its text is removed when a message leaves, so browse mode never reads stale words | before any message, and after one leaves |
-| error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast; it shows its alert line in place | |
+| error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast; it shows its alert line in place. A Follow that did not save returns to its earlier word and "That did not save. Try again." appears beside or under it as a `role="alert"` state line, in a story's head and in a row alike; the control is the retry (ruling C1) | |
 
 A second message while one shows replaces its words and starts its time again; toasts never stack.
 
@@ -138,11 +146,13 @@ On a screen under 480 px high, where the bar is not pinned, the toast keeps its 
 Right:
 
 - "Following" after Follow is pressed, while the button itself now reads Following.
+- "Unfollowed." after Unfollow, while the button reads Follow again.
 - One toast at a time, the newest words replacing the old.
 
 Wrong:
 
-- An error, a lost connection or a failed load as a toast.
+- An error, a lost connection or a failed load as a toast; "That did not save. Try again." after a Follow in a row.
+- An Undo in the toast after an unfollow, or a longer sentence than "Unfollowed.".
 - "Link copied" as a toast: Share confirms in place, beside the control.
 - An Undo, a link or a close button in a toast.
 - A toast to explain a lens, announce a new edition, or advertise anything.

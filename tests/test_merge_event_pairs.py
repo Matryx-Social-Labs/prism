@@ -13,10 +13,12 @@ database test filters the plan down to the records it made.
 
 import math
 import random
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import structlog
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,6 +29,7 @@ from common.db import session_scope
 from common.decisions import Decisions, NoulAnswer
 from correlation import merge
 from correlation.consumer import _rebuild_projection
+from tools import merge_duplicates
 
 T0 = datetime(2026, 9, 27, 10, tzinfo=UTC)
 
@@ -266,3 +269,82 @@ async def test_a_record_folded_by_its_own_verdict_leaves_every_list_and_redirect
         r = await ac.get(f"/api/v1/events/{b}")
         assert r.status_code == 308
         assert r.headers["location"] == f"/api/v1/events/{s}"
+
+
+# ── The full-history dry run (tools/merge_duplicates --events, T-063) ───────
+
+
+def test_overlapping_windows_never_chain_a_merge():
+    """A record first seen near a window edge is planned in two windows: it takes
+    its most certain merge once, and a merge whose survivor is folded elsewhere
+    (or whose copy is someone's survivor) waits for the next run."""
+    a, b, c, d, e = (uuid.uuid4() for _ in range(5))
+
+    def m(x, y, p):
+        return merge.Merge(absorbed=x, survivor=y, noul=p, via=None, whole=True)
+
+    kept, held = merge_duplicates.one_star([m(b, c, 0.9), m(a, b, 0.95), m(a, b, 0.95), m(d, c, 0.88), m(e, a, 0.8)])
+    assert kept == [m(a, b, 0.95), m(d, c, 0.88)]
+    assert held == [m(b, c, 0.9), m(e, a, 0.8)], "b is a survivor; a is folded already"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_scheduled_merge_still_reads_two_days_to_now_under_120s(monkeypatch, jev):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(merge, "logger", structlog.get_logger())  # a pinned module logger escapes capture_logs
+    seen: dict = {}
+    real = merge._served
+
+    async def spy(s, days, end=None):
+        seen.update(days=days, end=end, timeout=(await s.execute(text("SHOW statement_timeout"))).scalar())
+        return await real(s, days, end)
+
+    monkeypatch.setattr(merge, "_served", spy)
+    await merge.run_scheduled("shadow")
+    assert seen == {"days": 2, "end": None, "timeout": "2min"}
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_window_ends_where_asked_and_answers_handed_in_are_not_asked_again(jev):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    asked, answers = jev
+    tag = uuid.uuid4().hex[:8]
+    base = _direction()
+    s = await _record(f"S {tag}", base, publishers=2)
+    b = await _record(f"B {tag}", _at(base, 0.04), minutes_ago=90)
+    answers[frozenset((f"S {tag}", f"B {tag}"))] = 0.93
+
+    got: list = []
+    plan = await merge.plan_events(days=1, on_judged=lambda founder, asker, scored, model: got.append((asker, scored)))
+    assert _mine(plan, b)[b].survivor == s
+    known = {frozenset((asker, c.event_id)): p for asker, scored in got for c, p in scored}
+    assert known.get(frozenset((s, b))) == 0.93, "each answer is handed out as it comes"
+
+    asked.clear()
+    again = await merge.plan_events(days=1, known=known)
+    assert _mine(again, b)[b].survivor == s
+    assert not [p for p in asked if any(tag in t for t in p)], "an answer handed in is not paid for again"
+
+    early = await merge.plan_events(days=1, end=datetime.now(UTC) - timedelta(hours=3), known=known)
+    assert _mine(early, b) == {}, "a window that ends before both were first seen holds neither"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_count_only_for_records_asks_no_one_and_says_its_figure_is_a_floor(monkeypatch, tmp_path, capsys, jev):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    asked, _ = jev
+    monkeypatch.setattr(merge_duplicates, "OUT", tmp_path)
+    monkeypatch.setattr(merge_duplicates, "PAIRS", tmp_path / "pairs.jsonl")
+    tag = uuid.uuid4().hex[:8]
+    base = _direction()
+    await _record(f"S {tag}", base, publishers=2)
+    await _record(f"B {tag}", _at(base, 0.04), minutes_ago=90)
+    assert await merge_duplicates.main(["--events", "--days", "1", "--count-only"]) == 0
+    out = capsys.readouterr().out
+    assert asked == [] and list(tmp_path.iterdir()) == []
+    assert "a floor" in out, out
+    pairs = re.search(r"about at least (\d+) pairs", out)
+    assert pairs and int(pairs.group(1)) >= 1, out  # this test's pair, at least

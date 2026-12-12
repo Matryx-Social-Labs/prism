@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Checks design/tokens.v3.json against direction D's tokens.css, and prints the WCAG 2.x contrast of every
 // text-on-ground pair system.md §3 says is used, in both themes. Zero dependencies.
-//   node docs/design/v3/tokens-check.mjs     exit 0 clean · 1 drift, an unclaimed property, a failing ratio or halo
+//   node docs/design/v3/tokens-check.mjs     exit 0 clean · 1 drift, an unclaimed property, a failing ratio or halo,
+//   or a literal Urdu leading or a literal mask in D's CSS
 // Lengths compare at rem = 16px (the JSON's rem against D's px); a root font size other than 16 is not modelled.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,7 @@ const SCOPES = [
   ['reduced-motion', (c) => c.includes('prefers-reduced-motion')],
   ['indic', (c) => c.startsWith(':lang(hi)')],
   ['urdu', (c) => c === ':lang(ur)'],
+  ['latin', (c) => c === '[lang]:lang(en)'],
   ['narrow', (c) => c.includes('max-width: 374px')],
 ];
 const scopeOf = (ctx) => (SCOPES.find(([, test]) => test(ctx)) ?? [ctx])[0];
@@ -201,6 +203,14 @@ const PAIRS = [ // [what, foreground, background (a > b: a over b), required]
     [`chosen name (Reader): on-glass on glass over ${bd}`, 'on-glass', `seat.base > glass.fill > ~${bd}`, GLASS_TEXT],
     ...LENSES.map((l) => [`${l} chosen name on the drop, glass over ${bd}`, `lens.${l}.on`, `seat.base > glass.fill > ~${bd}`, GLASS_TEXT]),
   ]),
+  // the search field's edge against what is either side of it, the ground and its own fill (1.4.11: a control's boundary)
+  ['search field edge: ink-3 on ground (non-text)', 'ink-3', 'ground', NON_TEXT],
+  ['search field edge: ink-3 on raised, its fill (non-text)', 'ink-3', 'raised', NON_TEXT],
+  // the open sheet against the scrimmed page around it (ruling X8): in light its face, the scrim set to the least that
+  // holds 3:1; in dark no scrim lifts raised-2 to 3:1 over black (1.24 at most), so there its ink-3 hairline holds it.
+  // A theme's figure under `-` is printed, not required. The scrim's own tone against the ground is not a subject
+  ['sheet face: raised-2 on scrim over ground (non-text)', 'raised-2', 'scrim > ground', { light: NON_TEXT }],
+  ['sheet edge: ink-3 on scrim over ground (non-text)', 'ink-3', 'scrim > ground', { dark: NON_TEXT }],
   ['focus ring on ground (non-text)', 'focus', 'ground', NON_TEXT],
   // the ring stands on its ground halo (--ring-halo) over anything else; these are the surfaces it is drawn on
   ...['raised', 'raised-2', 'glass.solid', 'glass.fill > ~#000000', 'glass.fill > ~#ffffff'].map((bg) => [`focus ring on ${bg.replace('~', 'toned ')} (non-text)`, 'focus', bg, NON_TEXT]),
@@ -215,11 +225,31 @@ if (halos.length < 2) failing.push(`focus halo: ${halos.length} focus rules draw
 for (const [, sel, body] of halos) if (!/box-shadow:[^;]*var\(--ring-halo\)[^;]*var\(--ground\)/.test(body)) failing.push(`focus halo: ${sel.trim().slice(0, 60)} does not draw ring-halo in the ground`);
 const halo = parseFloat(norm(css.root?.['--ring-halo'] ?? '0'));
 if (!(halo >= 1)) failing.push(`focus halo: --ring-halo is ${css.root?.['--ring-halo']}, needs at least 1px`);
-const rows = PAIRS.map(([what, fg, bg, need]) => {
+// Urdu leading: a rule in D's CSS whose selector names :lang(ur) sets line-height only through a --lh-* token, never a
+// literal (a literal there beat the token twice: code review, phase 2b). Checks line-height and the font shorthand's /x.
+const D_DIR = join(HERE, 'directions/d');
+for (const file of readdirSync(D_DIR).filter((f) => f.endsWith('.css')).sort()) {
+  const src = readFileSync(join(D_DIR, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, sel, body] of src.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    if (!sel.includes(':lang(ur)')) continue;
+    for (const [decl, prop, value] of body.matchAll(/(?<![-\w])(line-height|font)\s*:\s*([^;]+)/g)) {
+      const literal = prop === 'line-height' ? !/^var\(--lh-[\w-]+\)$/.test(value.trim()) : /\/\s*[\d.]/.test(value);
+      if (literal) failing.push(`Urdu leading: ${file} ${sel.trim()} { ${decl.trim()} }: use a --lh-* token`);
+    }
+  }
+  // a page's mask is a token's custom property, never a literal gradient: a literal in search.css overrode the pane's
+  // token unseen (final review H1). tokens.css holds the masks themselves
+  if (file === 'tokens.css') continue;
+  for (const [decl, value] of src.matchAll(/(?<![\w])(?:-webkit-)?mask-image\s*:\s*([^;}]+)/g))
+    if (!/^var\(--[\w-]+\)$/.test(value.trim())) failing.push(`mask: ${file} { ${decl.trim().slice(0, 70)} }: use a token's var()`);
+}
+const rows = PAIRS.map(([what, fg, bg, need]) => { // need: a ratio for both themes, or { dark, light } for one or each
+  const by = typeof need === 'number' ? { dark: need, light: need } : need;
   const [d, l] = ['dark', 'light'].map((t) => { const b = layered(t, bg); return ratio(over(colour(t, fg), b), b); });
-  const ok = d >= need && l >= need;
-  if (!ok) failing.push(`${what}: dark ${d.toFixed(2)}, light ${l.toFixed(2)}, needs ${need}`);
-  return `| ${what} | ${d.toFixed(2)} | ${l.toFixed(2)} | ${need} | ${ok ? 'yes' : '**no**'} |`;
+  const ok = !(d < (by.dark ?? 0)) && !(l < (by.light ?? 0));
+  const req = by.dark === by.light ? by.dark : `${by.dark ?? '-'} / ${by.light ?? '-'}`;
+  if (!ok) failing.push(`${what}: dark ${d.toFixed(2)}, light ${l.toFixed(2)}, needs ${req}`);
+  return `| ${what} | ${d.toFixed(2)} | ${l.toFixed(2)} | ${req} | ${ok ? 'yes' : '**no**'} |`;
 });
 
 // ---- 5. report ----

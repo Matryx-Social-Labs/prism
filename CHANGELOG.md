@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.80] - 2026-12-11
+## [0.0.141.99] - 2026-12-12
 
 ### Added — Railway deploy settings for `api` and `worker` in `.railway/railway.ts`, not live until the founder's cutover (T-027-b)
 - **`.railway/railway.ts`**, written by `railway config migrate --apply --variables unmanaged` (CLI 5.71.0),
@@ -25,6 +25,254 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   evaluates the file with it. `.railway/.cac-migration.json` (the cutover's undo snapshot) is gitignored.
 - **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
   `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
+
+## [0.0.141.97] - 2026-12-12
+
+### Added — what a reader follows lives on the server, for an account or a signed-out reader (T-035 phase 1)
+- **`api/routes/me.py`:** `GET`, `POST` and `DELETE /api/v1/me/follows` list, add and remove a follow of a
+  story, entity, subject, state or ticker. Signed in, the follows belong to the account and show on every
+  browser it signs in on. Signed out, the first follow issues an HttpOnly `prism_reader` cookie, stored only as
+  its hash; a cookie the server did not issue is never adopted, a cookie write from another site's page is
+  refused, and an address is issued at most 300 readers a day. Each write renews the cookie, so a reader who
+  keeps following keeps their follows. A GET creates and touches nothing. A reader follows at most 500 things.
+  A merged story or folded entity is followed as the one it became.
+- **Merging:** `POST /api/v1/me/follows/merge` moves the browser's signed-out follows into the account,
+  once, and clears the cookie. The web does not call it yet (`web/src/lib/follows.ts`): signing in moves
+  nothing by itself, and the follow UI will call it after asking the reader. A follow both sides have
+  keeps alerts on if either had them on. A merge past the 500 cap is refused whole and nothing is lost.
+- **`api/routes/watchlist.py`:** the watchlist reads and writes the same follows, so `/watchlist` and
+  `/me/follows` are one list.
+- **`correlation/stories.py`:** when a story is absorbed into another, its follows move to the survivor in one
+  statement; a reader who followed both keeps one follow, alerts on if either had them on.
+- **Migration `aca68aec92c6`:** adds `readers` and `follows` and copies every ticker and sector `watchlist` row into
+  follows (trimmed; tickers upper-cased, sectors lower-cased; two that match after that are kept once). The old `watchlist` table is kept, unused; T-035-b
+  drops it. The downgrade drops only the two new tables.
+
+## [0.0.141.96] - 2026-12-12
+
+### Fixed — Urdu is set in Noto Nastaliq Urdu and Noto Naskh Arabic on desktop browsers (T-008-c)
+- **`web/src/app/layout.tsx`, `web/src/app/globals.css`:** the three Latin faces' metric fallbacks
+  (`Newsreader Fallback` on Times New Roman, `Anek Latin Fallback` and `Geist Mono Fallback` on Arial) are now
+  written by hand with a `unicode-range` that leaves out the Arabic blocks; next/font's own, which have no
+  range, are switched off. Those local faces carry Arabic glyphs on macOS and Windows and sit ahead of every
+  script face, so an Urdu quote was drawn in Times New Roman and Urdu body text in Arial, and the page's
+  Nastaliq and Naskh faces never loaded. Measured on production before, and on a production build after, in
+  Chromium on macOS: the quote went from 102 Times New Roman glyphs to Noto Nastaliq Urdu, body and outlet rows
+  from Arial to Noto Naskh Arabic. An iPhone simulator already showed Nastaliq before and shows the same after.
+  Windows and Android were not measured. The metric numbers are next's own, so Latin text and every Indian
+  script draw as before; the Urdu line heights (1.8 on headings, 2 on running text) were measured with the
+  real face and hold.
+- **`web/src/app/fonts.test.ts`:** fails if a font call brings back an unranged fallback or a fallback's range
+  reaches an Arabic block.
+
+## [0.0.141.95] - 2026-12-12
+
+### Changed — the two repair tools dry-run on a read-only role and journal what they apply (T-063 phase 1a)
+- **Why:** the tool that re-judges old fuzzy attaches (`tools/repair_attaches.py`) and the one that folds old
+  duplicate records (`tools/merge_duplicates.py`) could not do a dry run against production's read-only role:
+  one wrote each verdict to the database even in a dry run. Neither kept a record of what an apply changed, so
+  nothing could be undone.
+- **Dry run writes nothing:** answers go to a local file and are reused when the run is repeated. A verdict
+  already stored, in any mode, is reused instead of asked again, and the output says which source each score
+  came from. `--apply` loads the file into the database before it moves or folds anything.
+- **Sizing and spend:** `--count-only` sizes a run with no model key. `--budget-usd` stops the spend; a stopped
+  run is named partial and exits non-zero. A 60-row sample is written beside the CSV.
+- **Journal and revert:** `--apply` writes each move or fold to a journal before it commits, and
+  `--revert <journal>` undoes them, newest first, and says what it cannot restore. A move revert does not
+  restore the record's perspectives and briefs (the analysis pass writes them again), a follow-up link the
+  move made, or pages already served. A fold revert does not restore the copy's perspectives and impacts, its
+  story placement, articles that joined the survivor after the fold, or pages already served.
+- **Whole history:** record folds over the whole history (`--events --days 400`) are planned in 7-day windows
+  that overlap by the 72-hour pair window. A failed judge call or a bad journal fails the run, and an apply
+  with a failed move exits non-zero.
+- **Unchanged:** the hourly scheduled merge behaves as before. Nothing was applied to production. No migration;
+  no reader-facing change.
+
+## [0.0.141.94] - 2026-12-12
+
+### Fixed — a test run leaves every table as a new database has it (T-034-f)
+- **`tests/conftest.py`:** the session clean-up now empties every table except the three a migration fills
+  (`alembic_version`, `corpus_meta`, `sources`), before the first test and after the last. Until now it named
+  `events`, `raw_items` and `users`, and four tables nothing hangs off those kept growing on a reused test
+  database: one run took `event_revisions` from 62,943 rows to 64,758, `label_batches` from 1,984 to 2,048 and
+  `entities` from 790 to 808. After each of three consecutive full runs the database now holds 62 seeded
+  sources, one `corpus_meta` row and nothing else. A migration that seeds a new table adds it to
+  `_SEEDED_TABLES`; in CI, where the database is new, the run stops with exit 2 if a table outside that list
+  holds a row before the first test. Tests only: no migration, nothing at runtime.
+
+## [0.0.141.93] - 2026-12-12
+
+### Added — Design System v3, phase 2c: nine more component specs (T-082 phase 2c)
+- **Nine component specs in `docs/design/v3/components/`:** state marker (the state line and the record's
+  Corrections section), report list item, follow control (with the panel it opens), form inputs (text field,
+  select, switch, choice rows), photograph, link, dialog (the sheet's task variant, centred from 1024, and the
+  anchored panel), and two short specs that say what the system does not contain and where the need goes:
+  icon button and tabs. Each follows the template: references for mobile and desktop, anatomy, variants, nine
+  states, sizes, content rules, accessibility, right and wrong uses, the native note, Open.
+- **`docs/design/v3/directions/d/components-2c.html`** draws the new components and states in both themes, with
+  Hindi and right-to-left frames. Following now opens the panel on D's pages.
+- **`docs/design/v3/measurements/phase-2c.md`:** the figures behind the specs, before and after each fix.
+
+### Changed
+- **`DESIGN.md`:** a correction is shown on the record; a field's error is words, never the 2 px ink edge; an
+  error is never a toast; underline means pressable words in a line; the check icon means "yes" and never stands
+  alone; a photograph's credit is said once and sits on the ground; no tabs, no segmented control other than the
+  lens bar, no icon-only control. Review M13 (the light photograph at desktop) stays open for phase 3.
+- **D's pages:** report rows lose `[n]`, take the focus ring on the row and say once that links open the
+  publisher's site; Follow is outlined everywhere and keeps its width; a foot sheet is full width on a phone and
+  closes on a backdrop press; a task sheet's actions stay in view; English fallback strings carry `lang="en"`.
+- **`design/tokens.v3.json` and the token check:** tokens for the new components and the photograph masks; the
+  check now also guards the sheet against the scrim and refuses a literal mask in a page's CSS.
+- Documents and static reference files only: nothing in the product reads them.
+## [0.0.141.92] - 2026-12-12
+
+### Fixed — a test run leaves `sources` and `users` as it found them (T-034-d)
+- **Why:** each full backend run left 151 rows in `sources` and 2 in `users` on a workspace's reused test
+  database (4,120 sources after about thirty runs). The collector reads enabled `sources` rows since
+  0.0.141.83, so a test that counts or pages sources would pass in CI and fail on a database that had run a
+  few hundred times.
+- **`tests/conftest.py` empties `users`, and every source no migration seeded, with the records** — before
+  the first test and again after the last, only ever on a database whose name ends in `_test`. A seeded
+  source has a feed address and a leaked one has none; no migration seeds `users`.
+- Measured on one test database: three full runs in a row each end at 62 sources and 0 users (2,136 passed);
+  with the end-of-run step taken out, a run ends at 213 and 2.
+- Tests only; nothing a reader or the API sees changes.
+
+## [0.0.141.90] - 2026-12-12
+
+### Added — Design System v3, phase 2b: the ten reading component specs (T-082 phase 2b)
+- **Ten component specs in `docs/design/v3/components/`:** story row, lead item, edition item and end block,
+  coverage indicator, count and meta line, quote, timeline item and day header, search field and result
+  groups, skeleton, empty and error states. Each follows the phase 2a template: anatomy, variants, nine
+  states, sizes per size class, content rules, accessibility, right and wrong, a native note, what is open.
+- **Rules settled and written into `DESIGN.md` and spec 01:** the count's two forms; the lens mark reads
+  "{Lens} reading"; a row looks count-first with its headline first in the DOM; at one outlet the count gives
+  way to "One source so far", said once; a quote is printed in the language the article printed it, on the
+  lead and the record, never on rows 2 to n; counts inside a sentence are in the text voice; no reading
+  component is ever disabled; a skeleton is three rows under `aria-busy`; the selected search result carries
+  the 2 px ink edge; the search field's edge is `ink-3`.
+- **Direction D's reference pages are brought in line:** Urdu headlines, quotes and report headlines get
+  their own leading so their lines keep at least 2 px clear (they overlapped by up to 5 px); the rows of a
+  list share one count column, so a four-digit count no longer runs into its headline; physical CSS
+  properties are logical, and text in the other direction aligns to the page's start edge; loading, empty,
+  error and result counts are announced; text spacing (WCAG 1.4.12) no longer collides on a record.
+- **Measurements are in the repo** (`docs/design/v3/measurements/phase-2a.md`, `phase-2b.md`), and the token
+  check also fails on a literal line-height inside an Urdu rule (293 tokens, all contrast pairs pass).
+- No reader-facing change: documents and reference files only; the live site is unchanged.
+## [0.0.141.89] - 2026-12-12
+
+### Fixed — the collector connects to the address the guard vetted (T-015-b)
+- **Why:** the public-address check looked a feed's host up, then the connection looked it up again. A host
+  with a short DNS lifetime could answer with a public address to the check and a private one to the
+  connection, so a feed address added from /admin/sources could reach inside the deployment. Found by the
+  security review of T-015 phase 2.
+- **What:** feed, podcast, full-text and image fetches now look the host up once, when they connect, refuse
+  unless every address it gives is public (the same rule as before), and connect only to one of those
+  addresses. The connection still names the host, so certificates are checked against it as before. Redirects
+  are still checked on every hop.
+- **One connect deadline** covers the lookup and every address, tried IPv4 first; each address gets its share
+  of the time left, so a dead one cannot use it all before the next is tried.
+- **Environment proxies are no longer used** by these fetches: a proxy would look the host up itself. None is
+  configured.
+- **No migration.**
+## [0.0.141.87] - 2026-12-12
+
+### Added — every source's last seven days at /admin/sources, and adding or pausing one without a deploy (T-015 phase 2)
+- **Why:** phase 1 made the `sources` table the registry, but changing a row still needed the database, and
+  nothing said whether a source was worth reading: how much of what it sends the gate rejects, how often it is
+  another feed's copy, how often only a snippet could be read, how long its articles are, how often they join
+  an existing record, and what it costs.
+- **`/admin/sources`** (founders only): one table of every source over the last seven UTC days, sortable by any
+  column. Fetched, with a bar per day; rejected (at the gate or at extraction), duplicate and snippet-only
+  shares, printed "k of n" below 30; median words with its n; how many of its articles joined an existing
+  record; attributed cost; and the last poll, the last success and the failures in a row. A figure with nothing
+  to count prints "—", never 0. If the counters run out of time the page says so and still lists every source
+  with its controls.
+- **Pause or resume a source** with its reason, which stays on the row and in the audit log, a replaced reason
+  included; the confirm shows it again before a resume. A resumed source is collected on the next cycle, even
+  one that was resting after repeated refusals.
+- **Add a source** from the same page: it is collected from the collector's next cycle, with no deploy. The
+  address must be a public http(s) host; a taken slug or address is refused in words. There is no sector
+  field: the gate and the classifier decide what its reports are about. Every change is audited.
+- **Attributed cost** counts only the stages that carry a source (the gate, the classifier, extraction) and
+  starts from this release; earlier days read as not recorded, never $0. The ledger at /admin/spend is
+  unchanged.
+- **The feed-address guard** now refuses, rather than fails on, a malformed address (a bad port, an over-long
+  name, a scoped IPv6 address).
+- **No migration.** The counters read existing tables: measured on production, seven days take under half a
+  second, so no index was added; the query has a 10-second limit.
+## [0.0.141.86] - 2026-12-12
+
+### Fixed — a record's ETag holds for as long as the record does (T-033-b)
+- **Why:** `GET /api/v1/events/{id}` carried `monitored_checked_at`, the collector's latest poll, cached per
+  process for 300 s. The ETag is a hash of the body, so it changed at least every five minutes and would have
+  differed between two API processes: past 300 s a revalidation returned the whole body instead of a 304.
+- **What:** the field is off the record (`monitored_outlets` stays: it changes when a source is added, not on
+  a clock). The story page and the landing read the poll time from `GET /api/v1/sources` (`checked_at`, already
+  there) on the server; the words on screen are the same ("· checked 3m ago", absent when unknown). An old web
+  build on the new API simply prints no "checked".
+- Perspectives, impacts, corrections and the record's entities break ties on `id`, so equal timestamps or
+  names cannot reorder the body between reads.
+- **Test:** two reads of one record with the collector polling in between give the same ETag and a 304
+  (`test_the_record_etag_holds_when_the_collector_polls_again`), mutation-checked.
+
+## [0.0.141.84] - 2026-12-12
+
+### Fixed — a publisher photo reaches the reader on https or not at all (T-096-b phase 3)
+- **Why:** the site's content policy refuses images on plain `http://`, rightly. Publisher photos stored with
+  an http address were handed to readers as they were and blocked: 181 of the 183 `csp_violation` warnings in
+  19 hours of API logs (`p.imgci.com` 142, `cms.therecord.media` 35, one S3 bucket 4). All three hosts answer
+  on https with a valid certificate (checked 2026-12-11).
+- **`common/images.py` `https_only`:** `http://` and `//` addresses become `https://`, an https address is
+  left as it is, anything else (empty, `data:`, a relative path) is no photo. Applied wherever the API hands a
+  reader a photo address: the feed, a record and its reports, story photos and developments, the trending
+  chart's lead photo, and the rows of the state hubs, archive, subject, entity and search pages.
+- A story photo with no usable address is left out of the story's photos instead of failing the response.
+- **Not changed:** stored addresses, ingestion, the policy itself, the web. A photo whose host fails on https
+  fails to load as a blocked one did. Settled archive day pages are cached for 7 days and keep the old
+  addresses until they are rebuilt. X account pictures are not covered (that tier is not served).
+## [0.0.141.83] - 2026-12-12
+
+### Changed — the feeds live in the `sources` table, not in code (T-015 phase 1)
+- **Why:** the 62 feeds were hardcoded entries in `ingestion/rss.py`, so adding or pausing one needed a code
+  change and a deploy, and `common/outlets.py` imported the collector to read them.
+- **`sources` gains** `url`, `sector`, `subsector`, `state`, `enabled` (default off) and `paused_reason`, with a
+  check that nothing is enabled without a url. Migration `d9fa96a99d12` fills today's 62 rows from a frozen
+  copy, only where a row has no url yet, so corrected names and publishers are left alone. The four feeds
+  that were off (PIB, SEBI, Business Standard, Madhyamam) arrive off, each with its reason.
+- **The collector reads the enabled rows on every cycle**, so a row change takes effect on the next poll.
+  There is no fallback to a list in code: a failed read is a failed cycle (`collector_failed`), and no
+  enabled source at all logs `sources_none_enabled` and emails the founders once a day.
+- **The classifier takes a feed's sector from the row** and checks it against the taxonomy: an empty or
+  unknown sector goes through the relevance gate and logs `source_sector_invalid`.
+- **`common/outlets.py` imports nothing from `ingestion`** (pinned by `tests/test_import_direction.py`).
+  `ingestion/seed.py` is gone; the migration seeds a fresh database.
+- **The worker waits for `sources.enabled`** at start-up, so it never runs against the old schema.
+- The collector's client refuses a non-public address on every request and redirect; that check's DNS
+  lookup now runs off the event loop for every fetcher that uses it.
+- **Rollback:** `alembic downgrade c6d9e7b01c93` from the new image before the old image is deployed. A
+  downgrade followed by an upgrade resets every source to the seed.
+## [0.0.141.79] - 2026-12-12
+
+### Fixed — the feed, subject, entity, entity-sitemap and search queries pick their rows on the listing (T-096-b phase 2)
+- **Why:** these still filtered or sorted on `events`, so each walked its heap or unpacked `projection` for
+  rows it never returned. Measured on production on 2026-12-11, cold: the count under one subject 18.5 s
+  (projection read on 73,631 records), the entity sitemap 26.0 s (933,247 buffers from memory and 246,149 from disk), a state's feed 11.7 s
+  (692,650 records walked for 1,125 kept), search 27.4 s. The API cancels a statement at 30 s.
+- **What changed:** each query chooses its rows on `event_listing` (phase 1's table) and opens `events` by
+  primary key only for the rows it returns. The subject counts, the entity counts and the entity sitemap
+  no longer read `events` at all. The rule "one outlet or more" and "not CVE-only" lives once, in
+  `api/queries/listing.py`. No route and no response changed; no migration.
+- **One difference a reader can meet:** an entity page and the entity sitemap no longer count a record that
+  was merged away. A merge leaves the merged copy's cast row behind when the survivor already names that
+  entity, so those copies were counted twice.
+- **Search is not fixed.** It gets the same rule from the listing and nothing else; its 27.4 s statement
+  still scans `events` (T-096-e).
+- **Tests:** a test fails if any of the 14 statements filters, sorts or joins on `projection` again; nine
+  of them must read `events` by key only, four not at all (search is exempt); new tests pin that a CVE-only record stays on entity, subject and
+  search pages and that a record with no outlet stays in the feed.
+- **Test database:** three older fixtures left stalled articles behind on every run until two recovery
+  tests failed; they now clean up, and a run starts by emptying `raw_items` in the test database.
 
 ## [0.0.141.78] - 2026-12-12
 

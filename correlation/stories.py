@@ -646,7 +646,32 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
              "status = CASE WHEN status = 'shadow' THEN 'shadow' ELSE 'dormant' END WHERE id = :s"),
         {"into": str(into), "s": str(story_id)},
     )
+    await _move_follows(session, into, story_id)
     return moved
+
+
+async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) -> None:
+    """Readers who followed the absorbed story follow the survivor (T-035); one who
+    followed both keeps one follow, alerts on if either had them on."""
+    ids = {"into": str(into), "s": str(story_id)}
+    # A device→account merge (api/routes/me.py) deletes a device reader. Lock the readers
+    # first, in id order: one the merge is deleting is waited for and then skipped, rather
+    # than failing the FK check and aborting the whole story-merge batch, and the move's
+    # fresh snapshot sees the rows the merge moved. The move is one statement, so a follow
+    # made between a separate insert and delete could not be deleted unmoved.
+    await session.execute(
+        text("SELECT 1 FROM readers WHERE id IN (SELECT reader_id FROM follows WHERE kind = 'story' AND value = :s) "
+             "ORDER BY id FOR KEY SHARE"),
+        ids,
+    )
+    await session.execute(
+        text("WITH gone AS (DELETE FROM follows WHERE kind = 'story' AND value = :s "
+             "RETURNING reader_id, alerts, created_at) "
+             "INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
+             "SELECT reader_id, 'story', :into, alerts, created_at FROM gone "
+             "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"),
+        ids,
+    )
 
 
 # Live serving (prism_stories=live): what /trending lists and in what order.

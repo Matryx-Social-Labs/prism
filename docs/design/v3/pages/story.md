@@ -8,7 +8,8 @@ Comp: `docs/design/v3/directions/d/story.html` (`ui-story.js`, `story.css`). Spe
 A reader comes here to learn where a story stands now and how it got there, then decide whether to follow it.
 The page opens on the story's name in the record's serif at headline scale (35 px phone, 58 px desktop). Under it,
 the story's span is one line in the interface face: `70 days running · 98 developments · 27 outlets · 9
-languages`, the figures in the record's serif at the line's own size, never monuments. Follow ends that line. Then
+languages`, the figures in the line's own voice and size (counts in a sentence are never mono or serif
+insertions), never monuments. Follow ends that line. Then
 the hero, under the section rule: **Where it stands**, `Latest` loud (its headline at headline scale, whose it is,
 its count in words) and `Began` quiet (row scale, ink-2). There is no photograph in the data, so the header is type
 on the ground.
@@ -29,7 +30,7 @@ The reading order is unchanged otherwise.
 
 **Masthead and lens bar.** The base's: on a phone the wordmark and Menu above the record's top bar (ruling 9),
 from 1024 the masthead with the five. The base prints no lens scope on a record page: a story is not the day's
-edition, so the edition's "Markets reads k of n" is not printed here (ruling 3).
+edition, so the edition's "{Lens} reads {k} of {n}" is not printed here (ruling 3).
 
 **Header (`.st-head`).**
 - Identity (`.st-id`): the subject, the provisional state in words ("Provisional grouping"), the name (`h1`), the
@@ -37,7 +38,7 @@ edition, so the edition's "Markets reads k of n" is not printed here (ruling 3).
 - The span (`.st-span`, a list in one line, ` · ` between items on a line): days running (opens the first record,
   as Began), developments (`reports` while provisional; jumps to How it unfolded), outlets and languages (open the
   Who reported it sheet, `aria-haspopup="dialog"`). Each item's name is its figure and label. A figure not counted
-  yet prints `—`, keeps its label, adds "Not counted yet" and is not a control. Four- and five-digit figures are
+  yet prints "Not counted yet" alone in the figure's place (no dash), keeps its label and is not a control. Four- and five-digit figures are
   grouped (`5,695`) and wrap whole.
 - Follow at the end of the line, its word saying the state (Follow, Following); it wraps under the line on a
   phone. Share is in the top bar only
@@ -46,23 +47,25 @@ edition, so the edition's "Markets reads k of n" is not printed here (ruling 3).
   its date.
 - Where it stands (`section.st-now`, the 2 px section rule and its name): `Latest` and its time, the headline
   (`.head`, 28 px phone in English, a step under the name; 35 px desktop), whose headline it is tight under it, `{k} outlets · {l}
-  languages`, "One source so far" in words. `Began` and its date when it differs, at row scale in ink-2, a
+  languages`; at one outlet the count gives way to the words: the line is `{l} languages` alone, then "One source
+  so far" once, with its ring mark, and no "1 outlet" figure (DESIGN.md, Numbers; [phase-2b.md](../measurements/phase-2b.md) §9). `Began` and its date when it differs, at row scale in ink-2, a
   hairline above it on a phone. From 1024 they stand side by side, now (7fr) | then (5fr).
-- States: moving, quiet, provisional, one source, not counted. Each in words and line form, never hue.
+- States: moving, quiet, provisional, one source, not counted. Each in words (one source with its ring mark), never hue ([`state-marker.md`](../components/state-marker.md)).
 
 **How it unfolded (`section.unf`).** Newest first (spec 02). The three newest entries stand without a date; the rest
-of the three most recent days sit under a date heading. Each entry is the base's timeline node (`UI.node`): the
+of the three most recent days sit under a date heading (`h3`), their headlines `h4` and each day's list named by
+its heading; the newest three's headlines are `h3`. Each entry is the base's timeline node (`UI.node`): the
 node on the line in ink (ring for one source, filled for many), the time in mono, the headline (opens its record),
 whose line, then the count sentence in words ("Reported by 21 outlets in 3 languages", or the outlets alone where
 the data has no languages) or "One source so far". No figure leads an entry. "Older developments" loads the rest.
 
 **Lens marking (ruling 2).** Nodes stay ink under every lens. A development the chosen lens reads (in the header or
-on the line) carries "Markets read" with the lens's mark, as a row does on Today; nothing else changes, nothing
+on the line) carries "{Lens} reading" with the lens's mark, as a row does on Today; nothing else changes, nothing
 reorders. Ruling 3: no "k of n" on a story. If the lens reads nothing drawn here, one line says so under How it
-unfolded ("No Cyber reading here"); otherwise the marked entries speak and the line is absent. Hidden under Reader.
+unfolded ("No {Lens} reading here"); otherwise the marked entries speak and the line is absent. Hidden under Reader.
 
 **Rail (from 1024).** A `nav` named "Stories that run for days": each running story's name and developments (serif
-figures, `1,452`); this story carries `aria-current` and is set in ink and weight. No side stripe: the 2 px rule
+figures in the line's voice, grouped: `1,452`); this story carries `aria-current` and is set in ink and weight. No side stripe: the 2 px rule
 keeps its one meaning. Its title is a label, not a heading, so the page's first heading is the `h1`.
 
 **Who reported it (sheet).** The base's sheet: the count line, the split by kind in words and counts, then outlets
@@ -73,8 +76,8 @@ grouped by language.
 | Change | Duration, easing | Reduced motion |
 |---|---|---|
 | Follow press | the base button press | no scale |
-| Lens marks an entry | "Markets read" appears (`primitive.duration.lens-read` · `primitive.easing.out`, opacity); the node stays ink | instant |
-| Who reported it opens | base sheet, slides from the foot, `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
+| Lens marks an entry | "{Lens} reading" appears (`primitive.duration.lens-read` · `primitive.easing.out`, opacity); the node stays ink | instant |
+| Who reported it opens | base sheet: under 1024 it slides from the foot (`primitive.duration.sheet` · `primitive.easing.drawer`); from 1024 it is centred and fades in, no slide (`primitive.duration.fade` · `primitive.easing.out`) | instant |
 | Hover (underline, ink) | none, a state change | same |
 
 Hovers are gated to `(hover: hover) and (pointer: fine)`, so a tap never leaves an underline behind.
@@ -90,21 +93,24 @@ their height from 11 px padding with an equal negative margin (10 px left a one-
 
 ## Right to left and scripts
 
-An entry, `Latest` or `Began` whose headline runs the other way carries that direction on the headline alone; its
-time, label, whose line, counts and state keep the page's direction and edge (an Urdu `Latest` that took the whole
-block right left a hole at the left and met `Began` at 1440). Urdu: headlines at line-height 2 and
-weight 400; mono falls back to Noto Nastaliq Urdu so weekdays keep their joins; a figure inside an Urdu line
+An entry, `Latest` or `Began` whose headline runs the other way carries that direction on the headline alone and
+aligns to the page's start edge (`text-align: match-parent`); its time, label, whose line, counts and state keep the
+page's direction and edge (an Urdu `Latest` that took the whole block right left a hole at the left and met `Began`
+at 1440; on the English story at 1440 an Urdu headline now starts at its whose line's x 493, where it started at 822,
+[phase-2b.md](../measurements/phase-2b.md) §9). Urdu: headlines at `primitive.lineHeight.urdu-head` (2.2; the 44 px headline from 1024 at
+`urdu-head-desktop`, 2; `Latest` stays at `urdu-head` there, being 28 px) and weight 400; mono falls back to Noto Nastaliq Urdu so weekdays keep their joins; a figure inside an Urdu line
 has a third of an em either side. Tested in Hindi, Kannada and Urdu at 390 dark, Urdu at 1440.
 
 ## Loading, empty, error, offline
 
 The contract names no `state=` for this page; its states are in the data. `stress=1` is the shot for the
-worst case: the languages figure is the contract's `—` with "Not counted yet", the name runs long, a figure
+worst case: the languages figure is "Not counted yet", printed alone, the name runs long, a figure
 of four digits (`5,695 developments`) wraps whole in the span line.
-- Loading (for the build, not drawn in the comp): the base skeleton (`UI.loading`) in the timeline's place,
-  announced; the header draws as soon as the story itself arrives.
+- Loading (for the build, not drawn in the comp): the base skeleton (`UI.loading`, three rows, `aria-busy`) in the
+  timeline's place, with "Loading" in the area's one status; the header draws as soon as the story itself arrives.
 - Empty: a story always has one development; "Not counted yet" covers a missing figure.
-- Error (for the build): the base error line with Try again in the timeline's place.
+- Error (for the build): the base error line, in a pre-existing alert, with Try again in the timeline's place; Try
+  again goes busy in place and on success focus moves to How it unfolded's heading.
 - Offline: no offline state exists in the base. The page keeps what it last drew; a failed load shows the
   error. Open question for the app.
 

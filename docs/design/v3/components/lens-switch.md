@@ -5,7 +5,7 @@
 A reader chooses how to read the day. Reader is the plain reading; a lens is a professional reading the product
 has written for some happenings. **Part A, the bar:** the one glass object, a radio group of Reader and each lens,
 the chosen one under a drop of clear glass. **Part B, the lens reading:** how the page answers: the count in the
-lens's hue with "{Lens} read", the brief's reading, the scope line. Choosing changes no order and hides nothing, and
+lens's hue with "{Lens} reading", the brief's reading, the scope line. Choosing changes no order and hides nothing, and
 holds for the rest of the day's visit (DESIGN.md, Lens behaviour). Sections split A and B where they differ.
 
 ## References
@@ -80,7 +80,7 @@ empty, so every name starts on one line), the chosen row marked by a 2 px ink ed
 | part | token | note |
 |---|---|---|
 | the count in the hue | `semantic.{theme}.lens.<slot>.hue` on the count's figure and a row's figure | size and face unchanged (`semantic.role.fig`, `row-n`) |
-| "{Lens} read" | pane at `component.pane.size-small` plus the words in the hue, `primitive.fontWeight.strong`; `semantic.role.ui` under a count, `semantic.role.meta` in a row | under the count, never inside its sentence |
+| "{Lens} reading" | pane at `component.pane.size-small` plus the words in the hue, `primitive.fontWeight.strong`; `semantic.role.ui` under a count, `semantic.role.meta` in a row | under the count, never inside its sentence |
 | the brief's rule | `primitive.stroke.rule` in the hue (Reader: ink) | the only 2 px line in a hue |
 | the brief's label | pane at `component.pane.size-brief` plus the short name, `semantic.role.ui`, strong, in the hue; Reader: "The brief", no pane | |
 | "Written by software from the {k} reports below" | `semantic.role.meta`, `semantic.{theme}.ink-3` | always before what it says |
@@ -106,7 +106,7 @@ empty, so every name starts on one line), the chosen row marked by a 2 px ink ed
 
 **B. The reading.**
 
-- **The lens reads it:** count in the hue, "{Lens} read", and the lens's label, rule and reading in the brief.
+- **The lens reads it:** count in the hue, "{Lens} reading", and the lens's label, rule and reading in the brief.
   **It does not:** the count in Reader form; the brief says `No {Lens} reading for this happening.` and then shows
   the Reader brief. **Reader:** ink and photographs; "The brief". **No brief in the data:** nothing under Reader,
   the honest line under a lens. **Locked** and **busy:** see States.
@@ -140,8 +140,8 @@ empty, so every name starts on one line), the chosen row marked by a 2 px ink ed
 | pressed | does not apply, as hover | |
 | focus | does not apply to the reading; Sign in (locked) takes the button's ring | |
 | disabled | does not apply: nothing in a reading is unavailable | |
-| busy | `Writing the {Lens} read…` as a status (`role="status"`), then the skeleton (`raised-2` blocks) | the reading is being written |
-| selected | the count in the hue with "{Lens} read" on each happening the lens reads | a lens chosen |
+| busy | `Writing the {Lens} reading…` as a status (`role="status"`), then the skeleton (`raised-2` blocks) | the reading is being written |
+| selected | the count in the hue with "{Lens} reading" on each happening the lens reads | a lens chosen |
 | empty | `No {Lens} reading for this happening.` then the Reader brief; no brief at all: nothing under Reader | the lens has no reading here |
 | error | one line saying the reading could not load, with Try again (`role="alert"`); nothing from the failed load drawn | not yet drawn in D: gallery, phase 4a |
 | locked | the free allowance in a note, what the lens would read, and Sign in as the main action | free readings spent |
@@ -170,13 +170,13 @@ hairlines) plus its offset from the foot (16 px or the safe-area inset, the larg
   (`lang="en" dir="ltr"`) only because the product has no translated strings yet (Open, T-046). Generic copy never
   lists the lenses: the set is whatever the lenses endpoint returns.
 - **A name is never cut.** A segment grows with its name; then the compact form, where a long name wraps.
-- **Hue.** One lens hue on a page at a time, the chosen one. A hue reaches only the panes, "{Lens} read", the scope
+- **Hue.** One lens hue on a page at a time, the chosen one. A hue reaches only the panes, "{Lens} reading", the scope
   line's lens name, the count figure of a happening the lens reads, and the brief's label and rule. Never prose, a
   control, a state, a language, a timeline node or a section rule.
-- **Devanagari and Kannada pages.** The lens names, "{Lens} read" and the scope are the page's strings, set at the
+- **Devanagari and Kannada pages.** The lens names, "{Lens} reading" and the scope are the page's strings, set at the
   script's floor and leading (D drafts the last two for hi, kn and ur; the names wait for T-046).
 - **Urdu.** The bar's order mirrors (Reader at the right), arrow keys mirror, the drop's light and specular stay
-  top left, and shapes never mirror. Urdu text is 400 at every role; see Open for "{Lens} read" in Urdu. English
+  top left, and shapes never mirror. Urdu text is 400 at every role; see Open for "{Lens} reading" in Urdu. English
   readings inside an Urdu page stay `lang="en" dir="ltr"` and left-aligned.
 - **Worst cases.** A set wider than the screen, a long translated name, and any set at 200% text: compact form. A sixth unknown lens beyond slot 6:
   not shown. A happening read by every lens: one mark shows, the chosen lens's. A count of four or five digits in
@@ -215,11 +215,11 @@ hairlines) plus its offset from the foot (16 px or the safe-area inset, the larg
 | chosen Reader `on-glass` on `glass.solid` | 14.28 | 18.25 | DESIGN.md |
 | chosen lens name (`lens.<slot>.on`) on the drop, solid bar, lowest slot | 8.83 | 7.89 | DESIGN.md |
 | every name on glass over `ground`, over pure black and over pure white | at least 4.5 | at least 4.5 | DESIGN.md contrast table, generated by the token check, which fails under 4.5 |
-| any name on glass over pure white / pure black, worst pixel | 5.31 | 5.05 | phase 2a pixel measurement (fill 72% with the tone map) |
+| any name on glass over pure white / pure black, worst pixel | 5.31 | 5.05 | [phase-2a.md](../measurements/phase-2a.md) "Fix round", H1 glass (fill 72% with the tone map) |
 | chosen name over a photograph, glass (worst measured) | 7.54 | 5.17 | system.md §3 |
 | lens rim on `ground` (non-text), lowest slot · Reader's clear rim | 11.17 · 7.74 | 3.66 · 3.38 | DESIGN.md |
-| focus ring with its halos over the drop, worst pixel (non-text) | 4.71 | 8.42 | measure.md "After" (without the halos 1.41 dark: fails) |
-| lens hue on `ground` (count, "{Lens} read", label), lowest slot | 6.75 | 4.94 | DESIGN.md |
+| focus ring with its halos over the drop, worst pixel (non-text) | 4.71 | 8.42 | [phase-2a.md](../measurements/phase-2a.md) "After" (without the halos 1.41 dark: fails) |
+| lens hue on `ground` (count, "{Lens} reading", label), lowest slot | 6.75 | 4.94 | DESIGN.md |
 | lens hue on `raised`, lowest slot | 6.17 | 5.30 | DESIGN.md |
 | the reading, `ink` on `ground` · the note, `ink-3` on `ground` | 16.63 · 5.83 | 16.30 · 5.27 | DESIGN.md |
 
@@ -242,7 +242,7 @@ Only the motions DESIGN.md defines. Transitions, so a second tap retargets the f
 | names and panes on hover | `primitive.duration.fade` · CSS `ease` | instant |
 | the scope line's words change (the only crossfade) | `primitive.duration.scope` · `primitive.easing.out` | instant |
 | the count re-inks in the hue | `primitive.duration.ink` · `primitive.easing.out` | instant |
-| "{Lens} read" appears | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
+| "{Lens} reading" appears | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
 | the brief's new reading: a mask reveal spreading from the chosen pane, inside the brief's cell | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
 | the compact form's sheet | `primitive.duration.sheet` · `primitive.easing.drawer` ([`sheet.md`](sheet.md)) | instant |
 
@@ -255,7 +255,7 @@ opacity (DESIGN.md Open 1).
 Right:
 - One bar a screen, Reader first, then whatever the lenses endpoint returns, in its order.
 - A lens with nothing today stays in the bar; choosing it prints `No {Lens} reading today`.
-- The count of a happening the lens reads in its hue, with "{Lens} read" under the count.
+- The count of a happening the lens reads in its hue, with "{Lens} reading" under the count.
 - The compact form when the names do not fit; the solid bar where there is no system glass.
 
 Wrong:
@@ -287,20 +287,17 @@ Dynamic Type and font scale; 44 pt targets; the drop's rim against OLED black.
 1. **Slot shapes** (portrait and landscape rectangles) are ruled and open for the founder (DESIGN.md Open items).
    The hexagon is close to the circle at 12 to 14 px at 1x: keep a 1x render on the gallery's checklist (phase 4a).
 2. **The compact form and its sheet** follow DESIGN.md (Material) and are drawn in D, with the chosen row's 2 px
-   edge and the locked word (measure.md "Fix round", H3); their gallery cards are phase 4a.
-3. **Lens names** are drawn in English in D, against DESIGN.md's translated strings: T-046. Translated into Urdu, a
-   chosen name loses weight 600 (Urdu is 400 at every role), and "{Lens} read" already breaks that rule in D
-   (`.lread` at 600); D also sets it `white-space: nowrap`, which can overflow a row at 200%. Phase 2b.
+   edge and the locked word ([phase-2a.md](../measurements/phase-2a.md) "Fix round", H3); their gallery cards are phase 4a.
+3. **Lens names** are drawn in English in D, against DESIGN.md's translated strings: T-046 (DESIGN.md Open items).
+   "{Lens} reading" no longer breaks Urdu's 400: phase 2b put `.lread` in tokens.css's Urdu 400 list and let it wrap.
 4. **D prints** `No {Lens} reading for this happening. The Reader brief:`; DESIGN.md has the sentence alone.
-   DESIGN.md stands; the wording with T-046 (phase 2b).
-5. **"Read" means two things on one row** (the visited mark and "{Lens} read"); `{k} of {n} read` against
-   `{Lens} reads {k} of {n}`. Phase 2b with T-046 (DESIGN.md Open items).
-6. **No token** for the in-bar ring's inset and corners, the drop's specular geometry, the segment's inner padding,
+   DESIGN.md stands; the wording with T-046.
+5. **No token** for the in-bar ring's inset and corners, the drop's specular geometry, the segment's inner padding,
    the name-to-pane gap, or the spring's own `linear()` timing beside `primitive.duration.seat`. Phase 4a. The
    specular has no rule beyond "one, top left" (phase 4b).
-7. **Held from DESIGN.md:** two lens hues share a lightness (founder to rule; shape and name carry them); the live
+6. **Held from DESIGN.md:** two lens hues share a lightness (founder to rule; shape and name carry them); the live
    API's lens ranking must not reorder anything (T-084 blocker); the droplet on a mid-range Android (phone test);
    a set wider than the docked bar on desktop (phase 3).
-8. **Screen-reader checks:** the scope's single message when the words change (some readers miss a change made by
+7. **Screen-reader checks:** the scope's single message when the words change (some readers miss a change made by
    toggling `aria-hidden`; one text node is safer), and the bar under `dir="rtl"` (drop and ring placement are not
    measured). Phase 4a.

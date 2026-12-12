@@ -94,7 +94,7 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 | `classification` | Relevance gate and sector classifier (LLM pair or one typed Jev call); subject placement | `consumer.py`, `decide.py`, `subject.py` |
 | `enrichment` | Full-text fetch, one structured extraction call, embeddings, quote checks | `consumer.py`, `fulltext.py`, `claims.py`, `renderings.py` |
 | `correlation` | Records (events), stories, briefs, threads, digest | `consumer.py`, `clustering.py`, `verify.py`, `stories.py`, `story_merge.py`, `heat.py`, `variants.py`, `briefs.py`, `merge.py` |
-| `ingestion` | Collectors to `raw.items` | `runner.py`, `base.py`, `rss.py` (feed list is in code) |
+| `ingestion` | Collectors to `raw.items` | `runner.py`, `base.py`, `rss.py` (feed list is the `sources` table) |
 | `personalization` | Per-lens feed ranking | `ranking.py` |
 | `podcasts`, `xposts` | Poll, transcribe or fetch, match to records | `runner.py`, `match.py`, `judge.py` in each |
 | `common` | Shared infrastructure plus several business domains (billing, labelling, growth, markets) | `stream.py`, `config.py`, `db.py`, `llm.py`, `decisions.py`, `models.py`, `timings.py`, `spend.py`, `budget.py`, `quota.py`, `usage.py`, `observability.py` |

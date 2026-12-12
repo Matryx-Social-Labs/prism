@@ -92,7 +92,7 @@ function outletsOf(event: EventDetail): OutletRef[] {
  * a region chip links its hub only then, and a state's own name follows it no
  * further than the hub does (audit 02, P1-1). Absent: region chips stay plain.
  */
-export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: TrailStep[]; hubs?: Record<string, boolean> }) {
+export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetail; checkedAt?: string | null; trail?: TrailStep[]; hubs?: Record<string, boolean> }) {
   // ONE index for [n]: the report list and the citation under every quote read
   // the same map, so the two can never number one article differently.
   const sourceIndex = indexSources(event.sources);
@@ -575,7 +575,7 @@ export function StoryView({ event, trail, hubs }: { event: EventDetail; trail?: 
               <span className="font-mono text-[12px] leading-[1.5]" style={{ color: "var(--ink-3)" }}>
                 <Link href="/sources" className="hover:underline">{monitoredText(outletCount, event.monitored_outlets)}</Link> · {sourceCount} {reportWord}
                 {outlets.length > 0 && ` · ${languageNames(languagesOf(outlets))}`}
-                {event.monitored_checked_at && <> · checked <Ago iso={event.monitored_checked_at} /></>}
+                {checkedAt && <> · checked <Ago iso={checkedAt} /></>}
               </span>
             </div>
             {outlets.length > 0 && <ReadingKey className="mt-1" />}

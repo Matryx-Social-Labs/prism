@@ -13,6 +13,7 @@ from common import db
 from common.db import session_scope
 from common.models import Article, Enrichment, Event, EventMembership, RawItem, Source
 from correlation import consumer
+from tests.test_pipeline_recovery import SEEDED_SOURCES, drop_seeded  # noqa: F401
 
 
 async def _db_reachable() -> bool:
@@ -27,6 +28,7 @@ async def _db_reachable() -> bool:
 async def _seed_article(title: str) -> tuple[uuid.UUID, uuid.UUID]:
     async with session_scope() as s:
         src = Source(id=uuid.uuid4(), slug=f"t-{uuid.uuid4().hex[:8]}", name="t", source_type="rss", country="IN")
+        SEEDED_SOURCES.append(src.id)
         s.add(src)
         await s.flush()
         raw = RawItem(id=uuid.uuid4(), source_id=src.id, external_id=uuid.uuid4().hex, title=title, body="b",

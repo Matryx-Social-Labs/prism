@@ -177,6 +177,27 @@ async def test_a_big_story_takes_every_splinter_in_one_pass(jev):  # noqa: F811
         await s.rollback()
 
 
+async def test_a_storys_follows_move_with_it_when_it_is_absorbed():
+    """T-035: a reader who followed the absorbed story now follows the survivor; one who
+    followed both keeps one follow, alerts on if either had them on."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    g, tag = _direction(), uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        into = await _story_of_records(s, [await _event_with_member(s, f"Survivor {tag}", g)])
+        gone = await _story_of_records(s, [await _event_with_member(s, f"Absorbed {tag}", _at(g, 0.05))])
+        one, both = [await s.scalar(text("INSERT INTO readers (token_hash) VALUES (:h) RETURNING id"),
+                                    {"h": uuid.uuid4().hex}) for _ in range(2)]
+        for reader, story, alerts in ((one, gone, False), (both, gone, True), (both, into, False)):
+            await s.execute(text("INSERT INTO follows (reader_id, kind, value, alerts) VALUES (:r, 'story', :v, :a)"),
+                            {"r": str(reader), "v": str(story), "a": alerts})
+        await stories.absorb(s, into, gone)
+        rows = (await s.execute(text("SELECT reader_id, value, alerts FROM follows WHERE reader_id IN (:a, :b) "
+                                     "ORDER BY reader_id = :a DESC"), {"a": str(one), "b": str(both)})).all()
+        assert [tuple(r) for r in rows] == [(one, str(into), False), (both, str(into), True)]
+        await s.rollback()
+
+
 def test_a_pass_admits_star_merges_and_never_a_chain():
     a, b, c, d = (uuid.uuid4() for _ in range(4))
     # B was absorbed into C: nothing more for B, either way round.

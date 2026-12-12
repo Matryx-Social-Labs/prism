@@ -1,5 +1,5 @@
 /* Direction D · a running story: what the story page adds to tokens.css. No hue is named here; a lens's hue reaches
-   this page only as the "<Lens> read" marker on what the chosen lens reads and in the page's own lens line. */
+   this page only as the "<Lens> reading" marker on what the chosen lens reads and in the page's own lens line. */
 
 /* ---- The header: the name, its span as one line with Follow, then where it stands now ---- */
 .st-head { padding-top: var(--s-6); }
@@ -11,15 +11,15 @@
 /* The span: four counts in one line of the interface face, the figures in the record's serif at the line's own size;
    each a link (days, developments) or the way to Who reported it (outlets, languages). Follow ends the line. */
 .st-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-5); margin-top: var(--s-4); }
-.st-span { flex: 1 1 20em; font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink-2); }
+.st-span { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); flex: 1 1 20em; padding: var(--rr); margin: calc(-1 * var(--rr));
+  font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink-2); } /* .dots clips: the padding keeps a focus ring and its halo inside */
 .st-span .dp::before { top: 0; line-height: var(--target); }
 .sp-i { display: inline-block; margin-block: var(--s-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: var(--target); cursor: pointer; } /* 8 px between wrapped lines */
 .sp-i.nc { cursor: default; }
 .sp-n { font: var(--w-mid) 1em/1 var(--f-record); font-variant-numeric: lining-nums; color: var(--ink); }
-:is(a, button).sp-i .sp-u { text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 0.22em; }
+:is(a, button).sp-i .sp-u { text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
 @media (hover: hover) and (pointer: fine) { :is(a, button).sp-i:hover .sp-u { color: var(--ink); text-decoration-color: currentColor; } }
 .sp-nc { color: var(--ink-3); }
-.st-line .btn { min-width: 132px; }
 .st-id > .state:last-child { margin-top: var(--s-3); }
 
 /* Where it stands now, the hero: under the section rule, Latest loud (headline scale) and Began quiet (row scale) */
@@ -33,7 +33,7 @@
 .st-began .st-dh { color: var(--ink-2); }
 .st-dev .open { display: block; }
 .st-dev:not(.lit) .lreads, .tl-e:not(.lit) .lreads { display: none; }
-@media (hover: hover) and (pointer: fine) { a.open:hover .st-dh { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; } }
+@media (hover: hover) and (pointer: fine) { a.open:hover .st-dh { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); } }
 
 /* ---- How it unfolded: the story's line in ink (the base's .tl). A filled node: many outlets; a ring: one, with the
    words. Each entry: its time, its headline, whose it is, its count in words. ---- */
@@ -47,20 +47,18 @@
 .tl-e > .facts.mono { color: var(--ink-2); }
 .tl-e .open { display: block; }
 .tl-e > .whose { margin-top: 2px; }
-.tl-e > .state { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
 .tl-e > .state .ring { display: none; } /* the node on the line is the ring; the words stay */
 .older { margin-top: var(--s-5); }
 
 /* ---- The rail from 1024: the other running stories, by name, with their developments; this one in ink and weight ---- */
 .rail-h { margin: var(--s-6) 0 var(--s-2); color: var(--ink-2); }
-.st-rail { display: grid; }
-.st-rail a { display: grid; gap: 2px; min-height: var(--target); padding: 10px var(--s-4) 10px 0; color: var(--ink-2); }
+.st-rail { display: grid; padding-inline-end: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); } /* the rail scrolls: room for the ring at its end edge */
+.st-rail a { display: grid; gap: 2px; min-height: var(--target); padding-block: 10px; padding-inline: 0 var(--s-4); color: var(--ink-2); }
 .st-rn { font: var(--w-mid) var(--fs-ui)/1.3 var(--f-record); }
-.st-rail .facts .fig { font: inherit; font-family: var(--f-record); font-variant-numeric: lining-nums; } /* L3: a serif comma, not "1 , 452" */
 .st-rail a[aria-current] { position: relative; color: var(--ink); padding-inline-start: var(--s-3); }
 .st-rail a[aria-current]::after { content: ""; position: absolute; inset: 0; border: calc(2 * var(--hairline)) solid var(--ink); border-radius: var(--r-record); pointer-events: none; } /* never tone alone */
 .st-rail a[aria-current] .st-rn { font-weight: var(--w-strong); }
-@media (hover: hover) and (pointer: fine) { .st-rail a:hover .st-rn { color: var(--ink); text-decoration: underline; text-underline-offset: 0.18em; } }
+@media (hover: hover) and (pointer: fine) { .st-rail a:hover .st-rn { color: var(--ink); text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); } }
 
 /* ---- From 1024: the name across the column, the span and Follow on one line under it, then Latest and Began side
    by side under the rule (now | then); the days move into a gutter beside the line ---- */
@@ -73,12 +71,12 @@
   .st-devs { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); align-items: start; margin-top: var(--s-5); }
   .st-latest .st-dh { font-size: var(--fs-7); line-height: 1.12; }
   .st-latest .st-dh:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.5; }
-  .st-latest .st-dh:lang(ur) { line-height: 1.9; }
+  .st-latest .st-dh:lang(ur) { line-height: var(--lh-head-ur); } /* 28 px here, as under 1024 */
   .st-began { margin-top: 0; padding-top: 0; border-top: 0; }
   .unf .tl, .unf .pscope { max-width: 920px; }
   .unf .tl { display: grid; grid-template-columns: 136px minmax(0, 1fr); margin-top: var(--s-5); border: 0; padding: 0; }
   .unf .tl > .tl-l { grid-column: 2; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
-  .unf .tl > .tl-day { grid-column: 1; padding: 14px var(--s-4) 0 0; font-size: var(--fs-row); }
+  .unf .tl > .tl-day { grid-column: 1; padding-block: 14px 0; padding-inline: 0 var(--s-4); font-size: var(--fs-row); }
   .older { padding-inline-start: calc(136px + var(--s-5) + 1px); }
 }
 
