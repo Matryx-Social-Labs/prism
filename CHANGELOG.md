@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.114] - 2026-12-12
+
+### Added — Design System v3: settings row, language picker, notification explanation (T-082 phase 2d-i)
+Documents and reference pages only: nothing the live site runs changed.
+- **Three new component specs** in `docs/design/v3/components/`: `settings-row.md`, `language-picker.md`,
+  `notification-explanation.md`, each with references (at least 9 mobile and 9 desktop), anatomy, every state,
+  accessibility and the native note. Chosen from three drawn comps by an independent critic's ranking.
+- **`docs/design/v3/pages/settings.md`**: how the settings page, the first-run language step and the alerts
+  offer behave on phone web, desktop web and in the app.
+- **Reference pages** `directions/d/you.html` and `components-2d.html`: the settings page as one 680 px column
+  starting at the page's edge; a setting in a row applies at once, a choice in a sheet waits for its action.
+- **Alerts never overwrite a reader's choice.** With alerts off or blocked on the device no switch moves:
+  pressing one opens the explanation, and each story keeps the setting it had.
+- README decisions 42-58; `form-inputs.md`, `sheet.md`, `dialog.md` and DESIGN.md amended to match; two spacing
+  tokens (`settings-row`, `settings-group`). The gap above a task sheet's actions is 8 px (was 4).
+- Measured (`measurements/phase-2d-i.md`): no sideways scroll from 320 to 1440 or at 200% text, no target under
+  44 px, lowest text contrast 5.83 dark / 5.27 light. Open: one focus ring clipped in a sheet at 320 x 640 with
+  200% text (phase 4a).
+
 ## [0.0.141.113] - 2026-12-12
 
 ### Changed — the archive, state, name, corrections and set-up pages use the reader's words (T-046 phase 2c-i)
