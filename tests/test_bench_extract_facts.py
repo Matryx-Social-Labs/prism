@@ -26,7 +26,7 @@ MODEL = "google/gemini-3.1-flash-lite"
 PIN = ["google-ai-studio/flex"]
 VALID = '{"shared": {"headline_summary": "Something happened."}}'
 # The Result table in T-012: instructions + json.dumps(schema), characters.
-PREFIX_CHARS = {"base": 16_093, "off": 15_245, "on": 19_786}
+PREFIX_CHARS = {"base": 16_093, "off": 15_245, "on": 19_625}
 
 
 def _resp(content: str = VALID, *, cached: int = 0, cost: float | None = 0.001, provider: str = "Google AI Studio",

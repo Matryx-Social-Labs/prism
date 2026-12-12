@@ -182,6 +182,7 @@ def test_a_quantity_equal_to_one_number_in_its_span_is_kept(quantity, span):
         (29_920_600_000, "প্রায় ২ হাজার ৯৯২ কোটি ৬ লাখ টাকা"),
         (27_500_000, "୨ କୋଟି ୭୫ ଲକ୍ଷ ଟଙ୍କା"),
         (33_000_000, "୩ କୋଟି ୩୦ ଲକ୍ଷ ଟଙ୍କା"),
+        (7_067, "৭ হাজার ৬৭ জন সড়ক দুর্ঘটনায় আহত হয়েছেন"),  # round 2 (diag-2 §2): a bare number ends the amount
     ],
 )
 def test_an_amount_written_in_scale_word_parts_is_kept(quantity, span):
@@ -198,6 +199,8 @@ def test_an_amount_written_in_scale_word_parts_is_kept(quantity, span):
         (180, "174 passengers"),
         (5, "2 injured, 3 dead"),
         (27_500_000, "₹2 crore for roads and ₹75 lakh for schools"),
+        (7_067, "7 thousand, 67 injured"),
+        (12_000, "7 thousand 5000 people"),  # a trailing number at or above the last scale is not a part
     ],
 )
 def test_a_quantity_no_number_or_scaled_amount_in_its_span_states_is_dropped(quantity, span):
