@@ -170,8 +170,8 @@ class Identifier(BaseModel):
     kind: str = Field(default="other", description=f"One of: {_one_of(IDENTIFIER_KINDS)}")
     value: str = Field(
         description=(
-            "The code exactly as the article writes it, character for character, in the article's own script "
-            "and digits — never reformatted, translated or transliterated"
+            "The code character for character as the article writes it, in its own script and digits — never "
+            "reformatted, translated or transliterated"
         )
     )
 
@@ -226,19 +226,18 @@ class Figure(BaseModel):
     _counts_given = field_validator("counts", mode="before")(_default(""))
 
 
+_PARENT = "Copied like name; null when the article does not name it — never from general knowledge"
+
+
 class Place(BaseModel):
+    # Before `name`: the model writes properties in schema order, so the English form is out before the copy.
+    name_en: str | None = Field(default=None, description="The most specific place of the happening, in English")
     name: str = Field(
-        description="The most specific place where the happening took place, as the article writes it, own script"
+        description="That place copied exactly as the article writes it, in its own script, suffix included, never romanised"
     )
     level: str | None = Field(default=None, description=_one_of(PLACE_LEVELS))
-    district: str | None = Field(
-        default=None,
-        description="As the article writes it; null when the article does not name it — never from general knowledge",
-    )
-    state: str | None = Field(
-        default=None,
-        description="As the article writes it; null when the article does not name it — never from general knowledge",
-    )
+    district: str | None = Field(default=None, description=_PARENT)
+    state: str | None = Field(default=None, description=_PARENT)
 
     _strip_name = field_validator("name", mode="before")(_strip)
 
@@ -297,9 +296,9 @@ class SharedExtraction(BaseModel):
     identifiers: list[Identifier] = Field(
         default_factory=list,
         description=(
-            "Codes that name one specific thing in this happening (flight number, train number, vehicle "
-            "registration, CVE id, court case number, FIR number, government order/circular/notification number, "
-            "bill or act number, tender number), copied from the article; at most ten; NEVER a phone number, "
+            "Codes that name one specific thing in this happening (flight or train number, vehicle registration, "
+            "CVE id, court case or FIR number, government order/circular/notification number, bill, act or tender "
+            "number), copied from the article; at most ten; NEVER a phone number, "
             "Aadhaar, PAN, bank account, price, date, age, count, section of law, product model, highway number, "
             "PIN code or year; [] when the article has none — [] is a correct answer"
         ),
@@ -315,8 +314,9 @@ class SharedExtraction(BaseModel):
     place: Place | None = Field(
         default=None,
         description=(
-            "Where the happening took place; a dateline (the city the report was filed from) is NOT the place "
-            "unless the happening was there; null when the article names no place for it or it has no single place"
+            "Where the happening took place, in addition to entities, which still list every place; a dateline "
+            "(the city the report was filed from) is NOT the place unless the happening was there; null when the "
+            "article names no place for it or it has no single place"
         ),
     )
     form: str | None = Field(

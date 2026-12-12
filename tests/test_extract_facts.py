@@ -176,6 +176,42 @@ def test_a_quantity_equal_to_one_number_in_its_span_is_kept(quantity, span):
     assert len(out.figures) == 1, rejects
 
 
+@pytest.mark.parametrize(
+    ("quantity", "span"),
+    [  # the three rejected in the T-012 phase 2 bench (diag-1 §4)
+        (29_920_600_000, "প্রায় ২ হাজার ৯৯২ কোটি ৬ লাখ টাকা"),
+        (27_500_000, "୨ କୋଟି ୭୫ ଲକ୍ଷ ଟଙ୍କା"),
+        (33_000_000, "୩ କୋଟି ୩୦ ଲକ୍ଷ ଟଙ୍କା"),
+        (7_067, "৭ হাজার ৬৭ জন সড়ক দুর্ঘটনায় আহত হয়েছেন"),  # round 2 (diag-2 §2): a bare number ends the amount
+    ],
+)
+def test_an_amount_written_in_scale_word_parts_is_kept(quantity, span):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "amount", "unit": "INR", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"খবর: {span}।")
+
+    assert len(out.figures) == 1, rejects
+
+
+@pytest.mark.parametrize(
+    ("quantity", "span"),
+    [  # separate counts or amounts are not parts of one amount
+        (180, "174 passengers"),
+        (5, "2 injured, 3 dead"),
+        (27_500_000, "₹2 crore for roads and ₹75 lakh for schools"),
+        (7_067, "7 thousand, 67 injured"),
+        (12_000, "7 thousand 5000 people"),  # a trailing number at or above the last scale is not a part
+    ],
+)
+def test_a_quantity_no_number_or_scaled_amount_in_its_span_states_is_dropped(quantity, span):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "x", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"Reported: {span}.")
+
+    assert out.figures == []
+    assert rejects["figure_quantity_mismatch"] == 1
+
+
 @pytest.mark.parametrize("quantity", [7, 17, 0])
 def test_a_quantity_that_is_only_part_of_a_number_in_its_span_is_dropped(quantity):
     shared = _shared(figures=[{"quantity": quantity, "counts": "aboard", "span": "174 passengers were aboard"}])
@@ -271,6 +307,35 @@ def test_place_not_in_the_article_is_dropped():
 
     assert out.place is None
     assert rejects["place_not_verbatim"] == 1
+
+
+def test_a_place_found_in_its_own_script_keeps_its_english_name_unchecked():
+    shared = _shared(place={"name_en": "Chennai", "name": "சென்னை"})
+
+    out, _ = verify_facts(shared, "", "சென்னையில் கனமழை")
+
+    assert (out.place.name, out.place.name_en) == ("சென்னை", "Chennai")
+
+
+def test_an_english_name_in_the_text_never_rescues_an_unfound_place():
+    shared = _shared(place={"name_en": "Chennai", "name": "சென்னை"})
+
+    out, rejects = verify_facts(shared, "", "Floods. https://example.in/chennai-rain-news")
+
+    assert out.place is None
+    assert rejects["place_not_verbatim"] == 1
+
+
+def test_a_place_without_an_english_name_is_fine():
+    out, _ = verify_facts(_shared(place={"name": "Hunsur", "name_en": None}), "", "Rain in Hunsur.")
+
+    assert (out.place.name, out.place.name_en) == ("Hunsur", None)
+
+
+def test_the_english_name_is_written_before_the_name_the_article_prints():
+    props = list(Place.model_json_schema()["properties"])
+
+    assert props.index("name_en") < props.index("name")
 
 
 def test_place_found_with_an_unfound_district_keeps_the_place_without_it():

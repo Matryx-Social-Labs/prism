@@ -1152,6 +1152,20 @@ uv run python -m tools.gold_renderings --score <BATCH_KEY>
 # Extraction-model claim quality (verbatim survival, per candidate model).
 uv run python -m tools.bakeoff_extract --articles <N> --models <ids>
 
+# What the extraction's hard-fact fields (identifiers, figures, place, form — PRISM_EXTRACT_FACTS)
+# cost and how often they are right (T-012). Needs a model key; --budget is USD for the whole
+# folder (~/prism-bench/extract-facts/, outside the worktree), earlier runs included. Arms: base
+# (the schema and prompt production runs today, a committed snapshot), off, on, base2 (base again:
+# the noise floor). The run protocol and the pass rule are fixed in the task file before any output
+# exists; no number from these tools is recorded yet (they have only run against a fake model).
+# --per-language is the TOTAL per language in the folder, not an increment: three sittings are 10, then 20, then 30.
+uv run python -m tools.bench_extract_facts sample --per-language 10
+uv run python -m tools.bench_extract_facts run --arms base on --budget 3
+uv run python -m tools.bench_extract_facts report
+uv run python -m tools.gold_extract_facts sheet                      # blind labels/sheet.csv + texts/; key.json stays in the folder, never with the labeller
+uv run python -m tools.gold_extract_facts sheet --audit <sheet.csv>  # the founder's two-way check
+uv run python -m tools.gold_extract_facts score <sheet.csv> --audit <audit.csv> --freeze tools/gold_extract_facts.jsonl  # verdict on the lower of labeller-only and merged
+
 # Langfuse evals (manual, not CI) — relevance / classification / threads / groundedness.
 uv run python evals/run_all.py relevance
 uv run python evals/brief_groundedness.py 20
