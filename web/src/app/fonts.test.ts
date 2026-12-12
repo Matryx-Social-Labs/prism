@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 // T-008-c: next/font's automatic metric fallbacks (local Times New Roman / Arial)
 // carry no unicode-range, so on Apple and Windows they drew Urdu in the system's
 // Arabic before the stack reached Nastaliq and Naskh. The fallbacks are written by
-// hand in globals.css instead, ranged to the Latin the web face covers.
+// hand in globals.css instead, ranged to everything except the Arabic blocks.
 const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-const ARABIC: [number, number][] = [[0x0600, 0x06ff], [0x0750, 0x077f], [0x08a0, 0x08ff], [0xfb50, 0xfdff], [0xfe70, 0xfeff]];
+const ARABIC: [number, number][] = [[0x0600, 0x06ff], [0x0750, 0x077f], [0x0870, 0x08ff], [0xfb50, 0xfdff], [0xfe70, 0xfeff]];
 
 const fontCalls = [...layout.matchAll(/^const \w+ = (\w+)\(\{.*\}\);$/gm)];
 const localFaces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((body) => /src:\s*local\(/.test(body));
