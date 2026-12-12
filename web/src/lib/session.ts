@@ -117,6 +117,8 @@ export async function verifyMagicLink(token: string, link?: string | null): Prom
     body: { token, link: link ?? undefined },
   });
   if (!response.ok || !d) throw new Error(detailOf(error, "This sign-in link is invalid or expired"));
+  // The link was asked for here: the clock restarts, so a slow click still syncs the profile.
+  if (window.localStorage.getItem(SIGN_IN_ASKED)) window.localStorage.setItem(SIGN_IN_ASKED, String(Date.now()));
   track("Sign in", { method: "link" });
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }

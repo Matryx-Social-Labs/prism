@@ -86,7 +86,10 @@ export async function syncProfileOnce(): Promise<boolean> {
         if (put.response.status !== 422) return false;
       }
     }
-    const lens = server.lens ?? local?.lens;
+    // A new device has no lens saved, and an account older than the server's lens has none there:
+    // the plain reader lens, so the account's state, interests and languages still land here.
+    const held = server.state || server.interests.length || server.languages.length;
+    const lens = server.lens ?? local?.lens ?? (held ? "reader" : null);
     if (lens) {
       saveProfile({
         lens,

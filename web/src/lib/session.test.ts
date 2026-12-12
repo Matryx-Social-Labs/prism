@@ -175,6 +175,16 @@ describe("verifyMagicLink and signInWithGoogle", () => {
     await expect(verifyMagicLink("t")).rejects.toThrow(/^This sign-in link is invalid or expired$/);
   });
 
+  it("verify restarts the asked-here clock, and never starts one in a browser that did not ask", async () => {
+    serve({ user_id: "u1", email: "a@b.c", needs_profile: false });
+    await verifyMagicLink("t");
+    expect(localStorage.getItem("prism.signin.asked.v1")).toBeNull();
+    localStorage.setItem("prism.signin.asked.v1", String(Date.now() - 14 * 60_000));
+    serve({ user_id: "u1", email: "a@b.c", needs_profile: false });
+    await verifyMagicLink("t");
+    expect(Date.now() - Number(localStorage.getItem("prism.signin.asked.v1"))).toBeLessThan(5_000);
+  });
+
   it("google posts the access token with credentials and saves nothing itself", async () => {
     serve({ user_id: "u2", email: "g@b.c", needs_profile: true });
     const r = await signInWithGoogle("g-tok", "L1");

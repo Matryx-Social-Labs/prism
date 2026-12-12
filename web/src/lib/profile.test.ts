@@ -206,4 +206,18 @@ describe("syncProfileOnce", () => {
     await syncProfileOnce();
     expect(fetchSpy).toHaveBeenCalledTimes(4);
   });
+  it("a new device with no saved profile takes the account's state and languages under the reader lens", async () => {
+    signIn();
+    serve({ ...SERVER, state: "IN-TN", languages: ["ta", "en"] });
+    await expect(syncProfileOnce()).resolves.toBe(true);
+    expect(puts()).toHaveLength(0);
+    expect(loadProfile()).toEqual({ lens: "reader", region: null, state: "IN-TN", interests: [], languages: ["ta", "en"] });
+  });
+
+  it("writes no profile when neither the account nor the browser holds one", async () => {
+    signIn();
+    serve(SERVER);
+    await syncProfileOnce();
+    expect(loadProfile()).toBeNull();
+  });
 });
