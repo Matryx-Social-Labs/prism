@@ -111,12 +111,15 @@ async def test_the_same_cookie_is_the_same_reader(address):
     before = await _scalar("SELECT count(*) FROM readers")
     async with _client(address) as c:
         await c.post(FOLLOWS, json={"kind": "ticker", "value": "SBIN"})
+        token = c.cookies.get("prism_reader")
         # Act
         second = await c.post(FOLLOWS, json={"kind": "state", "value": "IN-KA"})
         listed = await c.get(FOLLOWS)
 
-    # Assert
-    assert "set-cookie" not in second.headers
+    # Assert: a write renews the cookie (same value, a fresh lifetime); a read sets nothing
+    renewed = second.headers["set-cookie"].lower()
+    assert renewed.startswith(f"prism_reader={token.lower()};") and "max-age=34560000" in renewed
+    assert "set-cookie" not in listed.headers
     assert await _scalar("SELECT count(*) FROM readers") == before + 1
     assert _pairs(listed) == {("ticker", "SBIN"), ("state", "IN-KA")}
 

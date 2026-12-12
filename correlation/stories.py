@@ -656,20 +656,22 @@ async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.U
     ids = {"into": str(into), "s": str(story_id)}
     # A device→account merge (api/routes/me.py) deletes a device reader. Lock the readers
     # first, in id order: one the merge is deleting is waited for and then skipped, rather
-    # than failing the FK check and aborting the whole story-merge batch, and the INSERT's
-    # fresh snapshot sees the rows the merge moved.
+    # than failing the FK check and aborting the whole story-merge batch, and the move's
+    # fresh snapshot sees the rows the merge moved. The move is one statement, so a follow
+    # made between a separate insert and delete could not be deleted unmoved.
     await session.execute(
         text("SELECT 1 FROM readers WHERE id IN (SELECT reader_id FROM follows WHERE kind = 'story' AND value = :s) "
              "ORDER BY id FOR KEY SHARE"),
         ids,
     )
     await session.execute(
-        text("INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
-             "SELECT reader_id, 'story', :into, alerts, created_at FROM follows WHERE kind = 'story' AND value = :s "
+        text("WITH gone AS (DELETE FROM follows WHERE kind = 'story' AND value = :s "
+             "RETURNING reader_id, alerts, created_at) "
+             "INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
+             "SELECT reader_id, 'story', :into, alerts, created_at FROM gone "
              "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"),
         ids,
     )
-    await session.execute(text("DELETE FROM follows WHERE kind = 'story' AND value = :s"), ids)
 
 
 # Live serving (prism_stories=live): what /trending lists and in what order.

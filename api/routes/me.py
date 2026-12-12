@@ -84,8 +84,10 @@ def _hash(token: str) -> str:
 
 
 def _cookie_hash(request: Request) -> str | None:
+    """The cookie's hash. Every write checks the origin before it reads the cookie
+    (`_refuse_other_sites`, the merge's own check); a GET passes `_origin_ok` anyway."""
     raw = request.cookies.get(READER_COOKIE)
-    return _hash(raw) if raw and _origin_ok(request) else None
+    return _hash(raw) if raw else None
 
 
 def _refuse_other_sites(request: Request, user_id: uuid.UUID | None) -> None:
@@ -132,13 +134,17 @@ async def _writing_reader(
     db: AsyncSession, request: Request, response: Response, user_id: uuid.UUID | None
 ) -> uuid.UUID:
     """The reader a write lands on, row-locked and touched: the account's, else the
-    cookie's, else a new device reader issued to this browser."""
+    cookie's (its cookie renewed, so a reader who keeps following keeps the cookie),
+    else a new device reader issued to this browser."""
     if user_id is not None:
         return await account_reader(db, user_id)
     h = _cookie_hash(request)
     found = h and await db.scalar(
         text("UPDATE readers SET last_seen_at = now() WHERE token_hash = :h RETURNING id"), {"h": h})
-    return found or await _issue(db, request, response)
+    if found:
+        _set_cookie(response, request.cookies[READER_COOKIE])
+        return found
+    return await _issue(db, request, response)
 
 
 async def _issue(db: AsyncSession, request: Request, response: Response) -> uuid.UUID:
@@ -149,18 +155,22 @@ async def _issue(db: AsyncSession, request: Request, response: Response) -> uuid
         raise HTTPException(status_code=429, detail="too many new readers from this address today")
     token = secrets.token_urlsafe(32)
     reader = await db.scalar(text("INSERT INTO readers (token_hash) VALUES (:h) RETURNING id"), {"h": _hash(token)})
-    s = get_settings()
-    response.set_cookie(
-        READER_COOKIE, token, max_age=READER_COOKIE_MAX_AGE_S, path="/",
-        domain=s.prism_cookie_domain or None, secure=s.prism_cookie_secure, httponly=True, samesite="lax",
-    )
+    _set_cookie(response, token)
     return reader
 
 
-def _clear_cookie(response: Response) -> None:
+def _cookie_attrs() -> dict:
     s = get_settings()
-    response.delete_cookie(READER_COOKIE, path="/", domain=s.prism_cookie_domain or None,
-                           secure=s.prism_cookie_secure, httponly=True, samesite="lax")
+    return {"path": "/", "domain": s.prism_cookie_domain or None, "secure": s.prism_cookie_secure,
+            "httponly": True, "samesite": "lax"}
+
+
+def _set_cookie(response: Response, token: str) -> None:
+    response.set_cookie(READER_COOKIE, token, max_age=READER_COOKIE_MAX_AGE_S, **_cookie_attrs())
+
+
+def _clear_cookie(response: Response) -> None:
+    response.delete_cookie(READER_COOKIE, **_cookie_attrs())
 
 
 async def _value(db: AsyncSession, kind: str, raw: str) -> str:
@@ -258,13 +268,13 @@ async def _stored_forms(db: AsyncSession, kind: str, raw: str) -> list[str]:
     v = raw.strip()
     if kind == "ticker":
         return [v.upper()]
-    if kind not in ("story", "entity"):
+    if kind != "story":
         return [v]
     try:
         uid = uuid.UUID(v)
     except ValueError:
         return [v]
-    survivor = kind == "story" and await db.scalar(_ANY_STORY, {"i": uid, "max_hops": MAX_MERGE_HOPS})
+    survivor = await db.scalar(_ANY_STORY, {"i": uid, "max_hops": MAX_MERGE_HOPS})
     return [str(uid), str(survivor)] if survivor else [str(uid)]
 
 
