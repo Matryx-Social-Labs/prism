@@ -67,7 +67,7 @@ function searchBlocks(shown: FeedItem[], stories: SearchStory[]): Block[] {
 
 function StoryGroup({ story, items }: { story: SearchStory; items: FeedItem[] }) {
   const verified = story.boundary_status === "verified";
-  const unit = verified ? "developments" : "reports";
+  const unit = verified ? "developments" : "records";
   const latest = story.latest_published_at;
   const developments = items.map((i) => ({
     id: i.id, title: i.title, sector: i.sector, occurred_at: null, first_published_at: i.first_published_at ?? null,

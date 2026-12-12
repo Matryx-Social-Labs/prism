@@ -351,7 +351,7 @@ describe("Search — matches that share a story", () => {
     const title = await screen.findByRole("link", { name: story.label });
     expect(title).toHaveAttribute("href", "/trending/flydubai");
     const group = title.closest("li")!;
-    expect(within(group).getByText("2 of 21 reports")).toBeInTheDocument();
+    expect(within(group).getByText("2 of 21 records")).toBeInTheDocument();
     expect(within(group).getByText("Provisional grouping")).toBeInTheDocument();
     expect(within(group).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/trending/flydubai", "/story/rescue", "/story/award"]);
     const hrefs = within(group.closest("ol")!).getAllByRole("link").map((a) => a.getAttribute("href"));

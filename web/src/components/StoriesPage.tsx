@@ -211,7 +211,7 @@ function ArcRow({ story }: { story: TrendingStory }) {
         </h2>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <span className="p-count">
-            {verified ? plural(story.developments, "development", "developments") : plural(story.developments, "report", "reports")} · {plural(story.source_count, "outlet", "outlets")}
+            {verified ? plural(story.developments, "development", "developments") : plural(story.developments, "record", "records")} · {plural(story.source_count, "outlet", "outlets")}
           </span>
         </span>
       </Link>
