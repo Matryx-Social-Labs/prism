@@ -224,7 +224,7 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
               {ask && (
                 <button
                   type="button"
-                  onClick={() => ask({ prefill: `About ${isReported(c) ? "what the article reports" : "the quote"} ${saidWords(c, 161)} by ${sp.speaker}: what else did they say on this story, and does any report contradict it?`, via: "quote" })}
+                  onClick={() => ask({ prefill: `About ${isReported(c) ? "what the report says" : "the quote"} ${saidWords(c, 161)} by ${sp.speaker}: what else did they say on this story, and does any report contradict it?`, via: "quote" })}
                   className="min-h-[44px] font-semibold lg:min-h-[32px]"
                   style={{ color: "var(--ink-2)" }}
                 >
@@ -239,7 +239,7 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
             {(c.context_before || c.context_after) && (
               <details className="group mt-1.5">
                 <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
-                  In the article
+                  In the report
                   <ChevronDown className="transition-transform group-open:rotate-180" />
                 </summary>
                 <p className="mt-1.5 border-l-2 pl-3" style={{ borderColor: "var(--line-strong)", color: "var(--ink-2)", font: "var(--t-body-s)" }}>

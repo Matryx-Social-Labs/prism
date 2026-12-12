@@ -72,7 +72,7 @@ describe("the record's share card", () => {
     const text = await cardText(storyCard());
     expect(text).toContain("Story: The ring road dispute");
     expect(text).toContain("The council widens the ring road");
-    expect(text).toContain("Headline by Prism · from 3 reports");
+    expect(text).toContain("Prism's headline, from 3 reports");
     expect(text).toContain("Reported by 3 outlets in 2 languages");
   });
 
@@ -90,7 +90,7 @@ describe("the record's share card", () => {
     fetchEvent.mockResolvedValue(record({ sources: [report("a1", "thehindu", "en")] }));
     const text = await cardText(storyCard());
     expect(text).toContain("Reported by 1 outlet in 1 language");
-    expect(text).toContain("Headline as filed by thehindu · 1 report");
+    expect(text).toContain("thehindu's headline · 1 report");
     expect(text).not.toContain("the record grows");
   });
 
@@ -142,18 +142,18 @@ describe("the record's share card", () => {
     fetchEvent.mockResolvedValue(record({ title: urdu, story_slug: "ring-road", headline_by: "prism" }));
     const ur = await storyCard() as unknown as Held;
     expect(block(ur, "Story: The ring road dispute").style.textAlign).toBe("right");
-    expect(block(ur, "Headline by Prism · from 3 reports").style.textAlign).toBe("right");
+    expect(block(ur, "Prism's headline, from 3 reports").style.textAlign).toBe("right");
     fetchEvent.mockResolvedValue(record({ story_slug: "ring-road", headline_by: "prism" }));
     const en = await storyCard() as unknown as Held;
     expect(block(en, "Story: The ring road dispute").style.textAlign).not.toBe("right");
-    expect(block(en, "Headline by Prism · from 3 reports").style.textAlign).not.toBe("right");
+    expect(block(en, "Prism's headline, from 3 reports").style.textAlign).not.toBe("right");
   });
 
   // Left alone, the bidi algorithm carries the count after an Urdu name into
   // its run and prints "1 · روزنامہ جنگ report".
   it("isolates an Urdu outlet's name inside the English byline", async () => {
     fetchEvent.mockResolvedValue(record({ sources: [{ ...report("a1", "jang", "ur"), source_name: "روزنامہ جنگ" }] }));
-    expect(await cardText(storyCard())).toContain("Headline as filed by \u2067روزنامہ جنگ\u2069 · 1 report");
+    expect(await cardText(storyCard())).toContain("\u2067روزنامہ جنگ\u2069's headline · 1 report");
   });
 });
 
@@ -252,7 +252,7 @@ describe("the developing story's share card", () => {
       developments: [{ id: "d1", occurred_at: "2026-09-26T00:00:00Z" }, { id: "d2", occurred_at: "2026-09-27T00:00:00Z" }],
       counts: { days: 2, developments: 2, outlets: 2, languages: 1 },
     });
-    expect(await cardText(trendingRoute.default({ params: Promise.resolve({ slug: "ring-road" }) }))).toContain("2 records · 2 of 40 monitored outlets");
+    expect(await cardText(trendingRoute.default({ params: Promise.resolve({ slug: "ring-road" }) }))).toContain("2 records · 2 of the 40 outlets Prism reads");
   });
 
   // The API sends one page of developments (30, newest first). The card counts

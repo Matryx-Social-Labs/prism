@@ -43,8 +43,8 @@ describe("what a pasted address opens", () => {
 
 describe("the post", () => {
   it("prints only the page's own counts, as the page prints them", () => {
-    expect(body(STORY)).toBe("Boeing 737 MAX software glitch affects navigation during landing\n\nReported by 9 of 41 monitored outlets: every report, and who said what, on one page.");
-    expect(body(ALL[1])).toContain("Reported by 1 of 41 monitored outlets so far");
+    expect(body(STORY)).toBe("Boeing 737 MAX software glitch affects navigation during landing\n\nReported by 9 of the 41 outlets Prism reads: every report, and who said what, on one page.");
+    expect(body(ALL[1])).toContain("Reported by 1 of the 41 outlets Prism reads so far");
     expect(body(ALL[4])).toBe("Nirmala Sitharaman: every Prism record that names them, and 42 quotes checked word for word against the article.");
     expect(body(ALL[5])).toBe("A new name: every Prism record that names them.");
     expect(body(ALL[8])).toBe("The record for 2 September 2026.");

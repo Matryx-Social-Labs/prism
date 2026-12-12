@@ -59,7 +59,7 @@ describe("Ask entry points", () => {
     render(<AskContext.Provider value={open}><Said claims={reported} sourceIndex={new Map([["a1", 1]])} /></AskContext.Provider>);
     await userEvent.click(screen.getByRole("button", { name: "Ask about this" }));
     const q = open.mock.calls[0][0];
-    expect(q.prefill).toContain("what the article reports The bridge was inspected in March.");
+    expect(q.prefill).toContain("what the report says The bridge was inspected in March.");
     expect(q.prefill).not.toMatch(/[“”]/);
   });
 
