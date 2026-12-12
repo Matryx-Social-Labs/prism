@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.stories import indexable_stories, members_sql
 from api.schemas import (
+    ConfigResponse,
     FeedOut,
     LensesResponse,
     LensOut,
@@ -22,6 +23,7 @@ from api.schemas import (
     TaxonomyResponse,
 )
 from common import freshness, outlets
+from common.config import get_settings
 from common.db import get_db
 from common.embeddings import check_corpus_model
 from common.freshness import MAX_WINDOW_HOURS, MIN_WINDOW_HOURS, WINDOW_HOURS
@@ -111,6 +113,25 @@ async def get_lenses():
             for lens in active_lenses()  # shipped lenses only; upcoming drafts excluded
         ],
         default=DEFAULT_LENS,
+    )
+
+
+@router.get("/api/v1/config", response_model=ConfigResponse)
+async def get_config():
+    """Public, the same for everyone, cached five minutes (api/cache_headers.py)."""
+    settings = get_settings()
+    lenses = await get_lenses()
+    return ConfigResponse(
+        lenses=lenses.lenses,
+        default_lens=lenses.default,
+        # An explicit list: only switches that change what a reader is shown.
+        features={
+            "podcasts": settings.prism_podcasts_enabled,
+            "x_posts": settings.prism_x_enabled,
+            "weekly_digest": settings.prism_digest_enabled,
+        },
+        min_app_version=settings.prism_min_app_version.strip() or None,
+        kill_switch_message=settings.prism_kill_switch_message.strip() or None,
     )
 
 

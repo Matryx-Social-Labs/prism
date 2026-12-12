@@ -1139,6 +1139,60 @@
         "title": "ClipShow",
         "type": "object"
       },
+      "ConfigResponse": {
+        "description": "What a client reads at start. `features` is a named list, never the settings.",
+        "properties": {
+          "default_lens": {
+            "title": "Default Lens",
+            "type": "string"
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Features",
+            "type": "object"
+          },
+          "kill_switch_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kill Switch Message"
+          },
+          "lenses": {
+            "items": {
+              "$ref": "#/components/schemas/LensOut"
+            },
+            "title": "Lenses",
+            "type": "array"
+          },
+          "min_app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min App Version"
+          }
+        },
+        "required": [
+          "lenses",
+          "default_lens",
+          "features",
+          "min_app_version",
+          "kill_switch_message"
+        ],
+        "title": "ConfigResponse",
+        "type": "object"
+      },
       "CorrectionOut": {
         "properties": {
           "created_at": {
@@ -1523,6 +1577,36 @@
           "on"
         ],
         "title": "DigestState",
+        "type": "object"
+      },
+      "EntitlementsResponse": {
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "lens_reads": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "plan": {
+            "enum": [
+              "free",
+              "plus"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "window_hours": {
+            "title": "Window Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan",
+          "window_hours",
+          "lens_reads",
+          "ask"
+        ],
+        "title": "EntitlementsResponse",
         "type": "object"
       },
       "EntityOut": {
@@ -3612,6 +3696,51 @@
           "email"
         ],
         "title": "MeResponse",
+        "type": "object"
+      },
+      "Meter": {
+        "description": "One allowance over the rolling window. All null = not metered on this plan.",
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "required": [
+          "used",
+          "limit",
+          "remaining"
+        ],
+        "title": "Meter",
         "type": "object"
       },
       "NewSince": {
@@ -7674,6 +7803,38 @@
         ]
       }
     },
+    "/api/v1/config": {
+      "get": {
+        "description": "Public, the same for everyone, cached five minutes (api/cache_headers.py).",
+        "operationId": "meta_get_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Config",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/v1/corrections": {
       "get": {
         "operationId": "corrections_corrections",
@@ -8696,6 +8857,50 @@
           }
         },
         "summary": "Put Digest",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/entitlements": {
+      "get": {
+        "description": "The account's plan and what is left of its lens reads and questions: the one place\nthe web and the app read them. The gates (402, 429) still decide; this only reports.",
+        "operationId": "me_profile_get_entitlements",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitlementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Entitlements",
         "tags": [
           "reader"
         ]

@@ -125,6 +125,15 @@ class LensesResponse(BaseModel):
     default: str
 
 
+class ConfigResponse(BaseModel):
+    """What a client reads at start. `features` is a named list, never the settings."""
+    lenses: list[LensOut]
+    default_lens: str
+    features: dict[str, bool]
+    min_app_version: str | None  # an app older than this asks the reader to update
+    kill_switch_message: str | None  # set = clients show this and nothing else
+
+
 class SubsectorOut(BaseModel):
     slug: str
     name: str
