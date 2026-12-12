@@ -111,7 +111,7 @@ describe("Trending — the chart of arcs", () => {
     expect(r).toHaveAttribute("href", "/trending/kerala-power");
     // The group page asks not to be indexed while provisional; the hub does not follow it (audit A5).
     expect(r).toHaveAttribute("rel", "nofollow");
-    expect(r.textContent).toMatch(/5 records · 4 outlets/);
+    expect(r.textContent).toMatch(/5 reports · 4 outlets/);
     expect(r.textContent).not.toMatch(/development/);
     expect(r.textContent).toMatch(/7 days/); // the API's count, inclusive (lib/arc), as the story page prints it
     expect(r.textContent).toMatch(/updated 2h ago/);
@@ -225,7 +225,7 @@ describe("Trending — a row's counts", () => {
   it("prints the counts and draws no coverage bar", async () => {
     const { container } = render(<TrendingPage />);
     await screen.findByRole("list");
-    expect(screen.getByText("5 records · 4 outlets")).toBeInTheDocument();
+    expect(screen.getByText("5 reports · 4 outlets")).toBeInTheDocument();
     expect(container.querySelector(".covbar")).toBeNull();
   });
 });

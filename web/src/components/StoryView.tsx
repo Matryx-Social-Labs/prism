@@ -267,16 +267,16 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
   const xposts = X_POSTS ? (event.x_posts ?? []) : [];
   const developments = boundaryVerified ? (routeStory?.counts.developments ?? 0) : 0;
   const navItems: NavItem[] = [
-    { id: "lens-brief", label: "Brief" },
-    ...(reports.length > 1 ? [{ id: "changed", label: "What changed", count: reports.length }] : []),
+    { id: "lens-brief", label: "Summary" },
+    ...(reports.length > 1 ? [{ id: "changed", label: "Latest reports", count: reports.length }] : []),
     // Only when there is something to jump to: 55% of stories have no attributed
     // quote, and a permanent "0" would advertise absence on every other page.
     ...(quoteCount > 0 ? [{ id: "said", label: "Who said what", count: quoteCount }] : []),
-    ...(clips.length > 0 ? [{ id: "heard", label: "Heard on", count: clips.length }] : []),
-    ...(xposts.length > 0 ? [{ id: "on-x", label: "On X", count: xposts.length }] : []),
+    ...(clips.length > 0 ? [{ id: "heard", label: "From podcasts", count: clips.length }] : []),
+    ...(xposts.length > 0 ? [{ id: "on-x", label: "Posts on X", count: xposts.length }] : []),
     ...(event.story_slug ? [{ id: "route", label: boundaryVerified ? "How it unfolded" : "Related reporting", count: developments > 1 ? developments : undefined }] : []),
     ...(event.impacts.length > 0 ? [{ id: "so-what", label: "Why it matters", count: event.impacts.length }] : []),
-    { id: "sources", label: "Coverage", count: outletCount },
+    { id: "sources", label: "Who reported it", count: outletCount },
     { id: "ask", label: "Ask" },
   ];
 
@@ -468,12 +468,12 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     ) : (
       <>
         {lensFacts}
-        <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>No {meta.short} read of this story yet.</p>
+        <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>No {meta.short} reading of this story yet.</p>
       </>
     );
   const lensIntro =
     lens === "reader"
-      ? `Written by software from the ${sourceCount} ${reportWord} below.`
+      ? `Written by software from ${sourceCount} ${reportWord}.`
       : `The same reports, read for ${meta.plain ?? meta.short.toLowerCase()}.`;
 
   const lensOffered = offered.map((slug) => lensMeta(slug));
@@ -522,7 +522,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           <header>
             <SubjectTrail steps={place} className="mb-2.5 hidden lg:block" />
             <div className="meta-line p-meta flex-wrap normal-case">
-              {single && <StatusPill status="single" label="Single source · not yet corroborated" />}
+              {single && <StatusPill status="single" label="One source so far" />}
               {routeStory && event.story_slug && (
                 <StatusPill status={boundaryVerified ? "verified" : "provisional"} title={boundaryVerified ? "Story boundary verified; developments below are in sequence." : "Grouping provisional; related reporting is shown without implying chronology."} />
               )}
@@ -603,7 +603,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           {/* ── What changed: every report, newest first ── */}
           {reports.length > 1 && (
             <section id="changed" className={sec} aria-labelledby="changed-title">
-              <Head id="changed-title" title="What changed" hint="Every report on this story, newest first. Times are when each outlet published." />
+              <Head id="changed-title" title="Latest reports" hint="Every report on this story, newest first. Times are when each outlet published." />
               <div className="mt-3"><ChangeTimeline reports={reports} sourceIndex={sourceIndex} /></div>
             </section>
           )}
@@ -629,7 +629,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             <section id="heard" className={sec} aria-labelledby="heard-title">
               <Head
                 id="heard-title"
-                title="Heard on"
+                title="From podcasts"
                 sub={`${new Set(clips.map((c) => c.show.name)).size} ${plural(new Set(clips.map((c) => c.show.name)).size, "show", "shows")}`}
                 hint="News podcasts that discussed this story, in the hosts' own words. Plays the publisher's audio from the clip; the transcript is of that stretch only."
               />
@@ -640,7 +640,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           {/* ── On X: what the official accounts said, as written ── */}
           {xposts.length > 0 && (
             <section id="on-x" className={sec} aria-labelledby="on-x-title">
-              <Head id="on-x-title" title="On X" hint="Posts from the official accounts named in this story, as written. Signal, not coverage: never counted among the outlets." />
+              <Head id="on-x-title" title="Posts on X" hint="Posts from the official accounts named in this story, as written. Posts, not news reports: never counted among the outlets." />
               <div className="mt-3"><XPosts posts={xposts} sources={event.sources} /></div>
             </section>
           )}
@@ -650,11 +650,11 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             <section id="route" className={sec} aria-labelledby="route-title">
               <Head
                 id="route-title"
-                title={boundaryVerified ? "How this story unfolded" : "Related reporting"}
-                sub={developments > 1 ? `verified · ${developments} developments` : undefined}
+                title={boundaryVerified ? "How it unfolded" : "Related reporting"}
+                sub={developments > 1 ? `${developments} developments` : undefined}
                 hint={boundaryVerified
                   ? "Every development in this story, counted: what came first, what followed, what branched off."
-                  : "Grouped by subject or cast while the story boundary is under human review. No chronology is implied."}
+                  : "Grouped by subject or people and organisations named while the story boundary is under human review. No chronology is implied."}
               />
               <div className="mt-3"><StoryRoute slug={event.story_slug} currentId={event.id} onLoad={setRouteStory} /></div>
             </section>
@@ -670,7 +670,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
 
           {/* ── Coverage: the legend, where it was filed from, who is named, the reports ── */}
           <section id="sources" className={sec} aria-labelledby="sources-title">
-            <Head id="sources-title" title="Coverage" sub={coverageText(outlets, outletCount)} />
+            <Head id="sources-title" title="Who reported it" sub={coverageText(outlets, outletCount)} />
             <div className="mt-3 grid gap-3">
               {outlets.length > 0 && <CoverageLegend outlets={outlets} />}
               {(coverageEntries.length > 0 || gapText || event.coverage?.single_origin) && (
@@ -690,7 +690,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
                   </button>
                 )}
               </div>
-              <p className="hidden xl:block" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>The {sourceCount} {sourceCount === 1 ? "report is" : "reports are"} listed beside the record.</p>
+              <p className="hidden xl:block" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>The {sourceCount} {sourceCount === 1 ? "report is" : "reports are"} listed beside the story.</p>
             </div>
           </section>
 
@@ -703,26 +703,26 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           {/* ── Related stories: different stories that touch this one ── */}
           {(routeStory?.related?.length ?? 0) > 0 && (
             <section className={sec} aria-labelledby="related-title">
-              <Head id="related-title" title="Related stories" hint="Different stories that touch this one, by the cast they share or a causal note across the boundary. Not part of this story." />
+              <Head id="related-title" title="Related stories" hint="Different stories that touch this one, by the people and organisations they share or a causal note across the boundary. Not part of this story." />
               <div className="mt-2"><RelatedRoutes related={routeStory!.related} indexable={boundaryVerified} /></div>
             </section>
           )}
 
           {/* ── Corrections and every earlier version, kept ── */}
           <section id="history" className={sec} aria-labelledby="history-title">
-            <Head id="history-title" title="Corrections and versions" hint="A correction says what was wrong and why. Every earlier headline and brief of this record is kept." />
+            <Head id="history-title" title="Corrections" hint="A correction says what was wrong and why. Every earlier headline and summary of this story is kept." />
             <div className="mt-3"><RecordHistory eventId={event.id} corrections={event.corrections ?? []} /></div>
           </section>
 
           {/* ── Something wrong: structured reports, never comments ── */}
           <section id="report" className={sec} aria-labelledby="report-title">
-            <Head id="report-title" title="Something wrong?" hint="Say what, and it arrives with this record's address filled in. A correction is welcome." />
+            <Head id="report-title" title="Something wrong?" hint="Say what, and it arrives with this story's address filled in. A correction is welcome." />
             <div className="mt-2 max-w-[420px]"><ReportProblem path={`/story/${event.id}`} /></div>
           </section>
 
           {/* ── Ask: the heading, the bar, the story's questions ── */}
           <section id="ask" className={sec} aria-labelledby="ask-title">
-            <Head id="ask-title" title="Ask this story" />
+            <Head id="ask-title" title="Ask about this story" />
             <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
           </section>
           {/* The clip that is playing docks here on a desk (Clips portals its
@@ -730,7 +730,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           <div id="story-foot-slot" className="z-20 hidden pt-3 empty:hidden lg:sticky lg:bottom-4 lg:block" />
 
           <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
-            <Link href="/feed" style={{ color: "var(--accent)" }}>← Today&rsquo;s record</Link>
+            <Link href="/feed" style={{ color: "var(--accent)" }}>← Today</Link>
             {event.story_slug && (
               <Link href={`/trending/${event.story_slug}`} rel={routeStory ? followRel(boundaryVerified) : undefined} style={{ color: "var(--accent)" }}>{boundaryVerified ? "The whole story" : "Open the grouping"} →</Link>
             )}

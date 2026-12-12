@@ -64,8 +64,8 @@ export function ArrivalNote({ className = "" }: { className?: string }) {
   return (
     <div role="note" className={`p-alert p-alert--info items-center py-1.5 pr-1 ${className}`}>
       <p className="flex-1" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-        Prism keeps one record per news event from the outlets it monitors, with every quote checked against its article.{" "}
-        <Link href="/feed" className="p-link whitespace-nowrap">Today&rsquo;s record →</Link>
+        Prism keeps one story per news event from the outlets it reads, with every quote checked against its article.{" "}
+        <Link href="/feed" className="p-link whitespace-nowrap">Today →</Link>
       </p>
       <button type="button" onClick={close} aria-label="Close this note" className="inline-flex h-11 w-11 flex-none items-center justify-center" style={{ color: "var(--ink-3)" }}>
         <Close />

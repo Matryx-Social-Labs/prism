@@ -36,7 +36,7 @@ import { useScrollRestore } from "@/lib/useScrollRestore";
  */
 const FIELD_ID = "search-q";
 /** What is searched, on the start screen: the API matches headline, summary and cast. */
-const START = "Search every record by its headline, its summary and the people and organisations it names: a story, a person, a place, a ticker or a CVE id.";
+const START = "Search every story by its headline, its summary and the people and organisations it names: a story, a person or a place.";
 /** The API's page (api/routes/search.py, limit 30): a full page may hide more, so it prints "30+". */
 const SEARCH_CAP = 30;
 
@@ -67,7 +67,7 @@ function searchBlocks(shown: FeedItem[], stories: SearchStory[]): Block[] {
 
 function StoryGroup({ story, items }: { story: SearchStory; items: FeedItem[] }) {
   const verified = story.boundary_status === "verified";
-  const unit = verified ? "developments" : "records";
+  const unit = verified ? "developments" : "reports";
   const latest = story.latest_published_at;
   const developments = items.map((i) => ({
     id: i.id, title: i.title, sector: i.sector, occurred_at: null, first_published_at: i.first_published_at ?? null,
@@ -202,7 +202,7 @@ function SearchInner() {
           inputMode="search"
           enterKeyHint="search"
           autoComplete="off"
-          label="Search the record"
+          label="Search stories"
           value={q}
           onChange={setQ}
           onKeyDown={(e) => e.key === "Escape" && setQ("")}
@@ -252,13 +252,13 @@ function SearchInner() {
             <Alert tone="error">Search is unreachable right now: check your connection and try again.</Alert>
           )}
           {!loading && !failed && searched && results.length === 0 && (
-            <EmptyState title={<>No records match &ldquo;{term}&rdquo;</>}>
-              Search reads every record&rsquo;s headline, summary and the names in it. Try fewer words or a name.
+            <EmptyState title={<>Nothing found for &ldquo;{term}&rdquo;.</>}>
+              Search reads every story&rsquo;s headline, summary and the names in it. Try fewer words or a name.
             </EmptyState>
           )}
           {!loading && !failed && searched && results.length > 0 && (
             <>
-              <SectionHead id="records-title" title="Records" sub={strip ?? undefined} />
+              <SectionHead id="records-title" title="Results" sub={strip ?? undefined} />
               <SectorStrip active={group} onPick={setGroup} allHref="/search" allLabel="All stories" />
               {shown.length === 0 && (
                 <EmptyState title={<>None of the {results.length} matches for &ldquo;{term}&rdquo; are in {navItem(group)?.name}.</>} />

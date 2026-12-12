@@ -59,7 +59,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
   <Rail className="grid min-w-0 content-start gap-6" label="About this story">
     {dated && (
       <section aria-labelledby="attention-title">
-        <RailHead id="attention-title">Sources per day</RailHead>
+        <RailHead id="attention-title">Outlets per day</RailHead>
         <Attention developments={developments} />
       </section>
     )}
@@ -88,7 +88,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
     )}
     {s.cast.length > 0 && (
       <section aria-labelledby="cast-title">
-        <RailHead id="cast-title">Who is in it · <span className="font-mono">{s.cast.length}</span></RailHead>
+        <RailHead id="cast-title">People and organisations named · <span className="font-mono">{s.cast.length}</span></RailHead>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {(s.cast_refs?.length ? s.cast_refs : s.cast.map((name) => ({ name, slug: null }))).slice(0, 12).map((c) =>
             c.slug ? <Link key={c.name} href={`/entity/${c.slug}`} rel={entityRel(c)} className="p-chip">{c.name}</Link> : <span key={c.name} className="p-chip">{c.name}</span>,
@@ -140,7 +140,7 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
           )}
           {(s.related?.length ?? 0) > 0 && (
             <section aria-labelledby="related-title">
-              <SectionHead id="related-title" title="Related stories" hint="Different stories that touch this one, by the cast they share or a causal note across the boundary. Not part of this story." />
+              <SectionHead id="related-title" title="Related stories" hint="Different stories that touch this one, by the people and organisations they share or a causal note across the boundary. Not part of this story." />
               <div className="mt-2"><RelatedRoutes related={s.related} indexable={verified} /></div>
             </section>
           )}

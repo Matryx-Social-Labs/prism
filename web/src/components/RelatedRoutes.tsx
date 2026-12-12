@@ -27,7 +27,7 @@ export function RelatedRoutes({ related, indexable }: { related: RelatedStory[];
           <li key={r.slug} className="grid gap-1 border-t py-3" style={{ borderColor: "var(--line)" }}>
             <Link href={`/trending/${r.slug}`} rel={followRel(indexable)} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>{r.label}</Link>
             <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-              {how} · {r.developments} related {r.developments === 1 ? "event" : "events"} ·{" "}
+              {how} · {r.developments} {r.developments === 1 ? "development" : "developments"} ·{" "}
               {r.velocity > 0 ? <span style={{ color: "var(--ink)", fontWeight: 600 }}>moving</span> : r.last_updated_at ? `quiet since ${shortDate(r.last_updated_at)}` : "quiet"}
             </p>
           </li>

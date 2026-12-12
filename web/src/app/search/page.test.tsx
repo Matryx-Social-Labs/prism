@@ -61,10 +61,10 @@ function found(items: FeedItem[], stories: SearchStory[] = []): SearchResult {
 }
 
 /** The line that marks the start screen: what can be searched. */
-const START = "Search every record by its headline, its summary and the people and organisations it names: a story, a person, a place, a ticker or a CVE id.";
+const START = "Search every story by its headline, its summary and the people and organisations it names: a story, a person or a place.";
 
 function input() {
-  return screen.getByRole("searchbox", { name: "Search the record" });
+  return screen.getByRole("searchbox", { name: "Search stories" });
 }
 
 beforeEach(() => {
@@ -148,7 +148,7 @@ describe("Search — results", () => {
     searchEvents.mockResolvedValue(found([]));
     render(<SearchPage />);
     await userEvent.type(input(), "zzzqqq");
-    const msg = await screen.findByText(/No records match/);
+    const msg = await screen.findByText(/Nothing found for/);
     expect(msg).toHaveTextContent("zzzqqq");
   });
 
@@ -228,7 +228,7 @@ describe("Search — a failed request", () => {
 
     expect(await screen.findByText(/Search is unreachable right now/i)).toBeInTheDocument();
     // And it must NOT claim the query simply had no matches — that's a lie.
-    expect(screen.queryByText(/No records match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing found for/)).not.toBeInTheDocument();
   });
 
   it("still says 'no match' when the search genuinely returned nothing", async () => {
@@ -236,7 +236,7 @@ describe("Search — a failed request", () => {
     render(<SearchPage />);
     await userEvent.type(screen.getByRole("searchbox"), "zzzz");
 
-    expect(await screen.findByText(/No records match/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing found for/)).toBeInTheDocument();
     expect(screen.queryByText(/unreachable/i)).not.toBeInTheDocument();
   });
 
@@ -254,7 +254,7 @@ describe("Search — a failed request", () => {
     // Wait for the SETTLED result first. Asserting "no error" directly races the
     // loading state: while `loading` is true the error is hidden anyway, so
     // waitFor passes on that instant and the test guards nothing.
-    expect(await screen.findByText(/No records match/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing found for/)).toBeInTheDocument();
     expect(screen.queryByText(/unreachable/i)).not.toBeInTheDocument();
   });
 });
@@ -278,7 +278,7 @@ describe("Search — the Records head counts the results", () => {
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     expect(await screen.findByText("30+ results")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Records" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Results" })).toBeInTheDocument();
     expect(screen.queryByText(/People and organisations/)).toBeNull();
   });
 
@@ -351,7 +351,7 @@ describe("Search — matches that share a story", () => {
     const title = await screen.findByRole("link", { name: story.label });
     expect(title).toHaveAttribute("href", "/trending/flydubai");
     const group = title.closest("li")!;
-    expect(within(group).getByText("2 of 21 records")).toBeInTheDocument();
+    expect(within(group).getByText("2 of 21 reports")).toBeInTheDocument();
     expect(within(group).getByText("Provisional grouping")).toBeInTheDocument();
     expect(within(group).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/trending/flydubai", "/story/rescue", "/story/award"]);
     const hrefs = within(group.closest("ol")!).getAllByRole("link").map((a) => a.getAttribute("href"));

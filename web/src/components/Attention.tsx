@@ -56,14 +56,14 @@ export function Attention({ developments, height = 110 }: { developments: StoryD
   return (
     <figure className="grid gap-2">
       <div className="flex items-center">
-        <figcaption style={{ font: "600 13px/1.2 var(--font-read)" }}>Attention · sources per day</figcaption>
+        <figcaption style={{ font: "600 13px/1.2 var(--font-read)" }}>Attention · outlets per day</figcaption>
         <button type="button" onClick={() => setTable((v) => !v)} aria-pressed={table} className="p-link ml-auto inline-flex min-h-11 items-center text-[12.5px]">
           {table ? "Chart" : "Table"}
         </button>
       </div>
       {table ? (
         <table className="p-table">
-          <thead><tr><th>Day</th><th className="num">Sources</th></tr></thead>
+          <thead><tr><th>Day</th><th className="num">Outlets</th></tr></thead>
           <tbody>
             {days.map((d) => (
               <tr key={d.day}><td>{label(d)}</td><td className="num">{d.n == null ? "Not counted" : d.n}</td></tr>
@@ -76,10 +76,10 @@ export function Attention({ developments, height = 110 }: { developments: StoryD
             className="grid items-end gap-1"
             style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, height: height + (figures ? 20 : 0) }}
             role="img"
-            aria-label={`Sources per day over ${days.length} ${days.length === 1 ? "day" : "days"}; the table gives each figure`}
+            aria-label={`Outlets per day over ${days.length} ${days.length === 1 ? "day" : "days"}; the table gives each figure`}
           >
             {days.map((d) => (
-              <div key={d.day} className="grid min-w-0 content-end justify-items-center gap-1" title={`${label(d)} · ${d.n == null ? "not counted" : `${d.n} sources`}`}>
+              <div key={d.day} className="grid min-w-0 content-end justify-items-center gap-1" title={`${label(d)} · ${d.n == null ? "not counted" : `${d.n} ${d.n === 1 ? "outlet" : "outlets"}`}`}>
                 {figures && <span className="font-mono text-[10.5px] leading-none" style={{ color: "var(--ink-3)" }}>{d.n ?? "—"}</span>}
                 {d.n == null ? (
                   <span className="block w-full" style={{ height, background: "var(--data-uncounted)", border: "1px dashed var(--line-strong)" }} />

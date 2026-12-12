@@ -105,8 +105,8 @@ describe("the note for a first visit by a shared link", () => {
   it("says what the page is to a reader a shared link brought, and stays closed once closed", async () => {
     window.history.replaceState(null, "", "/story/e1?s=story");
     render(<ArrivalNote />);
-    expect(await screen.findByRole("note")).toHaveTextContent("one record per news event");
-    expect(screen.getByRole("link", { name: "Today’s record →" })).toHaveAttribute("href", "/feed");
+    expect(await screen.findByRole("note")).toHaveTextContent("one story per news event");
+    expect(screen.getByRole("link", { name: "Today →" })).toHaveAttribute("href", "/feed");
     await userEvent.click(screen.getByRole("button", { name: "Close this note" }));
     expect(screen.queryByRole("note")).toBeNull();
     cleanup();
