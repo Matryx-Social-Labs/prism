@@ -38,7 +38,7 @@ PER = {"plus_monthly": "a month", "plus_yearly": "a year"}
 # 20th, 2026-09-21). Dates in the meta line are the same day, untagged.
 
 PLUS_IS = f"{PLUS_ASK_PER_DAY} questions a day, answered from the whole story"
-FREE_KEEPS = (f"Reading the news stays free: every story, outlet, quote and clip, your watchlist, "
+FREE_KEEPS = (f"Reading the news stays free: every story, report, quote and clip, your watchlist, "
               f"{USER_LENS_PER_DAY} closer readings and {USER_ASK_PER_DAY} questions a day.")
 
 
@@ -116,7 +116,7 @@ async def notify_transition(db, user_id: str, before: str, after: str, sub: dict
             meta=meta,
             lines=[f"Your pause has ended, and Plus is on again: {PLUS_IS}."],
             facts=[("Plan", _plan_fact(plan, price)), ("Next charge", _day(_ts(sub.get("charge_at"))) or _day(end))],
-            cta=("Back to Today", f"{web}/feed"),
+            cta=("Back to today's stories", f"{web}/feed"),
             because="the pause you set on Prism Plus ended, on {email}.",
             preheader="Your pause has ended. Plus is on again.",
         )
@@ -321,7 +321,7 @@ async def notify_refund(db, user_id: str, *, plan_key: str, amount_paise: int, r
             ("Reaches you", "In 5–7 working days; a few banks take up to 10"),
             ("Plus", f"Ended on {_day(ended)}"),
         ],
-        cta=("Back to Today", f"{web}/feed"),
+        cta=("Back to today's stories", f"{web}/feed"),
         because="you asked for a refund of Prism Plus on {email}.",
         preheader=f"{amount} is on its way back to the method you paid with.",
     )

@@ -211,7 +211,7 @@ export function PlusPage({ initialPlans = null }: { initialPlans?: PlansOut | nu
       <Feature><b className="font-semibold">Every closer reading on every story</b>, as often as you like</Feature>
       <Feature><b className="font-semibold">{ASK.plus} questions a day</b> on any story</Feature>
       <Feature>Answers from the <b className="font-semibold">whole story</b> — the reports of every related development</Feature>
-      <Feature>Ask <b className="font-semibold">stays on</b> when the free box rests for the day</Feature>
+      <Feature>Ask <b className="font-semibold">stays on</b> when the day&rsquo;s budget for free questions is spent</Feature>
       <Feature>Everything in Free</Feature>
     </PlanColumn>
   );
@@ -224,12 +224,12 @@ export function PlusPage({ initialPlans = null }: { initialPlans?: PlansOut | nu
       note="No card, no trial clock."
       action={session ? <StateBox>{onPlus ? "Included" : "Your plan"}</StateBox> : <Link href="/feed" className="p-btn p-btn--secondary p-btn--block">Keep reading free</Link>}
     >
-      <Feature>Every story, outlet, quote, count of who reported it and clip, forever</Feature>
+      <Feature>Every story, report, quote, count of who reported it and clip, forever</Feature>
       {/* Without an account the count is per visit (a browser session), not per day. */}
       <Feature><b className="font-semibold">{LENS_READS.free} closer readings a day</b> with an account, {LENS_READS.anon} a visit without</Feature>
       <Feature><b className="font-semibold">{ASK.free} questions a day</b> with an account, {ASK.anon} a visit without</Feature>
-      <Feature ok={false}>Answers from this story only</Feature>
-      <Feature ok={false}>Ask rests for the day when the free box is spent</Feature>
+      <Feature ok={false}>Answers from this development only</Feature>
+      <Feature ok={false}>Ask stops when the day&rsquo;s budget for free questions is spent</Feature>
     </PlanColumn>
   );
   const foundingCard = founding ? (
@@ -268,7 +268,7 @@ export function PlusPage({ initialPlans = null }: { initialPlans?: PlansOut | nu
         </div>
         <h1 className="mt-2.5 text-balance [font:var(--t-display-l)] lg:[font:var(--t-display-xl)]" style={{ letterSpacing: "var(--track-display)" }}>Every closer reading on every story.</h1>
         <p className="mt-3 max-w-[60ch]" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-          Reading the news stays free for everyone. Plus is for reading it for your work: every professional reading of every story, as often as you like, and a hundred questions a day, answered from the whole story.
+          Reading the news stays free for everyone. Plus is for reading it for your work: every closer reading of every story, as often as you like, and a hundred questions a day, answered from the whole story.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3.5">
           <div className="p-seg" role="tablist" aria-label="Billing period">
@@ -341,9 +341,9 @@ export function PlusPage({ initialPlans = null }: { initialPlans?: PlansOut | nu
                 ["Reading stories", "Everything", "Everything"],
                 ["Closer readings", `${LENS_READS.free} a day · ${LENS_READS.anon} a visit without an account`, "Every reading, every story"],
                 ["Questions a day", `${ASK.free} · ${ASK.anon} a visit without an account`, String(ASK.plus)],
-                ["Answers drawn from", "This story", "The whole story"],
+                ["Answers drawn from", "This development", "The whole story"],
                 // The shared free budget is counted per UTC day (common/quota.ask_burst_ok).
-                ["When the free box rests", "Back at 5:30 am IST", "Stays on"],
+                ["When the day’s budget for free questions is spent", "Back at 5:30 am IST", "Stays on"],
                 ["Price", "₹0", plus ? `${rupees(plus.amount_paise)} ${period === "year" ? "a year" : "a month"}` : "—"],
               ].map(([what, free, pl]) => (
                 <tr key={what}>

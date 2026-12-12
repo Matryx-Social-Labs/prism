@@ -209,7 +209,7 @@ def digest_email(week: Week, *, to: str, unsubscribe: str) -> tuple[str, str]:
             ("Corrections", fixes),
         ],
         cta=("Open the corrections log", f"{web}/corrections"),
-        because=f"you turned on the week's stories for {to} in your Prism account. Turn it off there, or with the link below.",
+        because=f"you turned on the week's stories for {to} in your Prism account. Turn them off there, or with the link below.",
         preheader=f"{_plural(week.records, 'story', 'stories')} from two or more outlets, {span}. {fixes}.",
         unsubscribe=unsubscribe,
     )
