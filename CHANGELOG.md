@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.111] - 2026-12-12
+
+### Fixed — search matches what was typed as text (T-096-f)
+- **`%`, `_` and a backslash in a search are matched as themselves.** They went into the statement's
+  pattern as written, where `%` means any run of characters, `_` any one character and a backslash escapes
+  what follows: "100%" also found "1000 crore", "a_b" found "axb", and a word ending in a backslash found
+  nothing at all. Each is now escaped before the search runs; the same indexes serve it.
+- The trailing backslash never answered an error (the pattern always ends in `%`, which the backslash
+  turned into a literal one); it answered 200 with no results.
+
 ## [0.0.141.110] - 2026-12-12
 
 ### Changed — the landing, /about and the shared lines use the reader's words (T-046 phase 2a-ii)

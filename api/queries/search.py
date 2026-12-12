@@ -13,6 +13,15 @@ from common.stories import boundary_status
 SEARCH_GROUP_MIN = 2
 
 
+# What the reader typed is text: in a LIKE pattern % is any run, _ any character and a
+# backslash the escape, so "100%" found "1000 crore" and "abc\\" found nothing (T-096-f).
+_LIKE_ESCAPES = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
+
+
+def _contains(typed: str) -> str:
+    return f"%{typed.translate(_LIKE_ESCAPES)}%"
+
+
 async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
     # Served by the GIN trigram indexes on events.title/summary (migration
     # c8a3f5d21b74) and entities.name (d4b7e2a9c1f3). Substring matching is kept
@@ -30,8 +39,8 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
     # Every word must be found in the title, summary or a cast name, not the whole
     # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
     # Only parameter names and integers are generated; the reader's words stay bound.
-    pattern = f"%{q.strip()}%"
-    words = {f"w{i}": f"%{w}%" for i, w in enumerate(kept)}
+    pattern = _contains(q.strip())
+    words = {f"w{i}": _contains(w) for i, w in enumerate(kept)}
     # The matched ids are built ONCE, each place a word may sit through its own index (title
     # and summary trigrams, the cast by entity name), then ranked on the listing; `events` is
     # opened for the page's rows only. As one OR over `events` this was a scan of every record

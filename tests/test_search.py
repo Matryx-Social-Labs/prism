@@ -574,3 +574,35 @@ async def test_search_ranks_by_the_word_that_is_left_when_a_one_letter_word_is_d
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
+def _letters() -> str:
+    return "Zq" + uuid.uuid4().hex[:8].translate(str.maketrans("0123456789", "ghijklmnop"))  # no digits
+
+
+@pytest.mark.parametrize(
+    ("typed", "hit", "miss"),
+    [
+        ("100% {w}", "Tariff of 100% on {w}", "Fine of 1000 crore on {w}"),  # % is not "any run"
+        ("a_b{w}", "Unit a_b{w} opens", "Unit axb{w} opens"),  # _ is not "any character"
+        ("{w}\\", "Folder {w}\\ shared", "Folder {w} shared"),  # a trailing backslash is a backslash
+        ("{w}\\x", "Folder {w}\\x shared", "Folder {w}x shared"),  # and so is one inside a word
+    ],
+)
+async def test_search_matches_what_was_typed_as_text_not_as_a_like_pattern(typed, hit, miss):
+    # The reader's words went into ILIKE unescaped: "100%" also found "1000 crore", and a word
+    # ending in a backslash turned the closing % into a literal one and found nothing (T-096-f).
+    if not await _db_reachable():
+        pytest.skip("no database")
+    w = _letters()
+    # In the title and in the summary: both tiers' patterns are checked.
+    wanted = [await _seed(hit.format(w=w), "x", "civic"), await _seed("x", hit.format(w=w), "civic")]
+    unwanted = [await _seed(miss.format(w=w), "x", "civic"), await _seed("x", miss.format(w=w), "civic")]
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            r = await ac.get("/api/v1/search", params={"q": typed.format(w=w)})
+        assert r.status_code == 200
+        assert {i["id"] for i in r.json()["items"]} == {str(i) for i in wanted}
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": [str(i) for i in wanted + unwanted]})
