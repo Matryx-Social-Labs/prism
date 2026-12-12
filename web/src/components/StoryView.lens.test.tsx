@@ -119,7 +119,7 @@ describe("lens flip", () => {
     expect(await mobile().findByText("You have read 10 of 10 free closer readings today")).toBeInTheDocument();
     expect(mobile().getByRole("button", { name: "Back to the reader view" })).toBeInTheDocument();
     await userEvent.click(mobile().getByRole("button", { name: "Get Plus" }));
-    const sheet = screen.getByRole("dialog", { name: "Every lens on this story" });
+    const sheet = screen.getByRole("dialog", { name: "Every closer reading on this story" });
     expect(sheet).toHaveTextContent("10 of 10 today");
     expect(within(sheet).getByRole("link", { name: "All plans →" })).toHaveAttribute("href", "/plus?from=lens-limit&next=%2Fstory%2Fe1");
 

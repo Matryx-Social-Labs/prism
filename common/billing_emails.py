@@ -38,8 +38,8 @@ PER = {"plus_monthly": "a month", "plus_yearly": "a year"}
 # 20th, 2026-09-21). Dates in the meta line are the same day, untagged.
 
 PLUS_IS = f"{PLUS_ASK_PER_DAY} questions a day, answered from the whole story"
-FREE_KEEPS = (f"The record stays free: every story, source, quote and clip, your watchlist, "
-              f"{USER_LENS_PER_DAY} lens readings and {USER_ASK_PER_DAY} questions a day.")
+FREE_KEEPS = (f"Reading the news stays free: every story, outlet, quote and clip, your watchlist, "
+              f"{USER_LENS_PER_DAY} closer readings and {USER_ASK_PER_DAY} questions a day.")
 
 
 def _day(d: datetime | None, *, tag: bool = True) -> str | None:
@@ -116,7 +116,7 @@ async def notify_transition(db, user_id: str, before: str, after: str, sub: dict
             meta=meta,
             lines=[f"Your pause has ended, and Plus is on again: {PLUS_IS}."],
             facts=[("Plan", _plan_fact(plan, price)), ("Next charge", _day(_ts(sub.get("charge_at"))) or _day(end))],
-            cta=("Back to the record", f"{web}/feed"),
+            cta=("Back to Today", f"{web}/feed"),
             because="the pause you set on Prism Plus ended, on {email}.",
             preheader="Your pause has ended. Plus is on again.",
         )
@@ -152,7 +152,7 @@ async def notify_transition(db, user_id: str, before: str, after: str, sub: dict
             subject="You're on Prism Plus",
             meta=meta,
             # Plus sells the lenses and Ask, never a model (PRODUCT.md; founder, 27 Sep).
-            lines=[f"Every lens is open on every story that earns one, and Ask is on at {PLUS_IS}."],
+            lines=[f"Every closer reading is open on every story that earns one, and Ask is on at {PLUS_IS}."],
             facts=[
                 ("Plan", _plan_fact(plan, price)),
                 ("Next charge", renews) if renews else ("Paid through", _day(end)),
@@ -248,7 +248,7 @@ async def notify_transition(db, user_id: str, before: str, after: str, sub: dict
                 facts=[],
                 cta=plus,
                 because="Prism Plus ended on {email}.",
-                preheader=f"Plus ended{' on ' + _day(end) if end else ''}. The record stays free.",
+                preheader=f"Plus ended{' on ' + _day(end) if end else ''}. Reading the news stays free.",
             )
 
 
@@ -321,7 +321,7 @@ async def notify_refund(db, user_id: str, *, plan_key: str, amount_paise: int, r
             ("Reaches you", "In 5–7 working days; a few banks take up to 10"),
             ("Plus", f"Ended on {_day(ended)}"),
         ],
-        cta=("Back to the record", f"{web}/feed"),
+        cta=("Back to Today", f"{web}/feed"),
         because="you asked for a refund of Prism Plus on {email}.",
         preheader=f"{amount} is on its way back to the method you paid with.",
     )

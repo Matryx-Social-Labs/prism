@@ -15,7 +15,7 @@ vi.mock("@/lib/session", async () => {
 import { DigestToggle } from "@/components/DigestToggle";
 
 const session = { userId: "u1", email: "reader@example.com" };
-const LABEL = /The week’s record by email, Sunday morning \(IST\)/;
+const LABEL = /The week’s stories by email, Sunday morning \(IST\)/;
 
 beforeEach(() => {
   fetchWeeklyDigest.mockReset().mockResolvedValue(false);

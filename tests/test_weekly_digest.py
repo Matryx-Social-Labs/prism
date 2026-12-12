@@ -336,7 +336,7 @@ async def test_one_copy_a_week_the_cap_holds_and_every_copy_can_leave_in_one_cli
         assert await wd._claim(never, "2031-W02") is False
         for m, uid in ((next(m for m in mine if m.to == emails[0]), first), (next(m for m in mine if m.to == emails[1]), second)):
             url = wd.unsubscribe_url(uid)
-            assert m.subject == "The week's record"
+            assert m.subject == "The week's stories"
             assert m.headers == {"List-Unsubscribe": f"<{url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
             assert url.replace("&", "&amp;") in m.html and url in m.body
     finally:
