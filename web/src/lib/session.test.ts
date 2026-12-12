@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchSpy = vi.hoisted(() => vi.fn<(input: Request) => Promise<Response>>());
 vi.mock("@/lib/analytics", () => ({ track: () => {} }));
-const mergeDeviceFollows = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/follows", () => ({ mergeDeviceFollows }));
 
 import { API_URL } from "@/lib/api";
 import {
@@ -32,7 +30,6 @@ const bodyOf = (r: Request) => r.clone().text();
 beforeEach(() => {
   localStorage.clear();
   fetchSpy.mockReset();
-  mergeDeviceFollows.mockReset();
   vi.stubGlobal("fetch", fetchSpy);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -42,11 +39,6 @@ describe("the session is a cookie the page cannot read (audit C5)", () => {
     saveSession({ userId: "u1", email: "a@b.c", token: "secret" });
     expect(localStorage.getItem(KEY)).toBe(JSON.stringify({ userId: "u1", email: "a@b.c" }));
     expect(localStorage.getItem(KEY)).not.toContain("secret");
-  });
-
-  it("a sign-in moves this browser's signed-out follows into the account", () => {
-    saveSession({ userId: "u1", email: "a@b.c" });
-    expect(mergeDeviceFollows).toHaveBeenCalledTimes(1);
   });
 
   it("signs in with credentials so the browser keeps the cookie, and returns no token", async () => {
@@ -81,7 +73,6 @@ describe("a page signed in before the cookie", () => {
     expect(req.headers.get("Content-Type")).toBeNull();
     expect(await bodyOf(req)).toBe("");
     expect(loadSession()).toEqual({ userId: "u1", email: "a@b.c" });
-    expect(mergeDeviceFollows).not.toHaveBeenCalled(); // not a sign-in: every page load of an old session runs this
   });
 
   it("signs the page out on a 401", async () => {

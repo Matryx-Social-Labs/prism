@@ -13,8 +13,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   refused, and an address is issued at most 300 readers a day. Each write renews the cookie, so a reader who
   keeps following keeps their follows. A GET creates and touches nothing. A reader follows at most 500 things.
   A merged story or folded entity is followed as the one it became.
-- **Signing in:** `POST /api/v1/me/follows/merge` moves the browser's signed-out follows into the account,
-  once, and clears the cookie (`web/src/lib/follows.ts`, called from every sign-in). A follow both sides have
+- **Merging:** `POST /api/v1/me/follows/merge` moves the browser's signed-out follows into the account,
+  once, and clears the cookie. The web does not call it yet (`web/src/lib/follows.ts`): signing in moves
+  nothing by itself, and the follow UI will call it after asking the reader. A follow both sides have
   keeps alerts on if either had them on. A merge past the 500 cap is refused whole and nothing is lost.
 - **`api/routes/watchlist.py`:** the watchlist reads and writes the same follows, so `/watchlist` and
   `/me/follows` are one list.

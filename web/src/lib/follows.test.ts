@@ -17,7 +17,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("after sign-in, this browser's signed-out follows move into the account", () => {
+describe("mergeDeviceFollows moves this browser's signed-out follows into the account", () => {
   it("posts the merge once, with credentials so both cookies go", async () => {
     fetchSpy.mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }));
     await mergeDeviceFollows();
@@ -33,14 +33,6 @@ describe("after sign-in, this browser's signed-out follows move into the account
     fetchSpy.mockResolvedValue(new Response(JSON.stringify({ error: { message: "cap" } }), { status: 422 }));
     await expect(mergeDeviceFollows()).resolves.toBeUndefined();
     expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: "follows merge 422" }));
-  });
-
-  it("runs when a sign-in saves the session", async () => {
-    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }));
-    const { saveSession } = await import("@/lib/session");
-    saveSession({ userId: "u1", email: "a@b.c" });
-    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
-    expect(fetchSpy.mock.calls[0][0].url).toBe(`${API_URL}/api/v1/me/follows/merge`);
   });
 
   it("reports a network failure and does not throw", async () => {

@@ -11,7 +11,6 @@ import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
-import { mergeDeviceFollows } from "@/lib/follows";
 import type { Schema } from "@prism/api-client";
 
 export interface Session {
@@ -37,16 +36,10 @@ export function loadSession(): Session | null {
   }
 }
 
-function storeSession(s: Session): void {
+export function saveSession(s: Session): void {
   // Who, never the credential: the cookie is the credential.
   window.localStorage.setItem(KEY, JSON.stringify({ userId: s.userId, email: s.email }));
   window.dispatchEvent(new Event(EVENT));
-}
-
-/** A sign-in: store who, then move this browser's signed-out follows into the account. */
-export function saveSession(s: Session): void {
-  storeSession(s);
-  void mergeDeviceFollows(); // every sign-in lands here; reports its own failure, never blocks
 }
 
 let adopting: Promise<void> | null = null;
@@ -61,7 +54,7 @@ export function adoptCookie(): Promise<void> {
       credentials: "include",
     })
     .then(({ response }) => {
-      if (response.ok) storeSession(s); // not a sign-in: no follows merge
+      if (response.ok) saveSession(s);
       else if (response.status === 401) {
         window.localStorage.removeItem(KEY);
         window.dispatchEvent(new Event(EVENT));
