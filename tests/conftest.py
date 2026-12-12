@@ -54,9 +54,15 @@ def refuse_non_test_database() -> None:
         pytest.exit(refusal, returncode=2)
 
 
+# What a database migrated to head holds before any test: every other table is empty.
+_SEEDED_TABLES = frozenset({"alembic_version", "corpus_meta", "sources"})
+# Emptied by the truncate trigger on `events`; naming it in the same TRUNCATE is refused as "in use".
+_EMPTIED_BY_TRIGGER = frozenset({"event_listing"})
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _start_from_no_records(refuse_non_test_database: None):
-    """Empty `events`, `raw_items` and `users`, and every table that hangs off them, before the first test.
+    """Empty every table no migration seeds, before the first test and after the last.
 
     CI runs on a new database; a workspace reuses one, and many DB tests leave
     their records behind (about 160 a run, dated now). The feed keeps the newest
@@ -73,6 +79,13 @@ def _start_from_no_records(refuse_non_test_database: None):
     Every seeded source has a url and no leaked one does; no migration seeds
     `users` or a table that hangs off it. Emptied again after the last test, so a
     run leaves both tables as a new database has them.
+
+    Then every other table (T-034-f): `event_revisions` (written by a trigger on
+    `events`, with no foreign key to it) had reached 64,758 rows on one workspace,
+    `label_batches` 2,048, `entities` 808. Rather than name the next leak each time,
+    the run empties every table but the three a migration fills (`_SEEDED_TABLES`).
+    A migration that seeds a new table must add it there, or a reused database
+    loses the seed and CI, on a new one, keeps it.
 
     Only ever a `_test` database: this depends on the guard above. Any pytest
     start empties it, so two runs at once on one test database (a single file
@@ -97,7 +110,11 @@ def _start_from_no_records(refuse_non_test_database: None):
                 # ponytail: no lock between suites. Another suite's open transaction makes
                 # this fail after 10 s rather than hang; an advisory lock if overlap is real.
                 await s.execute(text("SET LOCAL lock_timeout = '10s'"))
-                await s.execute(text("TRUNCATE events, raw_items, users CASCADE"))
+                leaked = await s.scalars(
+                    text("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> ALL(:kept)"),
+                    {"kept": list(_SEEDED_TABLES | _EMPTIED_BY_TRIGGER)},
+                )
+                await s.execute(text("TRUNCATE " + ", ".join(f'"{t}"' for t in leaked) + " CASCADE"))
                 await s.execute(text("DELETE FROM sources WHERE url IS NULL"))
         finally:
             await get_engine().dispose()  # the pool belongs to this loop, not a test's
