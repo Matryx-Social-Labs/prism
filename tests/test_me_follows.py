@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from common import auth, stream
 from common.db import session_scope
-from common.quota import MAX_FOLLOWS_PER_READER, READER_ISSUE_PER_IP_PER_DAY
+from common.quota import MAX_FOLLOWS_PER_READER
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -64,20 +64,22 @@ async def _scalar(sql: str, **params) -> object:
         return (await s.execute(text(sql), params)).scalar()
 
 
-async def _story(merged_into: uuid.UUID | None = None) -> uuid.UUID:
+async def _story(merged_into: uuid.UUID | None = None, status: str = "active") -> uuid.UUID:
     sid = uuid.uuid4()
     async with session_scope() as s:
-        await s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, merged_into) '
-                             "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, :m)"),
-                        {"i": str(sid), "sl": f"mf-{sid.hex[:12]}", "m": str(merged_into) if merged_into else None})
+        await s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, merged_into, status) '
+                             "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, :m, :st)"),
+                        {"i": str(sid), "sl": f"mf-{sid.hex[:12]}", "m": str(merged_into) if merged_into else None,
+                         "st": status})
     return sid
 
 
-async def _entity() -> uuid.UUID:
+async def _entity(merged_into: uuid.UUID | None = None) -> uuid.UUID:
     eid = uuid.uuid4()
     async with session_scope() as s:
-        await s.execute(text("INSERT INTO entities (id, slug, name, entity_type) VALUES (:i, :s, 'X', 'person')"),
-                        {"i": str(eid), "s": f"mf-{eid.hex[:12]}"})
+        await s.execute(text("INSERT INTO entities (id, slug, name, entity_type, merged_into) "
+                             "VALUES (:i, :s, 'X', 'person', :m)"),
+                        {"i": str(eid), "s": f"mf-{eid.hex[:12]}", "m": str(merged_into) if merged_into else None})
     return eid
 
 
@@ -176,10 +178,11 @@ async def test_a_cookie_write_from_another_sites_page_is_refused(address):
     assert await _scalar("SELECT count(*) FROM readers") == readers
 
 
-async def test_one_address_is_issued_at_most_20_readers_a_day(address):
+async def test_one_address_is_issued_at_most_its_cap_of_readers_a_day(address, monkeypatch):
     # Arrange
+    monkeypatch.setattr("common.quota.READER_ISSUE_PER_IP_PER_DAY", 3)
     async with _client(address) as c:
-        for _ in range(READER_ISSUE_PER_IP_PER_DAY):
+        for _ in range(3):
             c.cookies.clear()
             assert (await c.post(FOLLOWS, json={"kind": "ticker", "value": "SBIN"})).status_code == 200
         c.cookies.clear()
@@ -189,6 +192,20 @@ async def test_one_address_is_issued_at_most_20_readers_a_day(address):
     # Assert
     assert over.status_code == 429 and "set-cookie" not in over.headers
     assert over.json()["error"]["code"] == "too_many_requests"
+
+
+async def test_an_ipv6_address_is_counted_by_its_64(monkeypatch):
+    """A carrier hands one subscriber a whole /64; counting each address would make the cap no cap."""
+    # Arrange
+    monkeypatch.setattr("common.quota.READER_ISSUE_PER_IP_PER_DAY", 1)
+    prefix = f"2001:db8:{random.randrange(65536):x}:{random.randrange(65536):x}"
+    async with _client(f"{prefix}::1") as first, _client(f"{prefix}:ffff::2") as second:
+        # Act
+        issued = await first.post(FOLLOWS, json={"kind": "ticker", "value": "SBIN"})
+        refused = await second.post(FOLLOWS, json={"kind": "ticker", "value": "SBIN"})
+
+    # Assert
+    assert issued.status_code == 200 and refused.status_code == 429
 
 
 async def test_no_reader_is_issued_while_redis_is_away(address, monkeypatch):
@@ -255,6 +272,55 @@ async def test_a_merged_story_is_followed_as_its_survivor():
     # Assert
     assert _pairs(r) == {("story", str(survivor))}
     assert unfollowed.json()["items"] == []
+
+
+async def test_a_story_whose_survivor_is_a_shadow_is_refused_like_an_unknown_one():
+    # Arrange
+    _, bearer = await _user()
+    shadow = await _story(status="shadow")
+    into_shadow = await _story(merged_into=shadow)
+    async with _client("10.0.0.1", Authorization=f"Bearer {bearer}") as c:
+        # Act
+        refused = [await c.post(FOLLOWS, json={"kind": "story", "value": str(s)}) for s in (shadow, into_shadow)]
+
+    # Assert
+    assert [r.status_code for r in refused] == [422, 422]
+    assert {r.json()["error"]["message"] for r in refused} == {"not a known story"}
+
+
+async def test_a_folded_entity_is_followed_as_the_entity_it_was_folded_into():
+    # Arrange
+    _, bearer = await _user()
+    survivor = await _entity()
+    variant = await _entity(merged_into=await _entity(merged_into=survivor))
+    async with _client("10.0.0.1", Authorization=f"Bearer {bearer}") as c:
+        # Act
+        r = await c.post(FOLLOWS, json={"kind": "entity", "value": str(variant)})
+
+    # Assert
+    assert _pairs(r) == {("entity", str(survivor))}
+
+
+async def test_a_follow_can_always_be_removed():
+    """A ticker saved through /watchlist's looser rule and a follow of an entity whose row
+    is gone are matched as stored, not re-validated, so neither is stuck."""
+    # Arrange
+    uid, bearer = await _user()
+    entity = await _entity()
+    async with _client("10.0.0.1", Authorization=f"Bearer {bearer}") as c:
+        assert (await c.post("/api/v1/watchlist", json={"kind": "ticker", "value": "brk b"})).status_code == 200
+        assert (await c.post(FOLLOWS, json={"kind": "entity", "value": str(entity)})).status_code == 200
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM entities WHERE id = :i"), {"i": str(entity)})
+        # Act
+        ticker = await c.delete(FOLLOWS, params={"kind": "ticker", "value": "BRK B"})
+        gone = await c.delete(FOLLOWS, params={"kind": "entity", "value": str(entity)})
+        sector = await c.delete(FOLLOWS, params={"kind": "sector", "value": "finance"})
+
+    # Assert
+    assert ticker.status_code == 200 and ("ticker", "BRK B") not in _pairs(ticker)
+    assert gone.status_code == 200 and gone.json()["items"] == []
+    assert sector.status_code == 422
 
 
 async def test_alerts_are_on_for_a_new_follow_and_kept_unless_given():
@@ -387,6 +453,34 @@ async def test_a_merge_needs_a_session_and_our_own_page(address):
     # Assert
     assert anonymous.status_code == 401 and foreign.status_code == 403
     assert _pairs(kept) == {("ticker", "SBIN")}
+
+
+async def test_a_merge_with_a_dead_cookie_changes_nothing_and_clears_it(address):
+    # Arrange
+    _, bearer = await _user()
+    async with _client(address, Authorization=f"Bearer {bearer}") as account:
+        await account.post(FOLLOWS, json={"kind": "ticker", "value": "SBIN"})
+        account.cookies.set("prism_reader", "no-longer-a-reader-" + uuid.uuid4().hex)
+        # Act
+        r = await account.post(MERGE)
+
+    # Assert
+    assert r.status_code == 200 and _pairs(r) == {("ticker", "SBIN")}
+    assert "prism_reader=" in r.headers["set-cookie"] and "max-age=0" in r.headers["set-cookie"].lower()
+
+
+async def test_a_refused_merge_never_clears_the_cookie(address):
+    # Arrange
+    _, bearer = await _user()
+    async with _client(address) as device:
+        await device.post(FOLLOWS, json={"kind": "ticker", "value": "SBIN"})
+        # Act
+        anonymous = await device.post(MERGE)
+        foreign = await device.post(MERGE, headers={"Authorization": f"Bearer {bearer}", "Origin": THEIRS})
+
+    # Assert
+    assert anonymous.status_code == 401 and foreign.status_code == 403
+    assert "set-cookie" not in anonymous.headers and "set-cookie" not in foreign.headers
 
 
 async def test_deleting_an_account_deletes_its_reader_and_follows():

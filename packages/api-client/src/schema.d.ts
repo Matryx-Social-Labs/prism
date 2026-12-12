@@ -718,6 +718,8 @@ export interface paths {
         /**
          * Unfollow
          * @description Stop following one thing. Creates no reader; unfollowing what is not followed is a no-op.
+         *     The value is matched as stored, never re-validated: a ticker saved through /watchlist's
+         *     looser rule, or a follow of an entity or story whose row is gone, can always be removed.
          */
         delete: operations["me_unfollow"];
         options?: never;

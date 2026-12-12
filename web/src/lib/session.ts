@@ -37,10 +37,15 @@ export function loadSession(): Session | null {
   }
 }
 
-export function saveSession(s: Session): void {
+function storeSession(s: Session): void {
   // Who, never the credential: the cookie is the credential.
   window.localStorage.setItem(KEY, JSON.stringify({ userId: s.userId, email: s.email }));
   window.dispatchEvent(new Event(EVENT));
+}
+
+/** A sign-in: store who, then move this browser's signed-out follows into the account. */
+export function saveSession(s: Session): void {
+  storeSession(s);
   void mergeDeviceFollows(); // every sign-in lands here; reports its own failure, never blocks
 }
 
@@ -56,7 +61,7 @@ export function adoptCookie(): Promise<void> {
       credentials: "include",
     })
     .then(({ response }) => {
-      if (response.ok) saveSession(s);
+      if (response.ok) storeSession(s); // not a sign-in: no follows merge
       else if (response.status === 401) {
         window.localStorage.removeItem(KEY);
         window.dispatchEvent(new Event(EVENT));

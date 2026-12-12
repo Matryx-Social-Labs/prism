@@ -12,11 +12,12 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.cache_headers import PrivateRoute
 from api.deps import get_current_user
 from api.routes.me import account_reader, check_room
 from common.db import get_db
 
-router = APIRouter()
+router = APIRouter(route_class=PrivateRoute)  # one reader's list: never cached
 
 VALID_KINDS = {"ticker", "sector"}
 

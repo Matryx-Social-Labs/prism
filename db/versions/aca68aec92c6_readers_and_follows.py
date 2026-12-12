@@ -51,14 +51,20 @@ def upgrade() -> None:
         sa.CheckConstraint(f"kind IN {KINDS}", name="ck_follows_kind"),
     )
     op.create_index("ix_follows_kind_value", "follows", ["kind", "value"])
-    op.execute("INSERT INTO readers (user_id) SELECT DISTINCT user_id FROM watchlist")
+    # Only the watchlist's two kinds, in the form the routes store; two rows that normalise
+    # alike become one (ON CONFLICT DO NOTHING).
+    op.execute("INSERT INTO readers (user_id) SELECT DISTINCT user_id FROM watchlist WHERE kind IN ('ticker', 'sector')")
     op.execute(
         "INSERT INTO follows (reader_id, kind, value, created_at) "
-        "SELECT r.id, w.kind, w.value, w.created_at FROM watchlist w JOIN readers r ON r.user_id = w.user_id "
+        "SELECT r.id, w.kind, CASE w.kind WHEN 'ticker' THEN upper(btrim(w.value)) ELSE lower(btrim(w.value)) END, "
+        "w.created_at FROM watchlist w JOIN readers r ON r.user_id = w.user_id "
+        "WHERE w.kind IN ('ticker', 'sector') "
         "ON CONFLICT DO NOTHING"
     )
 
 
 def downgrade() -> None:
+    """Drops readers and follows, so it discards every follow made since the upgrade:
+    the watchlist table left behind is the stale snapshot taken at the upgrade."""
     op.drop_table("follows")
     op.drop_table("readers")

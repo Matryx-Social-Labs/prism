@@ -41,15 +41,25 @@ FollowKind = Literal["story", "entity", "subject", "state", "ticker"]
 # `sector` is the watchlist's legacy kind: listed here, written only through /watchlist.
 StoredKind = Literal["story", "entity", "subject", "state", "ticker", "sector"]
 
-_SURVIVOR = text("""
+
+def _survivor(table: str, served: str = "true"):
+    """SQL: the row `:i` resolves to along `merged_into` (a merged story, a folded
+    entity), kept only where `served` holds of it. Both arguments are literals."""
+    return text(f"""
     WITH RECURSIVE chain(id, merged_into, hops) AS (
-        SELECT id, merged_into, 0 FROM stories WHERE id = :i
+        SELECT id, merged_into, 0 FROM {table} WHERE id = :i
         UNION ALL
-        SELECT s.id, s.merged_into, c.hops + 1 FROM stories s JOIN chain c ON s.id = c.merged_into
+        SELECT t.id, t.merged_into, c.hops + 1 FROM {table} t JOIN chain c ON t.id = c.merged_into
         WHERE c.hops < :max_hops
     )
-    SELECT id FROM chain WHERE merged_into IS NULL
+    SELECT t.id FROM chain c JOIN {table} t ON t.id = c.id WHERE c.merged_into IS NULL AND {served}
 """)
+
+
+# A shadow story is never served (common/stories: `status <> 'shadow'`), so it cannot be followed.
+_SERVED_STORY = _survivor("stories", "t.status <> 'shadow'")
+_ANY_STORY = _survivor("stories")
+_ENTITY = _survivor("entities")
 
 
 class FollowBody(BaseModel):
@@ -154,8 +164,8 @@ def _clear_cookie(response: Response) -> None:
 
 
 async def _value(db: AsyncSession, kind: str, raw: str) -> str:
-    """The stored form of a value of this kind, or 422. A story resolves along
-    `merged_into` to the story that survived."""
+    """The stored form of a value of this kind, or 422. A story or entity resolves along
+    `merged_into` to the row that survived; a story that is not served is unknown."""
     v = raw.strip()
     if kind == "ticker":
         v = v.upper()
@@ -177,10 +187,7 @@ async def _row_id(db: AsyncSession, kind: str, raw: str) -> str | None:
         uid = uuid.UUID(raw)
     except ValueError:
         return None
-    if kind == "story":
-        found = await db.scalar(_SURVIVOR, {"i": uid, "max_hops": MAX_MERGE_HOPS})
-    else:
-        found = await db.scalar(text("SELECT id FROM entities WHERE id = :i"), {"i": uid})
+    found = await db.scalar(_SERVED_STORY if kind == "story" else _ENTITY, {"i": uid, "max_hops": MAX_MERGE_HOPS})
     return str(found) if found else None
 
 
@@ -235,14 +242,30 @@ async def unfollow(
     user_id: uuid.UUID | None = Depends(get_current_user_optional),
     db: AsyncSession = Depends(get_db),
 ):
-    """Stop following one thing. Creates no reader; unfollowing what is not followed is a no-op."""
+    """Stop following one thing. Creates no reader; unfollowing what is not followed is a no-op.
+    The value is matched as stored, never re-validated: a ticker saved through /watchlist's
+    looser rule, or a follow of an entity or story whose row is gone, can always be removed."""
     _refuse_other_sites(request, user_id)
-    stored = await _value(db, kind, value)
     reader = await _find_reader(db, request, user_id)
     if reader is not None:
-        await db.execute(text("DELETE FROM follows WHERE reader_id = :r AND kind = :k AND value = :v"),
-                         {"r": str(reader), "k": kind, "v": stored})
+        await db.execute(text("DELETE FROM follows WHERE reader_id = :r AND kind = :k AND value = ANY(:v)"),
+                         {"r": str(reader), "k": kind, "v": await _stored_forms(db, kind, value)})
     return await _list(db, reader)
+
+
+async def _stored_forms(db: AsyncSession, kind: str, raw: str) -> list[str]:
+    """What a follow of this value may be stored as: a story's id and, if it resolves, its survivor."""
+    v = raw.strip()
+    if kind == "ticker":
+        return [v.upper()]
+    if kind not in ("story", "entity"):
+        return [v]
+    try:
+        uid = uuid.UUID(v)
+    except ValueError:
+        return [v]
+    survivor = kind == "story" and await db.scalar(_ANY_STORY, {"i": uid, "max_hops": MAX_MERGE_HOPS})
+    return [str(uid), str(survivor)] if survivor else [str(uid)]
 
 
 @router.post("/api/v1/me/follows/merge", response_model=FollowsResponse)

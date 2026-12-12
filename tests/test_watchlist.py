@@ -148,6 +148,25 @@ async def test_the_watchlist_keeps_the_follow_cap():
     await _drop_user(uid)
 
 
+async def test_every_watchlist_response_says_private_no_store():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    uid, bearer = await _make_user(f"wl-{uuid.uuid4()}@example.com")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t",
+                           headers={"Authorization": f"Bearer {bearer}"}) as ac:
+        responses = [
+            await ac.get("/api/v1/watchlist"),
+            await ac.post("/api/v1/watchlist", json={"kind": "ticker", "value": "INFY"}),
+            await ac.delete("/api/v1/watchlist", params={"kind": "ticker", "value": "INFY"}),
+            await ac.get("/api/v1/watchlist/events"),
+        ]
+        ac.headers.pop("Authorization")
+        responses.append(await ac.get("/api/v1/watchlist"))
+    assert [r.status_code for r in responses] == [200, 200, 200, 200, 401]
+    assert {r.headers.get("cache-control") for r in responses} == {"private, no-store"}
+    await _drop_user(uid)
+
+
 async def _scalar(sql: str, **params) -> object:
     async with session_scope() as s:
         return (await s.execute(text(sql), params)).scalar()

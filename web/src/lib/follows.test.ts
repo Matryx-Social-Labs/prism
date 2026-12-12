@@ -12,7 +12,10 @@ beforeEach(() => {
   reportError.mockReset();
   vi.stubGlobal("fetch", fetchSpy);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 describe("after sign-in, this browser's signed-out follows move into the account", () => {
   it("posts the merge once, with credentials so both cookies go", async () => {
@@ -38,7 +41,6 @@ describe("after sign-in, this browser's signed-out follows move into the account
     saveSession({ userId: "u1", email: "a@b.c" });
     await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
     expect(fetchSpy.mock.calls[0][0].url).toBe(`${API_URL}/api/v1/me/follows/merge`);
-    localStorage.clear();
   });
 
   it("reports a network failure and does not throw", async () => {

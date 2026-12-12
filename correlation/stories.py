@@ -654,6 +654,15 @@ async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.U
     """Readers who followed the absorbed story follow the survivor (T-035); one who
     followed both keeps one follow, alerts on if either had them on."""
     ids = {"into": str(into), "s": str(story_id)}
+    # A device→account merge (api/routes/me.py) deletes a device reader. Lock the readers
+    # first, in id order: one the merge is deleting is waited for and then skipped, rather
+    # than failing the FK check and aborting the whole story-merge batch, and the INSERT's
+    # fresh snapshot sees the rows the merge moved.
+    await session.execute(
+        text("SELECT 1 FROM readers WHERE id IN (SELECT reader_id FROM follows WHERE kind = 'story' AND value = :s) "
+             "ORDER BY id FOR KEY SHARE"),
+        ids,
+    )
     await session.execute(
         text("INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
              "SELECT reader_id, 'story', :into, alerts, created_at FROM follows WHERE kind = 'story' AND value = :s "
