@@ -60,10 +60,10 @@ describe("/press — the press kit", () => {
   it("counts the list of outlets from the API, and leaves the line out when the API is down", async () => {
     fetchSources.mockResolvedValue({ outlets: 3, checked_at: null, feeds: [feed("a", "en"), feed("b", "hi"), feed("c", "en")] });
     const { unmount } = render(await PressPage());
-    expect(screen.getByRole("link", { name: "3 outlets Prism reads · 2 languages" })).toHaveAttribute("href", "/sources");
+    expect(screen.getByRole("link", { name: "3 outlets · 2 languages" })).toHaveAttribute("href", "/sources");
     unmount();
     fetchSources.mockResolvedValue(null);
     render(await PressPage());
-    expect(document.body.textContent).not.toMatch(/outlets Prism reads ·/);
+    expect(document.body.textContent).not.toMatch(/outlets ·/);
   });
 });

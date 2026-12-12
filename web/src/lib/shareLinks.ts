@@ -76,7 +76,7 @@ export type Facts =
   | { kind: "page"; name: string; path: string };
 
 const PAGE_NAME: Record<string, string> = {
-  "/": "The front page (landing)", "/feed": "Today's stories", "/plus": "Prism Plus", "/about": "About Prism",
+  "/": "The front page (landing)", "/feed": "Today", "/plus": "Prism Plus", "/about": "About Prism",
   "/archive": "The archive", "/sources": "The outlets Prism reads", "/state": "Every state", "/press": "Press",
 };
 
@@ -141,11 +141,11 @@ export function body(f: Facts): string {
     case "trending":
       return `${f.title}\n\nThe story so far, on one page, with who reported each part.`;
     case "entity":
-      return `${f.name}: every story on Prism that names them${f.quotes ? `, and ${plural(f.quotes, "quote", "quotes")} checked word for word against the article` : ""}.`;
+      return `${f.name}: every story that names them${f.quotes ? `, and ${plural(f.quotes, "quote", "quotes")} checked word for word against the article` : ""}.`;
     case "state":
       return `${f.name}: ${plural(f.multi, "story", "stories")} two or more outlets reported in the last ${f.days} days, with who reported each.`;
     case "day":
-      return f.multi === null ? `The stories of ${f.long}.` : `${f.long}: ${plural(f.multi, "story", "stories")} reported by two or more outlets, by subject.`;
+      return f.multi === null ? `${f.long}. Not counted: Prism was not reading the news that day.` : `${f.long}: ${plural(f.multi, "story", "stories")} reported by two or more outlets, by subject.`;
     case "page":
       return f.path === "/plus" ? "Prism Plus: what it adds, and what it costs, GST included." : PROMISE;
   }

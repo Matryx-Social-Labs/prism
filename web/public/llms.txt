@@ -2,7 +2,7 @@
 
 > Prism (readprism.news) is India's verifiable news record: one page per news story, built from the reports of a public list of Indian and international outlets, in English and Indian languages. Every report, verbatim quote and outlet is open to inspection. Published by Prism Media Intelligence LLP; built with Matrix Social Labs.
 
-Prism is not a publisher of original reporting and does not rate outlets. A story says which outlets reported it (counted out of the public list at /sources, grouped by origin: English national, Indian-language, international, wire), what changed and when, and who said what. A quote appears only if the article prints the same words inside quotation marks; Indian-language speech reported without quotation marks is labelled "reported". Headlines and summaries are written by software from the listed reports, and every page says so; where a summary gives Prism's own reading, it is labelled. A story carried by one outlet is marked not yet corroborated.
+Prism is not a publisher of original reporting and does not rate outlets. A story says which outlets reported it (counted out of the public list at /sources, grouped by origin: English national, Indian-language, international, wire), what changed and when, and who said what. A quote appears only if the article prints the same words inside quotation marks; Indian-language speech reported without quotation marks is labelled "reported". Headlines and summaries are written by software from the listed reports, and every page says so; where a summary gives Prism's own reading, it is labelled. A story carried by one outlet is marked "One source so far".
 
 ## How to read and cite
 

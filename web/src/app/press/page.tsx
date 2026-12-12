@@ -37,7 +37,7 @@ const CITE_QUOTE = "A quote has its own address, readprism.news/story/<id>/quote
 const HOW = [
   "Prism reads the public feeds of a fixed, public list of Indian and international outlets, in English and Indian languages.",
   "The reports of one story become one page, and every report on it links to its outlet.",
-  "A story counts the outlets that reported it, out of the whole list, and marks a story one outlet carries as not yet corroborated.",
+  "Each story counts the outlets that reported it, out of the whole list; a story only one outlet has carried is marked “One source so far”.",
   "A quote appears only if the article prints the same words inside quotation marks; speech an Indian-language article reports without them is labelled “reported”.",
   "Headlines and summaries are written by software from the listed reports, and every page says so. A correction is public, with its date and reason.",
 ];
@@ -88,9 +88,9 @@ export default async function PressPage() {
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body-l)", color: "var(--ink)" }}>{PRESS_PARAGRAPH}</p>
           {set && set.outlets > 0 && (
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="p-eyebrow">Today</span>
+              <span className="p-eyebrow">Prism reads</span>
               <Link href="/sources" className="p-count" style={{ color: "var(--ink-2)" }}>
-                {set.outlets} outlets Prism reads · {languages} languages
+                {set.outlets} outlets · {languages} languages
               </Link>
             </p>
           )}

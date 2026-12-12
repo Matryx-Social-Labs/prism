@@ -120,7 +120,7 @@ export async function entityCard(slug: string, format: CardFormat): Promise<Buil
   const quotes = page.quote_count ?? 0;
   const reported = page.reported_count ?? 0;
   const figures: Figure[] = [
-    { n: page.record_count, label: page.record_count === 1 ? "story on Prism" : "stories on Prism" },
+    { n: page.record_count, label: page.record_count === 1 ? "story that names them" : "stories that name them" },
     ...(quotes ? [{ n: quotes, label: quotes === 1 ? "quote, word for word" : "quotes, word for word" }] : []),
     ...(reported ? [{ n: reported, label: reported === 1 ? "reported statement" : "reported statements" }] : []),
   ];
@@ -168,8 +168,8 @@ export async function dayCard(date: string, format: CardFormat): Promise<Built> 
     : [];
   const line = !d.read
     ? "Prism was not reading on this day, so nothing on it was counted."
-    : d.whole_day && d.settled ? null : "Prism read part of this day, so this record is not all of it.";
-  const meta = ["The day's record", "IST"];
+    : d.whole_day && d.settled ? null : "Prism read part of this day, so this count is not all of it.";
+  const meta = ["The day", "IST"];
   const title = longDay(day);
   const path = `/feed/${day}`;
   return {
