@@ -85,7 +85,8 @@ def _start_from_no_records(refuse_non_test_database: None):
     `label_batches` 2,048, `entities` 808. Rather than name the next leak each time,
     the run empties every table but the three a migration fills (`_SEEDED_TABLES`).
     A migration that seeds a new table must add it there, or a reused database
-    loses the seed and CI, on a new one, keeps it.
+    loses the seed and CI, on a new one, keeps it: in CI the run stops (exit 2)
+    when a table outside the list holds a row before the first test.
 
     Only ever a `_test` database: this depends on the guard above. Any pytest
     start empties it, so two runs at once on one test database (a single file
@@ -98,13 +99,13 @@ def _start_from_no_records(refuse_non_test_database: None):
 
     from common.db import get_engine, session_scope
 
-    async def clear() -> None:
+    async def clear(first: bool = False) -> str | None:
         try:
             async with session_scope() as s:
                 await s.execute(text("SELECT 1"))
         except (OperationalError, InterfaceError, OSError):
             # No database answers: the DB tests skip themselves, or fail under PRISM_REQUIRE_DB.
-            return
+            return None
         try:
             async with session_scope() as s:
                 # ponytail: no lock between suites. Another suite's open transaction makes
@@ -114,12 +115,21 @@ def _start_from_no_records(refuse_non_test_database: None):
                     text("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> ALL(:kept)"),
                     {"kept": list(_SEEDED_TABLES | _EMPTIED_BY_TRIGGER)},
                 )
+                leaked = list(leaked)
+                if first and os.environ.get("CI"):
+                    # CI's database is new: a row here was put there by a migration.
+                    unlisted = [t for t in leaked if await s.scalar(text(f'SELECT EXISTS (SELECT 1 FROM "{t}")'))]
+                    if unlisted:
+                        return f"A migration seeds {unlisted}: add to _SEEDED_TABLES in tests/conftest.py."
                 await s.execute(text("TRUNCATE " + ", ".join(f'"{t}"' for t in leaked) + " CASCADE"))
                 await s.execute(text("DELETE FROM sources WHERE url IS NULL"))
         finally:
             await get_engine().dispose()  # the pool belongs to this loop, not a test's
+        return None
 
-    asyncio.run(clear())
+    unseeded = asyncio.run(clear(first=True))
+    if unseeded:
+        pytest.exit(unseeded, returncode=2)
     yield
     asyncio.run(clear())
 

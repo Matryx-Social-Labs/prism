@@ -12,7 +12,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   database: one run took `event_revisions` from 62,943 rows to 64,758, `label_batches` from 1,984 to 2,048 and
   `entities` from 790 to 808. After each of three consecutive full runs the database now holds 62 seeded
   sources, one `corpus_meta` row and nothing else. A migration that seeds a new table adds it to
-  `_SEEDED_TABLES`. Tests only: no migration, nothing at runtime.
+  `_SEEDED_TABLES`; in CI, where the database is new, the run stops with exit 2 if a table outside that list
+  holds a row before the first test. Tests only: no migration, nothing at runtime.
 
 ## [0.0.141.93] - 2026-12-12
 
