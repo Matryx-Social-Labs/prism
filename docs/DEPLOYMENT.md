@@ -323,6 +323,21 @@ restarts the worker instead of growing the bill.
 - Auto-deploy: push any commit to `main` → both services rebuild (watch paths in
   `railway.json` skip rebuilds for `web/`-only changes).
 
+**What the health checks mean (T-026).** Railway calls `/healthz` only while a new deployment
+starts; a red answer fails that deploy and never restarts a running service. The API's is 503 when
+it cannot get a session or `SELECT 1` fails, or when the freshness query fails with SQLSTATE class 08
+or 53100 (disk full); a statement timeout stays 200. The worker's is 503
+`{"status": "error", "stale": {consumer: age_s}, "rss_bytes": N}` when a consumer has not beaten for
+2 × `HEARTBEAT_S` (120 s).
+- A backlog threshold is deferred until a week of `streams.*.waiting` readings exists.
+- A handler that outlives `HEARTBEAT_MAX_S` (1800 s, the code's own "hung") reads stale.
+- After Redis returns, green takes up to one reclaim interval (`HEARTBEAT_S`, 60 s).
+- A database-down freshness answer is cached 10 s (`DB_DOWN_CACHE_S`), any other 60 s.
+- False green: the worker stays 200 while Postgres is down (its messages are held, it keeps beating).
+- False green: the worker is 200 before any consumer has started.
+- False green: a connection drop with no SQLSTATE during the freshness query stays 200 (the ping
+  catches a database that is fully down).
+
 ---
 
 ## Part 3 — Web app on Vercel (CLI deploy from GitHub Actions)

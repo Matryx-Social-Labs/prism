@@ -2,9 +2,11 @@
 
 import json
 import time
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,9 +36,28 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
+def _unreachable() -> JSONResponse:
+    return JSONResponse({"status": "error", "database": "unreachable"}, status_code=503)
+
+
+async def _db_or_none() -> AsyncIterator[AsyncSession | None]:
+    """get_db, but a session that cannot be had (pool timeout, refused) is None: /healthz
+    answers its 503, not a bare 500. Closed without commit: the probe writes nothing."""
+    gen = get_db()
+    try:
+        db = await anext(gen)
+    except Exception:  # noqa: BLE001 - reported as 503 by the route
+        logger.exception("healthz_database_unreachable")
+        db = None
+    try:
+        yield db
+    finally:
+        await gen.aclose()
+
+
 @router.get("/healthz", include_in_schema=False)
 async def healthz(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession | None = Depends(_db_or_none),
     freshness_window_hours: int = Query(
         default=WINDOW_HOURS,
         ge=MIN_WINDOW_HOURS,
@@ -57,14 +78,29 @@ async def healthz(
     Never fails the check on a backlog. A deep queue is a capacity problem, not a
     liveness problem, and a health endpoint that goes red on one would take the
     API out of rotation for a condition the API cannot cause or fix.
+
+    503 when the database cannot serve: `SELECT 1` fails, or the freshness query
+    failed with a connection error or a full disk (DB_DOWN_SQLSTATES; that answer is
+    cached DB_DOWN_CACHE_S = 10 s, the rest 60 s). A slow freshness query (statement timeout) stays 200. Railway
+    calls this only while a deployment starts, so red fails that deploy.
     """
-    await db.execute(text("SELECT 1"))
-    return {
+    if db is None:
+        return _unreachable()
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001 - reported as 503, not raised as a 500
+        logger.exception("healthz_database_unreachable")
+        return _unreachable()
+    fresh = await freshness.cached(db, window_hours=freshness_window_hours)
+    body = {
         "status": "ok",
         "streams": await backlog(),
-        "freshness": await freshness.cached(db, window_hours=freshness_window_hours),
+        "freshness": {k: v for k, v in fresh.items() if k != "database_failed"},  # the route's flag
         "embeddings": await check_corpus_model(db),
     }
+    if fresh.get("database_failed"):
+        return JSONResponse({**body, "status": "error"}, status_code=503)
+    return body
 
 
 @router.get("/api/v1/lenses", response_model=LensesResponse)

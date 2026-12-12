@@ -17,7 +17,6 @@ from api.main import ROUTERS, app, unique_id
 from api.routes import meta
 from api.routes.weekly_digest import HTML_ERROR
 from common.config import get_settings
-from common.db import get_db
 
 EXPECTED = {
     ("GET", "/healthz"),
@@ -188,7 +187,7 @@ def test_healthz_exposes_a_bounded_freshness_window(monkeypatch):
     assert window.field_info.metadata == [Ge(1), Le(168)]
     assert window.field_info.description == "Recent observation window used for stage-latency telemetry."
     # And the bounds hold on the wire: one hour below and one above are refused before any query.
-    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: None)
+    monkeypatch.setitem(app.dependency_overrides, meta._db_or_none, lambda: None)
     with TestClient(app) as c:
         assert [c.get(f"/healthz?freshness_window_hours={h}").status_code for h in (0, 169)] == [422, 422]
 

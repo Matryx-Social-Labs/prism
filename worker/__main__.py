@@ -297,12 +297,28 @@ def resident_bytes() -> int | None:
         return None
 
 
+def _health_reply() -> bytes:
+    """200 {"status": "ok", "rss_bytes"}, or 503 {"status": "error", "stale", "rss_bytes"} naming
+    each consumer silent past 2 x HEARTBEAT_S with its age. No network I/O: a paused Redis must
+    not hang the answer."""
+    stale = stream.stale_consumers()
+    if stale:
+        logger.warning("worker_consumers_stale", stale=stale)
+        head, answer = b"503 Service Unavailable", {"status": "error", "stale": stale}
+    else:
+        head, answer = b"200 OK", {"status": "ok"}
+    body = json.dumps({**answer, "rss_bytes": resident_bytes()}).encode()
+    return (b"HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+            b"Connection: close\r\n\r\n%s" % (head, len(body), body))
+
+
 async def _health_server() -> None:
-    """Minimal HTTP 200 responder on $PORT.
+    """Minimal HTTP responder on $PORT: 200 while every consumer heartbeats.
 
     Railway applies railway.json's healthcheckPath to every service built
     from it; without this the worker (no HTTP surface) is killed as FAILED
-    even while processing fine. Serves any path, so /healthz passes.
+    even while processing fine. Serves any path, so /healthz passes. Railway
+    calls it only while a new deployment starts: a 503 fails that deploy.
     """
     port = int(os.environ.get("PORT", "0"))
     if not port:
@@ -311,9 +327,7 @@ async def _health_server() -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             await reader.read(2048)
-            body = json.dumps({"status": "ok", "rss_bytes": resident_bytes()}).encode()
-            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
-                         b"Connection: close\r\n\r\n%s" % (len(body), body))
+            writer.write(_health_reply())
             await writer.drain()
         finally:
             writer.close()
