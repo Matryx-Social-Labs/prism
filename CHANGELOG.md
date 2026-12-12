@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.110] - 2026-12-12
+
+### Changed — the landing, /about and the shared lines use the reader's words (T-046 phase 2a-ii)
+Words only: no layout, element, address, page title or description changed. The words come from PRODUCT.md,
+"Words".
+- **The count line.** `{k} of {n} monitored outlets` is now `{k} of the {n} outlets Prism reads` wherever it
+  prints: the story page, the landing, /sources, share links, the share card and the weekly email.
+- **The headline's byline.** `Headline by Prism · from {k} reports` is now `Prism's headline, from {k}
+  reports`; `Headline as filed by {Outlet}` is now `{Outlet}'s headline`.
+- **Landing.** The button is `Read today’s stories` (in the header too). A lens is a closer reading:
+  `Closer readings`, the control `Reading`, `{Lens} reading`, `Summary`. The panel is `Who reported it`.
+  The questions and the free/Plus grid say story, summary, reading and "exact words".
+- **/about.** The steps are `One story`, `Who reported it`, `Summary`, `A closer reading`,
+  `Ask about this story`. The glossary defines Story, Outlets Prism reads, One source so far, Who reported it
+  and Closer reading. The lines on what Prism refuses and answers for say story and summary.
+- **Everywhere.** The footer column is `About Prism` and its link `Outlets`; the missing page says
+  `Page not found`; the skip link is `Skip to content`; a quote's place is `In the report`; earlier and later
+  items are `developments`.
+- Kept until the founder chooses: the landing eyebrow `India’s verifiable news record` and
+  `{n} of {N} monitored languages`. Still to come: Today's rows (phase 2b), and the same words on the
+  archive, Market Pulse, the Plus welcome and the publishers' page.
+
 ## [0.0.141.108] - 2026-12-12
 
 ### Fixed — search no longer reads every record to answer one query (T-096-e)
