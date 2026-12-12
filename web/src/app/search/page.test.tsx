@@ -149,7 +149,7 @@ describe("Search — results", () => {
     render(<SearchPage />);
     await userEvent.type(input(), "zzzqqq");
     const msg = await screen.findByText(/Nothing found for/);
-    expect(msg).toHaveTextContent("zzzqqq");
+    expect(msg).toHaveTextContent(/^Nothing found for “zzzqqq”\.$/);
   });
 
   // REGRESSION: a network failure REJECTS searchEvents, and an escaped rejection

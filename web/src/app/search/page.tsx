@@ -23,7 +23,7 @@ import { useScrollRestore } from "@/lib/useScrollRestore";
  * Search (Design System v2 · Reading board, flow 04): the query field first;
  * before typing, one line on what is searched and the names in the news now
  * (real names off the live stories — nothing when that list is empty, never a
- * canned query); then "Records", counted, on the story row grammar, in the
+ * canned query); then "Results", counted, on the story row grammar, in the
  * API's order, which the subject chips filter in place; a query
  * with nothing behind it says so. The board draws a "People and organisations"
  * section first: /api/v1/search returns records only, so it is not drawn. A

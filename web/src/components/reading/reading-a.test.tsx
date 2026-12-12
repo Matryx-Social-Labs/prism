@@ -182,12 +182,12 @@ describe("The developments list", () => {
 });
 
 describe("The rail", () => {
-  it("draws sources per day only when the page holds every development", () => {
+  it("draws reports per day only when the page holds every development", () => {
     const { unmount } = render(<StoryArc s={paged()} />);
-    expect(screen.queryByRole("heading", { name: "Outlets per day" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
     unmount();
     render(<StoryArc s={paged({ next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 } })} />);
-    expect(screen.getByRole("heading", { name: "Outlets per day" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reports per day" })).toBeInTheDocument();
   });
 
   it("counts who reported it from the story's counts", () => {

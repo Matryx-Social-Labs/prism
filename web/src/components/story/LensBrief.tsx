@@ -13,7 +13,7 @@ export function lensVars(meta: LensMeta): React.CSSProperties {
 }
 
 /**
- * "Read it as": the lenses as one segmented control (Design System v2 ·
+ * "Reading": the lenses as one segmented control (Design System v2 ·
  * LensSwitch). A professional lens carries its dot — the one place colour
  * speaks — and a lock once the reader's free readings are spent; on a desk
  * each tab prints the key that flips to it.

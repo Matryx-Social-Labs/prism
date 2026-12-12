@@ -22,10 +22,10 @@ import { WhereItStands } from "./WhereItStands";
  * (WhereItStands: subject, name, the whole story's counts, its latest
  * development, Share), then its developments a page at a time, newest first
  * (Developments); a provisional grouping lists its related reporting on dashed
- * rules and says no order is implied. Beside it at lg: sources per day (only
+ * rules and says no order is implied. Beside it at lg: reports per day (only
  * when the page holds every development), the coverage split and who reported
  * it — on a phone those two live in the Who reported it panel the header's
- * figures open. Who is in it follows.
+ * figures open. People and organisations named follows.
  *
  * A server component: the parts that move (the figures' panel, the paged list,
  * the chart's table toggle, Share) are client components.
@@ -46,12 +46,12 @@ function byMasthead(outlets: StoryOutlet[]): StoryOutlet[] {
   return [...rows.values()].sort((a, b) => b.reports - a.reports || a.outlet.name.localeCompare(b.outlet.name));
 }
 
-/** Beside the story at lg; below lg only sources per day and who is in it (the header's panel holds the rest). */
+/** Beside the story at lg; below lg only reports per day and the people and organisations named (the header's panel holds the rest). */
 function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: StoryDevelopment[] }) {
   // Distinct mastheads (The Hindu's English and Tamil editions count once), so
   // the bar, its count and the legend print the same number.
   const outlets = publishers((s.outlets ?? []).map((o) => o.outlet));
-  // ponytail: Sources per day cannot be drawn from one page of developments; it
+  // ponytail: Reports per day cannot be drawn from one page of developments; it
   // shows only when the page holds them all (T-052 decides whether a per-day aggregate earns its place).
   const dated = s.developments.length >= s.counts.developments && s.developments.some((d) => reportedAt(d));
   const mastheads = byMasthead(s.outlets ?? []);
@@ -59,7 +59,7 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
   <Rail className="grid min-w-0 content-start gap-6" label="About this story">
     {dated && (
       <section aria-labelledby="attention-title">
-        <RailHead id="attention-title">Outlets per day</RailHead>
+        <RailHead id="attention-title">Reports per day</RailHead>
         <Attention developments={developments} />
       </section>
     )}

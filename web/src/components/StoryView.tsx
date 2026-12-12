@@ -60,8 +60,8 @@ import { sentences } from "@/lib/sentences";
 
 /**
  * The story record (Design System v2 · Pages v3 · Story). One order at every
- * width — Brief · What changed · Who said what · Heard on · On X · How it
- * unfolded · Why it matters · Coverage · Ask — each section only when the
+ * width — Summary · Latest reports · Who said what · From podcasts · Posts on X · How it
+ * unfolded · Why it matters · Who reported it · Ask about this story — each section only when the
  * record has its data, the nav counting what is there. The header answers
  * what happened, how current it is and how well supported before anything
  * else, with counted stats that jump to their section. The lens flip keeps its
@@ -323,7 +323,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offered]);
-  // The brief's lines, read aloud one at a time; another lens stops the voice.
+  // The summary's lines, read aloud one at a time; another lens stops the voice.
   const lensPointsRaw = points[lens];
   const briefSentences = useMemo(() => (brief ? sentences(brief) : []), [brief]);
   const narrationBlocks = useMemo(() => [...briefSentences, ...(lensPointsRaw ?? [])], [briefSentences, lensPointsRaw]);
@@ -600,7 +600,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             </div>
           </section>
 
-          {/* ── What changed: every report, newest first ── */}
+          {/* ── Latest reports: every report, newest first ── */}
           {reports.length > 1 && (
             <section id="changed" className={sec} aria-labelledby="changed-title">
               <Head id="changed-title" title="Latest reports" hint="Every report on this story, newest first. Times are when each outlet published." />
@@ -624,7 +624,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             </section>
           )}
 
-          {/* ── Heard on: what the news podcasts said, in their words ── */}
+          {/* ── From podcasts: what the news podcasts said, in their words ── */}
           {clips.length > 0 && (
             <section id="heard" className={sec} aria-labelledby="heard-title">
               <Head
@@ -637,7 +637,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             </section>
           )}
 
-          {/* ── On X: what the official accounts said, as written ── */}
+          {/* ── Posts on X: what the official accounts said, as written ── */}
           {xposts.length > 0 && (
             <section id="on-x" className={sec} aria-labelledby="on-x-title">
               <Head id="on-x-title" title="Posts on X" hint="Posts from the official accounts named in this story, as written. Posts, not news reports: never counted among the outlets." />
@@ -668,7 +668,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             </section>
           )}
 
-          {/* ── Coverage: the legend, where it was filed from, who is named, the reports ── */}
+          {/* ── Who reported it: the legend, where it was filed from, who is named, the reports ── */}
           <section id="sources" className={sec} aria-labelledby="sources-title">
             <Head id="sources-title" title="Who reported it" sub={coverageText(outlets, outletCount)} />
             <div className="mt-3 grid gap-3">
