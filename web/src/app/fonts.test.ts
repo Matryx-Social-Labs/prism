@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
 
 // T-008-c: next/font's automatic metric fallbacks (local Times New Roman / Arial)
 // carry no unicode-range, so on Apple and Windows they drew Urdu in the system's
