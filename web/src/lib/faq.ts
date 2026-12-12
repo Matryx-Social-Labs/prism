@@ -13,7 +13,7 @@ export const LANDING_FAQ: Faq[] = [
   },
   {
     q: "Is it free? Do I need an account?",
-    a: "Reading is free, with or without an account: every story, every report behind it, every verified quote, the coverage count and every correction. An account (a one-time sign-in link by email, no password) gives you more questions and professional readings each day.",
+    a: "Reading is free, with or without an account: every story, every report behind it, every quote in its exact words, who reported it and the count, and every correction. An account (a one-time sign-in link by email, no password) gives you more questions and professional readings each day.",
   },
   {
     q: "Which outlets does Prism read?",
@@ -21,15 +21,15 @@ export const LANDING_FAQ: Faq[] = [
   },
   {
     q: "Which languages?",
-    a: "Prism reads outlets in English and in Indian languages; the Sources page lists them by language. Prism writes its own headlines and briefs in English. Reports and quotes stay in the language they were published in.",
+    a: "Prism reads outlets in English and in Indian languages; the Outlets page lists them by language. Prism writes its own headlines and summaries in English. Reports and quotes stay in the language they were published in.",
   },
   {
     q: "Are the quotes real?",
     a: "A quote appears only when the article it came from prints the same words inside quotation marks, and it opens the article at that line. If the check fails, the quote is dropped, never paraphrased. Words an Indian-language report attributes without quotation marks are labelled “reported” and never set as a quote.",
   },
   {
-    q: "Who writes the headlines and briefs?",
-    a: "Software writes them from the reports listed underneath, and every page says so. Where a brief says why a story matters, that is Prism’s reading, and it is labelled. The reporting belongs to the outlets; Prism links to each report.",
+    q: "Who writes the headlines and summaries?",
+    a: "Software writes them from the reports listed underneath, and every page says so. Where a summary says why a story matters, that is Prism’s reading, and it is labelled. The reporting belongs to the outlets; Prism links to each report.",
   },
   {
     q: "Does Prism take sides or rate outlets?",
