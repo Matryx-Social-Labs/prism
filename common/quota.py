@@ -251,17 +251,16 @@ async def ask_allowance(
 
 async def entitlements(session: AsyncSession, user_id: UUID, plan: str) -> dict:
     """What an account has spent of its rolling day and what is left, in the figures the
-    gates above count (GET /me/entitlements). Plus opens every lens without an unlock
-    row, so its lens meter has nothing to count: all null, never a made-up 0."""
+    gates above count, each over a rolling day (GET /me/entitlements). Plus opens every
+    lens without an unlock row, so its lens meter has nothing to count: None, never a made-up 0."""
     # The session id is read only for a signed-out reader; an account is counted by its id.
     _, asked, ask_cap = await ask_allowance(session, str(user_id), user_id, plan)
-    lens = dict.fromkeys(("used", "limit", "remaining"))
+    lens = None
     if plan != "plus":
         opened = await lens_reads_today(session, user_id)
         lens = {"used": opened, "limit": USER_LENS_PER_DAY, "remaining": max(0, USER_LENS_PER_DAY - opened)}
     return {
         "plan": plan,
-        "window_hours": 24,
         "lens_reads": lens,
         "ask": {"used": asked, "limit": ask_cap, "remaining": max(0, ask_cap - asked)},
     }

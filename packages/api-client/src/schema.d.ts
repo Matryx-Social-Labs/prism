@@ -1662,15 +1662,12 @@ export interface components {
         };
         /**
          * ConfigResponse
-         * @description What a client reads at start. `features` is a named list, never the settings.
+         * @description What a client reads at start.
          */
         ConfigResponse: {
             /** Default Lens */
             default_lens: string;
-            /** Features */
-            features: {
-                [key: string]: boolean;
-            };
+            features: components["schemas"]["Features"];
             /** Kill Switch Message */
             kill_switch_message: string | null;
             /** Lenses */
@@ -1829,14 +1826,12 @@ export interface components {
         /** EntitlementsResponse */
         EntitlementsResponse: {
             ask: components["schemas"]["Meter"];
-            lens_reads: components["schemas"]["Meter"];
+            lens_reads: components["schemas"]["Meter"] | null;
             /**
              * Plan
              * @enum {string}
              */
             plan: "free" | "plus";
-            /** Window Hours */
-            window_hours: number;
         };
         /** EntityOut */
         EntityOut: {
@@ -2119,6 +2114,18 @@ export interface components {
             facet: string;
             /** N */
             n: number;
+        };
+        /**
+         * Features
+         * @description Only switches that change what a reader is shown; named, never the settings object.
+         */
+        Features: {
+            /** Podcasts */
+            podcasts: boolean;
+            /** Weekly Digest */
+            weekly_digest: boolean;
+            /** X Posts */
+            x_posts: boolean;
         };
         /** FeedItem */
         FeedItem: {
@@ -2520,15 +2527,15 @@ export interface components {
         };
         /**
          * Meter
-         * @description One allowance over the rolling window. All null = not metered on this plan.
+         * @description One allowance, counted over a rolling day (not a calendar one).
          */
         Meter: {
             /** Limit */
-            limit: number | null;
+            limit: number;
             /** Remaining */
-            remaining: number | null;
+            remaining: number;
             /** Used */
-            used: number | null;
+            used: number;
         };
         /** NewSince */
         NewSince: {

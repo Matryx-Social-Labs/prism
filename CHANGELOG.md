@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.106] - 2026-12-12
+
+### Added — one place to read an account's allowance, and one place a client reads its start-up config (T-035 phase 3)
+- **`GET /api/v1/me/entitlements`** answers a signed-in reader's plan and what is left of the rolling day's
+  lens reads and questions, in the figures the gates themselves count. Plus is not metered on lenses, so
+  `lens_reads` is null there, never a made-up 0. The 402 and 429 still decide; this only reports. Never cached.
+- **`GET /api/v1/config`** is public and the same for everyone: the lens registry, three named switches
+  (podcast clips, X posts, the weekly digest), the oldest app version still served and a kill-switch message.
+  Cached five minutes with no stale copy after that.
+- **Two settings, both empty today:** `PRISM_MIN_APP_VERSION` (digits and dots; a mistyped value stops the
+  API at startup) and `PRISM_KILL_SWITCH_MESSAGE` (plain text, 280 characters at most).
+- Nothing calls either route yet. Contract and client regenerated.
+
 ## [0.0.141.105] - 2026-12-12
 
 ### Added — a signed-in reader's profile follows them to a new browser, and the story page marks a story read (T-035 phase 2b)

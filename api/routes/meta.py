@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.queries.stories import indexable_stories, members_sql
 from api.schemas import (
     ConfigResponse,
+    Features,
     FeedOut,
     LensesResponse,
     LensOut,
@@ -124,12 +125,11 @@ async def get_config():
     return ConfigResponse(
         lenses=lenses.lenses,
         default_lens=lenses.default,
-        # An explicit list: only switches that change what a reader is shown.
-        features={
-            "podcasts": settings.prism_podcasts_enabled,
-            "x_posts": settings.prism_x_enabled,
-            "weekly_digest": settings.prism_digest_enabled,
-        },
+        features=Features(
+            podcasts=settings.prism_podcasts_enabled,
+            x_posts=settings.prism_x_enabled,
+            weekly_digest=settings.prism_digest_enabled,
+        ),
         min_app_version=settings.prism_min_app_version.strip() or None,
         kill_switch_message=settings.prism_kill_switch_message.strip() or None,
     )

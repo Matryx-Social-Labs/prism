@@ -1140,18 +1140,14 @@
         "type": "object"
       },
       "ConfigResponse": {
-        "description": "What a client reads at start. `features` is a named list, never the settings.",
+        "description": "What a client reads at start.",
         "properties": {
           "default_lens": {
             "title": "Default Lens",
             "type": "string"
           },
           "features": {
-            "additionalProperties": {
-              "type": "boolean"
-            },
-            "title": "Features",
-            "type": "object"
+            "$ref": "#/components/schemas/Features"
           },
           "kill_switch_message": {
             "anyOf": [
@@ -1585,7 +1581,14 @@
             "$ref": "#/components/schemas/Meter"
           },
           "lens_reads": {
-            "$ref": "#/components/schemas/Meter"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Meter"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "enum": [
@@ -1594,15 +1597,10 @@
             ],
             "title": "Plan",
             "type": "string"
-          },
-          "window_hours": {
-            "title": "Window Hours",
-            "type": "integer"
           }
         },
         "required": [
           "plan",
-          "window_hours",
           "lens_reads",
           "ask"
         ],
@@ -2455,6 +2453,30 @@
           "n"
         ],
         "title": "FacetCountOut",
+        "type": "object"
+      },
+      "Features": {
+        "description": "Only switches that change what a reader is shown; named, never the settings object.",
+        "properties": {
+          "podcasts": {
+            "title": "Podcasts",
+            "type": "boolean"
+          },
+          "weekly_digest": {
+            "title": "Weekly Digest",
+            "type": "boolean"
+          },
+          "x_posts": {
+            "title": "X Posts",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "podcasts",
+          "x_posts",
+          "weekly_digest"
+        ],
+        "title": "Features",
         "type": "object"
       },
       "FeedItem": {
@@ -3699,40 +3721,19 @@
         "type": "object"
       },
       "Meter": {
-        "description": "One allowance over the rolling window. All null = not metered on this plan.",
+        "description": "One allowance, counted over a rolling day (not a calendar one).",
         "properties": {
           "limit": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit"
+            "title": "Limit",
+            "type": "integer"
           },
           "remaining": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remaining"
+            "title": "Remaining",
+            "type": "integer"
           },
           "used": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Used"
+            "title": "Used",
+            "type": "integer"
           }
         },
         "required": [

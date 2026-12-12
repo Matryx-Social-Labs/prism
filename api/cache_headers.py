@@ -46,7 +46,7 @@ _PUBLIC: list[tuple[re.Pattern[str], str]] = [
         (r"^/api/v1/digest/markets$", 300),
         (r"^/api/v1/sources$", 300),
         (r"^/api/v1/billing/plans$", 300),
-        # No stale-while-revalidate: a kill switch must not be outlived by a stale copy.
+        # No stale-while-revalidate: a kill switch is at most these five minutes late.
         (r"^/api/v1/config$", "public, max-age=300"),
         (r"^/api/v1/(lenses|regions|taxonomy|professions|languages)$", 3600),
     )

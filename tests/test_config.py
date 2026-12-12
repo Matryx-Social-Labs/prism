@@ -8,11 +8,12 @@ version or kill-switch message is null, not "".
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
 
 from api.cache_headers import cache_control_for
 from api.main import app
 from api.routes import meta
-from common.config import get_settings
+from common.config import Settings, get_settings
 from common.lenses import DEFAULT_LENS, active_lenses
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -43,7 +44,7 @@ async def test_it_carries_the_lens_registry_the_lenses_route_serves(monkeypatch)
 async def test_nothing_set_reads_as_null_and_every_switch_off(monkeypatch):
     # Act
     body = await _config(
-        monkeypatch, prism_min_app_version="", prism_kill_switch_message="",
+        monkeypatch, prism_min_app_version="", prism_kill_switch_message="   ",
         prism_podcasts_enabled=False, prism_x_enabled=False, prism_digest_enabled=False,
     )
 
@@ -65,19 +66,8 @@ async def test_what_is_set_is_served(monkeypatch):
     assert body["features"] == {"podcasts": True, "x_posts": False, "weekly_digest": True}
 
 
-async def test_only_the_listed_keys_are_published(monkeypatch):
-    """The body is built from named fields, never from the settings object: no key, model
-    name or address can ride along when a setting is added."""
-    # Act
-    body = await _config(monkeypatch)
-
-    # Assert
-    assert set(body) == {"lenses", "default_lens", "features", "min_app_version", "kill_switch_message"}
-    assert set(body["features"]) == {"podcasts", "x_posts", "weekly_digest"}
-
-
-async def test_it_is_cached_five_minutes_and_never_served_stale(monkeypatch):
-    """No stale-while-revalidate: a kill switch must not be outlived by a stale copy."""
+async def test_it_is_cached_five_minutes_with_no_stale_while_revalidate(monkeypatch):
+    """A kill switch is at most five minutes late, never the ten more a stale copy would add."""
     # Act
     await _config(monkeypatch)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
@@ -85,3 +75,16 @@ async def test_it_is_cached_five_minutes_and_never_served_stale(monkeypatch):
 
     # Assert
     assert r.headers["cache-control"] == cache_control_for(CONFIG) == "public, max-age=300"
+
+
+@pytest.mark.parametrize("version", ["v1.4.0", "1,4", "1.4.0.1", "latest"])
+def test_a_mistyped_minimum_version_is_refused_at_startup(version):
+    """Served verbatim it would lock every installed app out, or none."""
+    with pytest.raises(ValidationError):
+        Settings(prism_min_app_version=version)
+
+
+def test_a_kill_switch_message_is_a_line_not_a_page():
+    with pytest.raises(ValidationError):
+        Settings(prism_kill_switch_message="x" * 281)
+    assert Settings(prism_min_app_version="2.10").prism_min_app_version == "2.10"

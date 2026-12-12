@@ -234,16 +234,15 @@ async def read_state(
 
 
 class Meter(BaseModel):
-    """One allowance over the rolling window. All null = not metered on this plan."""
-    used: int | None
-    limit: int | None
-    remaining: int | None
+    """One allowance, counted over a rolling day (not a calendar one)."""
+    used: int
+    limit: int
+    remaining: int
 
 
 class EntitlementsResponse(BaseModel):
     plan: Literal["free", "plus"]
-    window_hours: int  # the meters count a rolling window, not a calendar day
-    lens_reads: Meter
+    lens_reads: Meter | None  # null = not metered on this plan
     ask: Meter
 
 

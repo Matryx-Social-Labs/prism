@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from common import quota
 from common.db import session_scope
+from tests.test_me_follows import _client
 from tests.test_me_profile import _account, _as
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -50,24 +51,6 @@ async def _plus(uid: uuid.UUID) -> None:
         )
 
 
-async def test_a_fresh_free_account_has_its_whole_allowance():
-    # Arrange
-    _, bearer = await _account()
-
-    # Act
-    async with _as(bearer) as c:
-        r = await c.get(ENTITLEMENTS)
-
-    # Assert
-    assert r.status_code == 200, r.text
-    assert r.json() == {
-        "plan": "free",
-        "window_hours": 24,
-        "lens_reads": {"used": 0, "limit": quota.USER_LENS_PER_DAY, "remaining": quota.USER_LENS_PER_DAY},
-        "ask": {"used": 0, "limit": quota.USER_ASK_PER_DAY, "remaining": quota.USER_ASK_PER_DAY},
-    }
-
-
 async def test_what_was_spent_today_is_counted_as_the_gates_count_it():
     """A question is one row of role 'user', not its answer too; a lens read is one unlock."""
     # Arrange
@@ -79,8 +62,11 @@ async def test_what_was_spent_today_is_counted_as_the_gates_count_it():
         body = (await c.get(ENTITLEMENTS)).json()
 
     # Assert
-    assert body["lens_reads"] == {"used": 3, "limit": quota.USER_LENS_PER_DAY, "remaining": quota.USER_LENS_PER_DAY - 3}
-    assert body["ask"] == {"used": 2, "limit": quota.USER_ASK_PER_DAY, "remaining": quota.USER_ASK_PER_DAY - 2}
+    assert body == {
+        "plan": "free",
+        "lens_reads": {"used": 3, "limit": quota.USER_LENS_PER_DAY, "remaining": quota.USER_LENS_PER_DAY - 3},
+        "ask": {"used": 2, "limit": quota.USER_ASK_PER_DAY, "remaining": quota.USER_ASK_PER_DAY - 2},
+    }
 
 
 async def test_spending_older_than_a_day_and_another_accounts_do_not_count():
@@ -125,7 +111,7 @@ async def test_plus_is_not_metered_on_lenses_and_has_the_plus_ask_cap():
 
     # Assert
     assert body["plan"] == "plus"
-    assert body["lens_reads"] == {"used": None, "limit": None, "remaining": None}
+    assert body["lens_reads"] is None
     assert body["ask"] == {"used": 5, "limit": quota.PLUS_ASK_PER_DAY, "remaining": quota.PLUS_ASK_PER_DAY - 5}
 
 
@@ -139,6 +125,9 @@ async def test_signed_out_is_401_and_no_answer_is_ever_cached():
     async with _as("not-a-session") as c:
         nobody = await c.get(ENTITLEMENTS)
 
+    async with _client("10.0.0.1") as c:
+        no_session = await c.get(ENTITLEMENTS)
+
     # Assert
-    assert nobody.status_code == 401
+    assert (nobody.status_code, no_session.status_code) == (401, 401)
     assert mine.headers["cache-control"] == nobody.headers["cache-control"] == "private, no-store"

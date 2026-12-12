@@ -352,8 +352,9 @@ class Settings(BaseSettings):
 
     # GET /api/v1/config (api/routes/meta.py): the oldest app version still served
     # ("1.4.0"), and a message every client shows in place of the product. Empty = unset.
-    prism_min_app_version: str = ""
-    prism_kill_switch_message: str = ""
+    # A mistyped version fails at startup, not in every installed app's comparison.
+    prism_min_app_version: str = Field("", pattern=r"^(\d+(\.\d+){0,2})?$")
+    prism_kill_switch_message: str = Field("", max_length=280)  # plain text; clients never render markup
 
     # Sources
     x_bearer_token: str = Field("", repr=False)  # X API app-only bearer (console.x.com), pay-per-use

@@ -125,13 +125,20 @@ class LensesResponse(BaseModel):
     default: str
 
 
+class Features(BaseModel):
+    """Only switches that change what a reader is shown; named, never the settings object."""
+    podcasts: bool
+    x_posts: bool
+    weekly_digest: bool
+
+
 class ConfigResponse(BaseModel):
-    """What a client reads at start. `features` is a named list, never the settings."""
+    """What a client reads at start."""
     lenses: list[LensOut]
     default_lens: str
-    features: dict[str, bool]
+    features: Features
     min_app_version: str | None  # an app older than this asks the reader to update
-    kill_switch_message: str | None  # set = clients show this and nothing else
+    kill_switch_message: str | None  # plain text; set = clients show this and nothing else
 
 
 class SubsectorOut(BaseModel):
