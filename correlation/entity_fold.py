@@ -13,6 +13,9 @@ A repoint is unrecoverable on its own: `article_entities` stores no surface form
 and a mention that would collide with one the survivor already holds is DELETED
 ((key, entity_id) is unique). So the whole of every row that moves is journalled
 first; `restore` re-inserts the deleted ones and repoints the rest.
+
+Readers' follows of the variant move to the survivor too, and stay there after a
+`restore` (see `_move_follows`).
 """
 
 import json
@@ -55,11 +58,34 @@ async def fold_into(c, variant_id: uuid.UUID, survivor_id: uuid.UUID) -> None:
             survivor_id, variant_id)
         await c.execute(f"DELETE FROM {tbl} WHERE entity_id = $1", variant_id)
     await c.execute("UPDATE impacts SET entity_id = $1 WHERE entity_id = $2", survivor_id, variant_id)
+    await _move_follows(c, str(variant_id), str(survivor_id))
     await c.execute("UPDATE entities SET merged_into = $1 WHERE merged_into = $2", survivor_id, variant_id)
     # The redirect, without which the fold decays: the variant row survives (other
     # tables reference it, and it holds a name real articles use), so ingest would
     # send the next article naming it straight back here.
     await c.execute("UPDATE entities SET merged_into = $1 WHERE id = $2", survivor_id, variant_id)
+
+
+async def _move_follows(c, variant: str, survivor: str) -> None:
+    """Readers who followed the variant follow the survivor (T-035-c); one who followed
+    both keeps one follow, alerts on if either had them on. As correlation/stories.py
+    `_move_follows`: the readers are locked first, in id order, so a device→account merge
+    deleting one is waited for instead of failing the FK check and aborting the fold; and
+    the move is one statement, so no follow is deleted unmoved.
+
+    NOT journalled, and `restore` does not move them back: a journal would keep "this
+    reader followed that" in a pipeline table after the reader's own rows are deleted.
+    """
+    await c.execute(
+        "SELECT 1 FROM readers WHERE id IN (SELECT reader_id FROM follows WHERE kind = 'entity' AND value = $1)"
+        " ORDER BY id FOR KEY SHARE", variant)
+    await c.execute(
+        """WITH gone AS (DELETE FROM follows WHERE kind = 'entity' AND value = $1
+                         RETURNING reader_id, alerts, created_at)
+           INSERT INTO follows (reader_id, kind, value, alerts, created_at)
+           SELECT reader_id, 'entity', $2, alerts, created_at FROM gone
+           ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts""",
+        variant, survivor)
 
 
 async def restore(c, entries: list[dict]) -> int:

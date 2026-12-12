@@ -3,6 +3,15 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.118] - 2026-12-12
+
+### Fixed — following a name survives its fold into another spelling (T-035-c)
+- **A reader who followed an entity that is later folded into another now follows the survivor.** The fold
+  moved every mention and set the redirect but left `follows` rows on the folded id, which no page shows.
+  A reader who followed both keeps one follow, with alerts on if either had them on.
+- Follows are not written to the fold's journal, so undoing a fold leaves them on the survivor.
+- `scripts/backfill_entity_slugs.py`, which deletes the duplicate rows outright, moves their follows first.
+
 ## [0.0.141.117] - 2026-12-12
 
 ### Changed — the Plus pages and emails use the reader's words (T-046 phase 2c-ii)
