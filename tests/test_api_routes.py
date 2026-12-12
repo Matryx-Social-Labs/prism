@@ -21,6 +21,7 @@ from common.config import get_settings
 EXPECTED = {
     ("GET", "/healthz"),
     ("GET", "/api/v1/lenses"),
+    ("GET", "/api/v1/config"),
     ("GET", "/api/v1/taxonomy"),
     ("GET", "/api/v1/sitemap/records"),
     ("GET", "/api/v1/sitemap/records/months"),
@@ -89,6 +90,7 @@ EXPECTED = {
     ("PUT", "/api/v1/me/profile"),
     ("GET", "/api/v1/me/reads"),
     ("POST", "/api/v1/me/reads"),
+    ("GET", "/api/v1/me/entitlements"),
     ("GET", "/api/v1/watchlist"),
     ("POST", "/api/v1/watchlist"),
     ("DELETE", "/api/v1/watchlist"),

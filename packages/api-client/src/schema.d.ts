@@ -390,6 +390,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Config
+         * @description Public, the same for everyone, cached five minutes (api/cache_headers.py).
+         */
+        get: operations["meta_get_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/corrections": {
         parameters: {
             query?: never;
@@ -689,6 +709,27 @@ export interface paths {
         get: operations["weekly_digest_get_digest"];
         /** Put Digest */
         put: operations["weekly_digest_put_digest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Entitlements
+         * @description The account's plan and what is left of its lens reads and questions: the one place
+         *     the web and the app read them. The gates (402, 429) still decide; this only reports.
+         */
+        get: operations["me_profile_get_entitlements"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1619,6 +1660,21 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * ConfigResponse
+         * @description What a client reads at start.
+         */
+        ConfigResponse: {
+            /** Default Lens */
+            default_lens: string;
+            features: components["schemas"]["Features"];
+            /** Kill Switch Message */
+            kill_switch_message: string | null;
+            /** Lenses */
+            lenses: components["schemas"]["LensOut"][];
+            /** Min App Version */
+            min_app_version: string | null;
+        };
         /** CorrectionOut */
         CorrectionOut: {
             /** Created At */
@@ -1766,6 +1822,16 @@ export interface components {
         DigestState: {
             /** On */
             on: boolean;
+        };
+        /** EntitlementsResponse */
+        EntitlementsResponse: {
+            ask: components["schemas"]["Meter"];
+            lens_reads: components["schemas"]["Meter"] | null;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "plus";
         };
         /** EntityOut */
         EntityOut: {
@@ -2048,6 +2114,18 @@ export interface components {
             facet: string;
             /** N */
             n: number;
+        };
+        /**
+         * Features
+         * @description Only switches that change what a reader is shown; named, never the settings object.
+         */
+        Features: {
+            /** Podcasts */
+            podcasts: boolean;
+            /** Weekly Digest */
+            weekly_digest: boolean;
+            /** X Posts */
+            x_posts: boolean;
         };
         /** FeedItem */
         FeedItem: {
@@ -2446,6 +2524,18 @@ export interface components {
             plan: string;
             /** User Id */
             user_id: string;
+        };
+        /**
+         * Meter
+         * @description One allowance, counted over a rolling day (not a calendar one).
+         */
+        Meter: {
+            /** Limit */
+            limit: number;
+            /** Remaining */
+            remaining: number;
+            /** Used */
+            used: number;
         };
         /** NewSince */
         NewSince: {
@@ -4117,6 +4207,35 @@ export interface operations {
             };
         };
     };
+    meta_get_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     corrections_corrections: {
         parameters: {
             query?: {
@@ -4717,6 +4836,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DigestState"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_get_entitlements: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementsResponse"];
                 };
             };
             /** @description Client Error */
