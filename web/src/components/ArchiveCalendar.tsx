@@ -11,7 +11,7 @@ const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 function Day({ c }: { c: CalendarDay }) {
   if (c.kind === "today") {
     return (
-      <Link href="/feed" className="sc-cal__day sc-cal__day--read sc-cal__day--today" aria-current="date" aria-label={`${longDay(c.date)}, today's record`}>
+      <Link href="/feed" className="sc-cal__day sc-cal__day--read sc-cal__day--today" aria-current="date" aria-label={`${longDay(c.date)}, today's stories`}>
         <span>{c.day}</span>
         <span className="p-count">today</span>
       </Link>
@@ -28,7 +28,7 @@ function Day({ c }: { c: CalendarDay }) {
         rel={followRel(c.reading.indexable)}
         prefetch={false}
         className={`sc-cal__day sc-cal__day--read${part ? " sc-cal__day--part" : ""}`}
-        aria-label={`${longDay(c.date)}, ${n} ${n === 1 ? "record" : "records"} from two or more outlets${part}`}
+        aria-label={`${longDay(c.date)}, ${n} ${n === 1 ? "story" : "stories"} from two or more outlets${part}`}
       >
         <span>{c.day}</span>
         <span className="p-count">{n}</span>
@@ -61,7 +61,7 @@ export function ArchiveCalendar({ days, firstDay, today }: { days: ArchiveReadin
         const id = `month-${month}`;
         return (
           <section key={month} aria-labelledby={id} className="grid gap-2">
-            <SectionHead id={id} title={`${LONG_MONTHS[m - 1]} ${y}`} count={read} sub={`${read === 1 ? "day" : "days"} read · records from two or more outlets`} />
+            <SectionHead id={id} title={`${LONG_MONTHS[m - 1]} ${y}`} count={read} sub={`${read === 1 ? "day" : "days"} read · stories from two or more outlets`} />
             <div role="table" aria-label={`${LONG_MONTHS[m - 1]} ${y}`} className="sc-cal">
               <div role="row" className="sc-cal__week">
                 {WEEK.map((w) => (

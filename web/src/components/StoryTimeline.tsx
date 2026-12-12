@@ -53,13 +53,13 @@ function When({ g, className = "" }: { g: Gutter; className?: string }) {
 }
 
 function sources(n: number | undefined): string | null {
-  return n == null ? null : `${n} ${n === 1 ? "source" : "sources"}`;
+  return n == null ? null : `${n} ${n === 1 ? "outlet" : "outlets"}`;
 }
 
 // What kind of development each record is in its story — the judge's fixed list
 // (correlation/verify.FACETS), in this order on every story.
 const FACETS: [string, string][] = [
-  ["event", "The event"], ["investigation", "Investigation"], ["response", "Response"], ["diplomacy", "Diplomacy"],
+  ["event", "What happened"], ["investigation", "Investigation"], ["response", "Response"], ["diplomacy", "Diplomacy"],
   ["people", "People"], ["reactions", "Reactions"], ["politics", "Politics"], ["impact", "Impact"],
   ["explainer", "Explainers"],
 ];
@@ -131,7 +131,7 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
       {chips}
       {cast.length > 0 && (
         <div className="mb-5 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1" style={{ font: "var(--t-label)", color: "var(--ink-3)" }}>Following</span>
+          <span className="mr-1" style={{ font: "var(--t-label)", color: "var(--ink-3)" }}>People and organisations named</span>
           {cast.map((name) => (
             <span key={name} className="p-chip">{name}</span>
           ))}

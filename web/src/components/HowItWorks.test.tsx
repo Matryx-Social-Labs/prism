@@ -46,7 +46,7 @@ describe("HowItWorks — the example's brief", () => {
     render(await HowItWorks());
     expect(screen.queryByText(/neutral in tone/)).toBeNull();
     expect(screen.queryByText(/Whether the plan is notified/)).toBeNull();
-    expect(screen.queryByRole("tablist", { name: "Lens" })).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Reading" })).toBeNull();
     expect(screen.getAllByText("The council widens the road").length).toBeGreaterThan(0);
     expect(screen.getByText(/Prism rates neither an outlet’s politics nor a report’s tone/)).toBeInTheDocument();
   });
@@ -62,7 +62,7 @@ describe("HowItWorks — the example's brief", () => {
     fetchEvent.mockReset().mockResolvedValue(record("The council voted to widen the road.", ["Whether the plan is notified"]));
     render(await HowItWorks());
     expect(screen.getAllByText("The council voted to widen the road.").length).toBeGreaterThan(0);
-    expect(screen.getByRole("tablist", { name: "Lens" })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Reading" })).toBeInTheDocument();
   });
 
   // The tone filter ran only after the example was chosen, so /about printed

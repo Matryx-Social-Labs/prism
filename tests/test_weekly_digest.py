@@ -276,7 +276,7 @@ async def test_the_week_is_counted_from_the_database(enabled):
         assert (week.records, week.languages, week.corrections, week.monitored) == (3, 3, 2, 27)
 
         text_body, html = wd.digest_email(week, to="r@example.com", unsubscribe="https://api.test/u?t=x")
-        assert "3 of 27 monitored outlets" in text_body and "2 of 27 monitored outlets" in text_body
+        assert "3 of the 27 outlets Prism reads" in text_body and "2 of the 27 outlets Prism reads" in text_body
         assert f"{get_settings().prism_web_url.rstrip('/')}/story/{three}" in html
         assert "2 corrections this week" in text_body and "/corrections" in html
         assert "in 3 languages" in text_body

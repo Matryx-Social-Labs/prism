@@ -78,7 +78,7 @@ export function PlusWelcome() {
         <Link href={next} className={`${big} p-btn--primary`}>{next.startsWith("/story/") ? "Back to the story" : "Continue reading"}</Link>
         <Link href="/account" className={`${big} p-btn--secondary`}>Your account</Link>
       </div>
-      {next !== "/feed" && <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center justify-self-start" style={{ font: "600 14.5px/1 var(--font-read)" }}>Continue reading today&rsquo;s record →</Link>}
+      {next !== "/feed" && <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center justify-self-start" style={{ font: "600 14.5px/1 var(--font-read)" }}>Continue reading today&rsquo;s stories →</Link>}
     </div>
   );
 }

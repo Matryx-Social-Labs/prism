@@ -350,6 +350,12 @@ class Settings(BaseSettings):
     # local or staging deployment drive Razorpay's test sheet end to end.
     prism_allow_test_checkout: bool = False
 
+    # GET /api/v1/config (api/routes/meta.py): the oldest app version still served
+    # ("1.4.0"), and a message every client shows in place of the product. Empty = unset.
+    # A mistyped version fails at startup, not in every installed app's comparison.
+    prism_min_app_version: str = Field("", pattern=r"^(\d+(\.\d+){0,2})?$")
+    prism_kill_switch_message: str = Field("", max_length=280)  # plain text; clients never render markup
+
     # Sources
     x_bearer_token: str = Field("", repr=False)  # X API app-only bearer (console.x.com), pay-per-use
 

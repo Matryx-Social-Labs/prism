@@ -3,6 +3,185 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.113] - 2026-12-12
+
+### Changed — the archive, state, name, corrections and set-up pages use the reader's words (T-046 phase 2c-i)
+Words only: no layout, element, address, page title or description changed. The words come from PRODUCT.md,
+"Words".
+- **A counted item is a story.** `records from two or more outlets` is `stories from two or more outlets` on
+  /archive, the day strip, the state list and each state's page; a name's page says `Newest stories` and
+  `Older stories`, and `As the reports put it:` before a role.
+- **`today’s record` is `today’s stories`** on the links out of /archive, /pulse and the Plus welcome.
+- **/corrections** says a story is fixed and that Prism keeps every earlier version of a story.
+- **/pulse.** The written section is `Summary`, `Written by software from the rows on this board, and
+  nothing else.`; when the board cannot load: `The board is rebuilt every half hour.`
+- **Set-up.** `States with a local outlet Prism reads`, `All states and union territories`, `Reading:`
+  before the chosen profession's reading, and a state `gets its own view on Today`.
+- The subject strip says `One page per story, from the outlets Prism reads. Every quote and report stays
+  open.`; the listen button's name is `Listen to this read aloud`.
+- Not changed here: the sign-in page, the Plus pages and emails, /for-publishers, /press and share text
+  (later phases), and Today.
+
+## [0.0.141.111] - 2026-12-12
+
+### Fixed — search matches what was typed as text (T-096-f)
+- **`%`, `_` and a backslash in a search are matched as themselves.** They went into the statement's
+  pattern as written, where `%` means any run of characters, `_` any one character and a backslash escapes
+  what follows: "100%" also found "1000 crore", "a_b" found "axb", and a word ending in a backslash found
+  nothing at all. Each is now escaped before the search runs; the same indexes serve it.
+- The trailing backslash never answered an error (the pattern always ends in `%`, which the backslash
+  turned into a literal one); it answered 200 with no results.
+
+## [0.0.141.110] - 2026-12-12
+
+### Changed — the landing, /about and the shared lines use the reader's words (T-046 phase 2a-ii)
+Words only: no layout, element, address, page title or description changed. The words come from PRODUCT.md,
+"Words".
+- **The count line.** `{k} of {n} monitored outlets` is now `{k} of the {n} outlets Prism reads` wherever it
+  prints: the story page, the landing, /sources, share links, the share card and the weekly email.
+- **The headline's byline.** `Headline by Prism · from {k} reports` is now `Prism's headline, from {k}
+  reports`; `Headline as filed by {Outlet}` is now `{Outlet}'s headline`.
+- **Landing.** The button is `Read today’s stories` (in the header too). A lens is a closer reading:
+  `Closer readings`, the control `Reading`, `{Lens} reading`, `Summary`. The panel is `Who reported it`.
+  The questions and the free/Plus grid say story, summary, reading and "exact words".
+- **/about.** The steps are `One story`, `Who reported it`, `Summary`, `A closer reading`,
+  `Ask about this story`. The glossary defines Story, Outlets Prism reads, One source so far, Who reported it
+  and Closer reading. The lines on what Prism refuses and answers for say story and summary.
+- **Everywhere.** The footer column is `About Prism` and its link `Outlets`; the missing page says
+  `Page not found`; the skip link is `Skip to content`; a quote's place is `In the report`; earlier and later
+  items are `developments`.
+- Kept until the founder chooses: the landing eyebrow `India’s verifiable news record` and
+  `{n} of {N} monitored languages`. Still to come: Today's rows (phase 2b), and the same words on the
+  archive, Market Pulse, the Plus welcome and the publishers' page.
+
+## [0.0.141.108] - 2026-12-12
+
+### Fixed — search no longer reads every record to answer one query (T-096-e)
+- **The search statement finds its matches through the indexes.** It was one condition over the whole
+  `events` table (the word in the title, or the summary, or the record in a set built from the cast), which no
+  index can serve: every search read all 228k records, and "india" took 27 s on a cold cache on 2026-12-11,
+  3 s short of the timeout. Each place a word may sit is now its own index lookup, the matches are ranked on
+  the listing, and `events` is opened for the page's rows only.
+- **A common word is answered from the title lookup alone** when records with it in the title already fill
+  the page, which is the page the whole statement would give.
+- Measured on production through the read-only role, warm cache, old then new: "india" 1.05 s → 0.15 s
+  (272k → 66k buffers), "nanavati" 0.40 s → 0.23 s (46k → 3.9k), "sun pharma" 2.3 s → 0.39 s (92k → 54k),
+  "ai" 8.2 s → 1.2 s. Fourteen queries compared: twelve give the same records in the same order, one
+  differs only among records with the same update time, and one is the change below.
+- **One deliberate change:** when a one-letter word or a repeat is dropped and one word is left ("a india"),
+  the title is ranked on that word. It used to be ranked on the typed phrase, which no title holds.
+- Equal update times now order by id, so a page is the same on every request.
+
+## [0.0.141.107] - 2026-12-12
+
+### Changed — the record, story and search pages use the reader's words (T-046 phase 2a-i)
+Words only: no layout, element, address or page title changed. The words come from PRODUCT.md, "Words".
+- **Record page.** The sections are `Summary`, `Latest reports`, `Who reported it`, `From podcasts`,
+  `Posts on X`, `How it unfolded` (`Provisional grouping` while the grouping is provisional) and
+  `Corrections`. A one-outlet story is marked `One source so far`. The
+  summary's note reads `Written by software from {k} reports.` The question box is `Ask about this story`,
+  and an answer the reports do not hold is `Not in the reports`. The way back is `← Today`.
+- **A lens is a reading.** The control is `Reading`, a professional view is `{Lens} reading`, and the limits
+  speak of closer readings.
+- **Story page and timeline.** The first kind of development is `What happened`; the names a story shares
+  are `People and organisations named`; a timeline entry counts outlets; the chart is `Reports per day`.
+- **Search.** The field is `Search stories`, the list is `Results`, and an empty search answers
+  `Nothing found for “{term}”.`
+- "Record", "lens" and "coverage" no longer appear in these strings. Still to come: the landing, /about, the
+  footer, the skip link, "{k} of {n} monitored outlets" and "Headline by Prism" (phase 2a-ii), and Today's
+  rows (phase 2b). Not changed, because each is more than a word: the Verified pill and the story rail's
+  Coverage heading, and the count on a provisional grouping, which still says records until its noun is
+  chosen.
+
+## [0.0.141.106] - 2026-12-12
+
+### Added — one place to read an account's allowance, and one place a client reads its start-up config (T-035 phase 3)
+- **`GET /api/v1/me/entitlements`** answers a signed-in reader's plan and what is left of the rolling day's
+  lens reads and questions, in the figures the gates themselves count. Plus is not metered on lenses, so
+  `lens_reads` is null there, never a made-up 0. The 402 and 429 still decide; this only reports. Never cached.
+- **`GET /api/v1/config`** is public and the same for everyone: the lens registry, three named switches
+  (podcast clips, X posts, the weekly digest), the oldest app version still served and a kill-switch message.
+  Cached five minutes with no stale copy after that.
+- **Two settings, both empty today:** `PRISM_MIN_APP_VERSION` (digits and dots; a mistyped value stops the
+  API at startup) and `PRISM_KILL_SWITCH_MESSAGE` (plain text, 280 characters at most).
+- Nothing calls either route yet. Contract and client regenerated.
+
+## [0.0.141.105] - 2026-12-12
+
+### Added — a signed-in reader's profile follows them to a new browser, and the story page marks a story read (T-035 phase 2b)
+- **The profile syncs once per account per browser.** On the feed, a signed-in reader's saved lens, state,
+  interests, languages and scope are read from the account: the account wins where it holds a value, and the
+  page shows the result at once. A signed-out reader keeps what the browser holds and nothing is called.
+- **The browser fills the account's blanks only when sign-in was asked for there**, within the link's
+  15 minutes. A sign-in link opened on another browser never moves that browser's choices into the account,
+  and a second account on a shared browser never inherits the first one's state or interests.
+- **The story page posts a read mark** for a signed-in reader (`POST /api/v1/me/reads`). The API refuses it
+  until the reader has agreed to reading history, and nothing asks for that yet, so nothing is stored today.
+  Consent is never sent from here.
+- **`GET /api/v1/trending/{slug}` carries the story's `id`**, the same for every reader; for a merged story
+  it is the surviving story's. Contract and client regenerated.
+
+## [0.0.141.104] - 2026-12-12
+
+### Changed — PRODUCT.md says what the code does, and holds the words a reader sees (T-046 phase 1)
+- **`PRODUCT.md` is rewritten against the code.** Platform, Users, Purpose (the reader loop), Capabilities,
+  the decisions that still bind, Brand and Accessibility. What is built, what is planned and what was removed
+  are listed apart, so a plan is not read as a fact. One tagline: "Follow the story, not the headlines."
+- **Gone from it:** the Leiden branch tree, the old typefaces and lens hues, the old tagline, "Platform: web"
+  as the whole answer, and every motion and type value. Those values are read from `DESIGN.md` (new work) and
+  `docs/archive/DESIGN-v2.md` (the live site).
+- **New section "Words":** a table, rows V-01 to V-41, from each internal term to the words a general reader
+  sees and where the internal term may stay. It answers every string the v3 component and page specs left
+  open for this task; a string a spec already fixes is kept. The rows where this task chose the word are marked "Decided in
+  T-046" for the founder to overrule.
+- **No reader sees a change yet:** the labels on the site are a later phase.
+
+## [0.0.141.101] - 2026-12-12
+
+### Changed — the worker's and the API's health checks fail when a consumer or the database is down (T-026 phase 1)
+- **The worker's `/healthz` says which consumer stopped.** It answered 200 whatever its consumers were doing;
+  it now answers 503 with each consumer silent for over two minutes (2 × `HEARTBEAT_S`) and how long. A consumer
+  shows life when Redis answers its reclaim pass (every minute), hands it messages, takes a long handler's claim
+  renewal, or after each message it handles. A worker that has started no consumer yet still answers 200.
+  Both answers are JSON and carry the worker's `rss_bytes` (T-090): `{"status":"ok","rss_bytes":N}`, or
+  `{"status":"error","stale":{…},"rss_bytes":N}`.
+- **The API's `/healthz` is 503 when the database cannot serve.** No session, a failing `SELECT 1`, or a
+  freshness query that fails with a lost connection (SQLSTATE class 08) or a full disk (53100, the `/dev/shm`
+  outages, when `SELECT 1` still passed) answers `{"status":"error",…}`; too many connections (53300) fails
+  while connecting, so it is 503 too. A slow freshness query (statement timeout) still answers 200 with
+  freshness "unavailable". A database-down answer is
+  kept 10 seconds, any other a minute.
+- **Railway reads these only while a deployment starts.** A red answer fails that new deployment and leaves a
+  running service alone; it never restarts one. Production `/healthz` must still answer 200 before a promote.
+- **A backlog threshold for the worker is deferred** until a week of `streams.*.waiting` readings sets the number.
+- Known false greens, listed in `docs/DEPLOYMENT.md`: the worker stays 200 while Postgres is down, and a
+  connection drop without a SQLSTATE during the freshness query stays 200.
+
+## [0.0.141.100] - 2026-12-12
+
+### Added — the reader's profile and read marks live on the server (T-035 phase 2a)
+- **`api/routes/me_profile.py`:** `GET` and `PUT /api/v1/me/profile` read and change an account's state,
+  languages in order, profession, lens, interests, scope, edition time and muted subjects. A PUT changes
+  only the fields it sends; state, lens, scope and edition time are cleared by null. It never changes the
+  name or the terms consent. Every value is checked against the same lists the pickers render, and a
+  request with one bad field writes nothing.
+- **Read marks:** `POST /api/v1/me/reads` marks a story read now; `GET /api/v1/me/reads?story=` answers
+  when the account last read it and how many live records joined since, with the first of them. A story
+  never read answers null, not zero. The answer is its own request and is not part of the story payload,
+  which stays the same for every reader.
+- **Consent and retention:** a read mark is stored only after the account agrees (`reads_consent: true`,
+  sent with `adult: true` — the reader confirms being 18 or over; no age is stored). Without it the mark
+  is refused (403) and nothing is kept. Withdrawing consent deletes the account's marks in the same
+  request. A mark is kept 180 days after the reader last opened the story (`common/readers.py`, the one
+  place the period is stated; the profile answer carries it). The worker removes expired marks daily,
+  and with them signed-out readers nobody has written to for 400 days, with their follows.
+- **`correlation/stories.py`:** when a story is absorbed into another, its read marks move to the
+  survivor; a reader of both keeps the earlier mark, so no development is hidden.
+- **Migration `b2e71930734c`:** table `reads` and six nullable columns on `users`. Deleting an account
+  deletes its marks. Nothing is dropped.
+- All four routes are for a signed-in account only and answer `private, no-store`. The web does not call
+  them yet: the one-time copy of a browser's saved profile is the next phase.
+
 ## [0.0.141.98] - 2026-12-12
 
 ### Fixed — the worker's embeddings run one batch of 16 at a time; a replay holds 2.2 GB, not more than 7 (T-090)

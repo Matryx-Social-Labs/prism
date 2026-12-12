@@ -22,6 +22,11 @@ export interface Session {
 
 const KEY = "prism.session.v1";
 const EVENT = "prism-session";
+/** "<ms> <email>": when this browser asked to sign in, and as whom. Only then, and only into that
+ *  account, may the profile sync push this browser's state (someone else's link must not collect it). */
+export const SIGN_IN_ASKED = "prism.signin.asked.v1";
+const markAsked = (email: string) =>
+  window.localStorage.setItem(SIGN_IN_ASKED, `${Date.now()} ${email.trim().toLowerCase()}`);
 
 export function loadSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -99,6 +104,7 @@ export async function requestMagicLink(email: string, next?: string | null, link
     body: { email, next: next ?? undefined, link: link ?? undefined },
   });
   if (!response.ok) throw new Error(detailOf(error, "Could not send the sign-in link"));
+  markAsked(email);
 }
 
 export interface VerifyResult {
@@ -114,6 +120,8 @@ export async function verifyMagicLink(token: string, link?: string | null): Prom
     body: { token, link: link ?? undefined },
   });
   if (!response.ok || !d) throw new Error(detailOf(error, "This sign-in link is invalid or expired"));
+  // The link was asked for here, for this account: the clock restarts, so a slow click still syncs.
+  if (window.localStorage.getItem(SIGN_IN_ASKED)?.split(" ")[1] === d.email.toLowerCase()) markAsked(d.email);
   track("Sign in", { method: "link" });
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }
@@ -127,6 +135,7 @@ export async function signInWithGoogle(accessToken: string, link?: string | null
   });
   if (!response.ok || !d) throw new Error(detailOf(error, "Google sign-in failed"));
   track("Sign in", { method: "google" });
+  markAsked(d.email);
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }
 

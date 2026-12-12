@@ -81,7 +81,7 @@ describe("Market Pulse — the ticker board", () => {
     render(<PulsePage />);
     const wide = await screen.findByRole("heading", { name: "Market-wide" });
     expect(screen.getByRole("link", { name: /Mobile retailers warn/ })).toHaveAttribute("href", "/story/e3");
-    const read = screen.getByRole("heading", { name: "The read" });
+    const read = screen.getByRole("heading", { name: "Summary" });
     expect(wide.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("The bank strike and UPI charges lead the board.")).toBeInTheDocument();
   });
@@ -90,7 +90,7 @@ describe("Market Pulse — the ticker board", () => {
     fetchDigest.mockResolvedValue({ ...BOARD, read: [] });
     render(<PulsePage />);
     await screen.findByText("State Bank of India");
-    expect(screen.queryByRole("heading", { name: "The read" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
   });
 
   it("says an empty day plainly", async () => {
@@ -103,7 +103,7 @@ describe("Market Pulse — the ticker board", () => {
     fetchDigest.mockResolvedValue(null);
     render(<PulsePage />);
     expect(await screen.findByText("Market Pulse could not load")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /today’s record/ })).toHaveAttribute("href", "/feed");
+    expect(screen.getByRole("link", { name: /today’s stories/ })).toHaveAttribute("href", "/feed");
   });
 
   // The phone dateline ladder (Masthead): narrower mastheads drop "updated", then the

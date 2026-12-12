@@ -86,7 +86,7 @@ export function SectorStrip({
       {navigation}
       <div className="mt-5 hidden border-t px-2.5 pt-4 lg:block" style={{ borderColor: "var(--line)" }}>
         <p className="max-w-[22ch]" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-          One record per story, from monitored outlets. Every quote and source stays open.
+          One page per story, from the outlets Prism reads. Every quote and report stays open.
         </p>
         <Link href="/about" className="p-link mt-2 inline-block text-[13.5px]">
           How Prism works →

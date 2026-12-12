@@ -39,7 +39,7 @@ import { Ago } from "@/components/Ago";
  * every headline, count, quote and brief comes from the API, and a
  * section whose data is missing is left out rather than filled in.
  */
-const CTA = "Read today’s record";
+const CTA = "Read today’s stories";
 /** The three refusals a first visitor needs most: counts, quotes, no ratings (the rest are on /about). */
 const LANDING_REFUSALS = [0, 2, 4].map((i) => REFUSALS[i]);
 
@@ -143,7 +143,7 @@ export async function Landing() {
         <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>Free to read. No account needed; your subjects stay on this device until you sign in.</p>
         {/* Signs in and lands on the account's unticked box: the link never subscribes anyone. */}
         <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-          <Link href={`/signin?next=${encodeURIComponent("/account#digest")}`} data-cta="landing:digest" className="p-link underline underline-offset-[3px]">Get the week&rsquo;s record by email</Link> · Sunday mornings, with a free account. Nothing is sent until you turn it on.
+          <Link href={`/signin?next=${encodeURIComponent("/account#digest")}`} data-cta="landing:digest" className="p-link underline underline-offset-[3px]">Get the week&rsquo;s stories by email</Link> · Sunday mornings, with a free account. Nothing is sent until you turn it on.
         </p>
       </section>
     </div>
@@ -158,7 +158,7 @@ function Hero({ evidence, leadRow }: { evidence: Evidence | null; leadRow: FeedI
   const figures: [string, string][] = evidence && evidence.outlets > 0
     ? [
         // Counted over the newest rows, not the IST day, so the label says so (audit 03 P2-7).
-        [String(evidence.outlets), `${evidence.monitored && evidence.monitored >= evidence.outlets ? `of ${evidence.monitored} monitored outlets` : "outlets"} in ${where}`],
+        [String(evidence.outlets), `${evidence.monitored && evidence.monitored >= evidence.outlets ? `of the ${evidence.monitored} outlets Prism reads` : "outlets"} in ${where}`],
         [String(evidence.languages), `${monitoredLanguages >= evidence.languages ? `of ${monitoredLanguages} monitored languages` : evidence.languages === 1 ? "language" : "languages"} in ${where}`],
       ]
     : [];
@@ -169,7 +169,7 @@ function Hero({ evidence, leadRow }: { evidence: Evidence | null; leadRow: FeedI
         <div className="mt-3.5"><IndicName languages={evidence?.monitoredLanguages ?? null} /></div>
         <h1 className="mt-[18px] max-w-[16ch] text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>Follow the story, not the headlines.</h1>
         <p className="mt-3 max-w-[44ch]" style={{ font: "var(--t-body-l)", color: "var(--ink-2)" }}>
-          Prism gathers each story&rsquo;s reports from the outlets it monitors, in English and Indian languages, onto one page. See who said what, word for word, and which outlets covered it.
+          Prism gathers each story&rsquo;s reports from the outlets it reads, in English and Indian languages, onto one page. See who said what, word for word, and which outlets reported it.
         </p>
         <div className="mt-[22px] flex flex-col gap-2.5 lg:flex-row">
           {/* data-cta: counted by UsageBeacon, one word each (common/usage.CTAS). */}
@@ -212,14 +212,14 @@ function Proof({ event, monitored, checkedAt }: { event: EventDetail; monitored:
       body: (
         <>
           <Said claims={[{ ...quote, claims: quote.claims.slice(0, 1) }]} sourceIndex={indexSources(event.sources)} />
-          <Link href={`/story/${event.id}#said`} className="p-btn p-btn--text -ml-1 text-[13.5px]">Every verified quote on this story</Link>
+          <Link href={`/story/${event.id}#said`} className="p-btn p-btn--text -ml-1 text-[13.5px]">All the exact words on this story</Link>
         </>
       ),
     },
     outlets.length > 0 && {
       key: "covered",
-      title: "Who covered it",
-      desc: "Out of the outlets Prism monitors, by where each comes from. No left or right ratings.",
+      title: "Who reported it",
+      desc: "Out of the outlets Prism reads, by where each comes from. No left or right ratings.",
       body: (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -241,12 +241,12 @@ function Proof({ event, monitored, checkedAt }: { event: EventDetail; monitored:
       <div className="sc-shell py-14">
         <Reveal>
           <p className="p-eyebrow">What a story page shows</p>
-          <h2 id="proof-title" className="mt-2" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>The record, not a verdict.</h2>
+          <h2 id="proof-title" className="mt-2" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>The reports, not a verdict.</h2>
           <p className="mt-2 max-w-[60ch]" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
             Every outlet writes its own headline. Prism puts the reports side by side, so you can see what was reported, who said what, and who has the story.
           </p>
           <p className="mt-2 max-w-[60ch]" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            Here it is on one story from today&rsquo;s record: <Link href={`/story/${event.id}`} className="p-link">{event.title}</Link>
+            Here it is on one story from today: <Link href={`/story/${event.id}`} className="p-link">{event.title}</Link>
           </p>
         </Reveal>
         <ProofTabs panels={panels} />
@@ -268,8 +268,8 @@ function LiveNow({ evidence }: { evidence: Evidence | null }) {
     <section className="sc-shell pb-6 pt-14" aria-labelledby="live-title">
       <Reveal>
         <div className="flex items-baseline gap-3">
-          <h2 id="live-title" className="flex-1" style={{ font: "var(--t-display-m)" }}>More on today&rsquo;s record</h2>
-          <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center gap-1 text-[14.5px]">All of today&rsquo;s record <ArrowRight size={14} /></Link>
+          <h2 id="live-title" className="flex-1" style={{ font: "var(--t-display-m)" }}>More stories today</h2>
+          <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center gap-1 text-[14.5px]">All of today&rsquo;s stories <ArrowRight size={14} /></Link>
         </div>
       </Reveal>
       {live.length > 0 ? (
@@ -282,7 +282,7 @@ function LiveNow({ evidence }: { evidence: Evidence | null }) {
         </div>
       ) : (
         <p className="p-card mt-3" style={{ font: "var(--t-body)", color: evidence ? "var(--ink-2)" : "var(--danger)" }}>
-          {evidence ? "Nothing else is on today’s record yet." : "The live record cannot be reached right now."}
+          {evidence ? "No other stories today yet." : "Today’s stories cannot be loaded right now."}
         </p>
       )}
     </section>
@@ -298,17 +298,17 @@ function Signature({ event }: { event: EventDetail | null }) {
     <section data-theme="dark" className="border-y" style={{ background: "var(--bg)", color: "var(--ink)", borderColor: "var(--line)" }} aria-labelledby="lens-title">
       <div className="sc-shell grid gap-10 py-16 lg:grid-cols-2 lg:items-start">
         <Reveal>
-          <p className="p-eyebrow" style={{ color: "var(--accent)" }}>Lenses</p>
+          <p className="p-eyebrow" style={{ color: "var(--accent)" }}>Closer readings</p>
           <h2 id="lens-title" className="mt-2" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>The same facts, read for your work.</h2>
           <p className="mt-2.5" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            {story ? "A lens re-reads a story for a kind of work. Tap one: the facts stay where they are, only the reading changes." : "Every story can be read through a lens for your work. The record underneath never changes; only the reading does."}
+            {story ? "A closer reading reads the story for one kind of work. Tap one: the facts stay where they are, only the reading changes." : "Every story can get a closer reading for your work. The story underneath never changes; only the reading does."}
           </p>
           <p className="mt-2.5" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            The general reading is free on every story. Professional readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every lens is open on Plus.
+            The general reading is free on every story. Professional readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every reading is open on Plus.
           </p>
           {story && (
             <p className="mt-4" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-              On today&rsquo;s record: <Link href={`/story/${story.id}`} className="p-link" style={{ color: "var(--accent)" }}>{story.title}</Link>
+              Today: <Link href={`/story/${story.id}`} className="p-link" style={{ color: "var(--accent)" }}>{story.title}</Link>
             </p>
           )}
         </Reveal>

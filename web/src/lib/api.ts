@@ -349,6 +349,8 @@ export type StoryFacetCount = Schema<"FacetCountOut">;
 export type StoryEdge = Schema<"StoryEndOut">;
 
 export interface TrendingStoryDetail {
+  /** The served story's id (a merged slug gives the survivor's); read marks take it. */
+  id: string;
   slug: string;
   /** The story's photographs (up to eight, credited) and who reported it, most reports first: one entry per masthead and language (a publisher's English and Hindi editions are two), so count outlets from `counts.outlets`, never from this list's length. */
   photos: StoryPhoto[];
