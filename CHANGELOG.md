@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.120] - 2026-12-12
+
+### Fixed — no follow stays on a name or story that was folded into another (T-035-d)
+- **A follow left on a folded entity or an absorbed story now moves to the one that survived.** The fold and
+  the story merge move the follows they can see; a follow saved in the same instant, or made before the fold
+  moved follows, stayed on an id no page shows. The worker now looks for these every ten minutes
+  (`follows_swept` in its log, counts only) and moves them: a chain of folds is followed to its end, a reader
+  who followed both keeps one follow, with alerts on if either had them on.
+- `uv run python -m tools.sweep_follows` prints how many are stranded and writes nothing; `--apply` moves them.
+
 ## [0.0.141.119] - 2026-12-12
 
 ### Changed — the publisher, press and shared words use the reader's words (T-046 phase 2c-iii)
