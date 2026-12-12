@@ -4,21 +4,21 @@
 /* the base sets the masthead's scope on one line; at 320 beside the wordmark it ran off the screen. It wraps instead. */
 @container page (max-width: 1023px) {
   .mast-row .scope { min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; }
-  .mast-row .scope > * { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+  .mast-row .scope > [data-l] { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 }
 
 /* ---- The field, the hero: the query in the record's voice on a solid raised capsule (not glass) ---- */
 .qbox { display: block; padding-top: var(--s-5); }
-.qf { min-height: 64px; border-radius: 32px; padding-inline: var(--s-5) var(--s-1); border-color: var(--hair); gap: var(--s-3); }
+.qf { min-height: 64px; border-radius: 32px; padding-inline: var(--s-5) var(--s-1); gap: var(--s-3); } /* the base's ink-3 edge: a control's boundary at 3:1 (R13) */
 .qf .i { width: 22px; height: 22px; color: var(--ink-2); }
 .qf input { min-height: 56px; font: var(--w-mid) var(--fs-6)/1.2 var(--f-record); letter-spacing: -0.01em; font-variation-settings: "opsz" 36; }
-.qf input:lang(ur), :lang(ur) .qf input { font-size: var(--fs-5); line-height: 1.9; }
+.qf input:lang(ur), :lang(ur) .qf input { font-size: var(--fs-5); line-height: var(--lh-b); }
 .qf input::-webkit-search-cancel-button { display: none; } /* one way to clear: the named control */
 .qf .linkish { min-height: var(--target); border-radius: var(--r-control); font: var(--w-text) var(--fs-small)/1 var(--f-text); color: var(--ink-2); }
 @media (hover: hover) and (pointer: fine) { .qf .linkish:hover { color: var(--ink); } }
 
 /* the filter, the page's lens line, then the groups */
-.qbox + .chips { margin-top: var(--s-5); }
+.qbox ~ .chips { margin-top: var(--s-5); }
 .pscope { justify-items: start; margin-top: var(--s-4); white-space: normal; font-size: var(--fs-small); }
 .pscope > [data-l="reader"] { display: none; }
 .pscope:has(> [data-l="reader"].on) { display: none; }
@@ -27,18 +27,16 @@
 .sg .sh-n .fig { font-size: var(--fs-meta); color: var(--ink-2); }
 
 /* A story that runs for days: a row with no figure leading (the large figure means outlets), its name full width,
-   then how much has happened and when it last moved, in words. A hairline between rows, as between reports. */
+   then how much has happened and when it last moved, in words. A hairline between these rows (no count column leads). */
 .sf-l { margin-top: var(--s-1); }
 .sf { padding: var(--s-4) 0 var(--s-3); }
 .sf + .sf { border-top: var(--hairline) solid var(--hair); }
 .sf > * + * { margin-top: 6px; }
 .sf .open { display: block; }
-/* A report: a row as on Today, its count leading */
+/* A report: a row as on Today, its count leading; no hairline between (the count column draws the row's start: R8) */
 .rf-l { margin-top: var(--s-1); }
-.rf-l > .ri + .ri { border-top: var(--hairline) solid var(--hair); }
 
-/* states: a query that found nothing is one sentence in the record's voice; loading and error under the field */
-.nothing { margin-top: var(--s-7); max-width: 26ch; font: var(--w-text) var(--fs-5)/1.35 var(--f-record); color: var(--ink-2); text-wrap: balance; }
+/* states under the field: loading, error, and a query that found nothing (Today's form, p.body.msg: R14) */
 .qbox ~ .loading, .qbox ~ .msg { margin-top: var(--s-7); }
 
 /* ---- From 1024: the field grows; one reading column ---- */
@@ -46,38 +44,26 @@
   .qbox { padding-top: var(--s-7); }
   .qf { min-height: 76px; border-radius: 38px; padding-inline-start: var(--s-6); }
   .qf input { font-size: var(--fs-7); }
-  .page > :is(.qbox, .chips, .pscope, .sg, .nothing, .loading, .msg) { max-width: 760px; }
+  .page > :is(.qbox, .chips, .pscope, .sg, .loading, .msg) { max-width: var(--col-search); }
   .sg { margin-top: var(--s-8); }
 }
 
 /* ---- From 1280: the pane. A result's link shows it there; the row shown is pressed, as a chosen chip is: the ink
-   flood, inside the page's margin (no side stripe: the 2 px rule keeps its one meaning) ---- */
+   flood, inside the page's margin, and the 2 px ink edge at its inline start, so it is never tone alone (R15) ---- */
 @container page (min-width: 1280px) {
   .found { position: relative; isolation: isolate; }
   .found.is-sel::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--s-3)); border-radius: var(--r-record);
-    background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+    background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); border-inline-start: calc(2 * var(--hairline)) solid var(--ink); }
 }
 .pane-in { animation: fade-in var(--t-fade) var(--ease-out) both; }
 .pane-in.is-instant { animation: none; }
 /* a story: its name, its developments and latest in words (no figure: the large figure means outlets), the reports found in it */
+.sp > a.open { display: block; } /* a headline, not a link in a line: a block round a block, as the cover's (M4) */
 .sp .head { font-size: var(--fs-head-rec); line-height: 1.1; letter-spacing: -0.012em; }
 .sp > .facts { margin-top: var(--s-4); }
 .sp-h { margin-top: var(--s-7); font-size: var(--fs-ui); }
-/* a report: its cover, the photograph dissolving into the ground at the pane's top (as on a phone's Today) */
-.detail .cv { min-height: 0; }
-.detail .cv-img { position: relative; top: auto; inset-inline-end: auto; width: auto; height: 280px;
-  margin: calc(-1 * var(--s-6)) calc(-1 * var(--page-x)) 0 calc(-1 * var(--s-6)); }
-.detail .cv-img img, .detail .cv-img img:dir(rtl) {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%);
-          mask-image: linear-gradient(to bottom, #000 0, #000 40%, rgb(0 0 0 / 0.78) 52%, rgb(0 0 0 / 0.44) 63%, rgb(0 0 0 / 0.16) 74%, rgb(0 0 0 / 0.05) 84%, transparent 94%); }
-.detail .cv-cr { display: none; }
+/* a report: its cover in the pane is tokens.css's (component.cover.dissolve-pane, --cv-h-pane); here only the credit shows */
 .detail .cv .pos .cr { display: inline; }
-.detail .cv-t { width: auto; margin-top: -58px; padding-top: 0; }
-.detail .cv--bare .cv-t { margin-top: 0; }
-.detail .cv .head { font-size: var(--fs-head-rec); line-height: 1.1; letter-spacing: -0.012em; }
-.detail .cv .head:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; }
-.detail .cv .fig-n { font-size: var(--fs-fig); }
-.detail .cv .fig-t { font-size: var(--fs-ui); }
 
 /* A one-line headline's link: the base gives it a 44 px box, which left a gap above the facts; the target keeps 44 px
    by padding drawn back with a negative margin, so the row sets tight */

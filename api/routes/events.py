@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent.questions import suggested_questions
 from agent.rag import answer_stream, ensure_session
+from api.cache_headers import PrivateRoute
 from api.deps import client_ip, get_current_user_optional
 from api.queries.records import (
     corrections_for,
@@ -49,7 +50,7 @@ from api.schemas import (
 from common import outlets, usage
 from common.billing import PLUS, plan_for
 from common.db import get_db
-from common.images import hi_res, is_placeholder, placeholders
+from common.images import hi_res, https_only, is_placeholder, placeholders
 from common.lenses import LENSES, PAID_LENS_FIELDS
 from common.locks import single_flight
 from common.logging import get_logger
@@ -67,7 +68,6 @@ from common.quota import (
     lens_reads_today,
     record_unlock,
     release_unlock,
-    unlocked_lenses,
 )
 from correlation.briefs import available_lenses, generate_briefs, persist_briefs
 
@@ -86,7 +86,7 @@ async def _on_plus(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
     return user_id is not None and await plan_for(db, user_id) == PLUS
 router = APIRouter()
 # The reads a lens quota or the Ask cap meters: their own router, tagged `metered` (api/main.ROUTERS).
-metered = APIRouter()
+metered = APIRouter(route_class=PrivateRoute)  # never cached, errors included
 
 # The model of each projection key a paid lens's facts live under (PAID_LENS_FIELDS).
 FACTS_MODEL = {"cyber": CyberFacts, "finance": FinanceFacts}
@@ -132,17 +132,16 @@ def quote_aliases(sources: list[dict], groups: list[SpeakerClaims]) -> dict[str,
 
 
 @router.get("/api/v1/events/{event_id}", response_model=EventDetail)
-async def get_event(
-    event_id: uuid.UUID,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    user_id: uuid.UUID | None = Depends(get_current_user_optional),
-):
+async def get_event(event_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    # PUBLIC: the same bytes for every caller (T-033), so an edge may cache it. It takes
+    # no session and no Request; tests/test_api_cache_headers.py fails if it ever does.
     event = await event_row(db, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="event not found")
     if event.get("merged_into"):
-        raise _moved(request, event["merged_into"])
+        # The route takes no query, so the merged record's address is the whole Location.
+        raise HTTPException(status_code=308, detail="merged",
+                            headers={"Location": f"/api/v1/events/{event['merged_into']}"})
 
     source_rows = await event_source_rows(db, event_id)
     sources = dedupe_sources(list(source_rows))
@@ -162,15 +161,11 @@ async def get_event(
     # voice in review; the server-side gate has to live wherever the content
     # leaves the server, not only on the route that generates it.
     #
-    # Reader lens is always included. Anything else is included for Plus, or
-    # for a reader who has unlocked it on this story.
+    # Only the free Reader lens leaves here, for everyone, Plus included: a paid
+    # lens reaches its reader through /brief, gated there (T-033).
     all_briefs = projection.get("lens_briefs") or {}
     all_points = projection.get("lens_points") or {}
     allowed = {READER_LENS}
-    if await _on_plus(db, user_id):
-        allowed |= set(LENSES)
-    elif user_id is not None:
-        allowed |= await unlocked_lenses(db, user_id, event_id)
     briefs = {k: v for k, v in all_briefs.items() if k in allowed}
     points = {k: v for k, v in all_points.items() if k in allowed}
     # `projection` carries the same content, so it is filtered too rather than
@@ -207,7 +202,7 @@ async def get_event(
         sector=event["sector"],
         subsector=event["subsector"],
         subject_path=event.get("subject_path"),
-        image_url=event["image_url"],
+        image_url=https_only(event["image_url"]),
         regions=event["regions"] or [],
         occurred_at=event["occurred_at"].isoformat() if event["occurred_at"] else None,
         first_published_at=event["first_published_at"].isoformat() if event.get("first_published_at") else None,
@@ -226,7 +221,6 @@ async def get_event(
         follow_ups=await follow_ups(db, event_id),
         monitored_outlets=mon.outlets,
         corrections=await corrections_for(db, event_id),
-        monitored_checked_at=mon.checked_at,
         sources=[
             SourceRef(
                 article_id=str(s["article_id"]),

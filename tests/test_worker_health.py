@@ -72,14 +72,17 @@ class TimesOut(FakeRedis):
 
 
 async def test_a_killed_consumer_turns_it_red_and_nothing_started_is_green(monkeypatch):
-    assert _status_and_body(_health_reply()) == (200, "ok")  # nothing registered yet
+    status, body = _status_and_body(_health_reply())
+    assert (status, json.loads(body)["status"]) == (200, "ok")  # nothing registered yet
     task = _start(monkeypatch, FakeRedis([]))
     await asyncio.sleep(HB)
     await _kill(task)
     await asyncio.sleep(HB * 3)
     status, body = _status_and_body(_health_reply())
     assert status == 503
-    stale = json.loads(body)["stale"]
+    answer = json.loads(body)
+    assert answer["status"] == "error" and "rss_bytes" in answer  # T-090's figure rides on red too
+    stale = answer["stale"]
     assert list(stale) == [KEY] and stale[KEY] > 2 * HB
 
 

@@ -43,7 +43,7 @@ class _SpyModel:
     def __init__(self):
         self.seen: list[str] = []
 
-    def embed(self, texts):
+    def embed(self, texts, batch_size=256):
         import numpy as np
 
         texts = list(texts)

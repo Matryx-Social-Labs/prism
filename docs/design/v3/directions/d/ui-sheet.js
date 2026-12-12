@@ -82,9 +82,9 @@
   var SLOTS = ['reader', 'markets', 'cyber', 'health', 'policy', 'slot-5', 'slot-6'];
   function panes() {
     var name = function (k) { return k === 'reader' ? 'Reader' : k.indexOf('slot') === 0 ? k + ' (unnamed)' : k[0].toUpperCase() + k.slice(1); };
-    return labelled('Each pane in its shape and hue, beside its name; at 22 px (the bar, the brief) and 14 px (the scope, Markets read)', '<p class="panes">' + SLOTS.map(function (k) {
+    return labelled('Each pane in its shape and hue, beside its name; at 22 px (the bar, the brief) and 14 px (the scope, Markets reading)', '<p class="panes">' + SLOTS.map(function (k) {
       return '<span data-lens="' + k + '">' + UI.lensMark(k) + UI.lensMark(k, { s: 1 }) + '<span lang="en" dir="ltr">' + esc(name(k)) + '</span></span>';
-    }).join('') + '</p>') + note('Policy\'s triangle is the mark\'s own shape: open for the founder.');
+    }).join('') + '</p>') + note('Reader has no shape. Slot 5\'s portrait rectangle and slot 6\'s landscape rectangle are proposals: open for the founder.');
   }
   function behind() { // what scrolls under the bar: the comp's last row, so the glass has something to bend
     return '<div class="under">' + list([UI.row(mkt()), UI.row(P.data().edition[2])]) + '</div>';
@@ -124,11 +124,13 @@
   function stage(theme, html, o) {
     o = o || {};
     return '<div class="stage' + (o.cls ? ' ' + o.cls : '') + '" data-theme="' + theme + '"' + (o.rtl ? ' dir="rtl" lang="ur"' : '') + '>' +
-      (o.photo ? '<img src="' + U.url(lead().photo.url) + '" alt="" onerror="this.remove()">' : '') + html + '</div>';
+      (o.photo ? '<img src="' + U.url(lead().photo.url) + '" alt="' + UI.credit(lead().photo) + '" onerror="this.remove()">' : '') + html + '</div>';
   }
   function full(theme, lenses, cur, o) {
     o = o || {};
-    var h = withLenses(lenses, function () { return o.rtl ? inLang('ur', function () { return UI.lensBar({ lens: cur, solid: o.solid }); }) : UI.lensBar({ lens: cur, solid: o.solid }); });
+    // pick: the bar takes its compact form where the names do not fit (no sheet opens on this page)
+    var mk = function () { return UI.lensBar({ lens: cur, solid: o.solid, locked: o.locked, pick: 'sheet-demo' }); };
+    var h = withLenses(lenses, function () { return o.rtl ? inLang('ur', mk) : mk(); });
     return stage(theme, lensed(cur, h), o);
   }
   function matrix(theme, solid) {
@@ -142,9 +144,10 @@
       ['Over a photograph: solid (no backdrop-filter, reduced transparency)', full(theme, FIVE, 'markets', { photo: true, solid: true })],
       ['Urdu, right to left: the order mirrors, the light does not', full(theme, FIVE, 'markets', { rtl: true })],
       ['390 · three lenses (today\'s API)', full(theme, ['reader', 'cyber', 'markets'], 'markets', { cls: 'phone' })],
-      ['390 · six: the row scrolls; the far edge fades', full(theme, SIX, 'reader', { cls: 'phone' })],
-      ['390 · six, Policy chosen: scrolled toward the centre as far as the row goes; the edge that hides more fades', full(theme, SIX, 'policy', { cls: 'phone' })],
-      ['390 · six, right to left, Policy chosen', full(theme, SIX, 'policy', { cls: 'phone', rtl: true })]].map(function (x) { return labelled(x[0], x[1]); }).join('') + '</div>';
+      ['390 · six: the names do not fit, so the compact form (the chosen lens, a chevron; it opens the sheet of lenses)', full(theme, SIX, 'reader', { cls: 'phone' })],
+      ['390 · six, Policy chosen: compact', full(theme, SIX, 'policy', { cls: 'phone' })],
+      ['390 · six, right to left, Policy chosen: compact', full(theme, SIX, 'policy', { cls: 'phone', rtl: true })],
+      ['390 · six, Markets chosen and locked: compact, the word with the icon', full(theme, SIX, 'markets', { cls: 'phone', locked: ['markets'] })]].map(function (x) { return labelled(x[0], x[1]); }).join('') + '</div>';
   }
   function closeups() {
     return '<div class="closeups">' + ['dark', 'light'].map(function (th) {
@@ -170,15 +173,15 @@
       labelled('No photograph: the figure grows into the space', lensed('reader', UI.cover(P.data().edition[3], { k: 4, n: P.data().edition.length, photo: false })));
   }
   function counts() {
-    return labelled('In Reader: ink', lensed('reader', UI.count(mkt()))) + labelled('Under Markets, which reads it: the figure in Markets\' hue, and Markets read in words', lensed('markets', UI.count(mkt()))) +
-      labelled('Under Markets, a happening it does not read: ink', lensed('markets', UI.count(lead()))) + labelled('One outlet', lensed('reader', UI.count(P.data().stress.oneOutletRecord) + UI.oneSource()));
+    return labelled('In Reader: ink', lensed('reader', UI.count(mkt()))) + labelled('Under Markets, which reads it: the figure in Markets\' hue, and Markets reading in words', lensed('markets', UI.count(mkt()))) +
+      labelled('Under Markets, a happening it does not read: ink', lensed('markets', UI.count(lead()))) + labelled('One outlet: the words in the count\'s place', lensed('reader', UI.count(P.data().stress.oneOutletRecord)));
   }
   function langs() { return labelled('Eleven languages, each in its own script (Urdu never under 16 px)', UI.langs(lead())) + labelled('Five', UI.langs(DR())); }
   function quotes() {
     var Q = P.data().record.quotes, direct = Q.filter(function (q) { return q.speech === 'direct' && q.lang === 'en'; })[0];
     var rep = Q.filter(function (q) { return q.speech === 'reported'; })[0], other = Q.filter(function (q) { return q.speech === 'direct' && q.lang !== 'en'; })[0];
     return labelled('Direct: italic record voice, the opening mark hung; speaker, role; outlet, time', UI.quote(mkt().quote)) +
-      labelled('Direct, in another language', UI.quote(other || direct)) + labelled('Translated', UI.quote(direct, t('translated'))) +
+      labelled('Direct, in another language', UI.quote(other || direct)) +
       labelled('Reported: body text, labelled, never quote-styled', rep ? UI.said(rep) : note('No reported speech in this record.'));
   }
   function briefs() {
@@ -191,10 +194,10 @@
   function rows() {
     var D = P.data();
     return labelled('Edition rows in Reader', lensed('reader', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
-      labelled('Under Markets: the row it reads takes the hue on its count and says Markets read', lensed('markets', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
+      labelled('Under Markets: the row it reads takes the hue on its count and says Markets reading', lensed('markets', list([UI.row(D.edition[1]), UI.row(D.edition[2])]))) +
       labelled('Read · one source', lensed('reader', list([UI.row(D.chart[6], { read: true }), UI.row(D.stress.oneOutletRecord)]))) +
       labelled('An Urdu row among Latin rows', lensed('reader', list([UI.row(D.chart[7]), UI.row(urduRow(D)), UI.row(D.chart[8])]))) +
-      labelled('A record\'s reports: time · outlet [n] · the headline as printed', UI.reports(D.record.reports.slice(0, 3)));
+      labelled('A record\'s reports: time · outlet · the headline as printed', UI.reports(D.record.reports.slice(0, 3)));
   }
   function sections() {
     var R = P.data().record, secs = UI.sectionsOf(R);
@@ -211,10 +214,10 @@
   // ---- README §4's controls and states ----
   function buttons() {
     var why = U.id('why');
-    return labelled('Main · secondary', '<p class="btn-row">' + UI.button(t('follow'), { main: true }) + UI.button(t('share'), { icon: 'share' }) + '</p>') +
-      labelled('Pressed', '<p class="btn-row">' + UI.button(t('follow'), { main: true, cls: 'is-pressed' }) + UI.button(t('share'), { icon: 'share', cls: 'is-pressed' }) + '</p>') +
-      labelled('Focus', '<p class="btn-row">' + UI.button(t('follow'), { main: true, cls: 'is-focus' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>') +
-      labelled('Busy', '<p>' + UI.button(t('followBusy'), { busy: true }) + '</p>') +
+    return labelled('Main · secondary', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true }) + UI.button(t('share'), { icon: 'share' }) + '</p>') +
+      labelled('Pressed', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true, cls: 'is-pressed' }) + UI.button(t('share'), { icon: 'share', cls: 'is-pressed' }) + '</p>') +
+      labelled('Focus', '<p class="btn-row">' + UI.button(t('tellMe'), { main: true, cls: 'is-focus' }) + UI.button(t('share'), { icon: 'share', cls: 'is-focus' }) + '</p>') +
+      labelled('Busy: Follow, its word, aria-busy and aria-disabled', '<p>' + UI.follow(P.data().story.label, 'followBusy') + '</p>') +
       labelled('Unavailable, with its reason', '<p class="btn-row">' + UI.button(t('shareEdition'), { icon: 'share', disabled: true, attrs: ' aria-describedby="' + why + '"' }) +
         '<span class="facts" id="' + why + '">' + esc(t('notReady')) + '</span></p>');
   }
@@ -222,7 +225,7 @@
   function inputs() {
     var q = P.data().search.query, f = UI.field;
     return labelled('Empty', f('')) + labelled('Filled, with its clear control', f(q)) + labelled('Focus', f(q, 'is-focus')) +
-      labelled('Error', f(q, 'field-error') + UI.state(t('searchError'), { attrs: ' role="alert"' }));
+      labelled('Error: the words under the field (aria-invalid, aria-describedby); the edge stays the hairline', f(q, '', false, 'qerr') + UI.status(esc(t('searchError')), 'state', 'alert').replace('<p ', '<p id="qerr" '));
   }
   function edition() {
     var D = P.data(), n = D.edition.length;
@@ -230,7 +233,7 @@
       labelled('The foot of a happening: first · last', UI.seqFoot(1, n) + UI.seqFoot(n, n)) + labelled('The End', UI.endBlock(D));
   }
   function states() {
-    return labelled('Loading', UI.loading(2)) + labelled('Empty', UI.empty('noEdition')) + labelled('Error', UI.error('editionError')) +
+    return labelled('Loading', UI.loadingSay() + UI.loading(3)) + labelled('Empty', UI.empty('noEdition')) + labelled('Error', UI.error('editionError')) +
       labelled('Toast (solid, above the bar)', UI.toast(t('linkCopied'), { static: true })) +
       labelled('Sheet: Who reported it, grouped by language (solid; rises from the foot)', UI.panel(null, t('whoReported'), UI.whoBody(P.data().story), { static: true }));
   }

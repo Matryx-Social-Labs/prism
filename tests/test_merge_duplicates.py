@@ -23,6 +23,7 @@ from api.main import app
 from common.db import session_scope
 from correlation import merge
 from correlation.consumer import _rebuild_projection
+from tools import merge_duplicates
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -373,3 +374,50 @@ async def test_a_merged_copy_hands_its_story_place_to_the_survivor():
     assert await _scalar("SELECT story_id FROM story_events WHERE event_id = :e", e=survivor) == story
     assert await _scalar("SELECT count(*) FROM story_events WHERE event_id = :e", e=absorbed) == 0
     assert await _scalar("SELECT anchor_event_id FROM stories WHERE id = :i", i=story) == survivor
+
+
+async def test_a_journalled_fold_is_reverted_with_what_the_copy_held(tmp_path):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    survivor, absorbed, founder = await _pair(tag)
+    reader, ent_both, ent_copy = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    async with session_scope() as s:
+        other = await _event(s, f"Unrelated {tag}")
+        for eid, slug in ((ent_both, f"both-{tag}"), (ent_copy, f"copy-{tag}")):
+            await s.execute(text("INSERT INTO entities (id, slug, name, entity_type) VALUES (:i, :s, :s, 'person')"),
+                            {"i": str(eid), "s": slug})
+        for ev, ent in ((survivor, ent_both), (absorbed, ent_both), (absorbed, ent_copy)):
+            await s.execute(text("INSERT INTO event_entities (id, event_id, entity_id, role) VALUES (:i, :e, :n, 'subject')"),
+                            {"i": str(uuid.uuid4()), "e": str(ev), "n": str(ent)})
+        await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": str(reader), "e": f"{reader.hex}@t.example"})
+        for ev, lens in ((survivor, "markets"), (absorbed, "markets"), (absorbed, "cyber")):
+            await s.execute(text("INSERT INTO lens_unlocks (id, user_id, event_id, lens) VALUES (:i, :u, :e, :l)"),
+                            {"i": str(uuid.uuid4()), "u": str(reader), "e": str(ev), "l": lens})
+        await s.execute(text("INSERT INTO agent_sessions (id, event_id) VALUES (:i, :e)"),
+                        {"i": str(uuid.uuid4()), "e": str(absorbed)})
+        await s.execute(text("INSERT INTO event_links (id, from_event_id, to_event_id, relation) VALUES (:i, :a, :b, 'related')"),
+                        {"i": str(uuid.uuid4()), "a": str(absorbed), "b": str(other)})
+    await _rebuild_projection(survivor)
+    await _rebuild_projection(absorbed)
+    merges, _ = await _mine(absorbed)
+    path = tmp_path / "journal.jsonl"
+    note = merge_duplicates.journaller(path, merges[absorbed])
+
+    assert await merge.apply(merges[absorbed], note=note) is True
+    assert await merge.apply(merges[absorbed], note=note) is False
+    assert len(path.read_text().splitlines()) == 1, "a fold that does not happen leaves no line"
+    assert await merge_duplicates._revert(path) == 0
+
+    assert await _scalar("SELECT merged_into FROM events WHERE id = :a", a=absorbed) is None
+    assert await _scalar("SELECT match_type FROM event_memberships WHERE article_id = :f AND event_id = :a",
+                         f=founder, a=absorbed) == "new_event"
+    assert await _scalar("SELECT count(*) FROM event_entities WHERE event_id = :a", a=absorbed) == 2
+    assert await _scalar("SELECT count(*) FROM event_entities WHERE event_id = :s", s=survivor) == 1
+    # The lens paid for on both copies is back on both; the survivor keeps its own.
+    assert await _scalar("SELECT string_agg(lens, ',' ORDER BY lens) FROM lens_unlocks WHERE event_id = :a", a=absorbed) == "cyber,markets"
+    assert await _scalar("SELECT string_agg(lens, ',' ORDER BY lens) FROM lens_unlocks WHERE event_id = :s", s=survivor) == "markets"
+    assert await _scalar("SELECT count(*) FROM event_links WHERE from_event_id = :a AND to_event_id = :o", a=absorbed, o=other) == 1
+    assert await _scalar("SELECT count(*) FROM agent_sessions WHERE event_id = :a", a=absorbed) == 1
+    assert await _scalar("SELECT projection->>'source_count' FROM events WHERE id = :s", s=survivor) == "1"
+    assert await merge_duplicates._revert(path) == 1, "a revert runs once; a skipped entry fails the run"

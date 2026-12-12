@@ -81,6 +81,10 @@ EXPECTED = {
     ("GET", "/api/v1/events/{event_id}/brief"),
     ("GET", "/api/v1/events/{event_id}/questions"),
     ("POST", "/api/v1/events/{event_id}/ask"),
+    ("GET", "/api/v1/me/follows"),
+    ("POST", "/api/v1/me/follows"),
+    ("DELETE", "/api/v1/me/follows"),
+    ("POST", "/api/v1/me/follows/merge"),
     ("GET", "/api/v1/watchlist"),
     ("POST", "/api/v1/watchlist"),
     ("DELETE", "/api/v1/watchlist"),
@@ -111,6 +115,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/people"),
     ("GET", "/api/v1/admin/flags"),
     ("POST", "/api/v1/admin/pipeline/trigger"),
+    ("GET", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources/{slug}/enabled"),
     # Cookieless usage counts from the web (api/routes/beacon.py).
     ("POST", "/api/v1/beacon"),
     # Labelling — how the gold set grows without a checkout (api/routes/label.py).

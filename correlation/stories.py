@@ -26,9 +26,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import uuid
+from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common import timings
@@ -36,6 +39,7 @@ from common.config import get_settings
 from common.db import wait_for_xact_lock
 from common.decisions import Choice, ChoiceAnswer, Noul, NoulAnswer, decide
 from common.logging import get_logger
+from common.stream import get_redis
 from common.text import detect_script, slugify
 from correlation.verify import FACETS, PART_OF_STORY, VERIFY_TIMEOUT_S, ann_scan
 
@@ -59,81 +63,43 @@ def _vec(v) -> str:
     return "[" + ",".join(f"{float(x):.7f}" for x in v) + "]"
 
 
-async def _community_facts(session: AsyncSession, member_ids: list[str]) -> dict:
-    """Aggregate the display + ranking facts for a community from its members."""
-    agg = (
-        await session.execute(
-            text(
-                f"""
-                SELECT count(DISTINCT COALESCE(s.publisher, s.slug)) AS total_sources,
-                       count(DISTINCT COALESCE(s.publisher, s.slug)) FILTER (
-                           WHERE em.created_at > now() - interval '{HEAT_H} hours'
-                       ) AS recent_sources
-                FROM event_memberships em
-                JOIN articles a ON a.id = em.article_id
-                JOIN raw_items ri ON ri.id = a.raw_item_id
-                JOIN sources s ON s.id = ri.source_id AND s.source_type = 'rss'
-                WHERE em.event_id = ANY(CAST(:ids AS uuid[]))
-                """
-            ),
-            {"ids": member_ids},
-        )
-    ).mappings().one()
-    cast = (
-        await session.execute(
-            text(
-                """
-                SELECT ent.name, count(DISTINCT ee.event_id) n
-                FROM event_entities ee
-                JOIN entities ent ON ent.id = ee.entity_id AND ent.entity_type IN ('person', 'organization')
-                WHERE ee.event_id = ANY(CAST(:ids AS uuid[]))
-                GROUP BY ent.name HAVING count(DISTINCT ee.event_id) >= 2
-                ORDER BY n DESC LIMIT 8
-                """
-            ),
-            {"ids": member_ids},
-        )
-    ).scalars().all()
-    # Hero = the most-covered, most-recent member (the card's title + image + regions/sector).
-    hero = (
-        await session.execute(
-            text(
-                """
-                SELECT e.id, e.title, e.sector, e.regions,
-                       (SELECT h->>'title'
-                        FROM jsonb_array_elements(
-                                 CASE WHEN jsonb_typeof(e.projection->'headlines') = 'array'
-                                      THEN e.projection->'headlines' ELSE '[]'::jsonb END) h
-                        WHERE h->>'lang' = 'en' AND coalesce(h->>'title', '') <> ''
-                        LIMIT 1) AS en_title
-                FROM events e
-                LEFT JOIN (SELECT event_id, count(*) c FROM event_memberships GROUP BY 1) m ON m.event_id = e.id
-                WHERE e.id = ANY(CAST(:ids AS uuid[]))
-                ORDER BY coalesce(m.c, 0) DESC, e.last_updated_at DESC LIMIT 1
-                """
-            ),
-            {"ids": member_ids},
-        )
-    ).mappings().first()
-    regions = (
-        await session.execute(
-            text(
-                "SELECT DISTINCT r FROM events e, unnest(e.regions) r "
-                "WHERE e.id = ANY(CAST(:ids AS uuid[])) AND r IS NOT NULL"
-            ),
-            {"ids": member_ids},
-        )
-    ).scalars().all()
-    return {
-        "cast": list(cast),
-        "total_sources": int(agg["total_sources"] or 0),
-        "recent_sources": int(agg["recent_sources"] or 0),
-        "hero_event_id": str(hero["id"]) if hero else None,
-        "hero_title": hero["title"] if hero else None,
-        "hero_en_title": hero["en_title"] if hero else None,
-        "sector": hero["sector"] if hero else None,
-        "regions": sorted(regions),
-    }
+# Cast, hero and regions of many stories in one read, from (story key, member) pairs.
+# The hero is the most-covered, most-recent member (the card's title + image + regions/sector).
+_FACTS = """
+WITH m AS (SELECT DISTINCT * FROM unnest(CAST(:keys AS text[]), CAST(:ids AS uuid[])) AS m(story, event_id)),
+named AS (
+    SELECT m.story, ent.name, count(DISTINCT ee.event_id) AS n
+    FROM m JOIN event_entities ee ON ee.event_id = m.event_id
+    JOIN entities ent ON ent.id = ee.entity_id AND ent.entity_type IN ('person', 'organization')
+    GROUP BY m.story, ent.name HAVING count(DISTINCT ee.event_id) >= 2
+),
+hero AS (
+    SELECT DISTINCT ON (m.story) m.story, e.id, e.title, e.sector,
+           (SELECT h->>'title'
+            FROM jsonb_array_elements(
+                     CASE WHEN jsonb_typeof(e.projection->'headlines') = 'array'
+                          THEN e.projection->'headlines' ELSE '[]'::jsonb END) h
+            WHERE h->>'lang' = 'en' AND coalesce(h->>'title', '') <> ''
+            LIMIT 1) AS en_title
+    FROM m JOIN events e ON e.id = m.event_id
+    ORDER BY m.story, (SELECT count(*) FROM event_memberships em WHERE em.event_id = e.id) DESC,
+             e.last_updated_at DESC, e.id
+)
+SELECT h.story, h.id AS hero_event_id, h.title AS hero_title, h.en_title AS hero_en_title, h.sector,
+       ARRAY(SELECT name FROM named WHERE named.story = h.story ORDER BY n DESC, name LIMIT 8) AS "cast",
+       ARRAY(SELECT DISTINCT r FROM m JOIN events e ON e.id = m.event_id, unnest(e.regions) r
+             WHERE m.story = h.story AND r IS NOT NULL) AS regions
+FROM hero h
+"""
+
+
+async def _facts_by_story(session: AsyncSession, members: dict[str, list[str]]) -> dict[str, dict]:
+    """{story key: cast, hero, sector, regions} for every story in `members`, one statement."""
+    pairs = [(k, e) for k, ids in members.items() for e in ids]
+    rows = (await session.execute(text(_FACTS), {"keys": [k for k, _ in pairs], "ids": [e for _, e in pairs]})).all()
+    return {r.story: {"cast": list(r.cast), "hero_event_id": str(r.hero_event_id), "hero_title": r.hero_title,
+                      "hero_en_title": r.hero_en_title, "sector": r.sector, "regions": sorted(r.regions)}
+            for r in rows}
 
 
 def _label(cast: list[str], hero_title: str | None, hero_en_title: str | None = None) -> str:
@@ -252,39 +218,135 @@ async def _candidates(session: AsyncSession, rec) -> list[tuple[uuid.UUID, float
     return list(found.items())
 
 
+# A story's live members' founder gists: the centroid's terms.
+_MEMBER_GISTS = """
+    JOIN story_events se ON se.story_id = big.story_id
+    JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
+    JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
+    JOIN articles a ON a.id = m.article_id AND a.gist_embedding IS NOT NULL
+"""
+
+
+def _big_sql(at: str) -> str:
+    """The big stories moving in the window ending `at`: BIG_STORY records or a running story."""
+    return f"""
+    SELECT s.id AS story_id, s.gist_sum, s.last_updated_at FROM stories s
+    JOIN story_events se ON se.story_id = s.id
+    WHERE s.merged_into IS NULL AND s.last_updated_at >= {at} - interval '{WINDOW_DAYS} days'
+    GROUP BY s.id
+    HAVING count(*) >= :big OR s.scope IS NOT NULL
+"""
+
+
+# Finding the big stories scans the window's stories and groups their story_events
+# (127 ms p50 on production, spikes to 7.6 s, on every placement and under the
+# lock); handed the ids, the read is 1.7 ms p50. So a now-ish record (first
+# reported within NOW_ISH_H) reads ids found at most BIG_IDS_TTL_S ago, over a
+# window NOW_ISH_H wider, and the window, merges, size and sums are re-read per
+# record. ponytail: inside the TTL a story is not proposed by its centroid until
+# the ids are found again when it crosses BIG_STORY records or is a new running
+# story (2-8 stories a day on production), or when it sat idle past the window
+# and a new member revives it; its nearest members still propose it. Upgrade
+# path: recompute the ids in refresh_stories, or add a story to the list in _join
+# when it crosses BIG_STORY. Per process, not shared; two placements racing to
+# fill it both find the same ids, and the last write wins harmlessly.
+BIG_IDS_TTL_S = 600
+NOW_ISH_H = 24
+_big_ids: tuple[float, list[str]] | None = None  # (monotonic time found, story ids)
+
+# The size test is the discovery's (BIG_STORY records or a running story), read
+# from ix_story_events_story and stopped at BIG_STORY rows per story: a record
+# merge (correlation/merge.py) deletes story_events rows, so a story can shrink.
+_BIG_BY_IDS = f"""
+    SELECT s.id AS story_id, s.gist_sum FROM stories s
+    WHERE s.id = ANY(CAST(:ids AS uuid[])) AND s.merged_into IS NULL
+      AND s.last_updated_at >= CAST(:at AS timestamptz) - interval '{WINDOW_DAYS} days'
+      AND (s.scope IS NOT NULL
+           OR (SELECT count(*) FROM (SELECT 1 FROM story_events se WHERE se.story_id = s.id LIMIT :big) n) >= :big)
+"""
+
+
+async def _big_story_ids(session: AsyncSession) -> list[str]:
+    sql = _big_sql(f"(now() - interval '{NOW_ISH_H} hours')")
+    return [str(r.story_id) for r in await session.execute(text(sql), {"big": BIG_STORY})]
+
+
+async def _cached_big_ids(session: AsyncSession, at: datetime) -> list[str] | None:
+    """The big stories' ids for a now-ish record; None (find them in the query, as
+    before) for an older one: tools/assign_stories and backfills."""
+    global _big_ids
+    if at < datetime.now(UTC) - timedelta(hours=NOW_ISH_H):
+        return None
+    if _big_ids is None or time.monotonic() - _big_ids[0] >= BIG_IDS_TTL_S:
+        _big_ids = (time.monotonic(), await _big_story_ids(session))
+    return _big_ids[1]
+
+
 async def _big_story_centroids(session: AsyncSession, rec):
-    """The big stories moving in the window whose centroid is nearest the record.
-    ponytail: averages every big story's member gists per record (~20 stories,
-    a few thousand vectors); keep a centroid column if it shows in assign latency."""
+    """The big stories moving in the window whose centroid is nearest the record:
+    the stored sum (cosine distance is scale-free, so it ranks as the average),
+    or the average of the member gists while the sum is unknown (NULL)."""
+    ids = await _cached_big_ids(session, rec.at)
+    big = _big_sql("CAST(:at AS timestamptz)") if ids is None else _BIG_BY_IDS
     return (
         await session.execute(
             text(
                 f"""
-                WITH big AS (
-                    SELECT se.story_id FROM story_events se
-                    JOIN stories s ON s.id = se.story_id AND s.merged_into IS NULL
-                    WHERE s.last_updated_at >= CAST(:at AS timestamptz) - interval '{WINDOW_DAYS} days'
-                    GROUP BY se.story_id, s.scope
-                    HAVING count(*) >= :big OR s.scope IS NOT NULL
-                )
-                SELECT se.story_id, avg(a.gist_embedding) <=> CAST(:vec AS vector) AS d
-                FROM big
-                JOIN story_events se ON se.story_id = big.story_id
-                JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
-                JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
-                JOIN articles a ON a.id = m.article_id AND a.gist_embedding IS NOT NULL
-                GROUP BY se.story_id
-                ORDER BY d, se.story_id
+                WITH big AS MATERIALIZED ({big})
+                SELECT story_id, gist_sum <=> CAST(:vec AS vector) AS d FROM big WHERE gist_sum IS NOT NULL
+                UNION ALL
+                SELECT big.story_id, avg(a.gist_embedding) <=> CAST(:vec AS vector) AS d
+                FROM big {_MEMBER_GISTS}
+                WHERE big.gist_sum IS NULL
+                GROUP BY big.story_id
+                ORDER BY d, story_id
                 LIMIT :k
                 """
             ),
-            {"vec": rec.gist, "at": rec.at, "big": BIG_STORY, "k": CENTROID_CANDIDATES},
+            {"vec": rec.gist, "at": rec.at, "big": BIG_STORY, "k": CENTROID_CANDIDATES, "ids": ids},
         )
     ).all()
 
 
 def _report_block(rec) -> str:
     return f"First reported {rec.at:%Y-%m-%d %H:%M}.\nHeadline: {rec.title}\nSummary: {(rec.summary or '')[:400]}"
+
+
+async def _near_members(session: AsyncSession, story_id: uuid.UUID, rec) -> list[str]:
+    """Titles of the story's NEAR_MEMBERS members nearest the record (PRISM_STORY_NEAR).
+    A prepared statement's first five runs per connection get a custom plan (HNSW
+    for a story of ~733+ members), the rest a generic one that sorts every member
+    (856-1,407 ms on a 6,114-record story). exact: `+ 0` keeps the planner off the
+    index on every run. ann: a custom plan on every run, so the planner picks the
+    index for a big story (10.4 ms p50 on the largest) and a sort for a small one;
+    the SET LOCALs hold to the end of the transaction."""
+    dist = "a.gist_embedding <=> CAST(:vec AS vector)"
+    if get_settings().prism_story_near == "ann":
+        await ann_scan(session)  # story_merge reads blocks without _candidates' scan settings
+        # Both stay in force for the rest of the transaction: every later statement
+        # is custom-planned (each planned afresh, under a millisecond), and
+        # story_merge's other vector query orders a CTE, so no index serves it.
+        await session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
+    else:
+        dist = f"({dist}) + 0"
+    return list(
+        (
+            await session.execute(
+                text(
+                    f"""
+                    SELECT e.title FROM story_events x
+                    JOIN events e ON e.id = x.event_id AND e.merged_into IS NULL
+                    JOIN stories s ON s.id = x.story_id
+                    JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
+                    JOIN articles a ON a.id = m.article_id
+                    WHERE x.story_id = :s AND e.id IS DISTINCT FROM s.anchor_event_id AND a.gist_embedding IS NOT NULL
+                    ORDER BY {dist} LIMIT :n
+                    """
+                ),
+                {"s": str(story_id), "vec": rec.gist, "n": NEAR_MEMBERS},
+            )
+        ).scalars().all()
+    )
 
 
 async def _story_block(session: AsyncSession, story_id: uuid.UUID, rec) -> str:
@@ -307,26 +369,7 @@ async def _story_block(session: AsyncSession, story_id: uuid.UUID, rec) -> str:
             {"s": str(story_id)},
         )
     ).one()
-    near: list[str] = []
-    if rec.gist is not None:
-        near = list(
-            (
-                await session.execute(
-                    text(
-                        """
-                        SELECT e.title FROM story_events x
-                        JOIN events e ON e.id = x.event_id AND e.merged_into IS NULL
-                        JOIN stories s ON s.id = x.story_id
-                        JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
-                        JOIN articles a ON a.id = m.article_id
-                        WHERE x.story_id = :s AND e.id IS DISTINCT FROM s.anchor_event_id AND a.gist_embedding IS NOT NULL
-                        ORDER BY a.gist_embedding <=> CAST(:vec AS vector) LIMIT :n
-                        """
-                    ),
-                    {"s": str(story_id), "vec": rec.gist, "n": NEAR_MEMBERS},
-                )
-            ).scalars().all()
-        )
+    near = await _near_members(session, story_id, rec) if rec.gist is not None else []
     if s.scope:
         lines = [f"Running story: {s.scope}"]
     else:
@@ -364,66 +407,162 @@ async def _found(session: AsyncSession, rec, status: str) -> uuid.UUID:
         text(
             """
             INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, anchor_event_id,
-                                 source_count, velocity, status, first_seen_at, last_updated_at)
-            VALUES (:id, :slug, :label, '[]'::jsonb, CAST(:members AS jsonb), :e, :e, 0, 0, :status, now(), now())
+                                 source_count, velocity, status, first_seen_at, last_updated_at, gist_sum)
+            VALUES (:id, :slug, :label, '[]'::jsonb, CAST(:members AS jsonb), :e, :e, 0, 0, :status, now(), now(),
+                    CAST(:g AS vector))
             """
         ),
         # A shadow story keeps member_event_ids empty: search and the record page
         # find a record's story through it, and a shadow story is never served.
-        {"id": str(sid), "slug": story_slug(label, sid), "label": label,
+        # A founder with no gist leaves the sum unknown (NULL), not zero.
+        {"id": str(sid), "slug": story_slug(label, sid), "label": label, "g": rec.gist,
          "members": "[]" if status == "shadow" else f'["{rec.id}"]', "e": str(rec.id), "status": status},
     )
-    await session.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
+    # clock_timestamp, not now(): the placement is visible when it is written, after
+    # the judge, and story_visibility (common/freshness) measures exactly that.
+    await session.execute(text("INSERT INTO story_events (event_id, story_id, facet, created_at) "
+                               "VALUES (:e, :s, 'event', clock_timestamp())"),
                           {"e": str(rec.id), "s": str(sid)})
     return sid
 
 
 async def _join(session: AsyncSession, rec, story_id: uuid.UUID, noul: float, facet: str) -> None:
-    await session.execute(text("INSERT INTO story_events (event_id, story_id, noul, facet) VALUES (:e, :s, :n, :f)"),
+    await session.execute(text("INSERT INTO story_events (event_id, story_id, noul, facet, created_at) "
+                               "VALUES (:e, :s, :n, :f, clock_timestamp())"),
                           {"e": str(rec.id), "s": str(story_id), "n": noul, "f": facet})
+    # The sum in one statement, never read-modify-write: a concurrent join's UPDATE
+    # waits on this row and then adds to the committed value. A gistless record
+    # adds nothing; an unknown (NULL) sum stays unknown until refresh_stories heals it.
     await session.execute(
         text("UPDATE stories SET member_event_ids = CASE WHEN status = 'shadow' THEN member_event_ids "
-             "ELSE member_event_ids || CAST(:m AS jsonb) END, last_updated_at = now() WHERE id = :s"),
-        {"m": f'["{rec.id}"]', "s": str(story_id)},
+             "ELSE member_event_ids || CAST(:m AS jsonb) END, last_updated_at = now(), "
+             "gist_sum = CASE WHEN CAST(:g AS vector) IS NULL THEN gist_sum ELSE gist_sum + CAST(:g AS vector) END "
+             "WHERE id = :s"),
+        {"m": f'["{rec.id}"]', "s": str(story_id), "g": rec.gist},
     )
 
 
-async def assign_story(session: AsyncSession, event_id: uuid.UUID) -> uuid.UUID | None:
+def _placeable(rec) -> bool:
+    return rec is not None and rec.merged_into is None and not rec.placed
+
+
+class JudgeFailed(Exception):
+    """The story judge failed or timed out: nothing was decided."""
+
+
+class Decision(NamedTuple):
+    story_id: uuid.UUID | None  # None: the record founds a story
+    noul: float | None
+    facet: str | None
+    verdicts: list[dict]  # story_verdicts rows to keep
+
+
+async def _decide(session: AsyncSession, rec: Row) -> Decision:
+    """The story the record joins, from its candidates and one judge call. Reads
+    and the judge only, no writes. Raises JudgeFailed when the judge does."""
+    candidates = await _candidates(session, rec)
+    if not candidates:
+        return Decision(None, None, None, [])
+    blocks = [await _story_block(session, sid, rec) for sid, _ in candidates]
+    try:
+        answers, model = await _judge(rec, blocks)
+    except Exception as exc:
+        raise JudgeFailed(str(exc)[:160]) from exc
+    verdicts = [{"e": str(rec.id), "s": str(sid), "n": n, "f": f, "d": d, "m": model}
+                for (sid, d), (n, f) in zip(candidates, answers, strict=True)]
+    meta = await _meta(session, [sid for sid, _ in candidates])
+    passing = [(sid, n, f) for (sid, _), (n, f) in zip(candidates, answers, strict=True)
+               if sid in meta and n >= join_floor(meta[sid].scope)]
+    if not passing:
+        return Decision(None, None, None, verdicts)
+    return Decision(*_established(meta, passing), verdicts)
+
+
+async def _keep_verdicts(session: AsyncSession, verdicts: list[dict]) -> None:
+    if verdicts:
+        await session.execute(
+            text("INSERT INTO story_verdicts (event_id, story_id, noul, facet, distance, model) "
+                 "VALUES (:e, :s, :n, :f, :d, :m) ON CONFLICT (event_id, story_id) DO UPDATE "
+                 "SET noul = EXCLUDED.noul, facet = EXCLUDED.facet, model = EXCLUDED.model"),
+            verdicts,
+        )
+
+
+async def assign_story(session: AsyncSession, event_id: uuid.UUID, *, strict: bool = False) -> uuid.UUID | None:
     """Place one record in exactly one story (prism_stories shadow|live). Returns
     the story, or None when off, merged away or already placed. Serialised: two
-    records of one new story arriving together must not found two stories."""
-    settings = get_settings()
-    mode = settings.prism_stories
+    records of one new story arriving together must not found two stories.
+    A failed judge founds a story (the merge pass folds it later), unless
+    `strict` (the story loop), where JudgeFailed goes to the loop's retry."""
+    mode = get_settings().prism_stories
     if mode not in ("shadow", "live"):
         return None
-    await wait_for_xact_lock(session, "stories.assign")
-    rec = await _record(session, event_id)
-    if rec is None or rec.merged_into is not None or rec.placed:
+    # Read before the lock too: a record the story loop placed returns at once
+    # instead of queueing behind another record's judge.
+    if not _placeable(await _record(session, event_id)):
         return None
-    candidates = await _candidates(session, rec)
-    if candidates:
-        blocks = [await _story_block(session, sid, rec) for sid, _ in candidates]
-        try:
-            answers, model = await _judge(rec, blocks)
-        except Exception as exc:  # noqa: BLE001 — an unjudged record founds its own story; the merge pass folds it later
-            logger.warning("story_assign_failed", event_id=str(event_id), error=str(exc)[:160])
-        else:
-            await session.execute(
-                text("INSERT INTO story_verdicts (event_id, story_id, noul, facet, distance, model) "
-                     "VALUES (:e, :s, :n, :f, :d, :m) ON CONFLICT (event_id, story_id) DO UPDATE "
-                     "SET noul = EXCLUDED.noul, facet = EXCLUDED.facet, model = EXCLUDED.model"),
-                [{"e": str(event_id), "s": str(sid), "n": n, "f": f, "d": d, "m": model}
-                 for (sid, d), (n, f) in zip(candidates, answers, strict=True)],
-            )
-            meta = await _meta(session, [sid for sid, _ in candidates])
-            passing = [(sid, n, f) for (sid, _), (n, f) in zip(candidates, answers, strict=True)
-                       if sid in meta and n >= join_floor(meta[sid].scope)]
-            if passing:
-                sid, noul, facet = _established(meta, passing)
-                await _join(session, rec, sid, noul, facet)
-                return sid
+    await wait_for_xact_lock(session, "stories.assign")
+    # Again under the lock (a fresh snapshot: _record is a plain SELECT): the other
+    # path may have placed it while this one waited.
+    rec = await _record(session, event_id)
+    if not _placeable(rec):
+        return None
+    try:
+        d = await _decide(session, rec)
+    except JudgeFailed as exc:
+        if strict:
+            raise
+        logger.warning("story_assign_failed", event_id=str(event_id), error=str(exc))
+        d = None
+    if get_settings().prism_story_loop == "shadow":
+        await _compare_with_early(event_id, d.story_id if d else None, judged=d is not None)
+    if d is not None:
+        await _keep_verdicts(session, d.verdicts)
+        if d.story_id is not None:
+            await _join(session, rec, d.story_id, d.noul, d.facet)
+            return d.story_id
     # Live, a new story waits unlisted until refresh_stories finds it earned (two records, two outlets).
     return await _found(session, rec, "shadow" if mode == "shadow" else "dormant")
+
+
+# PRISM_STORY_LOOP=shadow: the loop's early decision, one key per record, kept a
+# day for the debounced assign to compare.
+SHADOW_PREFIX = "stories:shadow:"
+SHADOW_TTL_S = 86_400
+FOUNDS = "found"
+
+
+async def decide_in_shadow(session: AsyncSession, event_id: uuid.UUID) -> None:
+    """Decide the record's story now, with no lock and no writes, and remember it.
+    A failed judge remembers nothing: the late line then reads early="none"."""
+    if get_settings().prism_stories not in ("shadow", "live"):
+        return
+    rec = await _record(session, event_id)
+    if not _placeable(rec):
+        return
+    try:
+        d = await _decide(session, rec)
+    except JudgeFailed as exc:
+        logger.warning("story_shadow_judge_failed", event_id=str(event_id), error=str(exc))
+        return
+    try:
+        await get_redis().set(f"{SHADOW_PREFIX}{event_id}", str(d.story_id) if d.story_id else FOUNDS,
+                              ex=SHADOW_TTL_S)
+    except Exception as exc:  # noqa: BLE001 — a retry would pay the judge again for a comparison only
+        logger.warning("story_shadow_unstored", event_id=str(event_id), error=str(exc)[:160])
+
+
+async def _compare_with_early(event_id: uuid.UUID, late: uuid.UUID | None, *, judged: bool) -> None:
+    """One story_loop_shadow line per late placement. `same` is None, counted as
+    neither agreement nor disagreement, when either side has no decision."""
+    try:
+        early = await get_redis().getdel(f"{SHADOW_PREFIX}{event_id}") or "none"
+    except Exception:  # noqa: BLE001 — a comparison is never worth a placement
+        logger.exception("story_loop_shadow_unreadable", event_id=str(event_id))
+        return
+    late_s = (str(late) if late else FOUNDS) if judged else "judge_failed"
+    same = early == late_s if judged and early != "none" else None
+    logger.info("story_loop_shadow", event_id=str(event_id), early=early, late=late_s, same=same)
 
 
 def join_floor(scope: str | None) -> float:
@@ -495,6 +634,7 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
             UPDATE stories t SET member_event_ids = CASE WHEN t.status = 'shadow' THEN t.member_event_ids
                    ELSE (SELECT coalesce(jsonb_agg(DISTINCT x), '[]'::jsonb)
                          FROM jsonb_array_elements(t.member_event_ids || f.member_event_ids) x) END,
+                   gist_sum = t.gist_sum + f.gist_sum,  -- NULL (unknown) on either side stays unknown
                    last_updated_at = now()
             FROM stories f WHERE t.id = :into AND f.id = :s
             """
@@ -506,7 +646,32 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
              "status = CASE WHEN status = 'shadow' THEN 'shadow' ELSE 'dormant' END WHERE id = :s"),
         {"into": str(into), "s": str(story_id)},
     )
+    await _move_follows(session, into, story_id)
     return moved
+
+
+async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) -> None:
+    """Readers who followed the absorbed story follow the survivor (T-035); one who
+    followed both keeps one follow, alerts on if either had them on."""
+    ids = {"into": str(into), "s": str(story_id)}
+    # A device→account merge (api/routes/me.py) deletes a device reader. Lock the readers
+    # first, in id order: one the merge is deleting is waited for and then skipped, rather
+    # than failing the FK check and aborting the whole story-merge batch, and the move's
+    # fresh snapshot sees the rows the merge moved. The move is one statement, so a follow
+    # made between a separate insert and delete could not be deleted unmoved.
+    await session.execute(
+        text("SELECT 1 FROM readers WHERE id IN (SELECT reader_id FROM follows WHERE kind = 'story' AND value = :s) "
+             "ORDER BY id FOR KEY SHARE"),
+        ids,
+    )
+    await session.execute(
+        text("WITH gone AS (DELETE FROM follows WHERE kind = 'story' AND value = :s "
+             "RETURNING reader_id, alerts, created_at) "
+             "INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
+             "SELECT reader_id, 'story', :into, alerts, created_at FROM gone "
+             "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"),
+        ids,
+    )
 
 
 # Live serving (prism_stories=live): what /trending lists and in what order.
@@ -557,40 +722,83 @@ RETURNING st.status
 """
 
 
+# Heal the big stories' sums from their members: what a join cannot keep (a sum
+# still NULL, a record merged away by correlation/merge.py, a deploy window, a
+# tool). A story a join or absorb changes while this runs moves last_updated_at,
+# so the guard skips it (its sum carried that addend) and the next pass heals it.
+# A sum is rewritten when known on one side only or off by more than HEAL_TOL in
+# cosine distance: float32 sums added in another order differ in the last bits.
+# Both NULL: NULL OR NULL is not true, so no write. A zero vector makes <=> NaN,
+# and NaN > HEAL_TOL is true in Postgres, so it is rewritten, never kept.
+HEAL_TOL = 1e-6
+_HEAL_SUMS = f"""
+WITH big AS MATERIALIZED ({_big_sql("now()")}),
+total AS (SELECT big.story_id, sum(a.gist_embedding) AS g FROM big {_MEMBER_GISTS} GROUP BY big.story_id),
+healed AS (
+    UPDATE stories st SET gist_sum = total.g
+    FROM big LEFT JOIN total ON total.story_id = big.story_id
+    WHERE st.id = big.story_id AND st.last_updated_at = big.last_updated_at
+      AND ((st.gist_sum IS NULL) <> (total.g IS NULL) OR (st.gist_sum <=> total.g) > {HEAL_TOL})
+    RETURNING st.id
+)
+SELECT (SELECT count(*) FROM healed) AS healed,
+       count(*) FILTER (WHERE CASE WHEN big.story_id IN (SELECT id FROM healed) THEN total.g IS NULL
+                                   ELSE big.gist_sum IS NULL END) AS still_null
+FROM big LEFT JOIN total ON total.story_id = big.story_id
+"""
+
+_TOUCHED = f"""
+SELECT s.id, s.scope, s.label, array_agg(se.event_id) AS members
+FROM stories s
+JOIN story_events se ON se.story_id = s.id
+JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
+WHERE s.anchor_event_id IS NOT NULL AND s.merged_into IS NULL AND s.status <> 'shadow'
+  AND (CAST(:everything AS boolean) OR s.last_updated_at > now() - interval '{RELABEL_MIN} minutes')
+GROUP BY s.id HAVING count(*) >= 2
+"""
+
+_RELABEL = """
+UPDATE stories SET label = x.label, "cast" = x.cast, hero_event_id = x.hero, sector = x.sector, regions = x.regions
+FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(id uuid, label text, "cast" jsonb, hero uuid, sector text,
+                                                  regions text[])
+WHERE stories.id = x.id
+"""
+
+
+async def _relabels(session: AsyncSession, everything: bool) -> list[dict]:
+    """Hero, cast and label of every story joined since the last pass (all, with
+    `everything`): two reads, whatever the number of stories."""
+    touched = (await session.execute(text(_TOUCHED), {"everything": everything})).all()
+    facts = await _facts_by_story(session, {str(r.id): [str(m) for m in r.members] for r in touched})
+    out = []
+    for row in touched:
+        f = facts.get(str(row.id))
+        if f is None:  # its records changed between the two reads; the next pass relabels it
+            logger.warning("story_relabel_skipped", story_id=str(row.id))
+            continue
+        label = row.label if row.scope else _label(f["cast"], f["hero_title"], f["hero_en_title"])
+        out.append({"id": str(row.id), "label": label, "cast": f["cast"], "hero": f["hero_event_id"],
+                    "sector": f["sector"], "regions": f["regions"]})
+    return out
+
+
 async def refresh_stories(session: AsyncSession, *, everything: bool = False) -> int:
     """The live stories' counts and state. Listed (active): two or more records from two or
     more outlets, the newest first reported within LISTED_FOR_H; a running story,
     any record within RUNNING_LISTED_FOR_H. Velocity counts outlets by their own
     publication time, so a backlog cannot fake heat. A story joined since the last
     pass re-reads its hero, cast and label; a running story keeps its title.
-    `everything` covers every live story (the go-live, tools/stories_live).
-    Returns the stories listed."""
+    The big stories' centroid sums are healed. `everything` covers every live
+    story (the go-live, tools/stories_live). Returns the stories listed.
+    Every read comes before the first write: no story row is locked across them
+    (assign_story's _join waits on those locks)."""
+    relabels = await _relabels(session, everything)
+    heal = (await session.execute(text(_HEAL_SUMS), {"big": BIG_STORY})).one()
+    # still_null: big in-window stories left unknown (no gisted member, or skipped by the guard)
+    logger.info("story_sums_healed", healed=heal.healed, still_null=heal.still_null)
     states = (await session.execute(text(_REFRESH), {"everything": everything})).scalars().all()
-    touched = (
-        await session.execute(
-            text(
-                f"""
-                SELECT s.id, s.scope, s.label, array_agg(se.event_id) AS members
-                FROM stories s
-                JOIN story_events se ON se.story_id = s.id
-                JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
-                WHERE s.anchor_event_id IS NOT NULL AND s.merged_into IS NULL AND s.status <> 'shadow'
-                  AND (CAST(:everything AS boolean) OR s.last_updated_at > now() - interval '{RELABEL_MIN} minutes')
-                GROUP BY s.id HAVING count(*) >= 2
-                """
-            ),
-            {"everything": everything},
-        )
-    ).all()
-    for row in touched:
-        facts = await _community_facts(session, [str(m) for m in row.members])
-        label = row.label if row.scope else _label(facts["cast"], facts["hero_title"], facts.get("hero_en_title"))
-        await session.execute(
-            text('UPDATE stories SET label = :label, "cast" = CAST(:cast AS jsonb), hero_event_id = :hero, '
-                 "sector = :sector, regions = CAST(:regions AS text[]) WHERE id = :id"),
-            {"id": str(row.id), "label": label, "cast": json.dumps(facts["cast"]), "hero": facts["hero_event_id"],
-             "sector": facts["sector"], "regions": facts["regions"]},
-        )
+    if relabels:
+        await session.execute(text(_RELABEL), {"rows": json.dumps(relabels)})
     listed = sum(1 for st in states if st == "active")
-    logger.info("stories_refreshed", stories=len(states), listed=listed, relabelled=len(touched))
+    logger.info("stories_refreshed", stories=len(states), listed=listed, relabelled=len(relabels))
     return listed

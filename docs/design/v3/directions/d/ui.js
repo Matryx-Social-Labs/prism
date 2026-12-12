@@ -52,25 +52,51 @@
     previous: ['Previous', 'पिछली', 'ಹಿಂದಿನದು', 'پچھلی'],
     next: ['Next', 'अगली', 'ಮುಂದಿನದು', 'اگلی'],
     end: ['End', 'अंत', 'ಕೊನೆ', 'اختتام'],
+    restOf: ['Today\'s edition, stories {k} to {n}', 'आज का संस्करण, ख़बरें {k} से {n}', 'ಇಂದಿನ ಆವೃತ್ತಿ, ಸುದ್ದಿಗಳು {k} ರಿಂದ {n}', 'آج کا شمارہ، خبریں {k} سے {n}'], // the list after the lead (phase 2b)
     kOfN: ['{k} of {n}', '{n} में से {k}', '{n} ರಲ್ಲಿ {k}', '{n} میں سے {k}'],
-    readDayAs: ['Read the day as', 'आज को इस तरह पढ़ें', 'ಇಂದಿನದನ್ನು ಹೀಗೆ ಓದಿ', 'آج کو اس طرح پڑھیں'],     // the bar; open for the founder
+    lens: ['Lens', 'लेंस', 'ಲೆನ್ಸ್', 'لینس'],                                                       // the bar's name (DESIGN.md Open items 5)
     readsKofN: ['reads {k} of {n}', '{n} में से {k} पढ़ता है', '{n} ರಲ್ಲಿ {k} ಓದುತ್ತದೆ', '{n} میں سے {k} پڑھتا ہے'],  // the scope
     noneToday: ['No {lens} reading today', 'आज कोई {lens} पढ़ाई नहीं', 'ಇಂದು {lens} ಓದು ಇಲ್ಲ', 'آج کوئی {lens} مطالعہ نہیں'],
     noneHere: ['No {lens} reading for this happening. The Reader brief:', 'इस ख़बर की {lens} पढ़ाई नहीं। Reader संक्षेप:',
       'ಈ ಸುದ್ದಿಗೆ {lens} ಓದು ಇಲ್ಲ. Reader ಸಂಕ್ಷಿಪ್ತ:', 'اس خبر کا {lens} مطالعہ نہیں۔ Reader خلاصہ:'],
     theBrief: ['The brief', 'संक्षेप', 'ಸಂಕ್ಷಿಪ್ತ', 'خلاصہ'],                                      // LensBrief
-    lensRead: ['{lens} read', '{lens} पढ़ाई', '{lens} ಓದು', '{lens} مطالعہ'],                          // LensBrief
-    lensSpent: ['{lens} lens, free readings spent', '{lens} लेंस, मुफ़्त पढ़ाई ख़त्म', '{lens} ಲೆನ್ಸ್, ಉಚಿತ ಓದುಗಳು ಮುಗಿದಿವೆ', '{lens} لینس، مفت مطالعے ختم'],
+    lensRead: ['{lens} reading', '{lens} पढ़ाई', '{lens} ಓದು', '{lens} مطالعہ'],                          // LensBrief
+    lensSpent: ['Free readings spent', 'मुफ़्त पढ़ाई ख़त्म', 'ಉಚಿತ ಓದುಗಳು ಮುಗಿದಿವೆ', 'مفت مطالعے ختم'],          // a locked lens's description (its name is the radio's)
+    locked: ['Locked', 'लॉक', 'ಲಾಕ್', 'مقفل'],                                                     // the word a locked lens shows after its name
+    copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', 'ಲಿಂಕ್ ನಕಲಿಸಲಾಗಲಿಲ್ಲ', 'لنک کاپی نہیں ہو سکا'],
     lensFree: ['{n} lens readings a day with a free account', 'मुफ़्त खाते के साथ रोज़ {n} लेंस पढ़ाई', 'ಉಚಿತ ಖಾತೆಯೊಂದಿಗೆ ದಿನಕ್ಕೆ {n} ಲೆನ್ಸ್ ಓದುಗಳು', 'مفت اکاؤنٹ کے ساتھ روزانہ {n} لینس مطالعے'],
     lensThrough: ['Read this story through the {lens} lens:', 'इस ख़बर को {lens} लेंस से पढ़ें:', 'ಈ ಸುದ್ದಿಯನ್ನು {lens} ಲೆನ್ಸ್ ಮೂಲಕ ಓದಿ:', 'اس خبر کو {lens} لینس سے پڑھیں:'],
     signIn: ['Sign in to keep reading', 'पढ़ते रहने के लिए साइन इन करें', 'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', 'پڑھتے رہنے کے لیے سائن ان کریں'],
-    writing: ['Writing the {lens} read…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…']
+    writing: ['Writing the {lens} reading…', '{lens} पढ़ाई लिखी जा रही है…', '{lens} ಓದು ಬರೆಯಲಾಗುತ್ತಿದೆ…', '{lens} مطالعہ لکھا جا رہا ہے…'],
+    // From here, phase 2c's: English in every language, since the web has no translation of them (ruling B7, README 7).
+    // said once before a record's reports (ruling M3): no mark on each link, the outlet is named before its headline
+    reportsLeave: ['Each headline opens its report on the publisher\'s site.'],
+    // spec 02 (What opens from Following; Could not save), verbatim; the state words of a switch (spec 03's on / off; T-046)
+    alertsStory: ['Alerts for this story'],
+    alertsWhen: ['When a development is reported by 2 or more outlets. At most 3 a day.'],
+    unfollow: ['Unfollow'],
+    unfollowed: ['Unfollowed.'], // spec 02's message, said (a status) with no Undo: the control in place is the undo
+    notSaved: ['That did not save. Try again.'], // in place, an alert, in a head and a row alike (ruling C1): never a toast
+    on: ['On'],
+    off: ['Off'],
+    // ruling R1 1B: a record's corrected line and its Corrections section (DESIGN.md, Numbers)
+    corrected: ['Corrected {day}'],
+    corrSource: ['The outlet corrected its report.'],
+    corrPrism: ['{brand} corrected its own error.']
   };
   function dt(key, vars) { // a number is printed as a count; a name as it is
-    var s = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)];
-    return s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
+    var own = DS[key][['en', 'hi', 'kn', 'ur'].indexOf(P.params.lang)], s = own || UI.ltr(DS[key][0]); // one string: English everywhere (README 7)
+    vars = Object.assign({ brand: P.brand.name }, vars);
+    s = s.replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
+    return own ? s : UI.en(s);
   }
   UI.dt = dt;
+  // English in a right-to-left page is isolated left to right (LRI ... PDI), so its full stop stays at its end
+  UI.ltr = function (x) { return P.params.lang !== 'en' && P.dirOf(P.params.lang) === 'rtl' ? '\u2066' + x + '\u2069' : x; };
+  // An English fallback string in another language's page (ruling X3): it carries the mark, and the element that holds
+  // it writes lang="en" (lx), so it is read in an English voice and set at Latin size and leading (tokens.css [lang]:lang(en))
+  UI.en = function (x) { var o = new String(x); o.en = true; return o; }; // eslint-disable-line no-new-wrappers
+  function lx(x) { return x && x.en ? ' lang="en"' : ''; }
   // a D sentence with a lens's English name in it, isolated (and bold in the lens's hue where o.b)
   function withName(key, name, vars, b) {
     var tag = b ? 'b' : 'bdi';
@@ -106,9 +132,22 @@
     var tag = o.href ? 'a' : 'button';
     return '<' + tag + (o.href ? ' href="' + o.href + '"' : ' type="button"') + ' class="btn' + (o.main ? ' btn--main' : '') + (o.cls ? ' ' + o.cls : '') + '"' +
       (o.busy ? ' aria-busy="true"' : '') + (o.disabled ? ' aria-disabled="true"' : '') + (o.attrs || '') + '>' +
-      (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span>' + esc(label) + '</span></' + tag + '>';
+      (o.icon ? icon(o.icon, o.flip ? 'i--flip' : '') : '') + '<span' + lx(label) + '>' + esc(label) + '</span></' + tag + '>';
   };
-  UI.follow = function (main) { return UI.button(t('follow'), { main: main, attrs: ' data-follow aria-pressed="false"' }); };
+  UI.shareSt = '<span class="share-st" role="status"></span>'; // drawn empty with Share, so its first line is announced
+  // Follow (spec 02; ruling R3): outlined everywhere; its word says the state (no aria-pressed), and the story's name
+  // completes its accessible name ("Follow {story}"). Its four words share one grid cell, so it is as wide as the longest
+  // in every language and never changes size when pressed (ruling M5). state: one of FOLLOW_WORDS (the sheet draws busy)
+  var FOLLOW_WORDS = ['follow', 'followingState', 'followBusy', 'unfollowBusy'];
+  function followAttrs(w) { // busy: aria-busy and aria-disabled; Following: it opens a dialog (spec 02, What opens)
+    return (/Busy$/.test(w) ? ' aria-busy="true" aria-disabled="true"' : '') + (w === 'followingState' ? ' data-on aria-haspopup="dialog" aria-expanded="false"' : '');
+  }
+  UI.follow = function (story, state) {
+    var w = state || 'follow';
+    return '<button type="button" class="btn" data-follow' + followAttrs(w) + '><span class="fw">' + FOLLOW_WORDS.map(function (k) {
+      return '<span data-w="' + k + '"' + (k === w ? ' class="on"' : '') + '>' + esc(t(k)) + '</span>';
+    }).join('') + '</span><span class="vh"' + la('en') + '> ' + esc(story) + '</span></button>';
+  };
   UI.subjects = function (rows) { // All, then the subjects the rows have, most rows first
     var n = {};
     rows.forEach(function (r) { var k = r.subject.split('.')[0]; n[k] = (n[k] || 0) + 1; });
@@ -124,17 +163,69 @@
       codes.map(function (c) { return Array.isArray(c) ? chip(c[0], sel, c[1]) : chip(c, sel); }).join('') +
       '<button type="button" class="chip chip-more" hidden></button></div>';
   };
-  UI.field = function (val, cls, h1) { // the search field; h1: its label is the page's heading
+  UI.field = function (val, cls, h1, err) { // the search field; h1: its label is the page's heading; err: the id of its error line
     var fid = id('q'), lab = '<label class="label" for="' + fid + '">' + esc(t('navSearch')) + '</label>';
     return (h1 ? '<h1>' + lab + '</h1>' : lab) + '<div class="field' + (cls ? ' ' + cls : '') + '">' + icon('search') +
-      '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '"' + la('en') + '>' +
+      '<input type="search" id="' + fid + '" placeholder="' + esc(t('searchPlaceholder')) + '" value="' + esc(val) + '" dir="auto"' + (err ? ' aria-invalid="true" aria-describedby="' + err + '"' : '') + '>' +
       (val ? '<button type="button" class="linkish" data-clear>' + esc(t('clear')) + '</button>' : '') + '</div>';
+  };
+  // A switch (form-inputs.md; ruling B1): the whole row is the control, a button with role="switch"; its name is the
+  // label, its sentence the description; the state is the word beside the capsule (On / Off), never the knob's place
+  // alone. Only where the press takes effect at once (Following's panel, /you); a choice confirmed later is choice
+  // rows. o: {cls (is-focus, is-pressed), attrs}
+  UI.switchRow = function (label, desc, on, o) {
+    o = o || {};
+    var lid = id('swl'), did = id('swd');
+    return '<button type="button" class="sw' + (o.cls ? ' ' + o.cls : '') + '" role="switch" aria-checked="' + !!on + '" aria-labelledby="' + lid + '"' +
+      (desc ? ' aria-describedby="' + did + '"' : '') + (o.attrs || '') + '><span class="sw-l" id="' + lid + '"' + lx(label) + '>' + esc(label) + '</span>' +
+      (desc ? '<span class="sw-d" id="' + did + '"' + lx(desc) + '>' + esc(desc) + '</span>' : '') + '<span class="sw-c" aria-hidden="true"><span class="sw-w"' + lx(dt('on')) + '>' +
+      '<span data-w="on"' + (on ? ' class="on"' : '') + '>' + esc(dt('on')) + '</span><span data-w="off"' + (on ? '' : ' class="on"') + '>' + esc(dt('off')) + '</span></span>' +
+      '<span class="sw-t"></span></span></button>';
+  };
+  // A text field (form-inputs.md): the label above, the help under it; an error is words in an alert under the field
+  // (ruling R4 4A), never the 2 px edge. The busy line (a polite status) and the alert are in the page from the start,
+  // empty, and the words are written into them (ruling X9); an empty one takes no room (tokens.css .tf > p:empty).
+  // o: {type, value, help, err (the error line's words), busy (Saving… replaces the help), cls, autocomplete}
+  UI.textField = function (label, o) {
+    o = o || {};
+    var fid = id('tf'), hid = id('tfh'), bid = id('tfb'), eid = id('tfe'), help = o.busy ? null : o.help, desc = [help ? hid : null, bid, eid].filter(Boolean).join(' ');
+    return '<div class="tf"' + (o.busy ? ' aria-busy="true"' : '') + '><label class="label" for="' + fid + '"' + lx(label) + '>' + esc(label) + '</label>' +
+      '<input class="tf-i' + (o.cls ? ' ' + o.cls : '') + '" id="' + fid + '" type="' + (o.type || 'text') + '" value="' + esc(o.value || '') + '"' +
+      (o.autocomplete ? ' autocomplete="' + o.autocomplete + '"' : '') + ' dir="auto" aria-describedby="' + desc + '"' + (o.err ? ' aria-invalid="true"' : '') + (o.busy ? ' readonly' : '') + '>' +
+      (help ? '<p class="tf-h" id="' + hid + '"' + lx(help) + '>' + esc(help) + '</p>' : '') +
+      '<p class="tf-h" id="' + bid + '" role="status"' + lx(o.busy) + '>' + (o.busy ? esc(o.busy) : '') + '</p>' +
+      '<p class="state" id="' + eid + '" role="alert"' + lx(o.err) + '>' + (o.err ? esc(o.err) : '') + '</p></div>';
+  };
+  // A native select styled as the small field, with the disclosure icon; after: text beside it (a time's zone).
+  // opts: [[value, label, lang]]. o: {value, help, after, cls}
+  UI.select = function (label, opts, o) {
+    o = o || {};
+    var fid = id('sel'), hid = id('selh');
+    return '<div class="tf"><label class="label" for="' + fid + '"' + lx(label) + '>' + esc(label) + '</label><span class="sel-row"><span class="sel">' +
+      '<select id="' + fid + '"' + (o.cls ? ' class="' + o.cls + '"' : '') + (o.help ? ' aria-describedby="' + hid + '"' : '') + '>' + opts.map(function (x) {
+        return '<option value="' + esc(x[0]) + '"' + (x[0] === o.value ? ' selected' : '') + (x[2] ? la(x[2]) : '') + '>' + esc(x[1]) + '</option>';
+      }).join('') + '</select>' + icon('chevron', 'i--s') + '</span>' + (o.after ? '<span class="facts">' + esc(o.after) + '</span>' : '') + '</span>' +
+      (o.help ? '<p class="tf-h" id="' + hid + '"' + lx(o.help) + '>' + esc(o.help) + '</p>' : '') + '</div>';
+  };
+  // Choice rows (form-inputs.md; rulings B2, B3): the real input visually hidden, the row its label; chosen is the 2 px ink
+  // edge, ink and weight 600, and in a multiple choice a check icon too, a run of chosen rows one edge. Never native
+  // radios. items: [[value, name, lang, second line]]; legend null: o.titled, the id of the sheet's title, names the group
+  UI.choices = function (legend, items, o) { // o: {multi, chosen: [values], desc, name, titled, cls: {value: 'is-focus'}}
+    o = o || {};
+    var nm = o.name || id('ch'), did = o.desc ? id('chd') : '';
+    return '<fieldset class="chs"' + (legend ? '' : ' aria-labelledby="' + o.titled + '"') + (did ? ' aria-describedby="' + did + '"' : '') + '>' + (legend ? '<legend class="label"' + lx(legend) + '>' + esc(legend) + '</legend>' : '') +
+      (did ? '<p class="sec-l" id="' + did + '"' + lx(o.desc) + '>' + esc(o.desc) + '</p>' : '') + '<div class="ch-list">' + items.map(function (x) {
+        var on = (o.chosen || []).indexOf(x[0]) >= 0, st = (o.cls || {})[x[0]];
+        return '<label class="ch' + (st ? ' ' + st : '') + '"><input class="vh" type="' + (o.multi ? 'checkbox' : 'radio') + '" name="' + nm + '" value="' + esc(x[0]) + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="ch-t"><span class="ch-l"' + (x[2] ? la(x[2]) : lx(x[1])) + '>' + esc(x[1]) + '</span>' + (x[3] ? '<span class="ch-s"' + lx(x[3]) + '>' + esc(x[3]) + '</span>' : '') + '</span>' +
+          icon('check', 'ch-k') + '</label>';
+      }).join('') + '</div></fieldset>';
   };
 
   // ---- Words about a thing ----
   UI.state = function (text, o) { // o: {one: the ring, which means one source; attrs}
     o = o || {};
-    return '<p class="state"' + (o.attrs || '') + '>' + (o.one ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(text) + '</p>';
+    return '<p class="state"' + lx(text) + (o.attrs || '') + '>' + (o.one ? '<span class="ring" aria-hidden="true"></span>' : '') + esc(text) + '</p>';
   };
   UI.oneSource = function () { return UI.state(t('oneSource'), { one: true }); };
   function fromStress(x) { var S = P.data().stress; return Object.keys(S).some(function (k) { return S[k] === x; }); }
@@ -148,18 +239,26 @@
   };
   // the outlet isolated (first-strong isolate), so a right-to-left line keeps the colon where it belongs
   UI.credit = function (ph) { return esc(t('photoCredit', { outlet: '\u2068' + ph.creditOutlet + '\u2069' })); };
+  // a cover's photograph that fails: the no-photograph form, and its credit goes with it (ruling M6)
+  UI.photoFailed = function (img) {
+    var cv = img.closest('.cv');
+    cv.classList.add('cv--bare');
+    cv.querySelectorAll('.pos .cr').forEach(function (c) { c.remove(); });
+    img.parentNode.remove();
+  };
 
   // ---- Lenses: the one place a hue speaks. Each lens its hue, its shape and its name, always together ----
   // Known lenses (web/src/lib/lenses.ts); the set grows: a lens the registry does not know takes the next free slot
-  // (slot-5, slot-6); a seventh is a clear pane and its name until the set is revisited.
+  // (slot-5, slot-6); a seventh has its name and no pane until the set is revisited. Reader has no shape (DESIGN.md).
   var SHAPE = { // [the pane, its highlight inset 1.5 px] on a 22 px grid; strokes on half pixels so the 1 px rim lands crisp at 2x
-    reader: ['<rect x="4.5" y="2.5" width="13" height="17" rx="1.5"/>', '<rect x="6" y="4" width="10" height="14" rx="0.5"/>'],
     markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'],
     cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'],
     health: ['<path d="M11 1.5 L20.5 11 L11 20.5 L1.5 11 Z"/>', '<path d="M11 3.6 L18.4 11 L11 18.4 L3.6 11 Z"/>'],
-    policy: ['<path d="M11 2.5 L20.5 19.5 L1.5 19.5 Z"/>', '<path d="M11 5.6 L18 18 L4 18 Z"/>'], // open for the founder: the mark's own shape
-    'slot-5': ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'],
-    'slot-6': ['<rect x="1.5" y="6.5" width="19" height="9" rx="1.5"/>', '<rect x="3" y="8" width="16" height="6" rx="0.5"/>']
+    policy: ['<path d="M6.25 2.77 H15.75 L20.5 11 L15.75 19.23 H6.25 L1.5 11 Z"/>', '<path d="M7 4.07 H15 L19 11 L15 17.93 H7 L3 11 Z"/>'], // founder: a hexagon
+    // slots 5 and 6: proposals, open for the founder: a portrait and a landscape rectangle (about 1:2 and 2:1), corners
+    // 1.5 px when drawn at 12 px (2.75 on this grid)
+    'slot-5': ['<rect x="6.5" y="1.5" width="9" height="19" rx="2.75"/>', '<rect x="8" y="3" width="6" height="16" rx="1.25"/>'],
+    'slot-6': ['<rect x="1.5" y="6.5" width="19" height="9" rx="2.75"/>', '<rect x="3" y="8" width="16" height="6" rx="1.25"/>']
   };
   var KNOWN = { // short names and plain lines are the product's (lenses.ts); names and taglines come from the API when it gives them
     reader: { short: 'Reader', name: 'General reader', plain: 'what happened, and why it matters' },
@@ -188,10 +287,11 @@
     var L = apiLenses(), rest = L.filter(function (l) { return l.slug !== 'reader'; }).map(function (l) { return lensOf(l.slug, l.name, o); });
     return [lensOf('reader', null, o)].concat(rest);
   };
-  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader a clear sheet.
+  // SEAM (lens object): the pane — a flat cut piece of coloured glass in the lens's shape; Reader none (its name alone).
   // o: {s: 14 px, no highlight}. Swap this function (and tokens.css's pane and chosen-state blocks) to change the object.
   UI.lensMark = function (slug, o) {
-    var slot = slotOf(slug), sh = SHAPE[slot] || SHAPE.reader;
+    var slot = slotOf(slug), sh = SHAPE[slot];
+    if (!sh) return '';
     return '<svg class="pane' + (o && o.s ? ' s' : '') + '" data-lens="' + slot + '" viewBox="0 0 22 22" aria-hidden="true" focusable="false">' +
       sh[0].replace('/>', ' class="pb"/>') + sh[1].replace('/>', ' class="ph"/>') + '</svg>';
   };
@@ -205,7 +305,7 @@
     return UI.lensSet().slice(1).map(function (l) { return l.slug; }).filter(function (s) { return readingOf(it, s); });
   };
   UI.scopeK = function (slug) { return P.data().edition.filter(function (it) { return readingOf(it, slug); }).length; };
-  // "<Lens> read", one per lens that reads this happening; the chosen lens's shows (tokens.css .lit .lread.on)
+  // "<Lens> reading", one per lens that reads this happening; the chosen lens's shows (tokens.css .lit .lread.on)
   UI.lensRead = function (it) {
     var set = UI.lensSet();
     return '<span class="lreads">' + UI.readsOf(it).map(function (s) {
@@ -229,23 +329,28 @@
     history.replaceState(history.state, '', u);
   }
 
-  // ---- The lens bar: the one glass object. A radio group: Reader, then each lens; a drop sits over the chosen one ----
-  UI.lensBar = function (o) { // o: {lens, locked, solid}
+  // ---- The lens bar: the one glass object. A radio group named Lens: Reader, then each lens; a drop sits over the chosen one.
+  // Each radio is named by its visible name (the pane is hidden); locked shows a word and is its description, busy aria-busy ----
+  // o.pick: the id of the sheet of lenses; the bar then has a compact form (one control the bar's width: the chosen lens's
+  // shape and name and a chevron, opening that sheet), which it takes where the names do not fit (fitBar)
+  UI.lensBar = function (o) { // o: {lens, locked, busy, solid, pick}
     o = o || {};
-    var set = UI.lensSet(o), cur = o.lens || 'reader';
+    var set = UI.lensSet(o), cur = o.lens || 'reader', said = '';
     if (set.length < 2) return '';
-    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" role="radiogroup" aria-label="' + esc(dt('readDayAs')) + '" data-lens="' + slotOf(cur) + '"><div class="track">' +
+    return '<div class="bar' + (o.solid ? ' bar--solid' : '') + '" data-lens="' + slotOf(cur) + '"><div class="track" role="radiogroup" aria-label="' + esc(dt('lens')) + '">' +
       '<span class="seat" aria-hidden="true"></span>' + set.map(function (l) {
-        var on = l.slug === cur;
+        var on = l.slug === cur, did = l.locked ? id('lkd') : '';
+        if (did) said += '<span class="vh" id="' + did + '">' + esc(dt('lensSpent', { lens: l.short })) + '</span>';
         return '<button type="button" class="lk" role="radio" data-l="' + l.slug + '" data-lens="' + l.slot + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
-          (l.locked ? ' aria-label="' + esc(dt('lensSpent', { lens: l.short })) + '"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
-          (l.locked ? icon('lock', 'i--s') : '') + '</button>';
-      }).join('') + '</div></div>';
+          (did ? ' aria-describedby="' + did + '"' : '') + (l.busy ? ' aria-busy="true"' : '') + '>' + UI.lensMark(l.slug) + '<span lang="en" dir="ltr">' + esc(l.short) + '</span>' +
+          (l.locked ? '<span class="lk-st">' + esc(dt('locked')) + '</span>' + icon('lock', 'i--s') : '') + '</button>';
+      }).join('') + '</div>' + said + (o.pick ? '<button type="button" class="lk-one" data-open="' + o.pick + '" aria-haspopup="dialog">' +
+        '<span class="vh">' + esc(dt('lens')) + ' </span><span class="lk-one-l"></span>' + icon('chevron', 'i--s') + '</button>' : '') + '</div>';
   };
   // the day at rest; under a lens, its scope, computed from the edition; a lens with nothing today says so
   UI.scope = function () {
     var n = P.data().edition.length;
-    return '<p class="scope" role="status">' + UI.lensSet().map(function (l) {
+    return '<p class="scope"><span class="vh scope-say" role="status"></span>' + UI.lensSet().map(function (l) {
       if (l.slug === 'reader') return '<span data-l="reader">' + esc(P.day(P.data().pulledAt)) + '</span>';
       var k = UI.scopeK(l.slug);
       return '<span data-l="' + l.slug + '" data-lens="' + l.slot + '">' + UI.lensMark(l.slug, { s: 1 }) +
@@ -255,13 +360,15 @@
 
   // ---- A happening: its count, its languages, its words ----
   // The hero figure and its sentence, read as one sentence; hue only when the chosen lens reads it (.lit), and then
-  // "<Lens> read" under the count, never inside its sentence. Where the sentence ends on the figure, the figure comes last.
-  UI.count = function (it) {
+  // "<Lens> reading" under the count, never inside its sentence. Where the sentence ends on the figure, the figure comes last.
+  UI.count = function (it) { // one outlet: the count gives way to "One source so far", said once, in its place (R4, R19)
+    if (it.outlets === 1) return '<div class="cnt" data-reads="' + UI.readsOf(it).join(' ') + '">' + UI.oneSource() + UI.lensRead(it) + '</div>';
     var k = it.outlets, n = P.count(k), full = t('outletsOfN', { k: k, N: P.data().monitoredOutlets });
     var at = full.search(new RegExp('(^|\\D)' + n + '(?!\\d)')), of = full.replace(new RegExp('(^|\\D)' + n + '(?!\\d)'), '$1').replace(/^[\s,،]+|[\s,،]+$/g, '');
     var after = at > 0 && !full.slice(at + n.length + 1).trim(); // the figure ends the sentence (hi, kn, ur)
-    return '<div class="cnt" data-reads="' + UI.readsOf(it).join(' ') + '"><div class="fig-c' + (after ? ' fig-c--after' : '') + '" role="img" aria-label="' + esc(full) + '">' +
-      '<span class="fig-n" dir="ltr">' + esc(n) + '</span><span class="fig-t"><span>' + figs(of) + '</span></span></div>' + UI.lensRead(it) + '</div>';
+    var fig = '<span class="fig-n" dir="ltr">' + esc(n) + '</span>', clause = '<span class="fig-t"><span>' + figs(of) + '</span></span>'; // in the sentence's own order (review L7)
+    return '<div class="cnt" data-reads="' + UI.readsOf(it).join(' ') + '"><div class="fig-c" role="img" aria-label="' + esc(full) + '">' +
+      (after ? clause + fig : fig + clause) + '</div>' + UI.lensRead(it) + '</div>';
   };
   UI.langs = function (it) { // how many languages, then each named in its own script
     var head = t('outletsLanguages', { k: it.outlets, l: it.languages.length }).split(' · ')[1];
@@ -269,9 +376,12 @@
       return '<span lang="' + esc(c) + '" dir="' + P.dirOf(c) + '">' + esc(P.langName(c)) + '</span>';
     }).join('') + '</p>';
   };
+  // an outlet's name: isolated, and lang="en" when it is in Latin letters (the language whoBody gives it), so a Latin
+  // name in a Hindi or Urdu line is read in an English voice (a11y M3); a name in another script keeps the line's
+  function outletName(name) { return '<bdi' + (/^[\x00-\x7F]+$/.test(name) ? la('en') : '') + '>' + esc(name) + '</bdi>'; }
   function attribution(q) { // speaker, role; then the language (when not the page's), the outlet and the time together
     var who = q.speaker ? '<b>' + esc(q.speaker) + '</b>' + (q.role ? ', ' + esc(q.role) : '') + '<br>' : '';
-    var src = [q.lang !== P.params.lang ? '<span' + la(q.lang) + '>' + esc(P.langName(q.lang)) + '</span>' : null, esc(q.outlet)].filter(Boolean).join(' · ');
+    var src = [q.lang !== P.params.lang ? '<span' + la(q.lang) + '>' + esc(P.langName(q.lang)) + '</span>' : null, outletName(q.outlet)].filter(Boolean).join(' · ');
     return who + '<bdi>' + src + '</bdi>' + (q.publishedAt ? ' <span class="mono" dir="ltr">' + esc(P.time(q.publishedAt)) + '</span>' : '');
   }
   UI.quote = function (q, label) { // direct speech, verbatim, italic record voice, the opening mark hung; then its attribution
@@ -291,30 +401,35 @@
   UI.cover = function (it, o) {
     o = o || {};
     var ph = o.photo !== false && it.photo, h = P.headline(it), cr = ph ? UI.credit(ph) : '', q = o.quote === true ? it.quote : o.quote;
-    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="" width="1200" height="675" ' +
-      'onerror="this.closest(\'.cv\').classList.add(\'cv--bare\');this.parentNode.remove()"><figcaption class="cv-cr">' + cr + '</figcaption></figure>' : '') +
-      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr">' + cr + '</span>' : '') + '</p>' +
-      UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) +
-      (it.outlets === 1 ? UI.oneSource() : '') + (q ? UI.quote(q) : '') + '</div></article>';
+    return '<article class="cv' + (ph ? '' : ' cv--bare') + '">' + (ph ? '<figure class="cv-img"><img src="' + url(ph.url) + '" alt="' + cr + '" width="1200" height="675" onerror="UI.photoFailed(this)"></figure>' : '') + // the alt says the credit; the visible credit is not said again (R5)
+      '<div class="cv-t"><p class="pos">' + (o.k ? UI.progress(o.k, o.n, { tag: 'span' }) : '<span></span>') + (ph ? '<span class="cr" aria-hidden="true">' + cr + '</span>' : '') + '</p>' +
+      UI.test(it, h) + UI.headline(h, o.tag || 'h2', 'head', o.href === undefined ? null : o.href) + UI.whose(h) + UI.count(it) + UI.langs(it) + (q ? UI.quote(q) : '') + '</div></article>';
   };
-  // A row: the count leads, the headline, languages · time, and "<Lens> read" when the chosen lens reads it.
-  // o: {read, href, tag ('li'; 'div' inside another list item)}
-  // A row: the count and what it counts, the headline and whose it is, languages · time, and "<Lens> read" when the
-  // chosen lens reads it. o: {read, href, tag ('li'; 'div' inside another list item)}
+  // A row: the headline and whose it is, languages · time, "<Lens> reading" when the chosen lens reads it, then the
+  // count and what it counts. Reading order is the headline first; the grid draws the count in the leading column
+  // (tokens.css .ri-c). One outlet: no figure; "One source so far" with its ring, once (ruling R4).
+  // o: {read, href, tag ('li'; 'div' inside another list item), h (the headline's level, 'h3')}
   UI.row = function (it, o) {
     o = o || {};
     var h = P.headline(it), tag = o.tag || 'li', l = Array.isArray(it.languages) ? it.languages.length : null;
     var meta = [l === null ? null : esc(t('outletsLanguages', { k: it.outlets, l: l }).split(' · ')[1]), '<span class="mono">' + esc(P.time(it.latestPublishedAt)) + '</span>'];
     return '<' + tag + ' class="ri row" data-subject="' + esc(it.subject.split('.')[0]) + '" data-reads="' + UI.readsOf(it).join(' ') + '">' + UI.test(it, h) +
+      '<div>' + UI.headline(h, o.h || 'h3', 'row-h', o.href || 'record.html') + UI.whose(h) +
+      '<div class="ri-m">' + dots(meta.filter(Boolean)) + UI.lensRead(it) + '</div>' + (it.outlets === 1 ? UI.oneSource() : '') + (o.read ? UI.readMark() : '') + '</div>' + (it.outlets === 1 ? '' :
       '<span class="ri-c" role="img" aria-label="' + esc(t('outletsOfN', { k: it.outlets, N: P.data().monitoredOutlets })) + '"><span class="ri-n" dir="ltr">' + esc(P.count(it.outlets)) +
-      '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span><div>' + UI.headline(h, 'h3', 'row-h', o.href || 'record.html') + UI.whose(h) +
-      '<div class="ri-m">' + dots(meta.filter(Boolean)) + UI.lensRead(it) + '</div>' + (it.outlets === 1 ? UI.oneSource() : '') + (o.read ? UI.readMark() : '') + '</div></' + tag + '>';
+      '</span><span class="ri-u">' + esc(t('figOutlets', { n: it.outlets })) + '</span></span>') + '</' + tag + '>';
   };
-  UI.reportRow = function (r) { // one report: its time in the gutter, the outlet and [n], the headline as printed, linking to it
-    return '<li><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + esc(r.outlet) +
-      (r.n ? ' <span class="mono" dir="ltr">[' + r.n + ']</span>' : '') + '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + '>' + esc(r.title) + '</a></div></li>';
+  // one report: its time in the gutter, the outlet (in ink), the headline as printed, linking to it in the same tab.
+  // No [n]: no brief prints a citation it would match (ruling R2 2B, an Open item for T-084)
+  // leave: the id of the said-once sentence that the publisher's site opens, each link's description (ruling X14)
+  UI.reportRow = function (r, leave) {
+    return '<li><span class="mono" dir="ltr">' + esc(P.time(r.publishedAt)) + '</span><div><p class="o">' + outletName(r.outlet) +
+      '</p><a class="t" href="' + url(r.url) + '"' + la(r.lang) + (leave ? ' aria-describedby="' + leave + '"' : '') + '>' + esc(r.title) + '</a></div></li>';
   };
-  UI.reports = function (list) { return '<ol class="reps">' + list.map(UI.reportRow).join('') + '</ol>'; };
+  UI.reports = function (list) {
+    var said = dt('reportsLeave'), lid = id('leave');
+    return '<p class="vh" id="' + lid + '"' + lx(said) + '>' + esc(said) + '</p><ol class="reps">' + list.map(function (r) { return UI.reportRow(r, lid); }).join('') + '</ol>';
+  };
 
   // ---- Sections of a record: who reported it, the exact words, the story over days. Ink: a name, a figure, a rule ----
   UI.sectionsOf = function (it, o) { // o.hero: the outlets are the count figure, so `who` does not print them twice
@@ -387,15 +502,15 @@
   };
 
   // ---- The story over days ----
-  UI.node = function (e, o) { // a timeline entry: ring for one source, filled for many, always with the words
+  UI.node = function (e, o) { // a timeline entry: ring for one source, filled for many, always with the words. o: {clock, h ('h3'; 'h4' under a day header)}
     o = o || {};
     var h = P.headline(e);
     return '<li class="tl-e"><span class="node' + (e.outlets === 1 ? ' node--one' : '') + '" aria-hidden="true"></span>' +
-      '<p class="facts mono">' + esc(o.clock ? P.time(e.at).slice(-5) : P.time(e.at)) + '</p>' + UI.headline(h, 'h3', 'row-h', 'record.html') + UI.whose(h) +
+      '<p class="facts mono">' + esc(o.clock ? P.time(e.at).slice(-5) : P.time(e.at)) + '</p>' + UI.headline(h, o.h || 'h3', 'row-h', 'record.html') + UI.whose(h) +
       (e.outlets === 1 ? UI.oneSource() : '<p class="facts">' + figs(e.languages && e.languages.length ? t('countSentence', { k: e.outlets, l: e.languages.length })
         : P.count(e.outlets) + ' ' + t('figOutlets', { n: e.outlets })) + '</p>') + '</li>'; // no language data: the outlets alone
   };
-  // The story header's four figures, each with its label; not counted: — and the words. Days and developments are links
+  // The story header's four figures, each with its label; not counted: the words alone. Days and developments are links
   // (o.hrefs); outlets and languages open the Who reported it panel (spec 06) when o.panel names it, else links too.
   UI.figures = function (S, o) {
     o = o || {};
@@ -403,7 +518,7 @@
       [S.languages && S.languages.length, 'figLanguages']];
     return '<p class="label">' + esc(t('whereItStands')) + '</p><div class="figs">' + f.map(function (x, i) {
       var ok = Number.isInteger(x[0]), tag = !ok ? 'div' : i > 1 && o.panel ? 'button type="button" data-open="' + o.panel + '" aria-haspopup="dialog"' : 'a href="' + ((o.hrefs || [])[i] || '#') + '"';
-      return '<' + tag + ' class="figure"><b class="fn' + (ok ? '' : ' nc') + '" dir="ltr">' + esc(ok ? P.count(x[0]) : P.dash) + '</b>' +
+      return '<' + tag + ' class="figure">' + (ok ? '<b class="fn" dir="ltr">' + esc(P.count(x[0])) + '</b>' : '') + // not counted: the words alone, no dash (R21)
         '<span class="fu">' + esc(t(x[1], { n: ok ? x[0] : 2 })) + '</span>' + (ok ? '' : '<span class="facts">' + esc(t('notCounted')) + '</span>') + '</' + tag.split(' ')[0] + '>';
     }).join('') + '</div>';
   };
@@ -419,40 +534,66 @@
     return '<section class="end" aria-labelledby="end-h"><h2 id="end-h">' + esc(t('upToDate')) + '</h2>' +
       '<p class="facts">' + dots(figs(t('endCount', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p>' +
       '<p class="body">' + esc(t('followPrompt')) + '</p><div class="btn-row">' + UI.button(t('tellMe'), { main: true }) +
-      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + '</div></section>';
+      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + UI.shareSt + '</div></section>';
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
-  UI.panel = function (pid, title, body, o) { // o: {static}: drawn open on the component sheet
+  // o: {static: drawn open on the component sheet; lang: the title's; cls; anchor: spec 02's non-modal form (no Close,
+  // no region: Escape, a press outside and focus leaving close it); acts: a task sheet's actions, after the scrolling body, always in view; one
+  // that dismisses it carries data-close, and then the head has no Close (one close) and focus starts on the title;
+  // hid: the title's id, when the body needs it (a choice group the title names)}. The body is a Tab stop, a region named
+  // by the title, only while it scrolls (UI.scrollStop; ruling X15)
+  UI.panel = function (pid, title, body, o) {
     o = o || {};
-    var hid = id('ph');
-    return '<dialog class="panel' + (o.static ? ' panel--static' : '') + '"' + (pid ? ' id="' + pid + '"' : '') + ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') +
-      '><div class="panel-head"><h2 class="sec-h" id="' + hid + '">' + esc(title) + '</h2>' + UI.button(t('close'), { icon: 'close', attrs: ' data-close' }) + '</div>' +
-      '<div class="panel-body" tabindex="0" role="region" aria-labelledby="' + hid + '">' + body + '</div></dialog>';
+    var hid = o.hid || id('ph'), oneClose = o.anchor || (o.acts && /data-close/.test(o.acts));
+    return '<dialog class="panel' + (o.static ? ' panel--static' : '') + (o.anchor ? ' panel--anchor' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (pid ? ' id="' + pid + '"' : '') +
+      ' aria-labelledby="' + hid + '"' + (o.static ? ' open' : '') + '><div class="panel-head"><h2 class="sec-h" id="' + hid + '"' + (la(o.lang) || lx(title)) + (oneClose && !o.anchor && !o.static ? ' tabindex="-1" autofocus' : '') + '>' + esc(title) + '</h2>' +
+      (oneClose ? '' : UI.button(t('close'), { icon: 'close', attrs: ' data-close' })) + '</div>' +
+      '<div class="panel-body">' + body + '</div>' +
+      (o.acts ? '<div class="panel-acts">' + o.acts + '</div>' : '') + '</dialog>';
   };
-  UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: — and the words
-    if (!S.outletsByLanguage) return '<p class="figure"><b class="fn nc">' + esc(P.dash) + '</b></p><p class="facts">' + esc(t('notCounted')) + '</p>';
+  // What opens from Following (spec 02): the alerts switch, then Unfollow, the outlined button it is in every panel (an
+  // action, not a choice; ruling X10)
+  UI.followBody = function (on) {
+    return UI.switchRow(dt('alertsStory'), dt('alertsWhen'), on) + UI.button(dt('unfollow'), { attrs: ' data-unfollow' });
+  };
+  UI.scrollStop = function (b) {
+    var on = b.scrollHeight > b.clientHeight;
+    if (on) { b.tabIndex = 0; b.setAttribute('role', 'region'); b.setAttribute('aria-labelledby', b.closest('dialog').getAttribute('aria-labelledby')); }
+    else ['tabindex', 'role', 'aria-labelledby'].forEach(function (a) { b.removeAttribute(a); });
+  };
+  UI.whoBody = function (S) { // Who reported it, grouped by language, each group's count; not counted: the words alone
+    if (!S.outletsByLanguage) return '<p class="facts">' + esc(t('notCounted')) + '</p>'; // the words alone, no dash (R21)
     return S.outletsByLanguage.map(function (g) {
       return '<div class="group"><h3 class="label"' + la(g.lang) + '>' + esc(P.langName(g.lang)) + ' <b class="fig" dir="ltr">' + esc(P.count(g.outlets.length)) + '</b></h3><ul>' +
         g.outlets.map(function (x) { return '<li><span' + la('en') + '>' + esc(x.name) + '</span><span class="facts">' + figs(P.count(x.reports) + ' ' + t('figReports', { n: x.reports })) + '</span></li>'; }).join('') + '</ul></div>';
     }).join('');
   };
   UI.toast = function (text, o) { return '<p class="toast' + (o && o.static ? ' toast--static' : '') + '" role="status" aria-live="polite">' + (text ? icon('check', 'i--s') + esc(text) : '') + '</p>'; };
-  UI.loading = function (n) { // still blocks the shape of a row, announced
-    var one = '<span><i class="skel" style="width:92%;height:1.4em"></i><i class="skel" style="width:64%;height:1.4em;margin-top:6px"></i><i class="skel" style="width:40%;margin-top:12px"></i></span>';
-    return '<div class="loading" role="status"><span class="vh">' + esc(t('loading')) + '</span>' + new Array(n + 1).join(one) + '</div>';
+  // An area's one live region: drawn empty, its words written SAY_MS later (UI.fit), so it is announced; a region
+  // created with its words often is not (a11y H2). html: escaped markup; cls: 'vh' (read, not shown); role: status or alert; attrs (lang)
+  UI.status = function (html, cls, role, attrs) { return '<p class="' + (cls || 'vh') + '" role="' + (role || 'status') + '"' + (attrs || '') + ' data-say="' + esc(html) + '"></p>'; };
+  // still blocks the shape of a row, busy, hidden from assistive technology; the area's status says Loading (no status inside)
+  UI.loading = function (n) {
+    var one = '<span aria-hidden="true"><i class="skel" style="width:92%;height:1.4em"></i><i class="skel" style="width:64%;height:1.4em;margin-top:6px"></i><i class="skel" style="width:40%;margin-top:12px"></i></span>';
+    return '<div class="loading" aria-busy="true">' + new Array(n + 1).join(one) + '</div>';
   };
-  UI.empty = function (key, vars) { return '<p class="body msg">' + esc(t(key, vars)) + '</p>'; };
-  UI.error = function (key) { return '<div class="msg" role="alert">' + UI.state(t(key)) + UI.button(t('tryAgain')) + '</div>'; };
+  UI.loadingSay = function () { return UI.status(esc(t('loading'))); };
+  // the visible sentence is plain (text voice, ink: one empty form, R14); its words also go to the area's hidden status
+  UI.empty = function (key, vars) { var w = esc(t(key, vars)); return '<p class="body msg">' + w + '</p>' + UI.status(w); };
+  // the sentence into an alert drawn empty; Try again stays and turns busy in place (onClick, data-retry; a11y H4)
+  UI.error = function (key) { return '<div class="msg">' + UI.status(esc(t(key)), 'state', 'alert') + UI.button(t('tryAgain'), { attrs: ' data-retry' }) + '</div>'; };
 
   // ---- Navigation and the page shell ----
   var DEST = [['today', 'navToday', 'today.html'], ['stories', 'navStories', '#'], ['search', 'navSearch', 'search.html'], ['following', 'navFollowing', '#'], ['you', 'navYou', '#']];
-  UI.dests = function (o) { // the five as words: under the wordmark on a phone, along the masthead from 1024
+  // more: a Menu at the row's end for the destinations that do not fit (fitDests); the masthead's row only
+  UI.dests = function (o, more) { // the five as words: under the wordmark on a phone, along the masthead from 1024
     return '<ul class="dests">' + DEST.map(function (d) {
-      var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? P.navCount(moved) : null;
+      var cur = d[0] === o.current, moved = d[0] === 'following' ? P.data().followingMoved : 0, c = moved ? { visible: P.count(moved), name: P.navCount(moved).name } : null; // the number itself, never capped (DESIGN.md)
       return '<li><a class="dest' + (o.focus === d[0] ? ' is-focus' : '') + '" href="' + d[2] + '"' + (cur ? ' aria-current="page"' : '') +
         (c ? ' aria-label="' + esc(c.name) + '"' : '') + '>' + esc(t(d[1])) + (c ? '<span class="dest-n" aria-hidden="true" dir="ltr">' + esc(c.visible) + '</span>' : '') + '</a></li>';
-    }).join('') + '</ul>';
+    }).join('') + (more ? '<li class="dest-more" hidden><button type="button" class="dest" data-open="menu" aria-haspopup="dialog">' + icon('menu', 'i--s') + esc(t('menu')) +
+      '</button></li>' : '') + '</ul>';
   };
   // the way back, named; it keeps the page's theme, language and lens. href: where it goes when not the key's page
   UI.back = function (key, href) {
@@ -464,22 +605,24 @@
   UI.mast = function (o, bar) {
     return '<header class="mast"><div class="mast-row">' + UI.wordmark() + UI.scope() + '<button type="button" class="tb mast-menu" data-open="menu" aria-haspopup="dialog">' +
       icon('menu') + '<span>' + esc(t('menu')) + '</span></button></div><nav class="dests-nav" aria-label="' + esc(t('navLabel')) + '">' +
-      UI.dests(o) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
+      UI.dests(o, true) + '</nav><div class="mast-bar">' + (bar || '') + '</div></header>';
   };
   UI.menu = function (o) { // the sheet Menu opens: the five, one a line
     return UI.panel('menu', t('menu'), '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav>');
   };
   UI.tbar = function (o) { // a record's top: the way back (o.back, o.backHref), k of n (o.pos, markup), Share
-    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button></header>';
+    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</header>';
   };
   // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
-    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked }); };
+    var cur = o.lens || UI.lensNow(), bar = function () { return UI.lensBar({ lens: cur, locked: o.locked, pick: 'lenses' }); };
+    // the dock comes straight after the masthead and the top bar, so the bar is the next Tab stop; tokens.css shows it after main
     return '<div class="shell" data-kind="' + (o.kind || 'app') + '" data-lens-root data-keep data-lens="' + slotOf(cur) + '" data-cur="' + cur + '">' +
       '<a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.mast(o, bar()) + (o.kind === 'record' ? UI.tbar(o) : '') +
       '<div class="shell-grid"><div class="rail"><div class="rail-more">' + (o.rail || '') + '</div></div>' +
-      '<div class="col"><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + '<div class="dock">' + bar() + '</div>' + UI.footer() + '</div>' +
-      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + UI.menu(o) + '</div>';
+      '<div class="col"><div class="dock">' + bar() + '</div><main id="main" class="page" tabindex="-1">' + o.main + '</main>' + (o.foot || '') + UI.footer() + '</div>' +
+      '<aside class="detail" aria-label="' + esc(o.detailLabel || t('whoReported')) + '">' + (o.detail || '') + '</aside></div>' + UI.toast('') + UI.menu(o) +
+      UI.panel('lenses', dt('lens'), UI.lensBar({ lens: cur, locked: o.locked, solid: true })) + '</div>';
   };
   var FOOT = ['help', 'grievance', 'corrections', 'sources', 'privacy', 'terms'];
   UI.footLine = function () { var at = P.data().pulledAt; return '<p class="facts">' + esc(t('footLine', { when: P.day(at) + ' ' + P.time(at) })) + '</p>'; };
@@ -497,9 +640,8 @@
     if (!on || !st) return;
     var x = on.offsetLeft, from = st._x, ms = parseFloat(getComputedStyle(b).getPropertyValue('--t-seat')) || 0;
     st.style.width = on.offsetWidth + 'px';
-    st.style.translate = x + 'px 0';
+    st.style.translate = x + 'px ' + on.offsetTop + 'px'; // offsetTop: the sheet lists the lenses one a line
     st._x = x;
-    centre(on, instant);
     if (!instant && from != null && from !== x && ms && st.animate) stretch(st, Math.abs(x - from) / on.offsetWidth, ms);
   }
   // It stretches along its travel and relaxes as it lands, volume kept (sx·sy ≈ 1), from whatever scale it has now:
@@ -510,19 +652,6 @@
     if (st._s) st._s.cancel();
     st._s = st.animate([{ scale: sx + ' ' + sy }, { scale: (1 + s) + ' ' + 1 / (1 + s), offset: 0.3, easing: STRETCH_EASE },
       { scale: (1 - s * 0.18) + ' ' + (1 + s * 0.12), offset: 0.68, easing: STRETCH_EASE }, { scale: '1 1' }], { duration: ms, easing: 'cubic-bezier(0.2, 0, 0.3, 1)' });
-  }
-  // a set wider than the bar scrolls: the chosen lens comes to the centre, and an edge that hides more fades
-  function centre(on, instant) {
-    var t = on.parentNode;
-    if (t.scrollWidth <= t.clientWidth) return;
-    var k = on.getBoundingClientRect(), r = t.getBoundingClientRect();
-    t.scrollBy({ left: k.left + k.width / 2 - (r.left + r.width / 2), behavior: instant ? 'auto' : 'smooth' });
-  }
-  function fade(t) { // physical sides; right to left, scrollLeft runs from 0 down to -max
-    var max = t.scrollWidth - t.clientWidth, x = Math.abs(t.scrollLeft), left = getComputedStyle(t).direction === 'rtl' ? max - x : x, f = [];
-    if (max > 1 && left > 4) f.push('l');
-    if (max > 1 && max - left > 4) f.push('r');
-    if (f.length) t.parentNode.dataset.fade = f.join(' '); else delete t.parentNode.dataset.fade;
   }
   function settle(st) {
     if (st._a) { st._a.onfinish = null; st._a.cancel(); st._a = null; }
@@ -553,9 +682,18 @@
     scope.querySelectorAll('.bar').forEach(function (b) {
       b.dataset.lens = slotOf(slug);
       b.querySelectorAll('.lk').forEach(function (k) { var on = k.dataset.l === slug; k.setAttribute('aria-checked', String(on)); k.tabIndex = on ? 0 : -1; });
+      var one = b.querySelector('.lk-one'), ck = b.querySelector('.lk[aria-checked="true"]');
+      if (one && ck) { // the compact control carries the chosen lens: its shape, name, locked word and states
+        one.querySelector('.lk-one-l').innerHTML = ck.innerHTML;
+        ['aria-describedby', 'aria-busy'].forEach(function (a) { if (ck.hasAttribute(a)) one.setAttribute(a, ck.getAttribute(a)); else one.removeAttribute(a); });
+      }
       seat(b, instant);
     });
-    scope.querySelectorAll('.scope > [data-l]').forEach(function (x) { var on = x.dataset.l === slug; x.classList.toggle('on', on); x.toggleAttribute('aria-hidden', !on); });
+    scope.querySelectorAll('.scope').forEach(function (sc) { // one text node is announced; the stacked lines only show
+      sc.querySelectorAll(':scope > [data-l]').forEach(function (x) { var on = x.dataset.l === slug; x.classList.toggle('on', on); x.setAttribute('aria-hidden', 'true'); if (on) sc.dataset.say = x.textContent; });
+      var say = sc.querySelector('.scope-say');
+      if (say && say.textContent !== sc.dataset.say) say.textContent = sc.dataset.say;
+    });
     scope.querySelectorAll('[data-reads]').forEach(function (f) {
       var on = f.dataset.reads.split(' ').indexOf(slug) >= 0;
       f.classList.toggle('lit', on);
@@ -568,12 +706,12 @@
   function choose(k, instant, keep) {
     var scope = k.closest('[data-lens-root]');
     if (!scope) return;
-    setLens(scope, k.dataset.l, k.querySelector('.pane'), instant);
+    setLens(scope, k.dataset.l, k.querySelector('.pane') || k, instant); // Reader has no pane: it spreads from the segment
     if (keep && scope.hasAttribute('data-keep')) keepLens(k.dataset.l);
   }
   function onKey(e, keep) { // a radio group: arrows move and choose, in reading order (mirrored right to left); Home, End
     var k = e.target.closest && e.target.closest('.lk');
-    if (!k) return;
+    if (!k || e.altKey || e.metaKey || e.ctrlKey) return; // Alt+Left is the browser's back
     var ks = [].slice.call(k.parentNode.querySelectorAll('.lk')), i = ks.indexOf(k), rtl = getComputedStyle(k).direction === 'rtl';
     var step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
     var nx = e.key === 'Home' ? ks[0] : e.key === 'End' ? ks[ks.length - 1] : step ? ks[(i + step + ks.length) % ks.length] : null;
@@ -589,10 +727,13 @@
   function toast(root, text) {
     var el = root.querySelector('.toast:not(.toast--static)') || document.querySelector('.toast:not(.toast--static)');
     if (!el) return;
-    el.innerHTML = icon('check', 'i--s') + esc(text);
+    el.innerHTML = icon('check', 'i--s') + '<span' + lx(text) + '>' + esc(text) + '</span>';
     el.classList.add('is-on');
     clearTimeout(el.timer);
-    el.timer = setTimeout(function () { el.classList.remove('is-on'); }, TOAST_MS);
+    el.timer = setTimeout(function () {
+      el.classList.remove('is-on');
+      el.timer = setTimeout(function () { el.textContent = ''; }, parseFloat(getComputedStyle(el).getPropertyValue('--t-toast-out')) || 0);
+    }, TOAST_MS);
   }
   // a chip shows its group alone; All shows everything. Where the page has groups ([data-group], search's kinds) a chip
   // names a group; else it names a subject and filters rows
@@ -602,23 +743,131 @@
     if (groups.length) groups.forEach(function (g) { g.hidden = code !== 'all' && g.dataset.group !== code; });
     else scope.querySelectorAll('.row[data-subject]').forEach(function (r) { r.hidden = code !== 'all' && r.dataset.subject !== code; });
   }
-  function follow(root, el) { // the label and the state change in the same frame, then one line says so
-    var on = el.getAttribute('aria-pressed') !== 'true';
-    el.setAttribute('aria-pressed', String(on));
-    el.querySelector('span').textContent = t(on ? 'followingState' : 'follow');
-    if (on) toast(root, t('followingState'));
+  // Follow: busy in place (its word, aria-busy, aria-disabled; focus stays), then Following and the toast with no
+  // control (DESIGN.md; ruling R3 3C). D has no request, so the busy word shows FOLLOW_MS
+  var FOLLOW_MS = 600;
+  function followSet(el, w) {
+    el.querySelectorAll('.fw > span').forEach(function (s) { s.classList.toggle('on', s.dataset.w === w); });
+    var busy = /Busy$/.test(w), on = w === 'followingState';
+    ['aria-busy', 'aria-disabled'].forEach(function (a) { if (busy) el.setAttribute(a, 'true'); else el.removeAttribute(a); });
+    el.toggleAttribute('data-on', on);
+    if (on) { el.setAttribute('aria-haspopup', 'dialog'); el.setAttribute('aria-expanded', 'false'); } else { el.removeAttribute('aria-haspopup'); el.removeAttribute('aria-expanded'); }
   }
+  UI.followSet = followSet;
+  function follow(root, el) {
+    if (el.getAttribute('aria-busy') === 'true') return;
+    if (el.hasAttribute('data-on')) { UI.openFollowing(root, el); return; }
+    followSet(el, 'followBusy');
+    setTimeout(function () { followSet(el, 'followingState'); toast(root, t('followingState')); }, FOLLOW_MS);
+  }
+  // The panel's Unfollow: busy in place, then Follow again and the toast "Unfollowed." with no control (the control in
+  // place is the undo). The story's alert setting is kept, so a re-follow restores it (ruling C2)
+  function unfollow(root, el) {
+    followSet(el, 'unfollowBusy');
+    setTimeout(function () { followSet(el, 'follow'); toast(root, dt('unfollowed')); }, FOLLOW_MS);
+  }
+  // Pressing Following opens spec 02's panel: at compact (under 600, spec 05) the modal sheet, named by the story, with
+  // Close; from medium the non-modal panel anchored under the control, next in tab order, closing on Escape, on a press
+  // outside and when focus leaves it. aria-expanded says it is open; focus starts on the switch and returns to the control
+  var MEDIUM = 600; // spec 05's medium size class; tokens.css has no query at 600, so this is the one place it is written
+  UI.openFollowing = function (root, el) {
+    var open = el.nextElementSibling;
+    if (open && open.matches('dialog.panel--anchor[open]')) { open.close(); return; } // a second press closes it
+    var anchor = window.innerWidth >= MEDIUM, story = el.querySelector('.vh').textContent.trim(), w = document.createElement('div');
+    w.innerHTML = UI.panel(null, story, UI.followBody(el.dataset.alerts === 'on'), { anchor: anchor, lang: 'en' });
+    var d = w.firstChild;
+    d.opener = el;
+    el.setAttribute('aria-expanded', 'true');
+    if (anchor) { el.after(d); d.show(); place(d, el); } else { (el.closest('.shell') || root).appendChild(d); d.showModal(); UI.scrollStop(d.querySelector('.panel-body')); }
+    var outside = function (e) {
+      if (d.contains(e.target) || el.contains(e.target)) return; // a press on the control is its own: the second press closes
+      if (e.target.closest && e.target.closest('a,button,input,select,textarea,[tabindex]')) d.opener = null; // the press goes where it was aimed
+      d.close();
+    };
+    var gone = new AbortController(); // the document's and the window's listeners go with the panel, on one path
+    if (anchor) {
+      document.addEventListener('pointerdown', outside, { capture: true, signal: gone.signal });
+      window.addEventListener('resize', function () { d.close(); }, { signal: gone.signal }); // placed once: a resize closes it, never misplaces it
+      d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); d.close(); } });
+      // focus leaving closes it, but not to the control: the control's own press then closes it (ruling X4)
+      d.addEventListener('focusout', function (e) { var to = e.relatedTarget; if (to && !d.contains(to) && !el.contains(to)) { d.opener = null; d.close(); } });
+    }
+    d.addEventListener('close', function () { // the document's capture listener has returned focus already
+      gone.abort();
+      var again = el.nextElementSibling && el.nextElementSibling.matches('dialog.panel--anchor[open]'); // a newer panel is open
+      if (el.hasAttribute('aria-haspopup') && !again) el.setAttribute('aria-expanded', 'false'); // not after an Unfollow (it is Follow again)
+      d.remove();
+    });
+    d.querySelector('[role="switch"]').focus();
+  };
+  // under its control, its start on the control's start (mirrored right to left), kept inside the page's gutters
+  function place(d, el) {
+    var a = el.getBoundingClientRect(), op = d.offsetParent, o = (op && op !== document.body ? op : document.documentElement).getBoundingClientRect();
+    var g = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) || 0, vw = document.documentElement.clientWidth, wd = d.offsetWidth;
+    var x = getComputedStyle(el).direction === 'rtl' ? a.right - wd : a.left;
+    x = Math.max(g, Math.min(x, vw - wd - g));
+    d.style.left = (x - o.left) + 'px';
+    d.style.top = (a.bottom - o.top + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-2'))) + 'px';
+  }
+  function toggle(sw) { // a switch: its state and its word (the board's other forms are inputs, which the browser toggles)
+    var on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', String(on));
+    sw.querySelectorAll('.sw-w > span').forEach(function (s) { s.classList.toggle('on', s.dataset.w === (on ? 'on' : 'off')); });
+    var d = sw.closest('dialog');
+    if (d && d.opener && d.opener.hasAttribute('data-follow')) d.opener.dataset.alerts = on ? 'on' : 'off'; // the story's own setting
+  }
+  // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
+  function shared(el) {
+    var st = el.nextElementSibling;
+    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert">' + esc(dt('copyFailed')) + '</span>'; };
+  }
+  function share(el) {
+    var say = shared(el);
+    if (!navigator.clipboard) { setTimeout(function () { say(false); }); return; }
+    navigator.clipboard.writeText(location.href).then(function () { say(true); }, function () { say(false); });
+  }
+  // Try again: busy and disabled in place (focus stays on it); D has no request, so after RETRY_MS the screen's own
+  // 'retry' handler draws the loaded state and moves focus to the region's first visible heading. A failure would leave it as it was
+  var RETRY_MS = 600;
+  function retry(root, el) {
+    if (el.getAttribute('aria-busy') === 'true') return;
+    el.setAttribute('aria-busy', 'true'); el.setAttribute('aria-disabled', 'true');
+    setTimeout(function () { root.dispatchEvent(new CustomEvent('retry')); }, RETRY_MS);
+  }
+  function offBox(d, e) { var r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom; }
+  var scrimPressed = null; // the modal sheet whose scrim the current press began on
+  function onDown(e) { var d = e.target; scrimPressed = d.matches && d.matches('dialog.panel:modal') && offBox(d, e) ? d : null; }
   function onClick(root, e, keep) {
-    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow]');
+    var dg = e.target;
+    // a press on the scrim (outside the sheet's box) closes it (ruling R9), only when it began there: a drag from inside
+    // the sheet released on the scrim keeps it open (ruling X4)
+    if (dg.matches && dg.matches('dialog.panel:modal')) { if (scrimPressed === dg && offBox(dg, e)) dg.close(); return; }
+    var el = e.target.closest('.lk,[data-open],[data-close],.chip[data-subject],.chip-more,[data-share],[data-clear],[data-follow],[data-retry],.sw[role="switch"],[data-unfollow]');
+    root.querySelectorAll('.share-st').forEach(function (s) { if (s.previousElementSibling !== el) s.textContent = ''; });
     if (!el) return;
-    if (el.classList.contains('lk')) choose(el, e.detail === 0, keep); // a keyboard press (detail 0) swaps at once
-    else if (el.hasAttribute('data-open')) { var d = document.getElementById(el.dataset.open); d.opener = el; d.showModal(); }
+    if (el.classList.contains('lk')) { // a keyboard press (detail 0) swaps at once; in the sheet of lenses a tap, Enter or Space also closes it
+      choose(el, e.detail === 0, keep);
+      if (el.closest('dialog')) el.closest('dialog').close();
+    }
+    else if (el.hasAttribute('data-open')) { // a closed sheet has no layout, so its bar's drop is placed as it opens
+      var d = document.getElementById(el.dataset.open);
+      if (!d) return; // the component sheet's compact demos have no sheet to open
+      d.opener = el; d.showModal(); d.querySelectorAll('.bar').forEach(function (b) { seat(b, true); });
+      d.querySelectorAll('.panel-body').forEach(UI.scrollStop);
+    }
     else if (el.hasAttribute('data-follow')) follow(root, el);
+    else if (el.matches('.sw[role="switch"]')) toggle(el);
+    else if (el.hasAttribute('data-unfollow')) { var pd = el.closest('dialog'), ctl = pd && pd.opener; if (pd) pd.close(); if (ctl) unfollow(root, ctl); }
+    else if (el.hasAttribute('data-retry')) retry(root, el);
     else if (el.hasAttribute('data-clear')) { var q = el.parentNode.querySelector('input'); q.value = ''; q.focus(); }
-    else if (el.classList.contains('chip-more')) { el.parentNode.setAttribute('data-wrap', ''); UI.fitChips(el.parentNode); }
+    else if (el.classList.contains('chip-more')) { // the row opens; focus goes to the first chip it revealed
+      var first = el.parentNode.querySelector('.chip[data-subject][hidden]');
+      el.parentNode.setAttribute('data-wrap', ''); UI.fitChips(el.parentNode);
+      if (first) first.focus();
+    }
     else if (el.hasAttribute('data-close')) el.closest('dialog').close();
-    // ponytail: says `Link copied` only when the copy worked; no system share sheet on a static page
-    else if (el.hasAttribute('data-share')) { if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { toast(root, t('linkCopied')); }, function () {}); }
+    // ponytail: no system share sheet on a static page; the link is copied and the line by the control says so
+    else if (el.hasAttribute('data-share')) share(el);
     else select(el.closest('.cell, section, main') || root, el.dataset.subject);
   }
   UI.fitChips = function (row) { // the whole chips that fit on one line, then `{n} more`; opened or at 200% text: all, wrapped
@@ -633,24 +882,71 @@
     var n = chips.length, lang = row.closest('[lang]').lang;
     do { n -= 1; chips[n].hidden = true; more.textContent = t('more', { n: chips.length - n }, lang); } while (n > 1 && over(more));
   };
+  // the compact form where the names do not fit the bar: measured, not a breakpoint (320 with five, 200% text, long names)
+  function fitBar(b) {
+    if (!b.querySelector('.lk-one')) return;
+    delete b.dataset.compact;
+    var t = b.querySelector('.track');
+    if (t && t.scrollWidth > t.clientWidth + 1) b.dataset.compact = '';
+  }
+  // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways. Hidden from the end;
+  // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu
+  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px): there the row sizes to the five
+  function fitDests(d) {
+    var more = d.querySelector('.dest-more'), menu = more && more.querySelector('.dest');
+    if (!more) return;
+    var lis = [].slice.call(d.children).filter(function (li) { return li !== more; }), cs = getComputedStyle(d);
+    // over: the shown items' span, in sub-pixels, leaves under FIT_GUARD of the row's content box (rounding never clips one)
+    var over = function () {
+      var r = [].filter.call(d.children, function (li) { return !li.hidden; }).map(function (li) { return li.getBoundingClientRect(); });
+      var span = Math.max.apply(0, r.map(function (x) { return x.right; })) - Math.min.apply(0, r.map(function (x) { return x.left; }));
+      return span > d.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - FIT_GUARD;
+    };
+    var n = menu.querySelector('.dest-n');
+    if (n) n.remove();
+    menu.removeAttribute('aria-label');
+    lis.forEach(function (li) { li.hidden = false; });
+    more.hidden = true;
+    if ((d.closest('.shell') || document.body).clientWidth >= DESK || !over()) return;
+    more.hidden = false;
+    for (var i = lis.length - 1; i >= 0 && over(); i--) lis[i].hidden = true;
+    lis.forEach(function (li) { if (li.hidden) { li.hidden = false; if (over()) li.hidden = true; } });
+    var c = lis.filter(function (li) { return li.hidden && li.querySelector('.dest-n'); })[0];
+    if (c) {
+      menu.appendChild(c.querySelector('.dest-n').cloneNode(true));
+      menu.setAttribute('aria-label', menu.textContent.replace(c.querySelector('.dest-n').textContent, '').trim() + ', ' + c.querySelector('.dest').getAttribute('aria-label'));
+      for (var j = lis.length - 1; j >= 0 && over(); j--) lis[j].hidden = true; // the count made Menu wider
+    }
+  }
   function lensRoots(root) { return (root.matches('[data-lens-root]') ? [root] : []).concat([].slice.call(root.querySelectorAll('[data-lens-root]'))); }
   // after every draw and resize: chips fit, the bar's seat sits, a redrawn part takes the lens
+  var SAY_MS = 150; // long enough for assistive technology to have seen the region empty
   UI.fit = function (root) {
+    root.querySelectorAll('[data-say]').forEach(function (el) {
+      setTimeout(function () { if (el.dataset.say != null) { el.innerHTML = el.dataset.say; el.removeAttribute('data-say'); } }, SAY_MS);
+    });
     root.querySelectorAll('.chips').forEach(UI.fitChips);
+    root.querySelectorAll('dialog[open]:not(.panel--anchor) > .panel-body').forEach(UI.scrollStop);
     lensRoots(root).forEach(function (s) { setLens(s, s.dataset.cur || 'reader', null, true); });
     requestAnimationFrame(function () {
-      root.querySelectorAll('.bar').forEach(function (b) { seat(b, true); fade(b.querySelector('.track')); b.classList.add('placed'); });
-      root.querySelectorAll('.dests-nav .dests').forEach(fade);
+      root.querySelectorAll('.bar').forEach(function (b) { fitBar(b); seat(b, true); b.classList.add('placed'); });
+      root.querySelectorAll('.dests-nav .dests').forEach(fitDests);
     });
   };
+  // a prototype's placeholder link (href="#") goes nowhere, rather than jumping to the top (qa L8)
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href="#"]')) e.preventDefault(); });
   UI.wire = function (root, o) { // o: {keep: false} on the component sheet (its bars do not set the reader's lens)
     var keep = !o || o.keep !== false;
     defs();
+    root.addEventListener('pointerdown', onDown);
     root.addEventListener('click', function (e) { onClick(root, e, keep); });
     root.addEventListener('keydown', function (e) { onKey(e, keep); });
-    root.addEventListener('scroll', function (e) { if (e.target.classList && e.target.matches('.track, .dests-nav .dests')) fade(e.target); }, true);
+    // a row's ring is round the whole row (tokens.css): bring the row, not just its headline link or its hidden input,
+    // clear of the bar or of a scrolling sheet's edge
+    root.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.ri, .ch'); if (r) r.scrollIntoView({ block: 'nearest' }); });
     document.addEventListener('close', function (e) { if (e.target.opener) e.target.opener.focus(); }, true); // focus back to what opened it
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
+    if (document.fonts) document.fonts.addEventListener('loadingdone', function () { UI.fit(root); }); // a late face changes the names' widths, not the root's
   };
 
   // ---- Faces for P.ready: the families each script drawn on the page needs ----

@@ -28,7 +28,7 @@ async def get_source(session: AsyncSession, slug: str) -> Source:
     result = await session.execute(select(Source).where(Source.slug == slug))
     source = result.scalar_one_or_none()
     if source is None:
-        raise RuntimeError(f"source '{slug}' not seeded — run ingestion.seed first")
+        raise RuntimeError(f"source '{slug}' is not a row of sources (the registry, T-015)")
     return source
 
 
