@@ -42,7 +42,7 @@ import asyncio
 import json
 import uuid
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
@@ -206,11 +206,13 @@ async def plan(session: AsyncSession) -> tuple[list[Merge], list[Skip]]:
     return merges, skips
 
 
-async def apply(m: Merge) -> bool:
+async def apply(m: Merge, note: Callable[[AsyncSession], Awaitable[None]] | None = None) -> bool:
     """Fold one copy into its survivor, in one transaction. False when there is
     nothing to do: already merged, either record gone or itself merged, or (for a
     copy found by its articles' verdicts) the copy has gained an article nobody
-    judged since the plan was made."""
+    judged since the plan was made. `note` (tools/merge_duplicates' journal) is
+    handed the transaction once the fold is certain to be tried, under the lock,
+    before anything moves: if it raises, nothing does."""
     ids = {"a": str(m.absorbed), "s": str(m.survivor)}
     async with session_scope() as s:
         await s.execute(text(MATCH_OR_CREATE_LOCK))
@@ -225,6 +227,8 @@ async def apply(m: Merge) -> bool:
             return False
         if not m.whole and await _uncovered(s, [(m.absorbed, m.via or m.survivor)]):
             return False
+        if note is not None:
+            await note(s)
         # The fold keeps the newest news on the survivor's clock, not the
         # merge's: the rebuild below stamps now(), which would lift every
         # survivor of a backlog run to the top of the latest-first lists.
@@ -408,7 +412,7 @@ async def _served(
                 JOIN articles a ON a.id = m.article_id AND a.gist_embedding IS NOT NULL
                 WHERE e.merged_into IS NULL
                   AND e.first_seen_at > COALESCE(CAST(:end AS timestamptz), now()) - make_interval(days => :days)
-                  AND (CAST(:end AS timestamptz) IS NULL OR e.first_seen_at <= CAST(:end AS timestamptz))
+                  AND e.first_seen_at <= COALESCE(CAST(:end AS timestamptz), 'infinity')
                   AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
                   AND NOT (e.projection->'source_slugs') <@ CAST(:raw_feeds AS jsonb)
                 ORDER BY e.id, m.article_id

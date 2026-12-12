@@ -58,11 +58,10 @@ import os
 import random
 import uuid
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from itertools import zip_longest
 from pathlib import Path
-from typing import IO
 
 from sqlalchemy import select, text
 
@@ -70,6 +69,7 @@ from common.config import get_settings
 from common.db import session_scope
 from common.models import Article, Enrichment
 from correlation import consumer
+from correlation.merge import MATCH_OR_CREATE_LOCK
 from correlation.verify import Candidate, article_block, event_block, judge_story
 
 FUZZY = ("title_time", "headline_xlang", "embedding", "entity_overlap")
@@ -151,18 +151,39 @@ async def answered(rows: list[dict]) -> dict[str, list]:
 
 
 def _lines(path: Path) -> list[dict]:
-    """A JSONL file's entries; a line torn by a crash is skipped, and said."""
+    """A JSONL file's entries. A torn LAST line (a crash mid-write) is skipped,
+    and said; a torn line anywhere else is not a crash, and raises ValueError."""
     if not path.exists():
         return []
-    out, torn = [], 0
-    for line in path.read_text().splitlines():
+    text_ = path.read_text()
+    lines = text_.splitlines()
+    out = []
+    for n, line in enumerate(lines, 1):
         try:
             out.append(json.loads(line))
-        except json.JSONDecodeError:
-            torn += 1
-    if torn:
-        print(f"  {torn} torn line(s) in {path} skipped")
+        except json.JSONDecodeError as exc:
+            if n < len(lines) or text_.endswith("\n"):
+                raise ValueError(f"{path}:{n} is not a JSON line, and not the last") from exc
+            print(f"  {path}: a torn last line skipped (a crash mid-write)")
     return out
+
+
+_mended: set[Path] = set()
+
+
+def append_line(path: Path, entry: dict) -> None:
+    """One JSON line, on disk (flushed and synced) before this returns. A torn
+    tail a crash left is cut first, so a torn line is only ever the last."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path not in _mended and path.exists():
+        data = path.read_bytes()
+        if data and not data.endswith(b"\n"):
+            path.write_bytes(data[: data.rfind(b"\n") + 1])
+    _mended.add(path)
+    with path.open("a") as f:
+        f.write(json.dumps(entry, default=str) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def filed() -> dict[str, list]:
@@ -171,33 +192,37 @@ def filed() -> dict[str, list]:
 
 
 def _keep(article_id, event_id, same: float, follows: float | None, model: str) -> None:
-    """One answer, appended and closed (so flushed) as it comes: a crash loses at most the line it tore."""
-    VERDICTS.parent.mkdir(parents=True, exist_ok=True)
-    with VERDICTS.open("a") as f:
-        f.write(json.dumps({"article_id": str(article_id), "event_id": str(event_id), "same": same,
-                            "follows": follows, "model": model}) + "\n")
+    """One answer, on disk as it comes: a crash loses at most the line it tore."""
+    append_line(VERDICTS, {"article_id": str(article_id), "event_id": str(event_id), "same": same,
+                           "follows": follows, "model": model})
 
 
-async def _store_filed() -> int:
-    """--apply: the file's answers into event_match_verdicts, never over another mode's."""
-    rows = [{"a": v["article_id"], "e": v["event_id"], "n": v["same"], "s": v["follows"], "m": v["model"], "mode": MODE}
-            for v in _lines(VERDICTS)]
-    if rows:
-        async with session_scope() as s:
-            await s.execute(
-                text("INSERT INTO event_match_verdicts (article_id, event_id, noul, story_noul, model, mode) "
-                     "VALUES (:a, :e, :n, :s, :m, :mode) ON CONFLICT (article_id, event_id) DO NOTHING"),
-                rows,
-            )
-    return len(rows)
+async def store_verdicts(rows: list[dict]) -> int:
+    """Answers kept by a dry run into event_match_verdicts, never over an answer
+    on record (it may be newer). Rows: article_id, event_id, noul, story_noul,
+    gist_distance, model, mode. Returns how many went in."""
+    if not rows:
+        return 0
+    async with session_scope() as s:
+        return len((await s.execute(text(
+            "INSERT INTO event_match_verdicts (article_id, event_id, noul, story_noul, gist_distance, model, mode) "
+            "SELECT * FROM jsonb_to_recordset(CAST(:r AS jsonb)) AS r(article_id uuid, event_id uuid, noul float8, "
+            "story_noul float8, gist_distance float8, model text, mode text) "
+            "ON CONFLICT (article_id, event_id) DO NOTHING RETURNING 1"
+        ), {"r": json.dumps(rows)})).all())
 
 
-async def judge_all(rows: list[dict], cache: dict, budget: float) -> tuple[float, int]:
+def _filed_rows() -> list[dict]:
+    return [{"article_id": v["article_id"], "event_id": v["event_id"], "noul": v["same"], "story_noul": v["follows"],
+             "gist_distance": None, "model": v["model"], "mode": MODE} for v in _lines(VERDICTS)]
+
+
+async def judge_all(rows: list[dict], cache: dict, budget: float) -> tuple[float, int, int]:
     """Jev on every row without an answer, until `budget` (USD) is spent; each
-    answer goes to the file as it comes. Returns (spent, left unasked). The
-    check is before each call, so up to CONCURRENCY calls can land past it."""
+    answer goes to the file as it comes. Returns (spent, left unasked, failed).
+    The check is before each call, so up to CONCURRENCY calls can land past it."""
     todo = [r for r in rows if _key(r) not in cache]
-    sem, spent, unasked = asyncio.Semaphore(CONCURRENCY), [0.0], [0]
+    sem, spent, unasked, failed = asyncio.Semaphore(CONCURRENCY), [0.0], [0], [0]
 
     async def one(r: dict) -> None:
         block = article_block(source=r["source"], published_at=r["published_at"],
@@ -212,8 +237,9 @@ async def judge_all(rows: list[dict], cache: dict, budget: float) -> tuple[float
                     article_id=r["article_id"], block=block, candidates=[cand],
                     blocks={r["event_id"]: event_block(r["event_title"], r["event_summary"], r["first_seen_at"])},
                 )
-            except Exception as exc:  # noqa: BLE001 — unjudged this run, asked again on the next
-                print(f"  unjudged {r['membership']}: {type(exc).__name__}")
+            except Exception as exc:  # noqa: BLE001 — unjudged this run, asked again on the next; counted
+                print(f"  unjudged {r['membership']}: {type(exc).__name__}: {str(exc)[:120]}")
+                failed[0] += 1
                 return
         spent[0] += cost
         cache[_key(r)] = [verdicts[0].same, verdicts[0].follows, MODE]
@@ -222,7 +248,7 @@ async def judge_all(rows: list[dict], cache: dict, budget: float) -> tuple[float
     for i in range(0, len(todo), 200):
         await asyncio.gather(*(one(r) for r in todo[i : i + 200]))
         print(f"  judged {min(i + 200, len(todo))}/{len(todo)}  ${spent[0]:.3f}", flush=True)
-    return spent[0], unasked[0]
+    return spent[0], unasked[0], failed[0]
 
 
 def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> Path:
@@ -232,7 +258,9 @@ def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> P
     for r in rows:
         groups.setdefault(str(stratum(r)), []).append(r)
     rng = random.Random(SEED)
-    lanes = [rng.sample(g, len(g)) for _, g in sorted(groups.items())]
+    lanes = [g for _, g in sorted(groups.items())]
+    for g in lanes:
+        rng.shuffle(g)
     picked = [r for deal in zip_longest(*lanes) for r in deal if r is not None][:SAMPLE]
     with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else [])
@@ -241,8 +269,13 @@ def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> P
     return path
 
 
-def report(rows: list[dict], cache: dict, detach_below: float) -> Path:
+def report(rows: list[dict], cache: dict, detach_below: float, partial: bool = False) -> Path | None:
+    """The counts, a CSV of every judged membership and the founder's sample;
+    `partial` (the budget ran out, or calls failed) marks both files' names."""
     judged = [r for r in rows if _key(r) in cache]
+    if not judged:
+        print("0 rows judged: no CSV written")
+        return None
     by = Counter((r["match_type"], band(cache[_key(r)][0])) for r in judged)
     print(f"\n{len(rows)} fuzzy attaches in the window, {len(judged)} judged")
     print(f"{'tier':16}" + "".join(f"{name:>18}" for _, name in BANDS))
@@ -253,7 +286,7 @@ def report(rows: list[dict], cache: dict, detach_below: float) -> Path:
     follow = [r for r in moving if (cache[_key(r)][1] or 0) >= get_settings().prism_follow_up_min]
     print(f"\nat --detach-below {detach_below}: {len(moving)} would move, {len(follow)} of them as follow-ups of their record")
     OUT.mkdir(exist_ok=True)
-    path = OUT / f"repair_attaches_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.csv"
+    path = OUT / f"repair_attaches_{datetime.now(UTC):%Y%m%dT%H%M%SZ}{'_PARTIAL' if partial else ''}.csv"
     out = []
     for r in judged:
         same, story, mode = cache[_key(r)]
@@ -264,7 +297,7 @@ def report(rows: list[dict], cache: dict, detach_below: float) -> Path:
                     "article": r["article_id"], "source": r["source"],
                     "article_headline": r["headline"] or r["raw_title"], "article_published": r["published_at"]})
     with path.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(out[0]) if out else ["membership"])
+        w = csv.DictWriter(f, fieldnames=list(out[0]))
         w.writeheader()
         w.writerows(out)
     print(f"wrote {path}")
@@ -332,22 +365,35 @@ async def _detach_copies(s, event_id: uuid.UUID, article_id: uuid.UUID) -> list[
     return [(r.article_id, r.created_at) for r in rows]
 
 
-LOCK = "SELECT pg_advisory_xact_lock(hashtext('correlation.match_or_create'))"
 URL = "coalesce(ri.url_canonical, ri.url)"
 
 
-def open_journal(path: Path | None, tool: str) -> tuple[Path, IO[str]]:
-    """The --apply journal, opened for append; an OSError here refuses the run."""
+def open_journal(path: Path | None, tool: str) -> Path:
+    """The --apply journal's path, proved appendable; an OSError here refuses the run."""
     path = path or OUT / f"{tool}_journal_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
-    return path, path.open("a")
+    path.open("a").close()
+    return path
 
 
-def journal(f: IO[str], entry: dict) -> None:
-    """One line, on disk before the change it describes commits."""
-    f.write(json.dumps(entry, default=str) + "\n")
-    f.flush()
-    os.fsync(f.fileno())
+journal = append_line  # a journal line is on disk before the change it describes commits
+
+
+async def revert_journal(path: Path, revert: Callable[[dict], Awaitable[str]], name: Callable[[dict], str]) -> int:
+    """Every entry of a journal, newest first. Non-zero when the journal is
+    missing or empty, or when any entry was skipped."""
+    entries = _lines(path)
+    if not entries:
+        print(f"refusing: {path} is missing or empty")
+        return 1
+    said = Counter()
+    for n, entry in reversed(list(enumerate(entries, 1))):
+        out = await revert(entry)
+        said[out.split(":")[0]] += 1
+        print(f"  {n}: {name(entry)}: {out}", flush=True)
+    print(f"{len(entries)} journal entries read from {path}, newest first: "
+          + ", ".join(f"{k} {v}" for k, v in said.most_common()))
+    return 0 if set(said) == {"restored"} else 1
 
 
 async def _before_move(s, r: dict) -> dict:
@@ -373,7 +419,7 @@ async def move(r: dict, same: float, story: float | None,
     already moved. `note` gets what a revert needs, inside the transaction:
     if it raises, nothing moves."""
     async with session_scope() as s:
-        await s.execute(text(LOCK))
+        await s.execute(text(MATCH_OR_CREATE_LOCK))
         before = await _before_move(s, r) if note else None
         gone = (
             await s.execute(
@@ -384,8 +430,6 @@ async def move(r: dict, same: float, story: float | None,
         ).first()
         if gone is None:
             return None
-        if note:
-            note(before)
         copies = await _detach_copies(s, r["event_id"], r["article_id"])
         if copies is None:  # the record's founder is this very article: nothing to move
             raise _SameAsFounder
@@ -424,6 +468,9 @@ async def move(r: dict, same: float, story: float | None,
             )
         for event_id in {r["event_id"], landed}:
             await consumer._rebuild_projection(event_id, s, touch=False)
+        if note:  # last, still inside the transaction: the line is on disk before the move commits
+            left = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), {"e": str(r["event_id"])})).scalar()
+            note({**before, "image_left": left})
     for event_id in {r["event_id"], landed}:
         await consumer.mark_event_dirty(event_id)
     return landed, is_new
@@ -434,9 +481,11 @@ async def revert_move(entry: dict) -> str:
     e, rows = entry["event_id"], entry["memberships"]
     ids, arts = [m["id"] for m in rows], [m["article_id"] for m in rows]
     async with session_scope() as s:
-        await s.execute(text(LOCK))
+        await s.execute(text(MATCH_OR_CREATE_LOCK))
         if (await s.execute(text("SELECT 1 FROM event_memberships WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": ids})).first():
             return "skipped: never moved (its transaction rolled back), or already reverted"
+        if (await s.execute(text("SELECT merged_into FROM events WHERE id = :e"), {"e": e})).scalar() is not None:
+            return "skipped: the record it left has been folded into another since; revert that fold first"
         homes = {str(x) for x in (await s.execute(
             text("SELECT event_id FROM event_memberships WHERE article_id = ANY(CAST(:a AS uuid[]))"), {"a": arts}
         )).scalars().all()} - {e}
@@ -451,7 +500,8 @@ async def revert_move(entry: dict) -> str:
                              "jsonb_populate_recordset(NULL::event_memberships, CAST(:r AS jsonb))"), {"r": json.dumps(rows)})
         await s.execute(text("INSERT INTO event_entities SELECT * FROM jsonb_populate_recordset(NULL::event_entities, "
                              "CAST(:r AS jsonb)) ON CONFLICT DO NOTHING"), {"r": json.dumps(entry["event_entities"])})
-        await s.execute(text("UPDATE events SET image_url = :i WHERE id = :e"), {"i": entry["image_url"], "e": e})
+        await s.execute(text("UPDATE events SET image_url = :i WHERE id = :e AND image_url IS NOT DISTINCT FROM :left"),
+                        {"i": entry["image_url"], "e": e, "left": entry["image_left"]})  # unless it changed since
         emptied = set((await s.execute(text(
             "UPDATE events x SET merged_into = :e WHERE x.id = ANY(CAST(:h AS uuid[])) "
             "AND NOT EXISTS (SELECT 1 FROM event_memberships m WHERE m.event_id = x.id) RETURNING x.id::text"
@@ -467,11 +517,7 @@ async def revert_move(entry: dict) -> str:
 
 
 async def _revert(path: Path) -> int:
-    entries = _lines(path)
-    for n, entry in reversed(list(enumerate(entries, 1))):
-        print(f"  {n}: {entry['event_id']} <- {entry['article_id']}: {await revert_move(entry)}", flush=True)
-    print(f"{len(entries)} journal entries read from {path}, newest first")
-    return 0
+    return await revert_journal(path, revert_move, lambda e: f"{e['event_id']} <- {e['article_id']}")
 
 
 async def main(argv: list[str] | None = None) -> int:
@@ -492,7 +538,7 @@ async def main(argv: list[str] | None = None) -> int:
             print("refusing: PRISM_EVENT_VERIFY must be 'confirm' here, or re-homed articles would be matched the old way")
             return 1
         try:
-            jpath, jfile = open_journal(a.journal, "repair_attaches")
+            jpath = open_journal(a.journal, "repair_attaches")
         except OSError as exc:
             print(f"refusing: the journal cannot be opened for append ({exc})")
             return 1
@@ -507,20 +553,28 @@ async def main(argv: list[str] | None = None) -> int:
     if a.count_only:
         print(f"would ask Jev {todo} times (one membership a call); none asked")
         return 0
-    spent, unasked = await judge_all(rows, cache, a.budget_usd)
-    print(f"Jev: ${spent:.3f} this run" + (f"; {unasked} left unasked at the ${a.budget_usd:.2f} budget" if unasked else ""))
-    report(rows, cache, a.detach_below)
+    spent, unasked, failed = await judge_all(rows, cache, a.budget_usd)
+    print(f"Jev: ${spent:.3f} this run")
+    if unasked:
+        print(f"budget exhausted (${a.budget_usd:.2f}): {unasked} left unasked")
+    if failed:
+        print(f"{failed} failed: unjudged, asked again on the next run")
+    report(rows, cache, a.detach_below, partial=bool(unasked or failed))
+    if unasked or failed:
+        print("incomplete: the CSV and sample are marked PARTIAL; nothing applied")
+        return 1
     if not a.apply:
         print("dry run — pass --apply to move")
         return 0
-    print(f"kept {await _store_filed()} filed answers in event_match_verdicts (mode '{MODE}')")
+    print(f"kept {await store_verdicts(_filed_rows())} filed answers in event_match_verdicts (mode '{MODE}'); "
+          "the rest were on record already")
     todo = [r for r in rows if _key(r) in cache and cache[_key(r)][0] < a.detach_below]
     todo = todo[: a.limit] if a.limit is not None else todo
     outcome = Counter()
     for r in todo:
         same, story, _ = cache[_key(r)]
         try:
-            done = await move(r, same, story, note=lambda entry: journal(jfile, entry))
+            done = await move(r, same, story, note=lambda entry: journal(jpath, entry))
         except _SameAsFounder:
             outcome["kept: a copy of the record's founding article"] += 1
             continue
@@ -535,7 +589,6 @@ async def main(argv: list[str] | None = None) -> int:
         else:
             outcome["founded a record" if done[1] else "joined another record"] += 1
     print(f"{len(todo)} to move: " + ", ".join(f"{n} {k}" for k, n in outcome.items()))
-    jfile.close()
     print(f"journal: {jpath}")
     return 0
 

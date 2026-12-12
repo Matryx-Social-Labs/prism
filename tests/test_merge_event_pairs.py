@@ -13,6 +13,7 @@ database test filters the plan down to the records it made.
 
 import math
 import random
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -277,14 +278,14 @@ def test_overlapping_windows_never_chain_a_merge():
     """A record first seen near a window edge is planned in two windows: it takes
     its most certain merge once, and a merge whose survivor is folded elsewhere
     (or whose copy is someone's survivor) waits for the next run."""
-    a, b, c, d = (uuid.uuid4() for _ in range(4))
+    a, b, c, d, e = (uuid.uuid4() for _ in range(5))
 
     def m(x, y, p):
         return merge.Merge(absorbed=x, survivor=y, noul=p, via=None, whole=True)
 
-    kept, held = merge_duplicates.one_star([m(b, c, 0.9), m(a, b, 0.95), m(a, b, 0.95), m(d, c, 0.88)])
+    kept, held = merge_duplicates.one_star([m(b, c, 0.9), m(a, b, 0.95), m(a, b, 0.95), m(d, c, 0.88), m(e, a, 0.8)])
     assert kept == [m(a, b, 0.95), m(d, c, 0.88)]
-    assert held == [m(b, c, 0.9)]
+    assert held == [m(b, c, 0.9), m(e, a, 0.8)], "b is a survivor; a is folded already"
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -345,3 +346,5 @@ async def test_count_only_for_records_asks_no_one_and_says_its_figure_is_a_floor
     out = capsys.readouterr().out
     assert asked == [] and list(tmp_path.iterdir()) == []
     assert "a floor" in out, out
+    pairs = re.search(r"about at least (\d+) pairs", out)
+    assert pairs and int(pairs.group(1)) >= 1, out  # this test's pair, at least

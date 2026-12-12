@@ -4,7 +4,6 @@ development — and the record it left is put back as it was without it."""
 
 import csv
 import datetime as dt
-import json
 import uuid
 
 import pytest
@@ -14,7 +13,7 @@ from sqlalchemy import text
 import correlation.verify as verify
 from common.config import get_settings
 from common.db import session_scope
-from common.decisions import Decisions, NoulAnswer
+from common.decisions import Decisions, NoulAnswer, Usage
 from tests.test_verified_tier import _db_reachable
 from tools import repair_attaches
 
@@ -187,12 +186,18 @@ async def test_a_copy_pulled_back_by_url_is_loaded_again(swept):
     assert row["membership"] in {r["membership"] for r in await repair_attaches.load(61)}
 
 
-def _counting(calls: list, same: float = 0.1, follows: float = 0.2):
+def _counting(calls: list, same: float = 0.1, follows: float = 0.2, cost: float = 0.0):
     async def jev(state, questions, **_):
         calls.append(state["ARTICLE"])
         return Decisions(answers={k: NoulAnswer(noul=same if k.startswith("same") else follows) for k in questions},
-                         model="typesafe/jev-test")
+                         model="typesafe/jev-test", usage=Usage(cost=cost))
     return jev
+
+
+def _row() -> dict:
+    return {"membership": uuid.uuid4(), "article_id": uuid.uuid4(), "event_id": uuid.uuid4(), "source": "t_a",
+            "published_at": WHEN, "headline": FOLLOW_UP, "raw_title": FOLLOW_UP, "article_summary": "",
+            "event_title": FOUNDER, "event_summary": FOUNDER, "first_seen_at": WHEN}
 
 
 async def _loaded(row) -> list[dict]:
@@ -237,13 +242,41 @@ async def test_a_verdict_on_record_in_any_mode_is_reused_and_says_which(swept):
 
 async def test_the_judge_is_not_asked_past_the_budget(monkeypatch, tmp_path):
     monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    monkeypatch.setattr(repair_attaches, "CONCURRENCY", 1)  # one call at a time: the stop lands exactly
     calls: list = []
-    monkeypatch.setattr(verify, "decide", _counting(calls))
-    row = {"membership": uuid.uuid4(), "article_id": uuid.uuid4(), "event_id": uuid.uuid4(), "source": "t_a",
-           "published_at": WHEN, "headline": FOLLOW_UP, "raw_title": FOLLOW_UP, "article_summary": "",
-           "event_title": FOUNDER, "event_summary": FOUNDER, "first_seen_at": WHEN}
-    assert await repair_attaches.judge_all([row], {}, budget=0.0) == (0.0, 1)
-    assert calls == []
+    monkeypatch.setattr(verify, "decide", _counting(calls, cost=0.001))
+    spent, unasked, failed = await repair_attaches.judge_all([_row() for _ in range(5)], {}, budget=0.0025)
+    assert (len(calls), unasked, failed) == (3, 2, 0) and spent == pytest.approx(0.003)
+
+
+async def test_a_judge_that_fails_makes_the_run_fail(monkeypatch, tmp_path, capsys, swept):
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+
+    async def dead_key(state, questions, **_):
+        raise PermissionError("401: no key")
+
+    monkeypatch.setattr(verify, "decide", dead_key)
+    assert await repair_attaches.main(["--days", "61"]) == 1, "a dead key must not look like a clean run"
+    assert " failed" in capsys.readouterr().out
+
+
+async def test_a_torn_last_line_is_dropped_before_the_next_append(tmp_path):
+    path = tmp_path / "v.jsonl"
+    path.write_text('{"n": 1}\n{"n": 2, "tor')  # a crash mid-line
+    assert repair_attaches._lines(path) == [{"n": 1}]
+    repair_attaches.append_line(path, {"n": 3})
+    assert repair_attaches._lines(path) == [{"n": 1}, {"n": 3}]
+    path.write_text('{"n": 1}\n{"n": 2, "tor\n{"n": 3}\n')
+    with pytest.raises(ValueError):
+        repair_attaches._lines(path)  # a torn line in the middle is not a crash: stop
+
+
+async def test_apply_refuses_when_the_journal_cannot_be_opened(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    (tmp_path / "a-file").write_text("")
+    assert await repair_attaches.main(["--apply", "--journal", str(tmp_path / "a-file" / "j.jsonl")]) == 1
+    assert "refusing" in capsys.readouterr().out
 
 
 async def test_count_only_asks_no_one_and_writes_nothing(monkeypatch, tmp_path, capsys, swept):
@@ -280,17 +313,16 @@ async def test_a_move_whose_journal_line_cannot_be_written_does_not_happen(monke
     assert await _home(row) == row["event_id"], "the line is written before the move commits"
 
 
-async def test_a_journalled_move_is_reverted(monkeypatch, swept):
+async def test_a_journalled_move_is_reverted(monkeypatch, tmp_path, swept):
     row, _, actor = swept
     monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
     monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
-    entries: list[dict] = []
-    landed, founded = await repair_attaches.move(row, 0.1, 0.92, note=entries.append)
+    path = tmp_path / "journal.jsonl"
+    assert await repair_attaches._revert(path) == 1, "no journal: nothing to revert is a failure"
+    landed, founded = await repair_attaches.move(row, 0.1, 0.92, note=lambda e: repair_attaches.journal(path, e))
     assert founded and await _home(row) is None
     try:
-        entry = json.loads(json.dumps(entries[0], default=str))  # as the journal file holds it
-        said = await repair_attaches.revert_move(entry)
-        assert said.startswith("restored"), said
+        assert await repair_attaches._revert(path) == 0
         assert await _home(row) == row["event_id"]
         async with session_scope() as s:
             back = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), {"e": str(row["event_id"])})).scalar()
@@ -299,7 +331,7 @@ async def test_a_journalled_move_is_reverted(monkeypatch, swept):
                                     {"e": str(row["event_id"]), "n": str(actor)})).scalar_one() == 1
             emptied = (await s.execute(text("SELECT merged_into FROM events WHERE id = :e"), {"e": str(landed)})).scalar()
             assert emptied == row["event_id"], "the record the move founded is empty: it redirects home"
-        assert (await repair_attaches.revert_move(entry)).startswith("skipped"), "a revert runs once"
+        assert await repair_attaches._revert(path) == 1, "a revert runs once; a skipped entry fails the run"
     finally:
         async with session_scope() as s:
             # Emptied by the revert; the fixture's cleanup finds it otherwise (through its members).

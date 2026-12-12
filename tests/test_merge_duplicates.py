@@ -376,7 +376,7 @@ async def test_a_merged_copy_hands_its_story_place_to_the_survivor():
     assert await _scalar("SELECT anchor_event_id FROM stories WHERE id = :i", i=story) == survivor
 
 
-async def test_a_journalled_fold_is_reverted_with_what_the_copy_held():
+async def test_a_journalled_fold_is_reverted_with_what_the_copy_held(tmp_path):
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
@@ -401,12 +401,13 @@ async def test_a_journalled_fold_is_reverted_with_what_the_copy_held():
     await _rebuild_projection(survivor)
     await _rebuild_projection(absorbed)
     merges, _ = await _mine(absorbed)
+    path = tmp_path / "journal.jsonl"
+    note = merge_duplicates.journaller(path, merges[absorbed])
 
-    entry = await merge_duplicates.snapshot_fold(merges[absorbed])
-    assert await merge.apply(merges[absorbed]) is True
-    entry = json.loads(json.dumps(entry, default=str))  # as the journal file holds it
-    said = await merge_duplicates.revert_fold(entry)
-    assert said.startswith("restored"), said
+    assert await merge.apply(merges[absorbed], note=note) is True
+    assert await merge.apply(merges[absorbed], note=note) is False
+    assert len(path.read_text().splitlines()) == 1, "a fold that does not happen leaves no line"
+    assert await merge_duplicates._revert(path) == 0
 
     assert await _scalar("SELECT merged_into FROM events WHERE id = :a", a=absorbed) is None
     assert await _scalar("SELECT match_type FROM event_memberships WHERE article_id = :f AND event_id = :a",
@@ -419,4 +420,4 @@ async def test_a_journalled_fold_is_reverted_with_what_the_copy_held():
     assert await _scalar("SELECT count(*) FROM event_links WHERE from_event_id = :a AND to_event_id = :o", a=absorbed, o=other) == 1
     assert await _scalar("SELECT count(*) FROM agent_sessions WHERE event_id = :a", a=absorbed) == 1
     assert await _scalar("SELECT projection->>'source_count' FROM events WHERE id = :s", s=survivor) == "1"
-    assert (await merge_duplicates.revert_fold(entry)).startswith("skipped"), "a revert runs once"
+    assert await merge_duplicates._revert(path) == 1, "a revert runs once; a skipped entry fails the run"
