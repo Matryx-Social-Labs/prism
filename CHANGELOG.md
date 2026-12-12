@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.96] - 2026-12-12
+
+### Fixed — Urdu is set in Noto Nastaliq Urdu and Noto Naskh Arabic on desktop browsers (T-008-c)
+- **`web/src/app/layout.tsx`, `web/src/app/globals.css`:** the three Latin faces' metric fallbacks
+  (`Newsreader Fallback` on Times New Roman, `Anek Latin Fallback` and `Geist Mono Fallback` on Arial) are now
+  written by hand with a `unicode-range` that leaves out the Arabic blocks; next/font's own, which have no
+  range, are switched off. Those local faces carry Arabic glyphs on macOS and Windows and sit ahead of every
+  script face, so an Urdu quote was drawn in Times New Roman and Urdu body text in Arial, and the page's
+  Nastaliq and Naskh faces never loaded. Measured on production before, and on a production build after, in
+  Chromium on macOS: the quote went from 102 Times New Roman glyphs to Noto Nastaliq Urdu, body and outlet rows
+  from Arial to Noto Naskh Arabic. An iPhone simulator already showed Nastaliq before and shows the same after.
+  Windows and Android were not measured. The metric numbers are next's own, so Latin text and every Indian
+  script draw as before; the Urdu line heights (1.8 on headings, 2 on running text) were measured with the
+  real face and hold.
+- **`web/src/app/fonts.test.ts`:** fails if a font call brings back an unranged fallback or a fallback's range
+  reaches an Arabic block.
+
 ## [0.0.141.95] - 2026-12-12
 
 ### Changed — the two repair tools dry-run on a read-only role and journal what they apply (T-063 phase 1a)
