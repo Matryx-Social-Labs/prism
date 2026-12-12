@@ -3304,6 +3304,8 @@ export interface components {
              */
             facets: components["schemas"]["FacetCountOut"][];
             first?: components["schemas"]["StoryEndOut"] | null;
+            /** Id */
+            id: string;
             /**
              * Indexable
              * @default false

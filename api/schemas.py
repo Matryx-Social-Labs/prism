@@ -870,6 +870,7 @@ class CastRef(BaseModel):
 
 
 class TrendingStoryDetail(BaseModel):
+    id: str  # the served story's id, the same for every reader (POST /me/reads takes it)
     slug: str
     canonical_slug: str  # if != the requested slug, the client should redirect
     label: str

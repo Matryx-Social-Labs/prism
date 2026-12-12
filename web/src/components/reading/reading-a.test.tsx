@@ -25,7 +25,7 @@ const edge = (over: Partial<StoryEdge> = {}): StoryEdge => ({
 
 function story(over: Partial<TrendingStoryDetail> = {}): TrendingStoryDetail {
   return {
-    slug: "s", canonical_slug: "s", label: "Jamui harassment case", photos: [], outlets: [], cast: [], sector: "politics",
+    id: "story-1", slug: "s", canonical_slug: "s", label: "Jamui harassment case", photos: [], outlets: [], cast: [], sector: "politics",
     source_count: 4, velocity: 1, status: "active", timeline_cast: [], branches: null, related: [], boundary_status: "provisional",
     developments: [dev("b", "2026-09-22", "Newest on the page", 1), dev("a", "2026-09-19", "Older on the page", 3, true)],
     next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 }, facets: [], latest: null, first: null, indexable: false,
