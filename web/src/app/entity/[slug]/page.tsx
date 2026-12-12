@@ -132,7 +132,7 @@ export default async function EntityHubPage({ params, searchParams }: Params) {
               {kind && <p className="p-eyebrow">{kind}</p>}
               <PageTitle>{entity.name}</PageTitle>
               {/* Who they are, as the articles put it — never a title we supplied. */}
-              {page.role && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>As the articles put it: {page.role}</p>}
+              {page.role && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>As the reports put it: {page.role}</p>}
               <MetaLine items={[quoteCount > 0 && count(quoteCount, "quote", "quotes"), reportedCount > 0 && `${reportedCount} reported`, stories]} />
               {entity.aliases.length > 0 && (
                 <p style={{ font: "400 13px/1.5 var(--font-read)", color: "var(--ink-3)" }}>Also written {entity.aliases.slice(0, 4).join(" · ")}</p>
@@ -146,7 +146,7 @@ export default async function EntityHubPage({ params, searchParams }: Params) {
                 sub={before ? "older stories · newest first" : records.length < record_count ? `newest first · the latest ${records.length}` : records.length > 1 ? "newest first" : undefined}
               />
               {records.length === 0 ? (
-                <EmptyState title="No stories name this actor yet">A story joins this page when a report on it names {entity.name}.</EmptyState>
+                <EmptyState title={`No story names ${entity.name} yet`}>A story joins this page when a report on it names {entity.name}.</EmptyState>
               ) : (
                 <ol className="p-print grid grid-cols-[minmax(0,1fr)] gap-3">
                   {records.map((item) => (

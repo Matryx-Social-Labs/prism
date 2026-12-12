@@ -36,8 +36,8 @@ export default async function CorrectionsPage() {
           <PageTitle>Corrections</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
             When a story is wrong, it is fixed and says so: the date, why, and what was wrong. Prism keeps every
-            earlier version, and this page lists every correction, newest first. A story that changed because new
-            reports arrived is not a correction; its earlier versions are on the story itself.
+            earlier version of a story, and this page lists every correction, newest first. A story that changed because new
+            reports arrived is not a correction; its earlier versions are on its own page.
           </p>
         </header>
         {list === null ? (

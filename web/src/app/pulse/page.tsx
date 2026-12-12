@@ -97,7 +97,7 @@ export default function PulsePage() {
             )}
             {board.read.length > 0 && (
               <section aria-labelledby="read-title" className="grid content-start gap-2">
-                <SectionHead id="read-title" title="The read" hint="Written by Prism's model from the rows on this board, and nothing else." />
+                <SectionHead id="read-title" title="Summary" hint="Written by software from the rows on this board, and nothing else." />
                 {board.read.map((line, i) => (
                   <p key={i} className="max-w-[60ch]" style={{ font: "var(--t-body)" }}>{line}</p>
                 ))}

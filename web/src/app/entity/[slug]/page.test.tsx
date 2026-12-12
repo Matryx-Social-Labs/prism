@@ -82,7 +82,7 @@ describe("/entity/[slug] — what they said", () => {
     expect(screen.getAllByRole("link", { name: "How it was checked" })[0]).toHaveAttribute("href", "/story/e-q1/quote/q1");
     expect(screen.getByRole("link", { name: "Record q1" })).toHaveAttribute("href", "/story/e-q1");
     // Who they are as the articles put it, and the counts, quotes apart from reports.
-    expect(screen.getByText("As the articles put it: Deputy Chief Minister")).toBeInTheDocument();
+    expect(screen.getByText("As the reports put it: Deputy Chief Minister")).toBeInTheDocument();
     expect(screen.getByText("2 quotes")).toBeInTheDocument();
     expect(screen.getByText("1 reported")).toBeInTheDocument();
   });
