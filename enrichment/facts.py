@@ -78,6 +78,36 @@ def _significant_digits(quantity: float) -> str:
     return re.sub(r"\D", "", format(Decimal(repr(quantity)), "f")).strip("0")
 
 
+# Scale words of an Indian amount, matched at the word's start so an attached
+# suffix passes (லட்சம், కోట్ల). English plus the bench's 13 languages.
+_SCALES = {
+    10**7: "crore करोड़ करोड कोटि कोटी কোটি କୋଟି કરોડ ਕਰੋੜ ಕೋಟಿ కోట கோடி കോടി کروڑ",
+    10**5: "lakh लाख লাখ লক্ষ ଲକ୍ଷ લાખ ਲੱਖ ಲಕ್ಷ లక్ష லட்ச ലക്ഷ لاکھ",
+    10**3: "thousand हज़ार हजार হাজার হাজাৰ ହଜାର હજાર ਹਜ਼ਾਰ ਹਜਾਰ ಸಾವಿರ వేల వెయ్య ஆயிர ആയിര ہزار",
+    10**2: "hundred",
+}
+_SCALE = {_norm(w).casefold(): scale for scale, words in _SCALES.items() for w in words.split()}
+_SCALED_PART = re.compile(
+    rf"(\d[\d,]*(?:\.\d+)?)\s*({'|'.join(sorted(map(re.escape, _SCALE), key=len, reverse=True))})\S*"
+)
+
+
+def _scaled_amounts(span: str) -> set[Decimal]:
+    """Amounts written in scale-word parts ("2 crore 75 lakh"): consecutive
+    number+scale parts with only spaces between them. A scale above the running
+    total multiplies it ("২ হাজার ৯৯২ কোটি" is 2,992 crore)."""
+    span = span.casefold()
+    amounts, total, end = set(), Decimal(0), 0
+    for m in _SCALED_PART.finditer(span):
+        if span[end:m.start()].strip():
+            total = Decimal(0)
+        n, scale = Decimal(m[1].replace(",", "")), _SCALE[m[2]]
+        total = (total + n) * scale if scale > total else total + n * scale
+        amounts.add(total)
+        end = m.end()
+    return amounts
+
+
 def _identifier_reject(value: str, folded: tuple[str, ...]) -> str | None:
     if not re.search(r"\d", value):
         return "identifier_no_digit"
@@ -121,9 +151,11 @@ def _figure_reject(fig: Figure, hay: tuple[str, ...]) -> str | None:
         return "figure_not_verbatim"
     # The quantity must BE one of the span's numbers, not a piece of one (7 is
     # not in "174"). Magnitude and relevance (2024 in "In 2024, 174 died") are
-    # labelled in phase 2, not checked here.
+    # labelled in phase 2, not checked here. Or it is one amount written in
+    # scale-word parts ("2 crore 75 lakh"); separate counts never add up.
     tokens = {re.sub(r"\D", "", t).strip("0") for t in re.findall(r"\d[\d,.]*", span)}
-    if tokens and _significant_digits(fig.quantity) not in tokens:
+    digits_match = _significant_digits(fig.quantity) in tokens
+    if tokens and not digits_match and Decimal(repr(fig.quantity)) not in _scaled_amounts(span):
         return "figure_quantity_mismatch"
     return None
 

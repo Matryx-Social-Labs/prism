@@ -176,6 +176,39 @@ def test_a_quantity_equal_to_one_number_in_its_span_is_kept(quantity, span):
     assert len(out.figures) == 1, rejects
 
 
+@pytest.mark.parametrize(
+    ("quantity", "span"),
+    [  # the three rejected in the T-012 phase 2 bench (diag-1 §4)
+        (29_920_600_000, "প্রায় ২ হাজার ৯৯২ কোটি ৬ লাখ টাকা"),
+        (27_500_000, "୨ କୋଟି ୭୫ ଲକ୍ଷ ଟଙ୍କା"),
+        (33_000_000, "୩ କୋଟି ୩୦ ଲକ୍ଷ ଟଙ୍କା"),
+    ],
+)
+def test_an_amount_written_in_scale_word_parts_is_kept(quantity, span):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "amount", "unit": "INR", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"খবর: {span}।")
+
+    assert len(out.figures) == 1, rejects
+
+
+@pytest.mark.parametrize(
+    ("quantity", "span"),
+    [  # separate counts or amounts are not parts of one amount
+        (180, "174 passengers"),
+        (5, "2 injured, 3 dead"),
+        (27_500_000, "₹2 crore for roads and ₹75 lakh for schools"),
+    ],
+)
+def test_a_quantity_no_number_or_scaled_amount_in_its_span_states_is_dropped(quantity, span):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "x", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"Reported: {span}.")
+
+    assert out.figures == []
+    assert rejects["figure_quantity_mismatch"] == 1
+
+
 @pytest.mark.parametrize("quantity", [7, 17, 0])
 def test_a_quantity_that_is_only_part_of_a_number_in_its_span_is_dropped(quantity):
     shared = _shared(figures=[{"quantity": quantity, "counts": "aboard", "span": "174 passengers were aboard"}])
