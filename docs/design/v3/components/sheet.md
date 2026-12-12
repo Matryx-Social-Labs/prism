@@ -49,7 +49,7 @@ what the sheet is.
 | title | the text voice, `semantic.role.brief`, `primitive.fontWeight.strong` (a section's name), `semantic.{theme}.ink` | an `h2`; names the sheet |
 | Close | the button ([`button.md`](button.md)): the close icon and the word | at the head's inline end; absent where an action dismisses the sheet (one close, ruling B6) and on the anchored panel |
 | body | padding `primitive.space.4`; scrolls inside the sheet, never the dialog round it; the only part that scrolls | a focusable region named by the title only while it scrolls (not on the anchored panel) |
-| actions (task) | `.panel-acts`: full-width buttons, `primitive.space.2` apart, `primitive.space.5` under the body's content, `primitive.space.4` at the sides and foot | A task sheet's actions stand outside the scrolling body, at the sheet's foot, always in view; only the body scrolls. The main action filled, the dismissing one outlined. Measured: "Read the news in" (13 rows) shows Save and Cancel in 13 of 13 runs, 320 to 1440, both themes and Urdu ([phase-2c.md](../measurements/phase-2c.md), Fix round after the final review) |
+| actions (task) | `.panel-acts`: full-width buttons, `primitive.space.2` apart, `primitive.space.2` below the scrolling body (a row scrolled to the body's edge stays 8 px from the first action, where it was 4; at the end of the scroll the gap is 24 px: [phase-2d-i.md](../measurements/phase-2d-i.md)), `primitive.space.4` at the sides and foot | A task sheet's actions stand outside the scrolling body, at the sheet's foot, always in view; only the body scrolls. The main action filled, the dismissing one outlined. Measured: "Read the news in" (13 rows) shows Save and Cancel in 13 of 13 runs, 320 to 1440, both themes and Urdu ([phase-2c.md](../measurements/phase-2c.md), Fix round after the final review) |
 | layer | the browser's top layer (a modal `<dialog>`) | above every `primitive.z.*`; the anchored panel is in the page (Open 6) |
 
 **The bodies.** Menu: the five destinations, one a line (see [`navigation.md`](navigation.md)). Who reported it:
@@ -159,7 +159,8 @@ The size class is a media query, not the page's container: a modal dialog is in 
   ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews); with a sheet open: not measured.
 - **Targets.** Close and every control inside at least 44 × 44 (measured: every Menu sheet control at 320 and
   390; 240 controls on `d/components-2c.html`, 0 under 44); separate controls at least `primitive.space.2` apart (the
-  head's gap is `primitive.space.3`, the actions' `primitive.space.2`).
+  head's gap is `primitive.space.3`, the actions' `primitive.space.2`, and the first action `primitive.space.2` below
+  the scrolling body, phase 2d-i).
 - **Forced colours.** The edge and the ring are a border and an outline, so they survive; the scrim is the system's
   backdrop.
 

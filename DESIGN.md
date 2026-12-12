@@ -290,7 +290,8 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
 
 `primitive.space.1` to `.9`: **4 · 8 · 12 · 16 · 20 · 28 · 40 · 48 · 72**. The page's side margin is
 `component.shell.gutter` (20) on a phone and `component.shell.page-x` (72) from 1024. Quotes stand 40 apart
-(`primitive.space.7`), so one attribution never runs into the next opening mark.
+(`primitive.space.7`), so one attribution never runs into the next opening mark. On `/you` a settings row's block
+padding is `component.settings.row` (12) and each group stands `component.settings.group` (40) below the last.
 
 **Targets.** Every target is at least 44 × 44 (`primitive.size.target`) at every width, on the pages and on the
 component sheet. A link that is a headline (a row's, a timeline entry's, a report's) takes its 44 px from padding
@@ -324,7 +325,7 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 
 | line | token | what it means |
 |---|---|---|
-| hairline, `hair` | `primitive.stroke.hairline` | separates rows without a count column (search's story results, a record's reports), a sheet's head, the footer, the detail pane; it also stands above the edition's list. Never between rows that share a count column (the edition, the chart, search's report results): there the column draws the row's start. It carries no state |
+| hairline, `hair` | `primitive.stroke.hairline` | separates rows without a count column (search's story results, a record's reports, the rows of `/you`'s settings ledger, where it meets the column's edges), a sheet's head, the footer, the detail pane; it also stands above the edition's list. Never between rows that share a count column (the edition, the chart, search's report results): there the column draws the row's start. It carries no state |
 | section rule, 2 px ink | `primitive.stroke.rule` | a section starts here (a section's name, the End) |
 | lens rule, 2 px in the lens hue | `primitive.stroke.rule` | the top of that lens's brief, and nothing else |
 | the timeline, 1 px `ink-3` | `primitive.stroke.hairline` | one story's developments in order; its node is a ring for one source and filled for many, always beside the words |
@@ -368,6 +369,8 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
   under the ring, not a shadow, so Elevation's rule on shadows does not reach it.
 - **On a row** (a row, a timeline entry, a report, a search result) the ring and its halo are drawn on the row, not
   on the headline link inside it, so the ring never lands on the row's own words.
+- **A task sheet's actions** stand at least `primitive.space.2` (8) below its scrolling body, so a row scrolled to
+  the body's edge, ring and halo, never touches the first action.
 - **The floating bar floats over content at rest.** The page's end padding clears the last row, and focus is never
   under the bar: the page's `scroll-padding-block-end` is the floating bar's height (`component.lens-key.height`
   plus twice `component.bar.padding` plus its two hairlines) plus its offset from the foot (16 px or the safe-area
@@ -557,7 +560,8 @@ The audit's limits (§6.1) bind every screen:
 - at most one chip row on a screen, on one line (it may wrap only at 200% text or 320 px wide);
 - no control covers another, and no separator is stranded at the end or start of a wrapped line;
 - at most two pinned bars at once, together at most 128 px of a 360 × 640 screen, and nothing pinned under
-  480 px high. The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
+  480 px high. A pinned bar that would pass 128 px (the language step's actions at 200% text) is unpinned and ends
+  its list. The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
   over it is measured (system.md §3).
 
 The aims (audit §6.2) and the orchestrator's ruling 7 (at most 6 sizes and 9 styles on a first screen; Today at

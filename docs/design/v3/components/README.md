@@ -6,8 +6,8 @@ DESIGN.md wins and the spec lists the difference under **Open**. Values are name
 [`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
 names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
 contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a, 2b and 2c measurements in the repo,
-[`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md)
-and [`../measurements/phase-2c.md`](../measurements/phase-2c.md), cited by file and section (phase 2b's fix round is
+[`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md),
+[`../measurements/phase-2c.md`](../measurements/phase-2c.md) and [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md), cited by file and section (phase 2b's fix round is
 phase-2b §9; phase 2c's sections are cited by name, its fix round is "Fix round").
 The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
 
@@ -41,11 +41,15 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 | [`link.md`](link.md) | the five link forms, the one underline set, what underline means, no visited style | 2c | written |
 | [`icon-button.md`](icon-button.md) | not in this system: where each need goes, the quiet control with icon | 2c | written |
 | [`tabs.md`](tabs.md) | not in this system: no tabs, no segmented control but the lens bar; where each need goes | 2c | written |
+| [`settings-row.md`](settings-row.md) | the row of `/you` and its ledger: onward, switch, select at once, Change, fact, state line, choice rows at once, Sign out | 2d-i | written |
+| [`language-picker.md`](language-picker.md) | spec 04's two questions: the onboarding step, the `/you` rows, the `Read the news in` sheet | 2d-i | written |
+| [`notification-explanation.md`](notification-explanation.md) | spec 03's offer, the explanation sheet and its blocked and email forms, the state on `/you` | 2d-i | written |
 
-Phase 2c's nine partly built components are written. Later batches (2d new components) add rows here and follow
-the template below.
+Phase 2c's nine partly built components and phase 2d-i's three new ones are written; their measurements are in
+[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and the `/you` page's behaviour in
+[`../pages/settings.md`](../pages/settings.md). Later batches add rows here and follow the template below.
 
-## Decisions every spec carries (orchestrator, phases 2a, 2b and 2c, and their fix rounds)
+## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c and 2d-i, and their fix rounds)
 
 These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
@@ -204,6 +208,44 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     names a mask by its token's custom property, never a literal (the token check fails otherwise). A failed load
     is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
     phase 3's ([`photograph.md`](photograph.md)).
+
+Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
+
+42. **The settings row** (hybrid rows 2 to 5): a row shows its current value in words at its end; a list value and
+    a `Change` row's value sit on the line under the name, and under 375 px every value does. One control per row:
+    the row is a link, a switch, a select at once, or plain text with a visible quiet `Change` named
+    `Change {setting}`. Rows abut in a ledger, a hairline between them meeting the column's edges; a group is a
+    section rule and its name, `component.settings.group` above it; `Sign out` is quiet words, last and apart
+    ([`settings-row.md`](settings-row.md)).
+43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
+44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
+    (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
+    status line there from the start; `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
+    ([`form-inputs.md`](form-inputs.md)).
+45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
+    form) and turns on only when permission is granted. From Following's panel the panel closes first, then the
+    sheet opens (not yet built: phase 3).
+46. **Chosen times and policy hours are in the text voice** (R6): `07:30`, `22:00`, `IST` in a setting or a
+    sentence. Mono stays for provenance times; this narrows decision 28's "mono is for times only".
+47. **A confirmation is said in place** (R7): `Alerts are on.` as a `role="status"` line where the offer stood or at
+    the top of `/you` · Notifications; never a toast with an action (decision 10).
+48. **Language names come from the API's list** (R8): the own name in its script with its `lang`, the interface
+    language's name as a second line; never a code such as `EN` and never a flag.
+49. **The explanation's kinds are multiple choice rows** (R1), not switches, and wait for `Turn on`; the group says
+    `Choose any that apply.` (PRODUCT.md V-40). Spec 03's "two switches" stays a founder question.
+50. **Stored per-story values are never overwritten** (critic's fix 1): blocked, never asked or `Stories you follow`
+    off, the `Per story` switches show what the reader stored, under `Alerts are off on this device.` (spec 03
+    States and rule 8).
+51. **Desktop `/you` is one `component.shell.column` column without a rail** (R11). The rail is the one question
+    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it.
+52. **The language step's actions stay in reach** (hybrid row 6, fixes 7 and 8): on a phone pinned at the foot,
+    opaque and the screen's full width, and unpinned to end the list when they would pass 128 px or the screen is
+    under 480 px high; from 1024 the step splits, question 1 and the actions beside the list. No search.
+53. **Two tokens** (R13): `component.settings.row` (12, `primitive.space.3`) and `component.settings.group` (40,
+    `primitive.space.7`). Urdu names in a run reuse `primitive.lineHeight.urdu` (1.9); no second Urdu leading.
+54. **The profile group is not redesigned** (R2, R14): `State`, `Profession`, `Subjects` are plain rows with their
+    value in words (`Not set`), no lens and no hue; the live label `State` stays, PRODUCT.md V-37 (`Where`) is
+    recorded in [`settings-row.md`](settings-row.md) Open for whoever specifies the group.
 
 ## Size classes
 
