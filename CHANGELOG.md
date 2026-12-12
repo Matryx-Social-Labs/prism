@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.98] - 2026-12-12
+
+### Fixed — the worker's embeddings run one batch of 16 at a time; a replay holds 2.2 GB, not more than 7 (T-090)
+- **What the worker held:** 13.9 GB on Railway, as process memory, not cache, and memory is most of the bill.
+- **The measured cause:** the embedding model's working memory, not a leak. fastembed's default batch of 256 put
+  every chunk of a long article (and every window of a podcast episode) into one ONNX run, and the twelve
+  enrichment slots ran the model at the same time; the process kept the high-water mark.
+- **`common/embeddings.py`:** the model runs one batch of 16 at a time, whoever calls. Async callers take turns
+  per batch on the event loop, so a waiting slot holds no executor thread and a long call lets others in
+  between its batches. **`Dockerfile`:** `MALLOC_ARENA_MAX=2`, so it needs no Railway variable.
+- **Measured** with `tools/worker_memory_replay.py` in a Linux container on 500 production article bodies,
+  12 slots as in production: before, killed at the 7 GB cap before article 100; now 2.2 GB peak over all 500,
+  2.2 GB at the end. The replay, which only embeds, runs at 0.12 articles/s against 0.26 before; production
+  averages 0.19 vCPU, so the extract call sets its pace. The table is in `docs/DEPLOYMENT.md`, "Worker memory".
+- **`worker/__main__.py`:** the worker's `/healthz` answers `{"status": "ok", "rss_bytes": N}`, its resident
+  memory. It is not on `/admin/pipeline` yet.
+- **Not yet measured:** production's memory and throughput after the promote. After a week under 3 GB the
+  founder sets a Railway memory limit on the worker at twice the steady state (S-20).
+
 ## [0.0.141.97] - 2026-12-12
 
 ### Added — what a reader follows lives on the server, for an account or a signed-out reader (T-035 phase 1)
