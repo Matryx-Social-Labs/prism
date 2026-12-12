@@ -21,7 +21,7 @@ import { dayStrip, istToday } from "@/lib/archive";
 import { DayStrip } from "@/components/DayStrip";
 import { staleSince } from "@/lib/staleness";
 import { istTime, shortDate } from "@/lib/dateline";
-import { loadProfile, type Profile } from "@/lib/profile";
+import { loadProfile, syncProfileOnce, type Profile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope } from "@/lib/scope";
 import { markReturning } from "@/lib/returning";
 import { sectorGroup, sectorParam } from "@/lib/sectors";
@@ -73,12 +73,19 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [signedIn, setSignedIn] = useState(true); // until read: never flash the account line at a signed-in reader
 
   useEffect(() => {
+    let cancelled = false;
+    const read = () => {
+      const p = loadProfile();
+      setProfile(p);
+      setScope(loadScope(Boolean(p?.state)) ?? "all");
+    };
     markReturning();
     setSignedIn(Boolean(loadSession()));
-    const p = loadProfile();
-    setProfile(p);
-    setScope(loadScope(Boolean(p?.state)) ?? "all");
+    read();
     setReady(true);
+    // The account's profile may have replaced this browser's: read it again.
+    void syncProfileOnce().then((changed) => { if (changed && !cancelled) read(); });
+    return () => { cancelled = true; };
   }, []);
 
   const hasInterests = Boolean(profile?.interests?.length);

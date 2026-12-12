@@ -25,7 +25,7 @@ export type Scope = "all" | "region" | "national" | "world";
 // outside your state, while "all" was the worldwide one — so a raw value in
 // devtools read backwards. Bumping the key rather than migrating: a view
 // preference re-defaulting once is cheaper than a migration path to maintain.
-const KEY = "parse.scope.v2";
+export const KEY = "parse.scope.v2";
 
 /**
  * `hasState` — whether the reader currently has a state on their profile.

@@ -6271,6 +6271,10 @@
               }
             ]
           },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
           "indexable": {
             "default": false,
             "title": "Indexable",
@@ -6362,6 +6366,7 @@
           }
         },
         "required": [
+          "id",
           "slug",
           "canonical_slug",
           "label",

@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.105] - 2026-12-12
+
+### Added — a signed-in reader's profile follows them to a new browser, and the story page marks a story read (T-035 phase 2b)
+- **The profile syncs once per account per browser.** On the feed, a signed-in reader's saved lens, state,
+  interests, languages and scope are read from the account: the account wins where it holds a value, and the
+  page shows the result at once. A signed-out reader keeps what the browser holds and nothing is called.
+- **The browser fills the account's blanks only when sign-in was asked for there**, within the link's
+  15 minutes. A sign-in link opened on another browser never moves that browser's choices into the account,
+  and a second account on a shared browser never inherits the first one's state or interests.
+- **The story page posts a read mark** for a signed-in reader (`POST /api/v1/me/reads`). The API refuses it
+  until the reader has agreed to reading history, and nothing asks for that yet, so nothing is stored today.
+  Consent is never sent from here.
+- **`GET /api/v1/trending/{slug}` carries the story's `id`**, the same for every reader; for a merged story
+  it is the surviving story's. Contract and client regenerated.
+
 ## [0.0.141.104] - 2026-12-12
 
 ### Changed — PRODUCT.md says what the code does, and holds the words a reader sees (T-046 phase 1)

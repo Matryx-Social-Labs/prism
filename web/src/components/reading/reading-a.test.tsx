@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
+
+const recordRead = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("@/lib/readmarks", () => ({ recordRead }));
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
 
 const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count: source_count as number }); // source_count undefined stands for an older API payload
@@ -25,7 +28,7 @@ const edge = (over: Partial<StoryEdge> = {}): StoryEdge => ({
 
 function story(over: Partial<TrendingStoryDetail> = {}): TrendingStoryDetail {
   return {
-    slug: "s", canonical_slug: "s", label: "Jamui harassment case", photos: [], outlets: [], cast: [], sector: "politics",
+    id: "story-1", slug: "s", canonical_slug: "s", label: "Jamui harassment case", photos: [], outlets: [], cast: [], sector: "politics",
     source_count: 4, velocity: 1, status: "active", timeline_cast: [], branches: null, related: [], boundary_status: "provisional",
     developments: [dev("b", "2026-09-22", "Newest on the page", 1), dev("a", "2026-09-19", "Older on the page", 3, true)],
     next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 }, facets: [], latest: null, first: null, indexable: false,
@@ -48,6 +51,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("The story arc — a provisional grouping", () => {
+  it("marks the story read by its id", () => {
+    render(<StoryArc s={story()} />);
+    expect(recordRead).toHaveBeenCalledWith("story-1");
+  });
+
   it("says it is provisional, implies no order, and marks no development as here", () => {
     render(<StoryArc s={story()} />);
     expect(screen.getAllByText("Provisional grouping").length).toBeGreaterThan(0);

@@ -59,6 +59,9 @@ async def test_serving_scope_and_merge_redirect():
             # A shared link to the MERGED story resolves to the canonical one.
             d = (await ac.get(f"/api/v1/trending/{b_slug}")).json()
             assert d["canonical_slug"] == a_slug
+            # The story's id is the survivor's (the one POST /me/reads resolves), the same for every reader.
+            assert d["id"] == str(canonical)
+            assert (await ac.get(f"/api/v1/trending/{a_slug}")).json()["id"] == str(canonical)
 
             assert (await ac.get(f"/api/v1/trending/no-such-{tag}")).status_code == 404
     finally:
