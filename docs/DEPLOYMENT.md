@@ -295,7 +295,7 @@ stubbed), inside Linux (`python:3.12-slim`, the lockfile's packages, a 7 GB cont
 | Batches of 16 alone, 100 articles | 3.4 GB | 3.4 GB | 0.21 |
 | Lock + batches of 16, 100 articles | 2.4 GB | 2.4 GB | 0.12 |
 | Lock + batches of 16 + `MALLOC_ARENA_MAX=2`, 100 articles | 2.1 GB | 2.1 GB | 0.11 |
-| **Shipped**: the same, all 500 articles | FINAL_PEAK | FINAL_END | FINAL_RATE |
+| **Shipped**: the same, all 500 articles | 2.2 GB | 2.2 GB | 0.12 |
 
 The loaded model alone is 1.5 GB. Shipped: `common/embeddings.py` embeds in batches of 16
 (`EMBED_BATCH`) under one lock, and the image sets `MALLOC_ARENA_MAX=2`. The arena switch is not
