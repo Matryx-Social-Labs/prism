@@ -226,19 +226,15 @@ class Figure(BaseModel):
     _counts_given = field_validator("counts", mode="before")(_default(""))
 
 
+_PLACE_COPY = "copied exactly as the article writes it, in its own script, suffix included, never romanised or translated"
+_PARENT = f"{_PLACE_COPY.capitalize()}; null when the article does not name it — never from general knowledge"
+
+
 class Place(BaseModel):
-    name: str = Field(
-        description="The most specific place where the happening took place, as the article writes it, own script"
-    )
+    name: str = Field(description=f"The most specific place where the happening took place, {_PLACE_COPY}")
     level: str | None = Field(default=None, description=_one_of(PLACE_LEVELS))
-    district: str | None = Field(
-        default=None,
-        description="As the article writes it; null when the article does not name it — never from general knowledge",
-    )
-    state: str | None = Field(
-        default=None,
-        description="As the article writes it; null when the article does not name it — never from general knowledge",
-    )
+    district: str | None = Field(default=None, description=_PARENT)
+    state: str | None = Field(default=None, description=_PARENT)
 
     _strip_name = field_validator("name", mode="before")(_strip)
 
