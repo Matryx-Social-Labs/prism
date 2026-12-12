@@ -226,7 +226,7 @@ async def test_the_link_asks_its_button_withdraws_consent_and_a_forged_one_chang
             assert (await _row(b))["digest_unsubscribed_at"] is None
             # Opening the link (as a mail scanner does) only asks; nothing changes.
             asked = await c.get("/api/v1/digest/unsubscribe", params={"t": token})
-            assert asked.status_code == 200 and "Stop the week" in asked.text and 'method="post"' in asked.text
+            assert asked.status_code == 200 and "Stop the week's stories?" in asked.text and 'method="post"' in asked.text
             assert (await _row(a))["digest_unsubscribed_at"] is None
             # Its button POSTs the same token.
             ok = await c.post("/api/v1/digest/unsubscribe", params={"t": token})

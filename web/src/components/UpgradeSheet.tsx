@@ -113,7 +113,7 @@ export function UpgradeSheet({
             <div role="status" className="grid gap-2.5">
               <h2 id="upgrade-title" style={{ font: "var(--t-display-m)", letterSpacing: "var(--track-display)" }}>You&rsquo;re on Plus.</h2>
               <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-                {reason === "lens-limit" && lensName ? `The ${lensName} read is open.` : `Ask is back on — ${PLUS_ASK} questions a day.`} Razorpay has emailed your receipt.
+                {reason === "lens-limit" && lensName ? `The ${lensName} reading is open.` : `Ask is back on — ${PLUS_ASK} questions a day.`} Razorpay has emailed your receipt.
               </p>
             </div>
             <button type="button" onClick={onClose} className="p-btn p-btn--primary p-btn--block">Back to the story</button>

@@ -95,7 +95,7 @@ describe("UpgradeSheet", () => {
     const dialog = screen.getByRole("dialog", { name: "Every closer reading on this story" });
     expect(dialog.querySelector("li")).toHaveTextContent("Every closer reading on every story that earns one, as often as you like");
     await userEvent.click(await screen.findByRole("button", { name: /Get Plus · ₹149 a month/ }));
-    expect(await screen.findByRole("status")).toHaveTextContent("The Markets read is open.");
+    expect(await screen.findByRole("status")).toHaveTextContent("The Markets reading is open.");
     expect(onSubscribed).toHaveBeenCalled();
   });
 

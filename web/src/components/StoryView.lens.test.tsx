@@ -125,7 +125,7 @@ describe("lens flip", () => {
 
     vi.mocked(fetchBrief).mockResolvedValue(ok("markets", MARKETS_BRIEF));
     await userEvent.click(await within(sheet).findByRole("button", { name: /Get Plus · ₹149 a month/ }));
-    expect(await within(sheet).findByRole("status")).toHaveTextContent("The Markets read is open.");
+    expect(await within(sheet).findByRole("status")).toHaveTextContent("The Markets reading is open.");
     expect(await mobile().findByText(MARKETS_BRIEF)).toBeInTheDocument();
     expect(mobile().queryByText(/free closer readings today/)).not.toBeInTheDocument();
   });

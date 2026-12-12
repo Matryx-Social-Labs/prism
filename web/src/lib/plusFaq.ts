@@ -22,5 +22,5 @@ export const PLUS_FAQ: { q: string; a: string }[] = [
   { q: "What does Plus not change?", a: "Reading the news. Every story, outlet, quote, count of who reported it and clip stays free for everyone, with or without an account. Plus adds every closer reading on every story and more of Ask." },
   // Positioning (founder, 2026-09-29): reading costs scale with the outlets read,
   // not with readers (docs/marketing/MARKETING-PLAN.md § Pricing), so this is true.
-  { q: "What does my subscription pay for?", a: "Reading more of India's news. Every outlet Prism reads costs money to fetch and check each day, so Plus is what lets Prism add outlets and Indian languages to news that stays free for everyone." },
+  { q: "What does my subscription pay for?", a: "Reading more of India's news. Every outlet costs money to read and check each day, so Plus is what lets Prism add outlets and Indian languages to news that stays free for everyone." },
 ];
