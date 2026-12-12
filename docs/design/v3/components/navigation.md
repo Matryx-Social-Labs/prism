@@ -37,12 +37,12 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 |---|---|---|
 | skip link | first in the DOM: "Skip to the content", to `main` | fill `semantic.{theme}.raised-2`, padding `primitive.space.3`, stacking `primitive.z.skip-link` |
 | masthead | not pinned; scrolls with the page | `primitive.z.masthead`; side margin `component.shell.gutter` (phone), `component.shell.page-x` (from 1024); row `min-height` `component.shell.masthead-height`, from 1024 `component.shell.masthead-height-desktop` |
-| wordmark | one link, named by the address, "readPrism.news" | Newsreader (`primitive.fontFamily.record`), `semantic.role.row`; "Prism" `fontWeight.strong` in `ink`, "read" and ".news" `fontWeight.text` in `ink-2`; the mark at 20 px (no token) |
+| wordmark | one link, named by the address, "readPrism.news" | Newsreader (`primitive.fontFamily.record`), `semantic.role.row`; "Prism" `fontWeight.strong` in `ink`, "read" and ".news" `fontWeight.text` in `ink-2`; the mark at `primitive.size.icon` |
 | the day, or the scope | a status line, Today, the End and search only | `semantic.role.small`, `ink-2`; the lens name in its hue (see `lens-switch.md`) |
 | the five | a `nav` of five links | `semantic.role.ui`, `fontWeight.text`, `ink-2`; current: `fontWeight.strong`, `ink` and a 2 px ink edge, shape `primitive.radius.control`; target `primitive.size.target`; gap at least `primitive.space.2`; side padding 10 px, 4 px under 375 (no token) |
 | Following's count | how many followed stories moved, beside the word | a number in the text voice, `semantic.role.ui`, `ink` (never mono: it is a count, not provenance) |
-| Menu | a button with the menu icon and the word "Menu"; it carries Following's count when Following is behind it | `semantic.role.ui`, `ink`; target `primitive.size.target` |
-| top bar | the way back · `{k} of {n}` · Share | row `min-height` `component.shell.masthead-height`; controls as Menu; `{k} of {n}` in `semantic.role.meta`, its digits mono |
+| Menu | a button with the menu icon and the word "Menu" ([`button.md`](button.md)'s quiet control with icon); it carries Following's count when Following is behind it | `semantic.role.ui`, `ink`; target `primitive.size.target` |
+| top bar | the way back · `{k} of {n}` · Share | row `min-height` `component.shell.masthead-height`, side padding `component.shell.topbar-padding`; the way back and Share are [`button.md`](button.md)'s quiet control with icon (gap and padding `primitive.space.2`); `{k} of {n}` in `semantic.role.meta`, its digits mono |
 | press tone | the buttons' tone over a pressed target | ink mixed at 11% (no token), shape `primitive.radius.control` |
 | rail | a `nav` named by its label, from 1024, only where a page has one | width `component.shell.rail`; sticky |
 
@@ -69,7 +69,7 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | default | the five in ink-2 at 400; Menu, back and Share in ink with their icons | drawn (sheet: The page shell) |
 | hover | does not apply: D gives navigation no hover; the press tone answers a pointer as it does a finger | |
 | pressed | the 11% ink tone over the whole target, capsule-shaped, at once (no transition); the platform's tap flash is off | in CSS; not drawn |
-| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`) outside it; nothing clips the ring | ring drawn; halo drawn on the destinations over the photograph (measure.md "After") |
+| focus | the 2 px ink ring, offset 2 px, with its ground halo (`primitive.stroke.ring-halo`) outside it; nothing clips the ring | ring drawn; halo drawn on the destinations over the photograph ([phase-2a.md](../measurements/phase-2a.md) "After") |
 | disabled | does not apply: no destination, Menu or Share is ever unavailable in D | |
 | busy | does not apply: a destination navigates and the page it opens shows its own loading; Menu opens at once | |
 | selected | the current destination: `aria-current="page"`, ink, weight 600 and a 2 px ink edge, in every language; the same in Menu's sheet and on the rail's current item; never tone alone, never a side stripe | drawn: ink, weight and the 2 px edge in the row, in Menu's sheet and on the story's rail |
@@ -115,9 +115,9 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
   and focus returns to Menu.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
   `primitive.radius.ring`, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`). Measured
-  without the halo (measure.md §2): on the skip link 1.99 · 2.38 (fails: it sits on the wordmark), with it
+  without the halo ([phase-2a.md](../measurements/phase-2a.md) §2): on the skip link 1.99 · 2.38 (fails: it sits on the wordmark), with it
   16.63 · 16.16; the photograph's worst pixel is 1.22 · 1.11, which is why the halo borders the ring. With the halo,
-  the five over the photograph measure at least 6.68 · 8.56 (measure.md "After").
+  the five over the photograph measure at least 6.68 · 8.56 ([phase-2a.md](../measurements/phase-2a.md) "After").
 - **Focus not obscured (2.4.11).** The masthead is not pinned; the floating lens bar never covers a focused control
   (`scroll-padding-block-end`, DESIGN.md Lines).
 - **Targets and gaps.** At least 44 × 44 (measured: `a.wm` 151.7 × 44, `a.dest` 44 × 44, Menu 69 × 44, back
@@ -166,7 +166,7 @@ Wrong:
   when the current destination is behind it the row shows no current item. Its form is not decided (phase 4a, with
   the founder).
 - **A shorter Kannada "Following"** would keep it on the first screen at 320 (T-046).
-- No token for the press tone (11%), the destinations' side padding (7 px), the top bar's control gap, the
-  wordmark's gap and mark (20 px) (phase 4a, with T-084).
+- No token for the press tone (11%), the destinations' side padding (7 px), the wordmark's gap (phase 4a, with
+  T-084). The top bar's controls are on the space scale now (button.md, quiet control with icon).
 - The five's words over the photograph from 1024 are not measured; only the ring is (phase 4a).
 - Pressed and the focus halo on every placement: not yet drawn in D: gallery, phase 4a.

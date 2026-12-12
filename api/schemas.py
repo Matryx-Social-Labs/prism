@@ -600,11 +600,11 @@ class EventDetail(BaseModel):
     # "Earlier / Later in this story": follow-ups on the verifier's word, until
     # the story layer itself is verified (common/stories.STORY_BOUNDARY_STATUS).
     follow_ups: FollowUps = FollowUps()
-    # The denominator: how many outlets Prism monitors, and when the collector
-    # last polled them, so "2 outlets" reads as "2 of 27 monitored · checked
-    # 4 min ago" and never as everyone who covered it.
+    # The denominator: how many outlets Prism monitors, so "2 outlets" reads as
+    # "2 of 27 monitored" and never as everyone who covered it. The collector's
+    # last poll is NOT here: it moves every five minutes and would change the
+    # record's ETag with it (T-033-b); the web reads it from /sources.
     monitored_outlets: int | None = None
-    monitored_checked_at: str | None = None
     # Editorial corrections, newest first (api/routes/corrections.py).
     corrections: list[CorrectionOut] = []
     sources: list[SourceRef]

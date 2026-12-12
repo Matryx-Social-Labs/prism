@@ -233,7 +233,7 @@ async def alert_if_overdue(remote: str, env: dict[str, str]) -> None:
     logger.warning("backup_overdue", newest=newest)
     await notify("backup_overdue", "No database backup in 30 hours",
                  f"The newest complete backup in {remote} is {newest or 'none'}. Read the worker's "
-                 "backup_* log lines; docs/DEPLOYMENT.md Part 6.")
+                 "backup_* log lines; docs/DEPLOYMENT.md Part 7.")
 
 
 async def overdue_check() -> None:
@@ -248,7 +248,7 @@ async def overdue_check() -> None:
     except Exception as exc:  # noqa: BLE001 — a failed check never stops the dump
         logger.exception("backup_overdue_check_failed")
         await notify("backup_overdue_check_failed", "Could not list the database backups",
-                     f"{type(exc).__name__}: {str(exc)[:TAIL_CHARS]}\ndocs/DEPLOYMENT.md Part 6.")
+                     f"{type(exc).__name__}: {str(exc)[:TAIL_CHARS]}\ndocs/DEPLOYMENT.md Part 7.")
 
 
 async def _release(key: str) -> None:
@@ -299,7 +299,7 @@ async def _report_failure(exc: Exception) -> None:
     logger.exception("backup_failed")
     await notify("backup_failed", "Nightly database backup failed",
                  f"{type(exc).__name__}: {str(exc)[:TAIL_CHARS]}\nThe next 15-minute tick tonight retries; "
-                 "later failures tonight are in the worker log only. docs/DEPLOYMENT.md Part 6.")
+                 "later failures tonight are in the worker log only. docs/DEPLOYMENT.md Part 7.")
 
 
 def start_scheduler() -> AsyncIOScheduler:

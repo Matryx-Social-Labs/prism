@@ -87,6 +87,8 @@ QUERIES = {
     "/api/v1/events/{event_id}/brief": {"lens": "reader", "generate": "false"},
     # Two of the world's four records, so the typed check sees a non-null `next_before`.
     "/api/v1/entity/{slug}": {"limit": "2"},
+    # A reader's read state needs a story id; this account never marked it, so it reads as unread.
+    "/api/v1/me/reads": {"story": "{story_id}"},
 }
 
 
@@ -107,7 +109,7 @@ async def world(monkeypatch):
     extra = [uuid.uuid4() for _ in range(3)]  # with `event`, the four indexed records the entity sitemap needs
     record_ids = [str(e) for e in (event, sibling, *extra)]
     person, tag = f"Contract Person {entity.hex[:8]}", f"cr-{event.hex[:10]}"
-    names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}",
+    names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}", "story_id": story,
              "subject": "politics", "day": YESTERDAY_NOON.date().isoformat(), "link": share_links.new_code()}
     try:
         async with session_scope() as s:
@@ -176,8 +178,9 @@ async def world(monkeypatch):
             await s.execute(text("INSERT INTO event_x_posts (event_id, post_id, method, score) VALUES (:e, :t, 'url', 0.9)"),
                             {"e": str(event), "t": tag})
             await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"cr-{uid.hex[:8]}@t.test"})
-            await s.execute(text("INSERT INTO watchlist (id, user_id, kind, value) VALUES (gen_random_uuid(), :u, 'sector', 'technology')"),
-                            {"u": uid})
+            await s.execute(text("WITH r AS (INSERT INTO readers (user_id) VALUES (:u) RETURNING id) "
+                                 "INSERT INTO follows (reader_id, kind, value) SELECT id, 'sector', 'technology' FROM r"),
+                            {"u": uid})  # the watchlist reads follows since T-035; both cascade from users
             token = await auth.create_session(s, uid)
             await s.execute(text("INSERT INTO share_links (code, path, kind, platform, medium, campaign, created_by) "
                                  "VALUES (:c, :p, 'story', 'whatsapp', 'message', 'contract', 'cr')"),
@@ -229,7 +232,7 @@ async def test_the_served_body_is_the_declared_model(route, world):
     names, token = world
     path = PATHS.get(route.path_format, route.path_format).format(**names)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        r = await c.get(path, params=QUERIES.get(route.path_format), headers={"Authorization": f"Bearer {token}"})
+        r = await c.get(path, params={k: v.format(**names) for k, v in QUERIES.get(route.path_format, {}).items()}, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200, r.text
     body = r.json()
     _served_as(route.response_model, body)

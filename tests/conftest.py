@@ -54,9 +54,15 @@ def refuse_non_test_database() -> None:
         pytest.exit(refusal, returncode=2)
 
 
+# What a database migrated to head holds before any test: every other table is empty.
+_SEEDED_TABLES = frozenset({"alembic_version", "corpus_meta", "sources"})
+# Emptied by the truncate trigger on `events`; naming it in the same TRUNCATE is refused as "in use".
+_EMPTIED_BY_TRIGGER = frozenset({"event_listing"})
+
+
 @pytest.fixture(scope="session", autouse=True)
-def _start_from_no_records(refuse_non_test_database: None) -> None:
-    """Empty `events`, and every table that hangs off it, before the first test.
+def _start_from_no_records(refuse_non_test_database: None):
+    """Empty every table no migration seeds, before the first test and after the last.
 
     CI runs on a new database; a workspace reuses one, and many DB tests leave
     their records behind (about 160 a run, dated now). The feed keeps the newest
@@ -64,6 +70,23 @@ def _start_from_no_records(refuse_non_test_database: None) -> None:
     a test had just seeded: test_geo's feed test, then test_atom_feed's, failed on
     a reused database and passed in CI (T-032-d). Starting every run where CI
     starts makes run N the same as run 1, whichever test leaks next.
+    `raw_items` (and its articles and enrichments) for the same reason: emptying
+    `events` orphans every leftover article, and requeue_stalled pages through
+    them oldest first (500 a pass), so a test's own stalled row fell off the page.
+
+    `users` and the sources no migration seeded, for the same reason (T-034-d): a
+    run left 151 sources and 2 users behind, and the collector reads `sources`.
+    Every seeded source has a url and no leaked one does; no migration seeds
+    `users` or a table that hangs off it. Emptied again after the last test, so a
+    run leaves both tables as a new database has them.
+
+    Then every other table (T-034-f): `event_revisions` (written by a trigger on
+    `events`, with no foreign key to it) had reached 64,758 rows on one workspace,
+    `label_batches` 2,048, `entities` 808. Rather than name the next leak each time,
+    the run empties every table but the three a migration fills (`_SEEDED_TABLES`).
+    A migration that seeds a new table must add it there, or a reused database
+    loses the seed and CI, on a new one, keeps it: in CI the run stops (exit 2)
+    when a table outside the list holds a row before the first test.
 
     Only ever a `_test` database: this depends on the guard above. Any pytest
     start empties it, so two runs at once on one test database (a single file
@@ -76,22 +99,38 @@ def _start_from_no_records(refuse_non_test_database: None) -> None:
 
     from common.db import get_engine, session_scope
 
-    async def clear() -> None:
+    async def clear(first: bool = False) -> str | None:
         try:
             async with session_scope() as s:
                 await s.execute(text("SELECT 1"))
         except (OperationalError, InterfaceError, OSError):
             # No database answers: the DB tests skip themselves, or fail under PRISM_REQUIRE_DB.
-            return
+            return None
         try:
             async with session_scope() as s:
                 # ponytail: no lock between suites. Another suite's open transaction makes
                 # this fail after 10 s rather than hang; an advisory lock if overlap is real.
                 await s.execute(text("SET LOCAL lock_timeout = '10s'"))
-                await s.execute(text("TRUNCATE events CASCADE"))
+                leaked = await s.scalars(
+                    text("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> ALL(:kept)"),
+                    {"kept": list(_SEEDED_TABLES | _EMPTIED_BY_TRIGGER)},
+                )
+                leaked = list(leaked)
+                if first and os.environ.get("CI"):
+                    # CI's database is new: a row here was put there by a migration.
+                    unlisted = [t for t in leaked if await s.scalar(text(f'SELECT EXISTS (SELECT 1 FROM "{t}")'))]
+                    if unlisted:
+                        return f"A migration seeds {unlisted}: add to _SEEDED_TABLES in tests/conftest.py."
+                await s.execute(text("TRUNCATE " + ", ".join(f'"{t}"' for t in leaked) + " CASCADE"))
+                await s.execute(text("DELETE FROM sources WHERE url IS NULL"))
         finally:
             await get_engine().dispose()  # the pool belongs to this loop, not a test's
+        return None
 
+    unseeded = asyncio.run(clear(first=True))
+    if unseeded:
+        pytest.exit(unseeded, returncode=2)
+    yield
     asyncio.run(clear())
 
 
@@ -132,6 +171,18 @@ def _fresh_freshness_cache():
 
     freshness.reset_cache()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_big_story_ids():
+    """correlation/stories caches the big-story ids per process; a test's
+    rolled-back stories must not be another test's cache. Not monkeypatch: an
+    autouse fixture that takes it moves every test's undo after module fixtures."""
+    from correlation import stories
+
+    stories._big_ids = None
+    yield
+    stories._big_ids = None
 
 
 # --- PRISM_REQUIRE_DB: make skip-as-pass impossible in CI ---------------------

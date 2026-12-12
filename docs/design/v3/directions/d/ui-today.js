@@ -40,12 +40,12 @@
   // The story it belongs to: its name (the way in), its developments, Follow. o.label: print "Part of" above
   UI.storyBody = function (s, o) {
     return '<div class="td-story">' + (o && o.label === false ? '' : '<p class="label">' + esc(t('partOf')) + '</p>') + '<a class="open" href="story.html' + UI.keep() + '"><h3 class="st-n"' +
-      la('en') + '>' + esc(s.label) + '</h3></a><p class="facts">' + figs(t('developments', { d: s.developments })) + '</p>' + UI.follow(false) + '</div>';
+      la('en') + '>' + esc(s.label) + '</h3></a><p class="facts">' + figs(t('developments', { d: s.developments })) + '</p>' + UI.follow(s.label) + '</div>';
   };
 
   // ---- The cover ----
   // A row of the edition: ui.js's row (two facts at most, README); its place is the order itself, the cover and the foot print k of n
-  function row(it, k) { return UI.row(it, { href: esc(href('seq', k)), read: seen[k] }); }
+  function row(it, k) { return UI.row(it, { href: esc(href('seq', k)), read: seen[k], h: 'h2' }); } // an item of the edition: its headline an h2 (spec 01)
   // "Who reported it · 21 outlets", a link on to the record's list (the reports a brief says are below)
   function whoLink(it) {
     var rec = recordHref(it), who = UI.sectionsOf(it)[0];
@@ -60,7 +60,7 @@
   function front(D) {
     var E = D.edition, n = E.length, lead = E[0];
     var cv = UI.cover(lead, { k: 1, n: n, href: esc(href('seq', 1)), photo: photoOn(lead), quote: true }).replace(/<\/div><\/article>$/, leadSummary(lead) + '</div></article>');
-    return '<div class="td-front">' + cv + '<div class="td-side"><ol class="rest" aria-label="' + esc(t('listName', { n: n })) + '" start="2">' +
+    return '<div class="td-front">' + cv + '<div class="td-side"><ol class="rest" aria-label="' + esc(dt('restOf', { k: 2, n: n })) + '" start="2">' +
       E.slice(1).map(function (it, j) { return row(it, j + 2); }).join('') + '</ol><p class="facts td-ed">' + dots(figs(t('editionLine', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p></div></div>';
   }
   function chart(D) {
@@ -71,8 +71,8 @@
   // ---- The sequence: one happening open — its cover, its brief, the way to its record, its story ----
   function happening(D, k) {
     var it = D.edition[k - 1], rec = recordHref(it);
-    return '<article class="td-seq" aria-label="' + esc(dt('kOfN', { k: k, n: D.edition.length })) + '">' +
-      UI.cover(it, { photo: photoOn(it), quote: true, href: rec === '#' ? null : esc(rec) }) +
+    return '<article class="td-seq" tabindex="-1" aria-labelledby="seq-h" aria-describedby="seq-k">' +
+      UI.cover(it, { photo: photoOn(it), quote: true, href: rec === '#' ? null : esc(rec) }).replace('<h2 class="head"', '<h2 id="seq-h" class="head"') +
       '<div class="td-more">' + UI.briefOf(it, 'h3') + '<p class="td-who">' + whoLink(it) + '</p>' +
       (it.story ? UI.storyBody(it.story) : '') + '</div></article>';
   }
@@ -82,7 +82,7 @@
     if (at.view === 'cover') return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '" hidden></nav>';
     var prev = k > 1 ? UI.button(dt('previous'), Object.assign({ href: esc(href('seq', k - 1)) }, back)) : UI.button(t('navToday'), Object.assign({ href: esc(href('cover')) }, back));
     var next = at.view === 'end' ? '<span class="td-gap"></span>' : UI.button(k >= n ? dt('end') : dt('next'), { main: true, href: esc(k >= n ? href('end') : href('seq', k + 1)) });
-    return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '">' + prev + UI.progress(k, n, { tag: 'span' }) + next + '</nav>';
+    return '<nav class="seqfoot" aria-label="' + esc(t('listName', { n: n })) + '">' + prev + UI.progress(k, n, { tag: 'span' }).replace('<span class="kn"', '<span id="seq-k" class="kn"') + next + '</nav>';
   }
 
   // ---- The End: the edition closes on its own figures, the six read, then a way on ----
@@ -96,9 +96,9 @@
     var s = P.params.state, day = esc(t('editionHead', { date: P.day(D.pulledAt) })), h = '<h1 class="' + (s ? 'td-h' : 'vh') + '">' + day + '</h1>';
     if (at.view === 'seq') return h + happening(D, at.i);
     if (at.view === 'end') return h + end(D);
-    if (s === 'loading') return h + UI.loading(3);
+    if (s === 'loading') return h + UI.loadingSay() + UI.loading(3);
     if (s === 'error') return h + UI.error('editionError'); // nothing loaded: no list under it
-    if (s) return h + UI.empty('noEdition') + chart(D);
+    if (s) return h + UI.empty('noEdition') + chart(D); // empty: the sentence, no edition list; the chart has its own request (spec 01)
     return h + front(D) + chart(D);
   }
   // inside the edition the phone's top is the way back to the cover · where the reader is · Share
@@ -154,7 +154,7 @@
       draw(where(loc.search), dir);
       var target = loc.hash && document.getElementById(loc.hash.slice(1));
       if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
-      root.querySelector('main').focus({ preventScroll: true });
+      (root.querySelector('.td-seq') || root.querySelector('main')).focus({ preventScroll: true }); // a step: its happening is announced (a11y M1)
     }
     function step(d, instant) { // d: +1 forward, -1 back, in reading order; instant: from a key
       var at = where(location.search), i = at.i + d;
@@ -171,6 +171,14 @@
       show(new URL(a.href), true, from.view !== 'cover' && to.view !== 'cover' ? Math.sign(to.i - from.i) : 0);
     });
     window.addEventListener('popstate', function () { show(location, false); });
+    root.addEventListener('retry', function () { // Try again succeeded: the edition in place, focus on its first visible heading, the lead's headline (a11y H4)
+      P.params.state = ''; // ponytail: D's states are address parameters; the loaded state is the same address without one
+      history.replaceState(null, '', href('cover'));
+      draw(where(location.search));
+      var h = root.querySelector('main .cv .head'); // never the h1: it is hidden on the cover
+      h.tabIndex = -1;
+      h.focus({ focusVisible: true });
+    });
     stepKeys(root, step);
   };
 })();

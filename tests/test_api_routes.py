@@ -17,7 +17,6 @@ from api.main import ROUTERS, app, unique_id
 from api.routes import meta
 from api.routes.weekly_digest import HTML_ERROR
 from common.config import get_settings
-from common.db import get_db
 
 EXPECTED = {
     ("GET", "/healthz"),
@@ -82,6 +81,14 @@ EXPECTED = {
     ("GET", "/api/v1/events/{event_id}/brief"),
     ("GET", "/api/v1/events/{event_id}/questions"),
     ("POST", "/api/v1/events/{event_id}/ask"),
+    ("GET", "/api/v1/me/follows"),
+    ("POST", "/api/v1/me/follows"),
+    ("DELETE", "/api/v1/me/follows"),
+    ("POST", "/api/v1/me/follows/merge"),
+    ("GET", "/api/v1/me/profile"),
+    ("PUT", "/api/v1/me/profile"),
+    ("GET", "/api/v1/me/reads"),
+    ("POST", "/api/v1/me/reads"),
     ("GET", "/api/v1/watchlist"),
     ("POST", "/api/v1/watchlist"),
     ("DELETE", "/api/v1/watchlist"),
@@ -112,6 +119,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/people"),
     ("GET", "/api/v1/admin/flags"),
     ("POST", "/api/v1/admin/pipeline/trigger"),
+    ("GET", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources/{slug}/enabled"),
     # Cookieless usage counts from the web (api/routes/beacon.py).
     ("POST", "/api/v1/beacon"),
     # Labelling — how the gold set grows without a checkout (api/routes/label.py).
@@ -177,7 +187,7 @@ def test_healthz_exposes_a_bounded_freshness_window(monkeypatch):
     assert window.field_info.metadata == [Ge(1), Le(168)]
     assert window.field_info.description == "Recent observation window used for stage-latency telemetry."
     # And the bounds hold on the wire: one hour below and one above are refused before any query.
-    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: None)
+    monkeypatch.setitem(app.dependency_overrides, meta._db_or_none, lambda: None)
     with TestClient(app) as c:
         assert [c.get(f"/healthz?freshness_window_hours={h}").status_code for h in (0, 169)] == [422, 422]
 

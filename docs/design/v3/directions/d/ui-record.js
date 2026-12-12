@@ -24,13 +24,12 @@
   function top(R, pos) { // pos: "k of n" when the record is one of the edition's; from 1024 it stands above the headline, as on the cover
     var h = P.headline(R);
     return '<header class="rc-top">' + (pos ? '<p class="pos rc-pos">' + pos + '</p>' : '') + UI.test(R, h) + '<h1 class="head"' + la(h.lang) + '>' + esc(h.text) + '</h1>' + UI.whose(h) + UI.count(R) +
-      UI.langs(R) + '<p class="facts rc-at">' + esc(t('latest')) + ' <span class="mono" dir="ltr">' + esc(P.time(R.latestPublishedAt)) + '</span></p>' +
-      (R.outlets === 1 ? UI.oneSource() : '') + '</header>';
+      UI.langs(R) + '<p class="facts rc-at">' + esc(t('latest')) + ' <span class="mono" dir="ltr">' + esc(P.time(R.latestPublishedAt)) + '</span></p></header>'; // one outlet: UI.count says so (R19)
   }
   function photo(R) { // the outlet's photograph, credited; it dissolves into the ground like the cover's
     var on = R.photo && new URLSearchParams(location.search).get('photo') !== '0'; // ?photo=0: the no-photograph record, as Today's
     return on ? '<figure class="rc-ph"><img src="' + U.url(R.photo.url) + '" alt="' + UI.credit(R.photo) + '" width="1200" height="800" onerror="this.parentNode.remove()">' +
-      '<figcaption class="facts">' + UI.credit(R.photo) + '</figcaption></figure>' : '';
+      '<p class="facts" aria-hidden="true">' + UI.credit(R.photo) + '</p></figure>' : ''; // the alt says it; shown, not said again (R5): not a figcaption, which names the figure
   }
 
   // ---- The evidence ----
@@ -39,9 +38,9 @@
     return (R.outlets === 1 ? '' : UI.outlets(R)) + (kinds.length ? '<p class="sec-l">' + dots(kinds.map(function (k) { return figs(P.count(R.split[k])) + ' ' + esc(t('kind_' + k)); })) + '</p>' : '') +
       UI.reports(R.reports);
   }
-  function words(R) { // the rule, then each quote verbatim with its line; reported speech is labelled and never styled as a quote
+  function words(R) { // the rule, then each quote verbatim, in the language the article printed it (no translated quote: R3); reported speech is labelled and never styled as a quote
     return '<p class="sec-l">' + esc(t('exactRule')) + '</p><div class="rc-qs">' + R.quotes.map(function (q) {
-      return q.speech === 'reported' ? UI.said(q) : UI.quote(q, q.translated ? t('translated') : '');
+      return q.speech === 'reported' ? UI.said(q) : UI.quote(q);
     }).join('') + '</div>';
   }
   function section(k, name, n, unit, body) {

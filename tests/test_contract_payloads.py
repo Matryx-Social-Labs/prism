@@ -3,6 +3,8 @@
 `EventDetail.projection` and `BriefResponse.facts` were `dict` (openapi-typescript
 prints `unknown`). Typing them must not change a byte of meaning: a key the
 writer left out stays out (not null), and every filled branch comes back as stored.
+Since T-033 the record holds back the paid lenses for everyone (Plus included); the
+brief serves their facts, also as stored.
 """
 
 import ast
@@ -20,6 +22,7 @@ from sqlalchemy import text
 from api.main import app
 from common import auth
 from common.db import session_scope
+from common.lenses import PAID_LENS_FIELDS
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -109,16 +112,25 @@ async def _get(path: str, token: str) -> dict:
     return r.json()
 
 
-async def test_a_plus_reader_gets_the_stored_projection_unchanged(world):
+def _public(stored: dict) -> dict:
+    """The stored projection as the record serves it: paid facts null, lens prose the Reader's only."""
+    out = {**stored, **{k: None for k in PAID_LENS_FIELDS.values() if k in stored}}
+    for k in ("lens_briefs", "lens_points", "lens_cites"):
+        if k in stored:
+            out[k] = {"reader": stored[k]["reader"]} if "reader" in stored[k] else {}
+    return out
+
+
+async def test_the_record_serves_the_stored_projection_with_paid_lenses_held_back(world):
     events, token = world
     body = await _get(f"/api/v1/events/{events['full']}", token)
-    assert body["projection"] == PROJECTION
+    assert body["projection"] == _public(PROJECTION)
 
 
 async def test_a_key_the_writer_left_out_stays_out(world):
     events, token = world
     body = await _get(f"/api/v1/events/{events['sparse']}", token)
-    assert body["projection"] == SPARSE  # not null-filled, at the top or inside cyber
+    assert body["projection"] == _public(SPARSE)  # not null-filled at the top; inside cyber: the brief test below
 
 
 @pytest.mark.parametrize(("lens", "facts"), [("cyber", CYBER), ("markets", FINANCE)])

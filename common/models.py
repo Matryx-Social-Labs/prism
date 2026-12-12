@@ -5,7 +5,7 @@ feed_items, role_lenses) bolt on later; the schema is additive by design.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -18,8 +18,10 @@ from sqlalchemy import (
     Index,
     Integer,
     Text,
+    Time,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -51,6 +53,7 @@ def uuid_pk() -> Mapped[uuid.UUID]:
 
 class Source(TimestampMixin, Base):
     __tablename__ = "sources"
+    __table_args__ = (CheckConstraint("NOT enabled OR url IS NOT NULL", name="ck_sources_enabled_has_url"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     slug: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -64,6 +67,14 @@ class Source(TimestampMixin, Base):
     language: Mapped[str | None] = mapped_column(Text)
     reliability: Mapped[dict | None] = mapped_column(JSONB)
     watermark: Mapped[dict | None] = mapped_column(JSONB)  # per-source incremental cursor
+    # The registry (T-015): the row is the feed. Off by default, so a row with no
+    # url (the CVE rows) is never collected; a set sector skips the LLM gate.
+    url: Mapped[str | None] = mapped_column(Text)
+    sector: Mapped[str | None] = mapped_column(Text)
+    subsector: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str | None] = mapped_column(Text)  # ISO 3166-2, the feed's desk
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    paused_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class RawItem(TimestampMixin, Base):
@@ -331,6 +342,9 @@ class Story(TimestampMixin, Base):
     pinned_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The list's count inputs and picked photos (api/queries/stories.refresh_summaries); NULL = counted live.
     summary: Mapped[dict | None] = mapped_column(JSONB)
+    # The SUM of the live members' founder gists, the stored centroid (cosine distance
+    # is scale-free); NULL = unknown, healed by refresh_stories (correlation/stories.py).
+    gist_sum: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
 
 
 class Perspective(TimestampMixin, Base):
@@ -404,6 +418,13 @@ class User(TimestampMixin, Base):
     languages: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     state: Mapped[str | None] = mapped_column(Text)
     consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # T-035 phase 2a: consent to keep reading history (table reads), and the profile the web kept locally.
+    reads_consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    muted_subjects: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    interests: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    lens: Mapped[str | None] = mapped_column(Text)
+    scope: Mapped[str | None] = mapped_column(Text)
+    edition_time: Mapped[time | None] = mapped_column(Time)
     # The week's record by email (common/weekly_digest.py): the consent record
     # (on, and off once withdrawn) and the ISO week last sent (migration d7e2b4c81f05).
     digest_opted_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -534,3 +555,58 @@ class Watchlist(TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     kind: Mapped[str] = mapped_column(Text, nullable=False)  # ticker | sector
     value: Mapped[str] = mapped_column(Text, nullable=False)  # e.g. "SBIN" or "finance"
+
+
+class Reader(Base):
+    """Whoever follows: one account (`user_id`) or one signed-out browser
+    (`token_hash`, sha256 of the HttpOnly `prism_reader` cookie); exactly one is
+    set. `watchlist` above is a frozen snapshot copied into follows (T-035)."""
+
+    __tablename__ = "readers"
+    __table_args__ = (
+        CheckConstraint("(user_id IS NULL) <> (token_hash IS NULL)", name="ck_readers_account_or_device"),
+        Index("ix_readers_idle_device", "last_seen_at", postgresql_where=text("user_id IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    token_hash: Mapped[str | None] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Follow(Base):
+    """One thing a reader follows. `sector` is the watchlist's legacy kind."""
+
+    __tablename__ = "follows"
+    __table_args__ = (
+        UniqueConstraint("reader_id", "kind", "value", name="uq_follows_reader_kind_value"),
+        CheckConstraint(
+            "kind IN ('story', 'entity', 'subject', 'state', 'ticker', 'sector')", name="ck_follows_kind"
+        ),
+        Index("ix_follows_kind_value", "kind", "value"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    reader_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("readers.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Read(Base):
+    """When an account last opened a story, and the newest development it saw (T-035).
+    Kept only with consent and for common.readers.READS_RETENTION_DAYS."""
+
+    __tablename__ = "reads"
+    __table_args__ = (
+        Index("ix_reads_story", "story_id"),
+        Index("ix_reads_last_seen", "last_seen_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    story_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stories.id", ondelete="CASCADE"), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # No foreign key on purpose: ON DELETE SET NULL would scan reads on every record delete.
+    last_seen_development_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

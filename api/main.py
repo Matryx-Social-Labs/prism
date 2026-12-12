@@ -32,6 +32,8 @@ from api.routes import (
     label,
     labeller,
     links,
+    me,
+    me_profile,
     meta,
     search,
     subject,
@@ -62,8 +64,13 @@ app = FastAPI(
 )
 assert_admin_token_configured(settings)
 errors.install(app)  # every error body: `detail` as before, plus the `error` envelope
-# Added BEFORE CORS on purpose: each add_middleware wraps the ones added earlier, so this
-# sits inside CORS and an unhandled error's 500 still carries the allow-origin header.
+# Each add_middleware wraps the ones added earlier, so the first added sits innermost.
+# Browser cache headers on the public reads (api/cache_headers.py). Innermost on purpose: it
+# holds a read's start until the body is whole, so ErrorInsideCors must sit outside it and
+# see only what was really sent, or a handler that raises after its start gets no JSON 500.
+app.add_middleware(PublicCacheHeaders)
+# Added BEFORE CORS on purpose: this sits inside CORS, so an unhandled error's 500 still
+# carries the allow-origin header.
 app.add_middleware(ErrorInsideCors)
 app.add_middleware(
     CORSMiddleware,
@@ -78,8 +85,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Browser cache headers on the public reads (api/cache_headers.py).
-app.add_middleware(PublicCacheHeaders)
 # Every response, errors included: the API host is never a page (api/cache_headers.py).
 app.add_middleware(NoIndex)
 
@@ -91,7 +96,7 @@ ROUTERS = {
         grievances.router, entity.router, hubs.router, subject.router, trending.router, beacon.router,
         links.router,
     ],
-    "reader": [auth.router, billing.router, watchlist.router, weekly_digest.router],
+    "reader": [auth.router, billing.router, me.router, me_profile.router, watchlist.router, weekly_digest.router],
     "metered": [events.metered],
     "internal": [
         label.router, labeller.router, admin.router, admin_labellers.router, admin_controls.router,

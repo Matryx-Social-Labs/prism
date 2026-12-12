@@ -24,7 +24,7 @@ from api.main import app
 from common import auth, usage
 from common import quota as quota_mod
 from common.db import session_scope
-from common.quota import has_unlocked, lens_reads_today
+from common.quota import has_unlocked, lens_reads_today, record_unlock
 from common.stream import get_redis
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -280,3 +280,36 @@ async def test_a_waiter_outwaits_the_generation(world, monkeypatch):
     r = await _brief(unwritten, token=users["free"][1])
     assert r.json()["brief"] is None, "the deadline did not hold"
     assert seen["ttl"] > seen["wait_timeout"] > deadline
+
+
+async def test_one_unlock_opens_that_lens_and_no_other(world, monkeypatch):
+    """The record used to carry the lenses a reader had opened, and its test pinned that
+    an unlock of cyber opens cyber alone. The record is public now (T-033), so /brief
+    is where that holds."""
+    written, _, users = world
+    _no_model(monkeypatch)
+    monkeypatch.setattr(events_route, "USER_LENS_PER_DAY", 0)
+    uid, token = users["free"]
+    async with session_scope() as s:
+        assert await record_unlock(s, uid, written[8], "cyber")
+    cyber = await _brief(written[8], "cyber", token=token)
+    assert cyber.status_code == 200 and cyber.json()["brief"] == "The cyber read.", cyber.text
+    markets = await _brief(written[8], "markets", token=token)
+    assert markets.status_code == 402, "an unlock of cyber opened markets"
+    assert "The markets read." not in markets.text
+
+
+@pytest.mark.parametrize(("who", "brief_status"), [("plus", 200), ("free", 402), ("anonymous", 401)])
+async def test_a_readers_own_reads_are_never_cached(world, monkeypatch, who, brief_status):
+    """/brief and /questions answer for one reader, so no browser or edge may keep any
+    answer, the 402 and the 401 included (T-033)."""
+    written, _, users = world
+    _no_model(monkeypatch)
+    monkeypatch.setattr(events_route, "USER_LENS_PER_DAY", 0)
+    token = users[who][1] if who in users else None
+    brief = await _brief(written[9], token=token)
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        questions = await c.get(f"/api/v1/events/{written[9]}/questions", params={"lens": "cyber"}, headers=headers)
+    assert (brief.status_code, questions.status_code) == (brief_status, 200), brief.text
+    assert brief.headers["cache-control"] == questions.headers["cache-control"] == "private, no-store"
