@@ -78,6 +78,14 @@ def _text(kwargs) -> str:
     return kwargs["messages"][-1]["content"]
 
 
+async def _no_feeds() -> list:
+    return []
+
+
+async def _one_feed() -> list[tuple[str, str, str]]:
+    return [("thehindu", "https://feed.test", "en")]
+
+
 # --- arms ----------------------------------------------------------------------
 
 
@@ -446,7 +454,7 @@ async def test_sample_keeps_the_rest_when_a_fetch_raises_or_brings_no_text(monke
             raise RuntimeError("tls reset")
         return {**_article(0, stratum="urls"), "id": bench.article_id(url), "words": 0 if url.endswith("/empty") else 9}
 
-    monkeypatch.setattr(bench, "FEEDS", [])
+    monkeypatch.setattr(bench, "_feeds", _no_feeds)
     monkeypatch.setattr(bench, "article_row", row)
     urls = tmp_path / "urls.tsv"
     urls.write_text("https://a.test/boom\ten\nhttps://a.test/empty\ten\n# a comment\nhttps://a.test/ok\ten\tg1\n")
@@ -467,8 +475,7 @@ async def test_sample_queues_a_link_once_even_when_repeated_or_given_by_a_feed(m
     async def row(url, source, language, title, body, published_at, stratum, group=None):
         return {**_article(0, stratum=stratum), "id": bench.article_id(url), "words": 9}
 
-    monkeypatch.setattr(bench, "FEEDS", [SimpleNamespace(enabled=True, slug="thehindu", url="https://feed.test")])
-    monkeypatch.setattr(bench, "SOURCES", [{"slug": "thehindu", "language": "en"}])
+    monkeypatch.setattr(bench, "_feeds", _one_feed)
     monkeypatch.setattr(bench, "_feed_entries", entries)
     monkeypatch.setattr(bench, "article_row", row)
     urls = tmp_path / "urls.tsv"
@@ -489,8 +496,7 @@ async def test_sample_tops_each_language_up_to_a_total_and_says_so(monkeypatch, 
     async def row(url, source, language, title, body, published_at, stratum, group=None):
         return {**_article(0, stratum=stratum), "id": bench.article_id(url), "words": 9}
 
-    monkeypatch.setattr(bench, "FEEDS", [SimpleNamespace(enabled=True, slug="thehindu", url="https://feed.test")])
-    monkeypatch.setattr(bench, "SOURCES", [{"slug": "thehindu", "language": "en"}])
+    monkeypatch.setattr(bench, "_feeds", _one_feed)
     monkeypatch.setattr(bench, "_feed_entries", entries)
     monkeypatch.setattr(bench, "article_row", row)
 
@@ -834,3 +840,31 @@ def test_items_names_each_reason_and_refuses_a_sensitive_value(facts_on):
         None, "figure_quantity_mismatch", "figure_not_verbatim", None,
     ]
     assert [i["reason"] for i in figs if i["kind"] == "place"] == ["place_not_verbatim"]
+
+
+@pytest.mark.asyncio
+async def test_feeds_are_the_enabled_rss_rows_of_the_sources_table_with_their_language():
+    # T-015 moved the registry into the table; a paused source is never sampled.
+    import uuid
+
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from common.db import session_scope
+
+    on, off = f"t_bench_on_{uuid.uuid4().hex[:8]}", f"t_bench_off_{uuid.uuid4().hex[:8]}"
+    try:
+        async with session_scope() as s:
+            for slug, enabled in ((on, True), (off, False)):
+                await s.execute(
+                    text("INSERT INTO sources (id, slug, name, source_type, url, language, enabled)"
+                         " VALUES (gen_random_uuid(), :slug, :slug, 'rss', :url, 'kn', :enabled)"),
+                    {"slug": slug, "url": f"https://feed.example/{slug}.xml", "enabled": enabled})
+    except (SQLAlchemyError, OSError):
+        pytest.skip("no database")
+    try:
+        mine = [f for f in await bench._feeds() if f[0] in (on, off)]
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM sources WHERE slug = ANY(:s)"), {"s": [on, off]})
+    assert mine == [(on, f"https://feed.example/{on}.xml", "kn")]

@@ -61,16 +61,18 @@ from urllib.parse import urlsplit
 
 import feedparser
 import httpx
+from sqlalchemy import text as sql
+from sqlalchemy.exc import ProgrammingError
 
 from common import spend
 from common.config import get_settings
+from common.db import session_scope
 from common.llm import REASONING_OFF, _prune_schema_props, structured_chat
 from common.observability import _load_fallback, _LocalPrompt
 from enrichment.consumer import MAX_EXTRACT_CHARS
 from enrichment.fulltext import retrieve_fulltext
 from enrichment.schemas import FACT_FIELDS, ArticleExtraction
-from ingestion.rss import FEEDS, USER_AGENT, _entry_datetime, _strip_html
-from ingestion.seed import SOURCES
+from ingestion.rss import _client, _entry_datetime, _strip_html
 
 DEFAULT_DIR = Path.home() / "prism-bench" / "extract-facts"
 BASE_DIR = Path(__file__).parent / "bench_extract_facts_base"
@@ -232,16 +234,31 @@ def _url_lines(path: Path) -> list[tuple[str, str, str | None]]:
     return out
 
 
+async def _feeds() -> list[tuple[str, str, str | None]]:
+    """(slug, url, language) of every enabled feed. The registry is the `sources` table of
+    the database this workspace points at (T-015), so the sample is that table's outlets:
+    a database without the feeds gives no article, and `sample` says so."""
+    try:
+        async with session_scope() as session:
+            rows = await session.execute(
+                sql("SELECT slug, url, language FROM sources WHERE enabled AND source_type = 'rss' ORDER BY slug"))
+            return [tuple(r) for r in rows.all()]
+    except ProgrammingError as e:  # a table from before T-015 has no url column
+        raise SystemExit(f"  this database's `sources` table is behind dev (uv run alembic upgrade head): {e.orig}") from e
+
+
 async def sample(per_language: int, languages: list[str] | None, urls: Path | None, out_dir: Path) -> int:
     path = out_dir / "articles.jsonl"
     existing = _read(path)
     seen = {r["id"] for r in existing}
     have = Counter(r["language"] for r in existing if r["stratum"] == "feeds")
-    language_of = {s["slug"]: s["language"] for s in SOURCES}
-    feeds = [f for f in FEEDS if f.enabled and (not languages or language_of.get(f.slug) in languages)]
-    async with httpx.AsyncClient(timeout=60, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
-        fetched = await asyncio.gather(*(_feed_entries(client, f.url) for f in feeds))
-    picked = pick(dict(zip([f.slug for f in feeds], fetched, strict=True)), language_of, per_language, have, seen, languages)
+    feeds = [f for f in await _feeds() if not languages or f[2] in languages]
+    if not feeds:
+        print("  no enabled rss source in this database's `sources` table: only --urls can be sampled")
+    language_of = {slug: language for slug, _, language in feeds}
+    async with _client() as client:  # the collector's own: a feed url from the table never reaches a private address
+        fetched = await asyncio.gather(*(_feed_entries(client, url) for _, url, _ in feeds))
+    picked = pick(dict(zip([f[0] for f in feeds], fetched, strict=True)), language_of, per_language, have, seen, languages)
     jobs = [article_row(e["url"], slug, lang, e["title"], e["body"], e["published_at"], "feeds") for slug, lang, e in picked]
     seen |= {article_id(e["url"]) for _, _, e in picked}
     for url, lang, group in _url_lines(urls) if urls else []:
@@ -269,7 +286,7 @@ async def sample(per_language: int, languages: list[str] | None, urls: Path | No
 _ATTEMPTS: ContextVar[list[dict]] = ContextVar("bench_attempts")
 
 
-async def _capture(response: Any, stage: str, model: str) -> None:
+async def _capture(response: Any, stage: str, model: str, **_: Any) -> None:  # **_: record_response grows keywords (source=)
     """Stands in for spend.record_response: one row per attempt, no Redis, no ledger entry."""
     prompt, cached, output, cost = spend.usage_of(response)
     choices = getattr(response, "choices", None) or []
