@@ -17,6 +17,7 @@ replicas): give each replica a unique PRISM_CONSUMER_NAME.
 
 import argparse
 import asyncio
+import json
 import os
 import time
 from datetime import UTC, datetime, timedelta
@@ -287,6 +288,15 @@ async def _lens_brief_sweeper() -> None:
             logger.exception("lens_brief_sweeper_error")
 
 
+def resident_bytes() -> int | None:
+    """This process's resident memory (T-090), from /proc on Linux; None elsewhere."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except OSError:
+        return None
+
+
 async def _health_server() -> None:
     """Minimal HTTP 200 responder on $PORT.
 
@@ -301,7 +311,9 @@ async def _health_server() -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             await reader.read(2048)
-            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+            body = json.dumps({"status": "ok", "rss_bytes": resident_bytes()}).encode()
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+                         b"Connection: close\r\n\r\n%s" % (len(body), body))
             await writer.drain()
         finally:
             writer.close()

@@ -7,6 +7,7 @@ CPU-bound work runs in a thread so the event loop stays responsive.
 
 import asyncio
 import os
+import threading
 from functools import lru_cache
 
 from fastembed import TextEmbedding
@@ -71,6 +72,15 @@ DOC_PREFIX = "query"
 # See _get_model: 4 protects the worker's event loop; offline tools raise it.
 EMBED_THREADS = int(os.environ.get("PRISM_EMBED_THREADS", "4"))
 
+# Memory (T-090; the replay is in docs/DEPLOYMENT.md, "Worker memory"). An ONNX
+# run's working memory grows with batch x sequence length, fastembed's default
+# batch (256) put a long article's every chunk in one run, and twelve enrichment
+# slots ran the model at once: the worker held 13.9 GB. Batches of 16 and one run
+# at a time held the replay near 2.4 GB. The lock costs throughput only when
+# embedding is the bottleneck; the worker averages 0.19 vCPU.
+EMBED_BATCH = 16
+_embed_lock = threading.Lock()
+
 
 def _needs_prefix(model_name: str) -> bool:
     return any(k in model_name.lower() for k in _PREFIXED)
@@ -108,7 +118,8 @@ def embed_texts_sync(texts: list[str]) -> list[list[float]]:
     model = _get_model()
     if _needs_prefix(get_settings().prism_embed_model):
         texts = [f"{DOC_PREFIX}: {t}" for t in texts]
-    return [vec.tolist() for vec in model.embed(texts)]
+    with _embed_lock:
+        return [vec.tolist() for vec in model.embed(texts, batch_size=EMBED_BATCH)]
 
 
 async def embed_texts(texts: list[str]) -> list[list[float]]:
@@ -121,7 +132,8 @@ def _embed_query_sync(text: str) -> list[float]:
     model = _get_model()
     if _needs_prefix(get_settings().prism_embed_model):
         text = f"query: {text}"
-    return next(iter(model.embed([text]))).tolist()
+    with _embed_lock:
+        return next(iter(model.embed([text]))).tolist()
 
 
 async def embed_query(text: str) -> list[float]:
