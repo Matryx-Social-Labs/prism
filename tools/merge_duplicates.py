@@ -30,8 +30,31 @@ run --apply where REDIS_URL is production's, i.e. on the worker:
   railway ssh --service worker -- python -m tools.merge_duplicates --events --apply --limit 20
 
 A dry run from a laptop needs DATABASE_URL (the Postgres public proxy, as
-postgresql+asyncpg://); --events also needs OPENROUTER_API_KEY, and a local
-REDIS_URL keeps its spend off production's ledger.
+postgresql+asyncpg://; the read-only role is enough); --events also needs
+OPENROUTER_API_KEY, and a local REDIS_URL keeps its spend off production's ledger.
+
+Over all history (T-063): --events --days 400 walks 7-day windows back from now,
+each overlapping the next by the 72h pair window (so every pair that may merge
+lies inside one), under a 30 s statement timeout. A record planned in two windows
+takes its most certain merge once; a merge that would chain (its survivor folded
+elsewhere, or its copy another's survivor) is held, and the next run plans it.
+Each answer is appended to .context/merge_pair_verdicts.jsonl as it comes:
+a stopped run is resumed by running it again, and --apply keeps the file's
+answers in event_match_verdicts before it folds. --budget-usd caps Jev's spend
+(default $1); --count-only asks nobody and prints the pairs a run would ask —
+a floor, since pairs a later round wants judged directly are not known yet.
+Every run writes a 60-row sample beside its CSV.
+
+--apply journals every fold (a JSONL line, on disk before the fold runs;
+--journal <path> to choose the file) and --revert <journal> undoes them, newest
+first: the copy is un-merged and gets back its members (with their match types),
+the rows the fold moved or dropped as twins (actors, lens unlocks, claim, clip
+and X-post verdicts, story verdicts), its thread links and agent sessions, and
+both records' clocks and the survivor's image. NOT restored: the copy's
+perspectives and impacts (deleted; the analysis pass writes them again), its
+story placement (story_events, stories), articles that joined the survivor after
+the fold, and pages already served. The snapshot is read just before the fold,
+outside its lock: an article attached in between stays where it went.
 """
 
 from __future__ import annotations
@@ -39,17 +62,25 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import json
 import sys
+import uuid
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import text
 
 from common.db import session_scope
 from correlation import merge
+from correlation.consumer import _rebuild_projection, mark_event_dirty
+from correlation.verify import Candidate
+from tools.repair_attaches import _lines, journal, open_journal, sample
 
 OUT = Path(".context")
+PAIRS = OUT / "merge_pair_verdicts.jsonl"  # the --events dry run's answers, one JSON line a call
+TIMEOUT = "30s"  # production's read-only role caps every statement here anyway
+WINDOW_DAYS = 7  # _served read 7 days in 18.2 s on production (2026-12-12): no wider
 
 
 async def _facts(s, ids: set) -> dict:
@@ -57,6 +88,7 @@ async def _facts(s, ids: set) -> dict:
         await s.execute(
             text(
                 "SELECT e.id, e.title, e.first_seen_at, e.projection->>'source_count' AS publishers, "
+                "(SELECT string_agg(x, ' ') FROM jsonb_array_elements_text(e.projection->'source_slugs') x) AS outlets, "
                 "(SELECT count(*) FROM event_memberships m WHERE m.event_id = e.id) AS n "
                 "FROM events e WHERE e.id = ANY(CAST(:ids AS uuid[]))"
             ),
@@ -66,7 +98,7 @@ async def _facts(s, ids: set) -> dict:
     return {r["id"]: r for r in rows}
 
 
-def _write_csv(path: Path, merges, skips, facts) -> None:
+def _write_csv(path: Path, merges, skips, facts) -> list[dict]:
     def row(action, absorbed, survivor, noul, via=None):
         a, s = facts.get(absorbed, {}), facts.get(survivor, {})
         return {
@@ -76,16 +108,17 @@ def _write_csv(path: Path, merges, skips, facts) -> None:
             "absorbed_members": a.get("n", ""), "survivor_members": s.get("n", ""),
             "absorbed_publishers": a.get("publishers", ""), "survivor_publishers": s.get("publishers", ""),
             "absorbed_first_seen": a.get("first_seen_at", ""), "survivor_first_seen": s.get("first_seen_at", ""),
+            "absorbed_outlets": a.get("outlets", ""), "survivor_outlets": s.get("outlets", ""),
             "absorbed_title": a.get("title", ""), "survivor_title": s.get("title", ""),
         }
 
+    rows = ([row("merge", m.absorbed, m.survivor, m.noul, m.via) for m in merges]
+            + [row(f"skip: {k.reason}", k.absorbed, k.candidate, k.noul) for k in skips])
     with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(row("", None, None, 0.0)))
         w.writeheader()
-        for m in merges:
-            w.writerow(row("merge", m.absorbed, m.survivor, m.noul, m.via))
-        for k in skips:
-            w.writerow(row(f"skip: {k.reason}", k.absorbed, k.candidate, k.noul))
+        w.writerows(rows)
+    return rows
 
 
 async def _plan_verdicts():
@@ -100,15 +133,154 @@ async def _plan_verdicts():
     return merges, skips
 
 
-async def _plan_events(days: int) -> merge.PairPlan:
-    p = await merge.plan_events(days=days)
-    sizes = Counter(m.survivor for m in p.merges)
-    print(f"{p.records} records in {days} days; {p.candidates} gist pairs, {p.reused} answered before")
-    print(f"Jev: {p.calls} calls, {p.pairs} pairs (extra direct pairs included), {p.failed} failed, "
-          f"{p.unasked} left at the ${merge.PAIR_BUDGET_USD:.2f} cap; cost ${p.cost:.4f}")
-    print(f"{len(p.merges)} merges planned into {len(sizes)} survivors"
-          + (f"; largest group {max(sizes.values()) + 1} records" if sizes else ""))
-    return p
+def _filed_pairs() -> dict[frozenset, float]:
+    """Earlier dry runs' answers, as plan_events reads them: the doubtful way counts."""
+    out: dict[frozenset, float] = {}
+    for line in _lines(PAIRS):
+        for eid, noul, _ in line["scored"]:
+            k = frozenset((uuid.UUID(line["asker"]), uuid.UUID(eid)))
+            out[k] = min(out.get(k, 1.0), noul)
+    return out
+
+
+def _file_pair(known: dict, founder, asker, scored, model) -> None:
+    """One call's answers, appended and closed (so flushed) as they come."""
+    PAIRS.parent.mkdir(parents=True, exist_ok=True)
+    with PAIRS.open("a") as f:
+        f.write(json.dumps({"founder": str(founder), "asker": str(asker), "model": model,
+                            "scored": [[str(c.event_id), p, c.distance] for c, p in scored]}) + "\n")
+    for c, p in scored:
+        k = frozenset((asker, c.event_id))
+        known[k] = min(known.get(k, 1.0), p)
+
+
+def one_star(merges: list[merge.Merge]) -> tuple[list[merge.Merge], list[merge.Merge]]:
+    """Overlapping windows' merges, most certain first: each copy once, and never
+    a merge whose survivor is folded or whose copy is a survivor (a chain)."""
+    kept: list[merge.Merge] = []
+    held: list[merge.Merge] = []
+    absorbed: set = set()
+    survivors: set = set()
+    for m in sorted(merges, key=lambda m: (-m.noul, str(m.absorbed))):
+        if m.absorbed in absorbed:
+            continue
+        if m.absorbed in survivors or m.survivor in absorbed:
+            held.append(m)
+            continue
+        kept.append(m)
+        absorbed.add(m.absorbed)
+        survivors.add(m.survivor)
+    return kept, held
+
+
+async def _plan_events(days: int, budget: float, count_only: bool) -> tuple[list, list] | None:
+    """--events over `days`, in WINDOW_DAYS windows back from now. Count-only
+    windows do not overlap, so no pair is counted twice (and none is asked)."""
+    known = _filed_pairs()
+    now = datetime.now(UTC)
+    step = timedelta(days=WINDOW_DAYS) - (timedelta(0) if count_only else merge.PAIR_WINDOW)
+    end, spent, merges, t = now, 0.0, [], Counter()
+    while end > now - timedelta(days=days):
+        p = await merge.plan_events(
+            days=WINDOW_DAYS, end=end, timeout=TIMEOUT, known=known,
+            budget=0.0 if count_only else max(budget - spent, 0.0),
+            on_judged=lambda *x: _file_pair(known, *x),
+        )
+        spent += p.cost
+        merges += p.merges
+        t.update(records=p.records, candidates=p.candidates, reused=p.reused, calls=p.calls, pairs=p.pairs,
+                 failed=p.failed, unasked=p.unasked)
+        print(f"  window to {end:%Y-%m-%d %H:%M}: {p.records} records, {p.calls} calls, ${spent:.4f} so far", flush=True)
+        end -= step
+    print(f"{t['records']} records (windows overlap: some twice); {t['candidates']} gist pairs, {t['reused']} answered before")
+    if count_only:
+        print(f"would ask Jev about at least {t['unasked']} pairs (a floor: pairs a later round wants judged directly "
+              "are not known until the first answers come); none asked")
+        return None
+    print(f"Jev: {t['calls']} calls, {t['pairs']} pairs, {t['failed']} failed, {t['unasked']} left at the "
+          f"${budget:.2f} budget; cost ${spent:.4f}")
+    kept, held = one_star(merges)
+    sizes = Counter(m.survivor for m in kept)
+    print(f"{len(kept)} merges planned into {len(sizes)} survivors; {len(held)} held (they would chain: next run)")
+    return kept, [merge.Skip(m.absorbed, m.survivor, m.noul, "held: would chain across windows; the next run plans it")
+                  for m in held]
+
+
+async def snapshot_fold(m: merge.Merge) -> dict:
+    """What a revert needs, read just before the fold (outside its lock)."""
+    ids = {"a": str(m.absorbed), "s": str(m.survivor)}
+    async with session_scope() as s:
+        await s.execute(text("SET TRANSACTION READ ONLY"))
+
+        async def rows(sql: str) -> list:
+            return list((await s.execute(text(sql), ids)).scalars().all())
+
+        keyed = {}
+        for table, keys in merge.KEYED.items():
+            twin = " AND ".join(f"x.{k} = t.{k}" for k in keys)
+            keyed[table] = [{"row": r, "twin": tw} for r, tw in (await s.execute(text(
+                f"SELECT to_jsonb(t), EXISTS (SELECT 1 FROM {table} x WHERE x.event_id = :s AND {twin}) "
+                f"FROM {table} t WHERE t.event_id = :a"), ids)).all()]
+        return {
+            "kind": "fold", "absorbed": ids["a"], "survivor": ids["s"], "noul": m.noul,
+            "events": await rows("SELECT jsonb_build_object('id', id, 'image_url', image_url, "
+                                 "'last_updated_at', last_updated_at) FROM events WHERE id IN (:a, :s)"),
+            "memberships": await rows("SELECT jsonb_build_object('id', id, 'match_type', match_type, 'match_score', "
+                                      "match_score, 'is_survivor', is_survivor) FROM event_memberships WHERE event_id = :a"),
+            "keyed": keyed,
+            "links": await rows("SELECT to_jsonb(l) FROM event_links l WHERE :a IN (l.from_event_id, l.to_event_id)"),
+            "sessions": await rows("SELECT id::text FROM agent_sessions WHERE event_id = :a"),
+            "repointed": await rows("SELECT id::text FROM events WHERE merged_into = :a"),
+        }
+
+
+async def revert_fold(e: dict) -> str:
+    """Un-merge a journalled fold; says what it restored and what it did not."""
+    ids = {"a": e["absorbed"], "s": e["survivor"]}
+    async with session_scope() as s:
+        await s.execute(text(merge.MATCH_OR_CREATE_LOCK))
+        state = dict((await s.execute(text("SELECT id::text, merged_into::text FROM events WHERE id IN (:a, :s) FOR UPDATE"),
+                                      ids)).all())
+        if state.get(e["absorbed"]) != e["survivor"] or state.get(e["survivor"]) is not None:
+            return "skipped: not folded, already reverted, or its survivor was folded since (revert newer entries first)"
+
+        async def run(sql: str, rows) -> None:
+            await s.execute(text(sql), {**ids, "r": json.dumps(rows)})
+
+        await run("UPDATE events SET merged_into = NULL WHERE id = :a", [])
+        await s.execute(text("UPDATE events SET merged_into = :a WHERE id = ANY(CAST(:r AS uuid[]))"),
+                        {"a": e["absorbed"], "r": e["repointed"]})
+        await run("UPDATE event_memberships m SET event_id = :a, match_type = r.match_type, match_score = r.match_score, "
+                  "is_survivor = r.is_survivor FROM jsonb_populate_recordset(NULL::event_memberships, CAST(:r AS jsonb)) r "
+                  "WHERE m.id = r.id AND m.event_id = :s", e["memberships"])
+        for table, keys in merge.KEYED.items():
+            on = " AND ".join(f"x.{k} = r.{k}" for k in keys)
+            await run(f"DELETE FROM {table} x USING jsonb_populate_recordset(NULL::{table}, CAST(:r AS jsonb)) r "
+                      f"WHERE x.event_id = :s AND {on}", [x["row"] for x in e["keyed"][table] if not x["twin"]])
+            await run(f"INSERT INTO {table} SELECT * FROM jsonb_populate_recordset(NULL::{table}, CAST(:r AS jsonb)) "
+                      "ON CONFLICT DO NOTHING", [x["row"] for x in e["keyed"][table]])
+        await s.execute(text("DELETE FROM event_links WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [x["id"] for x in e["links"]]})
+        await run("INSERT INTO event_links SELECT * FROM jsonb_populate_recordset(NULL::event_links, CAST(:r AS jsonb)) "
+                  "ON CONFLICT DO NOTHING", e["links"])
+        await s.execute(text("UPDATE agent_sessions SET event_id = :a WHERE id = ANY(CAST(:i AS uuid[]))"),
+                        {"a": e["absorbed"], "i": e["sessions"]})
+        for event_id in (e["absorbed"], e["survivor"]):
+            await _rebuild_projection(uuid.UUID(event_id), session=s, touch=False)
+        await run("UPDATE events x SET image_url = r.image_url, last_updated_at = r.last_updated_at "
+                  "FROM jsonb_to_recordset(CAST(:r AS jsonb)) AS r(id uuid, image_url text, last_updated_at timestamptz) "
+                  "WHERE x.id = r.id", e["events"])
+    for event_id in (e["absorbed"], e["survivor"]):
+        await mark_event_dirty(uuid.UUID(event_id))
+    return (f"restored: {len(e['memberships'])} member(s), the rows it held and its links. Not restored: its "
+            "perspectives and impacts (queued for analysis), its story placement, articles that joined the survivor since")
+
+
+async def _revert(path: Path) -> int:
+    entries = _lines(path)
+    for n, e in reversed(list(enumerate(entries, 1))):
+        print(f"  {n}: {e['absorbed']} out of {e['survivor']}: {await revert_fold(e)}", flush=True)
+    print(f"{len(entries)} journal entries read from {path}, newest first")
+    return 0
 
 
 MISMATCHED = """
@@ -162,52 +334,74 @@ async def _resummarise(apply: bool) -> int:
     return 0
 
 
-async def main() -> int:
+async def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--events", action="store_true", help="judge records against records (calls Jev, < $1)")
+    ap.add_argument("--events", action="store_true", help="judge records against records (calls Jev)")
     ap.add_argument("--days", type=int, default=7, help="with --events: records first seen in the last N days")
+    ap.add_argument("--budget-usd", type=float, default=merge.PAIR_BUDGET_USD, help="with --events: stop asking Jev here")
+    ap.add_argument("--count-only", action="store_true", help="with --events: print the pairs a run would ask; ask none")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--journal", type=Path, default=None, help="with --apply: the journal file (default under .context/)")
+    ap.add_argument("--revert", type=Path, default=None, help="undo the folds a journal holds, newest first")
     ap.add_argument("--resummarise", action="store_true")
     ap.add_argument("--min", type=float, default=None,
                     help="merge floor (default: PRISM_EVENT_VERIFY_MIN); never changes the live attach floor")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if a.min is not None and not 0.5 <= a.min <= 1.0:
         ap.error("--min is a Jev probability floor between 0.5 and 1.0")
     merge.MERGE_MIN = a.min
+    if a.revert:
+        return await _revert(a.revert)
     if a.resummarise:
         return await _resummarise(a.apply)
+    if a.apply:
+        try:
+            jpath, jfile = open_journal(a.journal, "merge_duplicates")
+        except OSError as exc:
+            print(f"refusing: the journal cannot be opened for append ({exc})")
+            return 1
+        print(f"journal: {jpath}")
 
-    pairs = None
     if a.events:
-        pairs = await _plan_events(a.days)
-        merges, skips = pairs.merges, []
+        planned = await _plan_events(a.days, a.budget_usd, a.count_only)
+        if planned is None:
+            return 0
+        merges, skips = planned
     else:
         merges, skips = await _plan_verdicts()
     async with session_scope() as s:
         await s.execute(text("SET TRANSACTION READ ONLY"))
+        await s.execute(text(f"SET LOCAL statement_timeout = '{TIMEOUT}'"))
         facts = await _facts(s, {m.absorbed for m in merges} | {m.survivor for m in merges}
                              | {k.absorbed for k in skips} | {k.candidate for k in skips})
     todo = merges[: a.limit] if a.limit is not None else merges
 
     OUT.mkdir(exist_ok=True)
     path = OUT / f"merge_duplicates{'_events' if a.events else ''}_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.csv"
-    _write_csv(path, merges, skips, facts)
+    rows = _write_csv(path, merges, skips, facts)
     print(f"wrote {path}")
+    picked = sample(rows, lambda r: (r["action"].split(":")[0], int(float(r["noul"]) * 20) / 20),
+                    path.with_suffix(".sample.csv"))
+    print(f"wrote {picked}")
     if not a.apply:
         print("dry run — pass --apply to merge" + (f" the first {len(todo)}" if a.limit is not None else ""))
         return 0
 
-    if pairs is not None:
-        await merge.record_pairs(pairs.judged)
-        print(f"kept {pairs.pairs} verdicts (event_match_verdicts, mode '{merge.PAIR_MODE}')")
+    if a.events:
+        await merge.record_pairs([(uuid.UUID(x["founder"]), [(Candidate(uuid.UUID(c), d), p) for c, p, d in x["scored"]],
+                                   x["model"]) for x in _lines(PAIRS)])
+        print(f"kept the filed answers (event_match_verdicts, mode '{merge.PAIR_MODE}')")
     done = 0
     for i, m in enumerate(todo, 1):
+        journal(jfile, await snapshot_fold(m))
         if await merge.apply(m):
             done += 1
         if i % 50 == 0 or i == len(todo):
             print(f"  {i}/{len(todo)} tried, {done} merged", flush=True)
+    jfile.close()
     print(f"merged {done} of {len(todo)}; {len(todo) - done} had nothing to do or changed since the plan")
+    print(f"journal: {jpath}")
     return 0
 
 

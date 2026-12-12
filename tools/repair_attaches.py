@@ -9,12 +9,28 @@ death), sometimes unrelated (a cricketer's milestone into another's century).
 For every such membership in the window this asks Jev, on the record's founding
 headline and summary, whether the article reports the same happening and
 whether it is a later development of it — the same two questions the live path
-asks now. Every answer is kept in event_match_verdicts (mode 'repair', never over
-another mode's answer), so the dry run from a laptop and the apply on the worker
-pay once, and the answers stay on record.
+asks now. A verdict already on record for the pair, in any mode, is reused (the
+live path asks the same two questions, its record block adding up to two member
+headlines); the CSV says which mode each score came from.
 
-  DATABASE_URL=<prod> uv run python -m tools.repair_attaches --days 7   # dry run: judge, write a CSV, move nothing
-  railway ssh --service worker -- python -m tools.repair_attaches --days 7 --apply --detach-below 0.5 --limit 50
+The dry run writes nothing to the database (production's read-only role is
+enough): each fresh answer is appended to .context/repair_verdicts.jsonl as it
+comes, so a run that stops is resumed by running it again, and --apply loads the
+file into event_match_verdicts (mode 'repair') before it moves anything.
+
+  DATABASE_URL=<read-only> uv run python -m tools.repair_attaches --days 400 --count-only  # judge calls it would make
+  DATABASE_URL=<read-only> uv run python -m tools.repair_attaches --days 400 --budget-usd 5  # dry run: CSV + 60-row sample
+  uv run python -m tools.repair_attaches --days 400 --apply --limit 50   # from a checkout with the writing URL + REDIS_URL
+  uv run python -m tools.repair_attaches --revert .context/repair_attaches_journal_<ts>.jsonl
+
+--apply journals every move (a JSONL line, flushed before the move commits;
+--journal <path> to choose the file) and --revert undoes them, newest first. A
+revert puts the article and its URL copies back in the record they left, with
+the actors and image the move pruned, and redirects a record the move founded
+that is left empty. NOT restored: the record's perspectives and briefs (deleted
+by the move; the analysis pass writes them again), a follow-up link the move
+made, and pages already served. A revert is refused when other articles have
+joined a record the move founded.
 
 --apply moves each membership judged under --detach-below: the article leaves
 the record and goes back through the live matching path (correlation/consumer
@@ -37,10 +53,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import json
+import os
+import random
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime
+from itertools import zip_longest
 from pathlib import Path
+from typing import IO
 
 from sqlalchemy import select, text
 
@@ -53,6 +75,9 @@ from correlation.verify import Candidate, article_block, event_block, judge_stor
 FUZZY = ("title_time", "headline_xlang", "embedding", "entity_overlap")
 MODE = "repair"
 OUT = Path(".context")
+VERDICTS = OUT / "repair_verdicts.jsonl"  # the dry run's answers, one JSON line each
+TIMEOUT = "30s"  # production's read-only role caps every statement here anyway
+SAMPLE, SEED = 60, 63  # the founder's sample: rows, and a fixed shuffle
 # Jev's same-happening answer, in bands a founder can read a sample of.
 BANDS = ((0.85, "same"), (0.5, "likely same"), (0.15, "likely different"), (0.0, "different"))
 CONCURRENCY = 8
@@ -67,6 +92,7 @@ async def load(days: int) -> list[dict]:
     verdict has already confirmed; each with what Jev reads on both sides."""
     async with session_scope() as s:
         await s.execute(text("SET TRANSACTION READ ONLY"))
+        await s.execute(text(f"SET LOCAL statement_timeout = '{TIMEOUT}'"))  # all history: 7.9 s on 2026-12-12
         rows = (
             await s.execute(
                 text(
@@ -106,42 +132,81 @@ def _key(r: dict) -> str:
 
 
 async def answered(rows: list[dict]) -> dict[str, list]:
-    """The repair's answers already on record for these memberships."""
+    """The answers already on record for these memberships, in any mode (one row
+    per pair, the latest answer): [same, follows, mode]."""
     if not rows:
         return {}
     async with session_scope() as s:
         found = (
             await s.execute(
                 text(
-                    "SELECT v.article_id, v.event_id, v.noul, v.story_noul FROM event_match_verdicts v "
+                    "SELECT v.article_id, v.event_id, v.noul, v.story_noul, v.mode FROM event_match_verdicts v "
                     "JOIN unnest(CAST(:a AS uuid[]), CAST(:e AS uuid[])) AS p(article_id, event_id) "
-                    "ON p.article_id = v.article_id AND p.event_id = v.event_id WHERE v.mode = :mode"
+                    "ON p.article_id = v.article_id AND p.event_id = v.event_id"
                 ),
-                {"a": [str(r["article_id"]) for r in rows], "e": [str(r["event_id"]) for r in rows], "mode": MODE},
+                {"a": [str(r["article_id"]) for r in rows], "e": [str(r["event_id"]) for r in rows]},
             )
         ).all()
-    return {f"{a}|{e}": [n, st] for a, e, n, st in found}
+    return {f"{a}|{e}": [n, st, mode] for a, e, n, st, mode in found}
 
 
-async def _keep(article_id, event_id, same: float, follows: float | None, model: str) -> None:
-    async with session_scope() as s:
-        await s.execute(
-            text("INSERT INTO event_match_verdicts (article_id, event_id, noul, story_noul, model, mode) "
-                 "VALUES (:a, :e, :n, :s, :m, :mode) ON CONFLICT (article_id, event_id) DO NOTHING"),
-            {"a": str(article_id), "e": str(event_id), "n": same, "s": follows, "m": model, "mode": MODE},
-        )
+def _lines(path: Path) -> list[dict]:
+    """A JSONL file's entries; a line torn by a crash is skipped, and said."""
+    if not path.exists():
+        return []
+    out, torn = [], 0
+    for line in path.read_text().splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            torn += 1
+    if torn:
+        print(f"  {torn} torn line(s) in {path} skipped")
+    return out
 
 
-async def judge_all(rows: list[dict], cache: dict) -> float:
-    """Jev on every row without an answer; each answer is kept as it comes."""
+def filed() -> dict[str, list]:
+    """This tool's answers kept in VERDICTS by earlier dry runs: [same, follows, mode]."""
+    return {f"{v['article_id']}|{v['event_id']}": [v["same"], v["follows"], MODE] for v in _lines(VERDICTS)}
+
+
+def _keep(article_id, event_id, same: float, follows: float | None, model: str) -> None:
+    """One answer, appended and closed (so flushed) as it comes: a crash loses at most the line it tore."""
+    VERDICTS.parent.mkdir(parents=True, exist_ok=True)
+    with VERDICTS.open("a") as f:
+        f.write(json.dumps({"article_id": str(article_id), "event_id": str(event_id), "same": same,
+                            "follows": follows, "model": model}) + "\n")
+
+
+async def _store_filed() -> int:
+    """--apply: the file's answers into event_match_verdicts, never over another mode's."""
+    rows = [{"a": v["article_id"], "e": v["event_id"], "n": v["same"], "s": v["follows"], "m": v["model"], "mode": MODE}
+            for v in _lines(VERDICTS)]
+    if rows:
+        async with session_scope() as s:
+            await s.execute(
+                text("INSERT INTO event_match_verdicts (article_id, event_id, noul, story_noul, model, mode) "
+                     "VALUES (:a, :e, :n, :s, :m, :mode) ON CONFLICT (article_id, event_id) DO NOTHING"),
+                rows,
+            )
+    return len(rows)
+
+
+async def judge_all(rows: list[dict], cache: dict, budget: float) -> tuple[float, int]:
+    """Jev on every row without an answer, until `budget` (USD) is spent; each
+    answer goes to the file as it comes. Returns (spent, left unasked). The
+    check is before each call, so up to CONCURRENCY calls can land past it."""
     todo = [r for r in rows if _key(r) not in cache]
-    sem, spent = asyncio.Semaphore(CONCURRENCY), [0.0]
+    sem, spent, unasked = asyncio.Semaphore(CONCURRENCY), [0.0], [0]
 
     async def one(r: dict) -> None:
         block = article_block(source=r["source"], published_at=r["published_at"],
                               headline=r["headline"] or r["raw_title"], summary=r["article_summary"] or "")
         cand = Candidate(event_id=r["event_id"], distance=None)
         async with sem:
+            if spent[0] >= budget:
+                unasked[0] += 1
+                return
             try:
                 verdicts, model, cost = await judge_story(
                     article_id=r["article_id"], block=block, candidates=[cand],
@@ -151,13 +216,29 @@ async def judge_all(rows: list[dict], cache: dict) -> float:
                 print(f"  unjudged {r['membership']}: {type(exc).__name__}")
                 return
         spent[0] += cost
-        cache[_key(r)] = [verdicts[0].same, verdicts[0].follows]
-        await _keep(r["article_id"], r["event_id"], verdicts[0].same, verdicts[0].follows, model)
+        cache[_key(r)] = [verdicts[0].same, verdicts[0].follows, MODE]
+        _keep(r["article_id"], r["event_id"], verdicts[0].same, verdicts[0].follows, model)
 
     for i in range(0, len(todo), 200):
         await asyncio.gather(*(one(r) for r in todo[i : i + 200]))
         print(f"  judged {min(i + 200, len(todo))}/{len(todo)}  ${spent[0]:.3f}", flush=True)
-    return spent[0]
+    return spent[0], unasked[0]
+
+
+def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> Path:
+    """SAMPLE rows for the founder, dealt round-robin across strata (each
+    shuffled by SEED): every stratum shows, and the same plan gives the same sample."""
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        groups.setdefault(str(stratum(r)), []).append(r)
+    rng = random.Random(SEED)
+    lanes = [rng.sample(g, len(g)) for _, g in sorted(groups.items())]
+    picked = [r for deal in zip_longest(*lanes) for r in deal if r is not None][:SAMPLE]
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else [])
+        w.writeheader()
+        w.writerows(picked)
+    return path
 
 
 def report(rows: list[dict], cache: dict, detach_below: float) -> Path:
@@ -173,16 +254,21 @@ def report(rows: list[dict], cache: dict, detach_below: float) -> Path:
     print(f"\nat --detach-below {detach_below}: {len(moving)} would move, {len(follow)} of them as follow-ups of their record")
     OUT.mkdir(exist_ok=True)
     path = OUT / f"repair_attaches_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.csv"
+    out = []
+    for r in judged:
+        same, story, mode = cache[_key(r)]
+        out.append({"membership": r["membership"], "tier": r["match_type"], "same": f"{same:.3f}", "band": band(same),
+                    "follow_up": "" if story is None else f"{story:.3f}", "verdict_mode": mode,
+                    "decision": "move" if same < detach_below else "keep",
+                    "record": r["event_id"], "record_title": r["event_title"], "record_first_seen": r["first_seen_at"],
+                    "article": r["article_id"], "source": r["source"],
+                    "article_headline": r["headline"] or r["raw_title"], "article_published": r["published_at"]})
     with path.open("w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["membership", "tier", "same", "band", "follow_up", "decision", "record", "record_title",
-                    "article", "source", "article_headline"])
-        for r in judged:
-            same, story = cache[_key(r)]
-            w.writerow([r["membership"], r["match_type"], f"{same:.3f}", band(same),
-                        "" if story is None else f"{story:.3f}", "move" if same < detach_below else "keep",
-                        r["event_id"], r["event_title"], r["article_id"], r["source"], r["headline"] or r["raw_title"]])
+        w = csv.DictWriter(f, fieldnames=list(out[0]) if out else ["membership"])
+        w.writeheader()
+        w.writerows(out)
     print(f"wrote {path}")
+    print(f"wrote {sample(out, lambda x: (x['tier'], x['band']), path.with_suffix('.sample.csv'))}")
     return path
 
 
@@ -229,13 +315,12 @@ async def _detach_copies(s, event_id: uuid.UUID, article_id: uuid.UUID) -> list[
     copy left behind pulled the moved one straight back by URL: 31 of the
     first 250 moves on 2026-10-01. None when the record's founder is a copy —
     the record is about this article, whatever the verdict said."""
-    url = "coalesce(ri.url_canonical, ri.url)"
     rows = (await s.execute(
         text(f"""
             SELECT m.id, m.article_id, m.match_type, m.created_at
             FROM event_memberships m JOIN articles a ON a.id = m.article_id JOIN raw_items ri ON ri.id = a.raw_item_id
             WHERE m.event_id = :e AND m.article_id <> :a
-              AND {url} = (SELECT {url} FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id WHERE a.id = :a)
+              AND {URL} = (SELECT {URL} FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id WHERE a.id = :a)
         """),
         {"e": str(event_id), "a": str(article_id)},
     )).all()
@@ -247,12 +332,49 @@ async def _detach_copies(s, event_id: uuid.UUID, article_id: uuid.UUID) -> list[
     return [(r.article_id, r.created_at) for r in rows]
 
 
-async def move(r: dict, same: float, story: float | None) -> tuple[uuid.UUID, bool] | None:
+LOCK = "SELECT pg_advisory_xact_lock(hashtext('correlation.match_or_create'))"
+URL = "coalesce(ri.url_canonical, ri.url)"
+
+
+def open_journal(path: Path | None, tool: str) -> tuple[Path, IO[str]]:
+    """The --apply journal, opened for append; an OSError here refuses the run."""
+    path = path or OUT / f"{tool}_journal_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path, path.open("a")
+
+
+def journal(f: IO[str], entry: dict) -> None:
+    """One line, on disk before the change it describes commits."""
+    f.write(json.dumps(entry, default=str) + "\n")
+    f.flush()
+    os.fsync(f.fileno())
+
+
+async def _before_move(s, r: dict) -> dict:
+    """What a revert needs: the article's and its URL copies' memberships, and
+    the record's actors and image (the move prunes both)."""
+    ids = {"e": str(r["event_id"]), "a": str(r["article_id"])}
+    members = (await s.execute(text(f"""
+        SELECT to_jsonb(m) FROM event_memberships m
+        JOIN articles a ON a.id = m.article_id JOIN raw_items ri ON ri.id = a.raw_item_id
+        WHERE m.event_id = :e
+          AND {URL} = (SELECT {URL} FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id WHERE a.id = :a)
+    """), ids)).scalars().all()
+    actors = (await s.execute(text("SELECT to_jsonb(x) FROM event_entities x WHERE x.event_id = :e"), ids)).scalars().all()
+    image = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), ids)).scalar()
+    return {"kind": "move", "event_id": ids["e"], "article_id": ids["a"], "memberships": members,
+            "event_entities": actors, "image_url": image}
+
+
+async def move(r: dict, same: float, story: float | None,
+               note: Callable[[dict], None] | None = None) -> tuple[uuid.UUID, bool] | None:
     """Detach one membership and re-home its article through the live path.
     Returns (the record it landed in, whether it founded it); None when it had
-    already moved."""
+    already moved. `note` gets what a revert needs, inside the transaction:
+    if it raises, nothing moves."""
     async with session_scope() as s:
-        await s.execute(text("SELECT pg_advisory_xact_lock(hashtext('correlation.match_or_create'))"))
+        await s.execute(text(LOCK))
+        before = await _before_move(s, r) if note else None
         gone = (
             await s.execute(
                 text("DELETE FROM event_memberships WHERE id = :m AND event_id = :e AND match_type <> 'new_event' "
@@ -262,6 +384,8 @@ async def move(r: dict, same: float, story: float | None) -> tuple[uuid.UUID, bo
         ).first()
         if gone is None:
             return None
+        if note:
+            note(before)
         copies = await _detach_copies(s, r["event_id"], r["article_id"])
         if copies is None:  # the record's founder is this very article: nothing to move
             raise _SameAsFounder
@@ -305,32 +429,98 @@ async def move(r: dict, same: float, story: float | None) -> tuple[uuid.UUID, bo
     return landed, is_new
 
 
-async def main() -> int:
+async def revert_move(entry: dict) -> str:
+    """Put a journalled move back; says what it restored and what it did not."""
+    e, rows = entry["event_id"], entry["memberships"]
+    ids, arts = [m["id"] for m in rows], [m["article_id"] for m in rows]
+    async with session_scope() as s:
+        await s.execute(text(LOCK))
+        if (await s.execute(text("SELECT 1 FROM event_memberships WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": ids})).first():
+            return "skipped: never moved (its transaction rolled back), or already reverted"
+        homes = {str(x) for x in (await s.execute(
+            text("SELECT event_id FROM event_memberships WHERE article_id = ANY(CAST(:a AS uuid[]))"), {"a": arts}
+        )).scalars().all()} - {e}
+        joined = (await s.execute(text(
+            "SELECT count(*) FROM event_memberships m WHERE NOT m.article_id = ANY(CAST(:a AS uuid[])) AND m.event_id IN "
+            "(SELECT event_id FROM event_memberships WHERE article_id = ANY(CAST(:a AS uuid[])) AND match_type = 'new_event')"
+        ), {"a": arts})).scalar_one()
+        if joined:
+            return f"skipped: {joined} article(s) have joined the record it founded since; revert that one by hand"
+        await s.execute(text("DELETE FROM event_memberships WHERE article_id = ANY(CAST(:a AS uuid[]))"), {"a": arts})
+        await s.execute(text("INSERT INTO event_memberships SELECT * FROM "
+                             "jsonb_populate_recordset(NULL::event_memberships, CAST(:r AS jsonb))"), {"r": json.dumps(rows)})
+        await s.execute(text("INSERT INTO event_entities SELECT * FROM jsonb_populate_recordset(NULL::event_entities, "
+                             "CAST(:r AS jsonb)) ON CONFLICT DO NOTHING"), {"r": json.dumps(entry["event_entities"])})
+        await s.execute(text("UPDATE events SET image_url = :i WHERE id = :e"), {"i": entry["image_url"], "e": e})
+        emptied = set((await s.execute(text(
+            "UPDATE events x SET merged_into = :e WHERE x.id = ANY(CAST(:h AS uuid[])) "
+            "AND NOT EXISTS (SELECT 1 FROM event_memberships m WHERE m.event_id = x.id) RETURNING x.id::text"
+        ), {"e": e, "h": sorted(homes)})).scalars().all())
+        kept = [uuid.UUID(x) for x in sorted(homes - emptied | {e})]
+        for event_id in kept:
+            await consumer._rebuild_projection(event_id, s, touch=False)
+    for event_id in kept:
+        await consumer.mark_event_dirty(event_id)
+    return (f"restored: {len(rows)} membership(s) into {e}, its actors and image"
+            + (f"; {len(emptied)} emptied record(s) now redirect to it" if emptied else "")
+            + ". Not restored: its perspectives and briefs (queued for analysis), a follow-up link the move made")
+
+
+async def _revert(path: Path) -> int:
+    entries = _lines(path)
+    for n, entry in reversed(list(enumerate(entries, 1))):
+        print(f"  {n}: {entry['event_id']} <- {entry['article_id']}: {await revert_move(entry)}", flush=True)
+    print(f"{len(entries)} journal entries read from {path}, newest first")
+    return 0
+
+
+async def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--detach-below", type=float, default=0.5, help="move memberships Jev scores under this")
+    ap.add_argument("--budget-usd", type=float, default=1.0, help="stop asking Jev once this run has spent this")
+    ap.add_argument("--count-only", action="store_true", help="print the judge calls a run would make; ask none")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=None, help="with --apply: move only the first N (a canary)")
-    a = ap.parse_args()
+    ap.add_argument("--journal", type=Path, default=None, help="with --apply: the journal file (default under .context/)")
+    ap.add_argument("--revert", type=Path, default=None, help="undo the moves a journal holds, newest first")
+    a = ap.parse_args(argv)
+    if a.revert:
+        return await _revert(a.revert)
+    if a.apply:
+        if get_settings().prism_event_verify != "confirm":
+            print("refusing: PRISM_EVENT_VERIFY must be 'confirm' here, or re-homed articles would be matched the old way")
+            return 1
+        try:
+            jpath, jfile = open_journal(a.journal, "repair_attaches")
+        except OSError as exc:
+            print(f"refusing: the journal cannot be opened for append ({exc})")
+            return 1
+        print(f"journal: {jpath}")
 
     rows = await load(a.days)
-    cache = await answered(rows)
-    spent = await judge_all(rows, cache)
-    print(f"Jev: ${spent:.3f} this run")
+    cache = {**filed(), **await answered(rows)}  # on record wins over the file
+    modes = Counter(cache[_key(r)][2] for r in rows if _key(r) in cache)
+    todo = sum(_key(r) not in cache for r in rows)
+    print(f"{len(rows)} fuzzy attaches in {a.days} days; answered before: "
+          + (", ".join(f"{n} {m}" for m, n in modes.most_common()) or "none"))
+    if a.count_only:
+        print(f"would ask Jev {todo} times (one membership a call); none asked")
+        return 0
+    spent, unasked = await judge_all(rows, cache, a.budget_usd)
+    print(f"Jev: ${spent:.3f} this run" + (f"; {unasked} left unasked at the ${a.budget_usd:.2f} budget" if unasked else ""))
     report(rows, cache, a.detach_below)
     if not a.apply:
         print("dry run — pass --apply to move")
         return 0
-    if get_settings().prism_event_verify != "confirm":
-        print("refusing: PRISM_EVENT_VERIFY must be 'confirm' here, or re-homed articles would be matched the old way")
-        return 1
+    print(f"kept {await _store_filed()} filed answers in event_match_verdicts (mode '{MODE}')")
     todo = [r for r in rows if _key(r) in cache and cache[_key(r)][0] < a.detach_below]
     todo = todo[: a.limit] if a.limit is not None else todo
     outcome = Counter()
     for r in todo:
-        same, story = cache[_key(r)]
+        same, story, _ = cache[_key(r)]
         try:
-            done = await move(r, same, story)
+            done = await move(r, same, story, note=lambda entry: journal(jfile, entry))
         except _SameAsFounder:
             outcome["kept: a copy of the record's founding article"] += 1
             continue
@@ -345,6 +535,8 @@ async def main() -> int:
         else:
             outcome["founded a record" if done[1] else "joined another record"] += 1
     print(f"{len(todo)} to move: " + ", ".join(f"{n} {k}" for k, n in outcome.items()))
+    jfile.close()
+    print(f"journal: {jpath}")
     return 0
 
 
