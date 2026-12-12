@@ -142,7 +142,7 @@ describe("requestMagicLink", () => {
     expect(localStorage.getItem("prism.signin.asked.v1")).toBeNull();
     serve({ ok: true });
     await requestMagicLink("a@b.c");
-    expect(Date.now() - Number(localStorage.getItem("prism.signin.asked.v1"))).toBeLessThan(5_000);
+    expect(Date.now() - parseInt(localStorage.getItem("prism.signin.asked.v1") ?? "", 10)).toBeLessThan(5_000);
   });
 
   it("carries next and link", async () => {
@@ -179,10 +179,16 @@ describe("verifyMagicLink and signInWithGoogle", () => {
     serve({ user_id: "u1", email: "a@b.c", needs_profile: false });
     await verifyMagicLink("t");
     expect(localStorage.getItem("prism.signin.asked.v1")).toBeNull();
-    localStorage.setItem("prism.signin.asked.v1", String(Date.now() - 14 * 60_000));
-    serve({ user_id: "u1", email: "a@b.c", needs_profile: false });
+    // Someone else's link, clicked here: the clock is left alone.
+    const old = `${Date.now() - 14 * 60_000} a@b.c`;
+    localStorage.setItem("prism.signin.asked.v1", old);
+    serve({ user_id: "u9", email: "other@b.c", needs_profile: false });
     await verifyMagicLink("t");
-    expect(Date.now() - Number(localStorage.getItem("prism.signin.asked.v1"))).toBeLessThan(5_000);
+    expect(localStorage.getItem("prism.signin.asked.v1")).toBe(old);
+    serve({ user_id: "u1", email: "A@b.c", needs_profile: false });
+    await verifyMagicLink("t");
+    expect(localStorage.getItem("prism.signin.asked.v1")).toMatch(/ a@b\.c$/);
+    expect(Date.now() - parseInt(localStorage.getItem("prism.signin.asked.v1") ?? "", 10)).toBeLessThan(5_000);
   });
 
   it("google posts the access token with credentials and saves nothing itself", async () => {
@@ -196,7 +202,7 @@ describe("verifyMagicLink and signInWithGoogle", () => {
     expect(r).toEqual({ session: { userId: "u2", email: "g@b.c" }, needsProfile: true });
     expect(localStorage.getItem(KEY)).toBeNull();
     // It did ask to sign in, here: the profile sync may fill the account's blanks from this browser.
-    expect(Date.now() - Number(localStorage.getItem("prism.signin.asked.v1"))).toBeLessThan(5_000);
+    expect(Date.now() - parseInt(localStorage.getItem("prism.signin.asked.v1") ?? "", 10)).toBeLessThan(5_000);
     serve("<html></html>", 502);
     await expect(signInWithGoogle("g-tok")).rejects.toThrow(/^Google sign-in failed$/);
   });

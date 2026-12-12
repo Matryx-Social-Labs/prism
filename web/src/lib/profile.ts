@@ -66,7 +66,8 @@ export async function syncProfileOnce(): Promise<boolean> {
       return false;
     }
     const before = stored();
-    const asked = Number(window.localStorage.getItem(SIGN_IN_ASKED));
+    const [at, who] = (window.localStorage.getItem(SIGN_IN_ASKED) ?? "").split(" ");
+    const asked = who === session.email.toLowerCase() && Date.now() - Number(at) < SIGN_IN_ASKED_TTL_MS;
     const local = loadProfile();
     const own = synced ? null : local; // this browser's own profile, never another account's
     const scope = synced ? null : loadScope();
@@ -78,7 +79,7 @@ export async function syncProfileOnce(): Promise<boolean> {
       ...(!server.languages.length && saved?.length ? { languages: saved } : {}),
       ...(!server.scope && scope ? { scope } : {}),
     };
-    if (own && Date.now() - asked < SIGN_IN_ASKED_TTL_MS && Object.keys(fill).length) {
+    if (own && asked && Object.keys(fill).length) {
       const put = await api.PUT("/api/v1/me/profile", { credentials: "include", body: fill });
       if (!put.response.ok) {
         reportError(new Error(`profile sync ${put.response.status}`));

@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const signIn = () => localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "u1", email: "a@b.c" }));
 const ASKED = "prism.signin.asked.v1";
 /** This browser asked to sign in `ago` ms back (lib/session). */
-const ask = (ago = 0) => localStorage.setItem(ASKED, String(Date.now() - ago));
+const ask = (ago = 0, email = "a@b.c") => localStorage.setItem(ASKED, `${Date.now() - ago} ${email}`);
 const calls = () => fetchSpy.mock.calls.map(([r]) => r);
 const puts = () => calls().filter((r) => r.method === "PUT");
 
@@ -62,6 +62,15 @@ describe("syncProfileOnce", () => {
     expect(loadScope()).toBe("national");
     expect(reportError).not.toHaveBeenCalled();
     expect(localStorage.getItem(ASKED)).toBeNull();
+  });
+
+  it("pulls only when the sign-in asked for here was for another account (someone else's link clicked here)", async () => {
+    signIn();
+    ask(0, "victim@b.c");
+    localStorage.setItem("prism.profile.v1", JSON.stringify(LOCAL));
+    serve(SERVER);
+    await syncProfileOnce();
+    expect(puts()).toHaveLength(0);
   });
 
   it("pulls only when this browser never asked to sign in (a link opened here by someone else)", async () => {
