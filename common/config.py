@@ -321,6 +321,14 @@ class Settings(BaseSettings):
     # at most this many a run (Resend's free tier is 100 a day), the rest next run.
     prism_digest_enabled: bool = False
     prism_digest_max_per_run: int = 90
+    # Nightly database backup (common/backup.py) to Cloudflare R2 (S3 API). These four
+    # ARE the destination (LEGAL-04: moving provider or region is a variable change);
+    # nothing runs until all four are set. PRISM_BACKUP_ENABLED=false is the kill switch.
+    backup_s3_endpoint: str = ""
+    backup_s3_bucket: str = ""
+    backup_s3_access_key_id: str = Field("", repr=False)
+    backup_s3_secret_access_key: str = Field("", repr=False)
+    prism_backup_enabled: bool = True
     # The API's public address, for the digest's one-click unsubscribe link and
     # its List-Unsubscribe header (the worker writes them; the API answers them).
     prism_api_url: str = "http://localhost:8000"

@@ -346,6 +346,14 @@ async def main(stages: list[str]) -> None:
     tasks = [asyncio.create_task(_health_server())]
     await wait_for_schema(*SCHEMA_COLUMN)
 
+    # The nightly database backup has its own scheduler, outside every stage block: the
+    # ingestion one below goes with `--stages`, and backups must not stop when collecting
+    # does (PRISM_INGESTION_ENABLED has been off for weeks). Every worker process ticks;
+    # a Redis claim lets one dump a night (common/backup.py).
+    from common import backup
+
+    backup.start_scheduler()
+
     if "ingestion" in stages:
         scheduler = AsyncIOScheduler()
         scheduler.add_job(

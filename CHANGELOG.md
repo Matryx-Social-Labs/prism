@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.102] - 2026-12-12
+
+### Added — a nightly database backup to Cloudflare R2, and a restore drill (T-026 phase 2)
+- **The worker dumps the database every night** (`common/backup.py`), 20:00–23:45 UTC, to the R2 bucket named
+  by `BACKUP_S3_*`, streaming `pg_dump` into `rclone` with no file on disk. Beside each dump it writes the exact
+  row count of every table, taken in the dump's own snapshot; a dump without that counts file is not a backup.
+  The job runs whatever `--stages` or `PRISM_INGESTION_ENABLED` say, never deletes (the bucket keeps 14 days),
+  and keeps the credentials out of every command line and log line.
+- **The founders get an email** when a backup fails, and when no complete backup is newer than 30 hours (an
+  hourly check), so a night lost to a deploy is not silent.
+- **`scripts/restore_drill.py`** restores the newest backup into a scratch database on a local Docker server
+  and compares every table's count; it refuses any non-local target before connecting. Steps, tokens and the
+  no-migrations-20:00–23:45-UTC rule are in `docs/DEPLOYMENT.md` Part 7.
+- The image gains the Postgres 18 client (from PGDG, key checked against a pinned checksum) and rclone.
+- Nothing runs until the four `BACKUP_S3_*` variables are set on the worker: until then, one log line.
 ## [0.0.141.101] - 2026-12-12
 
 ### Changed — the worker's and the API's health checks fail when a consumer or the database is down (T-026 phase 1)
