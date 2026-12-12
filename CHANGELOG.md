@@ -3,6 +3,29 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.99] - 2026-12-12
+
+### Added — Railway deploy settings for `api` and `worker` in `.railway/railway.ts`, not live until the founder's cutover (T-027-b)
+- **`.railway/railway.ts`**, written by `railway config migrate --apply --variables unmanaged` (CLI 5.71.0),
+  then cut down to a named partial (`prism-app`) that owns only `api` and `worker`. Settings match
+  `railway.json`: builder `DOCKERFILE`, the 15 watch patterns, `/healthz`, no start command. Restart
+  `ON_FAILURE` x5 is declared by hand (migrate left it out). Branch, check suites, build environment,
+  region, `api`'s domain and networking, and `dockerfilePath` `/Dockerfile` are copied from the live
+  services. Postgres, Redis and their volumes are not in the file and are owned by no partial. Variables
+  are unmanaged; the file holds none.
+- **Why:** Railway stops reading `railway.json` on 2027-01-01 (docs read 2026-12-11).
+- **Production still reads `railway.json`**, which stays, until the founder's cutover, plan and apply
+  (docs/DEPLOYMENT.md §2.3a).
+- **What was run (read only):** the plan on the real file refuses before the cutover (`api is already managed
+  by /railway.json`), so it has never been run on it. On copies: no services declared gives "already up to
+  date"; only `worker` gives 2 changes and no delete (watch patterns, health check and restart policy go
+  from null to the `railway.json` values, so the worker's own settings hold none of them today). The plan
+  for `api`, and what a deploy uses between cutover and apply, are not confirmed.
+- **`railway` npm package** (Railway's TypeScript SDK) pinned at 3.22.0 as a root dev dependency: `plan`
+  evaluates the file with it. `.railway/.cac-migration.json` (the cutover's undo snapshot) is gitignored.
+- **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
+  `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
+
 ## [0.0.141.97] - 2026-12-12
 
 ### Added — what a reader follows lives on the server, for an account or a signed-out reader (T-035 phase 1)
@@ -371,6 +394,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   story idle past the window that a new record revives, is not proposed by its centroid until the ids are
   found again (2-8 stories a day reach BIG_STORY on production); its nearest members still propose it.
 - No migration.
+
 
 ## [0.0.141.65] - 2026-12-11
 
