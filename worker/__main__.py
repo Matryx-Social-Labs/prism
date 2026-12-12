@@ -170,7 +170,7 @@ async def _trending_reconciler() -> None:
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
     from correlation.heat import mark_breaking
-    from correlation.stories import refresh_stories
+    from correlation.stories import refresh_stories, sweep_follows
 
     if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
         logger.warning("trending_not_live", mode=mode)
@@ -203,6 +203,13 @@ async def _trending_reconciler() -> None:
                 logger.info("story_membership_drift", drifted=drifted, compared=compared)
         except Exception:
             logger.exception("story_membership_drift_error")
+        # Follows left on a folded entity or an absorbed story: the follow-against-fold race (T-035-d).
+        try:
+            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
+                moved = await sweep_follows(session, apply=True)
+            logger.info("follows_swept", **moved)
+        except Exception:
+            logger.exception("follows_sweep_error")
 
 
 STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))
