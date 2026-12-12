@@ -73,13 +73,19 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [signedIn, setSignedIn] = useState(true); // until read: never flash the account line at a signed-in reader
 
   useEffect(() => {
+    let cancelled = false;
+    const read = () => {
+      const p = loadProfile();
+      setProfile(p);
+      setScope(loadScope(Boolean(p?.state)) ?? "all");
+    };
     markReturning();
-    void syncProfileOnce();
     setSignedIn(Boolean(loadSession()));
-    const p = loadProfile();
-    setProfile(p);
-    setScope(loadScope(Boolean(p?.state)) ?? "all");
+    read();
     setReady(true);
+    // The account's profile may have replaced this browser's: read it again.
+    void syncProfileOnce().then((changed) => { if (changed && !cancelled) read(); });
+    return () => { cancelled = true; };
   }, []);
 
   const hasInterests = Boolean(profile?.interests?.length);

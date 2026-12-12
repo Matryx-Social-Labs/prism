@@ -6,7 +6,7 @@ import { reportError } from "@/lib/reportError";
 import { loadSession } from "@/lib/session";
 
 export async function recordRead(storyId: string): Promise<void> {
-  if (!loadSession()) return;
+  if (!storyId || !loadSession()) return;
   try {
     const { response } = await api.POST("/api/v1/me/reads", { credentials: "include", body: { story: storyId } });
     if (!response.ok && response.status !== 401 && response.status !== 403) reportError(new Error(`read mark ${response.status}`));

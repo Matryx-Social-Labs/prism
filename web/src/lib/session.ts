@@ -22,6 +22,8 @@ export interface Session {
 
 const KEY = "prism.session.v1";
 const EVENT = "prism-session";
+/** When (ms) this browser asked to sign in: only then may the profile sync push its state into the account. */
+export const SIGN_IN_ASKED = "prism.signin.asked.v1";
 
 export function loadSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -99,6 +101,7 @@ export async function requestMagicLink(email: string, next?: string | null, link
     body: { email, next: next ?? undefined, link: link ?? undefined },
   });
   if (!response.ok) throw new Error(detailOf(error, "Could not send the sign-in link"));
+  window.localStorage.setItem(SIGN_IN_ASKED, String(Date.now()));
 }
 
 export interface VerifyResult {
@@ -127,6 +130,7 @@ export async function signInWithGoogle(accessToken: string, link?: string | null
   });
   if (!response.ok || !d) throw new Error(detailOf(error, "Google sign-in failed"));
   track("Sign in", { method: "google" });
+  window.localStorage.setItem(SIGN_IN_ASKED, String(Date.now()));
   return { session: { userId: d.user_id, email: d.email }, needsProfile: d.needs_profile };
 }
 

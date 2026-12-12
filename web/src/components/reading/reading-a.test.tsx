@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
+
+const recordRead = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("@/lib/readmarks", () => ({ recordRead }));
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
 
 const dev = (id: string, day: string, title: string, source_count?: number, is_current = false): StoryDevelopment => ({ id, title, sector: "politics", occurred_at: day, image_url: null, is_current, why: null, source_count: source_count as number }); // source_count undefined stands for an older API payload
@@ -48,6 +51,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("The story arc — a provisional grouping", () => {
+  it("marks the story read by its id", () => {
+    render(<StoryArc s={story()} />);
+    expect(recordRead).toHaveBeenCalledWith("story-1");
+  });
+
   it("says it is provisional, implies no order, and marks no development as here", () => {
     render(<StoryArc s={story()} />);
     expect(screen.getAllByText("Provisional grouping").length).toBeGreaterThan(0);

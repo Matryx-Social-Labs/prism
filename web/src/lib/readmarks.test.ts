@@ -32,6 +32,13 @@ describe("recordRead marks a story read for a signed-in reader", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("makes no call without a story id (a page cached before the API sent one)", async () => {
+    signIn();
+    await recordRead("");
+    await recordRead(undefined as unknown as string);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("makes no call signed out", async () => {
     await recordRead("s-1");
     expect(fetchSpy).not.toHaveBeenCalled();

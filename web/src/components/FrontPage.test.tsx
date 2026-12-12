@@ -9,7 +9,8 @@ const fetchFeed = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
 const loadProfile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({ fetchFeed, fetchTrending, fetchRegions: () => Promise.resolve([{ code: "IN-KL", name: "Kerala", covered: true }]) }));
-vi.mock("@/lib/profile", () => ({ loadProfile, syncProfileOnce: () => Promise.resolve() }));
+const syncProfileOnce = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/profile", () => ({ loadProfile, syncProfileOnce }));
 const useScrollRestore = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/useScrollRestore", () => ({ useScrollRestore }));
 const track = vi.hoisted(() => vi.fn());
@@ -50,6 +51,7 @@ beforeEach(() => {
   fetchFeed.mockReset().mockResolvedValue([item()]);
   fetchTrending.mockReset().mockResolvedValue([]);
   loadProfile.mockReset().mockReturnValue(null);
+  syncProfileOnce.mockReset().mockResolvedValue(false);
   localStorage.clear();
   session.store.clear();
   vi.stubGlobal("sessionStorage", {
@@ -158,6 +160,28 @@ describe("FrontPage — scope", () => {
     await userEvent.click(screen.getByRole("button", { name: "National" }));
     await waitFor(() => expect(lastQuery().scope).toBe("national"));
     expect(fetchFeed).toHaveBeenCalledTimes(3);
+  });
+
+  it("syncs the profile on mount and picks up what the sync wrote", async () => {
+    syncProfileOnce.mockImplementation(async () => {
+      await null;
+      loadProfile.mockReturnValue({ state: "IN-KL" });
+      return true;
+    });
+    render(<FrontPage sector="politics" />);
+    expect(syncProfileOnce).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("button", { name: "Kerala" })).toBeInTheDocument();
+  });
+
+  it("does not re-read when the sync changed nothing", async () => {
+    syncProfileOnce.mockImplementation(async () => {
+      await null;
+      loadProfile.mockReturnValue({ state: "IN-KL" });
+      return false;
+    });
+    render(<FrontPage sector="politics" />);
+    await screen.findAllByText("A story on the chart");
+    expect(screen.queryByRole("button", { name: /Your state|Kerala/ })).toBeNull();
   });
 
   it("names the reader's state on the pill once the regions have loaded", async () => {
