@@ -31,6 +31,7 @@ from api.queries.stories import (
 )
 from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDetail
 from common.db import get_db
+from common.images import https_only
 from common.stories import boundary_status, story_indexable
 from common.taxonomy import TAXONOMY
 from correlation.verify import FACETS
@@ -76,7 +77,7 @@ async def trending(
                 "days": c["days"],
                 "sector": r["sector"],
                 "hero_title": r["hero_title"],
-                "hero_image": r["hero_image"],
+                "hero_image": https_only(r["hero_image"]),
                 # The chart of arcs prints LAST MOVED and SPAN, and a row opens
                 # the ticket of the story's hero event with the route in view.
                 "hero_event_id": str(r["hero_event_id"]) if r["hero_event_id"] else None,

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from api.schemas import FeedItem, OutletRef
+from common.images import https_only
 from common.lenses import Lens
 from common.outlets import Outlet, record_indexable
 from personalization.ranking import score_event
@@ -85,7 +86,7 @@ def build_feed_item(
         subsector=row["subsector"],
         subject_path=_get(row, "subject_path"),
         regions=row["regions"] or [],
-        image_url=row["image_url"],
+        image_url=https_only(row["image_url"]),
         image_outlet=next(iter(outlet_refs([row["image_source_slug"]], registry)), None) if _get(row, "image_source_slug") else None,
         is_regional=bool(region and region in (row["regions"] or [])),
         coverage=projection.get("coverage"),

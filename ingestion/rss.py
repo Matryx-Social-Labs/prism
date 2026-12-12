@@ -1,12 +1,9 @@
 """RSS collectors — professional beachheads, world news, and regional/topic feeds.
 
-Outlet countries and state-affiliation labels are set in ingestion/seed.py;
-distinct origins feed the Both-Sides perspective grouping and the
-coverage-origin balance on international stories.
-
-Feeds with a `sector` set are single-topic: their items are classified
-deterministically (no gate LLM, no classifier LLM) — the quota firewall
-that makes all-sector ingestion affordable.
+The feeds are rows of `sources` (T-015): url, enabled and paused_reason live
+there, with the outlet's country, language and publisher. A row with a `sector`
+is single-topic: classification/consumer.py files its items deterministically
+(no gate LLM, no classifier LLM).
 """
 
 import asyncio
@@ -18,8 +15,11 @@ from zoneinfo import ZoneInfo
 
 import feedparser
 import httpx
+from sqlalchemy import text
 
 from common import alerts
+from common.db import session_scope
+from common.imagehash import public_transport, refuse_non_public
 from common.logging import get_logger
 from common.schemas import RawItemEnvelope
 from ingestion.base import (
@@ -36,146 +36,7 @@ logger = get_logger(__name__)
 class FeedSpec:
     slug: str
     url: str
-    sector: str | None = None  # set => deterministic classification, no LLM
-    subsector: str | None = None
-    state: str | None = None  # ISO 3166-2 (e.g. IN-KA): the feed's desk, shown on /sources — never stamped on an event
-    # Kept in the list rather than deleted when a feed goes dark, so the reason
-    # survives and re-enabling is a one-word change.
-    enabled: bool = True
 
-
-# India-first scope: national + state general news, plus the cyber lens beachhead.
-# International general news is intentionally out for now (start focused on India,
-# scale geography vertically later). State feeds carry an ISO 3166-2 code for
-# /sources ("Karnataka desk"); which state a story is local to is the
-# classifier's call, never the feed's.
-FEEDS: list[FeedSpec] = [
-    # ── India national (general — LLM gate + classifier) ──
-    FeedSpec("thehindu", "https://www.thehindu.com/news/national/feeder/default.rss"),
-    FeedSpec("timesofindia", "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"),
-    FeedSpec("ndtv", "https://feeds.feedburner.com/NDTV-LatestNews"),
-    FeedSpec("hindustantimes", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"),
-    # ── India national — English breadth (audience expansion 2026-09-24; verified
-    # 200 + fresh <48h + non-paywalled via a direct-fetch spot check) ──
-    FeedSpec("indianexpress", "https://indianexpress.com/section/india/feed/"),
-    FeedSpec("scroll", "https://feeds.feedburner.com/ScrollinArticles.rss"),
-    FeedSpec("deccanherald", "https://www.deccanherald.com/feed"),
-    FeedSpec("deccanchronicle", "https://www.deccanchronicle.com/rss_feed/"),
-    # Telangana Today is a single-state masthead, not a section of a bigger one —
-    # same treatment as prajavani/tv9kannada below.
-    FeedSpec("telanganatoday", "https://telanganatoday.com/feed", state="IN-TG"),
-    # Business papers, but these are their GENERAL feeds (top stories, latest
-    # news): declared business, they skipped the gate and the classifier and
-    # filed a Punjab campus protest, Afghan fighters and a nor'easter under
-    # Business & Markets — about half of what they started (audit, 2026-09-27).
-    FeedSpec("livemint", "https://www.livemint.com/rss/news"),
-    FeedSpec("hindu_businessline", "https://www.thehindubusinessline.com/news/feeder/default.rss"),
-    # 403'd every cycle from 2026-09-24: the URL in our User-Agent, not Railway
-    # (fixed 2026-09-29, see USER_AGENT; the worker now gets 200). Stays off
-    # until the first source wave (.claude/plans/data-accuracy-and-sources.plan.md).
-    FeedSpec("businessstandard", "https://www.business-standard.com/rss/latest.rss", enabled=False),
-    FeedSpec("economictimes", "https://economictimes.indiatimes.com/rssfeedstopstories.cms"),
-    # ── India national (single-topic — deterministic, zero LLM) ──
-    FeedSpec("espncricinfo", "https://www.espncricinfo.com/rss/content/story/feeds/0.xml", sector="sports", subsector="cricket"),
-    # ── Origin feeds: the institution's own release, not an outlet's report of it.
-    # Measured 2026-09-21 with this User-Agent: RBI answers 200, entries are dated
-    # and carry the full release in the summary. Deterministic finance sector.
-    FeedSpec("rbi", "https://www.rbi.org.in/pressreleases_rss.xml", sector="finance"),
-    # PIB: the edge 403s any User-Agent that carries a URL (ours no longer does,
-    # 2026-09-29), the Lang=1 URL redirects to Hindi unless `reg=3` is added, and
-    # entries carry no date and no body. Off until the first source wave gives it
-    # a page-fetch path for the date and text.
-    FeedSpec("pib", "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3", enabled=False),
-    # SEBI: the feed answers 200 but the release pages 403 this User-Agent, the
-    # summaries are 50–200 chars, and the feed is mostly enforcement orders and
-    # recovery certificates rather than press releases. Off until a press-release
-    # -only feed is found.
-    FeedSpec("sebi", "https://www.sebi.gov.in/sebirss.xml", sector="finance", enabled=False),
-    # ── India national — other languages (multilingual embedding clusters these
-    # with the English coverage of the same story) ──
-    FeedSpec("aajtak", "https://www.aajtak.in/rssfeeds/?id=home"),
-    FeedSpec("amarujala", "https://www.amarujala.com/rss/breaking-news.xml"),
-    FeedSpec("dainikbhaskar", "https://www.bhaskar.com/rss-v1--category-1061.xml"),
-    # Same Times Internet CMS as timesofindia/toi_*; the shared endpoint template
-    # is `langapi/sitemap/gstandrssfeed.xml`, discovered from the site's own
-    # <link rel="alternate"> tag rather than guessed.
-    FeedSpec("navbharattimes", "https://navbharattimes.indiatimes.com/langapi/sitemap/gstandrssfeed.xml"),
-    FeedSpec("bbc_tamil", "https://feeds.bbci.co.uk/tamil/rss.xml"),
-    FeedSpec("dinamani", "https://www.dinamani.com/stories.rss"),
-    # The rest of BBC's Indian-language services. Language is NOT set here — the
-    # SOURCE declares it (see ingestion/base.py::persist_envelopes); a collector
-    # asserting a language it cannot know is how 1,385 non-Latin articles ended
-    # up labelled English.
-    FeedSpec("bbc_hindi", "https://feeds.bbci.co.uk/hindi/rss.xml"),
-    FeedSpec("bbc_telugu", "https://feeds.bbci.co.uk/telugu/rss.xml"),
-    FeedSpec("bbc_marathi", "https://feeds.bbci.co.uk/marathi/rss.xml"),
-    FeedSpec("bbc_gujarati", "https://feeds.bbci.co.uk/gujarati/rss.xml"),
-    FeedSpec("bbc_punjabi", "https://feeds.bbci.co.uk/punjabi/rss.xml"),
-    FeedSpec("bbc_bengali", "https://feeds.bbci.co.uk/bengali/rss.xml"),
-    FeedSpec("bbc_urdu", "https://feeds.bbci.co.uk/urdu/rss.xml"),
-    # Kannada (Bangalore launch). Validated: 5/5 Kannada titles, fresh dailies.
-    FeedSpec("prajavani", "https://www.prajavani.net/feed", state="IN-KA"),
-    FeedSpec("tv9kannada", "https://tv9kannada.com/feed", state="IN-KA"),
-    # Telugu spans two states (Andhra Pradesh + Telangana post-bifurcation), same
-    # ambiguity as bbc_telugu above — no single state code fits, so none is set.
-    FeedSpec("sakshi", "https://www.sakshi.com/rss.xml"),
-    FeedSpec("maharashtratimes", "https://maharashtratimes.com/langapi/sitemap/gstandrssfeed.xml", state="IN-MH"),
-    # Malayalam had zero sources before this pass. Three added together (not one)
-    # so a story clears the >=2-source corroboration bar within the language
-    # instead of landing as a single-source record every time.
-    FeedSpec("mathrubhumi", "https://www.mathrubhumi.com/sitemaps/mathrubhumi/rss", state="IN-KL"),
-    # Since 2026-12-08 the publisher serves a browser challenge to every
-    # automated client (the feed and robots.txt alike, from any address). It is
-    # not being passed; the legal question is open (PRISM-104). Re-enable only
-    # on its answer.
-    FeedSpec("madhyamam", "https://www.madhyamam.com/feeds.xml", state="IN-KL", enabled=False),
-    FeedSpec("manoramaonline", "https://www.manoramaonline.com/news/latest-news.feeds.rss.xml", state="IN-KL"),
-    # Odia and Assamese: new to this registry (see common/languages.py for the
-    # display-name entries added alongside — LAUNCH_LANGUAGES is untouched).
-    FeedSpec("dharitri", "https://dharitri.com/feed", state="IN-OD"),
-    FeedSpec("sambad", "https://sambad.in/rss", state="IN-OD"),
-    FeedSpec("asomiyapratidin", "https://www.asomiyapratidin.in/rss", state="IN-AS"),
-    # Second Urdu source alongside bbc_urdu; no state set for the same
-    # multi-state reason as bbc_urdu (Urdu readership isn't one state).
-    FeedSpec("qaumiawaz", "https://qaumiawaz.com/feed"),
-    # ── India state editions (The Hindu state feeds + TOI metros) ──
-    FeedSpec("thehindu_tamilnadu", "https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss", state="IN-TN"),
-    FeedSpec("thehindu_kerala", "https://www.thehindu.com/news/national/kerala/feeder/default.rss", state="IN-KL"),
-    FeedSpec("thehindu_karnataka", "https://www.thehindu.com/news/national/karnataka/feeder/default.rss", state="IN-KA"),
-    FeedSpec("thehindu_andhra", "https://www.thehindu.com/news/national/andhra-pradesh/feeder/default.rss", state="IN-AP"),
-    FeedSpec("thehindu_telangana", "https://www.thehindu.com/news/national/telangana/feeder/default.rss", state="IN-TG"),
-    FeedSpec("toi_delhi", "https://timesofindia.indiatimes.com/rssfeeds/-2128839596.cms", state="IN-DL"),
-    FeedSpec("toi_mumbai", "https://timesofindia.indiatimes.com/rssfeeds/-2128838597.cms", state="IN-MH"),
-    # ── Technology and cybersecurity NEWS (founder, 2026-09-27: stories, never
-    # vulnerability-record feeds like NVD or CISA KEV). No declared sector — the
-    # gate and the classifier decide, so a funding round lands in Business and a
-    # breach in Tech & Cyber. Each verified 2026-09-27 with this User-Agent from
-    # the worker's own Railway egress: 200, recent items, the article page
-    # fetchable (docs/DATA-SOURCES.md § Cyber and tech news).
-    # India first:
-    FeedSpec("ettech", "https://economictimes.indiatimes.com/tech/technology/rssfeeds/78570561.cms"),
-    FeedSpec("etciso", "https://ciso.economictimes.indiatimes.com/rss/recentstories"),
-    FeedSpec("medianama", "https://www.medianama.com/feed/"),
-    FeedSpec("inc42", "https://inc42.com/feed/"),
-    # Article pages 403 this User-Agent from every egress we tried; the feed
-    # carries the whole article (~2,100 chars median), which is what enrichment
-    # falls back to.
-    FeedSpec("entrackr", "https://entrackr.com/rss"),
-    FeedSpec("thehindu_technology", "https://www.thehindu.com/sci-tech/technology/feeder/default.rss"),
-    FeedSpec("livemint_technology", "https://www.livemint.com/rss/technology"),
-    # Global cyber:
-    FeedSpec("thehackernews", "https://feeds.feedburner.com/TheHackersNews"),
-    # Off from 2026-07-29 (403 from Railway's egress, 200 from a residential
-    # address, on every cycle). Measured again 2026-09-27 from the worker itself:
-    # 200 on the feed and on an article page. Back on; if the 403s return, it
-    # goes off again rather than spoofing a browser around a deliberate block.
-    FeedSpec("bleepingcomputer", "https://www.bleepingcomputer.com/feed/"),
-    FeedSpec("therecord", "https://therecord.media/feed/"),
-    FeedSpec("securityweek", "https://www.securityweek.com/feed/"),
-    FeedSpec("krebsonsecurity", "https://krebsonsecurity.com/feed/"),
-    FeedSpec("cyberscoop", "https://cyberscoop.com/feed/"),
-    FeedSpec("theregister_security", "https://www.theregister.com/security/headlines.atom"),
-]
 
 # Identify honestly and be reachable: the old "prism-prototype/0.1" named no
 # product, offered no contact, and told every publisher we were a toy. The
@@ -186,7 +47,6 @@ FEEDS: list[FeedSpec] = [
 # feed (2 each, 118) answer the same as they did to the old fetch string.
 USER_AGENT = "Prism/1.0 (+readprism.news)"
 
-SPEC_BY_SLUG: dict[str, FeedSpec] = {spec.slug: spec for spec in FEEDS}
 RSS_CONCURRENCY = 8
 IST = ZoneInfo("Asia/Kolkata")
 # A feed that fails this many polls in a row (an hour at the 5-minute cadence) is
@@ -375,12 +235,40 @@ async def _collect_one(
         return inserted
 
 
+async def _enabled_feeds() -> list[FeedSpec]:
+    """The registry is the table, read every cycle: a row added or paused takes
+    effect on the next poll. No list in code to fall back to: a failed read
+    raises to runner.run_all, because a fallback would resume a paused source."""
+    async with session_scope() as session:
+        rows = await session.execute(
+            text("SELECT slug, url FROM sources WHERE enabled AND source_type = 'rss' ORDER BY slug")
+        )
+        return [FeedSpec(slug, url) for slug, url in rows.all()]
+
+
+def _client() -> httpx.AsyncClient:
+    # The hook runs on every redirect hop too: a feed url (or its redirect) may
+    # never reach a private address from inside the deployment.
+    return httpx.AsyncClient(
+        timeout=60, follow_redirects=True, headers={"User-Agent": USER_AGENT},
+        event_hooks={"request": [refuse_non_public]}, transport=public_transport(),
+    )
+
+
 async def collect() -> int:
-    async with httpx.AsyncClient(timeout=60, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
+    feeds = await _enabled_feeds()
+    if not feeds:
+        logger.error("sources_none_enabled")
+        await alerts.notify(
+            "sources_none_enabled",
+            "No source is enabled",
+            "The sources table has no enabled rss source, so nothing is being collected.",
+            every_hours=24,
+        )
+        return 0
+    async with _client() as client:
         semaphore = asyncio.Semaphore(RSS_CONCURRENCY)
-        inserted = await asyncio.gather(*(
-            _collect_one(client, spec, semaphore) for spec in FEEDS if spec.enabled
-        ))
+        inserted = await asyncio.gather(*(_collect_one(client, spec, semaphore) for spec in feeds))
     return sum(inserted)
 
 
@@ -402,7 +290,7 @@ def _entry_datetime(entry) -> datetime | None:
         # feedparser refuses an RFC 822 date with no zone (RBI: "Mon, 21 Sep
         # 2026 14:30:00"). Every such feed in this registry is Indian and prints
         # its wall clock, so a bare date is read as IST.
-        # ponytail: one zone for all bare dates; a FeedSpec.tz if a non-IN feed ever drops its zone
+        # ponytail: one zone for all bare dates; a sources.tz column if a non-IN feed ever drops its zone
         raw = entry.get("published") or entry.get("updated")
         try:
             naive = parsedate_to_datetime(raw) if raw else None

@@ -57,6 +57,8 @@ type Evidence = {
   monitored: number | null;
   /** Languages of the monitored feeds, for the name in each script Prism reads. */
   monitoredLanguages: string[] | null;
+  /** The collector's last poll, from /sources. */
+  checkedAt: string | null;
 };
 
 async function loadEvidence(): Promise<Evidence | null> {
@@ -83,6 +85,7 @@ async function loadEvidence(): Promise<Evidence | null> {
       languages: new Set(outletRefs.map((o) => o.language ?? "en")).size,
       monitored: monitored?.outlets ?? null,
       monitoredLanguages: monitored ? [...new Set(monitored.feeds.map((f) => f.language ?? "en"))] : null,
+      checkedAt: monitored?.checked_at ?? null,
     };
   } catch {
     return null;
@@ -103,7 +106,7 @@ export async function Landing() {
   return (
     <div>
       <Hero evidence={evidence} leadRow={leadRow} />
-      {evidence?.proof && <Proof event={evidence.proof} monitored={evidence.monitored} />}
+      {evidence?.proof && <Proof event={evidence.proof} monitored={evidence.monitored} checkedAt={evidence.checkedAt} />}
 
       {/* ── What Prism won't do: the trust a first visitor is asked for ── */}
       <section className="sc-shell pt-14" aria-labelledby="refuses-title">
@@ -197,7 +200,7 @@ function Hero({ evidence, leadRow }: { evidence: Evidence | null; leadRow: FeedI
 }
 
 /* ── The record, not a verdict: three things on ONE real story ──── */
-function Proof({ event, monitored }: { event: EventDetail; monitored: number | null }) {
+function Proof({ event, monitored, checkedAt }: { event: EventDetail; monitored: number | null; checkedAt: string | null }) {
   const outlets = outletsOf(event);
   const quote = showcaseQuote(event.claims);
   const panels = [
@@ -225,7 +228,7 @@ function Proof({ event, monitored }: { event: EventDetail; monitored: number | n
           </div>
           <p className="p-count">
             <Link href="/sources" className="underline-offset-4 hover:underline">{monitoredText(publishers(outlets).length, event.monitored_outlets ?? monitored)}</Link>
-            {event.monitored_checked_at && <> · checked <Ago iso={event.monitored_checked_at} /></>}
+            {checkedAt && <> · checked <Ago iso={checkedAt} /></>}
           </p>
           <CoverageLegend outlets={outlets} />
           <MonogramStack outlets={outlets} limit={5} />

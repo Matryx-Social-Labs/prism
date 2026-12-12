@@ -249,6 +249,34 @@ async def test_a_node_counts_exactly_what_it_lists():
             await s.execute(_t("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
 
 
+async def test_a_record_from_a_raw_record_feed_alone_is_still_under_its_subject():
+    """Kept out of the feed (SERVED), never off a subject page (LISTED)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import uuid as _uuid
+    from datetime import UTC, datetime
+
+    from sqlalchemy import text as _t
+
+    from api.queries.records import CVE_ONLY_SOURCES
+    from common.db import session_scope
+    from common.models import Event
+
+    path = "/api/v1/subject/civic/crime/violent?limit=60"
+    before = (await _get(path)).json()["story_count"]
+    eid = _uuid.uuid4()
+    async with session_scope() as s:
+        s.add(Event(id=eid, title="cve record", sector="other", subject_path="civic.crime.violent",
+                    last_updated_at=datetime.now(UTC), projection={"source_slugs": sorted(CVE_ONLY_SOURCES)[:1]}))
+    try:
+        body = (await _get(path)).json()
+        assert body["story_count"] == before + 1
+        assert str(eid) in {x["id"] for x in body["stories"]}
+    finally:
+        async with session_scope() as s:
+            await s.execute(_t("DELETE FROM events WHERE id = :i"), {"i": eid})
+
+
 async def test_a_node_holds_everything_under_it():
     if not await _db_reachable():
         pytest.skip("no database")

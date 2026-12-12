@@ -46,6 +46,7 @@
 .td-end .end { border-top: 0; padding-top: var(--s-8); }
 .td-end .end h2 { font: var(--w-mid) var(--fs-head-bare)/1.06 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.016em; text-wrap: balance; }
 .td-end .end h2:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; letter-spacing: 0; }
+.td-end .end h2:lang(ur) { line-height: var(--lh-head-ur); }
 .td-end .end .body { color: var(--ink-2); }
 .td-end .btn-row { margin-top: var(--s-5); }
 .td-recap { margin-top: var(--s-7); }
@@ -66,6 +67,7 @@ main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap o
   .td-side .rest { margin-top: var(--s-7); }
   .td-end .end h2 { font-size: var(--fs-head-d); }
   .td-end .end h2:not(:lang(en)) { font-size: var(--fs-8); }
+  .td-end .end h2:lang(ur) { line-height: var(--lh-head-ur-d); }
 }
 /* From 1280: two parts. The lead (or the open happening) on the left, its photograph top right, and under the
    photograph the rest of the day (or the open happening's brief, its record and its story). The End: the closing
@@ -90,4 +92,5 @@ main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap o
   .td-side .rest { margin-top: 0; }
   .td-recap { margin-top: 0; padding-top: var(--s-8); }
   .td-all .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-9); }
+  .td-all .rows > .ri { grid-column: auto; grid-template-columns: minmax(var(--ri-col), max-content) minmax(0, 1fr); } /* two columns: each row sizes its own count column */
 }

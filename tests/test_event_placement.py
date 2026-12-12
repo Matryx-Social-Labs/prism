@@ -21,7 +21,6 @@ from classification import consumer as classification_consumer
 from classification.schemas import ClassificationResult, GateResult
 from common.db import session_scope
 from correlation.consumer import _rebuild_projection, chosen_states, placement
-from ingestion.rss import SPEC_BY_SLUG
 
 
 def _c(path=None, sector=None, subsector=None, confidence=None, regions=None) -> dict:
@@ -80,19 +79,6 @@ def test_a_state_is_kept_only_when_at_least_half_the_members_chose_it():
                _c(regions=["IN", "IN-KA", "IN-TN"]), _c(regions=["IN"])]
     assert chosen_states(dispute) == ["IN-KA", "IN-TN"]
     assert chosen_states([_c(regions=["IN", "IN-PB"])]) == ["IN-PB"]
-
-
-# ── the feeds ───────────────────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize("slug", ["livemint", "hindu_businessline", "economictimes", "businessstandard"])
-def test_general_news_feeds_are_not_declared_single_topic(slug):
-    assert SPEC_BY_SLUG[slug].sector is None
-
-
-@pytest.mark.parametrize(("slug", "sector"), [("espncricinfo", "sports"), ("rbi", "finance")])
-def test_genuinely_single_topic_feeds_keep_their_sector(slug, sector):
-    assert SPEC_BY_SLUG[slug].sector == sector
 
 
 # ── against Postgres ────────────────────────────────────────────────────────

@@ -208,7 +208,7 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 
 ## Disposition in phase 2a (T-082, 2026-12-11)
 
-Numbers from `.context/t082-2a/measure.md` (§5 to §7, "After" and "Fix round").
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§5 to §7, "After" and "Fix round").
 
 - M10: closed by decision. The lens bar follows the masthead in the DOM and in focus order on every page, though on
   a phone it is drawn at the foot, because the lens changes how everything below it reads (DESIGN.md §Lens
@@ -233,3 +233,21 @@ Numbers from `.context/t082-2a/measure.md` (§5 to §7, "After" and "Fix round")
   scroll padding; D's `tokens.css` now sets it from the bar's tokens.
 - L8: closed in D. Before: 12 `a[href="#"]` in the DOM of Today, search and a record, 23 on the story, and activating
   one jumped from scroll 600 to 0. After: activating one keeps the scroll (400 stays 400).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
+
+- M1: closed in D and by DESIGN.md §Numbers (one count column per list). Before: the column was a fixed 64 px per
+  row; on `today.html?stress=1` at 320 and 390 "128" left 7.9 px to the headline and "1,284" overlapped it by
+  16.9 px (-33.9 at 200% text). Now the rows of a list share one column, as wide as the widest figure plus
+  `primitive.space.3` and never under `component.row.figure-column`: "41" 64 px, gap 27 (unchanged); "128" 68.1 px,
+  gap 12; "1,284" 92.9 px, gap 12, every headline of the list moved to the same start; at 200% text 128 px, 128 px
+  and 173.9 px, gaps 54.1, 15.8, 12; English and Hindi alike; no sideways scroll. In the chart's two columns from
+  1280 each row sizes its own column the same way.
+- M5: closed by spec 01 (Empty, Error, rule 16) and DESIGN.md §Numbers; no change in D. Nothing from the failed or
+  empty edition load is drawn: error draws the heading, one sentence and Try again (0 rows); empty draws "No
+  edition today." and no edition list (0 edition rows). The chart under empty is its own request, which succeeded in
+  that frame, so it stands (14 chart rows, 7 chips); D's error frame is the case where both requests failed.
+- M8: closed with review L7 (the same finding): the clause comes first on screen, in the DOM and in the accessible
+  name in Hindi, Kannada and Urdu.

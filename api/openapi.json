@@ -2023,17 +2023,6 @@
             "title": "Lens Points",
             "type": "object"
           },
-          "monitored_checked_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Monitored Checked At"
-          },
           "monitored_outlets": {
             "anyOf": [
               {

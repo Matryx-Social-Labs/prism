@@ -80,8 +80,8 @@ cool or saturated colour on a screen.
 | `ink` | `#EEEBE5` | `#161513` | headlines, figures, controls, the main action's fill, the focus ring |
 | `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
 | `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
-| `hair` | ink at 12% | ink at 12% | a hairline: separates rows; carries no state |
-| `scrim` | black at 66% | ink at 40% | behind an open sheet |
+| `hair` | ink at 12% | ink at 12% | a hairline: separates rows that have no count column; carries no state |
+| `scrim` | black at 66% | ink at 43% | behind an open sheet (light: the least that sets the sheet's white face at 3:1 against the dimmed page) |
 | `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, over its blurred, tone-mapped backdrop (Material) |
 | `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
 | `on-glass` · `on-glass-2` | `#EEEBE5` · `#CBC6BE` | `#161513` · `#4A4741` | a name on the bar: chosen Reader · resting |
@@ -108,7 +108,7 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
 - **Colour at rest is the photograph and the lit lens panes, nothing else** (founder, D-24). With Reader chosen
   the page is ink and photographs, and the bar's panes are the only colour. The band in the wordmark's mark is
   the one hue that is not a lens's: the mark is fixed (D-25).
-- **A hue reaches only:** the lens's pane in the bar and beside its name; the words "{Lens} read" and the scope
+- **A hue reaches only:** the lens's pane in the bar and beside its name; the words "{Lens} reading" and the scope
   line's lens name; the count figure of a happening the chosen lens reads (and of its row); the label and the
   2 px top rule of that lens's brief. Never prose, a control, a state, a language, a timeline node or a section
   rule. A page carries one lens hue at a time, the chosen one, so two hues never have to be told apart in content.
@@ -119,15 +119,22 @@ Slots 5 and 6 hold hues for lenses the registry does not know yet.
   this file holds in both themes and is measured in both.
 - **Photographs.** A publisher's photograph takes the theme's filter (`semantic.dark.img`, `semantic.light.img`)
   and dissolves into the ground through a mask (`component.cover.dissolve`, from 1024
-  `component.cover.dissolve-desktop`, mirrored right to left). Its credit, "Photograph: {outlet}", sits on the
-  ground beside or under the picture, never on it. A photograph is content, not decoration: its `alt` is never
+  `component.cover.dissolve-desktop`, mirrored right to left; in search's detail pane `component.cover.dissolve-pane`).
+  Its credit, "Photograph: {outlet}", sits on the ground beside or under the picture, never on it: on a phone and in
+  the pane the mask is gone where the credit's line starts, so the credit and "1 of n" stand on flat ground. A photograph is content, not decoration: its `alt` is never
   empty. The `alt` is the publisher's caption verbatim, with its `lang`; where there is none, "Photograph:
-  {outlet}"; never generated text. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
-  turns its block into the no-photograph form.
+  {outlet}"; never generated text. **Said once:** the `alt` carries it, and the visible credit beside or under the
+  picture is `aria-hidden`, so a screen reader hears it once. With no photograph there is no plate, no placeholder and no gradient; a photograph that fails to load
+  turns its block into the no-photograph form, and its credit goes with it (nothing credits a picture that is not shown).
+  Sizes: the cover `component.cover.photo-height` (248), from 1024 `photo-height-desktop` (540), in search's
+  detail pane `photo-height-pane` (280); a record's band `component.photo.band-height` (240), from 1024 a column
+  of at least `component.photo.band-min-height-desktop` (360), its masks `component.photo.dissolve-band` and
+  `dissolve-band-desktop`.
 - **More contrast** (`prefers-contrast: more`): `ink-3` steps up to `ink-2`; the bar becomes the ground with an
   ink rim, ink names and a 1.5 px ink line inside the chosen segment: the chosen mark, not a focus ring. **Forced colours:** system colours only;
   the bar is Canvas with a CanvasText rim, panes are CanvasText outlines, no drop is drawn, and the chosen
-  segment is Highlight with HighlightText, as a native radio.
+  segment is Highlight with HighlightText, as a native radio; so is a chosen choice row, and a switch that is on
+  is a Highlight track with a HighlightText knob (an off knob is CanvasText).
 
 **Contrast** (WCAG 2.x; produced by `node docs/design/v3/tokens-check.mjs` from the tokens, both themes). Text
 over the glass and over photographs is measured from pixels, worst pixel with the text hidden, in system.md §3;
@@ -197,6 +204,10 @@ every text pair there passes AA as well.
 | slot-5 chosen name on the drop, glass over #ffffff | 8.96 | 8.22 | 5.3 | yes |
 | slot-6 chosen name on the drop, glass over #ffffff | 6.09 | 7.66 | 5.3 | yes |
 | cyber chosen name on the drop, glass over #ffffff | 7.73 | 7.71 | 5.3 | yes |
+| search field edge: ink-3 on ground (non-text) | 5.83 | 5.27 | 3 | yes |
+| search field edge: ink-3 on raised, its fill (non-text) | 5.33 | 5.65 | 3 | yes |
+| sheet face: raised-2 on scrim over ground (non-text) | 1.21 | 3.08 | - / 3 | yes |
+| sheet edge: ink-3 on scrim over ground (non-text) | 6.07 | 1.91 | 3 / - | yes |
 | focus ring on ground (non-text) | 16.63 | 16.30 | 3 | yes |
 | focus ring on raised (non-text) | 15.20 | 17.49 | 3 | yes |
 | focus ring on raised-2 (non-text) | 14.28 | 18.25 | 3 | yes |
@@ -212,10 +223,11 @@ file loads only when its script is drawn.
 - **The record** (Newsreader and the per-script Noto Serif): headlines, the count, quotes, the brief, a row's
   headline, the figures of a count.
 - **The text voice** (Anek): everything read or tapped: body, labels, controls, facts, the languages, the
-  count's sentence.
-- **Mono** (Geist Mono 500, tabular figures): provenance only: times, `[n]`, the digits of `{k} of {n}`. Never
-  prose, a heading, a label, or a count of outlets or developments (those are the record's figures). In an Urdu
-  page mono falls to `primitive.fontFamily.mono-urdu`, so a weekday keeps its joins.
+  count's sentence. A count inside a sentence (`{k} of {n}`, the outlets in `Reported by {k} outlets…`, a
+  section's or a chip's count) takes the line's own voice and weight.
+- **Mono** (Geist Mono 500, tabular figures): provenance only: times and `[n]`. Never prose, a heading, a label,
+  or a count of any kind. In an Urdu page mono falls to `primitive.fontFamily.mono-urdu`, so a weekday keeps its
+  joins.
 - Urdu is Noto Nastaliq Urdu in both the record and the text voice. Italic is for Latin quotes only.
 
 **The scale.** Twelve steps and no size outside them, in any file. Sizes are specified in **rem** at a 16 px
@@ -230,12 +242,12 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
 
 | role | phone · desktop | face, weight / leading | token |
 |---|---|---|---|
-| the count | `hero` · `hero-d`; `hero-bare` with no photograph | record 300, opsz 72, −0.045em / 0.8 | `semantic.role.fig`, `fig-d`, `fig-bare` |
+| the count | `hero` · `hero-d`; `hero-bare` with no photograph, under 1024 only | record 300, opsz 72, −0.045em / 0.8 | `semantic.role.fig`, `fig-d`, `fig-bare` |
 | a headline | `7` · `9` | record 500, −0.014em / 1.08 (desktop −0.02em / 1.03) | `semantic.role.head`, `head-d` |
-| a headline in another script | `6` · `8` | 500 / 1.42 (desktop 1.35); Urdu 400 / 2 (desktop 1.9) | |
-| a quote | `5` | record italic 400 / 1.36, the opening mark hung −0.38em; another script upright at `4` / 1.6, Urdu / 2.15 | `semantic.role.quote` |
+| a headline in another script | `6` · `8` | 500 / 1.42 (desktop 1.35); Urdu 400 / 2.2 (desktop 2) | `primitive.lineHeight.indic-head`, `indic-head-desktop`, `urdu-head`, `urdu-head-desktop` |
+| a quote | `5` | record italic 400 / 1.36, the opening mark hung −0.38em; another script upright at `4` / 1.6, Urdu / 2.3 | `semantic.role.quote`; Urdu `primitive.lineHeight.urdu-quote` |
 | the brief | `4` | record 400 / 1.55 | `semantic.role.brief` |
-| a row's headline | `4`; another script `3` / 1.55, Urdu / 2 | record 500 / 1.26 | `semantic.role.row` |
+| a row's headline | `4`; another script `3` / 1.55, Urdu / 2.2 | record 500 / 1.26 | `semantic.role.row`; `primitive.lineHeight.indic-row`, `urdu-head` |
 | a row's count · its unit "outlets" | `7` · `1` | record 300 / 0.9 · text 400 | `semantic.role.row-n`, `meta` |
 | a section's name | `4` | text 600 / 1.3 | `semantic.role.brief` |
 | the count's sentence, a lens name, controls | `2` | text 400; 600 a button and the chosen lens | `semantic.role.ui` |
@@ -254,12 +266,22 @@ Steps, rem (px): `1` 0.8125 (13) · `2` 0.9375 (15) · `3` 1 (16) · `4` 1.1875 
   (Nastaliq's joins break above it); text-voice leading `primitive.lineHeight.urdu` (1.9).
 - A run in another script inside a line (a language's name, a quote's source) keeps its own script's floor.
 - Latin leading: `primitive.lineHeight.latin-page` 1.55, `latin-body` 1.65, `latin-meta` 1.45.
+- **Headline leading in another script** keeps at least 2 px of clear ink between lines at 320, 390, 768 and 1440
+  (measured on the real faces, [`docs/design/v3/measurements/phase-2b.md`](docs/design/v3/measurements/phase-2b.md)
+  §1 and §9): Indian scripts at 1.42 (desktop 1.35) on a cover or record and 1.55 on a row, least gap 5.0 px
+  (Kannada, a row at 320); Urdu at 2.2 on a phone and on every row, 2 from 1024 on a cover or record, least gap
+  2.0 px (a record at 1440; rows 2.33). An Urdu quote (19 px) sets at `primitive.lineHeight.urdu-quote` (2.3) and
+  a report's headline on a record (16 px) at `urdu-report` (2.35): at 2.2 they cleared 0 and −0.5 px at 390, and
+  these are the least values that keep 2 px. Nastaliq lines interleave by design; the gap is what is kept. No Urdu
+  rule sets a literal leading: each is a `primitive.lineHeight.*` token, and the token check fails on a literal.
 - **A control's leading** (a button, a chip, a destination, a top-bar control) is a token: the control leading
   (1.3) in Latin and, under `:lang()`, the script's own (`indic`, `urdu`), so a wrapped label never collides.
   Never a fixed 1 or 1.2; the control's `min-height` keeps its box at the target.
 - Every run of text not in the interface language carries `lang`, and `dir` where it runs the other way:
-  headlines, quotes, outlet names and each language's own name. No letter-spacing and no capitals on a non-Latin
-  script. Figures and times stay left to right; Latin names, digits and `[n]` inside Urdu are isolated.
+  headlines, quotes, outlet names and each language's own name. A run in the other direction keeps its own `dir`
+  but aligns to the page's start edge (`text-align: match-parent`, with its `-webkit-` form), so it stays with its
+  row. No letter-spacing and no capitals on a non-Latin script. Figures and times stay left to right; Latin names,
+  digits and `[n]` inside Urdu are isolated.
 - The count never passes the screen's edge: its sentence wraps under the figure when the two do not fit, and the
   bare figure shrinks below its step on a narrow screen. Headlines set with `text-wrap: balance`, prose with
   `pretty`.
@@ -282,7 +304,7 @@ abut when each segment is at least 44 px.
 ## Shape
 
 Records are cut square: `primitive.radius.record` (2). A toast is `primitive.radius.toast` (12), a sheet
-`primitive.radius.sheet` (16; top corners only on a phone). Controls are capsules: `primitive.radius.control`
+`primitive.radius.sheet` (16; top corners only where it rises from the foot, under 1024). Controls are capsules: `primitive.radius.control`
 (22); a bar segment and the drop over it `primitive.radius.seat` (23); the bar `primitive.radius.bar` (28).
 
 No cards: no fill behind a row, no box around a record. The capsule is a control's shape and nothing else's.
@@ -302,7 +324,7 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 
 | line | token | what it means |
 |---|---|---|
-| hairline, `hair` | `primitive.stroke.hairline` | separates rows, reports, a sheet's head, the footer, the detail pane. It carries no state |
+| hairline, `hair` | `primitive.stroke.hairline` | separates rows without a count column (search's story results, a record's reports), a sheet's head, the footer, the detail pane; it also stands above the edition's list. Never between rows that share a count column (the edition, the chart, search's report results): there the column draws the row's start. It carries no state |
 | section rule, 2 px ink | `primitive.stroke.rule` | a section starts here (a section's name, the End) |
 | lens rule, 2 px in the lens hue | `primitive.stroke.rule` | the top of that lens's brief, and nothing else |
 | the timeline, 1 px `ink-3` | `primitive.stroke.hairline` | one story's developments in order; its node is a ring for one source and filled for many, always beside the words |
@@ -312,11 +334,28 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 - **The current or chosen item** among controls (the current destination, the rail's current item, the chosen row
   of a sheet, a chosen chip) carries a 2 px ink edge in every language, besides its ink and weight. Never tone or
   weight alone (Urdu holds every weight at 400), and never a side stripe: the 2 px rule keeps its one meaning.
-  A selected result in a list of rows (search's pane) takes the chosen chip's pressed flood and `aria-current`
-  (see Open items).
+  A selected result in a list of rows (search's, with the pane on) takes the pressed flood and the 2 px ink edge
+  at its inline start (ink on ground 16.63 dark, 16.30 light), and `aria-current="true"` on its link, never on the
+  `li`.
 - The timeline line is drawn only under one story's developments. A list of unrelated items is rows.
 - A control's edge is not a line: a button's 1.5 px outline (`primitive.stroke.outline`), a chip's and a
-  field's hairline in `ink-3`, and the 2 px ink edge of a chosen or current item.
+  field's hairline in `ink-3` (the search field's included: a control's boundary needs 3:1, and `ink-3` gives it
+  on the ground and on the field's raised fill, rows of the contrast table), and the 2 px ink edge of a chosen or
+  current item.
+- **The 2 px ink edge means chosen or current, and nothing else: never an error.** A field in error keeps its
+  `ink-3` hairline; the error is words under it, in a `role="alert"` element already in the page, with
+  `aria-invalid="true"` and `aria-describedby` on the input.
+- **A switch** is an ink capsule with its state word beside it ("On", "Off"; the word says the state, the knob and
+  the fill repeat it), the whole row its target. It is used only where the press takes effect at once (the alerts
+  in what opens from Following, `/you`); a choice that waits for a confirming action (Turn on, Save) is choice rows.
+- **Choice rows**: one choice is a row, the row the input's label, the input never drawn by the platform (no native
+  radio or checkbox: an empty ring and a filled dot already mean one source and many). Chosen in a single choice is
+  the 2 px ink edge, ink and 600; in a multiple choice the check icon too, and a run of adjacent chosen rows draws one
+  edge round the run, never stacked boxes. A multiple choice says in words that several may be chosen.
+- **A sheet's edge** is a hairline in `ink-3`; its head's divider stays `hair`. The open sheet stands 3:1 against the
+  scrimmed page by its face in light (the scrim is set to the least that gives it) and by that hairline in dark, where no
+  scrim lifts `raised-2` to 3:1 over black (rows of the contrast table). A press that begins and ends on the scrim
+  closes the sheet; a drag from inside the sheet released on the scrim does not.
 - **Focus** is a 2 px ink ring (`primitive.stroke.ring`, `semantic.dark.focus`) offset 2 px
   (`primitive.stroke.ring-offset`), in both themes, at 3:1 or more against what is under it at its worst pixel.
   It carries a **halo** in the ground's colour, `primitive.stroke.ring-halo` wide, so whatever lies under the ring
@@ -333,7 +372,13 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
   under the bar: the page's `scroll-padding-block-end` is the floating bar's height (`component.lens-key.height`
   plus twice `component.bar.padding` plus its two hairlines) plus its offset from the foot (16 px or the safe-area
   inset, whichever is larger), so a focused control scrolls clear of it (WCAG 2.4.11).
-- A link inside prose is underlined, as D's text links are (`.more-link`, `.linkish`).
+- **An underline means pressable words in a line**, whether they go somewhere or open something
+  (`aria-haspopup` says which): a way on (`.more-link`), a count that opens (the story's figures), Clear, and a
+  link inside prose, which is underlined at rest so it is never told by colour alone (WCAG 1.4.1). One set:
+  `primitive.stroke.underline` (1 px), offset `primitive.stroke.underline-offset` (0.2em), `ink-3` at rest and
+  `currentColor` on hover. A headline that is a link (a row, a report, a cover) is not underlined at rest and is
+  on hover. There is no `:visited` style: "Read" does that job. `.linkish` is a button set as words (Clear), not a
+  link (`components/button.md`).
 
 ## Material
 
@@ -383,7 +428,7 @@ forced colours use no backdrop filter at all.
 ## Iconography
 
 **Lens shapes** (`primitive.lens.shape.*`). A lens's hue, shape and name always appear together: in the bar,
-the scope line, the "{Lens} read" marker and the brief's label.
+the scope line, the "{Lens} reading" marker and the brief's label.
 
 **Markets a circle · Cyber a square · Health a diamond · Policy a hexagon · Reader none.** The triangle is
 retired so that no lens echoes the mark (founder, D-24). Reader's segment carries its name and no shape.
@@ -396,8 +441,11 @@ retired so that no lens echoes the mark (founder, D-24). Reader's segment carrie
 - Shapes are never mirrored. Sizes: 22 in the bar, `component.pane.size-small` (14) inline,
   `component.pane.size-brief` (18) beside a brief's label.
 
-**Interface icons** are line drawings at 20 px (16 small), stroke 1.75, round caps and joins, in the text's
+**Interface icons** are line drawings at `primitive.size.icon` (20; `icon-small` 16), stroke
+`primitive.stroke.icon` (1.75), round caps and joins, in the text's
 colour; a directional icon mirrors in a right-to-left page. An icon never stands in for a word a reader needs.
+The check means "yes" and never stands alone: it sits beside the word or the edge that says what is affirmed
+("Read"; a chosen row's label and edge; a toast's sentence). One icon, one meaning.
 The mark (its triangle and its band) belongs to the wordmark alone.
 
 ## Motion
@@ -418,9 +466,9 @@ untokened duration.
 | a press on a link, a destination, a row | the buttons' tone over the target | instant | the same |
 | the scope line's words change | a crossfade of words in one place | `primitive.duration.scope` · `primitive.easing.out` | instant |
 | the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
-| "{Lens} read" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
+| "{Lens} reading" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
 | the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
-| a sheet | slides in from the foot, leaves the same way | `primitive.duration.sheet` · `primitive.easing.drawer` | instant |
+| a sheet | slides in from the foot, leaves the same way; a modal sheet from 1024 fades in, no slide | `primitive.duration.sheet` · `primitive.easing.drawer`; from 1024 `primitive.duration.fade` · `primitive.easing.out` | instant |
 | a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
 | a step in the edition's sequence | the next happening slides `primitive.space.6` (28 px) in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
 | the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` · `primitive.easing.out` (the bar's names and panes: CSS `ease`) | instant |
@@ -435,14 +483,14 @@ untokened duration.
 - **A reading mode for the day.** A lens, once chosen, sets the whole page and stays chosen for the rest of the
   day's visit: in the address (`?lens=`) and in session storage keyed by the edition's day, so a new edition's
   day finds nothing stored and opens in Reader. Every way back keeps it.
-- **It marks, never rearranges.** A happening the lens reads shows its count in the lens hue and "{Lens} read"
+- **It marks, never rearranges.** A happening the lens reads shows its count in the lens hue and "{Lens} reading"
   in words with the pane, under the count and never inside the count's sentence. One it does not read stays in
   Reader form. A lens never reorders, filters or hides anything: **the reader sees the same order with or
   without a lens** (spec 01, rule 17; founder, D-24).
 - **The scope is printed only where a list is on screen.** Today's cover and End: the day at rest; under a lens
   `{Lens} reads {k} of {n}`, counted from the edition, or `No {Lens} reading today`. Search results:
   `{Lens} reads {k} of the {n} shown here` or `No {Lens} reading here`. A record, a story and the sequence print
-  no scope: there the count says "{Lens} read", the brief says `No {Lens} reading for this happening.` and then
+  no scope: there the count says "{Lens} reading", the brief says `No {Lens} reading for this happening.` and then
   shows the Reader brief, and a story with nothing read says `No {Lens} reading here`. One scope is on a page at
   a time; it is one status message, and the words going out are hidden from assistive technology.
 - **The brief under a lens** is that lens's reading: its pane and name as the label, the 2 px rule in its hue,
@@ -475,8 +523,18 @@ nothing scrolls sideways.
   (back · `{k} of {n}` · Share).
 - **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day
   or the scope, the five and the bar. A rail of `component.shell.rail` (264) where a page has one.
+- **From 1024, a modal sheet is centred** over the dimmed page (a task sheet, or any other sheet that opens there), all
+  corners `primitive.radius.sheet`, at most `component.sheet.width` wide and `min(85vh,
+  component.sheet.max-height-centred)` (720) tall; under 1024 it rises from the foot. The size class is a media
+  query, not the page's container: a modal is in the top layer. A task sheet whose actions dismiss it (Not now,
+  Cancel) has no Close of its own; focus starts on its title. Spec 02's panel from Following stays anchored and
+  non-modal from 600. Phase 3 places the centred sheet in the layouts.
 - **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
   takes one line.
+- **Right to left by logical properties.** Every padding, margin and inset that has a side is set as
+  `inline-start` or `inline-end` (or `block-`), so an Urdu page mirrors; the rail, the detail pane and a bleeding
+  photograph keep the page margin at the screen's edge in both directions. A physical pair is allowed only with
+  its `[dir="rtl"]` or `:dir(rtl)` twin beside it (the languages' gaps, the timeline node, the masks).
 - **Every page** has one `h1`, which is its first heading (a rail's title is a label, not a heading); one
   `main`; a skip link first; and an accessible name on every `nav`. A field's placeholder text is never its label.
 - D designs no form of its own for medium: it uses the phone form up to 1023, which spec 05 rule 8 does not
@@ -512,34 +570,72 @@ the audit's aim of eight. The misses are phase 3's.
 ## Numbers, coverage and state
 
 - **Counts.** Counted, printed as numbers; below 30 a share is `{k} of {n}`. Four- and five-digit figures are
-  grouped and wrap whole. A figure not counted yet prints `—` with "Not counted yet", keeps its label and is not
-  a control.
+  grouped and wrap whole. A figure not counted yet prints the words "Not counted yet" in its place, keeps its
+  label and is not a control; no dash stands beside the words (a dash says nothing they do not).
 - **The large figure means outlets, everywhere** (Today's cover and rows, a record, search's reports). A story
   leads with where it stands, not a figure; its days and developments are figures at the line's own size.
-- **A count says what it counts.** A row's figure has "outlets" under it; the cover's has its sentence. To a
-  screen reader the figure and its sentence are one image with one label.
+- **A count says what it counts, in one of two forms.** Where a figure leads (the cover, a record, a row), the
+  share: `{k} of the {N} outlets Prism reads`, the languages on their own line (`{l} languages`, then each name in
+  its script); a row prints the figure with "outlets" under it and the same sentence as its label. Where no figure
+  leads (a timeline entry), the sentence: `Reported by {k} outlets in {l} languages`. At k = 1 both give way to
+  the words: a row, the hero count, a story's Latest block and a timeline entry print "One source so far" once,
+  with its ring mark, and no "1", no "outlet" and no second label repeats it; its accessible name says it once. A
+  one-outlet row leaves its count column empty, so its headline keeps the list's start. To a screen reader the
+  figure and its sentence are one image with one label. The final words in every language are T-046's.
+- **A row's count leads on screen and follows its headline in reading order:** the DOM is headline, whose
+  headline, facts, then the count, and the grid draws the count in the leading column. The rows of one list share
+  one count column, as wide as its widest figure plus `primitive.space.3` and never narrower than
+  `component.row.figure-column`, so no figure touches a headline. One exception: from 1280 Today's chart runs in
+  two columns and each of its rows sizes its own count column by the same formula.
 - **Coverage** is a count and a sentence. There is no coverage bar. Inside a record, "Who reported it" gives the
   split by kind of outlet in words and counts, then every report.
 - **One source versus many** is told without colour: "One source so far" in words with its ring mark (an
   unfilled 1.5 px ring), said once on a record; on the timeline a ring node for one source and a filled node
   for many, always beside the words.
-- **Moving versus gone quiet**: `Nothing new in {d} days.` and `Last development` (spec 06: no development in 7
-  days or more). **Provisional**: "Provisional grouping" with its sentence. **Read**: "Read" on an item opened
-  in this visit. Every state is words; a mark may repeat a word and never replaces it.
-- **Loading** is the skeleton (`raised-2` blocks, cut square), announced. **Empty** is one honest sentence.
-  **Error** is one line with Try again (`role="alert"`), and nothing from the failed load is drawn as if it
-  were true.
+- **Moving versus gone quiet.** Moving is the fact `Latest {time}` and needs no word of its own. Gone quiet is
+  the exception (spec 06: no development in 7 days or more): `Last development` replaces `Latest`, and `Nothing new
+  in {d} days.` is a state line of its own, apart from the line of facts, never one of its items.
+- **Corrected** is said on a record only, never on a row: a state line in the record's head, `Corrected {day}`,
+  a link to the "Corrections" section at the record's end, where each correction gives its day (mono), its reason
+  in words (the outlet corrected its report, or Prism corrected its own error) and its note verbatim.
+- **One form for a state line everywhere:** the text voice at `semantic.role.small`, weight 600, `ink` (Urdu 400),
+  the timeline entry included; the one-source ring is `component.state.ring` (10), and on the timeline the node is
+  the ring. **Provisional**: "Provisional grouping" with its sentence. Every state is words; a mark may repeat a
+  word and never replaces it.
+- **Read**: the word "Read" with its check (`semantic.role.meta`, 400, `ink-2`) on an item opened in this visit: a
+  mark on the row, not a state line ("{Lens} reading" is the lens's mark, never "read").
+- **Only a button is ever disabled**, in its `aria-disabled` form (still focusable, its reason in words beside
+  it; `components/button.md`). Nothing a reader reads is disabled: what is unavailable is left out, or said in words
+  that are not a control.
+- **Each area that loads has one status element**, present and empty from first paint (`role="status"`); the
+  product writes into it, so the change is announced. **Loading** is the skeleton (`raised-2` blocks, cut
+  square, three rows, never a screenful): the region carries `aria-busy="true"`, its blocks are `aria-hidden`, and
+  "Loading" is written into the status; a status never sits inside another. **Empty** is one honest sentence in
+  the text voice (`semantic.role.body`, `ink`), the same form on every page, a plain element whose words are also
+  written to the area's status, and
+  nothing from the empty list is drawn: Today's empty edition prints "No edition today." and no edition list; the
+  chart beneath has its own request and shows when that succeeded. **Error** is one line written into a
+  pre-existing, empty `role="alert"` element, with Try again beside it, and nothing from the failed load is drawn
+  as if it were true. Try again stays in place: pressed, it turns `aria-busy` and `aria-disabled`; on success focus
+  goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown; on Today the lead's headline,
+  never the hidden `h1`), on failure the line stays and so does focus.
 - **A toast** is `role="status"`, shows for 5 s, holds no control and never takes focus. It is allowed only when
   the same news is also shown in place (Follow's button now reads Following), so its going away takes nothing from
-  the reader. Follow may toast. **Share does not toast:** it confirms with a status line in place, beside the
+  the reader. Follow may toast: "Following", and Unfollow "Unfollowed." (spec 02's words), each with no control,
+  because the control in place, now reading Follow, is the undo, and "Turn on alerts" lives in the panel Following opens (spec 02's
+  messages with actions are a founder question, listed under Open there). Follow is outlined on every surface,
+  keeps the width of its longest word in every language, and is busy in place with its word, `aria-busy` and
+  `aria-disabled`. **Share does not toast:** it confirms with a status line in place, beside the
   control (`role="status"`), and reports a failure with one `role="alert"` line.
 - **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
   hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
   then the language's own name when it is not the interface language, the outlet and the time. Reported speech
-  is labelled "reported" and never set as a quote; a translation says so.
+  is labelled "reported" and never set as a quote. A quote is printed in the language the article printed it:
+  there is no translated quote (translation is held).
 - **On a phone, Today's cover drops the lead's quote when the lead has a photograph**, so the second story stays
   on the first screen; the quote is one tap away in the sequence and shows on desktop (founder, D-24; spec 01,
-  Decided #2).
+  Decided #2). The edition's rows 2 to n carry no quote; an item's quote is on the lead and on its step in the
+  sequence.
 - **What software wrote is labelled:** "Written by software from the {k} reports below" over a brief, and the way
   to those reports follows it.
 
@@ -550,7 +646,8 @@ T-046's words.
 
 - The nouns: a **report** is one article by one outlet; an **outlet** is a publisher; a **story** runs over
   days; a **development** is one dated entry in a story. "Record" is retired from reader labels.
-- Strings D prints, as templates: `{Outlet}'s headline` · `{k} of the {N} outlets Prism reads` · "outlets"
+- Strings D prints, as templates: `{Outlet}'s headline` · `{k} of the {N} outlets Prism reads` ·
+  `Reported by {k} outlets in {l} languages` · "outlets"
   under a row's figure · "Photograph: {outlet}" · "Written by software from the {k} reports below" ·
   "Who reported it" · "One source so far" · "Provisional grouping" · "Latest" · "Began" · "Part of" ·
   "Follow" · "Stories that run for days" · "Reports" · "You're up to date" · "Menu"; the state strings and the
@@ -577,6 +674,9 @@ T-046's words.
   or moves behind Menu.
 - Eyebrows, hero-metric tiles, a mono costume on prose, a dash used as decoration.
 - A placeholder, plate or gradient where a photograph is missing.
+- Tabs, and a segmented control other than the lens bar: destinations are navigation, filters are chips, a two-
+  to four-way setting is choice rows.
+- An icon-only control: every icon sits beside its word (a quiet control with an icon is `components/button.md`'s).
 - A badge for the normal state, a coverage bar, outlet logos without names, language codes, anything that
   loops or shimmers, anything that means something only on hover.
 
@@ -584,9 +684,10 @@ T-046's words.
 
 1. **The founder's phone test of the droplet** on a mid-range Android: its cost there is unmeasured (system.md
    §7). If a phone needs it, the cheaper form crossfades two pre-painted rim layers by opacity.
-2. **Still to come, by phase** (T-082): 2b reading components; 2c partly built components; 2d new components; 3
-   layouts and templates (`docs/design/v3/layouts/`); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews
-   and the reshoot. Phase 2a's frame components are in `docs/design/v3/components/`.
+2. **Still to come, by phase** (T-082): 2c partly built components; 2d new components; 3 layouts and templates
+   (`docs/design/v3/layouts/`); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews and the reshoot. Phase
+   2a's frame components and phase 2b's reading components are in `docs/design/v3/components/`; their measurements
+   are in `docs/design/v3/measurements/` (`phase-2a.md`, `phase-2b.md`).
 3. **For the founder:**
    - the shapes of slots 5 and 6 (portrait and landscape rectangles, ruled in phase 2a; Iconography);
    - Markets and Cyber share a lightness (system.md §12, question 5); shape and name carry them meanwhile.
@@ -594,25 +695,31 @@ T-046's words.
    - (T-046) lens names are translated strings (Lens behaviour); D prints them in English in every language
      because the product has no translated strings yet. Translated into Urdu, a chosen name loses weight 600
      (Urdu is 400 at every role);
-   - (T-046, 2b) the count's wording: D prints `{k} of the {N} outlets Prism reads` with the languages on their
-     own line, where spec 01 gives `Reported by {k} outlets in {l} languages`;
-   - (2b) the page notes mention a photograph fade-in (320 ms); it is not in D's CSS or system.md, so the motion
-     table above, which has none, stands until phase 2b decides;
-   - (2b, with T-046) "read" means two things on one row: the read mark against "{Lens} read", and
-     `{k} of {n} read` against `{Lens} reads {k} of {n}`;
-   - (2b) D's rows are count first, where spec 01 Decided #1 puts the headline first; the founder chose D's
-     screens, and spec 01 is reconciled in 2b;
-   - (2b) Indian-script headline leading (1.42, desktop 1.35) to be checked in Kannada, Malayalam and Telugu; the
-     disabled state; logical properties for right to left;
+   - (T-046) the final words of the count's two forms (Numbers) and of "{Lens} reading" in every language; and
+     "Written by software from the {k} reports below", where "below" names a link to the reports, not a list under
+     it (review L9);
+   - (T-046) the edition's noun for its items: it counts its happenings as "stories" (`{n} stories`, the list
+     `Today's edition, stories 2 to {n}`), while a story is what runs over days (Voice);
+   - (T-038) an outlet name's language (Type: every outlet name carries `lang`): the data does not carry it, so
+     D marks a name in Latin letters `lang="en"` and leaves whose lines unmarked (a11y M3);
    - (3) the medium size class;
+   - (3) the wordmark overflows at 200% text on a 320 px screen on every page (`.wm` does not wrap: 335 px wide in
+     320; in Urdu it is clipped at the start). It was so before phase 2c (a11y M5); the masthead's layout is phase
+     3's;
+   - (T-084) a photograph's `alt` is its credit alone ("Photograph: {outlet}"), because the API carries no caption:
+     it says who, not what, so 1.1.1 is not met until the caption arrives (photograph.md Open 3; a11y M7);
+   - (3) the light photograph at desktop still bleaches (review M13): the side and foot ramps turn the picture's
+     reading side and lower third to milk. A fourth form (the record band's shorter side ramp, light only) is to be
+     drawn and measured on five photographs or more, a bright one among them, before it is ruled; the phone and
+     pane masks are fixed (the credit on the ground);
    - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
      full lens set already is; whether desktop gives the bar more room is phase 3;
-   - (3) a selected result in search's pane is marked by the pressed flood and `aria-current`, which is tone
-     alone on screen; whether it takes the 2 px edge (Lines) or another cue is phase 3, with the pane;
-   - (4a) values in D's CSS with no token yet: the field's radius, the timeline node, the in-bar ring's inset and
+   - (4a) values in D's CSS with no token yet: the timeline node, the in-bar ring's inset and
      corners, the sheet's maximum height, the toast's offset above the bar;
    - (4a) every state a component spec marks "not yet drawn in D" (in `docs/design/v3/components/`): the gallery
      draws them;
    - (4b) the drop's specular highlight has no rule beyond "one specular, top left": its size and strength are
      measured (it reads as a stray dash in dark, review L2) but not ruled;
+   - (T-046) spec 01's Copy line says "Record, lens and coverage do not appear" in reader copy, while the bar is
+     named "Lens": the reader vocabulary is T-046's to settle;
    - (T-084) the live API's lens ranking must not reorder anything once a lens is chosen: a T-084 blocker.
