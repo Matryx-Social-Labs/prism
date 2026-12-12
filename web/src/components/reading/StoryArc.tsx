@@ -13,6 +13,7 @@ import { reportedAt } from "@/lib/dateline";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { Developments } from "./Developments";
+import { MarkRead } from "./MarkRead";
 import { notHere, plural, reach } from "./figures";
 import { WhereItStands } from "./WhereItStands";
 
@@ -125,6 +126,7 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   return (
     <>
       {/* display:contents, so the bar sticks to the page and not to a wrapper its own height. */}
+      <MarkRead storyId={s.id} />
       <div className="contents lg:hidden"><BackBar label="Stories" href="/trending" /></div>
       <div className="mx-auto grid max-w-[1020px] gap-8 px-[var(--gutter)] pb-[calc(var(--tabbar)+32px)] pt-4 lg:grid-cols-[minmax(0,640px)_340px] lg:justify-center lg:gap-10 lg:pb-16 lg:pt-8">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
