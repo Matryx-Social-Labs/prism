@@ -488,6 +488,40 @@
 }
 /* ── tokens:end ── */
 
+/* Metric fallbacks for the three Latin faces (layout.tsx names them in `fallback`).
+   next/font generated these with no unicode-range, so local Times New Roman and Arial,
+   which carry Arabic on Apple and Windows, drew Urdu before the stack reached Nastaliq
+   and Naskh (T-008-c). Numbers are next/font 15.5's own, verbatim; the range is the
+   union of the web face's Google subsets (latin, latin-ext, vietnamese; Geist Mono adds
+   cyrillic and symbols), minus U+FEFF, so no Arabic block is claimed. */
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Times New Roman");
+  ascent-override: 69.68%;
+  descent-override: 25.12%;
+  line-gap-override: 0.00%;
+  size-adjust: 105.48%;
+  unicode-range: U+0000-02CC, U+02CE-02D7, U+02DA, U+02DC-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1D00-1DBF, U+1E00-1EFF, U+2000-206F, U+20A0-20C4, U+2113, U+2122, U+2191, U+2193, U+2212, U+2215, U+2C60-2C7F, U+A720-A7FF, U+FFFD;
+}
+@font-face {
+  font-family: "Anek Latin Fallback";
+  src: local("Arial");
+  ascent-override: 95.76%;
+  descent-override: 21.28%;
+  line-gap-override: 0.00%;
+  size-adjust: 93.99%;
+  unicode-range: U+0000-02CC, U+02CE-02D7, U+02DA, U+02DC-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1D00-1DBF, U+1E00-1EFF, U+2000-206F, U+20A0-20C4, U+2113, U+2122, U+2191, U+2193, U+2212, U+2215, U+2C60-2C7F, U+A720-A7FF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Mono Fallback";
+  src: local("Arial");
+  ascent-override: 74.67%;
+  descent-override: 21.92%;
+  line-gap-override: 0.00%;
+  size-adjust: 134.59%;
+  unicode-range: U+0000-02CC, U+02CE-02D7, U+02DA, U+02DC-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+0400-052F, U+1C80-1C8A, U+1D00-1DBF, U+1E00-1EFF, U+2000-206F, U+20A0-20C4, U+2113, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+23B8-23BD, U+2500-259F, U+2C60-2C7F, U+2DE0-2DFF, U+A640-A69F, U+A720-A7FF, U+FE2E-FE2F, U+FFFD;
+}
+
 /* Indic and Urdu text, by its `lang`. The Noto Serif Indic and Urdu faces have no
    italic (the browser would slant them synthetically) and their matras and Nastaliq
    need taller lines than the Latin tokens give. The quote and heading tokens are
