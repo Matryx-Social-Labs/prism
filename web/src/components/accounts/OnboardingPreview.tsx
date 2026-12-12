@@ -43,7 +43,7 @@ export function OnboardingPreview({ interests, state, subjects }: { interests: s
       <p className="p-eyebrow">For you, as it will open</p>
       <p className="p-count">{`newest first · ${n ? `${n} ${n === 1 ? "subject" : "subjects"}` : "every subject"}`}</p>
       {failed ? (
-        <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>The record could not be loaded just now. Your answers still count.</p>
+        <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>Today’s stories could not be loaded just now. Your answers still count.</p>
       ) : rows === null ? (
         <div className="grid gap-2">
           {Array.from({ length: ROWS }, (_, i) => <span key={i} className="p-skel h-28" />)}

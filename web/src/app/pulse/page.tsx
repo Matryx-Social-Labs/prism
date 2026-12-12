@@ -59,8 +59,8 @@ export default function PulsePage() {
         </div>
       ) : !board ? (
         <div className="pt-6">
-          <EmptyState title="Market Pulse could not load" action={<Link href="/feed" className="p-link">Read today&rsquo;s record →</Link>}>
-            The board is built from the record every half hour. Try again in a minute.
+          <EmptyState title="Market Pulse could not load" action={<Link href="/feed" className="p-link">Read today&rsquo;s stories →</Link>}>
+            The board is rebuilt every half hour. Try again in a minute.
           </EmptyState>
         </div>
       ) : board.companies.length + board.market_wide.length === 0 ? (

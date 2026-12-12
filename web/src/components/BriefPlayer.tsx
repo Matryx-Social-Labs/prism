@@ -184,7 +184,7 @@ export function ListenBox({ narration: n }: { narration: Narration }) {
       <button
         type="button"
         onClick={n.toggle}
-        aria-label={n.status === "playing" ? "Pause narration" : n.status === "paused" ? "Resume narration" : "Listen to this brief"}
+        aria-label={n.status === "playing" ? "Pause narration" : n.status === "paused" ? "Resume narration" : "Listen to this summary"}
         className="p-btn p-btn--secondary p-btn--sm"
       >
         {n.status === "playing" ? <Pause size={14} /> : <Play size={14} />}

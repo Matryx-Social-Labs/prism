@@ -35,9 +35,9 @@ export default async function CorrectionsPage() {
         <header className="grid gap-2">
           <PageTitle>Corrections</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            When a record is wrong, it is fixed and says so: the date, why, and what was wrong. The record keeps every
-            earlier version, and this page lists every correction, newest first. A record that changed because new
-            reports arrived is not a correction; its earlier versions are on the record itself.
+            When a story is wrong, it is fixed and says so: the date, why, and what was wrong. Prism keeps every
+            earlier version, and this page lists every correction, newest first. A story that changed because new
+            reports arrived is not a correction; its earlier versions are on the story itself.
           </p>
         </header>
         {list === null ? (
@@ -72,7 +72,7 @@ export default async function CorrectionsPage() {
           </ol>
         )}
         <p className="mt-4" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-          Found something wrong? Say so from the foot of the record, or read <Link href="/about#accountability" className="p-link">who answers for Prism</Link>.
+          Found something wrong? Say so from the foot of the story, or read <Link href="/about#accountability" className="p-link">who answers for Prism</Link>.
         </p>
       </div>
     </>

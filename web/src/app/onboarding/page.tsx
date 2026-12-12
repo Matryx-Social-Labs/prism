@@ -138,7 +138,7 @@ function OnboardingPage() {
       </div>
       {covered.length > 0 && (
         <div className="grid gap-2" role="group" aria-labelledby="covered-label">
-          <p id="covered-label" className="p-field__label">Local coverage available</p>
+          <p id="covered-label" className="p-field__label">Local outlets available</p>
           <div className="grid grid-cols-2 gap-2">
             {covered.map((s) => (
               <button key={s.code} type="button" className="p-chip min-h-11 min-w-0 justify-start" style={{ whiteSpace: "normal" }} aria-pressed={state === s.code} onClick={() => setState(state === s.code ? "" : s.code)}>

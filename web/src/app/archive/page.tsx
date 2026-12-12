@@ -45,12 +45,12 @@ export default async function ArchiveIndexPage() {
         <header className="grid gap-2">
           <PageTitle>The archive</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            One page for every day Prism read: the records it first saw that day, from two or more outlets, by subject. A day Prism was not reading says so; nothing on it is counted.
+            One page for every day Prism read: the stories it first saw that day, from two or more outlets, by subject. A day Prism was not reading says so; nothing on it is counted.
           </p>
           {index?.first_day && <MetaLine items={[`${read.length} ${read.length === 1 ? "day" : "days"} read`, `since ${longDay(index.first_day)}`]} />}
         </header>
         {!index ? (
-          <Alert tone="error" title="The archive could not load.">Try again in a minute, or read <Link href="/feed" className="p-link">today&rsquo;s record</Link>.</Alert>
+          <Alert tone="error" title="The archive could not load.">Try again in a minute, or read <Link href="/feed" className="p-link">today&rsquo;s stories</Link>.</Alert>
         ) : (
           <ArchiveCalendar days={days} firstDay={index.first_day ?? index.today} today={index.today} />
         )}

@@ -103,7 +103,7 @@ describe("Market Pulse — the ticker board", () => {
     fetchDigest.mockResolvedValue(null);
     render(<PulsePage />);
     expect(await screen.findByText("Market Pulse could not load")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /today’s record/ })).toHaveAttribute("href", "/feed");
+    expect(screen.getByRole("link", { name: /today’s stories/ })).toHaveAttribute("href", "/feed");
   });
 
   // The phone dateline ladder (Masthead): narrower mastheads drop "updated", then the

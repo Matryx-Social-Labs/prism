@@ -108,8 +108,8 @@ describe("/state — every hub by name, never ranked", () => {
     expect(link("Karnataka").getAttribute("href")).toBe("/state/karnataka");
     expect(link("Karnataka").getAttribute("rel")).toBeNull();
     expect(link("Assam").getAttribute("rel")).toBe("nofollow");
-    expect(link("Assam").parentElement?.textContent).toContain("16 records");
-    expect(link("Assam").parentElement?.textContent).toContain("fewer than 20 records in 30 days");
+    expect(link("Assam").parentElement?.textContent).toContain("16 stories");
+    expect(link("Assam").parentElement?.textContent).toContain("fewer than 20 stories in 30 days");
     expect(link("Karnataka").parentElement?.textContent).not.toContain("fewer than");
     // States alphabetically (Assam before Karnataka whatever the counts), union territories apart.
     const states = [...doc.querySelectorAll('section[aria-labelledby="states"] a')].map((a) => a.textContent);
@@ -123,7 +123,7 @@ describe("/state — every hub by name, never ranked", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw refusal(); }));
     const text = (await html(StatesIndex())).body.textContent!;
     expect(text).toContain("Not counted yet");
-    expect(text).not.toMatch(/\b0 records/);
+    expect(text).not.toMatch(/\b0 stories/);
   });
 
   it("lists only the indexable hubs in its structured data", async () => {
