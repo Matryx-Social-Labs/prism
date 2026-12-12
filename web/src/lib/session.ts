@@ -11,6 +11,7 @@ import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
+import { mergeDeviceFollows } from "@/lib/follows";
 import type { Schema } from "@prism/api-client";
 
 export interface Session {
@@ -40,6 +41,7 @@ export function saveSession(s: Session): void {
   // Who, never the credential: the cookie is the credential.
   window.localStorage.setItem(KEY, JSON.stringify({ userId: s.userId, email: s.email }));
   window.dispatchEvent(new Event(EVENT));
+  void mergeDeviceFollows(); // every sign-in lands here; reports its own failure, never blocks
 }
 
 let adopting: Promise<void> | null = null;

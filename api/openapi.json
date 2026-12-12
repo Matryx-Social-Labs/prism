@@ -2843,6 +2843,81 @@
         "title": "FinancePriceImpact",
         "type": "object"
       },
+      "FollowBody": {
+        "properties": {
+          "alerts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerts"
+          },
+          "kind": {
+            "enum": [
+              "story",
+              "entity",
+              "subject",
+              "state",
+              "ticker"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "FollowBody",
+        "type": "object"
+      },
+      "FollowItem": {
+        "properties": {
+          "alerts": {
+            "title": "Alerts",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "story",
+              "entity",
+              "subject",
+              "state",
+              "ticker",
+              "sector"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "alerts",
+          "created_at"
+        ],
+        "title": "FollowItem",
+        "type": "object"
+      },
       "FollowRequest": {
         "properties": {
           "kind": {
@@ -2928,6 +3003,22 @@
           }
         },
         "title": "FollowUps",
+        "type": "object"
+      },
+      "FollowsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FollowsResponse",
         "type": "object"
       },
       "GoogleSignIn": {
@@ -8248,6 +8339,239 @@
           }
         },
         "summary": "Put Digest",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/follows": {
+      "delete": {
+        "description": "Stop following one thing. Creates no reader; unfollowing what is not followed is a no-op.",
+        "operationId": "me_unfollow",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "story",
+                "entity",
+                "subject",
+                "state",
+                "ticker"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "value",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Unfollow",
+        "tags": [
+          "reader"
+        ]
+      },
+      "get": {
+        "description": "Everything this reader follows (at most 500, so one page), newest first.",
+        "operationId": "me_list_follows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "story",
+                    "entity",
+                    "subject",
+                    "state",
+                    "ticker",
+                    "sector"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "List Follows",
+        "tags": [
+          "reader"
+        ]
+      },
+      "post": {
+        "description": "Follow one thing, or change an existing follow's alerts. Signed out with no\nreader yet, this issues one (the `prism_reader` cookie).",
+        "operationId": "me_follow",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Follow",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/follows/merge": {
+      "post": {
+        "description": "Move this browser's signed-out follows into the account, once, after sign-in.\n\nThe device row is locked first, so two merges with one cookie cannot both copy;\nthe second (or any replay) finds no device and changes nothing. A follow both\nsides have keeps alerts on if either had them on. Past the 500 cap the whole\nmerge is refused (422) and nothing changes: the device keeps its follows and its\ncookie, so nothing is lost without the client being told.",
+        "operationId": "me_merge_device_follows",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Merge Device Follows",
         "tags": [
           "reader"
         ]

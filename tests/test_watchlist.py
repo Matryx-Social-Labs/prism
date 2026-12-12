@@ -100,3 +100,60 @@ async def test_watchlist_crud_and_matching_events():
                 text("DELETE FROM events WHERE id = ANY(:ids)"),
                 {"ids": [str(e_ticker), str(e_sector)]},
             )
+
+
+async def _account_reader_with_follows(uid: uuid.UUID, n: int) -> None:
+    async with session_scope() as s:
+        rid = await s.scalar(text("INSERT INTO readers (user_id) VALUES (:u) RETURNING id"), {"u": str(uid)})
+        await s.execute(text("INSERT INTO follows (reader_id, kind, value) "
+                             "SELECT :r, 'ticker', 'T' || g FROM generate_series(1, :n) g"), {"r": str(rid), "n": n})
+
+
+async def test_the_watchlist_and_me_follows_are_one_list():
+    """T-035: the watchlist reads and writes the account's follows, so a ticker added
+    on one surface shows on the other, and a story follow never shows as a watch."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    uid, bearer = await _make_user(f"wl-{uuid.uuid4()}@example.com")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t",
+                           headers={"Authorization": f"Bearer {bearer}"}) as ac:
+        assert (await ac.get("/api/v1/watchlist")).json()["items"] == []
+        assert await _scalar("SELECT count(*) FROM readers WHERE user_id = :u", u=str(uid)) == 0, "a GET creates no reader"
+        await ac.post("/api/v1/watchlist", json={"kind": "ticker", "value": "infy"})
+        me = (await ac.get("/api/v1/me/follows")).json()["items"]
+        assert [(i["kind"], i["value"]) for i in me] == [("ticker", "INFY")]
+        await ac.post("/api/v1/me/follows", json={"kind": "ticker", "value": "tcs"})
+        await ac.post("/api/v1/me/follows", json={"kind": "subject", "value": "politics"})
+        watched = {(i["kind"], i["value"]) for i in (await ac.get("/api/v1/watchlist")).json()["items"]}
+        assert watched == {("ticker", "INFY"), ("ticker", "TCS")}
+        await ac.delete("/api/v1/watchlist", params={"kind": "subject", "value": "politics"})
+        assert ("subject", "politics") in {(i["kind"], i["value"]) for i in (await ac.get("/api/v1/me/follows")).json()["items"]}
+        assert await _scalar("SELECT count(*) FROM watchlist WHERE user_id = :u", u=str(uid)) == 0, "the old table is frozen"
+    await _drop_user(uid)
+
+
+async def test_the_watchlist_keeps_the_follow_cap():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from common.quota import MAX_FOLLOWS_PER_READER
+
+    uid, bearer = await _make_user(f"wl-{uuid.uuid4()}@example.com")
+    await _account_reader_with_follows(uid, MAX_FOLLOWS_PER_READER)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t",
+                           headers={"Authorization": f"Bearer {bearer}"}) as ac:
+        refused = await ac.post("/api/v1/watchlist", json={"kind": "sector", "value": "finance"})
+        again = await ac.post("/api/v1/watchlist", json={"kind": "ticker", "value": "T1"})
+    assert refused.status_code == 422
+    assert again.status_code == 200, "following what is already followed is not a new follow"
+    await _drop_user(uid)
+
+
+async def _scalar(sql: str, **params) -> object:
+    async with session_scope() as s:
+        return (await s.execute(text(sql), params)).scalar()
+
+
+async def _drop_user(uid: uuid.UUID) -> None:
+    async with session_scope() as s:
+        await s.execute(text("DELETE FROM sessions WHERE user_id = :u"), {"u": str(uid)})
+        await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": str(uid)})  # readers and follows cascade

@@ -91,6 +91,17 @@ def _cap_exceeded() -> HTTPException:
         "error": f"a reader follows at most {MAX_FOLLOWS_PER_READER} things", "cap": MAX_FOLLOWS_PER_READER})
 
 
+async def check_room(db: AsyncSession, reader: uuid.UUID, kind: str, value: str) -> None:
+    """422 unless this follow exists already or the reader is under the cap.
+    Call it on the locked reader (`_writing_reader`, `account_reader`)."""
+    room = await db.scalar(text(
+        "SELECT EXISTS (SELECT 1 FROM follows WHERE reader_id = :r AND kind = :k AND value = :v) "
+        "OR (SELECT count(*) FROM follows WHERE reader_id = :r) < :cap"),
+        {"r": str(reader), "k": kind, "v": value, "cap": MAX_FOLLOWS_PER_READER})
+    if not room:
+        raise _cap_exceeded()
+
+
 async def _find_reader(db: AsyncSession, request: Request, user_id: uuid.UUID | None) -> uuid.UUID | None:
     """The caller's reader if it exists. Creates and touches nothing."""
     if user_id is not None:
@@ -99,7 +110,7 @@ async def _find_reader(db: AsyncSession, request: Request, user_id: uuid.UUID | 
     return await db.scalar(text("SELECT id FROM readers WHERE token_hash = :h"), {"h": h}) if h else None
 
 
-async def _account_reader(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+async def account_reader(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
     """The account's reader, created on its first write. The upsert locks the row, so
     one reader's writes run one at a time and the follow cap holds exactly."""
     return await db.scalar(text(
@@ -113,7 +124,7 @@ async def _writing_reader(
     """The reader a write lands on, row-locked and touched: the account's, else the
     cookie's, else a new device reader issued to this browser."""
     if user_id is not None:
-        return await _account_reader(db, user_id)
+        return await account_reader(db, user_id)
     h = _cookie_hash(request)
     found = h and await db.scalar(
         text("UPDATE readers SET last_seen_at = now() WHERE token_hash = :h RETURNING id"), {"h": h})
@@ -207,12 +218,8 @@ async def follow(
     _refuse_other_sites(request, user_id)
     value = await _value(db, body.kind, body.value)
     reader = await _writing_reader(db, request, response, user_id)
+    await check_room(db, reader, body.kind, value)
     params = {"r": str(reader), "k": body.kind, "v": value, "a": body.alerts}
-    room = await db.scalar(text(
-        "SELECT EXISTS (SELECT 1 FROM follows WHERE reader_id = :r AND kind = :k AND value = :v) "
-        "OR (SELECT count(*) FROM follows WHERE reader_id = :r) < :cap"), {**params, "cap": MAX_FOLLOWS_PER_READER})
-    if not room:
-        raise _cap_exceeded()
     await db.execute(text(
         "INSERT INTO follows (reader_id, kind, value, alerts) VALUES (:r, :k, :v, coalesce(CAST(:a AS boolean), true)) "
         "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = coalesce(CAST(:a AS boolean), follows.alerts)"),
@@ -257,7 +264,7 @@ async def merge_device_follows(
     h = _cookie_hash(request)
     device = h and await db.scalar(text("SELECT id FROM readers WHERE token_hash = :h FOR UPDATE"), {"h": h})
     if device:
-        await _absorb_device(db, device, await _account_reader(db, user_id))
+        await _absorb_device(db, device, await account_reader(db, user_id))
     if request.cookies.get(READER_COOKIE):
         _clear_cookie(response)
     return await _list(db, await _find_reader(db, request, user_id))

@@ -646,7 +646,21 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
              "status = CASE WHEN status = 'shadow' THEN 'shadow' ELSE 'dormant' END WHERE id = :s"),
         {"into": str(into), "s": str(story_id)},
     )
+    await _move_follows(session, into, story_id)
     return moved
+
+
+async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) -> None:
+    """Readers who followed the absorbed story follow the survivor (T-035); one who
+    followed both keeps one follow, alerts on if either had them on."""
+    ids = {"into": str(into), "s": str(story_id)}
+    await session.execute(
+        text("INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
+             "SELECT reader_id, 'story', :into, alerts, created_at FROM follows WHERE kind = 'story' AND value = :s "
+             "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"),
+        ids,
+    )
+    await session.execute(text("DELETE FROM follows WHERE kind = 'story' AND value = :s"), ids)
 
 
 # Live serving (prism_stories=live): what /trending lists and in what order.
