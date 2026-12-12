@@ -676,10 +676,10 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   transition: background-color var(--t-press) ease, border-color var(--t-press) ease; }
 .sw-t::after { content: ""; position: absolute; top: 50%; inset-inline-start: var(--s-1); width: var(--s-4); height: var(--s-4); border-radius: 50%; background: var(--ink-2);
   translate: 0 -50%; transition: translate var(--t-press) var(--ease-out), background-color var(--t-press) ease; }
-.sw[aria-checked="true"] .sw-w { color: var(--ink); }
-.sw[aria-checked="true"] .sw-t { background: var(--ink); border-color: var(--ink); }
-.sw[aria-checked="true"] .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
-.sw[aria-checked="true"]:dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
+.sw:is([aria-checked="true"], [data-on]) .sw-w { color: var(--ink); }
+.sw:is([aria-checked="true"], [data-on]) .sw-t { background: var(--ink); border-color: var(--ink); }
+.sw:is([aria-checked="true"], [data-on]) .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
+.sw:is([aria-checked="true"], [data-on]):dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
 :is(.sw, .ch):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 /* choice rows: one row a choice, the row the input's label; chosen is the 2 px ink edge, ink and 600 (a check icon too
    when several may be chosen); the input itself is visually hidden, its focus drawn on the row */
@@ -711,7 +711,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .ch:has(input:checked) + .ch:has(input[type="checkbox"]:checked):has(+ .ch input:checked) {
   box-shadow: inset calc(2 * var(--hairline)) 0 var(--ink), inset calc(-2 * var(--hairline)) 0 var(--ink); border-radius: 0; }
 /* focus on a row's hidden input brings the whole row and its ring into a scrolling sheet's view (ui.js, focusin) */
-.ch { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); }
+.ch, .tf-i { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); } /* scrolled to, the ring clears a sheet's edge (2d fix round) */
 @supports selector(:has(*)) { .ch input:focus-visible { outline: none; box-shadow: none; } } /* drawn on the row; the chosen state needs :has too */
 .ch:has(input:focus-visible), .ch.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
@@ -721,8 +721,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   .ch:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .ch:has(input:checked) :is(.ch-k, .ch-l, .ch-s) { color: HighlightText; } /* forced-color-adjust: none reaches the lines too */
   .sw-t::after { forced-color-adjust: none; background: CanvasText; }
-  .sw[aria-checked="true"] .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
-  .sw[aria-checked="true"] .sw-t::after { background: HighlightText; }
+  .sw:is([aria-checked="true"], [data-on]) .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .sw:is([aria-checked="true"], [data-on]) .sw-t::after { background: HighlightText; }
 }
 @media (hover: hover) and (pointer: fine) { :is(.sw, .ch):hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); } }
 @media (hover: hover) and (pointer: fine) {
