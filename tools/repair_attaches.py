@@ -590,7 +590,7 @@ async def main(argv: list[str] | None = None) -> int:
             outcome["founded a record" if done[1] else "joined another record"] += 1
     print(f"{len(todo)} to move: " + ", ".join(f"{n} {k}" for k, n in outcome.items()))
     print(f"journal: {jpath}")
-    return 0
+    return 1 if outcome["failed"] else 0
 
 
 if __name__ == "__main__":

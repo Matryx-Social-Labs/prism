@@ -272,6 +272,21 @@ async def test_a_torn_last_line_is_dropped_before_the_next_append(tmp_path):
         repair_attaches._lines(path)  # a torn line in the middle is not a crash: stop
 
 
+async def test_an_apply_with_a_failed_move_fails(monkeypatch, tmp_path, capsys, swept):
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    monkeypatch.setattr(verify, "decide", _counting([]))
+
+    async def broken(*_a, **_k):
+        raise RuntimeError("journal write failed")
+
+    monkeypatch.setattr(repair_attaches, "move", broken)
+    argv = ["--days", "61", "--apply", "--limit", "1", "--journal", str(tmp_path / "j.jsonl")]
+    assert await repair_attaches.main(argv) == 1, "a move that failed must not look like a clean run"
+    assert " failed" in capsys.readouterr().out
+
+
 async def test_apply_refuses_when_the_journal_cannot_be_opened(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
     (tmp_path / "a-file").write_text("")

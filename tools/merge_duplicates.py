@@ -258,7 +258,13 @@ async def revert_fold(e: dict) -> str:
         state = dict((await s.execute(text("SELECT id::text, merged_into::text FROM events WHERE id IN (:a, :s) FOR UPDATE"),
                                       ids)).all())
         if state.get(e["absorbed"]) != e["survivor"] or state.get(e["survivor"]) is not None:
-            return "skipped: not folded, already reverted, or its survivor was folded since (revert newer entries first)"
+            return ("skipped: no such fold on record — the fold may never have committed (its line is written "
+                    "before the commit); else already reverted, or its survivor was folded since (revert newer entries first)")
+        on_survivor = (await s.execute(text(
+            "SELECT count(*) FROM event_memberships WHERE event_id = :s AND id = ANY(CAST(:i AS uuid[]))"
+        ), {**ids, "i": [x["id"] for x in e["memberships"]]})).scalar_one()
+        if e["memberships"] and not on_survivor:
+            return "skipped: none of its members is on the survivor any more; un-merging would leave an empty record"
 
         async def run(sql: str, rows) -> int:
             return (await s.execute(text(sql), {**ids, "r": json.dumps(rows)})).rowcount
