@@ -546,3 +546,40 @@ class Watchlist(TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     kind: Mapped[str] = mapped_column(Text, nullable=False)  # ticker | sector
     value: Mapped[str] = mapped_column(Text, nullable=False)  # e.g. "SBIN" or "finance"
+
+
+class Reader(Base):
+    """Whoever follows: one account (`user_id`) or one signed-out browser
+    (`token_hash`, sha256 of the HttpOnly `prism_reader` cookie); exactly one is
+    set. `watchlist` above is a frozen snapshot copied into follows (T-035)."""
+
+    __tablename__ = "readers"
+    __table_args__ = (
+        CheckConstraint("(user_id IS NULL) <> (token_hash IS NULL)", name="ck_readers_account_or_device"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    token_hash: Mapped[str | None] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Follow(Base):
+    """One thing a reader follows. `sector` is the watchlist's legacy kind."""
+
+    __tablename__ = "follows"
+    __table_args__ = (
+        UniqueConstraint("reader_id", "kind", "value", name="uq_follows_reader_kind_value"),
+        CheckConstraint(
+            "kind IN ('story', 'entity', 'subject', 'state', 'ticker', 'sector')", name="ck_follows_kind"
+        ),
+        Index("ix_follows_kind_value", "kind", "value"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    reader_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("readers.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

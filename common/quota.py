@@ -311,3 +311,31 @@ async def ask_record_spend(plan: str) -> None:
     except Exception as exc:  # noqa: BLE001 — spend goes unrecorded, not Ask undelivered; but say so
         logger.warning("ask_spend_record_failed", error_type=type(exc).__name__, error=str(exc)[:200])
         return None
+
+
+# Signed-out readers (T-035). A reader token costs nothing to mint and each one is a
+# row, so new readers are capped per address per day. Unlike Ask and the lens meter
+# this fails CLOSED: with Redis away nothing else bounds how many rows a script makes.
+READER_ISSUE_PER_IP_PER_DAY = 20
+MAX_FOLLOWS_PER_READER = 500
+
+
+async def reader_issue_refused(ip: str | None) -> str | None:
+    """None when this address may be issued a new signed-out reader; 'ip' past
+    today's cap; 'down' when Redis cannot say."""
+    from datetime import UTC, datetime
+
+    from common.stream import get_redis
+    from common.usage import day_salt
+
+    try:
+        r = get_redis()
+        day = datetime.now(UTC).strftime("%Y%m%d")
+        key = f"prism:reader:ip:{_ip_key(ip or 'unknown', await day_salt(r, f'ask-{day}'))}:{day}"
+        issued = await r.incr(key)
+        if issued == 1:
+            await r.expire(key, 60 * 60 * 26)
+    except Exception as exc:  # noqa: BLE001 — fail closed, and say so
+        logger.warning("reader_issue_check_failed", error_type=type(exc).__name__, error=str(exc)[:200])
+        return "down"
+    return "ip" if issued > READER_ISSUE_PER_IP_PER_DAY else None
