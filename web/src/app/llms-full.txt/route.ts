@@ -22,7 +22,7 @@ export async function GET(): Promise<Response> {
     section("Questions a first visit asks", LANDING_FAQ.map(({ q, a }) => `### ${q}\n\n${a}\n`)),
     section("Plus: questions before you pay", PLUS_FAQ.map(({ q, a }) => `### ${q}\n\n${a}\n`)),
     section("What Prism refuses to do", REFUSALS.map(([rule, why]) => `- ${rule} ${why}`)),
-    section("The words on a record", WORDS.map(([term, meaning]) => `- ${term}: ${meaning}`)),
+    section("The words on a story", WORDS.map(([term, meaning]) => `- ${term}: ${meaning}`)),
   ].join("\n");
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

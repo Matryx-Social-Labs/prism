@@ -13,7 +13,7 @@ export const LANDING_FAQ: Faq[] = [
   },
   {
     q: "Is it free? Do I need an account?",
-    a: "Reading is free, with or without an account: every story, every report behind it, every quote in its exact words, who reported it and the count, and every correction. An account (a one-time sign-in link by email, no password) gives you more questions and professional readings each day.",
+    a: "Reading is free, with or without an account: every story, every report behind it, every quote in its exact words, who reported it and the count, and every correction. An account (a one-time sign-in link by email, no password) gives you more questions and closer readings each day.",
   },
   {
     q: "Which outlets does Prism read?",

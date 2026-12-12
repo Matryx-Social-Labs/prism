@@ -11,7 +11,7 @@ export interface AtomRecord {
 }
 
 export const FEED_TITLE = "Prism: India's verifiable news record";
-const FEED_SUBTITLE = "The newest records two or more monitored outlets reported. Every count on a record is out of the public list at readprism.news/sources.";
+const FEED_SUBTITLE = "The newest stories two or more outlets reported. Every count on a story is out of the public list at readprism.news/sources.";
 
 // XML 1.0 refuses these characters outright, so one stray control byte in a
 // headline would make a reader reject the whole feed.
