@@ -682,9 +682,12 @@ async def _move_reads(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUI
     ids = {"into": str(into), "s": str(story_id)}
     # Lock the accounts first, in id order, as _move_follows does: a concurrent account
     # deletion is waited for rather than failing the FK check and aborting the batch.
+    # FOR SHARE, not KEY SHARE: a consent withdrawal (api/routes/me_profile) UPDATEs the
+    # users row before it deletes the marks, so it waits for this move to commit and then
+    # sees the moved mark. With KEY SHARE it would not wait, and the mark would survive.
     await session.execute(
         text("SELECT 1 FROM users WHERE id IN (SELECT user_id FROM reads WHERE story_id = :s) "
-             "ORDER BY id FOR KEY SHARE"),
+             "ORDER BY id FOR SHARE"),
         ids,
     )
     await session.execute(

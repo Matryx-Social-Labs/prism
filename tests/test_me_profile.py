@@ -72,12 +72,14 @@ async def test_null_clears_a_clearable_field():
     # Arrange
     _, bearer = await _account(state="IN-KA", lens="cyber", scope="world")
     async with _as(bearer) as c:
+        assert (await c.put(PROFILE, json={"edition_time": "06:00"})).json()["edition_time"] == "06:00"
         # Act
         r = await c.put(PROFILE, json={"state": None, "lens": None, "scope": None, "edition_time": None})
 
     # Assert
     assert r.status_code == 200, r.text
-    assert (r.json()["state"], r.json()["lens"], r.json()["scope"]) == (None, None, None)
+    b = r.json()
+    assert (b["state"], b["lens"], b["scope"], b["edition_time"]) == (None, None, None, None)
 
 
 async def test_every_field_round_trips():
@@ -120,6 +122,11 @@ async def test_every_field_round_trips():
     {"consented_at": None},
     {"state": "IN-KA", "favourite_colour": "blue"},
     {"edition_time": "25:00"},
+    {"edition_time": "07:30:15"},
+    {"edition_time": "07:30+05:30"},
+    {"edition_time": 3600},
+    {"state": "IN-KA", "languages": ["xx"]},  # a valid field beside an invalid one: neither is written
+    {"state": "IN-KA", "scope": "all", "reads_consent": True},  # no 18+ affirmation
     {"interests": ["politics"] * 201},
 ])
 async def test_an_invalid_put_is_refused_and_writes_nothing(body):
@@ -135,6 +142,8 @@ async def test_an_invalid_put_is_refused_and_writes_nothing(body):
     assert r.json()["error"]["code"] == "unprocessable_content"
     assert (after["state"], after["profession"], after["languages"], after["lens"], after["interests"]) == (
         "IN-DL", "trader", ["en"], None, [])
+    assert (after["scope"], after["edition_time"], after["muted_subjects"], after["reads_consent"]) == (
+        None, None, [], False)
 
 
 async def test_a_put_never_changes_the_name_or_the_terms_consent():

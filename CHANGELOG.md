@@ -3,6 +3,31 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.100] - 2026-12-12
+
+### Added — the reader's profile and read marks live on the server (T-035 phase 2a)
+- **`api/routes/me_profile.py`:** `GET` and `PUT /api/v1/me/profile` read and change an account's state,
+  languages in order, profession, lens, interests, scope, edition time and muted subjects. A PUT changes
+  only the fields it sends; state, lens, scope and edition time are cleared by null. It never changes the
+  name or the terms consent. Every value is checked against the same lists the pickers render, and a
+  request with one bad field writes nothing.
+- **Read marks:** `POST /api/v1/me/reads` marks a story read now; `GET /api/v1/me/reads?story=` answers
+  when the account last read it and how many live records joined since, with the first of them. A story
+  never read answers null, not zero. The answer is its own request and is not part of the story payload,
+  which stays the same for every reader.
+- **Consent and retention:** a read mark is stored only after the account agrees (`reads_consent: true`,
+  sent with `adult: true` — the reader confirms being 18 or over; no age is stored). Without it the mark
+  is refused (403) and nothing is kept. Withdrawing consent deletes the account's marks in the same
+  request. A mark is kept 180 days after the reader last opened the story (`common/readers.py`, the one
+  place the period is stated; the profile answer carries it). The worker removes expired marks daily,
+  and with them signed-out readers nobody has written to for 400 days, with their follows.
+- **`correlation/stories.py`:** when a story is absorbed into another, its read marks move to the
+  survivor; a reader of both keeps the earlier mark, so no development is hidden.
+- **Migration `b2e71930734c`:** table `reads` and six nullable columns on `users`. Deleting an account
+  deletes its marks. Nothing is dropped.
+- All four routes are for a signed-in account only and answer `private, no-store`. The web does not call
+  them yet: the one-time copy of a browser's saved profile is the next phase.
+
 ## [0.0.141.98] - 2026-12-12
 
 ### Fixed — the worker's embeddings run one batch of 16 at a time; a replay holds 2.2 GB, not more than 7 (T-090)

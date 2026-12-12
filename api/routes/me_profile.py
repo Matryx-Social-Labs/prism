@@ -10,6 +10,7 @@ stays identical for every reader so it can be cached.
 import re
 import uuid
 from datetime import datetime, time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,7 +30,8 @@ from common.taxonomy import TAXONOMY
 
 router = APIRouter(route_class=PrivateRoute)
 
-SCOPES = ("all", "region", "national", "world")  # web/src/lib/scope.ts
+Scope = Literal["all", "region", "national", "world"]  # web/src/lib/scope.ts
+NOT_CLEARABLE = "null is refused: this field cannot be cleared"
 INTEREST = re.compile(r"([a-z0-9_]+)(?::([a-z0-9_]+))?")
 
 
@@ -40,7 +42,7 @@ class ProfileResponse(BaseModel):
     languages: list[str]
     lens: str | None
     interests: list[str]
-    scope: str | None
+    scope: Scope | None
     edition_time: str | None  # "HH:MM", wall clock
     muted_subjects: list[str]
     reads_consent: bool
@@ -49,24 +51,25 @@ class ProfileResponse(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Every field optional; only the fields sent change, and a clearable one sent as null is cleared."""
+    """Every field optional; only the fields sent change. state, lens, scope and edition_time
+    are cleared by null; the others refuse it. `adult` matters only beside `reads_consent: true`."""
     model_config = ConfigDict(extra="forbid")
 
     state: str | None = None
-    languages: list[str] | None = Field(default=None, max_length=50)
-    profession: str | None = None
+    languages: list[str] | None = Field(default=None, max_length=50, description=NOT_CLEARABLE)
+    profession: str | None = Field(default=None, description=NOT_CLEARABLE)
     lens: str | None = None
-    interests: list[str] | None = Field(default=None, max_length=200)
-    scope: str | None = None
+    interests: list[str] | None = Field(default=None, max_length=200, description=NOT_CLEARABLE + "; send []")
+    scope: Scope | None = None
     # ponytail: no zone column; the edition is India-only today, add one with the first reader abroad
-    edition_time: time | None = None
-    muted_subjects: list[str] | None = Field(default=None, max_length=100)
+    edition_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description='"HH:MM", wall clock')
+    muted_subjects: list[str] | None = Field(default=None, max_length=100, description=NOT_CLEARABLE + "; send []")
     reads_consent: bool | None = None
     adult: bool | None = None  # the reader affirms being 18 or over, with reads_consent: true
 
 
 class ReadMark(BaseModel):
-    story: str
+    story: str = Field(min_length=1, max_length=36)
 
 
 class NewSince(BaseModel):
@@ -120,11 +123,9 @@ def _columns(body: ProfileUpdate) -> dict[str, object]:
             raise _refuse("interests are sectors or sector:sub from the taxonomy")
         out["interests"] = _dedupe(body.interests)
     if "scope" in sent:
-        if body.scope is not None and body.scope not in SCOPES:
-            raise _refuse(f"scope is one of {', '.join(SCOPES)}")
         out["scope"] = body.scope
     if "edition_time" in sent:
-        out["edition_time"] = body.edition_time
+        out["edition_time"] = time.fromisoformat(body.edition_time) if body.edition_time else None
     if "muted_subjects" in sent:
         if body.muted_subjects is None or not all(subjects.is_valid(p) for p in body.muted_subjects):
             raise _refuse("not a known subject")
@@ -188,7 +189,8 @@ async def _served_story(db: AsyncSession, raw: str) -> uuid.UUID:
 async def record_read(
     body: ReadMark, user_id: uuid.UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Mark the story read now, at its newest live record. Only with the account's consent."""
+    """Mark the story read now, at its newest live record. 403 unless the account has
+    consented to read marks (PUT /me/profile `reads_consent`)."""
     story = await _served_story(db, body.story)
     # FOR SHARE: a concurrent withdrawal UPDATEs this row, so it waits for this mark to
     # commit (and then deletes it) or this waits and sees the consent gone.
@@ -212,7 +214,8 @@ async def record_read(
 async def read_state(
     story: str, user_id: uuid.UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ):
-    """When this reader last read the story, and the live records that joined it since."""
+    """When this reader last read the story, and the live records that joined it since.
+    `story` in the answer is the story the id resolves to, which differs for a merged story."""
     sid = await _served_story(db, story)
     # ponytail: the page a reader saw may be up to 60 s stale (T-033 cache), so a record that joined inside that window counts as seen; send the last development id from the client if that ever shows.
     row = (await db.execute(text(

@@ -788,12 +788,14 @@ export interface paths {
         /**
          * Read State
          * @description When this reader last read the story, and the live records that joined it since.
+         *     `story` in the answer is the story the id resolves to, which differs for a merged story.
          */
         get: operations["me_profile_read_state"];
         put?: never;
         /**
          * Record Read
-         * @description Mark the story read now, at its newest live record. Only with the account's consent.
+         * @description Mark the story read now, at its newest live record. 403 unless the account has
+         *     consented to read marks (PUT /me/profile `reads_consent`).
          */
         post: operations["me_profile_record_read"];
         delete?: never;
@@ -2619,33 +2621,49 @@ export interface components {
             /** Reads Retention Days */
             reads_retention_days: number;
             /** Scope */
-            scope: string | null;
+            scope: ("all" | "region" | "national" | "world") | null;
             /** State */
             state: string | null;
         };
         /**
          * ProfileUpdate
-         * @description Every field optional; only the fields sent change, and a clearable one sent as null is cleared.
+         * @description Every field optional; only the fields sent change. state, lens, scope and edition_time
+         *     are cleared by null; the others refuse it. `adult` matters only beside `reads_consent: true`.
          */
         ProfileUpdate: {
             /** Adult */
             adult?: boolean | null;
-            /** Edition Time */
+            /**
+             * Edition Time
+             * @description "HH:MM", wall clock
+             */
             edition_time?: string | null;
-            /** Interests */
+            /**
+             * Interests
+             * @description null is refused: this field cannot be cleared; send []
+             */
             interests?: string[] | null;
-            /** Languages */
+            /**
+             * Languages
+             * @description null is refused: this field cannot be cleared
+             */
             languages?: string[] | null;
             /** Lens */
             lens?: string | null;
-            /** Muted Subjects */
+            /**
+             * Muted Subjects
+             * @description null is refused: this field cannot be cleared; send []
+             */
             muted_subjects?: string[] | null;
-            /** Profession */
+            /**
+             * Profession
+             * @description null is refused: this field cannot be cleared
+             */
             profession?: string | null;
             /** Reads Consent */
             reads_consent?: boolean | null;
             /** Scope */
-            scope?: string | null;
+            scope?: ("all" | "region" | "national" | "world") | null;
             /** State */
             state?: string | null;
         };

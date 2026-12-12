@@ -4145,6 +4145,12 @@
           "scope": {
             "anyOf": [
               {
+                "enum": [
+                  "all",
+                  "region",
+                  "national",
+                  "world"
+                ],
                 "type": "string"
               },
               {
@@ -4184,7 +4190,7 @@
       },
       "ProfileUpdate": {
         "additionalProperties": false,
-        "description": "Every field optional; only the fields sent change, and a clearable one sent as null is cleared.",
+        "description": "Every field optional; only the fields sent change. state, lens, scope and edition_time\nare cleared by null; the others refuse it. `adult` matters only beside `reads_consent: true`.",
         "properties": {
           "adult": {
             "anyOf": [
@@ -4200,13 +4206,14 @@
           "edition_time": {
             "anyOf": [
               {
-                "format": "time",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
+            "description": "\"HH:MM\", wall clock",
             "title": "Edition Time"
           },
           "interests": {
@@ -4222,6 +4229,7 @@
                 "type": "null"
               }
             ],
+            "description": "null is refused: this field cannot be cleared; send []",
             "title": "Interests"
           },
           "languages": {
@@ -4237,6 +4245,7 @@
                 "type": "null"
               }
             ],
+            "description": "null is refused: this field cannot be cleared",
             "title": "Languages"
           },
           "lens": {
@@ -4263,6 +4272,7 @@
                 "type": "null"
               }
             ],
+            "description": "null is refused: this field cannot be cleared; send []",
             "title": "Muted Subjects"
           },
           "profession": {
@@ -4274,6 +4284,7 @@
                 "type": "null"
               }
             ],
+            "description": "null is refused: this field cannot be cleared",
             "title": "Profession"
           },
           "reads_consent": {
@@ -4290,6 +4301,12 @@
           "scope": {
             "anyOf": [
               {
+                "enum": [
+                  "all",
+                  "region",
+                  "national",
+                  "world"
+                ],
                 "type": "string"
               },
               {
@@ -4645,6 +4662,8 @@
       "ReadMark": {
         "properties": {
           "story": {
+            "maxLength": 36,
+            "minLength": 1,
             "title": "Story",
             "type": "string"
           }
@@ -9008,7 +9027,7 @@
     },
     "/api/v1/me/reads": {
       "get": {
-        "description": "When this reader last read the story, and the live records that joined it since.",
+        "description": "When this reader last read the story, and the live records that joined it since.\n`story` in the answer is the story the id resolves to, which differs for a merged story.",
         "operationId": "me_profile_read_state",
         "parameters": [
           {
@@ -9059,7 +9078,7 @@
         ]
       },
       "post": {
-        "description": "Mark the story read now, at its newest live record. Only with the account's consent.",
+        "description": "Mark the story read now, at its newest live record. 403 unless the account has\nconsented to read marks (PUT /me/profile `reads_consent`).",
         "operationId": "me_profile_record_read",
         "parameters": [
           {
