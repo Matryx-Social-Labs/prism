@@ -72,7 +72,7 @@ describe("What was said", () => {
       { speaker: "X", claims: [{ quote_text: QUOTE, quote_start: 0, quote_end: 0, article_id: "a3",
         source_name: "PTI", url: null, published_at: null }] },
     ])} />);
-    const sources = screen.getAllByRole("region", { name: /^coverage/i })[0];
+    const sources = screen.getAllByRole("region", { name: /^who reported it/i })[0];
     const said = screen.getAllByRole("region", { name: /who said what/i })[0];
     // a3 is third in event.sources → [3] in both places; a3 has no url → no "open" link
     expect(within(sources).getAllByText("[3]").length).toBeGreaterThan(0);

@@ -117,7 +117,7 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
             Developing stories
           </h1>
           <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            Stories that run over days, each with the records that report it, grouped as related coverage.
+            Stories that run over days, each with the reports on it, grouped as related reporting.
           </p>
         </div>
         {state && (

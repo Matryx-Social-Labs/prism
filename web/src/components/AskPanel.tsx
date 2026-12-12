@@ -169,15 +169,15 @@ export function AskPanel({
           className="p-btn p-btn--primary fixed bottom-5 right-5 z-[45] hidden lg:inline-flex"
         >
           <Speech />
-          Ask this story
-          <span className="font-mono text-[12px] font-normal opacity-80">{sourceCount} source{sourceCount === 1 ? "" : "s"}</span>
+          Ask about this story
+          <span className="font-mono text-[12px] font-normal opacity-80">{sourceCount} report{sourceCount === 1 ? "" : "s"}</span>
         </button>
       )}
       {open && (
         <Sheet
           variant="drawer"
-          label="Ask this story"
-          title={<span style={{ font: "var(--t-title-s)" }}>Ask this story</span>}
+          label="Ask about this story"
+          title={<span style={{ font: "var(--t-title-s)" }}>Ask about this story</span>}
           onClose={() => setOpen(false)}
         >
           <AskShell

@@ -101,7 +101,7 @@ describe("lens flip", () => {
 
     expect(await mobile().findByRole("button", { name: "Sign in to keep reading" })).toBeInTheDocument();
     // The door is the anonymous wall's own, and /plus brings the reader back here (audit 2026-09-29, P1-3).
-    expect(mobile().getByRole("link", { name: /Every lens with Plus/ })).toHaveAttribute("href", "/plus?from=lens-signin&next=%2Fstory%2Fe1");
+    expect(mobile().getByRole("link", { name: /Every reading with Plus/ })).toHaveAttribute("href", "/plus?from=lens-signin&next=%2Fstory%2Fe1");
     expect(screen.getAllByRole("tab", { name: /Cyber/ })[0]).toHaveAttribute("aria-selected", "true");
   });
 
@@ -116,7 +116,7 @@ describe("lens flip", () => {
     render(<StoryView event={EVENT} />);
     await userEvent.click(screen.getAllByRole("tab", { name: /Markets/ })[0]);
 
-    expect(await mobile().findByText("You have read 10 of 10 free lens readings today")).toBeInTheDocument();
+    expect(await mobile().findByText("You have read 10 of 10 free closer readings today")).toBeInTheDocument();
     expect(mobile().getByRole("button", { name: "Back to the reader view" })).toBeInTheDocument();
     await userEvent.click(mobile().getByRole("button", { name: "Get Plus" }));
     const sheet = screen.getByRole("dialog", { name: "Every lens on this story" });
@@ -127,7 +127,7 @@ describe("lens flip", () => {
     await userEvent.click(await within(sheet).findByRole("button", { name: /Get Plus · ₹149 a month/ }));
     expect(await within(sheet).findByRole("status")).toHaveTextContent("The Markets read is open.");
     expect(await mobile().findByText(MARKETS_BRIEF)).toBeInTheDocument();
-    expect(mobile().queryByText(/free lens readings today/)).not.toBeInTheDocument();
+    expect(mobile().queryByText(/free closer readings today/)).not.toBeInTheDocument();
   });
 
   // The count read the gate as it stood BEFORE the server answered, so the

@@ -151,12 +151,12 @@ function Answer({ t, onUpgrade, titleOf }: { t: Turn; onUpgrade?: (o: UpgradeAsk
   if (isRefusal(t)) {
     return (
       <div className="grid gap-1.5 rounded-[var(--r-md)] border border-dashed p-3.5" style={{ borderColor: "var(--line-strong)" }}>
-        <span className="p-badge p-badge--dashed justify-self-start">Not in sources</span>
+        <span className="p-badge p-badge--dashed justify-self-start">Not in the reports</span>
         <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}><AnswerText text={t.text} citations={[]} /></p>
       </div>
     );
   }
-  // Nothing written yet: the panel's "Reading the sources…" says so.
+  // Nothing written yet: the panel's "Reading the reports…" says so.
   if (t.streaming && !t.text) return null;
   return (
     <div className="grid gap-3">
@@ -263,7 +263,7 @@ export function AskShell({
             <Answer key={i} t={t} onUpgrade={onUpgrade} titleOf={titleOf} />
           ),
         )}
-        {thinking && <p className="p-count">Reading the sources…</p>}
+        {thinking && <p className="p-count">Reading the reports…</p>}
         {/* One row of questions: the story's suggestions before the first
             answer, then the last answer's follow-ups (founder: the row
             changes, rather than the answer growing chips). Nothing while an
@@ -295,7 +295,7 @@ export function AskShell({
           </button>
         </div>
         <p className="text-[13px] leading-[1.4]" style={{ color: "var(--ink-3)" }}>
-          Answers only from this story&apos;s {sourceCount} {sourceCount === 1 ? "source" : "sources"}, with citations, or say they can&apos;t.
+          Answers only from this story&apos;s {sourceCount} {sourceCount === 1 ? "report" : "reports"}, with citations, or say they can&apos;t.
         </p>
       </form>
     </>
@@ -303,9 +303,9 @@ export function AskShell({
 
   if (!chrome) return <div className="flex min-h-0 flex-1 flex-col">{body}</div>;
   return (
-    <section role="dialog" aria-label="Ask this story" className={`flex flex-col overflow-hidden ${className}`} style={{ background: "var(--elevated)", borderColor: "var(--line)", borderRadius: "var(--r-lg)", ...style }}>
+    <section role="dialog" aria-label="Ask about this story" className={`flex flex-col overflow-hidden ${className}`} style={{ background: "var(--elevated)", borderColor: "var(--line)", borderRadius: "var(--r-lg)", ...style }}>
       <div className="flex items-center gap-2 pb-1.5 pl-5 pr-3 pt-2.5">
-        <span className="min-w-0 flex-1" style={{ font: "var(--t-title-s)" }}>Ask this story</span>
+        <span className="min-w-0 flex-1" style={{ font: "var(--t-title-s)" }}>Ask about this story</span>
         <span className="p-count">answers cite the reports</span>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close" className="p-iconbtn">

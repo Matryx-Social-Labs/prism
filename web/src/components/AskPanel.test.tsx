@@ -37,7 +37,7 @@ describe("AskPanel — controlled mode", () => {
 
   it("shows the chat when the parent opens it", () => {
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    expect(screen.getByText("Ask this story")).toBeInTheDocument();
+    expect(screen.getByText("Ask about this story")).toBeInTheDocument();
   });
 
   it("asks the parent to close rather than closing itself", async () => {
@@ -49,13 +49,13 @@ describe("AskPanel — controlled mode", () => {
 
   it("manages its own open state when uncontrolled", async () => {
     render(<AskPanel {...PROPS} />);
-    await userEvent.click(screen.getByRole("button", { name: /ask this story/i }));
+    await userEvent.click(screen.getByRole("button", { name: /ask about this story/i }));
     expect(screen.getByPlaceholderText(/ask anything/i)).toBeInTheDocument();
   });
 
   it("states which sources the answers are grounded in", () => {
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    expect(screen.getByText(/only from this story's 4 sources/i)).toBeInTheDocument();
+    expect(screen.getByText(/only from this story's 4 reports/i)).toBeInTheDocument();
   });
 });
 
@@ -231,7 +231,7 @@ describe("AskPanel — the floating panel", () => {
 
   it("prints the source count on the launcher", () => {
     render(<AskPanel {...PROPS} />);
-    expect(screen.getByRole("button", { name: /ask this story\s*4 sources/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ask about this story\s*4 reports/i })).toBeInTheDocument();
   });
 });
 

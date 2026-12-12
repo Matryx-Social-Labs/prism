@@ -50,7 +50,7 @@ export function StoryRoute({ slug, currentId, onLoad }: { slug: string; currentI
       <div>
         <StoryTimeline story={{ developments: story.developments, cast: [] }} mode="related" chips={whole} />
         <a href={`/trending/${story.canonical_slug ?? slug}`} rel={followRel(false)} className="p-link mt-2.5 inline-flex min-h-[44px] items-center text-[14.5px]">
-          Open this coverage group →
+          Open this grouping →
         </a>
       </div>
     );
