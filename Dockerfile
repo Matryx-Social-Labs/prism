@@ -5,7 +5,7 @@ FROM python:3.12-slim
 
 # MALLOC_ARENA_MAX=2: glibc otherwise keeps a heap per thread that touched it
 # and rarely hands it back; with the embedding lock it took a 100-article replay
-# from 2.4 to 2.1 GB at no cost in speed (T-090, docs/DEPLOYMENT.md "Worker memory").
+# from 2.4 to 2.1 GB, 0.12 to 0.11 articles/s (T-090, docs/DEPLOYMENT.md "Worker memory").
 ENV PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

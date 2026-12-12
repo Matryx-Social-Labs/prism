@@ -295,17 +295,19 @@ stubbed), inside Linux (`python:3.12-slim`, the lockfile's packages, a 7 GB cont
 | Batches of 16 alone, 100 articles | 3.4 GB | 3.4 GB | 0.21 |
 | Lock + batches of 16, 100 articles | 2.4 GB | 2.4 GB | 0.12 |
 | Lock + batches of 16 + `MALLOC_ARENA_MAX=2`, 100 articles | 2.1 GB | 2.1 GB | 0.11 |
-| **Shipped**: the same, all 500 articles | 2.2 GB | 2.2 GB | 0.12 |
+| The same, all 500 articles | 2.2 GB | 2.2 GB | 0.12 |
+| **Shipped** (batches take turns on the event loop), 100 articles | 2.2 GB | 2.1 GB | 0.12 |
 
 The loaded model alone is 1.5 GB. Shipped: `common/embeddings.py` embeds in batches of 16
-(`EMBED_BATCH`) under one lock, and the image sets `MALLOC_ARENA_MAX=2`. The arena switch is not
+(`EMBED_BATCH`), one batch at a time (async callers take turns per batch on the event loop), and the image sets `MALLOC_ARENA_MAX=2`. The arena switch is not
 shipped: with the lock it used more memory and ran slower. The lock caps embedding at one ONNX
 session's `PRISM_EMBED_THREADS` (default 4) cores, so the replay, which does nothing but embed, is
 slower; production averages 0.19 vCPU, so the extract call, not the embedding, sets its pace.
 If a backlog ever waits on embedding, raise `PRISM_EMBED_THREADS` (a redeploy, no code).
 
 **The figure.** The worker's `/healthz` answers `{"status": "ok", "rss_bytes": N}`: resident bytes
-of the worker process from `/proc/self/statm` (null off Linux). Read it with
+of the worker process from `/proc/self/statm` (null off Linux). It is total resident memory (anonymous plus file-backed pages, the model included); in the replay
+it read about 45 MB above `anon`, because onnxruntime holds the model in anonymous memory. Read it with
 `railway ssh --service worker -- sh -c 'curl -s localhost:$PORT/healthz'`. `/admin/pipeline` does not
 show it yet: that needs the worker to publish it to Redis and the API and the page to read it.
 

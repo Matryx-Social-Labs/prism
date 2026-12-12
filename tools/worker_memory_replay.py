@@ -8,7 +8,8 @@ leaves the machine.
 
     uv run python -m tools.worker_memory_replay /tmp/articles.json
 
-The JSON is a list of article bodies (never commit one). Linux reads RssAnon
+The JSON is a list of article bodies. Keep it outside the repo (/tmp), never
+inside it: the bodies are production data. Linux reads RssAnon
 from /proc; elsewhere it prints peak RSS from getrusage only. Knobs, for testing
 a fix against the shipped code: REPLAY_ARENA=0 (ONNX CPU arena off),
 REPLAY_BATCH=<n> (embed batch size), REPLAY_LOCK=0 (no lock), REPLAY_LIMIT=<n>
@@ -64,7 +65,8 @@ def _knobs() -> None:
 
 
 def corpus(path: str) -> list[str]:
-    texts = json.load(open(path))
+    with open(path) as f:
+        texts = json.load(f)
     rnd = random.Random(7)
     for i in range(0, len(texts), LONG_EVERY):
         long = ""
