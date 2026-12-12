@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.104] - 2026-12-12
+
+### Changed — PRODUCT.md says what the code does, and holds the words a reader sees (T-046 phase 1)
+- **`PRODUCT.md` is rewritten against the code.** Platform, Users, Purpose (the reader loop), Capabilities,
+  the decisions that still bind, Brand and Accessibility. What is built, what is planned and what was removed
+  are listed apart, so a plan is not read as a fact. One tagline: "Follow the story, not the headlines."
+- **Gone from it:** the Leiden branch tree, the old typefaces and lens hues, the old tagline, "Platform: web"
+  as the whole answer, and every motion and type value. Those values are read from `DESIGN.md` (new work) and
+  `docs/archive/DESIGN-v2.md` (the live site).
+- **New section "Words":** a table, rows V-01 to V-41, from each internal term to the words a general reader
+  sees and where the internal term may stay. It answers every string the v3 component and page specs left
+  open for this task; a string a spec already fixes is kept. Four rows are marked "Decided in T-046" for the
+  founder to overrule.
+- **No reader sees a change yet:** the labels on the site are a later phase.
+
 ## [0.0.141.101] - 2026-12-12
 
 ### Changed — the worker's and the API's health checks fail when a consumer or the database is down (T-026 phase 1)
