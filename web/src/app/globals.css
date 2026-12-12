@@ -488,12 +488,9 @@
 }
 /* ── tokens:end ── */
 
-/* Metric fallbacks for the three Latin faces (layout.tsx names them in `fallback`).
-   next/font generated these with no unicode-range, so local Times New Roman and Arial,
-   which carry Arabic on Apple and Windows, drew Urdu before the stack reached Nastaliq
-   and Naskh (T-008-c). Numbers are next/font 15.5's own, verbatim. The range is everything
-   except the Arabic blocks (0600-06FF, 0750-077F, 0870-08FF, FB50-FDFF, FE70-FEFF), so every
-   other glyph still comes from the same local face as before. */
+/* The Latin faces' metric fallbacks, by hand: next/font's had no unicode-range, so local Times/Arial drew Urdu
+   before Nastaliq and Naskh (T-008-c). The range leaves out only the Arabic blocks (0600-06FF, 0750-077F,
+   0870-08FF, FB50-FDFF, FE70-FEFF). Metric numbers are next/font 15.5's own, verbatim. */
 @font-face {
   font-family: "Newsreader Fallback";
   src: local("Times New Roman");

@@ -23,7 +23,8 @@ function ranges(body: string): [number, number][] {
 
 describe("font fallbacks", () => {
   it("no next/font call emits its own unranged fallback face", () => {
-    expect(fontCalls.length).toBeGreaterThan(20);
+    // A call reformatted over several lines would slip past the one-line regex.
+    expect(fontCalls.length).toBe(layout.match(/= \w+\(\{/g)?.length);
     for (const [call] of fontCalls) expect(call).toContain("adjustFontFallback: false");
   });
 
@@ -36,12 +37,19 @@ describe("font fallbacks", () => {
     }
   });
 
-  it("every local() face is ranged and reaches no Arabic block", () => {
+  it("every local() face covers exactly everything but the Arabic blocks", () => {
     expect(localFaces.length).toBeGreaterThanOrEqual(3);
     for (const body of localFaces) {
       const own = ranges(body);
       expect(own.every(([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi)), body).toBe(true);
       for (const [lo, hi] of own) for (const [a, b] of ARABIC) expect(lo <= b && hi >= a, `${body} hits U+${a.toString(16)}`).toBe(false);
+      // ...and leaves nothing else out: its ranges plus the Arabic blocks tile 0..10FFFF.
+      let next = 0;
+      for (const [lo, hi] of [...own, ...ARABIC].sort((x, y) => x[0] - y[0])) {
+        expect(lo <= next, `${body} misses U+${next.toString(16)}`).toBe(true);
+        next = Math.max(next, hi + 1);
+      }
+      expect(next, body).toBe(0x110000);
     }
   });
 });
