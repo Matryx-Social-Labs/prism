@@ -11,13 +11,9 @@ from sqlalchemy import text
 
 from common import readers
 from common.db import session_scope
+from tests.test_me_follows import _scalar, _story
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
-
-
-async def _scalar(sql: str, **params) -> object:
-    async with session_scope() as s:
-        return (await s.execute(text(sql), params)).scalar()
 
 
 async def _user() -> uuid.UUID:
@@ -26,15 +22,6 @@ async def _user() -> uuid.UUID:
         await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"),
                         {"i": str(uid), "e": f"rd-{uid.hex[:10]}@example.com"})
     return uid
-
-
-async def _story() -> uuid.UUID:
-    sid = uuid.uuid4()
-    async with session_scope() as s:
-        await s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids) '
-                             "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb)"),
-                        {"i": str(sid), "sl": f"rd-{sid.hex[:12]}"})
-    return sid
 
 
 async def _read(user: uuid.UUID, story: uuid.UUID, days_ago: int) -> None:

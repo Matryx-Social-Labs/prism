@@ -134,7 +134,7 @@ async def test_an_invalid_put_is_refused_and_writes_nothing(body):
     uid, bearer = await _account(profession="trader", languages=["en"], state="IN-DL")
     async with _as(bearer) as c:
         # Act
-        r = await c.put(PROFILE, json={**body})
+        r = await c.put(PROFILE, json=body)
         after = (await c.get(PROFILE)).json()
 
     # Assert
