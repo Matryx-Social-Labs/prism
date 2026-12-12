@@ -126,8 +126,10 @@ def test_the_turn_lock_survives_a_second_event_loop(monkeypatch):
 
 
 async def test_the_worker_health_answer_carries_its_resident_memory(monkeypatch, unused_tcp_port):
+    from common import stream
     from worker import __main__ as worker_main
 
+    monkeypatch.setattr(stream, "_beats", {})  # consumers other tests left would read stale after 120 s
     monkeypatch.setattr(worker_main, "logger", SimpleNamespace(info=lambda *a, **k: None))
     monkeypatch.setattr(worker_main, "resident_bytes", lambda: 123456789)
     monkeypatch.setenv("PORT", str(unused_tcp_port))

@@ -33,7 +33,8 @@ MIGRATION_LOCK_TIMEOUT = "5s"
 _DURATION = re.compile(r"\d+(ms|s|min|h)|0")
 QUERY_CANCELED = "57014"  # SQLSTATE: statement_timeout (or a cancel) fired
 # The database itself cannot serve: class 08 (connection) and 53100 disk full (/dev/shm, the
-# 2026-10 outages). Not the rest of 53: 53300 too many connections passes, likeliest mid-deploy.
+# 2026-10 outages). Not the rest of 53. 53300 (too many connections) is raised while connecting,
+# so /healthz is 503 on it anyway, through the session/ping path, not this set.
 DB_DOWN_SQLSTATES = {"08000", "08001", "08003", "08004", "08006", "08007", "08P01", "53100"}
 
 _engine = None

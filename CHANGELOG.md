@@ -14,8 +14,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   `{"status":"error","stale":{…},"rss_bytes":N}`.
 - **The API's `/healthz` is 503 when the database cannot serve.** No session, a failing `SELECT 1`, or a
   freshness query that fails with a lost connection (SQLSTATE class 08) or a full disk (53100, the `/dev/shm`
-  outages, when `SELECT 1` still passed) answers `{"status":"error",…}`. A slow freshness query (statement
-  timeout) or too many connections still answers 200 with freshness "unavailable". A database-down answer is
+  outages, when `SELECT 1` still passed) answers `{"status":"error",…}`; too many connections (53300) fails
+  while connecting, so it is 503 too. A slow freshness query (statement timeout) still answers 200 with
+  freshness "unavailable". A database-down answer is
   kept 10 seconds, any other a minute.
 - **Railway reads these only while a deployment starts.** A red answer fails that new deployment and leaves a
   running service alone; it never restarts one. Production `/healthz` must still answer 200 before a promote.
