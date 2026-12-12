@@ -3,6 +3,29 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.95] - 2026-12-12
+
+### Changed — the two repair tools dry-run on a read-only role and journal what they apply (T-063 phase 1a)
+- **Why:** the tool that re-judges old fuzzy attaches (`tools/repair_attaches.py`) and the one that folds old
+  duplicate records (`tools/merge_duplicates.py`) could not do a dry run against production's read-only role:
+  one wrote each verdict to the database even in a dry run. Neither kept a record of what an apply changed, so
+  nothing could be undone.
+- **Dry run writes nothing:** answers go to a local file and are reused when the run is repeated. A verdict
+  already stored, in any mode, is reused instead of asked again, and the output says which source each score
+  came from. `--apply` loads the file into the database before it moves or folds anything.
+- **Sizing and spend:** `--count-only` sizes a run with no model key. `--budget-usd` stops the spend; a stopped
+  run is named partial and exits non-zero. A 60-row sample is written beside the CSV.
+- **Journal and revert:** `--apply` writes each move or fold to a journal before it commits, and
+  `--revert <journal>` undoes them, newest first, and says what it cannot restore. A move revert does not
+  restore the record's perspectives and briefs (the analysis pass writes them again), a follow-up link the
+  move made, or pages already served. A fold revert does not restore the copy's perspectives and impacts, its
+  story placement, articles that joined the survivor after the fold, or pages already served.
+- **Whole history:** record folds over the whole history (`--events --days 400`) are planned in 7-day windows
+  that overlap by the 72-hour pair window. A failed judge call or a bad journal fails the run, and an apply
+  with a failed move exits non-zero.
+- **Unchanged:** the hourly scheduled merge behaves as before. Nothing was applied to production. No migration;
+  no reader-facing change.
+
 ## [0.0.141.94] - 2026-12-12
 
 ### Fixed — a test run leaves every table as a new database has it (T-034-f)
