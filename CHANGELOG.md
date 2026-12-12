@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.119] - 2026-12-12
+
+### Changed — the publisher, press and shared words use the reader's words (T-046 phase 2c-iii)
+Words only: no layout, link, limit or behaviour changed.
+- **/for-publishers and /press** say "story" and "page" where they said "record", "the outlets Prism reads"
+  or "outlets" where they said "monitored outlets", and "summary" where they said "brief". The press
+  paragraph and the citation line still match `/llms.txt` word for word (`Cite a story as:`).
+- **`/llms.txt`** uses the same words, names the pages as the site does (`Today`, `The outlets Prism reads`),
+  and says a one-outlet story is marked "One source so far", which is what the site prints.
+- **Share posts, share cards and the Atom feed subtitle:** `every story that names them`, `stories that name
+  them`, `two or more outlets reported`. A day Prism did not read is shared as `Not counted: Prism was not
+  reading the news that day.`
+- **The shared free Ask budget** is named as on /plus: `The day's budget for free questions is spent. Back at
+  5:30 am IST` (the Ask box, the upgrade sheet's heading and the API's 503 message), no longer "Ask is resting".
+- **/plus's title and description** and one landing answer say "closer readings", not "professional readings".
+- Kept: "India's verifiable news record" (held for the founder), a provisional grouping's count noun, other
+  pages' titles and descriptions, legal text.
+
 ## [0.0.141.118] - 2026-12-12
 
 ### Fixed — following a name survives its fold into another spelling (T-035-c)
