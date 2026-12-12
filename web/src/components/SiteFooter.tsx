@@ -13,7 +13,7 @@ import { CONTACT_EMAIL } from "@/lib/legal";
 // required pages: docs/COMPLIANCE-INDIA.md N1, N9).
 const GROUPS: { title: string; links: [string, string][] }[] = [
   {
-    title: "The record",
+    title: "About Prism",
     links: [
       ["/about", "How it works"],
       ["/about#status", "What\u2019s live"],

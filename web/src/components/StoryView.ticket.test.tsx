@@ -62,9 +62,9 @@ describe("the record — the header", () => {
     const checked = new Date(Date.now() - 5 * 60_000).toISOString();
     render(<StoryView event={event({ monitored_outlets: 27 })} checkedAt={checked} />);
     // Never "1 outlet" as if that were everyone who covered it.
-    const denominator = screen.getByRole("link", { name: "1 of 27 monitored outlets" });
+    const denominator = screen.getByRole("link", { name: "1 of the 27 outlets Prism reads" });
     expect(denominator).toHaveAttribute("href", "/sources");
-    expect(document.querySelector("header")!.textContent).toMatch(/1 of 27 monitored outlets · 2 reports.* · checked 5m ago/);
+    expect(document.querySelector("header")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
   });
 
   it("marks a corrected record in its header and prints the correction", () => {

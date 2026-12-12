@@ -30,12 +30,12 @@ import { Ago } from "@/components/Ago";
  */
 const STEPS = [
   { id: "reports", n: "01", label: "Reports come in" },
-  { id: "record", n: "02", label: "One record" },
-  { id: "coverage", n: "03", label: "Who covered it" },
+  { id: "record", n: "02", label: "One story" },
+  { id: "coverage", n: "03", label: "Who reported it" },
   { id: "said", n: "04", label: "Who said what" },
-  { id: "brief", n: "05", label: "The brief" },
-  { id: "lens", n: "06", label: "Read it through a lens" },
-  { id: "ask", n: "07", label: "Ask the record" },
+  { id: "brief", n: "05", label: "Summary" },
+  { id: "lens", n: "06", label: "A closer reading" },
+  { id: "ask", n: "07", label: "Ask about this story" },
   { id: "refuses", n: "08", label: "What Prism refuses" },
   { id: "words", n: "09", label: "The words it uses" },
   { id: "accountability", n: "10", label: "Who answers for it" },
@@ -43,24 +43,24 @@ const STEPS = [
 
 export const REFUSALS: [string, string][] = [
   ["No invented numbers.", "Every count on a page is counted from the reports: outlets, languages, quotes, developments. If it is not countable, it is not printed."],
-  ["No count without its denominator.", "\u201C2 outlets\u201D means 2 of the outlets Prism monitors, never everyone who covered the story. The list of them is public, with when each was last read."],
+  ["No count without its denominator.", "\u201C2 outlets\u201D means 2 of the outlets Prism reads, never everyone who covered the story. The list of them is public, with when each was last read."],
   ["No quote that is not in the article.", "A quote appears only when the article it came from prints the same words inside quotation marks. When the check fails the quote is dropped, never paraphrased."],
-  ["No guess presented as a fact.", "The brief restates the reports. Where it says why something matters, that is Prism\u2019s reading, and the page says so."],
-  ["No left, right or centre.", "Coverage is described by where an outlet comes from, a fact of the source. Prism rates neither an outlet\u2019s politics nor a report\u2019s tone: nobody has made those ratings for Indian outlets, and a machine\u2019s guess is not one."],
+  ["No guess presented as a fact.", "The summary restates the reports. Where it says why something matters, that is Prism\u2019s reading, and the page says so."],
+  ["No left, right or centre.", "Who reported a story is described by where each outlet comes from, a fact of the source. Prism rates neither an outlet\u2019s politics nor a report\u2019s tone: nobody has made those ratings for Indian outlets, and a machine\u2019s guess is not one."],
   ["No photos of its own.", "A picture is only ever the outlet's, shown as a credited link preview of that outlet's report, never as Prism's."],
-  ["No silent edits.", "Every record shows when it was last updated and keeps every earlier version; a correction says what was wrong and why."],
+  ["No silent edits.", "Every story shows when it was last updated and keeps every earlier version; a correction says what was wrong and why."],
 ];
 
 // The words a record uses, for a reader meeting them for the first time. Plain
 // definitions, in the order a record shows them.
 export const WORDS: [string, string][] = [
   ["Report", "One article by one outlet, kept as it was published, with its outlet and time. Prism links to it; the journalism is the outlet\u2019s."],
-  ["Record", "Everything Prism holds on one story: the reports, who said what, who covered it, and the brief written from them."],
-  ["Monitored outlets", "The fixed list of outlets Prism reads. Every count on a record is out of this list."],
-  ["Single source", "Only one monitored outlet has the story so far. It may be right; nobody else has confirmed it yet."],
-  ["Coverage", "Which kinds of outlet carry the story: English national, Indian-language, international or wire."],
+  ["Story", "Everything Prism holds on one thing that happened: the reports, who said what, who reported it, and the summary written from them."],
+  ["Outlets Prism reads", "The fixed list of outlets Prism reads. Every count on a story is out of this list."],
+  ["One source so far", "Only one of the outlets Prism reads has the story so far. It may be right; nobody else has confirmed it yet."],
+  ["Who reported it", "Which kinds of outlet carry the story: English national, Indian-language, international or wire."],
   ["Prism\u2019s reading", "A line the software wrote about what the reports mean, such as why a story matters. It is not something an outlet reported."],
-  ["Lens", "The same record read for a kind of work. The facts underneath never change; only the reading does."],
+  ["Reading", "The same story read for a kind of work. The facts underneath never change; only the reading does."],
 ];
 
 // Editorial accountability, in the vocabulary a reader and a policy review
@@ -68,10 +68,10 @@ export const WORDS: [string, string][] = [
 // where a mistake goes. Bylines read "Headline by Prism" — this is the page
 // that says what that means.
 const ACCOUNTABILITY: [string, string][] = [
-  ["A record is written by machine, and says so.", "Every headline, brief and summary on Prism is written by software from the reports listed under it, never by a journalist and never presented as one. That is why a record is bylined \u201CHeadline by Prism\u201D and names the reports it was written from."],
+  ["A story is written by machine, and says so.", "Every headline and summary on Prism is written by software from the reports listed under it, never by a journalist and never presented as one. That is why a story is bylined \u201CPrism\u2019s headline\u201D and names the reports it was written from."],
   ["The reporting is the outlets\u2019.", "Prism does not report. It reads what registered outlets published, keeps each report as it was, and links to it. The journalism belongs to the outlet that did it. What Prism adds is the grouping, the counts and the reading."],
   ["A quote is the article\u2019s words or it is not there.", "Quotes are checked against the article they came from before they appear. When a check fails the quote is dropped rather than paraphrased."],
-  ["A correction is public.", "A record that was wrong is fixed and says so, with the date, the reason and what was wrong, and every correction is listed on the corrections page. Every earlier version of a record is kept and can be opened on it."],
+  ["A correction is public.", "A story that was wrong is fixed and says so, with the date, the reason and what was wrong, and every correction is listed on the corrections page. Every earlier version of a story is kept and can be opened on it."],
 ];
 
 /**
@@ -176,11 +176,11 @@ export async function HowItWorks() {
         <div className="min-w-0">
           <h1 className="max-w-[16ch] text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>How Prism works</h1>
           <p className="mt-3 max-w-[46ch]" style={{ font: "var(--t-body-l)", color: "var(--ink-2)" }}>
-            Prism reads the day&rsquo;s reports from the outlets it monitors and keeps one record per story: what each outlet reported, who said what in their exact words, and a brief written only from those reports. Below, one story from today&rsquo;s record goes through it, step by step.
+            Prism gathers the day&rsquo;s reports from the outlets it reads and keeps one story for each thing that happened: what each outlet reported, who said what in their exact words, and a summary written only from those reports. Below, one story from Today goes through it, step by step.
           </p>
           <div className="mt-[22px] flex flex-col gap-2.5 lg:flex-row">
             <a href="#reports" className="p-btn p-btn--primary p-btn--lg w-full lg:w-auto">Start with the reports</a>
-            <Link href="/feed" className="p-btn p-btn--secondary p-btn--lg w-full lg:w-auto">Read today&rsquo;s record</Link>
+            <Link href="/feed" className="p-btn p-btn--secondary p-btn--lg w-full lg:w-auto">Read Today</Link>
           </div>
         </div>
         <Reveal delay={120} className="min-w-0">
@@ -194,8 +194,8 @@ export async function HowItWorks() {
             </div>
           ) : (
             <div className="p-card" role="status">
-              <p style={{ font: "var(--t-title)" }}>The live record is unavailable right now.</p>
-              <p className="mt-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>The steps below still explain how it works; the examples return when the monitored feed reconnects.</p>
+              <p style={{ font: "var(--t-title)" }}>Today is unavailable right now.</p>
+              <p className="mt-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>The steps below still explain how it works; the examples return when the live feed reconnects.</p>
             </div>
           )}
         </Reveal>
@@ -210,12 +210,12 @@ export async function HowItWorks() {
             {event && <p>This story arrived as {event.sources.length} {event.sources.length === 1 ? "report" : "reports"} from {publishers(outlets).length || event.sources.length} {publishers(outlets).length === 1 ? "outlet" : "outlets"}{langs.length > 1 ? ` in ${langs.length} languages` : ""}.</p>}
           </Step>
 
-          <Step id="record" n="02" title="Many reports become one record." rule="One row per story; the counts are counted, never typed."
+          <Step id="record" n="02" title="Many reports become one story." rule="One row per story; the counts are counted, never typed."
             example={ex ? <LiveLead row={ex.row} outlets={outlets} /> : <Unavailable what="A live row" />}>
-            <p>Reports of the same happening are matched into one record. The row you see on Today carries a headline written from the reports (or the first report&rsquo;s own), the outlets behind it, and a coverage bar. Open it and every report is one tap away.</p>
+            <p>Reports of the same thing that happened are matched into one story. The row you see on Today carries a headline written from the reports (or the first report&rsquo;s own), the outlets behind it, and a bar showing who reported it. Open it and every report is one tap away.</p>
           </Step>
 
-          <Step id="coverage" n="03" title="See who covered it, not who to trust." rule="By outlet origin, a fact of the source. Never left, right or centre."
+          <Step id="coverage" n="03" title="See who reported it, not who to trust." rule="By outlet origin, a fact of the source. Never left, right or centre."
             example={outlets.length > 0 ? (
               <div className="p-card grid gap-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -226,8 +226,8 @@ export async function HowItWorks() {
                 <CoverageLegend outlets={outlets} />
                 <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>{publishers(outlets).map((o) => o.name).join(" · ")}</p>
               </div>
-            ) : <Unavailable what="Coverage" />}>
-            <p>The bar splits the reporting by where each outlet comes from: English national, Indian-language, international, wire. It answers &ldquo;who has this story?&rdquo; at a glance. The count beside it is out of the outlets Prism monitors, and a story only one of them carries is drawn dashed and marked <em>not yet corroborated</em>.</p>
+            ) : <Unavailable what="Who reported it" />}>
+            <p>The bar splits the reporting by where each outlet comes from: English national, Indian-language, international, wire. It answers &ldquo;who has this story?&rdquo; at a glance. The count beside it is out of the outlets Prism reads, and a story only one of them carries is drawn dashed and marked <em>One source so far</em>.</p>
             <p>No Indian outlet has an agreed left/right rating, so Prism does not invent one, and it does not label a report&rsquo;s tone either.</p>
           </Step>
 
@@ -240,11 +240,11 @@ export async function HowItWorks() {
             {quote?.role && <p>Here: {quote.speaker}, {quote.role}.</p>}
           </Step>
 
-          <Step id="brief" n="05" title="A brief written from the reports below it." rule="Written by software from the reports. Why it matters is Prism's reading."
+          <Step id="brief" n="05" title="A summary written from the reports below it." rule="Written by software from the reports. Why it matters is Prism's reading."
             example={event && points.length > 0 ? (
               <div className="grid gap-3" style={{ borderTop: "2px solid var(--ink)", background: "var(--surface)", padding: "14px 18px 18px", borderRadius: "0 0 var(--r-lg) var(--r-lg)" }}>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-[13px] font-semibold">The brief</span>
+                  <span className="text-[13px] font-semibold">Summary</span>
                   <span className="p-count ml-auto">{event.sources.length} {event.sources.length === 1 ? "report" : "reports"}</span>
                 </p>
                 <ul className="grid gap-2.5" style={{ font: "var(--t-body)" }}>
@@ -257,22 +257,22 @@ export async function HowItWorks() {
                 </ul>
                 {watch.length > 0 && <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>What to watch: {watch[0]}</p>}
               </div>
-            ) : <Unavailable what="A brief" />}>
+            ) : <Unavailable what="A summary" />}>
             <p>Each point is one fact from the reports, written to stand on its own. The last says why it matters: that one is Prism&rsquo;s reading of the reports, not something an outlet reported. Underlined names are the people and bodies in the story: hover or tap one for who they are and what they said here.</p>
           </Step>
 
-          <Step id="lens" n="06" title="Read the same facts for your work." rule="The record never changes. Only the reading does."
+          <Step id="lens" n="06" title="Read the same facts for your work." rule="The story never changes. Only the reading does."
             example={event && brief ? (
               <LensFlip story={{ id: event.id, title: event.title, reports: event.sources.length, brief, points: watch, available: event.available_lenses ?? [] }} />
-            ) : <Unavailable what="A brief to read through a lens" />}>
-            <p>A lens is a professional reading of the record: what a story means for a line of work. Flip it and a scan line re-inks the block; the facts beneath stay exactly where they were.</p>
+            ) : <Unavailable what="A closer reading" />}>
+            <p>A closer reading is a professional reading of a story: what a story means for a line of work. Flip it and a scan line re-inks the block; the facts beneath stay exactly where they were.</p>
             <div className="mt-1"><LensRegistry /></div>
           </Step>
 
           <Step id="ask" n="07" title="Ask, and the answer cites the reports." rule="An answer names its sources or says it cannot tell."
             example={event ? (
               <div className="p-card grid justify-items-start gap-3">
-                <p style={{ font: "var(--t-title-s)" }}>Ask this story</p>
+                <p style={{ font: "var(--t-title-s)" }}>Ask about this story</p>
                 {questions.length > 0 && (
                   <>
                     <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>The questions its page suggests:</p>
@@ -284,14 +284,14 @@ export async function HowItWorks() {
                 <Link href={`/story/${event.id}`} className="p-btn p-btn--secondary">Ask on the story</Link>
               </div>
             ) : <Unavailable what="A story to ask" />}>
-            <p>Every record has a question box. The answer is written only from that story&rsquo;s own reports and cites them by number; when the reports do not say, it says so instead of guessing.</p>
+            <p>Every story has a question box. The answer is written only from that story&rsquo;s own reports and cites them by number; when the reports do not say, it says so instead of guessing.</p>
           </Step>
 
           <Closing id="refuses" n="08" title="What Prism refuses to do.">
             <RuledList items={REFUSALS} />
           </Closing>
 
-          <Closing id="words" n="09" title="The words on a record.">
+          <Closing id="words" n="09" title="The words on a story.">
             <dl className="mt-6 grid gap-x-10 md:grid-cols-2">
               {WORDS.map(([term, meaning]) => (
                 <div key={term} className="border-t py-4" style={{ borderColor: "var(--line)" }}>
@@ -308,11 +308,11 @@ export async function HowItWorks() {
           <Closing id="accountability" n="10" title="Who writes this, and how to correct it.">
             <RuledList items={ACCOUNTABILITY} />
             <p className="mt-5 max-w-[64ch]" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-              Something wrong in a record is a correction we want: a quote that is not in the article, a
-              headline that misreads it, an outlet credited for a photograph that is not theirs. Every record
+              Something wrong in a story is a correction we want: a quote that is not in the report, a
+              headline that misreads it, an outlet credited for a photograph that is not theirs. Every story
               has these links at its foot, with its address filled in; or write to{" "}
               <a className="p-link" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{" "}
-              with the record&rsquo;s link. {LEGAL_ENTITY} publishes Prism and is answerable for it; a
+              with the story&rsquo;s link. {LEGAL_ENTITY} publishes Prism and is answerable for it; a
               formal complaint goes to its{" "}
               <Link href="/grievance" className="p-link">Grievance Officer</Link>, who acknowledges it within 24 hours
               and decides it within 15 days.
@@ -328,7 +328,7 @@ export async function HowItWorks() {
           <section className="grid justify-items-start gap-3.5 border-t pb-6 pt-12" style={{ borderColor: "var(--line)" }} aria-labelledby="final-title">
             <h2 id="final-title" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>Now read one for yourself.</h2>
             <div className="flex flex-wrap gap-2.5">
-              {event ? <Link href={`/story/${event.id}`} className="p-btn p-btn--primary p-btn--lg">Open the example story</Link> : <Link href="/feed" className="p-btn p-btn--primary p-btn--lg">Read today&rsquo;s record</Link>}
+              {event ? <Link href={`/story/${event.id}`} className="p-btn p-btn--primary p-btn--lg">Open the example story</Link> : <Link href="/feed" className="p-btn p-btn--primary p-btn--lg">Read Today</Link>}
               <Link href="/onboarding" className="p-btn p-btn--secondary p-btn--lg">Set up my feed</Link>
             </div>
             <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>Free. No account needed to read.</p>

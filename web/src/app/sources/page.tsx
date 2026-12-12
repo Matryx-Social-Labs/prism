@@ -71,7 +71,7 @@ export default async function SourcesPage() {
         <header className="grid gap-2">
           <PageTitle>The outlets Prism reads</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            Every count on a record is out of this list. When a story says <em>2 of {denominator} monitored outlets</em>, these are the {set?.outlets ?? "outlets"} it means, not everyone who covered it. Prism reads each outlet&rsquo;s public feed every few minutes; the time beside each is its last read.
+            Every count on a story is out of this list. When a story says <em>2 of the {denominator} outlets Prism reads</em>, these are the {set?.outlets ?? "outlets"} it means, not everyone who covered it. Prism reads each outlet&rsquo;s public feed every few minutes; the time beside each is its last read.
           </p>
         </header>
 

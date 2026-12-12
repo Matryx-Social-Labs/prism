@@ -138,7 +138,7 @@ describe("Who said what — the quote in the article", () => {
     render(<StoryView event={withClaims([
       { speaker: "Anita Dipke", claims: [{ quote_text: QUOTE, quote_start: 20, quote_end: 30, context_before: "Earlier that day,", context_after: "she added later.", article_id: "a2", source_name: "The Hindu", url: "https://x.example/a2", published_at: null }] },
     ])} />);
-    expect(screen.getByText("In the article")).toBeInTheDocument();
+    expect(screen.getByText("In the report")).toBeInTheDocument();
     expect(screen.getByText(/Earlier that day,/)).toBeInTheDocument();
     expect(screen.getByText(/she added later\./)).toBeInTheDocument();
   });

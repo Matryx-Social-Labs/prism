@@ -56,9 +56,9 @@ beforeEach(() => {
 });
 
 describe("Landing", () => {
-  it("sends every 'Read today’s record' action to /feed, never to /", async () => {
+  it("sends every 'Read Today' action to /feed, never to /", async () => {
     render(await Landing());
-    const actions = screen.getAllByRole("link", { name: /Read today’s record/ });
+    const actions = screen.getAllByRole("link", { name: /Read Today/ });
     expect(actions.length).toBeGreaterThan(0);
     for (const a of actions) expect(a).toHaveAttribute("href", "/feed");
   });
@@ -98,7 +98,7 @@ describe("Landing", () => {
     fetchFeed.mockResolvedValue([row("a", { outlets: [outlet("th"), outlet("ht")] }), row("b", { outlets: [outlet("th")] })]);
     fetchSources.mockResolvedValue({ outlets: 27, checked_at: null, feeds: [] });
     render(await Landing());
-    expect(screen.getByText("of 27 monitored outlets in the latest 2 stories")).toBeInTheDocument();
+    expect(screen.getByText("of the 27 outlets Prism reads in the latest 2 stories")).toBeInTheDocument();
     expect(screen.queryByText(/in today's record/)).toBeNull();
   });
 
@@ -123,7 +123,7 @@ describe("Landing", () => {
     fetchEvent.mockImplementation(async (id: string) => record(id));
     fetchSources.mockResolvedValue({ outlets: 27, checked_at: new Date(Date.now() - 3 * 60_000).toISOString(), feeds: [] });
     render(await Landing());
-    expect(screen.getByRole("link", { name: "4 of 27 monitored outlets" }).parentElement!.textContent).toMatch(/· checked 3m ago/);
+    expect(screen.getByRole("link", { name: "4 of the 27 outlets Prism reads" }).parentElement!.textContent).toMatch(/· checked 3m ago/);
   });
 
   it("showcases words two outlets printed, not whatever the record lists first", async () => {

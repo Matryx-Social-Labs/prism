@@ -14,7 +14,7 @@ export interface BylineOf {
 export function headlineByline(e: BylineOf): string {
   const n = e.sources.length;
   const reports = `${n} ${n === 1 ? "report" : "reports"}`;
-  if (e.headline_by === "prism") return `Headline by Prism · from ${reports}`;
+  if (e.headline_by === "prism") return `Prism's headline, from ${reports}`;
   const first = e.sources[0]?.source_name;
-  return first ? `Headline as filed by ${first} · ${reports}` : `Headline as filed · ${reports}`;
+  return first ? `${first}'s headline · ${reports}` : `Headline as filed · ${reports}`;
 }
