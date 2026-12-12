@@ -181,7 +181,7 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 38. **Choice rows** (B2, B3): the real input visually hidden, the row its label; never a native radio or checkbox.
     A chosen row in a single choice is the 2 px ink edge, ink and 600 (Urdu 400: the edge alone); in a multiple
     choice the check icon too, and a run of adjacent chosen rows draws one edge round the run. A multiple choice
-    says in words that several may be chosen (spec 03's explanation has no such sentence yet: form-inputs.md Open 3).
+    says in words that several may be chosen (the explanation's is `Choose any that apply.`, PRODUCT.md V-40: decision 49).
     A group with no legend is named by its sheet's title (`aria-labelledby`). Under forced colours a chosen row is
     Highlight with HighlightText on both its lines.
 39. **A field's error is words** (R4 4A, M9): a sentence at weight 400 under the field's help (which stays), written
@@ -220,7 +220,7 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
 43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
 44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
     (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
-    status line there from the start (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
+    status line there from the start (a switch's `Saving…` is drawn on the board only; on the page only `Time` shows it) (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
     ([`form-inputs.md`](form-inputs.md)).
 45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
     form) and turns on only when permission is granted. From Following's panel the panel closes first, then the

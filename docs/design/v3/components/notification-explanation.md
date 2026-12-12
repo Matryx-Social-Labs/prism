@@ -202,8 +202,8 @@ asked.
 - **After a grant, per-story values stay as stored.** Spec 03 rule 7 turns every followed story's alerts on when
   `Turn on` has `Stories you follow` chosen. On `/you`, where the reader has stored a value per story, that would
   overwrite a story they turned Off; D keeps the stored values (decision 50), and a grant from one story's switch
-  turns that story on. The critic proposes rule 7 read "on for every story with no stored value". Founder asked;
-  T-053 builds whichever he rules.
+  turns that story on. The critic proposes rule 7 read "on for every story with no stored value". Founder asked
+  (request 20261212-172837-T-082); T-053 builds whichever he rules.
 - **Blocked: `Use email instead` is the main action.** Spec 03 calls it "a second action". In the blocked state it
   is the only way to be told, and "second" reads as order, not weight; D draws it as the main action with `Not now`
-  under it (hybrid row 11). Founder asked, with request 20261212-030259.
+  under it (hybrid row 11). Founder asked (request 20261212-172837-T-082).

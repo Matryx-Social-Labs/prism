@@ -242,3 +242,6 @@ Urdu names in a value at 3x; that VoiceOver reads `Change Read the news in` as o
    (critic M2, ruling F7 keeps the choice row's form): the founder, with the gallery, phase 4a; rows abut at 0 px
    (a11y L3): by design, a ledger whose rows are each at least 44 px, which 2.5.8 allows; the board's raw `ink 6%`
    press tone named as one token and its state matrix trimmed (code L7, L8): phase 4a.
+10. **`field-sizing: content` is Chromium-only** (the selects' width, above). Elsewhere a select takes its widest
+   option's width (State at 1440: 181–752; at 390: 36–370), squeezing the row's name; 0 overflow. The port (T-041)
+   needs a fallback, such as a maximum inline size.

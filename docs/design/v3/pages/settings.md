@@ -175,3 +175,20 @@ in Hindi, Kannada and Urdu at 390 and on the board.
 - **Re-measure on a device**: the step's foot against 128 px at the largest Dynamic Type and font scale; rows and the
   sheet with both actions in view at that size; Urdu and Malayalam names at 3x; that the OS prompt follows `Turn on`
   with nothing between; VoiceOver and TalkBack names (`Change Read the news in`, `Alerts for {story}`).
+
+## Evaluation (phase 2d-i)
+
+- **Anti-slop pass (step 8).** The independent critic's review of the built pages, with `impeccable` and
+  `design-taste-frontend`: 0 critical, 3 high, 9 medium, 7 low; every high and medium fixed or ruled on.
+- **Worst-case content.** All 13 languages chosen, long Malayalam and Tamil names, 320 px, 200% text and Urdu right
+  to left are drawn on `directions/d/components-2d.html` and were measured
+  ([`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md)).
+- **Accessibility review:** 0 critical, 2 high, 6 medium, 5 low; the highs fixed. **Code review:** 0 critical, 2 high,
+  6 medium, 9 low; the highs and mediums fixed. **Final review:** merge after fixes.
+- **Not run in this phase.** The cold read by fresh readers from screenshots, and `plan-design-review`: owner T-082
+  phase 4b. A `break-ui` toggle run is owned by phase 4a (the gallery).
+
+## Open
+
+- **The story header's list** bleeds 12 px at 320 px with 200% text in Urdu on the offer frame. It belongs to the story
+  page: owner T-082 phase 3.

@@ -136,7 +136,7 @@ Figures: [phase-2d-i.md](../measurements/phase-2d-i.md).
 | a name: `ink-2` on `ground` (at rest) | 8.37 | 6.85 | DESIGN.md |
 | chosen name: `ink` on `ground` | 16.63 | 16.30 | DESIGN.md |
 | step line: `ink-3` on `ground` | 5.83 | 5.27 | DESIGN.md |
-| chosen row's 2 px edge (non-text) | 14.28 | 16.30 | [phase-2c.md](../measurements/phase-2c.md), Switch and choice rows |
+| chosen row's 2 px edge (non-text), on the sheet's ground, not the page's (on the step the row sits on `ground`: `ink` on `ground` 16.63 / 16.30, above) | 14.28 | 16.30 | [phase-2c.md](../measurements/phase-2c.md), Switch and choice rows |
 
 ## Right and wrong uses
 
@@ -176,7 +176,7 @@ Spec 04 is not edited in this phase (ruling D1). Where D differs on purpose, it 
   interface language is finished, and Hindi is not finished (T-054). The reference pages show them in the English
   and Hindi frames so that the state can be drawn and measured; the product follows spec 04's rule. D hides question
   1 only on the Urdu step (Urdu is not an interface language); `/you` in Urdu still shows the row (the critic would
-  drop it there too). Founder asked; T-054 decides when Hindi counts as finished.
+  drop it there too). Founder asked (request 20261212-172837-T-082); T-054 decides when Hindi counts as finished.
 
 Other open items:
 
