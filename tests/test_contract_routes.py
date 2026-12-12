@@ -87,6 +87,8 @@ QUERIES = {
     "/api/v1/events/{event_id}/brief": {"lens": "reader", "generate": "false"},
     # Two of the world's four records, so the typed check sees a non-null `next_before`.
     "/api/v1/entity/{slug}": {"limit": "2"},
+    # A reader's read state needs a story id; this account never marked it, so it reads as unread.
+    "/api/v1/me/reads": {"story": "{story_id}"},
 }
 
 
@@ -107,7 +109,7 @@ async def world(monkeypatch):
     extra = [uuid.uuid4() for _ in range(3)]  # with `event`, the four indexed records the entity sitemap needs
     record_ids = [str(e) for e in (event, sibling, *extra)]
     person, tag = f"Contract Person {entity.hex[:8]}", f"cr-{event.hex[:10]}"
-    names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}",
+    names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}", "story_id": story,
              "subject": "politics", "day": YESTERDAY_NOON.date().isoformat(), "link": share_links.new_code()}
     try:
         async with session_scope() as s:
@@ -230,7 +232,7 @@ async def test_the_served_body_is_the_declared_model(route, world):
     names, token = world
     path = PATHS.get(route.path_format, route.path_format).format(**names)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        r = await c.get(path, params=QUERIES.get(route.path_format), headers={"Authorization": f"Bearer {token}"})
+        r = await c.get(path, params={k: v.format(**names) for k, v in QUERIES.get(route.path_format, {}).items()}, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200, r.text
     body = r.json()
     _served_as(route.response_model, body)

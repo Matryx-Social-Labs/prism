@@ -394,6 +394,20 @@ async def main(stages: list[str]) -> None:
             async with _scope() as s:
                 await ping_changed(s)
 
+        # Reader state is kept only so long (common/readers, T-035): expired read marks and
+        # idle signed-out readers, daily.
+        async def _purge_reader_state() -> None:
+            from common.readers import purge
+
+            async with _scope() as s:
+                reads, devices = await purge(s)
+            if reads or devices:
+                logger.info("reader_state_purged", reads=reads, devices=devices)
+
+        scheduler.add_job(
+            _purge_reader_state, IntervalTrigger(hours=24), id="reader_state_purge", max_instances=1, coalesce=True,
+            next_run_time=datetime.now(UTC) + timedelta(minutes=10),
+        )
         scheduler.add_job(
             _reconcile_billing, IntervalTrigger(minutes=60), id="billing_reconcile", max_instances=1, coalesce=True,
             next_run_time=datetime.now(UTC) + timedelta(seconds=120),
