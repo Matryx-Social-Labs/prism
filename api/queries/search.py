@@ -29,49 +29,82 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
     #
     # Every word must be found in the title, summary or a cast name, not the whole
     # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
-    # Only the parameter names are generated; the reader's words stay bound.
+    # Only parameter names and integers are generated; the reader's words stay bound.
     pattern = f"%{q.strip()}%"
     words = {f"w{i}": f"%{w}%" for i, w in enumerate(kept)}
-    def in_cast(k: str) -> str:
-        return f"""e.id IN (
-                       SELECT ee.event_id FROM event_entities ee
-                       JOIN entities ent ON ent.id = ee.entity_id
-                       WHERE ent.name ILIKE :{k}
-                   )"""
+    # The matched ids are built ONCE, each place a word may sit through its own index (title
+    # and summary trigrams, the cast by entity name), then ranked on the listing; `events` is
+    # opened for the page's rows only. As one OR over `events` this was a scan of every record
+    # with the cast set rebuilt in each parallel process: 27 s cold for "india" (T-096-e).
+    # Each hit carries a bit for the word it found, and the same bit again when it found it
+    # in the title; OR-ed per record they say whether every word was found and where.
+    every_word = (1 << len(words)) - 1
+    # With one word the phrase IS the word (a dropped one-letter word or repeat aside), so its
+    # arms answer for the phrase: no second lookup.
+    phrase = 1 if len(words) == 1 else 1 << len(words)
 
-    every_word = " AND ".join(f"(e.title ILIKE :{k} OR e.summary ILIKE :{k} OR {in_cast(k)})" for k in words)
-    every_word_in_title = " AND ".join(f"e.title ILIKE :{k}" for k in words)
+    def arms(k: str, bit: int) -> list[str]:
+        return [
+            f"SELECT e.id, {bit} AS found, {bit} AS in_title FROM events e WHERE e.title ILIKE :{k}",
+            f"SELECT e.id, {bit}, 0 FROM events e WHERE e.summary ILIKE :{k}",
+            f"""SELECT ee.event_id, {bit}, 0 FROM entities ent
+                JOIN event_entities ee ON ee.entity_id = ent.id WHERE ent.name ILIKE :{k}""",
+        ]
+
     # One rank, so a later tier never re-sorts an earlier one (as separate ORDER BY keys, a
-    # summary match lifted an old title match over a fresh one). With one word the phrase IS
-    # the word: title match or not, as before, and no second cast lookup.
-    rank = "CASE WHEN e.title ILIKE :q THEN 0 ELSE 1 END" if len(words) == 1 else f"""CASE
-                    WHEN e.title ILIKE :q THEN 0
-                    WHEN e.summary ILIKE :q OR {in_cast("q")} THEN 1
-                    WHEN {every_word_in_title} THEN 2 ELSE 3 END"""
-    return (
-        await db.execute(
-            text(
-                f"""
+    # summary match lifted an old title match over a fresh one): the phrase in the title, the
+    # phrase in the summary or cast, every word in the title, then the rest.
+    tier = f"""CASE WHEN bit_or(h.in_title) & {phrase} <> 0 THEN 0
+                    WHEN bit_or(h.found) & {phrase} <> 0 THEN 1
+                    WHEN bit_or(h.in_title) & {every_word} = {every_word} THEN 2 ELSE 3 END"""
+    params = {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db))}
+
+    async def page(hits: list[str], needed: int):
+        union = "\n                    UNION ALL ".join(hits)
+        return (
+            await db.execute(
+                text(
+                    f"""
                 SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
                        img.image_url AS image_url, img.slug AS image_source_slug,
                        e.projection, e.last_updated_at, e.occurred_at,
                        COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at
-                FROM events e
-                JOIN event_listing l ON l.event_id = e.id AND {LISTED}
+                FROM (
+                    -- A merged record has no listing row.
+                    SELECT m.id, m.tier, l.last_updated_at
+                    FROM (
+                        SELECT h.id, {tier} AS tier
+                        FROM ({union}) h
+                        GROUP BY h.id
+                        HAVING bit_or(h.found) & {needed} = {needed}
+                    ) m
+                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}
+                    -- The record the query NAMES leads: a title match outranks a
+                    -- fresher record that only mentions it in its summary or cast
+                    -- ("Sun Pharma" sank below the day's market wraps, audit
+                    -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
+                    -- scattered words; recency orders within each tier.
+                    ORDER BY m.tier, l.last_updated_at DESC, m.id
+                    LIMIT :limit
+                ) top
+                JOIN events e ON e.id = top.id
                 {report_photo_join("e")}
-                WHERE {every_word}
-                -- The record the query NAMES leads: a title match outranks a
-                -- fresher record that only mentions it in its summary or cast
-                -- ("Sun Pharma" sank below the day's market wraps, audit
-                -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
-                -- scattered words; recency orders within each tier.
-                ORDER BY {rank}, e.last_updated_at DESC
-                LIMIT :limit
+                ORDER BY top.tier, top.last_updated_at DESC, top.id
                 """
-            ),
-            {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db))},
-        )
-    ).mappings().all()
+                ),
+                params,
+            )
+        ).mappings().all()
+
+    # A common word ("india": 55k matches, a quarter of the records) fills the page from the
+    # first tier alone, so ask for that tier first: one title lookup, not every arm.
+    phrase_arms = arms("w0" if len(words) == 1 else "q", phrase)
+    rows = await page(phrase_arms[:1], phrase)  # the title arm
+    if len(rows) >= limit:
+        return rows
+    hits = [arm for i, k in enumerate(words) for arm in arms(k, 1 << i)]
+    # One word's own arms are already the phrase's.
+    return await page(hits + (phrase_arms if len(words) > 1 else []), every_word)
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:

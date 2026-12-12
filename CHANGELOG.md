@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.108] - 2026-12-12
+
+### Fixed — search no longer reads every record to answer one query (T-096-e)
+- **The search statement finds its matches through the indexes.** It was one condition over the whole
+  `events` table (the word in the title, or the summary, or the record in a set built from the cast), which no
+  index can serve: every search read all 228k records, and "india" took 27 s on a cold cache on 2026-12-11,
+  3 s short of the timeout. Each place a word may sit is now its own index lookup, the matches are ranked on
+  the listing, and `events` is opened for the page's rows only.
+- **A common word is answered from the title lookup alone** when records with it in the title already fill
+  the page, which is the page the whole statement would give.
+- Measured on production through the read-only role, warm cache, old then new: "india" 1.05 s → 0.15 s
+  (272k → 66k buffers), "nanavati" 0.40 s → 0.23 s (46k → 3.9k), "sun pharma" 2.3 s → 0.39 s (92k → 54k),
+  "ai" 8.2 s → 1.2 s. Fourteen queries compared: twelve give the same records in the same order, one
+  differs only among records with the same update time, and one is the change below.
+- **One deliberate change:** when a one-letter word or a repeat is dropped and one word is left ("a india"),
+  the title is ranked on that word. It used to be ranked on the typed phrase, which no title holds.
+- Equal update times now order by id, so a page is the same on every request.
+
 ## [0.0.141.107] - 2026-12-12
 
 ### Changed — the record, story and search pages use the reader's words (T-046 phase 2a-i)
