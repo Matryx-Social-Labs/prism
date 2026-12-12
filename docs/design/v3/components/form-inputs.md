@@ -91,8 +91,8 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 | hover | does not apply: nothing changes under a pointer | the `flood-reader` tone over the row, gated | the same | in CSS |
 | pressed | does not apply | 6% ink over the row, at once; the knob moves on `primitive.duration.press` | 6% ink over the row | drawn |
 | focus | the edge turns `ink`, the 2 px ring and its ground halo, on the field's own corners | the ring and its halo round the row | the ring and its halo on the row, never on the hidden input; a chosen row keeps its own full edge inside the ring; a single choice draws it on the chosen row | drawn |
-| disabled | does not apply: only a button is ever disabled (DESIGN.md Numbers). A switch the browser blocks stays operable and opens spec 03's explanation | as the field | as the field | |
-| busy | "Saving…" replaces the help, in `ink`, in the field's polite status (`role="status"`, in the page empty before); the group `aria-busy="true"`, the input `readonly` (spec 03). A select at once on `/you` (`Time`): "Saving…" replaces the daily switch's sentence, then the sentence returns | spec 03's "Saving…" in place of the sentence | in a settings row (R4): "Saving…" in the group's status line, in the page empty before; in a task sheet: the sheet's action goes busy | the field drawn; the Time row in `d/you.html`; the switch and the choice group on `d/components-2d.html` |
+| disabled | does not apply: only a button is ever disabled (DESIGN.md Numbers). A switch the browser blocks stays operable and opens spec 03's explanation: it is then a button with `aria-haspopup="dialog"`, not `role="switch"`, drawn with its stored value and that value at the end of its description; it does not move (README decision 55) | as the field | as the field | |
+| busy | "Saving…" replaces the help, in `ink`, in the field's polite status (`role="status"`, in the page empty before); the group `aria-busy="true"`, the input `readonly` (spec 03). A select at once on `/you` (`Time`): "Saving…" in the row's own status line (`p.lr-st`, in the page empty before); when it clears, the daily switch's sentence takes the new time | spec 03's "Saving…" in place of the sentence | in a settings row (R4): "Saving…" in the group's status line, in the page empty before; in a task sheet: the sheet's action goes busy | the field drawn; the Time row in `d/you.html`; the switch and the choice group on `d/components-2d.html` |
 | selected | the select shows its chosen option; a field has no selected state | on: the `ink` track, the `ground` knob at the inline end, the word "On" in `ink` | single: the 2 px edge, `ink`, 600; multiple: the check too, a run as one edge | drawn, two and three adjacent rows in a run, right to left too |
 | empty | an empty field shows its label and help; the placeholder is never the label (D draws none) | does not apply: a switch is always on or off | a multiple choice with none chosen is a valid answer where its sentence says so ("Choose none to see every language", spec 04) | drawn |
 | error | the words written into the field's `role="alert"` (in the page empty before), under the help, which stays; `aria-invalid="true"` on the input; the edge stays the hairline, never the 2 px edge ("Enter a valid email address.", spec 03) | could not save: "That did not save. Try again." under the row, and the switch returns to what it was (spec 03) | the same, under the group | the field drawn; the switch, the select and the choice group on `d/components-2d.html`; the moment an alert fills: gallery, phase 4a |
@@ -268,8 +268,13 @@ Other open items:
     [`../pages/settings.md`](../pages/settings.md) (phase 2d-i); its column's width is phase 3's (R10).
 11. **Text metrics were measured with web fonts blocked** in most runs (fallback fonts); widths, lines and heights
     need a re-measure with the fonts loaded in phase 4a.
-12. **"Read Prism in" changes the page on an arrow press**: in Chromium on Windows and Linux an arrow key on a closed
-    select changes the value, and so the language. The spec's "Choosing one changes this page at once" meets 3.2.2;
-    committing on Enter or blur, or a choice-row sheet with Save, is phase 4a's.
+12. **Closed: "Read Prism in" changed the page on an arrow press** (in Chromium on Windows and Linux an arrow key on
+    a closed select changes the value). Since phase 2d-i's fix round a pointer's choice applies at once and an arrow
+    key's waits for Enter or for focus to leave the select (3.2.2, ruling F10); the reload returns focus to it.
 13. **Switches side by side** on the board are 4 px apart (the row's negative margin); the 8 px rule holds for the
     visible capsule and for stacked rows. A board gap, phase 4a.
+14. **An unchosen choice row has no visible boundary** (accessibility review M6, 1.4.11, 3.3.2): `.ch` draws no edge
+    and no box until chosen, so in "Choose any that apply" a row's being tickable shows only on focus. The chosen
+    row's edge and check make the state perceivable; the empty row as a control is not. Phase
+    2c's drawn comparison chose this form and phase 2d-i keeps it (ruling F12); a 3:1 empty box (`ink-3`) on every
+    row is the proposal. Owner: phase 4a.

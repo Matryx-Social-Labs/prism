@@ -68,7 +68,7 @@ after the final review). From 1024: all corners `primitive.radius.sheet`, at mos
 | hover | does not apply to the surface; controls inside take their own | the same |
 | pressed | does not apply to the surface | the same |
 | focus | the ring and halo on the focused control; the title's ring and halo at `primitive.stroke.ring-offset`, the title padded `primitive.space.2` inline and taken back by an equal negative margin, so the ring clears its glyphs | the same |
-| disabled | does not apply; inside, only a button in its `aria-disabled` form (spec 03: Turn on with nothing chosen) | does not apply |
+| disabled | does not apply; inside, only a button in its `aria-disabled` form (spec 03: Turn on with nothing chosen), its reason written into a `role="status"` line under it that is in the sheet from the start, empty and `position: absolute` until written (phase 2d-i; it was `display: none`, which a reader does not announce) | does not apply |
 | busy | the main action busy in place, its fill kept ("Turning on…", `aria-busy`, `aria-disabled`) | on Unfollow the panel closes, the control reads `Unfollowing…`, then `Follow`, and the toast says "Unfollowed." |
 | selected | does not apply to the sheet; its choice rows mark their own | the switch's "On" |
 | empty | does not apply: a sheet is never opened empty | does not apply |

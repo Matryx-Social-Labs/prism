@@ -368,3 +368,17 @@ were not blocked.
   runs), before and after alike: console errors 0, sideways scroll 0, controls under 44 × 44 0 of 3,221 (this
   sweep's count: links, buttons, visible inputs, switches and choice rows), focus rings clipped by an ancestor 0 of
   2,429.
+
+## 18. After phase 2d-i: the task sheet's action gap
+
+Phase 2d-i changed one 2c rule in `tokens.css`: `.panel-acts` padding-top went from `calc(s-5 - s-4)` (4 px) to
+`primitive.space.2` (8 px), so a row scrolled to a task sheet's body edge stands 8 px from the first action, not 4
+(phase 2d-i's code review M5; [phase-2d-i.md](phase-2d-i.md) row 3). §17's figures were taken at 4 px. Re-measured on
+`components-2c.html` by the phase 2d-i fix round (browse, Chromium):
+
+- Gap above a task sheet's actions 4 → 8 px; between actions 8 px, unchanged.
+- Actions inside their sheet: 28 of 28 (the 14 static task sheets at 1440 and at 390).
+- Live sheets (`expl-en`, `news-en`, `expl-ur` and `expl-hi`): 2 of 2 actions in view at 1440, at 390 and at 320
+  with 200% text.
+- §17's sheet boxes (heights) were not re-measured at 8 px.
+

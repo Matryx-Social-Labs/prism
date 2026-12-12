@@ -50,25 +50,30 @@ DOM (`d/ui-2d.js` `explSheet`, `kinds`, `explActs`, `blockedSheet`, `emailSheet`
 | kinds | two multiple choice rows (R1, decision 49): `Stories you follow` and `The daily edition`, each with spec 03's sentence as its second line; the one the reader came for first and chosen |
 | fact line | `.sec-l`: `Nothing between 22:00 and 07:00. An alert carries …` (times in the text voice, R6) |
 | actions | `.panel-acts` at the foot, outside the scrolling body, `primitive.space.2` below it: `Turn on` (main) then `Not now` (outlined), full width, `primitive.space.2` apart |
-| reason for a disabled action | `p.sec-l` under `Turn on`, its `aria-describedby`, empty and out of the layout until both kinds are off |
-| blocked body | the sentence `.body`; actions `Use email instead` (main) and `Not now` under it |
+| reason for a disabled action | `p.sec-l[role="status"]` under `Turn on`, its `aria-describedby`, in the sheet from the start: while empty it is `position: absolute` (kept in the tree, out of the layout; it was `display: none`), and the reason is written into it when both kinds are off, so it is announced (ruling F3) |
+| blocked body | the sentence `.body`; actions `Use email instead` (main) and `Not now` under it (see "Differs from spec 03") |
 | email body | cannot notify: the sentence, the two kinds, form-inputs.md's email field (filled and `readonly` when signed in), `Send by email` (main), `Not now` |
-| offer | `.offer-at` after the story's header: `Get told when this story moves.` (`.body`, the text voice) and two outlined buttons `Turn on alerts`, `Not now` in a `.btn-row` (side by side, wrapping when they cannot share a line), `primitive.space.3` apart from the sentence; no hairline (fix 15) |
-| granted | `p.state` with `role="status"` in place: `Alerts are on.` / `You'll be told at {HH:MM}.` / `These will come to {address}.` (R7, decision 47) |
-| on `/you` | the state line `On this device: …` (settings-row.md); blocked, `How to allow them`; `Alerts are off on this device.` above `Per story` |
+| offer | `.offer-at` after the story's header: `Get told when this story moves.` (`.body`, the text voice) and two outlined buttons `Turn on alerts`, `Not now` in a `.btn-row` (side by side, wrapping when they cannot share a line), `primitive.space.3` apart from the sentence; no hairline (fix 15). From 1024 it is `max-content` wide and ends under `Following` (x 1127 to 1368 at 1440, `Following` 1238 to 1368; critic M8) |
+| granted | `p.state.yo-said` with `role="status"`, in the page from load, empty (in `.offer-at` on a story, first in `/you` · Notifications), the words written into it: `Alerts are on.` / `You'll be told at {HH:MM}.` / `These will come to {address}.` (R7, decision 47, ruling F3) |
+| on `/you` | the state line `On this device: …` (settings-row.md); blocked, `How to allow them`; `Alerts are off on this device.` above `Per story`, a plain state line (no status role); the switches that need the permission gated (settings-row.md, decision 55) |
 
 ## Variants
 
 - **From the offer** (a story page after the first follow): title `Get told when this story moves`, `Stories you
   follow` first and chosen. `?perm=cannot` opens the email form directly.
 - **From `/you`**: the daily switch opens `Get told when the edition is ready` (`The daily edition` first); the
-  `Stories you follow` switch opens `Get told when your stories move`. When blocked, either switch and `How to allow
-  them` open the blocked sheet. The switch does not move until permission is granted (R5, decision 45).
+  `Stories you follow` switch and a `Per story` switch stored Off open `Get told when your stories move`. When
+  blocked, each of them and `How to allow them` open the blocked sheet. These are gated switches: buttons with
+  `aria-haspopup="dialog"` and the stored value in their description, which do not move (R5, decisions 45 and 55).
+  A grant from a story's switch with `Stories you follow` ticked turns that story on; the group is redrawn and focus
+  returns to the switch that opened the sheet (ruling F1).
 - **Blocked** (`perm=denied`, or blocked earlier): the same sheet, its title, body and actions replaced; focus moves
   to the new title.
 - **Cannot notify** (an in-app browser, iOS Safari outside the Home Screen): `Get told by email`.
 - **Email sent, signed out**: the body becomes `Check {address} and confirm. Nothing else is sent until you do.`
-  with `Done`, focus on `Done`. Signed in: the sheet closes and `These will come to {address}.` is said in place.
+  with `Done`, focus on `Done`. Signed in: the sheet closes and `These will come to {address}.` is said in place,
+  focus back on the opener. The email route never changes the device's state: blocked stays `On this device:
+  blocked by the browser` before and after (ruling F2).
 
 ## States
 
@@ -79,11 +84,11 @@ DOM (`d/ui-2d.js` `explSheet`, `kinds`, `explActs`, `blockedSheet`, `emailSheet`
 | pressed | the same; a button shrinks to `component.press.scale` while held | drawn |
 | focus | on the title when the sheet opens (its ring only from the keyboard); the ring and halo on a row or a button | drawn |
 | disabled | `Turn on` with both kinds off: `aria-disabled`, described by `Choose at least one, or Not now.` under it; nothing else is ever disabled | drawn (`sheet=bothoff`) |
-| busy | `Turn on` reads `Turning on…`, `Send by email` reads `Sending…`, `aria-busy` and `aria-disabled`, the fill kept | drawn (`sheet=busy`) |
+| busy | `Turn on` reads `Turning on…`, `Send by email` reads `Sending…`, `aria-busy` and `aria-disabled`, the fill kept; closing the sheet (Escape) cancels it: nothing is granted, the action reads as before | drawn (`sheet=busy`) |
 | selected | a chosen kind: the 2 px edge, `ink`, 600 and the check; both chosen share one edge | drawn |
 | empty | does not exist: the sheet always holds the two kinds | |
 | error | the email field: `Enter a valid email address.` under it, `aria-invalid`, focus to the field, nothing sent; could not save: `That did not save. Try again.` above the actions, the kinds kept (spec 03) | the field drawn (`err=1`); the save error not yet drawn in D: gallery, phase 4a |
-| granted | the sheet closes; the offer's place says `Alerts are on.` in a status line; focus to the story's Follow | drawn (`offer=done`, and after `Turn on`) |
+| granted | the sheet closes; the offer's place (or `/you` · Notifications) says `Alerts are on.` in its status line; focus to the story's Follow, or on `/you` to the opener | drawn (`offer=done`, and after `Turn on`) |
 | dismissed at the system prompt | the sheet returns to its default with the kinds as set; nothing is said (spec 03) | not drawn (D has no system prompt) |
 
 ## Sizes per size class
@@ -111,16 +116,25 @@ DOM (`d/ui-2d.js` `explSheet`, `kinds`, `explActs`, `blockedSheet`, `emailSheet`
 ## Accessibility
 
 - **Modal.** `showModal()`, labelled by its title, focus on the title, trapped; Escape and a press on the scrim are
-  `Not now`; focus returns to the opener, or to the story's Follow when the offer has gone (spec 03). A replaced body
-  moves focus to the new title (blocked) or to `Done` (email sent).
+  `Not now`; focus returns to the opener, or to the story's Follow when the offer has gone (spec 03). On `/you` the
+  group is redrawn after a grant or an email send, then the opener is found again by its key and focused, never
+  `body` (ruling F1; measured 7 of 7 openers: off, `daily`, `stories`, a story; blocked, the same and `How to allow
+  them`). A replaced body moves focus to the new title (blocked) or to `Done` (email sent).
 - **The group.** A `fieldset` named by the title, described by `Choose any that apply.`; real checkboxes.
 - **Disabled with a reason.** `Turn on` stays in the tab order with `aria-disabled` and its reason as its
-  description.
-- **Announcements.** The confirmation is a `role="status"` line in the page; no toast with a control (R7).
+  description; the reason is written into a status line present from the start, so unticking the last kind is
+  announced (a11y M2).
+- **Announcements.** The confirmation is written into a `role="status"` line that is in the page from load, empty;
+  no toast with a control (R7).
+- **Gated switches.** A switch that opens this sheet is a button with `aria-haspopup="dialog"`, never
+  `role="switch"`, its stored `On` or `Off` the end of its description (a11y M3, M5; decision 55).
 - **Targets.** 0 under 44 in the sheets and the offer; a row scrolled to the body's edge stays 8 px from `Turn on`.
 - **Reflow.** 0 px sideways at every width and at 320 with 200% text.
+- **Focus ring.** No ring clipped but one: `Get told when the edition is ready` at 320 × 640 with 200% text, where
+  the sheet's head and foot take about half the height (305 of 640 px) and a choice row is taller than the body:
+  its ring is cut by 17 to 18 px (Open 7).
 - **Reduced motion.** The sheet's slide and fade are 0; the blocked swap and the granted line are instant in every
-  mode.
+  mode (Chromium's emulation; a real device is Open 8).
 
 | pair | dark | light | source |
 |---|---|---|---|
@@ -162,14 +176,34 @@ with no second screen.
 
 1. **Two switches in spec 03, choice rows here** (R1): founder request 20261212-030259 stands; spec 03 is not
    edited.
-2. **Blocked's actions.** Spec 03 calls `Use email instead` "a second action"; the hybrid (row 11) makes it the main
-   action with `Not now` under it. For the founder with request 20261212-030259.
+2. **Blocked's actions**: see "Differs from spec 03" below.
 3. **R5 from Following's panel** (the panel closes, then the sheet opens) is not built here: the story page's
    panel is phase 2c's; phase 3 wires it, the gallery (phase 4a) draws it.
 4. **Not drawn**: `Alerts are on for this story.` (permission already granted), the save error above the actions,
    the end block's opener (spec 01): gallery, phase 4a.
 5. **Open: string for T-046**: `/you`'s cannot-notify lines (`… by email`; spec 03 gives fragments only), `{zone}`
-   (R12), the app's button to system settings.
-6. **Granted from `/you`.** Spec 03 rule 7 turns every followed story's alerts on when `Turn on` has `Stories you
-   follow` chosen; D keeps the stored per-story values after a grant. T-053 follows the spec; the gallery (phase 4a)
-   draws it.
+   (R12), the app's button to system settings; the status line when a story turned On also turns `Stories you
+   follow` On (spec 03 rule 8 gives none; D reuses `Alerts are on.`).
+6. **Granted from `/you`**: see "Differs from spec 03" below.
+7. **The clipped ring at 320 × 640 with 200% text** in the daily edition's sheet (a11y L5): the head and foot take
+   about half the sheet's height. Owner: phase 4a.
+8. **Forced colours and reduced motion on a real device** (emulation only so far): phase 4a on the web, T-073 in
+   the app.
+9. **Left from the reviews**: the sheet body's region, the dialog and the fieldset read the same name three times
+   (a11y L5); the signed-out email sheet keeps its `Check {address} and confirm.` body if reopened; the busy label
+   rewritten without its `lang` in a Hindi page (code L9: not a fault today, both labels share a language). Owner:
+   phase 4a.
+
+### Differs from spec 03
+
+Spec 03 is not edited in this phase (ruling D1). Where D differs on purpose, it is said here and the founder is
+asked.
+
+- **After a grant, per-story values stay as stored.** Spec 03 rule 7 turns every followed story's alerts on when
+  `Turn on` has `Stories you follow` chosen. On `/you`, where the reader has stored a value per story, that would
+  overwrite a story they turned Off; D keeps the stored values (decision 50), and a grant from one story's switch
+  turns that story on. The critic proposes rule 7 read "on for every story with no stored value". Founder asked;
+  T-053 builds whichever he rules.
+- **Blocked: `Use email instead` is the main action.** Spec 03 calls it "a second action". In the blocked state it
+  is the only way to be told, and "second" reads as order, not weight; D draws it as the main action with `Not now`
+  under it (hybrid row 11). Founder asked, with request 20261212-030259.

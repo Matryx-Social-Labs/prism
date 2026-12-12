@@ -220,11 +220,11 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
 43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
 44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
     (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
-    status line there from the start; `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
+    status line there from the start (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
     ([`form-inputs.md`](form-inputs.md)).
 45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
     form) and turns on only when permission is granted. From Following's panel the panel closes first, then the
-    sheet opens (not yet built: phase 3).
+    sheet opens (not yet built: phase 3). How a gated switch is exposed: decision 55.
 46. **Chosen times and policy hours are in the text voice** (R6): `07:30`, `22:00`, `IST` in a setting or a
     sentence. Mono stays for provenance times; this narrows decision 28's "mono is for times only".
 47. **A confirmation is said in place** (R7): `Alerts are on.` as a `role="status"` line where the offer stood or at
@@ -235,17 +235,40 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
     `Choose any that apply.` (PRODUCT.md V-40). Spec 03's "two switches" stays a founder question.
 50. **Stored per-story values are never overwritten** (critic's fix 1): blocked, never asked or `Stories you follow`
     off, the `Per story` switches show what the reader stored, under `Alerts are off on this device.` (spec 03
-    States and rule 8).
+    States and rule 8). After a grant too, which differs from spec 03 rule 7: put to the founder
+    ([`notification-explanation.md`](notification-explanation.md), "Differs from spec 03").
 51. **Desktop `/you` is one `component.shell.column` column without a rail** (R11). The rail is the one question
-    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it.
+    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it. Where the column stands:
+    decision 56.
 52. **The language step's actions stay in reach** (hybrid row 6, fixes 7 and 8): on a phone pinned at the foot,
-    opaque and the screen's full width, and unpinned to end the list when they would pass 128 px or the screen is
-    under 480 px high; from 1024 the step splits, question 1 and the actions beside the list. No search.
+    opaque and the screen's full width; past 128 px, decision 57; nothing pinned under 480 px high; from 1024 the
+    step splits, question 1 and the actions beside the list. No search.
 53. **Two tokens** (R13): `component.settings.row` (12, `primitive.space.3`) and `component.settings.group` (40,
     `primitive.space.7`). Urdu names in a run reuse `primitive.lineHeight.urdu` (1.9); no second Urdu leading.
 54. **The profile group is not redesigned** (R2, R14): `State`, `Profession`, `Subjects` are plain rows with their
     value in words (`Not set`), no lens and no hue; the live label `State` stays, PRODUCT.md V-37 (`Where`) is
-    recorded in [`settings-row.md`](settings-row.md) Open for whoever specifies the group.
+    recorded in [`settings-row.md`](settings-row.md) Open for T-083, which specifies the group. Amended by the fix
+    round (F5): the selects hold the product's own lists, and `Subjects` goes onward to where subjects are chosen
+    today, so no control on the page does nothing.
+
+Phase 2d-i, fix round after the reviews (rulings F1 to F15, 2026-12-12):
+
+55. **A gated switch is a button that opens a dialog** (F4, amends 45). While the device is off or blocked, every
+    switch whose On needs the permission (`The daily edition`, `Stories you follow`, and each story's switch stored
+    Off) is exposed as a button, not `role="switch"`: `aria-haspopup="dialog"`, its stored `On` or `Off` the end of
+    its description, drawn in the switch's form with that value. A press opens the explanation (blocked: the blocked
+    sheet); it does not move. A story's switch stored On stays a live switch (turning it off is free, decision 50).
+    Turning a story On while `Stories you follow` is off turns `Stories you follow` on and says so in the status
+    line (spec 03 rule 8). ([`settings-row.md`](settings-row.md).)
+56. **The `/you` column starts at the page's start edge** (F6, amends 51 and R11's "centred"): where D's other pages
+    start theirs, x 72 at 1440, 680 wide, not centred. Still no rail.
+57. **Past 128 px the step's foot holds the main action alone** (F8, amends 52): when the full foot would pass
+    128 px (200% text), it stays pinned with only the main action and `Skip for now` ends the list; the main action's
+    label may wrap (two lines in a 105 px foot at 320 × 640). Only if the main action alone passes 128 px does the
+    foot unpin. ([`language-picker.md`](language-picker.md).)
+58. **A page heading is the record voice** (F15): the `h1` of a page (`You`, `Your languages`) is Newsreader, as on
+    every D page; nothing else on these pages is serif. Amends the ruling "only the `You` heading" to "only page
+    headings". The same ruling has Theme's change announced in a status line (Open: string for T-046).
 
 ## Size classes
 

@@ -560,8 +560,9 @@ The audit's limits (§6.1) bind every screen:
 - at most one chip row on a screen, on one line (it may wrap only at 200% text or 320 px wide);
 - no control covers another, and no separator is stranded at the end or start of a wrapped line;
 - at most two pinned bars at once, together at most 128 px of a 360 × 640 screen, and nothing pinned under
-  480 px high. A pinned bar that would pass 128 px (the language step's actions at 200% text) is unpinned and ends
-  its list. The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
+  480 px high. A pinned bar that would pass 128 px sheds what it can: the language step's actions at 200% text keep
+  only the main action pinned and `Skip for now` ends the list; a bar still past 128 px is unpinned and ends its
+  list. The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
   over it is measured (system.md §3).
 
 The aims (audit §6.2) and the orchestrator's ruling 7 (at most 6 sizes and 9 styles on a first screen; Today at

@@ -5,7 +5,8 @@ Three flows by `?f=`: `you` (default, `/you`), `step` (onboarding step 1, the la
 the offer under its header). States are address parameters: `signed=out`, `state=loading|error|empty`,
 `device=off|blocked`, `kinds=off`, `tick=all|en,hi`, `link=confirmed|expired`, `sheet=<id>` (`news`, `expl`, `busy`,
 `bothoff`, `blocked`, `email`, `cannot`), `perm=denied|cannot`, `offer=done`, `err=1`, `text=200`, `theme=light`,
-`lang=hi|kn|ur`. Components: [`settings-row.md`](../components/settings-row.md),
+`lang=hi|kn|ur`. An unknown value falls back to the default (`tick` keeps only known codes, `sheet` must name a
+sheet, `device` is otherwise `on`); a board frame pre-ticks a fixed list (English, Hindi), not the browser's. Components: [`settings-row.md`](../components/settings-row.md),
 [`language-picker.md`](../components/language-picker.md),
 [`notification-explanation.md`](../components/notification-explanation.md). Figures:
 [`phase-2d-i.md`](../measurements/phase-2d-i.md).
@@ -13,8 +14,9 @@ the offer under its header). States are address parameters: `signed=out`, `state
 ## What the pages are for, and their hero
 
 **`/you`.** The reader's job: see what Prism is set to do for them and change one thing without hunting. There is
-no hero: the first screen is `You` (the one `h1`, the only serif), the address or `Not signed in`, then the first
-group's rows, each with its current value in words. Groups in order: Your profile · Languages · Notifications ·
+no hero: the first screen is `You` (the one `h1`, the only serif: a page heading is the record voice, decision 58),
+the address (in D the reserved example `name@example.com`; the account's own in the product) or `Not signed in`,
+then the first group's rows, each with its current value in words. Groups in order: Your profile · Languages · Notifications ·
 Privacy · Account, then `Sign out`. Left out: a lens bar (R3), a rail (R11), icons per row, cards, a Plus pitch,
 the deletion sentence (it stays on `/account`).
 
@@ -29,27 +31,41 @@ phone screen shows both questions, different in kind, and the main action with i
 the 2 px edge); no lens bar. The step is `bare`: the wordmark only.
 
 **Settings rows** (settings-row.md). What changes each:
-- a switch (daily, stories, a story, Privacy): the press turns it and saves at once (R4); with no permission the
-  press opens the explanation and the switch does not move (R5); granted, it is redrawn on;
-- `Time`: a change writes `Saving…` in place of the daily switch's sentence, then the sentence returns with the new
-  time (spec 03);
-- `Email` (`Daily · Weekly · Off`): a choice writes `Saving…` into the group's status line, then clears it;
-- `Theme`: applies at once, with no status line (local, nothing to save);
-- `Read Prism in`: the page reloads in the chosen language at once;
+- a switch (daily, stories, a story, Privacy): the press turns it and saves at once (R4). With the device off or
+  blocked, every switch that needs the permission (daily, stories, and each story stored Off) is gated: a button
+  that opens the explanation (blocked: the blocked sheet), drawn with its stored value, which does not move
+  (R5, decision 55). A story stored On stays a live switch, described by `Alerts are off on this device.`; turning it
+  off is free, and then it is gated. Granted, the group is redrawn on and focus returns to the opener. With the device
+  on, a story turned On while `Stories you follow` is off turns `Stories you follow` On and the group's status line
+  says `Alerts are on.` (spec 03 rule 8);
+- `Time`: a change writes `Saving…` into the row's own status line; when it clears, the daily switch's sentence
+  takes the new time (spec 03, ruling D2);
+- `Email` (`Daily · Weekly · Off`): a choice writes `Saving…` into the group's status line, then clears it. Signed
+  out, a choice other than `Off` needs a valid address: invalid or empty, `Enter a valid email address.` under the
+  field and nothing sent; valid, `Sending…` then `Check {address} and confirm. Nothing else is sent until you do.`;
+- `Theme`: `System` until the reader stores another; applies at once and writes the chosen option's name into a
+  hidden status line (R4, ruling F15; the string is Open for T-046);
+- `State`, `Profession`: selects of the product's own lists (36 states, 33 professions in 7 groups), each `Not set`
+  until chosen;
+- `Read Prism in`: a pointer's choice applies at once; after an arrow key it waits for Enter or for focus to leave.
+  The page reloads in the chosen language, focus on the select;
 - `Read the news in` · `Change`: opens the task sheet; only `Save` stores and rewrites the row's names; `Cancel`,
   Escape and the scrim restore the ticks;
-- `Account and payments`: goes to `/account`. `Subjects` · `Change` opens nothing (R2).
+- `Account and payments`: goes to `/account`. `Subjects` (`Not set`, then the arrow) goes onward to where subjects
+  are chosen today; no v3 page is drawn for it (ruling F5).
 
 **Notifications group.** The state line `On this device: on` / `off` / `blocked by the browser` (`How to allow them`
-at its end when blocked, opening the blocked sheet). Never asked (`device=off`): both switches off, each opens the
-explanation for its kind. Blocked: both switches off, each opens the blocked sheet; `Email` still works. `Stories you
+at its end when blocked, opening the blocked sheet). Never asked (`device=off`): both switches off and gated, each
+opens the explanation for its kind. Blocked: both off and gated, each opens the blocked sheet; `Email` still works,
+and sending it never turns the device on. `Stories you
 follow` off, never asked or blocked: `Alerts are off on this device.` above `Per story`, and the per-story switches
 shown as stored (decision 50). `link=confirmed`: `Email confirmed.` as the group's first line; `link=expired`:
 `That link has expired.` and `Send another`. Signed out: an `Email` field above the choices, `Sign in to use the same
 settings on every device.` under the group, and `Sign in` (main) where `Sign out` stood; Theme stays.
 
 **The language step** (language-picker.md). Question 1 re-renders the step at once and keeps focus on the chosen
-row; ticking question 2 rewrites the main action's count. `Skip for now` leaves. On the Urdu frame question 1 is not
+row; the new interface language is ticked in question 2 and the list keeps the order it had when the step opened.
+Ticking question 2 rewrites the main action's count. `Skip for now` leaves. On the Urdu frame question 1 is not
 drawn.
 
 **The offer.** `Get told when this story moves.` with `Turn on alerts` and `Not now` under the story's header.
@@ -58,11 +74,15 @@ form).
 
 **The explanation** (notification-explanation.md). `Turn on` → `Turning on…` → granted: the sheet closes and the
 offer's place, or the top of `/you` · Notifications, says `Alerts are on.` (or `You'll be told at {HH:MM}.` for the
-daily one alone), focus to Follow on a story. `perm=denied`: the same sheet swaps to the blocked form, focus on its
+daily one alone) in a status line that was in the page, empty, from load; focus to Follow on a story, and on `/you`
+back to the control that opened the sheet. From 1024 the offer ends under `Following` (`max-content`, x 1127 to
+1368 at 1440). `perm=denied`: the same sheet swaps to the blocked form, focus on its
 new title; `Use email instead` closes it and opens `Get told by email`. `Send by email`: an invalid address writes
 `Enter a valid email address.` and focuses the field; signed in, `Sending…` then the sheet closes with `These will
-come to {address}.` in place; signed out, `Sending…` then `Check {address} and confirm. …` with `Done`. Both kinds
-off: `Turn on` is `aria-disabled` with `Choose at least one, or Not now.` under it.
+come to {address}.` in place; signed out, `Sending…` then `Check {address} and confirm. …` with `Done`. The email
+route never sets the device on. Both kinds off: `Turn on` is `aria-disabled` with `Choose at least one, or Not now.`
+written into the status line under it (in the sheet from the start, empty). Escape during `Turning on…` or
+`Sending…` cancels it: nothing is granted and the action reads as before.
 
 ## Motion
 
@@ -75,6 +95,8 @@ Only DESIGN.md's motions; this page adds none.
   6% ink tone at once. Reduced motion: colour only.
 - Question 1's re-render, the blocked swap, `Saving…`, the granted line and the offer's removal: instant in every
   mode; never a crossfade.
+- Reduced motion and forced colours were checked in Chromium's emulation only; on a real device: phase 4a on the
+  web, T-073 in the app.
 
 ## Gestures, keyboard and focus
 
@@ -82,11 +104,15 @@ Only DESIGN.md's motions; this page adds none.
   dismissing action; no drag-to-close is built.
 - Focus order on `/you`: the skip link, the wordmark, the five, then `main`: `You`, each group's rows in order, one
   Tab stop per row, then `Sign out` or `Sign in`, then the footer. On the step: the wordmark, question 1, question 2's
-  rows, then `Continue …` and `Skip for now`. On the story: as the story page, the offer's two buttons after Follow.
+  rows, then `Continue …` and `Skip for now` (past 128 px: `Skip for now` at the list's end, then `Continue …`). On the story: as the story page, the offer's two buttons after Follow.
 - Space or Enter turns a switch or a row; arrows move and choose within a single choice. Escape closes a sheet as its
-  dismissing action. Focus returns to the opener (`Change`, the switch, `Turn on alerts`); when the opener has gone,
-  to Follow. After `Try again`, focus goes to the Notifications heading.
+  dismissing action. Focus returns to the opener (`Change`, the switch, `How to allow them`, `Turn on alerts`),
+  found again by its key after a redraw, never `body`; when the opener has gone (the offer), to Follow. After `Try
+  again`, focus goes to the Notifications heading. After `Read Prism in` reloads, focus is on the select.
 - Focus never lands under the step's pinned foot (opaque, full-width).
+- A focus ring is clipped in one place: the daily edition's sheet at 320 × 640 with 200% text, where the sheet's
+  head and foot take about half the height (305 of 640 px) and one choice row is taller than the body, so its ring
+  is cut by 17 to 18 px. Owner: phase 4a.
 
 ## Right to left and scripts
 
@@ -106,16 +132,22 @@ in Hindi, Kannada and Urdu at 390 and on the board.
   then redraws the group and moves focus to its heading. A failed save: `That did not save. Try again.` under the
   row, the control as it was (on the board only).
 - Offline: not drawn. Every row's value stays as last loaded; a change that cannot save takes the failed-save form.
-  The step's and the sheet's busy, error and loading states: gallery, phase 4a.
+  Owner: the gallery, phase 4a, with the failed save. The step's and the sheet's busy, error and loading states:
+  gallery, phase 4a.
 
 ## Phone web, desktop web, the app
 
-- Phone web: one column; every sheet from the foot; the step's actions pinned at the foot (69 px at 390), unpinned
-  when they would pass 128 px (200% text at 320) or under 480 px high. Under 375 every value goes under its name.
-- Desktop web: `/you` is one `component.shell.column` column, centred, no rail (the rail is put to the founder,
-  request 20261212-150156-T-082); sheets centred. The step splits from 1024: question 1 and the actions at the
-  start, the list beside them, `Continue` in view at 1440 × 900. Medium (600 to 1023) is phase 3's (R10); D uses
-  the phone form there.
+- Phone web: one column; every sheet from the foot; the step's actions pinned at the foot (69 px at 390, 121 at
+  320). When the full foot would pass 128 px (200% text), only the main action stays pinned and `Skip for now` ends
+  the list: 105 px at 320 × 640 and at 390, the main action's label on two lines, `Continue` at y 548 to 628 of 640
+  (it was unpinned at 157 px, `Continue` at y 2543). Should even that pass 128 px, the foot unpins (not reached);
+  nothing is pinned under 480 px high. Under 375 a row's value, select or `Change` goes under its name; a switch
+  keeps its capsule at the end.
+- Desktop web: `/you` is one `component.shell.column` column at the page's start edge, where Today, the record and
+  search start theirs (x 72 to 752 at 1440; Urdu 688 to 1368), not centred, no rail (the rail is put to the
+  founder, request 20261212-150156-T-082); sheets centred. The step splits from 1024: question 1 and the actions at
+  the start, the list beside them, `Continue` ending 459 px from the top at 1440 × 900. Medium (600 to 1023) is
+  phase 3's (R10); D uses the phone form there.
 - iOS Safari outside the Home Screen and in-app browsers cannot notify: the offer opens `Get told by email`.
 - The app: the same rows and sheets; the system's prompt and settings in place of the browser's (below).
 
