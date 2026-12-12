@@ -25,7 +25,7 @@ describe("/press — the press kit", () => {
     const paragraph = llms.find((l) => l.startsWith("> "))!.slice(2);
     expect(paragraph).toMatch(/India's verifiable news record/);
     expect(page).toContain(paragraph);
-    for (const start of ["- Cite a record as:", "- A quote has its own address"]) {
+    for (const start of ["- Cite a story as:", "- A quote has its own address"]) {
       expect(page).toContain(llms.find((l) => l.startsWith(start))!.slice(2));
     }
   });
@@ -36,7 +36,7 @@ describe("/press — the press kit", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Press" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /One real story/ })).toHaveAttribute("href", "/about");
     expect(screen.getByRole("link", { name: /Each rule/ })).toHaveAttribute("href", "/about#refuses");
-    expect(screen.getByRole("link", { name: /Who writes a record/ })).toHaveAttribute("href", "/about#accountability");
+    expect(screen.getByRole("link", { name: /Who writes a story/ })).toHaveAttribute("href", "/about#accountability");
     expect(screen.getByRole("link", { name: "hello@readprism.news" })).toHaveAttribute("href", "mailto:hello@readprism.news");
     expect(screen.getByRole("link", { name: "Grievances" })).toHaveAttribute("href", "/grievance");
     expect(document.body.textContent).toContain("Prism Media Intelligence LLP");
@@ -57,13 +57,13 @@ describe("/press — the press kit", () => {
     expect(downloads.some((h) => h.startsWith("/brand/prism-lockup"))).toBe(false);
   });
 
-  it("counts the monitored list from the API, and leaves the line out when the API is down", async () => {
+  it("counts the list of outlets from the API, and leaves the line out when the API is down", async () => {
     fetchSources.mockResolvedValue({ outlets: 3, checked_at: null, feeds: [feed("a", "en"), feed("b", "hi"), feed("c", "en")] });
     const { unmount } = render(await PressPage());
-    expect(screen.getByRole("link", { name: "3 monitored outlets · 2 languages" })).toHaveAttribute("href", "/sources");
+    expect(screen.getByRole("link", { name: "3 outlets Prism reads · 2 languages" })).toHaveAttribute("href", "/sources");
     unmount();
     fetchSources.mockResolvedValue(null);
     render(await PressPage());
-    expect(document.body.textContent).not.toMatch(/monitored outlets ·/);
+    expect(document.body.textContent).not.toMatch(/outlets Prism reads ·/);
   });
 });

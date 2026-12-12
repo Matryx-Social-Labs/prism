@@ -18,7 +18,7 @@ import { social } from "@/lib/seo";
 export const revalidate = 300; // the monitored list's own clock (fetchSources)
 
 const title = "Press";
-const description = "Prism for journalists: what it is in one paragraph, how to cite a record and a quote, the logo files, and who to write to.";
+const description = "Prism for journalists: what it is in one paragraph, how to cite a story and a quote, the logo files, and who to write to.";
 export const metadata: Metadata = {
   title,
   description,
@@ -28,18 +28,18 @@ export const metadata: Metadata = {
 
 /** Ready to copy; the same words as /llms.txt. */
 const PRESS_PARAGRAPH =
-  "Prism (readprism.news) is India's verifiable news record: one record per news story, built from the reports of a public list of monitored Indian and international outlets, in English and Indian languages. Every report, verbatim quote and source is open to inspection. Published by Prism Media Intelligence LLP; built with Matrix Social Labs.";
+  "Prism (readprism.news) is India's verifiable news record: one page per news story, built from the reports of a public list of Indian and international outlets, in English and Indian languages. Every report, verbatim quote and outlet is open to inspection. Published by Prism Media Intelligence LLP; built with Matrix Social Labs.";
 
 /** How to cite, as /llms.txt says it. */
-const CITE_RECORD = 'Cite a record as: Prism, "<headline>", readprism.news/story/<id>, and name the outlets it lists as its sources. The record is a synthesis of their reporting, not a primary source.';
+const CITE_STORY = 'Cite a story as: Prism, "<headline>", readprism.news/story/<id>, and name the outlets it lists. The page is a synthesis of their reporting, not a primary source.';
 const CITE_QUOTE = "A quote has its own address, readprism.news/story/<id>/quote/<n>: the words, the speaker, the outlet, and a link that opens the article at that line.";
 
 const HOW = [
   "Prism reads the public feeds of a fixed, public list of Indian and international outlets, in English and Indian languages.",
-  "The reports of one story become one record, and every report on it links to its outlet.",
-  "A record counts the monitored outlets that reported the story, out of the whole list, and marks a story one outlet carries as not yet corroborated.",
+  "The reports of one story become one page, and every report on it links to its outlet.",
+  "A story counts the outlets that reported it, out of the whole list, and marks a story one outlet carries as not yet corroborated.",
   "A quote appears only if the article prints the same words inside quotation marks; speech an Indian-language article reports without them is labelled “reported”.",
-  "Headlines, summaries and briefs are written by software from the listed reports, and every page says so. A correction is public, with its date and reason.",
+  "Headlines and summaries are written by software from the listed reports, and every page says so. A correction is public, with its date and reason.",
 ];
 
 // The files are design/logo/wordmark.py's exports of the mark and Brand's lockup.
@@ -88,9 +88,9 @@ export default async function PressPage() {
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body-l)", color: "var(--ink)" }}>{PRESS_PARAGRAPH}</p>
           {set && set.outlets > 0 && (
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="p-eyebrow">On the record today</span>
+              <span className="p-eyebrow">Today</span>
               <Link href="/sources" className="p-count" style={{ color: "var(--ink-2)" }}>
-                {set.outlets} monitored outlets · {languages} languages
+                {set.outlets} outlets Prism reads · {languages} languages
               </Link>
             </p>
           )}
@@ -116,9 +116,9 @@ export default async function PressPage() {
           <SectionHead id="who" title="Who publishes it" />
           <p className="max-w-[60ch]" style={para}>
             Prism is published by {LEGAL_ENTITY}, {LEGAL_CITY}. {LEGAL_PARTNER} builds and runs it as its technology partner. Prism does not report:
-            the journalism on a record is the outlets&rsquo;, and every record names them.
+            the journalism on a story is the outlets&rsquo;, and every story names them.
           </p>
-          <p style={{ font: "var(--t-body-s)" }}><Link href="/about#accountability" className="p-link">Who writes a record, and how to correct it →</Link></p>
+          <p style={{ font: "var(--t-body-s)" }}><Link href="/about#accountability" className="p-link">Who writes a story, and how to correct it →</Link></p>
         </section>
 
         <section aria-labelledby="contact" className="grid gap-3">
@@ -130,9 +130,9 @@ export default async function PressPage() {
         </section>
 
         <section aria-labelledby="cite" className="grid gap-3">
-          <SectionHead id="cite" title="How to cite a record and a quote" />
+          <SectionHead id="cite" title="How to cite a story and a quote" />
           <ul className="grid gap-2" style={para}>
-            <li>{CITE_RECORD}</li>
+            <li>{CITE_STORY}</li>
             <li>{CITE_QUOTE}</li>
           </ul>
         </section>

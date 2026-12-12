@@ -21,7 +21,7 @@ export type UpgradeReason = "ask-limit" | "ask-rest" | "lens-limit" | "generic";
 
 const HEADING: Record<UpgradeReason, string> = {
   "ask-limit": "Ask more of this story",
-  "ask-rest": "Ask is resting for free readers today",
+  "ask-rest": "Free questions are used up for today",
   "lens-limit": "Every closer reading on this story",
   generic: "Ask more of every story",
 };

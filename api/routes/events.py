@@ -484,7 +484,7 @@ async def ask(
         await usage.bump_detached("ask_limit", "anonymous")
         raise HTTPException(status_code=429, detail={"error": "question limit reached", "signin_helps": True})
     if reason == "ceiling" and plan != "plus":
-        raise HTTPException(status_code=503, detail={"error": "Ask is resting for today for free readers; it is back at midnight UTC", "plus_helps": user_id is not None})
+        raise HTTPException(status_code=503, detail={"error": "Free questions are used up for today; they are back at midnight UTC", "plus_helps": user_id is not None})
     await ask_record_spend(plan)
 
     async def sse():
