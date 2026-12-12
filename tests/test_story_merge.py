@@ -198,6 +198,43 @@ async def test_a_storys_follows_move_with_it_when_it_is_absorbed():
         await s.rollback()
 
 
+async def test_a_storys_read_marks_move_with_it_and_the_earlier_mark_wins():
+    """T-035: read marks follow the absorbed story; a reader of both keeps the earlier
+    mark (time and development together), so no development is ever hidden."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    # Arrange
+    g, tag = _direction(), uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        into = await _story_of_records(s, [await _event_with_member(s, f"Survivor {tag}", g)])
+        gone = await _story_of_records(s, [await _event_with_member(s, f"Absorbed {tag}", _at(g, 0.05))])
+        only, gone_earlier, into_earlier = (uuid.uuid4() for _ in range(3))
+        for u in (only, gone_earlier, into_earlier):
+            await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"),
+                            {"i": str(u), "e": f"r-{u.hex[:10]}@example.com"})
+        d1, d2, d3, d4, d5 = (uuid.uuid4() for _ in range(5))
+        marks = (
+            (only, gone, 5, d1),
+            (gone_earlier, gone, 9, d2), (gone_earlier, into, 2, d3),
+            (into_earlier, gone, 1, d4), (into_earlier, into, 7, d5),
+        )
+        for user, story, days_ago, dev in marks:
+            await s.execute(text("INSERT INTO reads (user_id, story_id, last_seen_at, last_seen_development_id) "
+                                 "VALUES (:u, :s, now() - make_interval(days => :d), :dev)"),
+                            {"u": str(user), "s": str(story), "d": days_ago, "dev": str(dev)})
+        # Act
+        await stories.absorb(s, into, gone)
+        # Assert
+        rows = (await s.execute(text(
+            "SELECT user_id, story_id, round(extract(epoch FROM now() - last_seen_at) / 86400)::int, "
+            "last_seen_development_id FROM reads WHERE user_id IN (:a, :b, :c)"),
+            {"a": str(only), "b": str(gone_earlier), "c": str(into_earlier)})).all()
+        assert sorted(tuple(r) for r in rows) == sorted([
+            (only, into, 5, d1), (gone_earlier, into, 9, d2), (into_earlier, into, 7, d5),
+        ])
+        await s.rollback()
+
+
 def test_a_pass_admits_star_merges_and_never_a_chain():
     a, b, c, d = (uuid.uuid4() for _ in range(4))
     # B was absorbed into C: nothing more for B, either way round.

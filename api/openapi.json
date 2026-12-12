@@ -3614,6 +3614,31 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "NewSince": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Id"
+          }
+        },
+        "required": [
+          "count",
+          "first_id"
+        ],
+        "title": "NewSince",
+        "type": "object"
+      },
       "NewsRecord": {
         "properties": {
           "id": {
@@ -4030,6 +4055,281 @@
         "title": "ProfileRequest",
         "type": "object"
       },
+      "ProfileResponse": {
+        "properties": {
+          "edition_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Time"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "lens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens"
+          },
+          "muted_subjects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Muted Subjects",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "profession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profession"
+          },
+          "reads_consent": {
+            "title": "Reads Consent",
+            "type": "boolean"
+          },
+          "reads_consented_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Consented At"
+          },
+          "reads_retention_days": {
+            "title": "Reads Retention Days",
+            "type": "integer"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "region",
+                  "national",
+                  "world"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "name",
+          "profession",
+          "state",
+          "languages",
+          "lens",
+          "interests",
+          "scope",
+          "edition_time",
+          "muted_subjects",
+          "reads_consent",
+          "reads_consented_at",
+          "reads_retention_days"
+        ],
+        "title": "ProfileResponse",
+        "type": "object"
+      },
+      "ProfileUpdate": {
+        "additionalProperties": false,
+        "description": "Every field optional; only the fields sent change. state, lens, scope and edition_time\nare cleared by null; the others refuse it. `adult` matters only beside `reads_consent: true`.",
+        "properties": {
+          "adult": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adult"
+          },
+          "edition_time": {
+            "anyOf": [
+              {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"HH:MM\", wall clock",
+            "title": "Edition Time"
+          },
+          "interests": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null is refused: this field cannot be cleared; send []",
+            "title": "Interests"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null is refused: this field cannot be cleared",
+            "title": "Languages"
+          },
+          "lens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens"
+          },
+          "muted_subjects": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null is refused: this field cannot be cleared; send []",
+            "title": "Muted Subjects"
+          },
+          "profession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null is refused: this field cannot be cleared",
+            "title": "Profession"
+          },
+          "reads_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Consent"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "region",
+                  "national",
+                  "world"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "title": "ProfileUpdate",
+        "type": "object"
+      },
       "ProjectionCoverage": {
         "properties": {
           "origins": {
@@ -4357,6 +4657,58 @@
           "published_at"
         ],
         "title": "QuoteSource",
+        "type": "object"
+      },
+      "ReadMark": {
+        "properties": {
+          "story": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Story",
+            "type": "string"
+          }
+        },
+        "required": [
+          "story"
+        ],
+        "title": "ReadMark",
+        "type": "object"
+      },
+      "ReadState": {
+        "properties": {
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "new_since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewSince"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "story": {
+            "title": "Story",
+            "type": "string"
+          }
+        },
+        "required": [
+          "story",
+          "last_seen_at",
+          "new_since"
+        ],
+        "title": "ReadState",
         "type": "object"
       },
       "RecordVersion": {
@@ -8572,6 +8924,200 @@
           }
         },
         "summary": "Merge Device Follows",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/profile": {
+      "get": {
+        "description": "The account's profile, and how long its read marks are kept.",
+        "operationId": "me_profile_get_profile",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Profile",
+        "tags": [
+          "reader"
+        ]
+      },
+      "put": {
+        "description": "Change the fields sent, nothing else. The name and the terms consent are POST /auth/profile's.\n`reads_consent: false` withdraws consent and deletes every read mark, in this transaction.",
+        "operationId": "me_profile_put_profile",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Put Profile",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/v1/me/reads": {
+      "get": {
+        "description": "When this reader last read the story, and the live records that joined it since.\n`story` in the answer is the story the id resolves to, which differs for a merged story.",
+        "operationId": "me_profile_read_state",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "story",
+            "required": true,
+            "schema": {
+              "title": "Story",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Read State",
+        "tags": [
+          "reader"
+        ]
+      },
+      "post": {
+        "description": "Mark the story read now, at its newest live record. 403 unless the account has\nconsented to read marks (PUT /me/profile `reads_consent`).",
+        "operationId": "me_profile_record_read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadMark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Record Read",
         "tags": [
           "reader"
         ]

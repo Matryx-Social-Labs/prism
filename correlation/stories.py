@@ -647,6 +647,7 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
         {"into": str(into), "s": str(story_id)},
     )
     await _move_follows(session, into, story_id)
+    await _move_reads(session, into, story_id)
     return moved
 
 
@@ -670,6 +671,34 @@ async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.U
              "INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
              "SELECT reader_id, 'story', :into, alerts, created_at FROM gone "
              "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"),
+        ids,
+    )
+
+
+async def _move_reads(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) -> None:
+    """Read marks on the absorbed story move to the survivor (T-035). A reader of both keeps
+    the EARLIER mark, time and development together: never hide a development, so they are
+    told about everything since the older of the two reads."""
+    ids = {"into": str(into), "s": str(story_id)}
+    # Lock the accounts first, in id order, as _move_follows does: a concurrent account
+    # deletion is waited for rather than failing the FK check and aborting the batch.
+    # FOR SHARE, not KEY SHARE: a consent withdrawal (api/routes/me_profile) UPDATEs the
+    # users row before it deletes the marks, so it waits for this move to commit and then
+    # sees the moved mark. With KEY SHARE it would not wait, and the mark would survive.
+    await session.execute(
+        text("SELECT 1 FROM users WHERE id IN (SELECT user_id FROM reads WHERE story_id = :s) "
+             "ORDER BY id FOR SHARE"),
+        ids,
+    )
+    await session.execute(
+        text("WITH gone AS (DELETE FROM reads WHERE story_id = :s "
+             "RETURNING user_id, last_seen_at, last_seen_development_id) "
+             "INSERT INTO reads (user_id, story_id, last_seen_at, last_seen_development_id) "
+             "SELECT user_id, :into, last_seen_at, last_seen_development_id FROM gone "
+             "ON CONFLICT (user_id, story_id) DO UPDATE SET "
+             "last_seen_at = LEAST(reads.last_seen_at, EXCLUDED.last_seen_at), "
+             "last_seen_development_id = CASE WHEN EXCLUDED.last_seen_at < reads.last_seen_at "
+             "THEN EXCLUDED.last_seen_development_id ELSE reads.last_seen_development_id END"),
         ids,
     )
 
