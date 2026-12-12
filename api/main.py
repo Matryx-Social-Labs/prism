@@ -32,6 +32,7 @@ from api.routes import (
     label,
     labeller,
     links,
+    me,
     meta,
     search,
     subject,
@@ -94,7 +95,7 @@ ROUTERS = {
         grievances.router, entity.router, hubs.router, subject.router, trending.router, beacon.router,
         links.router,
     ],
-    "reader": [auth.router, billing.router, watchlist.router, weekly_digest.router],
+    "reader": [auth.router, billing.router, me.router, watchlist.router, weekly_digest.router],
     "metered": [events.metered],
     "internal": [
         label.router, labeller.router, admin.router, admin_labellers.router, admin_controls.router,

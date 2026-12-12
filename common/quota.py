@@ -9,6 +9,7 @@ and giving a read back is deleting the row. It replaced a lifetime counter of
 three samples (usage_quota), which is no longer read or written.
 """
 
+import ipaddress
 from uuid import UUID
 
 from sqlalchemy import text
@@ -311,3 +312,43 @@ async def ask_record_spend(plan: str) -> None:
     except Exception as exc:  # noqa: BLE001 — spend goes unrecorded, not Ask undelivered; but say so
         logger.warning("ask_spend_record_failed", error_type=type(exc).__name__, error=str(exc)[:200])
         return None
+
+
+# Signed-out readers (T-035). A reader token costs nothing to mint and each one is a
+# row, so new readers are capped per address per day. Unlike Ask and the lens meter
+# this fails CLOSED: with Redis away nothing else bounds how many rows a script makes.
+# ponytail: a per-address cap, coarse under carrier NAT (thousands of Indian mobile
+# readers share one address, so 20 locked real readers out); revisit with real issuance counts.
+READER_ISSUE_PER_IP_PER_DAY = 300
+MAX_FOLLOWS_PER_READER = 500
+
+
+def _issue_address(ip: str | None) -> str:
+    """The address as this counter counts it: an IPv6 one by its /64, which a carrier
+    hands one subscriber whole. Only this counter: Ask and the lens meter key the address."""
+    try:
+        addr = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return ip or "unknown"
+    return str(ipaddress.ip_network(f"{addr}/64", strict=False)) if addr.version == 6 else str(addr)
+
+
+async def reader_issue_refused(ip: str | None) -> str | None:
+    """None when this address may be issued a new signed-out reader; 'ip' past
+    today's cap; 'down' when Redis cannot say."""
+    from datetime import UTC, datetime
+
+    from common.stream import get_redis
+    from common.usage import day_salt
+
+    try:
+        r = get_redis()
+        day = datetime.now(UTC).strftime("%Y%m%d")
+        key = f"prism:reader:ip:{_ip_key(_issue_address(ip), await day_salt(r, f'ask-{day}'))}:{day}"
+        issued = await r.incr(key)
+        if issued == 1:
+            await r.expire(key, 60 * 60 * 26)
+    except Exception as exc:  # noqa: BLE001 — fail closed, and say so
+        logger.warning("reader_issue_check_failed", error_type=type(exc).__name__, error=str(exc)[:200])
+        return "down"
+    return "ip" if issued > READER_ISSUE_PER_IP_PER_DAY else None

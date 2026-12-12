@@ -176,8 +176,9 @@ async def world(monkeypatch):
             await s.execute(text("INSERT INTO event_x_posts (event_id, post_id, method, score) VALUES (:e, :t, 'url', 0.9)"),
                             {"e": str(event), "t": tag})
             await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"cr-{uid.hex[:8]}@t.test"})
-            await s.execute(text("INSERT INTO watchlist (id, user_id, kind, value) VALUES (gen_random_uuid(), :u, 'sector', 'technology')"),
-                            {"u": uid})
+            await s.execute(text("WITH r AS (INSERT INTO readers (user_id) VALUES (:u) RETURNING id) "
+                                 "INSERT INTO follows (reader_id, kind, value) SELECT id, 'sector', 'technology' FROM r"),
+                            {"u": uid})  # the watchlist reads follows since T-035; both cascade from users
             token = await auth.create_session(s, uid)
             await s.execute(text("INSERT INTO share_links (code, path, kind, platform, medium, campaign, created_by) "
                                  "VALUES (:c, :p, 'story', 'whatsapp', 'message', 'contract', 'cr')"),
