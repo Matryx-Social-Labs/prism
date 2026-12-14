@@ -45,10 +45,21 @@ EXTRACT_CLAIM_LEASE_S = stream.STALE_CLAIM_IDLE_MS // 1000
 # tokens; the 30 that hit 6,000 were runaways (T-012-b). Guarded only on PRISM_RUNAWAY_GUARD=on.
 EXTRACT_MAX_TOKENS = 6000
 EXTRACT_MAX_TOKENS_GUARDED = 4000
+EXTRACT_MAX_RETRIES = 2
+# On "on" the first length cut is retried clean; the third attempt keeps a fed-back retry
+# for a double runaway instead of dead-lettering the article.
+EXTRACT_MAX_RETRIES_GUARDED = 3
 
 
-def extract_max_tokens() -> int:
-    return EXTRACT_MAX_TOKENS_GUARDED if get_settings().prism_runaway_guard == "on" else EXTRACT_MAX_TOKENS
+def extract_call_limits() -> dict:
+    """Extraction's cap, retries and runaway guard (the only stage that opts in)."""
+    guard = get_settings().prism_runaway_guard
+    on = guard == "on"
+    return {
+        "max_tokens": EXTRACT_MAX_TOKENS_GUARDED if on else EXTRACT_MAX_TOKENS,
+        "max_retries": EXTRACT_MAX_RETRIES_GUARDED if on else EXTRACT_MAX_RETRIES,
+        "runaway_guard": guard,
+    }
 
 
 class ExtractionClaimHeld(TimeoutError):
@@ -179,7 +190,7 @@ async def handle_classified_item(payload: dict) -> None:
             messages=messages,
             output_model=ArticleExtraction,
             trace_name="extract-shared",
-            max_tokens=extract_max_tokens(),
+            **extract_call_limits(),
             reasoning=REASONING_OFF,
             metadata=meta,
             langfuse_prompt=prompt if prompt.version else None,

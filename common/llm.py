@@ -251,14 +251,21 @@ async def _structured_chat[T: BaseModel](
     reasoning: dict[str, Any] | None = None,
     private: bool = False,
     providers: list[str] | None = None,
+    runaway_guard: str = "off",
 ) -> T:
     """Chat completion constrained to a JSON schema, validated into a Pydantic model.
 
     Belt and braces: the schema is embedded in the prompt (providers like
     Ollama Cloud don't reliably enforce response_format json_schema — models
     were observed inventing field names) AND passed as response_format for
-    providers that do enforce it. Parsing tolerates markdown fences; retries
-    feed the validation error back to the model.
+    providers that do enforce it. Parsing tolerates markdown fences; a retry
+    feeds the validation error back to the model, except an echoed schema (the
+    correction alone) and, under runaway_guard="on", the first reply cut at the
+    output cap (the same messages again).
+
+    runaway_guard (off | shadow | on, T-012-b) is opt-in per call: shadow and on
+    log `structured_output_length_cut` for a reply cut at max_tokens; on retries
+    the first such cut without quoting the broken output back.
 
     prune_fields drops optional properties from the schema shown to the model
     (across the top level and every $def) so it doesn't spend output tokens
@@ -337,6 +344,7 @@ async def _structured_chat[T: BaseModel](
             kwargs["extra_body"] = body
 
     last_err: Exception | None = None
+    retried_clean = False
     for attempt in range(max_retries):
         await _respect_cooldown()
         await _respect_model_cooldown(kwargs["model"])
@@ -453,18 +461,24 @@ async def _structured_chat[T: BaseModel](
                 finish_reason=choice.finish_reason,
             )
             # Cut at the output cap (a runaway: whitespace escapes until max_tokens,
-            # T-012-b). Quoting it back teaches the model nothing and is paid as input.
-            guard = get_settings().prism_runaway_guard
-            if choice.finish_reason == "length" and guard != "off":
+            # T-012-b). Quoting it back teaches the model nothing and is paid as input,
+            # so on "on" the first cut is retried clean; a second one is fed back.
+            if choice.finish_reason == "length" and runaway_guard != "off":
+                clean = runaway_guard == "on" and not retried_clean
                 logger.warning(
                     "structured_output_length_cut",
-                    mode=guard,
+                    mode=runaway_guard,
+                    attempt=attempt + 1,
                     trace=trace_name,
+                    model=kwargs["model"],
                     output_tokens=spend.usage_of(response)[2],
-                    feedback_chars=min(len(content), 2000),
+                    feedback_chars=0 if clean else min(len(content), 2000),
                     whitespace_escapes=sum(content.count(s) for s in ("\\u0009", "\\t", "\\n")),
+                    # each escape holds exactly one backslash
+                    trailing_whitespace_run=_TRAILING_WS_ESCAPES.search(content).group().count("\\"),
                 )
-                if guard == "on":
+                if clean:
+                    retried_clean = True
                     continue
             # Feed the failure back so the retry can correct field names/shape.
             kwargs["messages"] = [
@@ -580,6 +594,8 @@ def _parse_json_loose(content: str) -> Any:
 
 
 _LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
+# The whitespace escapes a runaway ends on (as text, not control characters).
+_TRAILING_WS_ESCAPES = re.compile(r"(?:\\u0009|\\t|\\n)*\Z")
 
 
 def pg_safe(value: Any) -> Any:
