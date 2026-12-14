@@ -241,6 +241,20 @@ async def _page_meta_or_none(page: str, url: str, doc) -> dict | None:
 _LD_ARTICLE = {"NewsArticle", "Article", "ReportageNewsArticle"}
 _LD_LIVE = "LiveBlogPosting"
 _UNESCAPE_PASSES = 3
+# Hosts whose JSON-LD was measured cleaner or fuller than trafilatura's text
+# (.context/t029/offline.md, 12 pages each): it is tried first. Everywhere else
+# trafilatura's text is kept as today, and the JSON-LD is used only where that
+# text fails the guards (the article would otherwise be the feed's snippet): 50
+# of 59 outlets are unmeasured, and NDTV's carries inline "ALSO READ | …"
+# headlines that cannot be cut out safely, so it gets no rule and only that place.
+_LD_PREFERRED = frozenset({
+    "inc42.com",  # JSON-LD 12 of 12, median 2,966 chars; trafilatura reads course adverts (886)
+    "prajavani.net",  # 12 of 12; trafilatura's text carries the promo and app lines
+    "amarujala.com",  # 9 of 12; trafilatura's repeats body blocks and opens with the metadata blob
+})
+# Where an articleBody ends: Aaj Tak's "---- End ----" then "ये भी देखें" (see also),
+# on 8 of its 9 bodies. The marker and everything after it are cut.
+_LD_TAIL = {"aajtak.in": "---- समाप्त ----"}
 
 # Whole lines that are a site's furniture, never its reporting, counted on 200
 # stored direct-tier texts an outlet (2026-12-14): Prajavani's promo 83 and app
@@ -358,16 +372,24 @@ def _fetch_quality(
 ) -> tuple[str | None, dict]:
     """The text PRISM_FETCH_QUALITY stores, and what the log line reports.
 
-    The JSON-LD body, else trafilatura's text, each without its site's furniture
-    and only if it passes the guards today's text passes; else today's text, so
-    removing furniture never costs an article the text it has today. Pure, CPU:
-    the caller runs it in a thread.
+    On a preferred host: the JSON-LD body, else trafilatura's text, each without
+    its site's furniture and only if it passes the guards; else today's text, so
+    removing furniture never costs an article the text it has today. Elsewhere:
+    today's text, else the JSON-LD body under the same guards. Pure, CPU: the
+    caller runs it in a thread.
     """
     host = _host(url)
+    preferred = host in _LD_PREFERRED
     ld = _ld_body(page) if len(page) <= MAX_META_HTML_CHARS else ""
-    seen = {"ld_chars": len(ld), "trafilatura_chars": len(extracted or "")}
-    for name, text in (("jsonld", ld), ("trafilatura", extracted or "")):
-        kept = _strip_furniture(text, host) if text else ""
+    seen = {"preferred": preferred, "ld_chars": len(ld), "trafilatura_chars": len(extracted or "")}
+    if today and not preferred:
+        return today, {**seen, "would_win": "trafilatura", "stripped_chars": 0}
+    tail = _LD_TAIL.get(host)
+    tried = [("jsonld", ld, ld.partition(tail)[0].rstrip() if tail else ld)]
+    if preferred:
+        tried.append(("trafilatura", extracted or "", extracted or ""))
+    for name, text, cut in tried:
+        kept = _strip_furniture(cut, host) if cut else ""
         if _fits(kept, title, body):
             return kept, {**seen, "would_win": name, "stripped_chars": len(text) - len(kept)}
     return today, {**seen, "would_win": "trafilatura" if today else "none", "stripped_chars": 0}

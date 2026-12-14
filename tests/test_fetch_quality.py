@@ -45,6 +45,7 @@ AMARUJALA_LABELS = {"विस्तार", "सार", "विज्ञाप
 
 STORY = "Police said the campus was calm by evening and that examinations had been deferred to next week. " * 6
 STORY_TITLE = "Campus calm as examinations deferred"
+LISTED = "https://inc42.com/a"  # a host whose JSON-LD is tried first
 
 
 class _Doc:
@@ -106,7 +107,10 @@ async def _fetch(url: str, title: str, body: str | None = None) -> tuple[str, st
 @pytest.mark.asyncio
 async def test_inc42_json_ld_wins_where_trafilatura_reads_the_adverts(serve):
     serve(INC42_PAGE, "on", INC42_TRAFILATURA)
-    text, tier = await _fetch(INC42_URL, INC42_TITLE)
+    with capture_logs() as logs:
+        text, tier = await _fetch(INC42_URL, INC42_TITLE)
+    [line] = [e for e in logs if e["event"] == "fulltext_fetch_quality"]
+    assert (line["log_level"], line["preferred"], line["would_win"]) == ("debug", True, "jsonld")
     assert tier == "direct"
     assert text.startswith("OYO parent PRISM’s initial public offering (IPO) has been subscribed 61%")
     ld_words = len(json.loads(INC42_PAGE.partition('ld+json">')[2].partition("</script>")[0])[0]["articleBody"].split())
@@ -171,21 +175,21 @@ async def test_a_teaser_article_body_falls_to_trafilatura(serve):
     teaser = "Police said the campus was calm by evening."
     assert len(teaser) < fulltext.MIN_USEFUL_CHARS
     serve(_ld_page({"@type": "NewsArticle", "articleBody": teaser}), "on", STORY)
-    assert await _fetch("https://news.test/a", STORY_TITLE) == (STORY, "direct")
+    assert await _fetch(LISTED, STORY_TITLE) == (STORY, "direct")
 
 
 @pytest.mark.asyncio
 async def test_an_off_title_article_body_falls_to_trafilatura(serve):
     other = "The finance minister presented the budget in parliament on Tuesday afternoon. " * 8
     serve(_ld_page({"@type": "NewsArticle", "articleBody": other}), "on", STORY)
-    assert await _fetch("https://news.test/a", STORY_TITLE) == (STORY, "direct")
+    assert await _fetch(LISTED, STORY_TITLE) == (STORY, "direct")
 
 
 @pytest.mark.asyncio
 async def test_an_article_body_shorter_than_the_feed_summary_falls_to_trafilatura(serve):
     summary = STORY[:450]
     serve(_ld_page({"@type": "NewsArticle", "articleBody": STORY[:420]}), "on", STORY)
-    assert await _fetch("https://news.test/a", STORY_TITLE, summary) == (STORY, "direct")
+    assert await _fetch(LISTED, STORY_TITLE, summary) == (STORY, "direct")
 
 
 @pytest.mark.asyncio
@@ -220,7 +224,7 @@ async def test_removing_furniture_never_costs_the_text_today_keeps(serve):
 @pytest.mark.asyncio
 async def test_an_article_in_a_graph_with_a_type_list_is_read(serve):
     obj = {"@graph": [{"@type": "WebPage"}, {"@type": ["ReportageNewsArticle"], "articleBody": STORY + "LD."}]}
-    serve(_ld_page(obj), "on", "short")
+    serve(_ld_page(obj), "on", "")
     assert await _fetch("https://news.test/a", STORY_TITLE) == ((STORY + "LD.").strip(), "direct")
 
 
@@ -228,7 +232,7 @@ async def test_an_article_in_a_graph_with_a_type_list_is_read(serve):
 async def test_entities_escaped_twice_over_are_resolved(serve):
     """NDTV's articleBody: `&amp;quot;` and `&amp;amp;nbsp;`."""
     body = STORY + "He said &amp;quot;we will reopen&amp;quot; and R&amp;amp;D&amp;amp;nbsp;labs stay shut."
-    serve(_ld_page({"@type": "Article", "articleBody": body}), "on", "short")
+    serve(_ld_page({"@type": "Article", "articleBody": body}), "on", "")
     text, _ = await _fetch("https://news.test/a", STORY_TITLE)
     assert text.endswith('He said "we will reopen" and R&D labs stay shut.')
 
@@ -243,7 +247,7 @@ async def test_a_live_blog_reads_its_body_then_each_update_in_order(serve):
             {"@type": "BlogPosting", "headline": "Students return", "articleBody": "Classes resume on Monday, police said."},
         ],
     }
-    serve(_ld_page(obj), "on", "short")
+    serve(_ld_page(obj), "on", "")
     text, tier = await _fetch("https://news.test/live", STORY_TITLE)
     assert tier == "direct"
     assert text.split("\n") == [
@@ -289,6 +293,7 @@ async def test_shadow_stores_todays_text_and_logs_one_line(serve):
     assert line["log_level"] == "info"
     assert {k: line[k] for k in ("host", "mode", "would_win")} == {
         "host": "prajavani.net", "mode": "shadow", "would_win": "jsonld"}
+    assert line["preferred"] is True
     assert line["ld_chars"] > 0 and line["trafilatura_chars"] == len(today[0])
     assert line["stripped_chars"] > 0  # the app line
     assert new != today[0]
@@ -302,8 +307,8 @@ async def test_shadow_reports_trafilatura_and_none(serve):
     serve(_ld_page({"@type": "WebPage"}), "shadow", "")
     with capture_logs() as more:
         assert await _fetch("https://news.test/a", STORY_TITLE, "the feed summary") == ("the feed summary", "body")
-    seen = [e["would_win"] for e in logs + more if e["event"] == "fulltext_fetch_quality"]
-    assert seen == ["trafilatura", "none"]
+    seen = [(e["would_win"], e["preferred"]) for e in logs + more if e["event"] == "fulltext_fetch_quality"]
+    assert seen == [("trafilatura", False), ("none", False)]
 
 
 @pytest.mark.asyncio
@@ -313,3 +318,43 @@ async def test_a_failure_in_the_new_path_keeps_todays_text(serve, monkeypatch):
     with capture_logs() as logs:
         assert await _fetch(PRAJAVANI_URL, "Campus calm as examinations deferred") == (STORY, "direct")
     assert [e["event"] for e in logs if e["log_level"] == "warning"] == ["fulltext_fetch_quality_failed"]
+
+
+# ── a host not measured: trafilatura first, the JSON-LD only in its place ──
+
+
+@pytest.mark.asyncio
+async def test_an_unmeasured_host_keeps_trafilaturas_good_text_over_a_longer_article_body(serve):
+    longer = STORY * 2 + "ALSO READ | Another story's headline"
+    serve(_ld_page({"@type": "NewsArticle", "articleBody": longer}), "shadow", STORY)
+    with capture_logs() as logs:
+        assert await _fetch("https://www.ndtv.com/a", STORY_TITLE) == (STORY, "direct")
+    serve(_ld_page({"@type": "NewsArticle", "articleBody": longer}), "on", STORY)
+    assert await _fetch("https://www.ndtv.com/a", STORY_TITLE) == (STORY, "direct")
+    [line] = [e for e in logs if e["event"] == "fulltext_fetch_quality"]
+    assert (line["preferred"], line["would_win"], line["ld_chars"]) == (False, "trafilatura", len(longer))
+
+
+@pytest.mark.asyncio
+async def test_an_unmeasured_host_gets_the_article_body_where_trafilatura_fails_the_guards(serve):
+    adverts = "Learn from India's top founders through expert-led sessions and mentorship. " * 8
+    serve(_ld_page({"@type": "NewsArticle", "articleBody": STORY}), "on", adverts)
+    with capture_logs() as logs:
+        assert await _fetch("https://www.ndtv.com/a", STORY_TITLE) == (STORY.strip(), "direct")
+    [line] = [e for e in logs if e["event"] == "fulltext_fetch_quality"]
+    assert (line["preferred"], line["would_win"]) == (False, "jsonld")
+
+
+AAJTAK_URL = "https://www.aajtak.in/india/rajasthan/story/rajasthan-assembly-ucc-bill-passed"
+AAJTAK_TITLE = "राजस्थान विधानसभा में UCC बिल पास, शादी से लेकर लिव-इन रिलेशनशिप और संपत्ति के बंटवारे तक होंगे नए प्रावधान"
+AAJTAK_PAGE = (FIXTURES / "fetch_quality_aajtak.html").read_text()
+AAJTAK_LAST = "इस तरह यह विधेयक व्यक्तिगत और पारिवारिक जीवन से जुड़े कई अहम पहलुओं को कवर करता है."
+
+
+@pytest.mark.asyncio
+async def test_aaj_taks_article_body_loses_its_end_marker_and_what_follows(serve):
+    serve(AAJTAK_PAGE, "on", "")  # trafilatura found nothing: the JSON-LD is used
+    text, tier = await _fetch(AAJTAK_URL, AAJTAK_TITLE)
+    assert tier == "direct"
+    assert text.endswith(AAJTAK_LAST)
+    assert "समाप्त" not in text and "ये भी देखें" not in text
