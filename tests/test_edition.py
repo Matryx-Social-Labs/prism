@@ -134,6 +134,53 @@ def test_ties_break_on_languages_then_first_seen_then_id():
     assert _ids(chosen) == _ids([two_languages, later_low_id, later_high_id, earlier])
 
 
+def test_a_removed_record_is_dropped_and_the_next_takes_its_place():
+    # Arrange
+    rows = [_row(n, ["a_en", "b_en"], at=T + dt.timedelta(hours=n)) for n in range(1, 9)]
+    lead = rows[-1]
+
+    # Act
+    chosen = select(rows, REG, {lead["id"]: "remove"})
+
+    # Assert
+    assert _ids(chosen) == _ids(rows[::-1][1: EDITION_MAX + 1])
+
+
+def test_pinned_records_lead_among_themselves_in_the_rules_order():
+    # Arrange: the two lowest-ranked of eight pinned
+    rows = [_row(n, ["a_en", "b_en"], at=T + dt.timedelta(hours=n)) for n in range(1, 9)]
+    low, lower = rows[1], rows[0]
+
+    # Act
+    chosen = select(rows, REG, {lower["id"]: "pin", low["id"]: "pin"})
+
+    # Assert: still seven, the pins first in the rule's order, then the rest of the ranking
+    assert _ids(chosen) == [low["id"], lower["id"]] + _ids(rows[::-1][: EDITION_MAX - 2])
+
+
+def test_a_pin_never_makes_a_one_outlet_record_eligible():
+    # Arrange
+    single, pair = _row(1, ["a_en"]), _row(2, ["a_en", "b_en"])
+
+    # Act
+    chosen = select([single, pair], REG, {single["id"]: "pin"})
+
+    # Assert
+    assert _ids(chosen) == [pair["id"]]
+
+
+def test_a_pin_is_not_held_by_the_subject_cap_but_counts_toward_it():
+    # Arrange: four politics records and one other; three politics pinned, the best-ranked one not
+    politics = [_row(n, ["a_en", "b_en", "c_hi"][: 3 if n == 1 else 2], subject=f"politics.p{n}") for n in range(1, 5)]
+    other = _row(9, ["a_en", "b_en"])
+
+    # Act
+    chosen = select([*politics, other], REG, {p["id"]: "pin" for p in politics[1:]})
+
+    # Assert: all three pins past the cap of two, then the unpinned politics record is held by them
+    assert _ids(chosen) == _ids(politics[1:]) + [other["id"]]
+
+
 def test_the_window_is_the_24_hours_to_the_edition_hour_ist():
     # Act
     start, end = window(dt.date(2026, 12, 12))
@@ -450,6 +497,24 @@ async def test_every_language_gets_the_same_items_with_its_own_headline(world):
     assert hi["items"][0]["headline"] == {"text": "पुल खुला", "lang": "hi", "outlet": "Outlet hi"}
     assert hi["items"][0]["quote"]["text"] == "We will open the bridge next week"
     assert (en["items"][0]["outlets"], en["items"][0]["languages"]) == (2, 2)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_the_days_overrides_apply_in_every_language(world):
+    # Arrange: three records, best first; the third pinned, the first removed (rows go with the events)
+    async with session_scope() as s:
+        two = await _pair(world, s)
+        best, mid, low = [await world.record(s, START + dt.timedelta(hours=h), two) for h in (3, 2, 1)]
+        for eid, action in ((low, "pin"), (best, "remove")):
+            await s.execute(text("INSERT INTO edition_overrides (date, event_id, action, actor) VALUES (:d, :e, :a, 'f')"),
+                            {"d": DAY, "e": eid, "a": action})
+
+    # Act
+    async with session_scope() as s:
+        docs = await edition.edition(s, DAY)
+
+    # Assert
+    assert {lang: [i["id"] for i in d["items"]] for lang, d in docs.items()} == {lang: [low, mid] for lang in LANGUAGES}
 
 
 @pytest.mark.asyncio(loop_scope="session")

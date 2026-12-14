@@ -155,6 +155,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/stories"),
     ("POST", "/api/v1/admin/stories/{slug}/pin"),
     ("DELETE", "/api/v1/admin/stories/{slug}/pin"),
+    ("GET", "/api/v1/admin/edition/{date}"),
+    ("PUT", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
+    ("DELETE", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
     ("GET", "/api/v1/links/{code}"),
 }
 
