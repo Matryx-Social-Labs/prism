@@ -162,7 +162,7 @@ TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
 SUMMARIES_STATEMENT_TIMEOUT = "30s"
 EDITION_STATEMENT_TIMEOUT = "30s"  # a write that hangs gives up and is retried on the next tick
 # The whole write, the day's lock wait included (it runs with no statement timeout): a CLI
-# --write holding the lock must not stall the stories, breaking and follows behind it.
+# --write holding the lock must not stall the next tick's stories, summaries and follows.
 EDITION_WRITE_TIMEOUT_S = 120
 
 

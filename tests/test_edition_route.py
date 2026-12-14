@@ -182,10 +182,11 @@ async def test_a_tick_that_changed_nothing_logs_nothing(monkeypatch):
 
 
 async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeypatch):
-    # Arrange: everything else in the tick stubbed; the edition's call ends the loop
+    # Arrange: every other step of the tick stubbed and recorded; the edition's call ends the loop
     import asyncio
 
-    from correlation import heat, stories
+    from api.queries import stories as story_queries
+    from correlation import stories
     from worker import __main__ as worker_main
 
     order: list[str] = []
@@ -194,12 +195,15 @@ async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeyp
     async def scope(statement_timeout=None):
         yield None
 
-    async def breaking(session):  # a second tick ends the loop, should the first not write the edition
-        if "breaking" in order:
-            raise asyncio.CancelledError
-        order.append("breaking")
+    def step(name, result=None):
+        async def run(session, **kwargs):
+            order.append(name)
+            return result
+        return run
 
-    async def sweep(session, *, apply):
+    async def sweep(session, *, apply):  # a second tick ends the loop, should the first not write the edition
+        if "follows" in order:
+            raise asyncio.CancelledError
         order.append("follows")
         return {}
 
@@ -208,10 +212,12 @@ async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeyp
         raise asyncio.CancelledError
 
     monkeypatch.setattr(db, "session_scope", scope)
-    monkeypatch.setattr(heat, "mark_breaking", breaking)
+    monkeypatch.setattr(stories, "refresh_stories", step("stories"))
+    monkeypatch.setattr(story_queries, "refresh_summaries", step("summaries"))
+    monkeypatch.setattr(story_queries, "membership_drift", step("drift", (0, 0)))
     monkeypatch.setattr(stories, "sweep_follows", sweep)
     monkeypatch.setattr(worker_main, "_write_edition", write)
-    monkeypatch.setattr(get_settings(), "prism_stories", "off")
+    monkeypatch.setattr(get_settings(), "prism_stories", "live")
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
 
     # Act
@@ -219,7 +225,7 @@ async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeyp
         await worker_main._trending_reconciler()
 
     # Assert
-    assert order == ["breaking", "follows", "edition"]
+    assert order == ["stories", "summaries", "drift", "follows", "edition"]
 
 
 # ── The public read ─────────────────────────────────────────────────────────
