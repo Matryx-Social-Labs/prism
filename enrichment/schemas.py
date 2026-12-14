@@ -201,7 +201,7 @@ class Figure(BaseModel):
     )
     unit: str | None = Field(
         default=None,
-        description="people | INR (₹, Rs, rupees) | USD | percent | km | another English singular unit; omit for a count of things",
+        description="people | INR (₹, Rs, rupees) | USD | percent | km | another English singular unit; null for a count of things",
     )
     counts: str = Field(
         default="",
@@ -211,7 +211,7 @@ class Figure(BaseModel):
         ),
     )
     bound: str | None = Field(
-        default=None, description=f"{_one_of(FIGURE_BOUNDS, _BOUND_GLOSS)}; omit when stated plainly"
+        default=None, description=f"{_one_of(FIGURE_BOUNDS, _BOUND_GLOSS)}; null when stated plainly"
     )
     span: str = Field(
         default="",
@@ -226,7 +226,7 @@ class Figure(BaseModel):
     _counts_given = field_validator("counts", mode="before")(_default(""))
 
 
-_PARENT = "Copied like name; omit when the article does not name it — never from general knowledge"
+_PARENT = "Copied like name; null when the article does not name it — never from general knowledge"
 
 
 class Place(BaseModel):

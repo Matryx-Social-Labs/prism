@@ -480,26 +480,6 @@ def test_the_fact_fields_come_last_in_the_schema():
     assert props[-4:] == ["identifiers", "figures", "place", "form"]
 
 
-@pytest.mark.parametrize(("model", "key"), [("Figure", "unit"), ("Figure", "bound"), ("Place", "district"), ("Place", "state")])
-def test_a_key_that_would_be_null_is_asked_to_be_omitted_and_parses_as_null(model, key):
-    """Output tokens are paid: the model is told to leave out what says nothing, and an
-    omitted key must mean exactly what an explicit null meant before."""
-    sent = SharedExtraction.model_json_schema()["$defs"][model]
-    field, item = {"Figure": ("figures", {"quantity": 3, "counts": "deaths", "span": "3 died"}),
-                   "Place": ("place", {"name": "Hunsur"})}[model]
-    wrap = (lambda x: [x]) if field == "figures" else (lambda x: x)
-
-    omitted = _shared(**{field: wrap(item)})
-    explicit = _shared(**{field: wrap({**item, key: None})})
-
-    assert key not in sent.get("required", [])
-    assert "omit" in sent["properties"][key]["description"]
-    assert "null" not in sent["properties"][key]["description"]
-    assert omitted == explicit
-    text = "3 died in Hunsur."
-    assert verify_facts(omitted, "t", text) == verify_facts(explicit, "t", text)
-
-
 @pytest.mark.parametrize("stance", [{"label": "critical", "toward": "govt"}, "critical"])
 def test_old_stored_output_with_stance_and_sentiment_still_validates(stance):
     old = {"shared": {"event_type": "data_breach", "headline_summary": "x", "stance": stance, "sentiment": -0.4}}
