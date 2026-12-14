@@ -342,7 +342,7 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
     cleanup();
     localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "u1", email: "r@example.com" }));
     render(<FrontPage />);
-    await screen.findByText("That’s today’s record.");
+    await screen.findByText("That’s all of today’s stories.");
     expect(screen.queryByText(/Back tomorrow/)).toBeNull();
   });
 });
