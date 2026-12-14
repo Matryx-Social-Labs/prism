@@ -74,7 +74,7 @@ async def candidates(db: AsyncSession, day: date) -> list:
 
 def _counted(row, reg: dict[str, Outlet]) -> dict:
     slugs = row["source_slugs"] or []
-    # T-014: count origins here once built
+    # T-014: count origins here once built; until then wire copy carried by two outlets counts as two outlets
     languages = {reg[s].language or "en" for s in slugs if s in reg and s not in RAW_RECORD_FEEDS}
     return {**row, "outlets": len(publishers_of(slugs, reg)), "languages": len(languages),
             "subject": row["subject_path"].split(".")[0] if row["subject_path"] else None}
@@ -106,7 +106,7 @@ def headline(lang: str, rec, lead: tuple[str, str | None] | None, reg: dict[str,
     lead's as printed. A Prism-written title is never printed: an outlet's line instead,
     English first, else the first language code, else none. A line from a source no longer
     registered has no outlet to credit and is skipped."""
-    own = None if rec["headline_by"] == "prism" or lead is None else {"text": rec["title"], "lang": lead[1],
+    own = None if rec["headline_by"] == "prism" or lead is None else {"text": rec["title"], "lang": lead[1] or "en",
                                                                        "outlet": lead[0]}
     if own and own["lang"] == lang:
         return own

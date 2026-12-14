@@ -180,6 +180,17 @@ def test_a_prism_written_title_is_never_printed():
     assert headline("en", bare, ("Outlet a", "en"), REG) is None, "a lead, but only Prism's words: none"
 
 
+def test_a_lead_outlet_with_no_language_counts_as_english():
+    # Arrange: an outlet's English line exists too
+    rec = _record("Own line", None, [{"lang": "en", "title": "A newer line", "source_slug": "b_en"}])
+
+    # Act
+    en = headline("en", rec, ("Outlet a", None), REG)
+
+    # Assert
+    assert en == {"text": "Own line", "lang": "en", "outlet": "Outlet a"}
+
+
 def _line(lang: str, slug: str) -> dict:
     return {"lang": lang, "title": f"{lang} line", "source_slug": slug}
 
