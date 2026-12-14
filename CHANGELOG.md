@@ -3,6 +3,14 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.138] - 2026-12-14
+
+### Fixed — the API's fallback outlet code takes whole Indian-script characters (T-064-f)
+- **An outlet with no hand-written code** gets its initials from whole characters, by the same rule the web's
+  fallback uses (`packages/core/src/graphemes.ts`, ported to `common/outlets.py`). Three code points of
+  "ಕನ್ನಡಪ್ರಭ" ended on a hanging virama; a two-word name dropped each word's vowel sign. Every configured outlet
+  has its own code today, so no page printed such a code yet.
+
 ## [0.0.141.136] - 2026-12-14
 
 ### Fixed — web cuts land on whole Indian-script characters (T-064-e)

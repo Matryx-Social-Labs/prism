@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
@@ -161,12 +162,40 @@ def classify(country: str | None, language: str | None) -> str:
     return "intl"
 
 
+# packages/core/src/graphemes.ts's rule, for the API's codes: the viramas that
+# tie the next letter into a conjunct (not Tamil's pulli), and what else joins
+# the character before it (marks, ZWNJ, ZWJ, a skin tone).
+_VIRAMAS = frozenset("\u094d\u09cd\u0a4d\u0acd\u0b4d\u0c4d\u0ccd\u0d4d")
+
+
+def _joins(prev: str, ch: str) -> bool:
+    if unicodedata.category(ch).startswith("M"):
+        return True
+    if unicodedata.category(prev[0]).startswith("M"):
+        return False  # a run of marks with no base takes only marks, as in core
+    if ch in "\u200c\u200d" or "\U0001f3fb" <= ch <= "\U0001f3ff":
+        return True
+    tied = prev[-1:] in _VIRAMAS or prev[-2:-1] in _VIRAMAS and prev[-1] == "\u200d"
+    return tied and unicodedata.category(ch).startswith("L")
+
+
+def _clusters(text: str) -> list[str]:
+    """The text as whole characters, the way a reader counts them."""
+    out: list[str] = []
+    for ch in text:
+        if out and _joins(out[-1], ch):
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
+
+
 def _initials(name: str) -> str:
     stop = {"the", "of", "news", "&", "—", "-", "and"}
     words = [w for w in name.replace("—", " ").split() if w.lower() not in stop] or name.split()
     if len(words) == 1:
-        return words[0][:3].upper()
-    return "".join(w[0] for w in words[:3]).upper()
+        return "".join(_clusters(words[0])[:3]).upper()
+    return "".join(_clusters(w)[0] for w in words[:3]).upper()
 
 
 def code_for(publisher: str, name: str) -> str:
