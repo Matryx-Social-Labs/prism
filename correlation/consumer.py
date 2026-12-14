@@ -1,4 +1,4 @@
-"""Phase 4 — correlation: canonicalize into events, perspectives, impacts.
+"""Phase 4 — correlation: canonicalize into events and impacts.
 
 Consumes enriched.items. Assigns each enriched article to an existing event
 (match cascade in clustering.py, trail persisted on event_memberships) or
@@ -35,7 +35,6 @@ from common.models import (
     EventEntity,
     EventMembership,
     Impact,
-    Perspective,
     RawItem,
     Source,
 )
@@ -191,7 +190,7 @@ async def handle_enriched_item(payload: dict) -> None:
     brief = extracted_reader_brief(shared)
     if brief and (is_new_event or not await _has_reader_brief(event_id)):
         await persist_briefs(event_id, {"reader": brief})
-    # Defer the expensive per-story analysis (perspectives/impacts/briefs/threads)
+    # Defer the expensive per-story analysis (impacts/briefs/threads)
     # to the debounced sweeper: a burst of coverage for one story then costs a
     # single analysis pass, off the ingest hot path.
     await mark_event_dirty(event_id)
@@ -765,7 +764,7 @@ async def analysis_queue() -> dict | None:
 
 
 async def analyze_event_now(event_id: uuid.UUID) -> None:
-    """The deferred work: the record's story, perspectives/impacts/briefs + thread linking + republish."""
+    """The deferred work: the record's story, impacts/briefs + thread linking + republish."""
     try:
         await _place_now(event_id)
     except Exception:
@@ -1196,13 +1195,11 @@ async def _run_analysis(
     the lenses it was asked for. Writes nothing (evals/brief_groundedness.py
     calls it to regenerate a brief)."""
     settings = get_settings()
-    article_lines = []
-    for m in members:
-        stance = ((m["shared_fields"] or {}).get("stance") or {})
-        article_lines.append(
-            f"- id={m['article_id']} source={m['source_name']} country={m['source_country'] or '?'} "
-            f"stance={stance.get('label') or 'unknown'} summary={m['summary'] or '(none)'}"
-        )
+    article_lines = [
+        f"- id={m['article_id']} source={m['source_name']} country={m['source_country'] or '?'} "
+        f"summary={m['summary'] or '(none)'}"
+        for m in members
+    ]
     # Every lens the story offers, not only its sector's: a Markets tap on a
     # politics story found no brief and waited ~30 s on the model (audit,
     # 2026-09-27). One more lens is a few hundred output tokens in a call
@@ -1237,7 +1234,7 @@ async def _run_analysis(
 
 
 async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
-    """One pass per tier: perspectives + impacts + pipeline briefs.
+    """One pass per tier: impacts + pipeline briefs.
 
     Returns (has_news, ran_llm/deterministic-analysis).
     """
@@ -1260,7 +1257,7 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
 
     has_news = any(m["source_slug"] not in RAW_RECORD_FEEDS for m in members)
 
-    # Single-source news: no competing perspectives; brief is generated on demand
+    # Single-source news: nothing to compare across reports; brief is generated on demand
     # on first view. Skip the LLM entirely — this is where most events land.
     if has_news and len(members) < MIN_SOURCES_FOR_ANALYSIS:
         return has_news, False
@@ -1283,24 +1280,9 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         result = _deterministic_correlation(members)
         briefs = template_briefs(event_projection, event_summary)
 
-    valid_article_ids = {str(m["article_id"]) for m in members}
     async with session_scope() as session:
-        # Idempotent rebuild: perspectives/impacts are derived data.
-        await session.execute(delete(Perspective).where(Perspective.event_id == event_id))
+        # Idempotent rebuild: impacts are derived data.
         await session.execute(delete(Impact).where(Impact.event_id == event_id))
-
-        for group in result.perspectives[:4]:  # cap for readability (prompt also asks for <=4)
-            member_ids = [uuid.UUID(a) for a in group.article_ids if a in valid_article_ids]
-            session.add(
-                Perspective(
-                    event_id=event_id,
-                    label=group.label[:200],
-                    origin_country=group.origin_country,
-                    stance=group.stance,
-                    member_articles=member_ids or None,
-                    summary=group.summary,
-                )
-            )
 
         impact_ids: list[uuid.UUID] = []
         for imp in result.impacts[:20]:
@@ -1330,11 +1312,10 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         # Briefs are additive; never fail the correlation stage over them.
         logger.exception("pipeline_briefs_failed", event_id=str(event_id))
         return has_news, True  # unmarked: the next member retries the analysis
-    # Marked once everything it produced is stored, never when it produced nothing:
-    # an empty analysis retries on the next member. Unlike the old rows check, a
-    # result with impacts or briefs and no perspectives counts as analysed (it was
-    # re-bought on every member before).
-    if result.perspectives or result.impacts or briefs:
+    # Marked once everything it produced is stored, never when the model produced
+    # nothing: an empty analysis retries on the next member. The CVE path makes no
+    # model call, so a retry could improve nothing: always marked.
+    if not has_news or result.impacts or briefs:
         async with session_scope() as session:
             await session.execute(
                 text(
@@ -1347,8 +1328,8 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
 
 
 def _deterministic_correlation(members) -> CorrelationResult:
-    """CVE-record-only events: advisory framing + impacts from enrichment."""
-    from correlation.schemas import CorrelatedImpact, PerspectiveGroup
+    """CVE-record-only events: impacts from enrichment."""
+    from correlation.schemas import CorrelatedImpact
 
     impacts: list[CorrelatedImpact] = []
     seen: set[tuple[str, str]] = set()
@@ -1367,18 +1348,7 @@ def _deterministic_correlation(members) -> CorrelationResult:
                     confidence=float(imp.get("confidence", 0.8)),
                 )
             )
-    return CorrelationResult(
-        perspectives=[
-            PerspectiveGroup(
-                label="Advisory record",
-                stance="neutral",
-                origin_country="US",
-                article_ids=[str(m["article_id"]) for m in members],
-                summary="Authoritative vulnerability database records (NVD / CISA KEV).",
-            )
-        ],
-        impacts=impacts,
-    )
+    return CorrelationResult(impacts=impacts)
 
 
 # Folds observed are one hop; this is a corruption guard, not a limit. Mirrors the

@@ -72,7 +72,7 @@ flowchart TD
     COR -->|"mark_event_dirty()"| DIRTY[["Redis zset: dirty:events"]]
 
     DIRTY --> SWEEP["analysis sweeper<br/>run_due_analyses() every 5s"]
-    SWEEP -->|"perspectives, impacts,<br/>lens briefs, thread links"| EV
+    SWEEP -->|"impacts,<br/>lens briefs, thread links"| EV
 
     SWEEP -->|"assign_story() per record<br/>(PRISM_STORIES)"| STORIES[("stories / story_events")]
     REFRESH["refresh_stories()<br/>every 10 min (live)"] --> STORIES
@@ -765,7 +765,7 @@ removed with those collectors on 2026-09-27.
 
 ## 6. Correlation — the event match cascade
 
-`correlation/consumer.py` — *"Phase 4 — correlation: canonicalize into events, perspectives,
+`correlation/consumer.py` — *"Phase 4 — correlation: canonicalize into events and
 impacts... Assigns each enriched article to an existing event (match cascade in clustering.py,
 trail persisted on event_memberships) or creates a new one."* (`correlation/consumer.py:1-7`).
 
@@ -929,7 +929,7 @@ cache.
   founder's extraction gave them. No model call — both re-read the stored classifications.
 - **Debounced analysis** (`mark_event_dirty()` → `run_due_analyses()`,
   `correlation/consumer.py:234-276`): real-time attach is cheap (DB-only); the LLM analysis pass
-  (perspectives, impacts, briefs, thread links) is deferred `ANALYSIS_DEBOUNCE_S = 90` seconds
+  (impacts, briefs, thread links) is deferred `ANALYSIS_DEBOUNCE_S = 90` seconds
   (leading debounce, `ZADD ... NX`) so a burst of coverage for one story buys **one** analysis
   pass, off the ingest hot path. Re-run only at Fibonacci-ish membership tiers
   (`REGEN_TIERS = {2,3,5,8,13,21,34}`) — early members change the story most. Single-source news
@@ -956,8 +956,8 @@ cache.
 | | |
 |---|---|
 | **Inputs** | `enriched.items` messages (`article_id`, `enrichment_id`) |
-| **Outputs** | Updated `events`/`event_memberships`/`event_entities`/`event_links`/`perspectives`/`impacts`; Redis `dirty:events` zset for the sweeper |
-| **Tables written** | `events`, `event_memberships`, `entities`, `article_entities`, `event_entities`, `perspectives`, `impacts`, `event_links`, `event_match_verdicts` |
+| **Outputs** | Updated `events`/`event_memberships`/`event_entities`/`event_links`/`impacts`; Redis `dirty:events` zset for the sweeper |
+| **Tables written** | `events`, `event_memberships`, `entities`, `article_entities`, `event_entities`, `impacts`, `event_links`, `event_match_verdicts` |
 | **Models/flags** | `prism_model_correlate` (`z-ai/glm-5.3-flash`, event-analysis + thread-link); `prism_event_verify` (off\|shadow\|live, default off), `prism_event_verify_min` (0.85) |
 | **Failure behaviour** | Verify timeout/exception ⇒ treated as "no match," article founds its own event; thread-linking failure logged and swallowed (additive, never fails the analysis pass); brief-persist failure logged and swallowed |
 
@@ -1197,8 +1197,8 @@ sequenceDiagram
     Cor->>RQ: ZADD dirty:events (debounce 90s, NX)
     Sweep->>RQ: ZRANGEBYSCORE dirty:events (poll every 5s)
     Sweep->>DB: check membership tier (Fibonacci-ish REGEN_TIERS) and source count
-    Sweep->>LLM: event-analysis (perspectives/impacts/briefs), if >=2 news sources
-    Sweep->>DB: UPSERT perspectives, impacts, persist lens briefs
+    Sweep->>LLM: event-analysis (impacts/briefs), if >=2 news sources
+    Sweep->>DB: UPSERT impacts, persist lens briefs
     Sweep->>LLM: thread-link candidates (optional, cross-event)
     API->>DB: SELECT events / story_events / stories (feed, trending, story pages)
 ```

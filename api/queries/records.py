@@ -431,20 +431,6 @@ async def event_source_rows(db: AsyncSession, event_id: uuid.UUID):
     ).mappings().all()
 
 
-async def event_perspectives(db: AsyncSession, event_id: uuid.UUID):
-    return (
-        await db.execute(
-            text(
-                """
-                SELECT label, origin_country, summary, member_articles
-                FROM perspectives WHERE event_id = :eid ORDER BY created_at, id
-                """
-            ),
-            {"eid": str(event_id)},
-        )
-    ).mappings().all()
-
-
 async def event_impacts(db: AsyncSession, event_id: uuid.UUID):
     return (
         await db.execute(

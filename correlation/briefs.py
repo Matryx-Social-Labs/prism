@@ -193,14 +193,6 @@ async def generate_briefs(event_id: uuid.UUID, lenses: list[str]) -> dict[str, d
         ).mappings().first()
         if event is None:
             return {}
-        perspectives = (
-            await session.execute(
-                sql_text(
-                    "SELECT label, stance, origin_country, summary FROM perspectives WHERE event_id = :eid"
-                ),
-                {"eid": str(event_id)},
-            )
-        ).mappings().all()
         impacts = (
             await session.execute(
                 sql_text(
@@ -226,11 +218,6 @@ async def generate_briefs(event_id: uuid.UUID, lenses: list[str]) -> dict[str, d
         summary=event["summary"] or "(no summary)",
         regions=", ".join(event["regions"] or []) or "unspecified",
         sector=event["sector"] or "unspecified",
-        perspectives="\n".join(
-            f"- [{p['origin_country'] or '?'}] {p['label']} ({p['stance'] or 'n/a'}): {p['summary'] or ''}"
-            for p in perspectives
-        )
-        or "(none yet)",
         impacts="\n".join(
             f"- {i['entity'] or 'unknown'}: {i['effect']} ({i['direction'] or '?'}, {i['horizon'] or '?'})"
             for i in impacts

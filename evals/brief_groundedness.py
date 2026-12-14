@@ -1,8 +1,9 @@
 """Brief groundedness eval — do the lens briefs invent facts?
 
-Samples real briefs from the DB and judges each against the SAME structured
-record the brief was generated from (title, summary, perspectives, impacts,
-lens fields). A longer brief has more room to hallucinate, so this guards the
+Samples real briefs from the DB and judges each against the structured record
+they were generated from (title, summary, impacts, lens fields). Perspectives
+are not generated since T-004-b and are left out; a brief written before then
+may have read them, so its score is a lower bound. A longer brief has more room to hallucinate, so this guards the
 brief-depth work: it flags briefs whose claims aren't supported by the record.
 
 Usage:  python evals/brief_groundedness.py [N]     (default N=20)
@@ -63,13 +64,9 @@ class BriefGroundednessVerdict(BaseModel):
     reasoning: str = ""
 
 
-def _record(ev: dict, perspectives: list, impacts: list) -> str:
+def _record(ev: dict, impacts: list) -> str:
     projection = ev["projection"] or {}
     lens_fields = {k: v for k, v in projection.items() if k in ("cyber", "finance") and v}
-    persp = "\n".join(
-        f"- [{p['origin_country'] or '?'}] {p['label']} ({p['stance'] or 'n/a'}): {p['summary'] or ''}"
-        for p in perspectives
-    ) or "(none)"
     imps = "\n".join(
         f"- {i['entity'] or 'unknown'}: {i['effect']} ({i['direction'] or '?'}, {i['horizon'] or '?'})"
         for i in impacts
@@ -78,7 +75,6 @@ def _record(ev: dict, perspectives: list, impacts: list) -> str:
         f"Title: {ev['title']}\n"
         f"Summary: {ev['summary'] or '(none)'}\n"
         f"Sector: {ev['sector'] or 'unspecified'} | Regions: {', '.join(ev['regions'] or []) or 'unspecified'}\n"
-        f"Perspectives:\n{persp}\n"
         f"Impacts:\n{imps}\n"
         f"Lens fields: {json.dumps(lens_fields, default=str)[:2500] or '(none)'}"
     )
@@ -103,12 +99,6 @@ async def _sample(n: int) -> list[dict]:
         ).mappings().all()
         out = []
         for ev in events:
-            perspectives = (
-                await s.execute(
-                    text("SELECT label, stance, origin_country, summary FROM perspectives WHERE event_id = :e"),
-                    {"e": str(ev["id"])},
-                )
-            ).mappings().all()
             impacts = (
                 await s.execute(
                     text(
@@ -127,7 +117,7 @@ async def _sample(n: int) -> list[dict]:
                     "id": str(ev["id"]),
                     "title": ev["title"],
                     "brief": ev["projection"]["lens_briefs"]["reader"],
-                    "record": _record(ev, perspectives, impacts),
+                    "record": _record(ev, impacts),
                 }
             )
         return out

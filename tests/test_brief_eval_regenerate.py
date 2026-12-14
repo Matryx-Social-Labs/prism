@@ -15,14 +15,13 @@ import correlation.consumer as consumer
 import evals.brief_groundedness as bg
 from common import spend
 from common.db import session_scope
-from correlation.schemas import EventAnalysis, LensBriefs, LensRead, PerspectiveGroup
+from correlation.schemas import EventAnalysis, LensBriefs, LensRead
 from tests.test_analysis_marker import record  # noqa: F401 — the fixture; its arguments are F811
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 TOMORROW = dt.datetime.now(dt.UTC).date() + dt.timedelta(days=1)
 ANSWER = EventAnalysis(
-    perspectives=[PerspectiveGroup(label="A framing")],
     briefs=LensBriefs(
         reader=LensRead(text="The vote passed."), markets=LensRead(text="Bonds held.")
     ),

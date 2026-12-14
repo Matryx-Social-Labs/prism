@@ -64,6 +64,27 @@ async def test_the_brief_is_written_without_thinking_aloud(monkeypatch):
     assert seen["providers"] == ["together"]
 
 
+async def test_the_brief_prompt_carries_no_perspectives(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seen = {}
+
+    async def chat(**kw):
+        seen.update(kw)
+        return LensBriefs(reader=LensRead(text="Written."))
+
+    monkeypatch.setattr(briefs, "structured_chat", chat)
+    async with session_scope() as s:
+        eid = await _event(s, sector="politics", projection={})
+    try:
+        await briefs.generate_briefs(eid, ["reader"])
+    finally:
+        await _drop([eid])
+    prompt = json.dumps(seen["messages"])
+    assert "Perspectives" not in prompt
+    assert "{{" not in prompt, "every variable the prompt names is filled"
+
+
 async def test_the_analysis_writes_every_lens_the_story_offers(monkeypatch):
     """A politics story whose reports carry market facts offers Markets; the
     analysis used to write only politics' primary lens, the Reader."""
@@ -100,7 +121,6 @@ async def test_the_analysis_writes_every_lens_the_story_offers(monkeypatch):
                 await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": str(art_id)})
                 await s.execute(text("DELETE FROM articles WHERE id = :a"), {"a": str(art_id)})
                 await s.execute(text("DELETE FROM raw_items WHERE id = :r"), {"r": str(raw_id)})
-            await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(eid)})
             await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(eid)})
             await s.execute(text("DELETE FROM sources WHERE id = :s"), {"s": str(src)})
     requested = asked["prompt"].split("Requested lenses: ", 1)[1].split("\\n", 1)[0]
