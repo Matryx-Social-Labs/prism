@@ -17,6 +17,18 @@ THRESHOLDS = (
     "prism_event_verify_min",
 )
 META = {"kind": "meta", "taken": "2026-12-14"}
+# (k, n) of every stored row on the checked-in snapshot: edit with a re-snapshot, in the same PR.
+PINNED = {
+    "stored records P": (34, 53),
+    "stored records R": (34, 56),
+    "stored records R xlang": (0, 43),
+    "stored records P silver": (27, 27),
+    "stored records R silver": (27, 63),
+    "stored clusters P": (338, 469),
+    "stored clusters R": (338, 608),
+    "merge judge silver": (24, 24),
+    "clip judge": (9, 9),
+}
 
 
 @pytest.fixture
@@ -78,7 +90,8 @@ def test_stored_pair_rows_count_together_by_label(snapshot):
     p, r = _stored("stored records P"), _stored("stored records R")
     assert (p["k"], p["n"]) == (2, 3)
     assert (r["k"], r["n"]) == (2, 4)
-    assert "gold_pairs human" in p["labels"] and "prod 2026-12-14" in p["labels"]
+    assert p["labels"] == "gold_pairs human"
+    assert "production on 2026-12-14" in "\n".join(quality.stored_notes())
 
 
 def test_a_lost_article_is_excluded_not_counted_apart(snapshot):
@@ -86,7 +99,7 @@ def test_a_lost_article_is_excluded_not_counted_apart(snapshot):
     _write(snapshot, [META, *(_pair("batch3", lab, tog) for lab, tog in pairs)])
     r = _stored("stored records R xlang")
     assert (r["k"], r["n"]) == (1, 2)
-    assert "2 lost" in r["labels"]
+    assert "batch3 2" in "\n".join(quality.stored_notes())
 
 
 def test_precision_is_printed_only_once_some_pair_is_together(snapshot):
@@ -121,7 +134,35 @@ def test_stored_rows_are_printed_never_gated(snapshot, capsys):
         "stored records R silver",
         "merge judge silver",
     }
-    assert all("silver" in r["labels"] for r in silver)
+    assert all("model agreement" in r["labels"] for r in silver)
+    assert all(len(r["labels"]) <= quality.LABELS_W for r in stored)
+
+
+def test_no_bound_on_pairs_that_share_articles_or_on_silver(snapshot):
+    # gold_pairs' together pairs come from a few seed articles; silver is two models agreeing.
+    pairs = [
+        _pair(s, True, True, 0.9) for s in ("gold_pairs", "batch3", "silver") for _ in range(40)
+    ]
+    _write(snapshot, [META, *pairs])
+    bounds = {r["decision"]: quality._line(r).split()[-3] for r in quality.stored_rows()}
+    assert bounds == {
+        "stored records P": "-",
+        "stored records R": "-",
+        "stored records P xlang": "0.912",
+        "stored records R xlang": "0.912",
+        "stored records P silver": "-",
+        "stored records R silver": "-",
+        "stored clusters P": "-",
+        "stored clusters R": "-",
+        "merge judge silver": "-",
+        "clip judge": "-",
+    }
+
+
+def test_zero_k_prints_counts_not_a_rate(snapshot):
+    _write(snapshot, [META, *(_pair("batch3", True, False) for _ in range(43))])
+    line = quality._line(_stored("stored records R xlang"))
+    assert "0 of 43" in line and "0.000" not in line
 
 
 def test_merge_replay_reads_the_verify_floor(snapshot, defaults, monkeypatch):
@@ -129,6 +170,7 @@ def test_merge_replay_reads_the_verify_floor(snapshot, defaults, monkeypatch):
     _write(snapshot, [META, *(_pair("silver", lab, True, noul) for lab, noul in nouls)])
     r = _stored("merge judge silver")
     assert (r["k"], r["n"], r["threshold"]) == (1, 2, "0.85")
+    assert "merge-pass pairs" in r["labels"] and "replay" not in r["labels"]
     monkeypatch.setattr(defaults, "prism_event_verify_min", 0.75)
     r = _stored("merge judge silver")
     assert (r["k"], r["n"], r["threshold"]) == (2, 3, "0.75")
@@ -139,7 +181,8 @@ def test_clip_judge_counts_event_verdicts_against_y(snapshot):
     _write(snapshot, [META, *clips])
     r = _stored("clip judge")
     assert (r["k"], r["n"]) == (1, 2)
-    assert "1 unjudged" in r["labels"]
+    assert r["labels"] == "gold_clips human, near-floor sample, 1 y refused"  # (topic, y)
+    assert "gold_clips 1 unjudged" in "\n".join(quality.stored_notes())
 
 
 def test_small_n_prints_counts_not_a_rate(snapshot):
@@ -160,10 +203,10 @@ def test_stored_clusters_count_article_pairs_without_a_bound(snapshot):
     _write(snapshot, [META, *rows])
     p, r = _stored("stored clusters P"), _stored("stored clusters R")
     assert (p["k"], p["n"], r["k"], r["n"]) == (45, 55, 45, 46)
-    assert "2 vs 2 clusters" in p["labels"] and "1 lost" in p["labels"]
-    line = quality._line(p)
-    assert "pairs, not independent" in line
-    assert line.split()[-3:] == ["-", "not", "gated"]
+    notes = "\n".join(quality.stored_notes())
+    assert "2 stored vs 2 labelled clusters" in notes and "gold_labels 1 articles" in notes
+    assert "pairs share articles" in notes
+    assert quality._line(p).split()[-3:] == ["-", "not", "gated"]
 
 
 def test_a_missing_snapshot_fails_loudly(tmp_path, monkeypatch):
@@ -171,6 +214,9 @@ def test_a_missing_snapshot_fails_loudly(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="python -m evals.snapshot"):
         quality.main([])
     (tmp_path / "absent.jsonl").write_text("\n")
+    with pytest.raises(SystemExit, match="python -m evals.snapshot"):
+        quality.stored_rows()
+    _write(tmp_path / "absent.jsonl", [META])  # a meta row and nothing to score
     with pytest.raises(SystemExit, match="python -m evals.snapshot"):
         quality.stored_rows()
 
@@ -246,6 +292,7 @@ def test_table_has_one_line_per_decision_with_n_and_labels(capsys):
         assert r["labels"].split()[0] in mine[0]
         assert str(r["n"]) in cells
         assert ("not gated" in mine[0]) is not r["gated"]
+        assert len(r["labels"]) <= quality.LABELS_W
 
 
 def test_checked_in_baseline_matches_checked_in_data(defaults, capsys):
@@ -253,3 +300,13 @@ def test_checked_in_baseline_matches_checked_in_data(defaults, capsys):
     assert quality.main(["--baseline", str(quality.HERE / "baseline.json")]) == 0, (
         capsys.readouterr().out
     )
+
+
+def test_checked_in_snapshot_scores_exactly(defaults, monkeypatch):
+    """The stored rows on the real evals/datasets/prod_snapshot.jsonl. Not gated (the rows
+    measure production, not the PR's code): these numbers are edited in the same pull
+    request as a re-snapshot, and a scorer change that moves them fails here."""
+    monkeypatch.setattr(quality, "PROD_SNAPSHOT", quality.HERE / "datasets" / "prod_snapshot.jsonl")
+    got = {r["decision"]: (r["k"], r["n"]) for r in quality.stored_rows()}
+    assert got == PINNED
+    assert all(len(r["labels"]) <= quality.LABELS_W for r in quality.stored_rows())

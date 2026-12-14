@@ -9,8 +9,9 @@ evals/datasets/prod_snapshot.jsonl, which evals/quality.py scores offline:
 
     meta     the date taken, and per set how many ids were asked for and found
     pair     gold_pairs / batch3 / silver: label, together (null = an article holds
-             no membership), merge_noul (max mode-`pair` verdict joining one side to
-             the other's root record)
+             no membership), merge_noul (what the merge pass compares with its floor:
+             the LOWER of the answers joining one side's founder to the other's root
+             record, in either order and any mode; null = no founder was asked)
     cluster  gold_labels: the article's label and its root record (null = lost)
     clip     gold_clips: the label and the stored clip verdict on the root record
 
@@ -49,9 +50,18 @@ WITH RECURSIVE walk(id, merged_into, hops) AS (
 SELECT DISTINCT id::text, merged_into::text FROM walk
 """
 MEMBERS_SQL = "SELECT article_id::text, event_id::text FROM event_memberships WHERE article_id = ANY($1::uuid[])"
+# correlation/merge.py _known: an answer counts for a pair of records when the asking
+# article FOUNDED one of them, in any mode, and the pass takes the lower of
+# the two orders ("the doubtful answer counts"). One order alone is enough: the pass asks
+# only one (_ask). A row is unique per (article, event) and upserted, so it is the latest
+# answer for that order; several rows joining the same two roots are all min'd, as _known does.
+# A founder reads 'new_event', or 'merged' once its record is folded into another (apply(), and
+# merge_duplicates' retag of extra founders); its membership then sits on the survivor, so no
+# guard against "its own record": the answer that made the merge is one the pass compared.
 VERDICTS_SQL = """
-SELECT article_id::text, event_id::text, noul FROM event_match_verdicts
-WHERE article_id = ANY($1::uuid[]) AND mode = 'pair'
+SELECT v.article_id::text, v.event_id::text, v.noul FROM event_match_verdicts v
+JOIN event_memberships m ON m.article_id = v.article_id AND m.match_type IN ('new_event', 'merged')
+WHERE v.article_id = ANY($1::uuid[])
 """
 CLIPS_SQL = "SELECT event_id::text, window_id::text, verdict FROM clip_verdicts WHERE event_id = ANY($1::uuid[])"
 
@@ -122,7 +132,7 @@ def _pair_row(name: str, a: str, b: str, label: bool, home: dict, verdicts: dict
         "b": b,
         "label": bool(label),
         "together": together,
-        "merge_noul": max(nouls) if nouls else None,
+        "merge_noul": min(nouls) if nouls else None,
     }
 
 
@@ -184,14 +194,21 @@ def _alive(asked: set[str], found) -> dict:
 
 
 def write(rows: list[dict], path: pathlib.Path) -> None:
-    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    os.replace(tmp, path)
 
 
 async def _run() -> list[dict]:
     url = _url()
     try:
-        conn = await asyncpg.connect(url, timeout=30, command_timeout=60)
-    except (OSError, asyncpg.PostgresError, ValueError) as e:  # never echo the URL
+        conn = await asyncpg.connect(
+            url,
+            timeout=30,
+            command_timeout=60,
+            server_settings={"default_transaction_read_only": "on"},
+        )
+    except Exception as e:  # noqa: BLE001 — any message may carry the URL: print the type only
         raise SystemExit(
             f"evals.snapshot: could not connect through {ENV} ({type(e).__name__})"
         ) from None
@@ -199,8 +216,8 @@ async def _run() -> list[dict]:
         refusal = _refusal(*await conn.fetchrow("SELECT current_user, current_database()"))
         if refusal:
             raise SystemExit(refusal)
-        await conn.execute("SET default_transaction_read_only = on")
-        return await collect(conn)
+        async with conn.transaction(readonly=True):
+            return await collect(conn)
     finally:
         await conn.close()
 

@@ -17,6 +17,16 @@ from evals import snapshot
 from tools import gold_clips, gold_labels, gold_pairs, gold_same_happening
 
 TEXT_KEYS = {"title", "headline", "text", "show", "url", "summary", "note"}
+PLANTED_TEXT = (
+    "a headline",
+    "body text",
+    "a record title",
+    "a show",
+    "an episode",
+    "words",
+    "x.example",
+)
+DSN = "postgresql://postgres:hunter2@db.prod.invalid:5432/railway"
 
 
 # ── pure rules ──────────────────────────────────────────────────────────────
@@ -43,6 +53,54 @@ def test_main_reads_only_prod_ro_url(monkeypatch):
     assert "hunter2" not in str(exc.value)
 
 
+class _Conn:
+    """A connection that says it is the superuser on production's database."""
+
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def fetchrow(self, _sql: str):
+        return ("postgres", "railway")
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+async def test_run_refuses_a_superuser_before_collecting_and_closes(monkeypatch):
+    monkeypatch.setenv(snapshot.ENV, DSN)
+    conn, seen = _Conn(), {}
+
+    async def connect(*_, **kw):
+        seen.update(kw)
+        return conn
+
+    async def collect(_conn):
+        raise AssertionError("collected through a refused role")
+
+    monkeypatch.setattr(snapshot.asyncpg, "connect", connect)
+    monkeypatch.setattr(snapshot, "collect", collect)
+    with pytest.raises(SystemExit, match="refusing role 'postgres'") as exc:
+        await snapshot._run()
+    assert conn.closed
+    assert "hunter2" not in str(exc.value) and "db.prod.invalid" not in str(exc.value)
+    assert seen["server_settings"] == {"default_transaction_read_only": "on"}
+
+
+async def test_a_connect_failure_never_prints_the_url(monkeypatch):
+    monkeypatch.setenv(snapshot.ENV, DSN)
+
+    async def connect(*_, **__):
+        raise RuntimeError(f"could not reach {DSN}")
+
+    monkeypatch.setattr(snapshot.asyncpg, "connect", connect)
+    with pytest.raises(SystemExit) as exc:
+        await snapshot._run()
+    msg = str(exc.value)
+    assert "RuntimeError" in msg
+    assert "hunter2" not in msg and "db.prod.invalid" not in msg
+    assert exc.value.__cause__ is None and exc.value.__suppress_context__
+
+
 # ── against the test database ───────────────────────────────────────────────
 
 
@@ -64,7 +122,7 @@ async def _connect():
     return c
 
 
-async def _article(c, event: uuid.UUID | None) -> str:
+async def _article(c, event: uuid.UUID | None, match: str = "entity_overlap") -> str:
     src, raw, art = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     await c.execute(
         "INSERT INTO sources (id, slug, name, source_type) VALUES ($1, $2, $2, 'rss')",
@@ -87,10 +145,11 @@ async def _article(c, event: uuid.UUID | None) -> str:
     if event:
         await c.execute(
             "INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) "
-            "VALUES ($1, $2, $3, 'entity_overlap', false)",
+            "VALUES ($1, $2, $3, $4, false)",
             uuid.uuid4(),
             event,
             art,
+            match,
         )
     return str(art)
 
@@ -118,23 +177,31 @@ async def _window(c) -> str:
 
 
 async def _plant(c, tmp_path, monkeypatch) -> dict:
-    """root R absorbs M (M's member still points at M); X is apart; a4 holds no membership."""
+    """root R absorbs M (M's member still points at M); X is apart; a4 holds no membership.
+    a3 founds X; a1 founded a record since folded into R (apply() left its membership on R,
+    'merged'); a2 is a plain member of M, so its verdicts are no record's."""
     r, m, x = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     for e in (r, m, x):
         await c.execute("INSERT INTO events (id, title) VALUES ($1, 'a record title')", e)
     await c.execute("UPDATE events SET merged_into = $1 WHERE id = $2", r, m)
     a1, a2, a3, a4 = (
-        await _article(c, r),
+        await _article(c, r, "merged"),
         await _article(c, m),
-        await _article(c, x),
+        await _article(c, x, "new_event"),
         await _article(c, None),
     )
+    # X's founder judged M (now R) 0.7 and R 0.99; a1 judged X 0.6 and R 0.9 (the answer that
+    # folded its record into R); a2 founds nothing.
     await c.execute(
         "INSERT INTO event_match_verdicts (article_id, event_id, noul, model, mode) VALUES "
-        "($1, $2, 0.7, 'jev', 'pair'), ($1, $3, 0.99, 'jev', 'attach')",
+        "($1, $2, 0.7, 'jev', 'pair'), ($1, $3, 0.99, 'jev', 'attach'), "
+        "($4, $5, 0.6, 'jev', 'pair'), ($6, $5, 0.1, 'jev', 'attach'), ($4, $3, 0.9, 'jev', 'pair')",
         uuid.UUID(a3),
         m,
         r,
+        uuid.UUID(a1),
+        x,
+        uuid.UUID(a2),
     )
     win = await _window(c)
     await c.execute(
@@ -159,7 +226,7 @@ async def _plant(c, tmp_path, monkeypatch) -> dict:
     )
     monkeypatch.setattr(gold_pairs, "GOLD_PAIRS", {(a1, a2): True, (a1, a3): False, (a1, a4): True})
     monkeypatch.setattr(gold_same_happening, "BATCH_3_CROSSLINGUAL", {(a2, a3): True})
-    monkeypatch.setattr(gold_same_happening, "SILVER_SAME_LANGUAGE", {})
+    monkeypatch.setattr(gold_same_happening, "SILVER_SAME_LANGUAGE", {(a3, a2): False})
     monkeypatch.setattr(gold_labels, "GOLD", {a1: "g1", a2: "g1", a3: "g2", a4: "g2"})
     monkeypatch.setattr(gold_clips, "GOLD", clips)
     return {"r": str(r), "m": str(m), "x": str(x), "a": (a1, a2, a3, a4), "win": win}
@@ -185,14 +252,17 @@ async def test_snapshot_follows_merged_into_and_writes_no_text(tmp_path, monkeyp
         if r["kind"] == "pair"
     }
     assert pairs == {
-        ("gold_pairs", a1, a2): (True, True, None),  # together only through M -> R
-        ("gold_pairs", a1, a3): (
-            False,
-            False,
-            0.7,
-        ),  # a3 judged against M, whose root is a1's; the attach row is not a pair verdict
+        ("gold_pairs", a1, a2): (
+            True,
+            True,
+            0.9,
+        ),  # together only through M -> R, by a1's own answer
+        # both orders on file (0.6 a->b, 0.7 and 0.99 b->a): the merge pass takes the lower
+        ("gold_pairs", a1, a3): (False, False, 0.6),
         ("gold_pairs", a1, a4): (True, None, None),  # a4 is lost, not apart
+        # b->a only (a3's 0.7 on M, whose root is a2's); a2 founds no record, so its 0.1 is not a pair answer
         ("batch3", a2, a3): (True, False, 0.7),
+        ("silver", a3, a2): (False, False, 0.7),  # the same answers joined a->b
     }
     assert {r["article"]: r["event"] for r in rows if r["kind"] == "cluster"} == {
         a1: p["r"],
@@ -208,3 +278,6 @@ async def test_snapshot_follows_merged_into_and_writes_no_text(tmp_path, monkeyp
     assert meta["alive"]["gold_pairs"] == {"asked": 4, "found": 3}
     assert meta["alive"]["gold_clips"] == {"asked": 1, "found": 1}
     assert not [k for r in rows for k in r if k in TEXT_KEYS]
+    written = out.read_text()
+    assert not [t for t in PLANTED_TEXT if t in written]
+    assert not list(tmp_path.glob("*.tmp"))  # written beside the target, then renamed over it

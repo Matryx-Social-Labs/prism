@@ -33,11 +33,13 @@ Z = 1.96
 SMALL_N = (
     30  # below this the figure cell prints "k of n": a rate over a handful reads as more than it is
 )
-# set in the snapshot -> (name, labeller kind, decision suffix)
+LABELS_W = 48  # the labels column: every labels cell fits, shared caveats go to the notes
+# set in the snapshot -> (name, labeller, decision suffix, Wilson bound). gold_pairs' together
+# pairs come from a few seed articles (53 from 24): not independent. Silver is model agreement.
 PAIR_SETS = {
-    "gold_pairs": ("gold_pairs", "human", ""),
-    "batch3": ("same_happening BATCH_3", "human", " xlang"),
-    "silver": ("same_happening SILVER", "silver", " silver"),
+    "gold_pairs": ("gold_pairs", "human", "", False),
+    "batch3": ("same_happening BATCH_3", "human", " xlang", True),
+    "silver": ("same_happening SILVER", "model agreement", " silver", False),
 }
 
 QUOTES = "quote attribution"
@@ -122,10 +124,12 @@ def rows() -> list[dict]:
 
 # Stored rows: what production holds today (evals/datasets/prod_snapshot.jsonl), against the same
 # labels. No threshold replays the membership and no PR's code produces it, so none is gated: the
-# movement shows in the snapshot's diff and in this table.
+# movement shows in the snapshot's diff, and tests/test_eval_quality.py pins its (k, n).
 
 
-def _stored(decision: str, labels: str, k: int, n: int, threshold: str = "stored") -> dict:
+def _stored(
+    decision: str, labels: str, k: int, n: int, threshold: str = "stored", wilson: bool = True
+) -> dict:
     return {
         "decision": decision,
         "labels": labels,
@@ -133,26 +137,37 @@ def _stored(decision: str, labels: str, k: int, n: int, threshold: str = "stored
         "k": k,
         "n": n,
         "gated": False,
+        "wilson": wilson,
     }
 
 
-def _pair_rows(pairs: list[dict], set_: str, prod: str) -> list[dict]:
+def _pair_rows(pairs: list[dict], set_: str) -> list[dict]:
     """P and R of stored membership on one pair set. A pair with an article no longer in
     production (together null) is excluded, never counted apart. A row with n = 0 (no pair
     together, so no precision) is not printed."""
-    name, kind, suffix = PAIR_SETS[set_]
-    mine = [p for p in pairs if p["set"] == set_]
-    alive = [p for p in mine if p["together"] is not None]
-    labels = f"{name} {kind}, {prod}, {len(mine) - len(alive)} lost"
+    name, kind, suffix, bound = PAIR_SETS[set_]
+    alive = [p for p in pairs if p["set"] == set_ and p["together"] is not None]
     both = sum(p["together"] and p["label"] for p in alive)
     out = [
-        _stored(f"stored records P{suffix}", labels, both, sum(p["together"] for p in alive)),
-        _stored(f"stored records R{suffix}", labels, both, sum(p["label"] for p in alive)),
+        _stored(
+            f"stored records P{suffix}",
+            f"{name} {kind}",
+            both,
+            sum(p["together"] for p in alive),
+            wilson=bound,
+        ),
+        _stored(
+            f"stored records R{suffix}",
+            f"{name} {kind}",
+            both,
+            sum(p["label"] for p in alive),
+            wilson=bound,
+        ),
     ]
     return [r for r in out if r["n"]]
 
 
-def _merge_judge(pairs: list[dict], prod: str) -> dict:
+def _merge_judge(pairs: list[dict]) -> dict:
     # correlation.merge._floor() is this unless MERGE_MIN is set (only tools/merge_duplicates --min
     # does); read the setting the same way rather than import merge.py's numpy/sqlalchemy stack.
     floor = get_settings().prism_event_verify_min
@@ -166,77 +181,101 @@ def _merge_judge(pairs: list[dict], prod: str) -> dict:
     ]
     return _stored(
         "merge judge silver",
-        f"same_happening SILVER silver replay, {prod}",
+        "SILVER model agreement, merge-pass pairs only",
         sum(p["label"] for p in kept),
         len(kept),
         f"{floor:g}",
+        wilson=False,
     )
 
 
-def _cluster_rows(clusters: list[dict], prod: str) -> list[dict]:
-    """Pairwise P and R over article pairs (same stored root record vs same label), with
-    cluster_metrics' B3 in the labels cell. Pairs inside a cluster are not independent, so
-    no Wilson bound: it would claim precision the set does not have."""
+def _cluster_rows(clusters: list[dict]) -> list[dict]:
+    """Pairwise P and R over article pairs: same stored root record vs same label."""
     alive = [c for c in clusters if c["event"] is not None]
-    pred = {c["article"]: c["event"] for c in alive}
-    gold = {c["article"]: c["label"] for c in alive}
 
     def pairs(groups: Counter) -> int:
         return sum(math.comb(m, 2) for m in groups.values())
 
     both = pairs(Counter((c["event"], c["label"]) for c in alive))
-    s = score(pred, gold)
-    labels = (
-        f"gold_labels human, {prod}, {len(clusters) - len(alive)} lost, B3 P {s.b3_precision:.3f}"
-        f" R {s.b3_recall:.3f}, {s.predicted_clusters} vs {s.gold_clusters} clusters,"
-        " pairs, not independent"
+    stored, labelled = (
+        pairs(Counter(c["event"] for c in alive)),
+        pairs(Counter(c["label"] for c in alive)),
     )
     return [
-        {
-            **_stored("stored clusters P", labels, both, pairs(Counter(pred.values()))),
-            "wilson": False,
-        },
-        {
-            **_stored("stored clusters R", labels, both, pairs(Counter(gold.values()))),
-            "wilson": False,
-        },
+        _stored(
+            "stored clusters P", "gold_labels human, article pairs", both, stored, wilson=False
+        ),
+        _stored(
+            "stored clusters R", "gold_labels human, article pairs", both, labelled, wilson=False
+        ),
     ]
 
 
-def _clip_judge(clips: list[dict], prod: str) -> dict:
+def _clip_judge(clips: list[dict]) -> dict:
     judged = [c for c in clips if c["verdict"] is not None]
     attached = [c for c in judged if c["verdict"] == "event"]
+    refused = sum(c["label"] == "y" and c["verdict"] != "event" for c in judged)
     return _stored(
         "clip judge",
-        f"gold_clips human, {prod}, {len(clips) - len(judged)} unjudged",
+        f"gold_clips human, near-floor sample, {refused} y refused",
         sum(c["label"] == "y" for c in attached),
         len(attached),
         "event",
     )
 
 
-def stored_rows() -> list[dict]:
+def _snapshot() -> tuple[str, dict[str, list[dict]]]:
     snap = _labels(PROD_SNAPSHOT, f"; run {SNAPSHOT_CMD}")
     taken = next((r["taken"] for r in snap if r["kind"] == "meta"), None)
     if taken is None:
         raise SystemExit(f"evals.quality: {PROD_SNAPSHOT} has no meta row, so its date is unknown")
-    prod = f"prod {taken}"
     kinds = {kind: [r for r in snap if r["kind"] == kind] for kind in ("pair", "cluster", "clip")}
-    pair_rows = [r for set_ in PAIR_SETS for r in _pair_rows(kinds["pair"], set_, prod)]
+    if not any(kinds.values()):
+        raise SystemExit(
+            f"evals.quality: {PROD_SNAPSHOT} has no pair, cluster or clip rows; run {SNAPSHOT_CMD}"
+        )
+    return taken, kinds
+
+
+def stored_rows() -> list[dict]:
+    _, kinds = _snapshot()
     return [
-        *pair_rows,
-        *_cluster_rows(kinds["cluster"], prod),
-        _merge_judge(kinds["pair"], prod),
-        _clip_judge(kinds["clip"], prod),
+        *(r for set_ in PAIR_SETS for r in _pair_rows(kinds["pair"], set_)),
+        *_cluster_rows(kinds["cluster"]),
+        _merge_judge(kinds["pair"]),
+        _clip_judge(kinds["clip"]),
+    ]
+
+
+def stored_notes() -> list[str]:
+    """What every stored row shares, printed once under the table."""
+    taken, kinds = _snapshot()
+    pairs, clusters, clips = kinds["pair"], kinds["cluster"], kinds["clip"]
+    lost = ", ".join(
+        f"{s} {sum(p['together'] is None for p in pairs if p['set'] == s)}" for s in PAIR_SETS
+    )
+    alive = [c for c in clusters if c["event"] is not None]
+    b3 = score({c["article"]: c["event"] for c in alive}, {c["article"]: c["label"] for c in alive})
+    unjudged = sum(c["verdict"] is None for c in clips)
+    return [
+        f"* stored rows: production on {taken} (datasets/prod_snapshot.jsonl), never gated",
+        f"* lost from production, left out (never counted apart): {lost} pairs;"
+        f" gold_labels {len(clusters) - len(alive)} articles; gold_clips {unjudged} unjudged",
+        f"* gold_labels B3 P {b3.b3_precision:.3f} R {b3.b3_recall:.3f},"
+        f" {b3.predicted_clusters} stored vs {b3.gold_clusters} labelled clusters",
+        "* no Wilson bound on gold_pairs or clusters (pairs share articles), nor on silver rows"
+        " (model labels against a model judge)",
+        "* merge judge: the lower of the two orders' answers where one record's founder was asked,"
+        " as correlation/merge.py reads them",
     ]
 
 
 def _line(r: dict) -> str:
-    small = r["n"] < SMALL_N
-    lb = None if small or not r.get("wilson", True) else wilson_lower(r["k"], r["n"])
-    p = f"{r['k']} of {r['n']}" if small else f"{r['k'] / r['n']:.3f}"
+    counts = r["n"] < SMALL_N or r["k"] == 0  # "0 of n" says more than "0.000 0.000"
+    lb = None if counts or not r.get("wilson", True) else wilson_lower(r["k"], r["n"])
+    p = f"{r['k']} of {r['n']}" if counts else f"{r['k'] / r['n']:.3f}"
     return (
-        f"{r['decision']:<24} {r['labels']:<42} {r['threshold']:>9} {r['k']:>4} {r['n']:>4} {p:>9}"
+        f"{r['decision']:<24} {r['labels']:<{LABELS_W}} {r['threshold']:>9} {r['k']:>4} {r['n']:>4} {p:>9}"
         f" {'-' if lb is None else f'{lb:.3f}':>8}  {'gated' if r['gated'] else 'not gated'}"
     )
 
@@ -271,10 +310,11 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     current = rows() + stored_rows()
     print(
-        f"{'decision':<24} {'labels':<42} {'threshold':>9} {'k':>4} {'n':>4} {'k/n':>9} {'wilson95':>8}  gate"
+        f"{'decision':<24} {'labels':<{LABELS_W}} {'threshold':>9} {'k':>4} {'n':>4} {'k/n':>9} {'wilson95':>8}  gate"
     )
     for r in current:
         print(_line(r))
+    print("\n".join(stored_notes()))
     if args.write_baseline:
         args.write_baseline.write_text(json.dumps(_gated(current), indent=2) + "\n")
     return compare(current, json.loads(args.baseline.read_text())) if args.baseline else 0
