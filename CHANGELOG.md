@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.165] - 2026-12-14
+
+### Fixed — the Python lock clears the critical and high advisories (T-093 phase 1)
+Lock only (`uv.lock`); `pyproject.toml` is unchanged. Clears 88 of the 89 open Dependabot alerts on Python
+packages, all 6 critical and all 27 high among them.
+- **pillow 12.3.0 → 13.0.0** (5 critical, 24 high, 14 medium). **fastembed 0.8.0 → 0.9.1** moves with it:
+  every fastembed before 0.9.1 caps pillow below 13. Embeddings from the e5-base model are unchanged
+  (cosine 1.0 against 0.8.0, largest difference 6e-9), and so is the image hash.
+- **certifi 2026.6.17 → 2026.10.18** (1 critical). **urllib3 2.7.0 → 2.8.0** (2 high, 1 medium).
+- **filelock 3.29.7 → 4.3.0** (1 high, 10 medium, 25 low; no 3.x release has the fix). Prism does not call it.
+  huggingface-hub uses it to lock the model downloads.
+- **mako 1.3.12 → 1.4.2**, **lxml-html-clean 0.4.5 → 0.4.7** (medium). **opentelemetry-api 1.43.0 →
+  1.45.2** (medium); the rest of the opentelemetry set langfuse uses moves with it, and two of its new
+  packages come in (`opentelemetry-exporter-http-transport`, `opentelemetry-exporter-otlp-common`).
+- Still open: setuptools 84.0.0 (1 low), a build tool that is not installed in production.
+
 ## [0.0.141.164] - 2026-12-14
 
 ### Added — a browser can register for push notifications; nothing is sent yet (T-036-b phase 1)
