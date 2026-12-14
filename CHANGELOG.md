@@ -3,6 +3,15 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.136] - 2026-12-14
+
+### Fixed — web cuts land on whole Indian-script characters (T-064-e)
+- **The share card's headline** is cut on the shared character rule, so a Kannada or Gurmukhi card no longer
+  ends on a consonant with a hanging virama before the "…".
+- **The X draft** still budgets in code points (X's count) but cuts between whole characters, never between a
+  consonant and its vowel sign.
+- **The outlet monogram** picks its small face by character count, not UTF-16 length.
+
 ## [0.0.141.135] - 2026-12-14
 
 ### Fixed — a feed that prints a 12-hour clock with no AM or PM is read against the time we saw it, behind `PRISM_CLOCK12_FIX` (T-021-b)
