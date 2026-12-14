@@ -1,6 +1,6 @@
 # Templates: the kinds of page and the tracks they use
 
-Design System v3, direction D, phase 3a (T-082). One section per kind of page that d/ draws. Each says what the kind
+Design System v3, direction D, phase 3a (T-082); the hub, phase 3b-i. One section per kind of page that d/ draws. Each says what the kind
 is for, which tracks of the shell it uses at each of the five size classes ([`shell.md`](shell.md)), what a second
 track holds and from what width, what is first on screen, and the worst cases. The pages in
 `docs/design/v3/directions/d/` are the truth; the page notes in [`../pages/`](../pages/) give each page's behaviour and
@@ -209,8 +209,91 @@ and last with its consequence (https://mobbin.com/screens/fcbe23bc-052e-4676-8c6
 
 **In d/:** `account.html`, `plus.html`.
 
-## Not yet drawn (phase 3b)
+## Hub: one subject's home
 
-- **Hub:** an entity, sector, state or day page; chart rows under section heads.
+Phase 3b-i. Six kinds share one template: an entity (a person or an organisation), a sector, a subject, a state,
+the state index and a day. Every kind is a `record` page in spec 05's sense: the top bar holds the way back, named for
+where it goes ("Back to Today", "Back to States", "Back to Archive"), and Share; at compact the five are behind Menu
+(README 99). The page's behaviour is in [`../pages/hub.md`](../pages/hub.md); its figures in
+[`../measurements/phase-3b-i.md`](../measurements/phase-3b-i.md).
+
+**For.** See what has been reported about one subject, and how widely, and keep it: the name, one line of facts, at
+most one control, then its list of happenings as chart rows under section heads.
+
+| class | tracks |
+|---|---|
+| compact | one column on the 20 margin: the header (the name as `h1` at `fs-7`, one step down past about 40 characters and for a day's date; the facts line; Follow on the `h1` line when it fits, else at the facts line's end), then the list, then the rest as plain sections |
+| medium, under two-track | one column on the 40 margin, as compact |
+| medium, from two-track | entity, state and day: two tracks at 1.6 : 1, the second at least `component.shell.rail` (264), the gap `primitive.space.6`; the header spans both; the list in the first track, the rest in the second. Sector, subject and the state index: one track of `component.shell.search-column` (760) at the start edge, the rest margin |
+| expanded | as medium from two-track; the gap `primitive.space.8`; the `h1` at `fs-8`, one step down (`fs-7`) for a long name and a day's date |
+| large | as expanded; the gap `primitive.space.9` |
+| xlarge | as large inside the 1600 cap |
+
+**Order of blocks, per kind.** The DOM order is always the header, the list, then the rest; from 47.5rem grid
+placement alone moves the rest into the second track, so the reading order never changes with the width.
+- **Entity:** the name; "As the reports put it: {role}"; the facts line `{n} stories · {q} quotes · {r} reported`
+  (the last two link to the quotes) with Follow; "Reports", newest first, the latest 30, then "Older stories"; then
+  "What {name} said" (beside the list from 47.5rem, not sticky). One record or no quotes: one track at every width.
+- **Sector:** the name and Follow; one line of sub-topic links ending in "{n} more"; the list, with the scope chips
+  (All · National · World · the reader's state) on its section head. No facts line and no count (README 106).
+- **Subject:** the name; the facts line (the ancestor as a link, then `{n} stories`) with Follow; the child links;
+  the list.
+- **State:** the name; the facts line `{n} stories from two or more outlets · last {d} days` with Follow; the desks
+  sentence; "Reported by two or more outlets" (the newest 60, most outlets first); "One source so far" (the newest
+  20); Subjects, their counts summing to the header's; "Quoted in {name} stories". From 47.5rem the desks sentence
+  heads the second track under a 2 px rule, and Subjects and Quoted follow it, sticky in their own track.
+- **State index:** "News by state" and its one sentence; States, then Union territories, each a list of places in
+  the record voice with one count each, alphabetical, never ranked.
+- **Day:** the date with its weekday; the facts line (two or more outlets · one outlet, counted but not listed ·
+  languages) and the reading note; the pager (previous day · Every day · next day or Today's stories), under the
+  facts at compact and on the `h1` line from 47.5rem; one group a subject, largest first, five rows each with the
+  rest revealed in place; the pager again at the foot. From 47.5rem "By subject" (names only, linking to the groups)
+  sits in the second track, sticky; under 47.5rem it is not drawn.
+
+**What spans.** The header, at every width from 47.5rem. Nothing else crosses both tracks.
+
+**What sits beside, from 47.5rem.** Only the page's own sections: the quotes beside an entity's list; the desks,
+Subjects and the speakers beside a state's; "By subject" beside a day's groups. A short second track stays beside a
+long list, sticky in its own track with its own scroll (`100dvh` less twice `primitive.space.4`); under 480 px high
+it is static. It covers nothing, so it is not a pinned bar (DESIGN.md Density).
+
+**What is absent, and why.**
+- **No rail** at any width (README 102). A rail from 1024 only reversed the composition at 1024 (R3), and a hub has
+  no list of its own to hop between: the facts line's links are its index.
+- **No second track on a sector, a subject or the state index.** None has evidence of its own; all-time topic counts
+  beside today's list are related reading.
+- **No Follow on a day.** A day is not a subject.
+- **No portrait, crest, map, banner or photograph.** The product has none for a person, an organisation or a place,
+  and a hub row carries none.
+- **No tabs.** Sections are plain heads; sub-topics and a state's subjects are links; the scope is the one chip row.
+- **No "Developing" rail on a subject.** Related reading (brief Q7), not the page's own content.
+
+**First on screen.** The name, the facts line, Follow and the first row's headline. At 390 × 844 in English the first
+headline starts at 38.7% (entity), 42.2% (sector), 42.0% (subject), 42.5% (state) and 38.9% (day); at 768 × 1024 at
+30.2 to 35.5%; at 1440 × 900 at 34.4 to 44.2%. Over 40%: sector, subject and state at 390, the long name at 390
+(41.2), Hindi and Urdu at 390, every kind at 1024 × 768, entity, sector and subject at 1440 × 900, and every kind on
+short screens (320 × 640, 844 × 390). Each miss, with its ruling, is in phase-3b-i.md; the remainder is carried to 4b.
+
+**Worst cases.**
+- One record (`case=one`): one track at every width; the first headline at 31.9% at 390.
+- A long name (`case=long`, 72 characters, from `entity-org-longname`): one step down; 41.2% at 390.
+- Empty (`state=empty`): the header with no count, the live empty sentence, the page's other real sections and Follow.
+- Urdu at 390: the state's desks sentence wraps to four lines (50.5%).
+- 200% text at 320 and 768: 0 px sideways; Follow takes its own line.
+
+**References** (`~/prism-program/design-refs/layouts/hub.md`, `products/hub-live-sites.md`): Medium's topic page, the
+name, counts as numbers and one Follow above the list (https://mobbin.com/screens/55d72d42-492b-4376-bae0-7e1b9d6fea49);
+Matter's person page, the list is the page under a one-block header
+(https://mobbin.com/screens/026a6d38-6e0a-47d0-bb40-e174715d67bb); Perplexity Finance's company page, facts beside the
+feed, never above it (https://mobbin.com/screens/65e48bb5-94a0-436f-8938-3c33ea6ea281). The day: Wikipedia's Current
+events day page and The Guardian's day archive (live, not from Mobbin): the date as heading, previous and next day,
+plain topic heads, no count (ours adds the printed count). The tablet tier is from live sites only: Mobbin has no
+tablet screens.
+
+**In d/:** `hub.html?kind=entity|sector|subject|state|states|day` (`case=one|long|thin`, `follow=on`,
+`state=loading|empty|error`, `lang=hi|ur`, `lens`, `text=200`).
+
+## Not yet drawn (phase 3b-ii)
+
 - **Marketing:** the landing (`/`) and `/about`.
 - **Sign-in form:** Google and email, the emailed code step.

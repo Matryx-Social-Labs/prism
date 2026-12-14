@@ -426,6 +426,59 @@ Phase 3a, the layout system (rulings P1 to P12 and R1 to R9, 2026-12-14; [`../la
     `component.photo.dissolve-under-masthead`). Why: AA is a fixed rule; the five over the photograph were at p5 1.19
     (worst of 21, 1024 dark). This changes the chosen desktop by the least that passes (worst now 4.87); filed as a request to the founder (see the task file's Result — phase 3a).
 
+Phase 3b-i, the hub (orchestrator's rulings, the critic's hybrid and the advisor's conditions, 2026-12-14;
+[`../pages/hub.md`](../pages/hub.md), [`../layouts/templates.md`](../layouts/templates.md) Hub,
+[`../measurements/phase-3b-i.md`](../measurements/phase-3b-i.md)):
+
+99. **Every hub kind is a `record` page** (Q1): entity, sector, subject, state, the state index and a day carry the top
+    bar (the way back named for where it goes, Share) and the five behind Menu at compact. Why: none is one of the
+    five, and spec 05 already lists a person or subject page as a record page.
+100. **On a hub the list leads, at every width and on every kind** (critique ruling 2): the DOM order is the header,
+    the list, then the rest. Why: quotes first put an entity's first row at 83.2% of a 390 phone; the facts line's
+    quote count is the way to the quotes, and a quote never sits between rows (24).
+101. **From 47.5rem an entity, a state and a day take two tracks at 1.6 : 1, the second at least the rail (264), the
+    header spanning both; a sector, a subject and the state index keep one 760 track.** The layout is the same at every
+    width from 47.5rem. Why: one rule across the widths, so nothing reverses at 1024 (R3), and a second track only
+    where the page has its own evidence for it.
+102. **No rail on a hub** at any width (B set aside). Why: a rail from 1024 reversed the composition at 1024, and a
+    day's rail of days was navigation to other pages; the facts line's links are the hub's index.
+103. **Follow is on person, subject, sector and place hubs, never on a day.** A place is a state or a country (the
+    founder, 2026-12-14, request 20261214-194605); hot topics under a place, followable on their own, come later.
+    Why: a reader keeps a subject, a day is not one. Spec 02 names person, subject and company only and is not amended
+    here: place as a followable kind goes to T-035, T-050 and T-083 in a note.
+104. **On a hub, Follow's panel holds `Unfollow` alone, and focus goes to it** (spec 02; critique HIGH 13). `UI.follow`
+    takes `plain`, and the opener focuses the switch where there is one, else `Unfollow`. Why: alerts are per story;
+    the per-page try/catch round a missing switch hid the fault.
+105. **A day prints five rows a group, "the 5 with most outlets of {n}", and reveals the rest in place** (ruling 3),
+    with the pager at the top and the foot. Why: 357 rows stood before the foot pager (A, B), or 317 were stranded
+    behind a link to `#` (C); the rows are in the reply, so the reveal fetches nothing.
+106. **No count on a sector's header until the API has a window count** (ruling 5). Why: the all-time 28,344 over
+    today's list was a misleading count; the sub-line's "the latest 60" is the list's count.
+107. **A hub under a lens renders as Reader until the API carries a per-row lens field** (ruling 8): the lens bar stays,
+    nothing is marked, no scope line. The field is a condition of shipping hubs (the advisor). Why: a ticker is not a
+    lens reading, "No {Lens} reading here" would itself be unproven, and a switch that changes nothing reads as broken.
+108. **A hub row has no whose-headline line until the API names the headline's outlet** (ruling 6), and its count is
+    named `{n} outlets`. Why: never guess the outlet from `outlets[0]`; the kit's `{k} of the 41` was a fixture number in
+    21 of 21 row names (critique CRITICAL 1).
+109. **A quote set in its script's own face is the same style as the italic Latin quote**: a style count excludes
+    per-script variants (MEDIUM 16). Why: one role with a per-script family (DESIGN.md Type); the entity hub is 9
+    styles under that rule, inside ruling 7.
+110. **A link inside a sentence reaches 44 px by padding with an equal negative margin**, at most one link a sentence,
+    8 px from other controls (critique ruling 4). Why: README 11 has no inline exemption, and the padding costs no
+    layout.
+111. **The entity hub's "What {name} said" is a fourth place for a quote**: quote.md's form, no card, its attribution
+    without the speaker (the heading names him), and "From {event}" linking to the record. Why: the live page has it;
+    the section is the speaker's own.
+112. **Follow sits on the `h1`'s line when the name keeps its lines, else at the facts line's end; from 47.5rem at the
+    facts line's end**, on its own line only at 200% text or on an empty entity. Why: Follow beside what it follows,
+    never a screen away (C at 1440) and never a row of its own on a phone.
+113. **The empty hub keeps its header and prints no count; the error keeps the header too** (ruling 7). Why: the name
+    says where the reader is; a count above "No story…" contradicted it (C's Sikkim).
+114. **One chip row on a hub: the scope on a sector's list head** (Q5). Sub-topics, child subjects and a state's
+    subjects are links, not chips. Why: one chip row a screen (Density), and a chip filters only the list it sits over.
+115. **A Marathi candra A typed as U+0905 U+0945 is drawn as U+0972 at display only**; the data stays verbatim. Why:
+    every shaper draws the do-not-use pair with a dotted circle; the advisor made it a condition for quotes on hubs.
+
 ## Size classes
 
 DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them; the whole system is

@@ -727,8 +727,8 @@ T-046's words.
 1. **The founder's phone test of the droplet** on a mid-range Android: its cost there is unmeasured (system.md
    §7). If a phone needs it, the cheaper form crossfades two pre-painted rim layers by opacity.
 2. **Still to come, by phase** (T-082): 2c partly built components; 2d new components; 3 layouts and templates
-   (`docs/design/v3/layouts/`: 3a wrote the shell and the templates for the kinds D draws; 3b adds the hub, marketing
-   and sign-in templates); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews and the reshoot. Phase
+   (`docs/design/v3/layouts/`: 3a wrote the shell and the templates for the kinds D draws; 3b-i drew and wrote the
+   hub, `pages/hub.md` and `measurements/phase-3b-i.md`; 3b-ii adds the marketing and sign-in templates); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews and the reshoot. Phase
    2a's frame components and phase 2b's reading components are in `docs/design/v3/components/`; their measurements
    are in `docs/design/v3/measurements/` (`phase-2a.md`, `phase-2b.md`).
 3. **For the founder:**
@@ -788,3 +788,18 @@ T-046's words.
    - (4b) an Urdu headline inside an English page aligns to the page's start edge, as the tokens.css rule builds it
      (critic L2); the empty band beside Today's hero figure at 1440 (critic L6);
    - (T-040) margin tokens per class: only `margin-medium` exists (`layouts/shell.md`).
+   - (4b) the hub's first headline past 40% (`measurements/phase-3b-i.md`), what the 3b-i fix round's cuts leave: at
+     390 × 844 the long name 41.2% and Hindi and Urdu on every kind 41.2 to 50.5% (the Urdu state 50.5, its desks
+     sentence on four lines); every kind at 1024 × 768, 40.3 to 58%; entity, sector and subject at 1440 × 900, 40.7 to
+     49.5%; the short medium (600 to 1000 × 800) 40.3 to 48.4%; every kind at 320 × 640 and 844 × 390, 49.3 to 99.7%
+     (masthead and top bar take 104 px before the `h1`: a rule for short screens is needed). Before the fix round
+     sector, subject and state at 390 in English were 42.2, 42.0 and 42.5%. Open: carried to 4b;
+   - (T-050, T-035) the hub's conditions before it ships in the product (`pages/hub.md`): Follow on a person, subject,
+     sector and place, where a place (a state or a country) is a new followable kind the founder agreed on 2026-12-14
+     and spec 02 is not yet amended for it; a real empty reply for each kind;
+   - (T-083) the hub's other conditions: a per-row lens field, without which a hub cannot ship with the lens bar live
+     (the advisor's condition); a window count for a sector; the outlet a row's headline belongs to (T-046 names it);
+     a scope filter on the sector list; the day archive's address; the Marathi display mapping (U+0905 U+0945 to
+     U+0972) in the product before quotes ship on hubs;
+   - (4a) D's floating bar on a short page sits mid-screen above the footer (the hub's empty day and empty state;
+     critique MEDIUM 21): a shell fix.
