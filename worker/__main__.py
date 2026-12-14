@@ -74,7 +74,7 @@ SWEEP_INTERVAL_S = 5
 # commit, so a worker that starts first would name a column that does not exist
 # yet. It waits for the newest column it names; move this with the next migration
 # that adds one the worker writes. Past the ceiling it exits for a platform restart.
-SCHEMA_COLUMN = ("sources", "enabled")  # T-015: the collector and classification read the registry
+SCHEMA_COLUMN = ("notification_log", "dedupe")  # T-036: the notify tick writes the log
 SCHEMA_WAIT_S = 600
 SCHEMA_POLL_S = 5
 
@@ -441,15 +441,26 @@ async def main(stages: list[str]) -> None:
         # idle signed-out readers, daily.
         async def _purge_reader_state() -> None:
             from common.readers import purge
+            from notify.run import purge as purge_notifications
 
             async with _scope() as s:
                 reads, devices = await purge(s)
-            if reads or devices:
-                logger.info("reader_state_purged", reads=reads, devices=devices)
+            async with _scope() as s:  # its own transaction: a failure here keeps the purge above
+                told = await purge_notifications(s)
+            if reads or devices or told:
+                logger.info("reader_state_purged", reads=reads, devices=devices, notifications=told)
 
         scheduler.add_job(
             _purge_reader_state, IntervalTrigger(hours=24), id="reader_state_purge", max_instances=1, coalesce=True,
             next_run_time=datetime.now(UTC) + timedelta(minutes=10),
+        )
+        # Notifications (notify/, T-036): what each reader would be told, every 5 minutes.
+        # A no-op unless PRISM_NOTIFY=dry_run; nothing is sent until T-036-b.
+        from notify.run import tick as notify_tick
+
+        scheduler.add_job(
+            notify_tick, IntervalTrigger(minutes=5), id="notify", max_instances=1, coalesce=True,
+            next_run_time=datetime.now(UTC) + timedelta(seconds=180),
         )
         scheduler.add_job(
             _reconcile_billing, IntervalTrigger(minutes=60), id="billing_reconcile", max_instances=1, coalesce=True,

@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.140] - 2026-12-14
+
+### Added — notifications, in dry run (T-036)
+- **What each reader would be told is decided every 5 minutes and written down; nothing is sent.** With
+  `PRISM_NOTIFY=dry_run` on the worker, `notify/` writes to `notification_log`: a follow alert when a story the
+  reader follows (alerts on) gains a record two or more outlets reported, titled with a headline an outlet
+  printed and its counts (no outlet line, no alert; never a Prism-written title); the daily edition trigger
+  from the reader's chosen time ("Today: n stories · lead reported by k outlets in l languages"), only while
+  the edition is served; and one morning digest of what was held.
+- **The policy is in code from the first send:** quiet hours 22:00–07:00 in the reader's time, at most 3 follow
+  alerts a reader a day, the overflow and the night held into a 07:00 digest; a merged record is not a second
+  alert; one record in two followed stories is told once.
+- **Founders read the dry run** at `GET /api/v1/admin/notifications` (the rows, the most follow alerts any reader
+  would have had in a day, and alerts under two outlets, which must be 0). The log is kept 30 days.
+- New table `notification_log`, kept per reader (a browser's rows move to the account at sign-in); migration
+  `7c41d2a9e5f0`. The worker now waits for it at boot. Every reader is read in IST and English until devices
+  carry a zone and language: the senders, device registration and `live` are T-036-b.
+
 ## [0.0.141.138] - 2026-12-14
 
 ### Fixed — the API's fallback outlet code takes whole Indian-script characters (T-064-f)

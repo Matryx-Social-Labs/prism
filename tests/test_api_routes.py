@@ -119,6 +119,7 @@ EXPECTED = {
     # The product's numbers for founders and investors (api/routes/admin_metrics.py).
     ("GET", "/api/v1/admin/metrics"),
     ("GET", "/api/v1/admin/metrics/weekly.csv"),
+    ("GET", "/api/v1/admin/notifications"),
     ("GET", "/api/v1/admin/coverage"),
     ("GET", "/api/v1/admin/spend"),
     ("GET", "/api/v1/admin/pipeline"),

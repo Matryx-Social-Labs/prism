@@ -202,6 +202,10 @@ class Settings(BaseSettings):
     # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
     # GET /api/v1/edition 404s) | live (served).
     prism_edition: Literal["off", "shadow", "live"] = "off"
+    # Notifications (notify/, T-036), on the worker's 5-minute tick: off | dry_run (what each reader
+    # would be told is written to notification_log, read at /api/v1/admin/notifications; nothing
+    # is sent). `live` comes with the senders (T-036-b).
+    prism_notify: Literal["off", "dry_run"] = "off"
     # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
     # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
     # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).

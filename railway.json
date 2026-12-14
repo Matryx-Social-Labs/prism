@@ -12,6 +12,7 @@
       "personalization/**",
       "podcasts/**",
       "xposts/**",
+      "notify/**",
       "agent/**",
       "api/**",
       "worker/**",
