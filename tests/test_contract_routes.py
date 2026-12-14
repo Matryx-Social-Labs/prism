@@ -62,7 +62,7 @@ PATHS = {
 # on a real item. Not here, and why: the market digest (Redis board or an LLM read), a hub's speakers
 # (a person quoted in two records of the state), and the weekly digest (it has no list).
 NON_EMPTY = {
-    "events_get_event": ("regions", "sources", "claims", "perspectives", "impacts", "clips", "x_posts", "corrections"),
+    "events_get_event": ("regions", "sources", "claims", "impacts", "clips", "x_posts", "corrections"),
     "trending_trending_story": ("cast", "photos", "outlets", "developments", "related"),
     "trending_trending_story_developments": ("developments",),
     "hubs_state_hub": ("items", "subjects", "languages"),
@@ -163,6 +163,7 @@ async def world(monkeypatch):
             claim = {"speaker": person, "quote_text": QUOTE, "quote_start": BODY.index(QUOTE)}
             await s.execute(text("INSERT INTO enrichments (id, article_id, summary, shared_fields) VALUES (gen_random_uuid(), :a, 's', CAST(:c AS jsonb))"),
                             {"a": article, "c": json.dumps({"claims": [claim]})})
+            # A legacy row (T-004-b): the record serves `perspectives` empty all the same.
             await s.execute(text("INSERT INTO perspectives (id, event_id, label, origin_country, summary, member_articles) "
                                  "VALUES (gen_random_uuid(), :e, 'Contract view', 'IN', 's', ARRAY[CAST(:a AS uuid)])"), {"e": str(event), "a": article})
             await s.execute(text("INSERT INTO impacts (id, event_id, entity_id, effect, direction, horizon, confidence) "
@@ -216,6 +217,15 @@ async def world(monkeypatch):
             await s.execute(text("DELETE FROM event_revisions WHERE event_id = ANY(CAST(:e AS uuid[]))"), {"e": record_ids})
             for table, column in (("articles", 2), ("raw_items", 1), ("sources", 0)):
                 await s.execute(text(f"DELETE FROM {table} WHERE id = ANY(:i)"), {"i": [r[column] for r in reports]})
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_legacy_perspectives_row_is_served_as_an_empty_list(world):
+    names, token = world
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get(f"/api/v1/events/{names['event']}", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200, r.text
+    assert r.json()["perspectives"] == []
 
 
 def _served_as(model, body: dict) -> None:

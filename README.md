@@ -17,7 +17,7 @@ flowchart LR
     G --> X[full text + extraction<br/>English headline, summary,<br/>entities, verbatim quotes]
     X --> E[events<br/>one happening, every report]
     E --> S[stories<br/>developing arcs, trending]
-    E --> A[analysis<br/>briefs, perspectives, impacts]
+    E --> A[analysis<br/>briefs, impacts]
     S --> W[readprism.news]
     A --> W
     E --> W

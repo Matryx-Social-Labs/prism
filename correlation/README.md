@@ -9,7 +9,7 @@ and the stories they belong to.
 - `verify.py` — the verified tier's judge and verdict log (`event_match_verdicts`)
 - `consumer.py` — attach or found an event under one advisory lock; canonical title
   (Prism's English headline); entity upsert and fold; projection rebuild; the debounced
-  analysis sweeper (perspectives, impacts, lens briefs)
+  analysis sweeper (impacts, lens briefs)
 - `threads.py` — causal and follow-up links between events (`event_links`)
 - `stories.py`, `story_merge.py` — the story layer: every record joins one persistent story on
   the judge's word or founds one; an hourly pass merges stories that are the same

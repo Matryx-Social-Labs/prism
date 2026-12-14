@@ -117,7 +117,7 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 | 4 | Record match | `correlation/consumer.py` `_attach`, `correlation/clustering.py` | Under the global lock `correlation.match_or_create`: CVE id, URL, fuzzy tiers, then the verified tier (`correlation/verify.py`, a Jev judge over gist-embedding candidates). `PRISM_EVENT_VERIFY` and `PRISM_EVENT_ESCALATE` set the mode. Attach to a record or found one |
 | 5 | Projection and spelling fold | `correlation/consumer.py`, `correlation/variants.py` | The record's projection is rebuilt from all members; `PRISM_ENTITY_VARIANTS` gates the entity spelling fold |
 | 6 | Story assignment | `correlation/stories.py` `assign_story` | Called from the analysis sweeper after a 90-second debounce. Candidate stories, one Jev call (part of, and facet). Held under the advisory lock `stories.assign`. `PRISM_STORIES` gates it |
-| 7 | Record analysis | `correlation/consumer.py` `_analyze_event` | At member counts in a fixed set, one LLM call writes perspectives, impacts and lens briefs |
+| 7 | Record analysis | `correlation/consumer.py` `_analyze_event` | At member counts in a fixed set, one LLM call writes impacts and lens briefs |
 | 8 | Thread links | `correlation/threads.py` `link_event_threads` | One LLM call writes `event_links` |
 | 9 | Story refresh, merge | `correlation/stories.py`, `story_merge.py` | Scheduled; `PRISM_STORIES`, `PRISM_STORY_MERGE` |
 | 10 | Serve | `api/routes/*`, `web/src/app/**` | Section 2.5 |
@@ -381,8 +381,8 @@ which task addresses it where the board shows one.
 - **S6** Worker operability: the worker health answer ignores consumer state, and all stages share one event loop. T-026. (The worker statement timeout and the pipeline timing page now exist; section 2.9.)
 - **S7** Flags and config sprawl: defaults differ from production, the feed list is hardcoded, some settings bypass `Settings`. T-003, T-015.
 - **S8** Layering: `common` imports upward, the API runs pipeline code in-process, and `common` mixes billing, labelling, growth and markets with shared infrastructure. T-024.
-- **S9** Schema: a write-only provenance table (T-004 stopped the writes), a projection rebuilt per attach, perspectives and impacts re-inserted so ids change, no change feed for a mobile client, some tables outside the ORM, missing indexes, centroids recomputed per record. T-004, T-011, T-028, T-030. Whether each missing index is still absent was not re-checked for this document.
-- **S10** Paid output nobody reads: perspectives are generated on each analysis pass but the web does not draw them. T-004 kept them; no task addresses it now.
+- **S9** Schema: a write-only provenance table (T-004 stopped the writes), a projection rebuilt per attach, impacts re-inserted so ids change, no change feed for a mobile client, some tables outside the ORM, missing indexes, centroids recomputed per record. T-004, T-011, T-028, T-030. Whether each missing index is still absent was not re-checked for this document.
+- **S10** Paid output nobody reads: perspectives were generated on each analysis pass but the web did not draw them. T-004-b stopped asking for them; the table goes in T-028.
 
 ## 6. Where to read more
 

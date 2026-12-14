@@ -246,7 +246,7 @@ class EventLink(TimestampMixin, Base):
     method: Mapped[str] = mapped_column(Text, nullable=False, server_default="thread")
 
 
-# ── Perspective and impact graph ─────────────────────────────────────
+# ── Impact graph ─────────────────────────────────────
 
 
 class Entity(TimestampMixin, Base):
@@ -346,18 +346,6 @@ class Story(TimestampMixin, Base):
     # The SUM of the live members' founder gists, the stored centroid (cosine distance
     # is scale-free); NULL = unknown, healed by refresh_stories (correlation/stories.py).
     gist_sum: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
-
-
-class Perspective(TimestampMixin, Base):
-    __tablename__ = "perspectives"
-
-    id: Mapped[uuid.UUID] = uuid_pk()
-    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id"), nullable=False)
-    label: Mapped[str] = mapped_column(Text, nullable=False)  # e.g. "vendor framing", "researcher framing"
-    origin_country: Mapped[str | None] = mapped_column(Text)
-    stance: Mapped[str | None] = mapped_column(Text)
-    member_articles: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
-    summary: Mapped[str | None] = mapped_column(Text)
 
 
 class Impact(TimestampMixin, Base):

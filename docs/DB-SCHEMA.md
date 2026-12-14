@@ -277,7 +277,7 @@ Three tables from the earlier story grouping (migration `d7f4a9c02b18`) are stil
 - `story_veto` (dropped in T-028): cached veto verdicts, unique `(signature, candidate_event_id)`.
 
 ### `perspectives`, `impacts`
-ORM `common/models.py:377-400`. `perspectives`: a framing/stance grouping of an event's articles
+`perspectives` has no ORM model since T-004-b (`impacts`: `common/models.py`). `perspectives`: a framing/stance grouping of an event's articles
 (e.g. "vendor framing" vs. "researcher framing") — `id` PK, `event_id` FK→events, `label`,
 `origin_country` nullable, `stance` nullable, `member_articles` uuid[] nullable, `summary` nullable.
 `impacts`: a downstream effect on an entity (or unattached) — `id` PK, `event_id` FK→events,
@@ -286,9 +286,9 @@ ORM `common/models.py:377-400`. `perspectives`: a framing/stance grouping of an 
 self-FK nullable (propagation chaining), `provenance` JSONB nullable. Both from baseline;
 `ix_perspectives_event_id` and `ix_impacts_event_id` added `CONCURRENTLY` in `51de411d824c` (the
 memberships/entities tables already led a unique index on the join column; these two didn't).
-Written by `correlation/consumer.py`; read via `api/routes/events.py`.
+`impacts` is written by `correlation/consumer.py` and read via `api/routes/events.py`; `perspectives` is no longer written (T-004-b) and the API serves it as `[]`.
 
-> **Annotation (checked 2026-12-04).** `perspectives` is still written (`correlation/consumer.py`, deleted and rebuilt per analysis pass) and read by `api/routes/events.py`, `correlation/briefs.py` and `correlation/consumer.py` (the has-perspectives check). Programme decision D-07 (decided 2026-11-24) is to stop generating it; T-004 stops the write once it has confirmed nothing still needs the rows.
+> **Annotation (updated T-004-b).** `perspectives` is no longer written (programme decision D-07); the table is kept until T-028 drops it. Raw-SQL readers remain: `correlation/merge.py` and `tools/repair.py` / `tools/repair_attaches.py` (they delete a record's rows), and `correlation/consumer.py`'s legacy "already analysed" check.
 
 ### `event_revisions`, `event_corrections`
 Both raw-SQL-only, both deliberately **without a foreign key** to `events` so they outlive the event

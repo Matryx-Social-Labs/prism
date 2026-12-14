@@ -25,7 +25,6 @@ from api.queries.records import (
     event_exists,
     event_impacts,
     event_merged_into,
-    event_perspectives,
     event_projection,
     event_row,
     event_source_rows,
@@ -42,7 +41,6 @@ from api.schemas import (
     EventDetail,
     FinanceFacts,
     ImpactOut,
-    PerspectiveOut,
     QuestionsResponse,
     SourceRef,
     SpeakerClaims,
@@ -146,8 +144,6 @@ async def get_event(event_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     source_rows = await event_source_rows(db, event_id)
     sources = dedupe_sources(list(source_rows))
 
-    perspectives = await event_perspectives(db, event_id)
-
     impacts = await event_impacts(db, event_id)
 
     entities = await event_entities(db, event_id)
@@ -240,15 +236,7 @@ async def get_event(event_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
             )
             for s in sources
         ],
-        perspectives=[
-            PerspectiveOut(
-                label=p["label"],
-                origin_country=p["origin_country"],
-                summary=p["summary"],
-                article_ids=[str(a) for a in (p["member_articles"] or [])],
-            )
-            for p in perspectives
-        ],
+        perspectives=[],  # no longer generated (T-004-b); the field goes with the typed contract
         claims=claims,
         quote_aliases=quote_aliases(sources, claims),
         clips=await event_clips(db, event["id"]),

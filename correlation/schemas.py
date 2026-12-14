@@ -1,14 +1,6 @@
 from pydantic import BaseModel, Field, field_validator
 
 
-class PerspectiveGroup(BaseModel):
-    label: str
-    stance: str | None = None
-    origin_country: str | None = None
-    article_ids: list[str] = Field(default_factory=list)
-    summary: str = ""
-
-
 class CorrelatedImpact(BaseModel):
     entity: str
     effect: str
@@ -21,7 +13,8 @@ class CorrelatedImpact(BaseModel):
 
 
 class CorrelationResult(BaseModel):
-    perspectives: list[PerspectiveGroup] = Field(default_factory=list)
+    # A reply that still carries `perspectives` (the Langfuse prompt before its sync) validates;
+    # pydantic ignores the extra key.
     impacts: list[CorrelatedImpact] = Field(default_factory=list)
 
 
@@ -98,10 +91,10 @@ class ThreadLinkResult(BaseModel):
 
 
 class EventAnalysis(CorrelationResult):
-    """One-call analysis: perspectives + impacts + per-lens briefs.
+    """One-call analysis: impacts + per-lens briefs.
 
-    Halves per-event LLM spend versus separate perspective-impact and
-    lens-brief calls — both share the same grounding inputs anyway.
+    Halves per-event LLM spend versus separate impact and lens-brief
+    calls — both share the same grounding inputs anyway.
     """
 
     briefs: LensBriefs = Field(default_factory=LensBriefs)

@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.174] - 2026-12-14
+
+### Changed — no model call asks for perspectives or stance (T-004-b phase 2)
+- **The event analysis and the lens brief no longer ask for perspectives, and no report is sent with a
+  stance.** The record API still answers `perspectives: []`. The `perspectives` table is not written and
+  not dropped; T-028 drops it.
+- **The brief eval can regenerate, re-judge and compare.** `evals/brief_groundedness.py --regenerate` writes a
+  brief again in memory from the record its model is sent, read-only (`PROD_RO_DATABASE_URL`, `sslmode`
+  now honoured); `--rejudge` scores saved briefs again; `--compare` pairs two runs by record.
+- **Measured on production records, read-only, before and after on the same records:** the Reader brief
+  paired n=19, mean difference +0.066 grounded, one-sided 95% lower bound +0.017; the Markets lens brief
+  paired n=20, +0.020, lower bound −0.019. The event analysis writes 738 → 516 output tokens a call.
+- Until production's Langfuse `lens-brief` prompt is synced, the call still passes an empty
+  `perspectives`, so the old prompt never reaches the model with its placeholder in it.
 ## [0.0.141.172] - 2026-12-14
 
 ### Changed — every setting is read in one place, and what the API serves has its own switches (T-003)
