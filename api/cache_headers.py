@@ -40,12 +40,16 @@ _PUBLIC: list[tuple[re.Pattern[str], str]] = [
         (r"^/api/v1/search$", 60),
         (r"^/api/v1/trending$", 60),
         (r"^/api/v1/trending/[^/]+(/developments)?$", 60),  # a story, and its older pages
+        # The edition (T-038): rewritten at most every 10 minutes; the ETag changes with its version.
+        (r"^/api/v1/edition/[^/]+$", 60),
         (r"^/api/v1/entity/[^/]+$", 300),
         (r"^/api/v1/events/[^/]+/versions$", 300),
         (r"^/api/v1/corrections$", 300),
         (r"^/api/v1/digest/markets$", 300),
         (r"^/api/v1/sources$", 300),
         (r"^/api/v1/billing/plans$", 300),
+        # No stale-while-revalidate: a kill switch is at most these five minutes late.
+        (r"^/api/v1/config$", "public, max-age=300"),
         (r"^/api/v1/(lenses|regions|taxonomy|professions|languages)$", 3600),
     )
 ]

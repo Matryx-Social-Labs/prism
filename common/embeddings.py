@@ -7,6 +7,7 @@ CPU-bound work runs in a thread so the event loop stays responsive.
 
 import asyncio
 import os
+import threading
 from functools import lru_cache
 
 from fastembed import TextEmbedding
@@ -71,6 +72,34 @@ DOC_PREFIX = "query"
 # See _get_model: 4 protects the worker's event loop; offline tools raise it.
 EMBED_THREADS = int(os.environ.get("PRISM_EMBED_THREADS", "4"))
 
+# Memory (T-090; the replay is in docs/DEPLOYMENT.md, "Worker memory"). An ONNX
+# run's working memory grows with batch x sequence length, fastembed's default
+# batch (256) put a long article's every chunk in one run, and twelve enrichment
+# slots ran the model at once: the worker held 13.9 GB. Batches of 16, one at a
+# time, held a 500-article replay at 2.2 GB. Serialising costs throughput only
+# when embedding is the bottleneck; the worker averages 0.19 vCPU.
+#
+# The rule: the model runs one batch at a time, whoever calls. _embed_lock
+# enforces it for every caller (tools call the sync functions directly). Async
+# callers also queue on their event loop's lock, one batch per turn, so a waiting
+# slot holds no executor thread and a long call (a podcast's windows) lets the
+# others in between its batches.
+EMBED_BATCH = 16
+_embed_lock = threading.Lock()
+_loop_locks: dict[asyncio.AbstractEventLoop, asyncio.Lock] = {}
+
+
+def _turn() -> asyncio.Lock:
+    """The running loop's queue for the model; one per loop, because an asyncio.Lock
+    binds to the first loop that contends on it. Closed loops' entries go when a
+    new loop arrives (a contended lock holds its loop, so weak keys never drop)."""
+    loop = asyncio.get_running_loop()
+    if loop not in _loop_locks:
+        for old in [o for o in _loop_locks if o.is_closed()]:
+            del _loop_locks[old]
+        _loop_locks[loop] = asyncio.Lock()
+    return _loop_locks[loop]
+
 
 def _needs_prefix(model_name: str) -> bool:
     return any(k in model_name.lower() for k in _PREFIXED)
@@ -108,26 +137,31 @@ def embed_texts_sync(texts: list[str]) -> list[list[float]]:
     model = _get_model()
     if _needs_prefix(get_settings().prism_embed_model):
         texts = [f"{DOC_PREFIX}: {t}" for t in texts]
-    return [vec.tolist() for vec in model.embed(texts)]
+    with _embed_lock:
+        return [vec.tolist() for vec in model.embed(texts, batch_size=EMBED_BATCH)]
 
 
 async def embed_texts(texts: list[str]) -> list[list[float]]:
-    if not texts:
-        return []
-    return await asyncio.to_thread(embed_texts_sync, texts)
+    vectors: list[list[float]] = []
+    for i in range(0, len(texts), EMBED_BATCH):
+        async with _turn():
+            vectors += await asyncio.to_thread(embed_texts_sync, texts[i:i + EMBED_BATCH])
+    return vectors
 
 
 def _embed_query_sync(text: str) -> list[float]:
     model = _get_model()
     if _needs_prefix(get_settings().prism_embed_model):
         text = f"query: {text}"
-    return next(iter(model.embed([text]))).tolist()
+    with _embed_lock:
+        return next(iter(model.embed([text]))).tolist()
 
 
 async def embed_query(text: str) -> list[float]:
     """Embed a SEARCH QUERY. Asymmetric models score query-vs-passage, not
     passage-vs-passage, so this cannot just call embed_texts."""
-    return await asyncio.to_thread(_embed_query_sync, text)
+    async with _turn():
+        return await asyncio.to_thread(_embed_query_sync, text)
 
 
 class CorpusModelMismatch(RuntimeError):

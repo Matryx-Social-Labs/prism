@@ -94,7 +94,7 @@ Pressing `Following` again while its anchored panel is open closes it; a third p
 |---|---|
 | compact-narrow | as compact; no wrap and 0 px overflow at 320 in four languages (phase-2c, Follow width) |
 | compact | the control as wide as its longest word; the panel is the modal sheet |
-| medium | the anchored panel from 600 (spec 02 "from medium up"; D's switch point); DESIGN.md defers the medium layout to phase 3 |
+| medium | the anchored panel from 600 (spec 02 "from medium up"; D's switch point); phase 3a left it (shell.md) |
 | expanded | as medium |
 | expanded-wide | as medium |
 
@@ -209,7 +209,7 @@ decisions §12 question 1). Each is carried by the founder request.
 5. **The message region.** Spec 02 names one region `Notifications` and keeps a message while it has focus or the
    pointer; here the toast is the one `role="status"` and never takes focus.
 6. **The first follow on a story page** is an offer in place under the header in spec 02, and a panel elsewhere;
-   D draws the panel only. Phase 3.
+   D draws the panel only. Open: T-083.
 
 Other open items:
 
@@ -219,14 +219,14 @@ Other open items:
    a short name and the sentence as its description need a string spec 02 does not give (T-046). And **the
    accessible name's word order** in Hindi, Kannada and Urdu (A4): T-046; an `aria-label` would lose the
    story's `lang`.
-9. **Rows in Stories and the Following tab**, and person, subject and company pages: not drawn (phase 3).
+9. **Rows in Stories and the Following tab**, and person, subject and company pages: not drawn (Open: T-083).
 10. **Follow state not loaded** (busy `Follow`) and **failed to load**: not yet drawn in D: gallery, phase 4a.
 11. **Turning the switch on with no permission** should open spec 03's explanation; a sheet that opens another
-    sheet is not ruled, so D does not wire it (phase 3).
+    sheet is not ruled, so D does not wire it (Open: T-083).
 12. **The anchored panel's layer**: one Open item, [`sheet.md`](sheet.md) Open 6.
 13. **The story page's Follow** was filled in D; it is outlined now (R3 3B), a note for the founder.
-14. **Medium.** D switches to the anchored form at 600 while DESIGN.md defers the medium layout to phase 3, which
-    places it.
+14. **Medium.** D switches to the anchored form at 600 and phase 3a kept it (shell.md: a component at medium takes its phone form unless shell.md
+    or templates.md says otherwise; the panel is spec 02's "from medium up").
 15. **The busy and done words differ by punctuation alone**: `Following…` and `Following` in English, and in the
     Hindi and Urdu drafts the follow-busy and Following words differ only by the ellipsis, so the spoken name does
     not tell busy from done. They must differ by more than punctuation in every language; the strings are

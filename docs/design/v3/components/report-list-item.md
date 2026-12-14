@@ -83,7 +83,7 @@ Not this component: the outlet list in the "Who reported it" sheet (outlets with
 |---|---|
 | compact-narrow | as compact; rows 94 to 162 px high at 320 (en), Urdu 98.2 to 203.8 (phase-2c, Report row) |
 | compact | full width of the column; the headline target 298 × 64.8 at 390 |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact (rows 73.2 to 102 px at 768) |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) (rows 73.2 to 102 px at 768) |
 | expanded | the ledger in the record's right column |
 | expanded-wide | as expanded; rows 73.2 to 124.4 px at 1440 |
 
@@ -178,8 +178,8 @@ the largest Dynamic Type size in Urdu; Indic headlines at large sizes; 44 pt row
    10 px padding, the 6% press tone (phase 4a). The 14 and 10 are off the space scale: phase 4a snaps them to
    `primitive.space.3` or `primitive.space.4` rather than adding a token for 14 (the critic).
 5. The time column at 200% text takes a third of a 320 px screen (104 px); whether the time moves above the outlet there is
-   phase 3's.
+   Open: T-083.
 6. **The native in-app browser** is this spec's reading of "same tab, Back returns"; the app lane confirms it
-   (phase 3, app lane).
+   (Open: T-083, app lane).
 7. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
    fonts), except the time column, measured with real fonts; they need a re-measure with the fonts loaded in phase 4a.

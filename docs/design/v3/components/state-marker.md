@@ -98,7 +98,7 @@ words are a link.
 |---|---|
 | compact-narrow | as compact; one line at 320 in every language measured (phase-2c, State lines) |
 | compact | full width of its block, under the facts or the head line it qualifies |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | as compact; the record's head and its Corrections section keep their column |
 | expanded-wide | as expanded |
 
@@ -182,7 +182,7 @@ corrected link's 44 pt target.
 2. **The day's form** in `Corrected {day}` and in an entry is not fixed (relative, a weekday, a date); T-046.
 3. **Corrected is not drawn with data:** D's data holds no correction, so the line and section are a template
    (A2). With real data: gallery, phase 4a.
-4. **Moving and quiet on a Stories row:** the Stories page is not drawn (phase 3). The audit asks that every row in
+4. **Moving and quiet on a Stories row:** the Stories page is not drawn (Open: T-083). The audit asks that every row in
    a mixed list says moving or quiet, or sits under a heading that does.
 5. **The corrected link's press tone** is not in D's `:active` rules: not yet drawn in D: gallery, phase 4a.
 6. **Text spacing (1.4.12)** on the state lines at widths above 320, and the corrected link under forced colours:

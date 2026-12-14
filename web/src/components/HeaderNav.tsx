@@ -113,7 +113,7 @@ export function HeaderNav() {
             href="/feed"
             className={`${LINK_44} inline-flex min-h-11 items-center no-underline transition-[opacity,visibility] duration-[120ms] motion-reduce:transition-none ${heroInView ? "max-sm:invisible max-sm:opacity-0" : ""}`}
           >
-            <span className={`btn btn-primary btn-sm ${RING}`}><span className="sm:hidden">Today&rsquo;s record</span><span className="hidden sm:inline">Read today&rsquo;s record</span></span>
+            <span className={`btn btn-primary btn-sm ${RING}`}><span className="sm:hidden">Today&rsquo;s stories</span><span className="hidden sm:inline">Read today&rsquo;s stories</span></span>
           </Link>
         ) : session ? (
           <Link href="/account" className={`${LINK_44} flex h-11 w-11 items-center justify-center no-underline`} title={`Signed in as ${session.email}`} aria-label={`Account for ${session.email}`}>

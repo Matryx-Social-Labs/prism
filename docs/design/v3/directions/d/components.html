@@ -13,7 +13,7 @@
 <style>
   /* The sheet's own layout: not part of the system */
   .sheet { max-width: 1440px; margin: 0 auto; padding: var(--s-5) var(--gutter) var(--s-8); }
-  .sheet-head { display: grid; gap: var(--s-3); padding-bottom: var(--s-5); border-bottom: var(--rule) solid var(--ink); }
+  .sheet-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding-bottom: var(--s-5); border-bottom: var(--rule) solid var(--ink); }
   .spec { padding: var(--s-7) 0 0; }
   .spec > h2 { font: var(--w-strong) var(--fs-5)/1.2 var(--f-text); }
   .spec > .note { margin-bottom: var(--s-4); }

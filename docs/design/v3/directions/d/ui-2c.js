@@ -45,24 +45,12 @@
     remember: 'Remember',
     dontRemember: 'Don\'t remember'
   };
-  function s(key, vars) { // English in every frame: marked, so the element that holds it writes lang="en" (ruling X3)
-    vars = vars || {};
-    var x = UI.ltr(S[key]).replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
-    return P.params.lang === 'en' ? x : UI.en(x);
-  }
-  function lx(x) { return x && x.en ? ' lang="en"' : ''; }
+  var s = UI.strings(S), lx = UI.lx, note = UI.note, spec = UI.spec, times = UI.times; // English in every frame (ruling X3)
   var DAILY = '07:30', FREE = 5; // spec 03: 07:30 until the reader changes it; spec 02 (D-17): free for 5 stories
 
   // ---- the page's own scaffolding (as ui-sheet.js's) ----
-  function note(x, b) { return '<p class="note"' + la('en') + '>' + (b ? '<b>' + esc(x) + '</b>' : esc(x)) + '</p>'; }
-  function spec(id, title, ref, body) { return '<section class="spec" id="' + id + '"><h2' + la('en') + '>' + esc(title) + '</h2>' + note(ref) + body + '</section>'; }
   function labelled(name, html, shot) { return '<div class="st"' + (shot ? ' data-shot="' + shot + '"' : '') + '>' + note(name, true) + html + '</div>'; }
-  function inLang(l, fn) { var page = P.params.lang; P.params.lang = l; try { return fn(l); } finally { P.params.lang = page; } }
-  function inLangs(fn, wrap) {
-    return '<div class="' + (wrap || 'cells') + '">' + LANGS.map(function (l) {
-      return inLang(l, function () { return '<div class="cell" lang="' + l + '" dir="' + P.dirOf(l) + '">' + fn(l) + '</div>'; });
-    }).join('') + '</div>';
-  }
+  function inLangs(fn, wrap) { return UI.inLangs(fn, LANGS, wrap || 'cells'); }
   // a drawn page: inert, so its own h1, landmarks and controls are not the sheet's (code review 7)
   function frame(w, inner, cls, attrs) { return '<div class="frame-wrap"><div class="frame' + (cls ? ' ' + cls : '') + '" style="width:' + w + 'px" inert' + (attrs || '') + '>' + inner + '</div></div>'; }
   var D = function () { return P.data(); };
@@ -134,7 +122,6 @@
   }
 
   // ---- D. Form inputs ----
-  function times() { var o = []; for (var m = 7 * 60; m <= 21 * 60 + 30; m += 30) { var x = ('0' + Math.floor(m / 60)).slice(-2) + ':' + (m % 60 ? '30' : '00'); o.push([x, x]); } return o; }
   function fields() {
     var e = s('email'), at = '{address}'; // no address in the data: the template's slot
     return labelled('Text field (email): label above, help under it', UI.textField(e, { type: 'email', autocomplete: 'email', help: s('emailHelp') })) +
@@ -154,11 +141,7 @@
       return '<div class="bst">' + note(st[0]) + draw(st) + '</div>';
     }).join('') + '</div>' + inLangs(function () { return draw(STATES[3]); }, 'cells cells--b') + '</div>';
   }
-  function langItems(n) { // spec 04's order: the interface language, then English, then the rest as the list holds them
-    var ui = P.params.lang, names = new Intl.DisplayNames([ui], { type: 'language' });
-    var codes = [ui].concat(ui === 'en' ? [] : ['en']).concat(D().languagesRead.map(function (x) { return x[0]; }).filter(function (c) { return c !== ui && c !== 'en'; }));
-    return codes.slice(0, n || codes.length).map(function (c) { var own = P.langName(c), sec = names.of(c); return [c, own, c, sec === own || c === ui ? null : sec]; });
-  }
+  function langItems(n) { var all = UI.langItems(); return all.slice(0, n || all.length); } // spec 04's order
   function choiceOf(multi) { // single: Email (Daily · Weekly · Off); multiple: Read the news in, two adjacent rows chosen (H7)
     return function (st) {
       var items = multi ? langItems(3) : [['daily', s('daily')], ['weekly', s('weekly')], ['off', dt('off')]];

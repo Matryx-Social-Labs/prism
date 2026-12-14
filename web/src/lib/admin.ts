@@ -4,6 +4,8 @@
 // founder's Bearer session; the server decides who is an admin
 // (PRISM_ADMIN_EMAILS), so nothing here is trusted to hide anything.
 
+import type { Schema } from "@prism/api-client";
+
 import { API_URL } from "@/lib/api";
 import { authHeader, type Session } from "@/lib/session";
 
@@ -494,6 +496,33 @@ export function pinStory(s: Session, slug: string, days: number): Promise<AdminS
 export function unpinStory(s: Session, slug: string): Promise<AdminStory> {
   return adminCall(s, `/api/v1/admin/stories/${encodeURIComponent(slug)}/pin`, { method: "DELETE" });
 }
+
+// ── /admin/edition: the day's edition before it is written (api/routes/edition.py `admin`, T-038) ──
+// Internal routes, so not in api/openapi.json: the item is the public EditionItem plus `pinned`.
+
+export type EditionAction = "pin" | "remove";
+
+export interface AdminEdition {
+  date: string;
+  lang: string;
+  outlets_read: number;
+  items: Array<Schema<"EditionItem"> & { pinned: boolean }>;
+  switch: "off" | "shadow" | "live";
+  edition_hour: number;
+  stored: { version: number; updated_at: string } | null;
+  runners_up: Array<{ id: string; title: string | null; subject: string | null; outlets: number; languages: number }>;
+  overrides: Array<{ event_id: string; action: EditionAction; actor: string; created_at: string; title: string | null }>;
+}
+
+const overridePath = (date: string, id: string) =>
+  `/api/v1/admin/edition/${encodeURIComponent(date)}/overrides/${encodeURIComponent(id)}`;
+
+export const fetchAdminEdition = (s: Session, date: string, lang: string) =>
+  adminCall<AdminEdition>(s, `/api/v1/admin/edition/${encodeURIComponent(date)}?lang=${encodeURIComponent(lang)}`);
+export const setEditionOverride = (s: Session, date: string, id: string, action: EditionAction) =>
+  adminCall(s, overridePath(date, id), { method: "PUT", body: JSON.stringify({ action }) });
+export const clearEditionOverride = (s: Session, date: string, id: string) =>
+  adminCall(s, overridePath(date, id), { method: "DELETE" });
 
 // ── Sources (api/routes/admin.py, T-015) ──────────────────────────────────────
 

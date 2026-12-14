@@ -89,7 +89,7 @@ exactly in the article are shown."
 |---|---|
 | compact-narrow | the column less the gutters; the attribution wraps (Kannada at 320: 3 lines, [phase-2b.md](../measurements/phase-2b.md) §4) |
 | compact | as compact-narrow; Today's cover with a photograph carries no quote (D-24) |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | inside the record's left column or the cover's text column; the same step as the phone |
 | expanded-wide | as expanded; the cover in search's pane carries no quote |
 

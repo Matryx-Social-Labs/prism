@@ -152,8 +152,8 @@ empty, so every name starts on one line), the chosen row marked by a 2 px ink ed
 |---|---|---|
 | compact-narrow | floats; segments at the narrow width; three segments fit at 320 (measured: track 277 of 277 after the 2a fixes); more take the compact form | marks at their roles; the scope may wrap, "reads {k} of {n}" never splits |
 | compact | floats; segments at their width or wider; the compact form by fit | as above |
-| medium | the phone form until phase 3 designs medium | as compact |
-| expanded | docked in the masthead, at most `component.bar.max-width-desktop`; the compact form by fit, which the full lens set takes there (phase 3: DESIGN.md Open items) | the scope beside the wordmark, two lines at most |
+| medium | floats at the foot as on the phone; under 480 px high (any width under 1024) the compact form on the masthead's first line, nothing pinned ([`../layouts/shell.md`](../layouts/shell.md)) | as compact; the scope beside the wordmark in the masthead row |
+| expanded | docked in the masthead, at most `component.bar.max-width-desktop`; the compact form by fit, which a six-lens set takes at 1024, 1280 and 1440 (phase 3a, R6) | the scope beside the wordmark, two lines at most |
 | expanded-wide | as expanded | the scope on one line; marks also in the rail and detail pane |
 
 Segments grow with text (rem); where the names no longer fit, the compact form. **The floating bar floats over
@@ -297,7 +297,7 @@ Dynamic Type and font scale; 44 pt targets; the drop's rim against OLED black.
    specular has no rule beyond "one, top left" (phase 4b).
 6. **Held from DESIGN.md:** two lens hues share a lightness (founder to rule; shape and name carry them); the live
    API's lens ranking must not reorder anything (T-084 blocker); the droplet on a mid-range Android (phone test);
-   a set wider than the docked bar on desktop (phase 3).
+   a set wider than the docked bar on desktop: closed in phase 3a (R6, the compact form by fit).
 7. **Screen-reader checks:** the scope's single message when the words change (some readers miss a change made by
    toggling `aria-hidden`; one text node is safer), and the bar under `dir="rtl"` (drop and ring placement are not
    measured). Phase 4a.

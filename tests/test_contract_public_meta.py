@@ -219,6 +219,7 @@ async def test_healthz_answers_as_before_and_is_not_published(rows, monkeypatch)
     monkeypatch.setattr(meta.freshness, "cached", cached)
     monkeypatch.setattr(meta, "check_corpus_model", corpus)
     rows([])
+    monkeypatch.setitem(app.dependency_overrides, meta._db_or_none, lambda: app.dependency_overrides[get_db]())
     r = await _get("/healthz?freshness_window_hours=6")
     _served_exactly(r, {"status": "ok", "streams": {"gate": 0}, "freshness": {"ok": True, "window_hours": 6},
                         "embeddings": {"ok": True}})

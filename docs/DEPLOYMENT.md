@@ -276,12 +276,54 @@ composite inside a composite.
    real `PRISM_EMAIL_PROVIDER` too: it emails the founders when collection stops under the
    LLM budget floor, when less than two days of credit remain, and when items are given up
    after repeated permanent failures (`common/alerts.py`, 0.0.117.0).
+   With `console` (the default) off localhost, the API and the worker refuse to start (0.0.141.88).
+
+### Worker memory (T-090)
+
+The worker held 13.9 GB (Railway, December 2026; `anon` memory, not cache). The cause is the
+embedding model's working memory, not a leak: each ONNX run needs memory in proportion to
+batch × sequence length, fastembed's default batch of 256 put every chunk of a long article (and
+every window of a podcast episode) into one run, and the twelve enrichment slots ran the model at
+the same time. The process kept the high-water mark.
+
+Measured with `tools/worker_memory_replay.py` (12 slots as in production, 500 production article
+bodies, every 25th replaced by a 50,000-character one, three 120-window podcast calls; LLM calls
+stubbed), inside Linux (`python:3.12-slim`, the lockfile's packages, a 7 GB container cap):
+
+| Variant | Peak RSS | End RSS | Articles/s |
+|---|---|---|---|
+| Before (batch 256, no lock) | killed at 7 GB before article 100 | — | 0.26 (first 50) |
+| `MALLOC_ARENA_MAX=2` alone | killed at 7 GB before article 100 | — | — |
+| ONNX `enable_cpu_mem_arena=False` alone | killed at 7 GB near article 275 | — | — |
+| One embedding run at a time (lock) alone, 100 articles | 6.4 GB | 5.9 GB | 0.11 |
+| Batches of 16 alone, 100 articles | 3.4 GB | 3.4 GB | 0.21 |
+| Lock + batches of 16, 100 articles | 2.4 GB | 2.4 GB | 0.12 |
+| Lock + batches of 16 + `MALLOC_ARENA_MAX=2`, 100 articles | 2.1 GB | 2.1 GB | 0.11 |
+| The same, all 500 articles | 2.2 GB | 2.2 GB | 0.12 |
+| **Shipped** (batches take turns on the event loop), 100 articles | 2.2 GB | 2.1 GB | 0.12 |
+
+The loaded model alone is 1.5 GB. Shipped: `common/embeddings.py` embeds in batches of 16
+(`EMBED_BATCH`), one batch at a time (async callers take turns per batch on the event loop), and the image sets `MALLOC_ARENA_MAX=2`. The arena switch is not
+shipped: with the lock it used more memory and ran slower. The lock caps embedding at one ONNX
+session's `PRISM_EMBED_THREADS` (default 4) cores, so the replay, which does nothing but embed, is
+slower; production averages 0.19 vCPU, so the extract call, not the embedding, sets its pace.
+If a backlog ever waits on embedding, raise `PRISM_EMBED_THREADS` (a redeploy, no code).
+
+**The figure.** The worker's `/healthz` answers `{"status": "ok", "rss_bytes": N}`: resident bytes
+of the worker process from `/proc/self/statm` (null off Linux). It is total resident memory (anonymous plus file-backed pages, the model included); in the replay
+it read about 45 MB above `anon`, because onnxruntime holds the model in anonymous memory. Read it with
+`railway ssh --service worker -- sh -c 'curl -s localhost:$PORT/healthz'`. `/admin/pipeline` does not
+show it yet: that needs the worker to publish it to Redis and the API and the page to read it.
+
+**Founder follow-up (FOUNDER-TODO S-20).** A week after the promote, read the worker's memory on
+Railway; then set a memory limit on the worker at twice that steady state, so a regression
+restarts the worker instead of growing the bill.
 
 ### 2.3a Deploy settings: `railway.json` and `.railway/railway.ts`
 
 Railway stops reading `railway.json` on 2027-01-01 (https://docs.railway.com/infrastructure-as-code,
 read 2026-12-11). `.railway/railway.ts` holds the same settings for `api` and `worker`: builder
-`DOCKERFILE`, `/Dockerfile`, the 15 watch patterns, `/healthz`, restart `ON_FAILURE` x5, no start
+`DOCKERFILE`, `/Dockerfile`, the 16 watch patterns, `/healthz`, restart `ON_FAILURE` x5, no start
 command. Variables are unmanaged: the file never reads or writes them. `railway config plan` needs
 the `railway` npm package (root `devDependencies`).
 
@@ -336,6 +378,21 @@ production reads at that time, and in both files while both exist.
 - `https://<api-domain>/api/v1/feed` returns events after the first run (~2–5 min).
 - Auto-deploy: push any commit to `main` → both services rebuild (watch paths in
   `railway.json` skip rebuilds for `web/`-only changes).
+
+**What the health checks mean (T-026).** Railway calls `/healthz` only while a new deployment
+starts; a red answer fails that deploy and never restarts a running service. The API's is 503 when
+it cannot get a session or `SELECT 1` fails, or when the freshness query fails with SQLSTATE class 08
+or 53100 (disk full); a statement timeout stays 200. The worker's is 503
+`{"status": "error", "stale": {consumer: age_s}, "rss_bytes": N}` when a consumer has not beaten for
+2 × `HEARTBEAT_S` (120 s).
+- A backlog threshold is deferred until a week of `streams.*.waiting` readings exists.
+- A handler that outlives `HEARTBEAT_MAX_S` (1800 s, the code's own "hung") reads stale.
+- After Redis returns, green takes up to one reclaim interval (`HEARTBEAT_S`, 60 s).
+- A database-down freshness answer is cached 10 s (`DB_DOWN_CACHE_S`), any other 60 s.
+- False green: the worker stays 200 while Postgres is down (its messages are held, it keeps beating).
+- False green: the worker is 200 before any consumer has started.
+- False green: a connection drop with no SQLSTATE during the freshness query stays 200 (the ping
+  catches a database that is fully down).
 
 ---
 
@@ -615,6 +672,96 @@ switch the proxy on. The settings below are described, not click-by-click; Cloud
 8. **To verify later (T-033):** after a week, the edge hit ratio on anonymous record reads should be at least 90%.
    Only then may the per-process memo in `api/routes/hubs.py` be deleted and a second API worker be added: until
    then the memo is the only cache those routes have.
+
+## Part 7 — Backups (T-026)
+
+Each night the worker dumps the database to Cloudflare R2 bucket `prism-db-backups` (`common/backup.py`):
+`prism-<UTC time>.dump` (`pg_dump -Fc`, zstd) and beside it `prism-<UTC time>.counts.json`, the exact row
+count of every table taken in the dump's own snapshot. **A `.dump` without its `.counts.json` is not a
+backup** (the upload completes even when pg_dump dies; the counts are written only when both succeed).
+
+- **When.** Every 15 minutes 20:00–23:45 UTC (01:30–05:15 IST); the first tick that claims the night in Redis
+  (`backup:<date>`) dumps, the rest return. A failed or cancelled run frees the claim at once, so the next
+  tick retries. A worker killed hard (SIGKILL, an out-of-memory kill) leaves the claim held until it expires
+  (about 3 h 20 min, longer than any run), so a kill late in the window can cost that night's backup: the
+  `backup_overdue` email is what tells you. It runs in every worker process whatever `--stages` or
+  `PRISM_INGESTION_ENABLED` say (its own scheduler in `worker/__main__.py`).
+- **No migrations or `DROP`s between 20:00 and 23:45 UTC.** pg_dump holds ACCESS SHARE on every table while
+  it runs; DDL queued behind it blocks every reader of that table until the dump ends.
+- **Variables, worker only:** `BACKUP_S3_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`),
+  `BACKUP_S3_BUCKET` (`prism-db-backups`), `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` (an R2
+  "Object Read & Write" token scoped to that bucket). Unset = no backup and one `backup_not_configured` log
+  line. `PRISM_BACKUP_ENABLED=false` is the kill switch (one `backup_disabled` line; the 30-hour check
+  still runs). These four are the destination (LEGAL-04).
+- **Tokens.** The worker's token is scoped to this one bucket and nothing else; the drill uses a separate
+  "Object Read" token. R2 has no write-without-delete scope, so if the plan allows, add a **bucket lock
+  rule of 14 days**: then a leaked worker token cannot delete or overwrite a backup. The dump holds the
+  account, session and payment rows in full; at rest it is protected only by R2's own encryption, so
+  treat both tokens and any downloaded `.dump` as production data.
+- **Retention** is the bucket's own 14-day lifecycle rule; the job never deletes an object.
+- **Emails** (`common/alerts.py`, at most one per key per twelve hours): `backup_failed` with the error
+  (credentials masked) — later failures the same night are in the worker log only. `backup_overdue` comes
+  from a separate check at minute 5 of every hour (UTC), kill switch or not: it emails within about an
+  hour of the newest `.counts.json` turning 30 hours old, or of there being none — so **within an hour of
+  the first deploy with the variables set, one arrives, expected** (no backup yet), and it repeats every
+  12 hours until a backup completes. `backup_overdue_check_failed` when the bucket cannot be listed (the
+  dump does not depend on the listing). None of them can see unset variables or a worker that never
+  started: before any table is dropped, run a drill from R2 that same day.
+- **Logs:** `backup_done` (stem, bytes, seconds, tables), `backup_failed`, `backup_overdue`,
+  `backup_overdue_check_failed`, `backup_claim_release_failed`, `backup_done_mark_failed`.
+- **Size bound** (heap + TOAST; the 19 GB on disk includes indexes, which a dump does not carry):
+
+  ```sql
+  SELECT pg_size_pretty(sum(pg_table_size(c.oid))) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema');
+  ```
+- **Every image build now reaches apt.postgresql.org** (for `postgresql-client-18`) and checks the PGDG
+  signing key file against a sha256 pinned in the `Dockerfile`. If PGDG re-signs or re-issues that file,
+  builds fail at that step; running services stay up on the image they have. To update the pin: download
+  `https://www.postgresql.org/media/keys/ACCC4CF8.asc`, confirm `gpg --show-keys` prints fingerprint
+  `B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8` (or the new one PGDG announces on postgresql.org), then put
+  its `sha256sum` in the `Dockerfile` line and in `tests/test_backup.py`.
+
+**Restore drill** — into a LOCAL Postgres 18 only, and only the disposable Docker server below:
+pg_restore executes whatever the dump holds. `scripts/restore_drill.py` refuses any other host before
+connecting. It takes the newest `.counts.json`, creates `prism_drill_<time>`, streams the dump into it,
+and prints `table | dump | restored | ok`; exit 0 = every count matches and pg_restore exited 0, 1 = any
+difference, an empty counts file or a pg_restore error, 2 = a non-local target or a counts file naming a
+dump other than its own. `--allow-restore-errors` is legitimate only when the target lacks an extension
+the source has (pg_cron, pgaudit): the errors are printed and the counts decide.
+
+Laptop set-up for the commands below: Docker, and this repo's image. On Linux add
+`--add-host=host.docker.internal:host-gateway` to every `docker run` that names `host.docker.internal`.
+
+```bash
+docker build -t prism-backend .
+docker run -d --name prism-drill -p 55432:5432 -e POSTGRES_PASSWORD=drill pgvector/pgvector:pg18 \
+  -c maintenance_work_mem=1GB
+# the drill's read-only R2 token ("Object Read" on prism-db-backups); placeholders:
+export BACKUP_S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com BACKUP_S3_BUCKET=prism-db-backups \
+  BACKUP_S3_ACCESS_KEY_ID=<read-only key id> BACKUP_S3_SECRET_ACCESS_KEY=<read-only secret>
+docker run --rm -e BACKUP_S3_ENDPOINT -e BACKUP_S3_BUCKET -e BACKUP_S3_ACCESS_KEY_ID -e BACKUP_S3_SECRET_ACCESS_KEY \
+  prism-backend python scripts/restore_drill.py --target postgresql://postgres:drill@host.docker.internal:55432/postgres
+# done: docker exec prism-drill psql -U postgres -c 'DROP DATABASE "<the name it printed>"'; docker rm -f prism-drill
+```
+
+A local dump without R2 (no credentials): `python -m common.backup --dest /some/folder`, then the drill
+with `--source /some/folder`. `--scratch <name>` re-compares an already-restored database.
+
+**To verify after a promote (three nights):** the worker logged three `backup_done`, one drill from R2 (above)
+prints every table ok, and the bucket lists three nightly stems. The image carries rclone; the `r2` remote
+exists only through these variables (same read-only token):
+
+```bash
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_REGION=auto \
+  RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_ENDPOINT=https://<account>.r2.cloudflarestorage.com \
+  RCLONE_CONFIG_R2_ACCESS_KEY_ID=<read-only key id> RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<read-only secret>
+docker run --rm -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_REGION \
+  -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+  -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY prism-backend rclone lsf r2:prism-db-backups --include '*.counts.json'
+```
+
+Never run rclone against R2 with `-vv` or `--dump`: they print the request headers.
 
 ## Troubleshooting
 

@@ -71,7 +71,7 @@ export default async function SourcesPage() {
         <header className="grid gap-2">
           <PageTitle>The outlets Prism reads</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            Every count on a record is out of this list. When a story says <em>2 of {denominator} monitored outlets</em>, these are the {set?.outlets ?? "outlets"} it means, not everyone who covered it. Prism reads each outlet&rsquo;s public feed every few minutes; the time beside each is its last read.
+            Every count on a story is out of this list. When a story says <em>2 of the {denominator} outlets Prism reads</em>, these are the {set?.outlets ?? "outlets"} it means, not everyone who covered it. Prism reads each outlet&rsquo;s public feed every few minutes; the time beside each is its last read.
           </p>
         </header>
 
@@ -107,7 +107,7 @@ export default async function SourcesPage() {
           <section aria-labelledby="gaps-title" className="grid gap-1">
             <SectionHead id="gaps-title" title="Not read yet" />
             <p className="max-w-[60ch]" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-              Among the most-read Indian languages, Prism has no outlet yet in {missing.map(langName).join(", ")}. A story reported only in these languages is not on the record. More Indian-language outlets are next.
+              Among the most-read Indian languages, Prism has no outlet yet in {missing.map(langName).join(", ")}. A story reported only in these languages is not on Prism. More Indian-language outlets are next.
             </p>
           </section>
         )}

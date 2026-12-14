@@ -3,12 +3,12 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.99] - 2026-12-12
+## [0.0.141.170] - 2026-12-14
 
 ### Added — Railway deploy settings for `api` and `worker` in `.railway/railway.ts`, not live until the founder's cutover (T-027-b)
 - **`.railway/railway.ts`**, written by `railway config migrate --apply --variables unmanaged` (CLI 5.71.0),
   then cut down to a named partial (`prism-app`) that owns only `api` and `worker`. Settings match
-  `railway.json`: builder `DOCKERFILE`, the 15 watch patterns, `/healthz`, no start command. Restart
+  `railway.json`: builder `DOCKERFILE`, the 16 watch patterns, `/healthz`, no start command. Restart
   `ON_FAILURE` x5 is declared by hand (migrate left it out). Branch, check suites, build environment,
   region, `api`'s domain and networking, and `dockerfilePath` `/Dockerfile` are copied from the live
   services. Postgres, Redis and their volumes are not in the file and are owned by no partial. Variables
@@ -25,6 +25,744 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   evaluates the file with it. `.railway/.cac-migration.json` (the cutover's undo snapshot) is gitignored.
 - **docs/DEPLOYMENT.md:** the worker has no start command; the Dockerfile `CMD` picks the role from
   `PRISM_SERVICE_ROLE`. The split-service start commands are marked as split-only.
+- **A test keeps the two files' watch patterns equal** while both exist (`tests/test_railway_config_parity.py`):
+  `notify/**`, added to `railway.json` after this file was written, was missing from it.
+
+## [0.0.141.169] - 2026-12-14
+
+### Fixed — the npm lock clears the critical and high advisories (T-093 phase 2)
+Lock and two root overrides (`package-lock.json`, `package.json`); `web/package.json` is unchanged.
+`npm audit` goes from 4 critical, 6 high and 9 moderate to 0, 0 and 9.
+- In the web's production tree: **next 15.5.25 → 15.5.29**, **sharp 0.35.4 → 0.35.6**,
+  **cross-spawn 7.0.6 → 7.1.2**, **source-map-js 1.2.1 → 1.3.0**, and one **postcss 8.5.35** where next
+  carried its own 8.4.31 (the override `next › postcss`; no next 15 release moves that pin).
+- In the test tooling only: **undici 7.29.0 → 7.30.5**, **vite 7.3.6 → 7.3.8**,
+  **browserslist 4.28.6 → 4.29.6**, and **tinypool 1.1.1 → 2.1.2** (the override `vitest › tinypool`: vitest 3
+  asks for 1.x and no 1.x release has the fix). The three suites run the same tests as before.
+- Still open, all moderate and all tooling: vitest and @vitest/mocker (fixed only in vitest 4),
+  minimatch under typescript-eslint, postcss-selector-parser.
+## [0.0.141.167] - 2026-12-14
+
+### Added — Sign in with Apple for the phone app (T-034 phase 3)
+- **`POST /api/v1/auth/apple`** takes the ID token Apple gives the phone app, with the raw nonce the app
+  hashed into its request, and starts the same session a magic link does: the app gets the token and no
+  cookie, a browser gets the cookie and no token. There is no Apple button on the web.
+- **It ships dark.** With `APPLE_CLIENT_IDS` unset, every Apple token is refused.
+- **An Apple sign-in never takes over an account it should not.** The second time, Apple's own id finds the
+  account, even when the token carries no email. The first time, it joins an existing account only when
+  Apple says the address is verified, the address is not one of Apple's hide-my-email relays, and that
+  account has no Apple id yet. A relay address gets its own account; an account linked to another Apple id
+  is never moved. A first sign-in with no verified address is refused and told to sign in by email.
+- **A token is accepted once.** Sending the same Apple token again is refused, so a copied token cannot
+  open a second session.
+- **The name Apple offers is never read or stored.**
+- 30 Apple sign-ins an hour from one connection, counted apart from the 30 code guesses.
+- A new Apple account gets the same one welcome email as any new account.
+- Migration `e56d10a8ab6c` adds `users.apple_sub`, Apple's id for the reader, unique.
+
+## [0.0.141.166] - 2026-12-14
+
+### Added — `make eval` scores what production stores against the label sets (T-019 phase 3)
+- **`python -m evals.snapshot`** reads production through the read-only role (no model call, no write) and writes
+  `evals/datasets/prod_snapshot.jsonl`: ids, labels and stored scores, no text. It refuses any role but the
+  read-only one, and writes nothing when under half of a set's ids are found.
+- **Nine new rows in `make eval`**, printed and never gated, from the snapshot of 2026-12-14. Stored records
+  against the July pair labels: 34 of 53 stored together are the same event, and 34 of 56 same-event pairs are
+  together. Against the cross-language labels: 0 of 43 same-event pairs are stored together. The clip judge said
+  "event" on 9 labelled clips, all 9 right, and refused 6 that the labellers accepted.
+- **A test pins the snapshot's counts**, so a change to the scoring code fails CI; a new snapshot edits the pin
+  in the same pull request.
+- Not scored yet, measured: the story layer (the labelled story pairs are July and August events; judge-built
+  stories start on 1 October) and the record verifier against human labels (no labelled pair has a stored
+  verdict). Both need labels drawn from October onwards. Nothing in production changes.
+## [0.0.141.165] - 2026-12-14
+
+### Fixed — the Python lock clears the critical and high advisories (T-093 phase 1)
+Lock only (`uv.lock`); `pyproject.toml` is unchanged. Clears 88 of the 89 open Dependabot alerts on Python
+packages, all 6 critical and all 27 high among them.
+- **pillow 12.3.0 → 13.0.0** (5 critical, 24 high, 14 medium). **fastembed 0.8.0 → 0.9.1** moves with it:
+  every fastembed before 0.9.1 caps pillow below 13. Embeddings from the e5-base model are unchanged
+  (cosine 1.0 against 0.8.0, largest difference 6e-9), and so is the image hash.
+- **certifi 2026.6.17 → 2026.10.18** (1 critical). **urllib3 2.7.0 → 2.8.0** (2 high, 1 medium).
+- **filelock 3.29.7 → 4.3.0** (1 high, 10 medium, 25 low; no 3.x release has the fix). Prism does not call it.
+  huggingface-hub uses it to lock the model downloads.
+- **mako 1.3.12 → 1.4.2**, **lxml-html-clean 0.4.5 → 0.4.7** (medium). **opentelemetry-api 1.43.0 →
+  1.45.2** (medium); the rest of the opentelemetry set langfuse uses moves with it, and two of its new
+  packages come in (`opentelemetry-exporter-http-transport`, `opentelemetry-exporter-otlp-common`).
+- Still open: setuptools 84.0.0 (1 low), a build tool that is not installed in production.
+
+## [0.0.141.164] - 2026-12-14
+
+### Added — a browser can register for push notifications; nothing is sent yet (T-036-b phase 1)
+- **`POST /api/v1/me/devices`** stores a browser's Web Push subscription (`endpoint`, `keys`, and optionally its
+  `tz` and `lang`) for the caller's reader, issuing a signed-out reader as a follow does. The endpoint must be
+  https on a known push service (FCM, Mozilla, Apple, WNS), because the sender will post to it. Keys must be the
+  sizes Web Push needs. An unknown zone or language is refused.
+- An endpoint is one row, owned by whichever reader last registered it with its keys. So a shared browser that
+  signs out and registers again stops getting the account's alerts, even when it is refused a new reader. The
+  endpoint alone moves or deletes nothing: it only works with the keys the browser sends alongside it (otherwise
+  409). Re-registering keeps a zone or language the browser did not send again. A reader keeps its 10 most recently
+  registered devices. **`DELETE /api/v1/me/devices`** (the endpoint in a JSON body, never the URL, which request
+  logs keep) removes one of the caller's own.
+- Signing in (`POST /me/follows/merge`) carries the browser's devices to the account, so they are not deleted
+  along with the browser's reader. Migration `b3e8f1c27a64` adds `push_devices`.
+- Nothing sends: the sender, the service worker and `PRISM_NOTIFY=live` wait on the VAPID keys (phase 3).
+
+## [0.0.141.163] - 2026-12-14
+
+### Added — a nightly database backup to Cloudflare R2, and a restore drill (T-026 phase 2)
+- **The worker dumps the database every night** (`common/backup.py`), 20:00–23:45 UTC, to the R2 bucket named
+  by `BACKUP_S3_*`, streaming `pg_dump` into `rclone` with no file on disk. Beside each dump it writes the exact
+  row count of every table, taken in the dump's own snapshot; a dump without that counts file is not a backup.
+  The job runs whatever `--stages` or `PRISM_INGESTION_ENABLED` say, never deletes (the bucket keeps 14 days),
+  and keeps the credentials out of every command line and log line.
+- **The founders get an email** when a backup fails, and when no complete backup is newer than 30 hours (an
+  hourly check), so a night lost to a deploy is not silent.
+- **`scripts/restore_drill.py`** restores the newest backup into a scratch database on a local Docker server
+  and compares every table's count; it refuses any non-local target before connecting. Steps, tokens and the
+  no-migrations-20:00–23:45-UTC rule are in `docs/DEPLOYMENT.md` Part 7.
+- The image gains the Postgres 18 client (from PGDG, key checked against a pinned checksum) and rclone.
+- Nothing runs until the four `BACKUP_S3_*` variables are set on the worker: until then, one log line.
+
+## [0.0.141.162] - 2026-12-14
+
+### Added — sign in with a 6-digit code from the email (T-034 phase 2)
+- **The sign-in email carries a 6-digit code beside the link.** Typing it signs in the same as tapping the
+  link, so a reader can open the email on one device and sign in on another. The code lives as long as the
+  link (15 minutes), and only the newest email's code works: asking again kills the earlier one.
+- **The sign-in page takes the code.** After asking for an email it offers a box for the code.
+- **`POST /api/v1/auth/verify-code`** takes the email and the code and starts the same session the link
+  does: a phone app gets the token and no cookie, a browser gets the cookie and no token. Every failure is
+  one identical 401, so a reply never says whether an address has an account or a live code.
+- **Guessing is capped.** 5 tries at one code; 10 an hour and 20 a day for one address, across all its
+  codes, and asking again resets neither; 30 an hour from one connection, refused before the database.
+  An address gets at most 10 sign-in emails an hour, and a request that arrives while that address's
+  email is still being sent is turned away at once. A turned-away request gets the same `{ok: true}` and
+  no email.
+- **The link keeps working when the code is used up.** Running out of guesses spends only the code; using
+  either the link or the code spends both.
+- Migration `d5f3de745023` adds two columns to `auth_tokens`: the code's keyed hash and the guess count.
+- `tools/signin_with_code.py` signs in with the code against a local API as the phone app would, reading
+  the code from the API's console-email log.
+## [0.0.141.160] - 2026-12-14
+
+### Fixed — the API and the worker no longer start off a laptop with the console email provider (T-034-c)
+- **Why:** `PRISM_EMAIL_PROVIDER` defaults to `console`, which writes the whole email to the log instead of
+  sending it. A deploy that forgot the variable would have printed every sign-in link and six-digit code into
+  the logs, and nobody would have received an email.
+- **What:** with `PRISM_EMAIL_PROVIDER` unset or `console` and `PRISM_WEB_URL` not on localhost, the API refuses
+  to start, and so does the worker, before it schedules anything; both exit with an error that names the
+  variable. Set it to `resend` (with `RESEND_API_KEY`) on every deployed service. A laptop keeps `console`.
+
+## [0.0.141.156] - 2026-12-14
+
+### Added — `make eval`, the offline quality table (T-019 phase 1)
+- **`make eval`** prints one table over the checked-in label sets, with n and a Wilson 95% lower bound beside every
+  figure. Three rows today: quote attribution 58 of 59 (not gated); podcast clip candidate floor 23 of 53 at 0.84
+  (gated); band escalation replay 65 of 67 on 160 model-labelled pairs, silver (not gated).
+- **It exits 1** when a gated row's counts or threshold differ from `evals/baseline.json`. The test suite runs the
+  same check, so CI enforces it.
+- Comments and docs that called the band labels blind or human now say model-labelled. Nothing in production changes.
+
+## [0.0.141.155] - 2026-12-14
+
+### Added — Design System v3: the layout system (T-082 phase 3a)
+Documents and reference pages only; nothing a reader sees changes until the screens are built.
+- **Five size classes and the shell** in `docs/design/v3/layouts/shell.md`: compact, medium, expanded, large and
+  xlarge; fixed tracks (margin, the 680 column, rail, detail); a 1600 cap that only photographs cross.
+- **The tablet tier (600 to 1023 wide) designed in its own right**: one masthead row with the five as words, a
+  40 px margin, the lens bar floating at the foot; a record shows who reported it beside the reading and a story
+  shows now beside then from 760 wide; under 480 px high nothing pins.
+- **Templates** in `docs/design/v3/layouts/templates.md` for the edition, the reading page, the list, settings and
+  the form. Hub, marketing and sign-in follow in phase 3b.
+- `DESIGN.md` rewritten for the five classes; README decisions 85 to 98; `measurements/phase-3a.md`
+  (1,224 page loads: no console error, no sideways scroll, no target under 44 px).
+
+### Fixed — in the v3 reference pages
+- On Today from 1024 to 1535 wide the five destinations over the photograph measured 1.19:1 at worst; the
+  photograph now fades under the masthead and they measure 4.6 or more.
+- In light, Today's desktop photograph no longer bleaches (from 1280); the story header's list no longer runs
+  12 px past a 320 px screen at 200% text; the share status line is on the record, the story and Today, and
+  moves the headline 0 px; Share can be clicked on Today's single-story view; one banner landmark a page.
+
+## [0.0.141.150] - 2026-12-14
+
+### Added — an embedding bench on the human gold sets, and its result: keep e5-base (T-020)
+- **`tools/bench_embeddings.py`** (`build`, `run MODEL`, `table`) scores eight embedders on local CPU, one process each,
+  on the frozen manifest `evals/datasets/embed_bench.json` (ids and labels only; texts are rebuilt through the
+  read-only role and never committed). Differences are paired bootstraps by cluster against e5-base.
+- **Result, in `docs/ML-EVALUATION.md` §2.2:** no evidence that original text matches or beats the English gist for
+  record matching; wire-copy skipping is not testable with embeddings (use shingles or MinHash); story neighbours
+  stay on e5-base (BGE-M3's gain sits in native-script titles, Qwen3-0.6B's in neither stratum, at 3.35x and 7.60x
+  the CPU); Tamil is untestable, so no model could pass. D-16 stands. Question 2 (a fine-tuned encoder) waits for a GPU budget; nothing was rented.
+- Nothing in production changes.
+
+## [0.0.141.149] - 2026-12-14
+
+### Added — search shows the people and stories it finds by name, and pages on (T-037 phase 5)
+The live search page (Design System v2) draws what `GET /api/v1/search` has served since phase 2.
+- **People and organisations** whose name holds the phrase come first, each a link to its page (a state's
+  name goes to its hub), as the v2 board drew them. Then **Stories** whose own name holds it, with their
+  developments and latest date (the API leaves out the stories the first page already groups). Both sit above
+  the Results head and outside its landmark, so the subject chips filter the records only. A search that finds
+  only a person is no longer "Nothing found".
+- **More results** loads the next page under the first. A story whose matches fall on two pages stays one group,
+  in the order first reported. The "+" on the count now means a further page exists (it was a guess from a
+  full page of 30). The button reads "Loading…" while it works and a status line counts the results shown. A page
+  that fails says so and the button stays to try again; a page that lands after the reader typed on is dropped.
+- Not on the page: the date window (no v2 control for it; Browse by day stays). After Back, only the first
+  page is loaded again.
+
+## [0.0.141.147] - 2026-12-14
+
+### Added — check a forward: a pasted link or message → the record that reported it (T-037 phase 4)
+`POST /api/v1/check` takes `{"url": …}` or `{"text": …}` (exactly one) and answers `{item}`: the record as search
+serves it, with its outlet and language counts, or `item: null` — this link, or these words, are in no report we
+hold. Never a verdict of true or false. The page that uses it is T-060's.
+- **A link** is matched against the addresses of the reports we hold, after the same clean-up ingestion applies
+  (tracking parameters, `http`/`https`, host case, the fragment); the newest record holding it wins. It is never
+  fetched. An AMP, mobile-host or shortened copy of a link does not match.
+- **A message** is matched by its six longest words (links, emoji and punctuation dropped, words under three or
+  over thirty characters ignored, Indian scripts kept whole) through the search, every word required, top row.
+  A message whose words are paraphrased returns nothing; one that takes over 3 seconds returns nothing too.
+  A NUL character is a 422.
+- One address may check 300 times a day (429 past it); a counting outage lets checks through.
+
+## [0.0.141.145] - 2026-12-14
+
+### Added — search pages on, takes a date window, and finds people and stories by name (T-037 phase 2)
+All on `GET /api/v1/search`, all additive: a client that sends only `q` gets what it got before. The web is
+unchanged; it gets the pages and the groups in a later phase.
+- **Pages.** `before` takes the `next_before` of the last response (`tier~time~id`, the search's own order);
+  `next_before` is present only when a further record exists. A malformed cursor is a 422.
+- **A date window.** `since` (inclusive) and `until` (exclusive), on when the record was first seen; both need
+  a time zone, and an empty window is a 422. They filter the records, not the two lists below.
+- **`people`:** up to 5 people and organisations whose name holds the phrase, each with at least one listed
+  record; exact name first, then names that start with it, then the shortest.
+- **`story_matches`:** up to 5 stories whose own label holds the phrase, newest first, served stories only; a
+  story already grouped in `stories` on the page is not repeated. Both lists come on the first page only, and
+  not for a phrase under 3 characters (the trigram indexes cannot serve one).
+- **Migration `e5c1a7d3b9f2`:** a trigram index on `stories.label`, built concurrently.
+- **Not in this release:** a language filter. It read every matching record's projection before the page was
+  cut; it returns when a record's languages sit on its listing row.
+- **Not measured on production yet.** The read-only role still cannot read `event_listing`, so the bench has
+  no number; the ranking of an unfiltered first page is the SQL it was.
+
+## [0.0.141.143] - 2026-12-14
+
+### Added — a judged set of 100 search queries and a bench for search, before search changes (T-037 phase 1)
+- **`tools/gold_search.jsonl`: 100 queries, each with the production record it should find.** 50 English and 10
+  each in Hindi, Kannada, Malayalam, Tamil and Odia (the five Indian languages with most records in a
+  6,000-record sample). No reader searches are logged, so the queries are written by a model from sampled
+  records and say so in `provenance`; a reader of each language has been asked to check the 50 Indian-language
+  ones. Kinds: 30 known-item, 33 entity, 37 cross-language.
+- **`uv run python -m tools.search_bench`** runs today's search for each query as the site does (the route's
+  word split, a page of 30, the story grouping), read-only, and prints MRR@10 overall, by language and by kind
+  with n beside each, the unjudged results (counted as misses), failed runs, and p50/p95 with the statements a
+  search issues and the round trip to the database. `--dump-unjudged` writes the results nobody has judged,
+  with the question to ask; `--apply-judgements` takes the answers back into the set.
+- **No number yet.** The read-only production role cannot read `event_listing`, which search joins; the bench
+  stops and says so. The baseline is recorded when the grant is made.
+- No change to search, the API or the web: the route's word split and default page size moved into names the
+  bench shares.
+
+## [0.0.141.141] - 2026-12-14
+
+### Added — a fetched page's own structured article body, and two publishers' site furniture removed, behind `PRISM_FETCH_QUALITY` (T-029)
+- **New switch `PRISM_FETCH_QUALITY` (`off` | `shadow` | `on`, default `off`).** Off changes nothing. Shadow stores
+  today's text and logs one line an article (`fulltext_fetch_quality`: url, host, which text would win, both
+  lengths, characters stripped). On stores the new text.
+- **The page's schema.org `articleBody` (NewsArticle, LiveBlogPosting) is read as an article text.** It is tried
+  first on one publisher only (inc42: 12 of 12 saved pages, where the extractor returns about a third of the
+  article). Everywhere else it is used only when the extracted text fails the existing guards, so an article that
+  would have fallen back to the feed snippet can keep its body. It passes the same guards and a 400-character floor.
+- **Prajavani's promo and app lines and Amar Ujala's leading metadata blob and label lines are removed** from the
+  extracted text: exact measured strings, whole lines only. On 12 saved pages each: 19,447 to 18,262 characters
+  and 97,547 to 92,717. No rule for Aaj Tak: nothing recurs in its text.
+- **The check for leaked markup now runs in linear time** (it was quadratic on a crafted page); its result is
+  unchanged on every input.
+- Measured before (production, 7 days to 2026-12-14): snippet-only share Prajavani 32.8% of 4,409, Aaj Tak 17.6%
+  of 1,804, Amar Ujala 0.1% of 714. The after reading needs the switch in shadow, then on.
+
+## [0.0.141.140] - 2026-12-14
+
+### Added — notifications, in dry run (T-036)
+- **What each reader would be told is decided every 5 minutes and written down; nothing is sent.** With
+  `PRISM_NOTIFY=dry_run` on the worker, `notify/` writes to `notification_log`: a follow alert when a story the
+  reader follows (alerts on) gains a record two or more outlets reported, titled with a headline an outlet
+  printed and its counts (no outlet line, no alert; never a Prism-written title); the daily edition trigger
+  from the reader's chosen time ("Today: n stories · lead reported by k outlets in l languages"), only while
+  the edition is served; and one morning digest of what was held.
+- **The policy is in code from the first send:** quiet hours 22:00–07:00 in the reader's time, at most 3 follow
+  alerts a reader a day, the overflow and the night held into a 07:00 digest; a merged record is not a second
+  alert; one record in two followed stories is told once.
+- **Founders read the dry run** at `GET /api/v1/admin/notifications` (the rows, the most follow alerts any reader
+  would have had in a day, and alerts under two outlets, which must be 0). The log is kept 30 days.
+- New table `notification_log`, kept per reader (a browser's rows move to the account at sign-in); migration
+  `7c41d2a9e5f0`. The worker now waits for it at boot. Every reader is read in IST and English until devices
+  carry a zone and language: the senders, device registration and `live` are T-036-b.
+
+## [0.0.141.138] - 2026-12-14
+
+### Fixed — the API's fallback outlet code takes whole Indian-script characters (T-064-f)
+- **An outlet with no hand-written code** gets its initials from whole characters, by the same rule the web's
+  fallback uses (`packages/core/src/graphemes.ts`, ported to `common/outlets.py`). Three code points of
+  "ಕನ್ನಡಪ್ರಭ" ended on a hanging virama; a two-word name dropped each word's vowel sign. Every configured outlet
+  has its own code today, so no page printed such a code yet.
+
+## [0.0.141.136] - 2026-12-14
+
+### Fixed — web cuts land on whole Indian-script characters (T-064-e)
+- **The share card's headline** is cut on the shared character rule, so a Kannada or Gurmukhi card no longer
+  ends on a consonant with a hanging virama before the "…".
+- **The X draft** still budgets in code points (X's count) but cuts between whole characters, never between a
+  consonant and its vowel sign.
+- **The outlet monogram** picks its small face by character count, not UTF-16 length.
+
+## [0.0.141.135] - 2026-12-14
+
+### Fixed — a feed that prints a 12-hour clock with no AM or PM is read against the time we saw it, behind `PRISM_CLOCK12_FIX` (T-021-b)
+- **One publisher's feed (Amar Ujala) prints a 12-hour clock with no AM/PM**, hours 01 to 12 only. About a third of
+  its items (592 of 1,690 in 14 days) were stored about 12 hours early and dragged a record's "first reported" time
+  back; items printed in the midnight hour were stored 12 hours in the future.
+- **With the switch on, the collector reads such a time against the moment it saw the item.** An hour of 1 to 11
+  that is 12 or more hours old (and under 24) is read as PM; a "12:xx" in the future is read as midnight.
+- **`PRISM_CLOCK12_FIX` is `off`, `shadow` or `on`, default `off`.** Shadow logs one `pubdate_clock12` line a poll
+  and changes nothing. Stored rows are not repaired here (T-021-c). No migration, no API change.
+
+## [0.0.141.133] - 2026-12-14
+
+### Added — /admin/edition: a founder previews the day's edition, pins, removes and clears (T-038 phase 4)
+- **The page over phase 3's founder routes.** A day and a language picker; the edition as the next write would
+  store it (whatever `PRISM_EDITION` says), in order, each record with its outlet and language counts, its lead
+  outlet's headline, its story and quote, and a Pinned mark; the switch, the write hour and the stored version in
+  the head line. Pin or Remove on each record, Pin on the next eligible records the rule did not choose, Clear on
+  each pin or remove of the day. Every change is in the audit log and rewrites a stored edition of that day.
+- **A slower answer for a day no longer picked is dropped**, so the list shown, and the day a pin is made on, is
+  always the picker's. Clearing an override that is already gone counts as cleared.
+- Web only: no migration, no contract change. `PRISM_EDITION=live` waits on the founder reading the shadow log
+  and this preview.
+
+## [0.0.141.132] - 2026-12-14
+
+### Added — Design System v3: plan card and paywall, audio player, share card (T-082 phase 2d-ii)
+Documents and reference pages only; nothing a reader sees changes until the screens are built.
+- **Three more component specs** in `docs/design/v3/components/`: `plan-card-and-paywall.md`, `audio-player.md`,
+  `share-card.md` (32 in all), with the behaviour notes for the web and the app in `docs/design/v3/pages/plus.md`,
+  `account.md` and a new section of `record.md`; README decisions 59 to 84; `measurements/phase-2d-ii.md`.
+- **Buying is stated plainly.** The price, its renewal and its GST are printed for every plan in every state and
+  tied to every paying button, including the yearly switch offered while cancelling. No badge, no struck-out
+  price, no urgency; declining is never lighter than accepting. The legal questions stay with Jira
+  (PRISM-94, -88, -93, -98, -101); these are the cautious defaults.
+- **Podcast clips are a first-class part of a story** (founder, request 20261212-175152): the section sits after
+  the summary at every width, the story's top lines link to it, the transcript lights word by word, and while a
+  clip plays its bar takes the place of the Ask and Share bar on a phone.
+- **Share cards are dark** (request 20261212-182324), carry the headline with its label, the count in words and
+  `readPrism.news`; no photograph, no coverage bar; a quote that does not fit whole is left off, never cut.
+- Reference pages in `docs/design/v3/directions/d/`: `plus.html`, `account.html`, `components-2d2.html`, and the
+  story variant at `record.html?f=1`. Nine tokens added to `tokens.css` and `design/tokens.v3.json` together.
+
+## [0.0.141.131] - 2026-12-14
+
+### Added — a switch that stops paying twice for a runaway extraction (T-012-b)
+Nothing changes until it is set: `PRISM_RUNAWAY_GUARD` is `off` by default.
+- **What it is for.** In production 30 of 5,000 extraction attempts (about 30 hours to 2026-12-14) filled a
+  field with whitespace up to the 6,000-token output cap, failed to parse, and were retried with the first
+  2,000 characters of the broken reply quoted back.
+- **`shadow`** changes nothing and logs `structured_output_length_cut` for each such reply: output tokens,
+  the characters the retry quotes back, and how the reply ends (counts only, never text).
+- **`on`** retries the first cut-off reply with the same request, nothing quoted back; a second cut-off gets
+  the old quoted retry, on a third attempt. Extraction's output cap drops from 6,000 to 4,000 tokens (the
+  largest reply that finished, of 4,970, was 3,773).
+- Only extraction opts in; every other model call retries as before. `structured_output_parse_failed` now
+  carries `finish_reason`.
+
+## [0.0.141.129] - 2026-12-14
+
+### Added — a founder can preview a day's edition and pin or remove a record (T-038 phase 3)
+Nothing a reader sees changes: `PRISM_EDITION` is still off by default.
+- **A pin or a remove for a day** (`edition_overrides`, one row per day and record, the same in every
+  language). A removed record is left out; pinned ones lead, in the rule's order. A pin never lets in a
+  record with one outlet; a pinned record passes the two-per-subject cap but counts toward it.
+- **`GET /api/v1/admin/edition/{date}?lang=`** shows a founder what the next write would store, whatever
+  the switch says, with the next ten eligible records and the day's pins and removes.
+- **`PUT` and `DELETE /api/v1/admin/edition/{date}/overrides/{event_id}`** set and clear one. Only a record
+  that day's edition can hold is accepted. Each change is in the audit log and rewrites that day's stored
+  edition at once, when one is stored.
+- A pin or a remove follows its record when the record is merged into another.
+
+## [0.0.141.127] - 2026-12-14
+
+### Added — the day's edition is written on a schedule and can be served (T-038 phase 2)
+Nothing a reader sees changes yet: the switch `PRISM_EDITION` is off by default.
+- **The worker writes the edition.** In its 10-minute loop, once it is past 06:00 IST, the worker writes
+  today's edition in every language (`PRISM_EDITION=shadow` or `live`). A language's version moves only when
+  its document changed. The whole step stops after 120 s, each statement after 30 s; a failure is logged and
+  the rest of the loop carries on.
+- **`GET /api/v1/edition/{date}?lang=`** serves the stored document when the switch is `live`. A day with no
+  edition (or a switch that is not live) is a 404 that carries the hour the edition is written; a quiet day
+  with no items is a 200. The date is `YYYY-MM-DD` only. Public, cached for 60 s, with an ETag.
+- **The lead item may carry a photograph**, a report's own picture credited to its outlet; never one without
+  a credit. The other items carry none.
+- Set `PRISM_EDITION` on both the worker (writes) and the API (serves). Not live until the founder preview
+  (phase 3) exists.
+
+## [0.0.141.126] - 2026-12-14
+
+### Changed — Today and the day pages use the reader's words (T-046 phase 2b)
+Words only.
+- **Today** counts `stories`, not records (`60+ stories · 24 outlets`), and its empty, loading and error lines
+  say "stories". The filter is `Has a closer reading`; a row's mark reads `Markets reading`, `Cyber reading`.
+- **Today's order is named as it is:** `latest first`. The line said "most-reported first", but the list has
+  always been newest-updated first.
+- **The end of the list** reads `That's the end of today's list.` (the list stops at 60, so it never claimed
+  to be everything) with `Yesterday's stories →`; the free-account line says "closer readings".
+- **A past day** is headed `Stories first seen on` its date, counts `{n} from one outlet, counted but not
+  listed`, and says `this day's list is not complete` where Prism stopped reading part-way.
+- The landing says `Closer readings are free…`.
+- Kept: page titles and descriptions; `1 outlet · one source so far` on a row.
+
+## [0.0.141.125] - 2026-12-14
+
+### Removed — the Breaking loop, which failed its shadow read (T-021)
+Nothing a reader sees changes: the loop ran in shadow and nothing ever read its output.
+- **The Breaking marker is deleted** (founder decision D-10, 2026-12-14): `correlation/heat.py`, its pass in the
+  worker's ten-minute loop, the judge call that asked whether a record reports a sudden happening, and the
+  settings `PRISM_BREAKING`, `PRISM_BREAKING_MIN_OUTLETS` and `PRISM_BREAKING_MIN_LANGUAGES`. A value still set
+  in an environment is ignored.
+- **Why:** the read of every firing from 2026-10-05 to 2026-12-12 failed both bars — 49 false alarms in the 8
+  full weeks after the judge (6.1 a week; the bar is 1), and 29 of 49 must-hit happenings caught (the bar is
+  0.8). The read is `docs/evals/breaking-shadow-read-2026-12-12.md`.
+- **Kept:** the four columns the loop wrote on `events` (`breaking_at`, `breaking_outlets`,
+  `breaking_languages`, `breaking_sudden`). Nothing writes them now; they are dropped by T-028 after a confirmed
+  backup. The feed clock fault the read found is its own task (T-021-b).
+
+## [0.0.141.123] - 2026-12-14
+
+### Changed — three word choices the founder made (T-046 phase 2d)
+Words only.
+- **A provisional grouping counts "stories"**, no longer "records" or "reports": `5 stories · 4 outlets` on the
+  Stories list, Today's rail, search, subject rails, the grouping's own page, its share text, its share card
+  and its description. A verified story still counts developments.
+- **The landing's eyebrow** is `India's verifiable news`.
+- **The landing's language figure** reads `of the {N} languages Prism reads`.
+- Kept: page titles, the feed title, the press paragraph and `/llms.txt` still say "India's verifiable news
+  record".
+
+## [0.0.141.122] - 2026-12-14
+
+### Added — the rule that picks the day's edition, and the table that will hold it (T-038 phase 1)
+Nothing is scheduled or served yet: no reader sees a change.
+- **The selection rule** (`correlation/edition.py`): from the stories first seen in the 24 hours before 06:00 IST,
+  the most-reported first (distinct outlets, then distinct languages, then newest), at most 7, at most 2 from
+  one subject, never a story only one outlet reported. A quiet day gives fewer; nothing is added to fill it.
+- **One document per language, the same stories in the same order in each.** Each item carries the lead outlet's
+  own headline (an outlet's line in the reader's language when there is one; never a line Prism wrote), the
+  outlet and language counts, one quote in direct speech with its speaker (never an outlet's translation where
+  the quote check marks one), and the running story it belongs to. No reading time: it is left out, not guessed.
+- **Table `editions`** (migration `4a8095046378`): one row per date and language, with a version that goes up
+  only when the document changes.
+- `uv run python -m correlation.edition --date YYYY-MM-DD` prints the day's documents and writes nothing;
+  `--write` stores them.
+
+## [0.0.141.121] - 2026-12-14
+
+### Added — sessions know their device, and a phone app can sign in and manage them (T-034 phase 1)
+- **A session remembers the device it was issued to.** A phone app's session stays alive while it is used:
+  each use moves its expiry 30 days on, checked at most once an hour. The web's session keeps its fixed
+  30 days, as before.
+- **A phone app receives its session in the sign-in reply.** A sign-in that names a device and comes from
+  the app gets a `token` key in the reply and no cookie. A browser never does: anything that sends Origin or
+  Sec-Fetch-Site gets the HttpOnly cookie and no token, as before. Signing in again on the same device
+  replaces that device's earlier session.
+- **A signed-in reader can see and sign out their devices.** `GET /api/v1/me/sessions` lists them, newest
+  first, with the one asking marked; `DELETE /api/v1/me/sessions/{id}` signs one out (404 alike for none
+  and for another reader's); `DELETE /api/v1/me/sessions` signs out everywhere else and says how many.
+  None of these replies is stored by a shared cache.
+- **Google sign-in accepts several client ids** (web, iOS, Android), comma-separated in the one existing
+  `GOOGLE_CLIENT_ID` setting.
+- Nothing changes for a reader on the web.
+- Migration `a5467f2955ed` adds four nullable columns to `sessions`: the device id, platform, app version
+  and when it was last used.
+
+## [0.0.141.120] - 2026-12-12
+
+### Fixed — no follow stays on a name or story that was folded into another (T-035-d)
+- **A follow left on a folded entity or an absorbed story now moves to the one that survived.** The fold and
+  the story merge move the follows they can see; a follow saved in the same instant, or made before the fold
+  moved follows, stayed on an id no page shows. The worker now looks for these every ten minutes
+  (`follows_swept` in its log, counts only) and moves them: a chain of folds is followed to its end, a reader
+  who followed both keeps one follow, with alerts on if either had them on.
+- `uv run python -m tools.sweep_follows` prints how many are stranded and writes nothing; `--apply` moves them.
+
+## [0.0.141.119] - 2026-12-12
+
+### Changed — the publisher, press and shared words use the reader's words (T-046 phase 2c-iii)
+Words only: no layout, link, limit or behaviour changed.
+- **/for-publishers and /press** say "story" and "page" where they said "record", "the outlets Prism reads"
+  or "outlets" where they said "monitored outlets", and "summary" where they said "brief". The press
+  paragraph and the citation line still match `/llms.txt` word for word (`Cite a story as:`).
+- **`/llms.txt`** uses the same words, names the pages as the site does (`Today`, `The outlets Prism reads`),
+  and says a one-outlet story is marked "One source so far", which is what the site prints.
+- **Share posts, share cards and the Atom feed subtitle:** `every story that names them`, `stories that name
+  them`, `two or more outlets reported`. A day Prism did not read is shared as `Not counted: Prism was not
+  reading the news that day.`
+- **The shared free Ask budget** is named as on /plus: `The day's budget for free questions is spent. Back at
+  5:30 am IST` (the Ask box, the upgrade sheet's heading and the API's 503 message), no longer "Ask is resting".
+- **/plus's title and description** and one landing answer say "closer readings", not "professional readings".
+- Kept: "India's verifiable news record" (held for the founder), a provisional grouping's count noun, other
+  pages' titles and descriptions, legal text.
+
+## [0.0.141.118] - 2026-12-12
+
+### Fixed — following a name survives its fold into another spelling (T-035-c)
+- **A reader who followed an entity that is later folded into another now follows the survivor.** The fold
+  moved every mention and set the redirect but left `follows` rows on the folded id, which no page shows.
+  A reader who followed both keeps one follow, with alerts on if either had them on.
+- Follows are not written to the fold's journal, so undoing a fold leaves them on the survivor.
+- `scripts/backfill_entity_slugs.py`, which deletes the duplicate rows outright, moves their follows first.
+
+## [0.0.141.117] - 2026-12-12
+
+### Changed — the Plus pages and emails use the reader's words (T-046 phase 2c-ii)
+Words only: no limit, price, layout or behaviour changed.
+- **/plus, the upgrade sheet, the plan card, the Plus welcome and the Plus FAQ** say "closer reading" where they
+  said "lens" (`Every closer reading on every story`, `10 closer readings a day`), "story" and "report" where
+  they said "record" and "source", and "Reading the news stays free for everyone".
+- **Free Ask is named for what it reads:** `Answers from this development only`, against Plus's whole story.
+- **"The free box rests" is now plain:** Ask stops for free readers when `the day's budget for free questions
+  is spent`.
+- **The weekly email is "The week's stories"** on the toggle, in the email (subject, body, unsubscribe line) and
+  on its unsubscribe pages; the welcome and billing emails use the same words as the pages.
+- Not changed here: the sign-in page (T-034 holds it), Today's own plan line (`FrontPage.tsx`, phase 2b), the
+  legal text, page metadata, and "Ask is resting" on the Ask panel and its API message.
+
+## [0.0.141.116] - 2026-12-12
+
+### Fixed — the admin story filter and /trending?subject= match what was typed as text (T-096-g)
+- **The admin story filter matches `%`, `_` and a backslash as themselves.** Typing `%` or `_` listed every
+  served story, and a headline ending in a backslash could not be found by typing it.
+- **`/api/v1/trending?subject=` no longer matches by wildcard.** `subject=%`, or a subject with `_` in place
+  of a letter, listed stories as if it were a real subject; each now lists nothing. A real subject lists
+  what it did before.
+- The escape is one helper (`api/queries/stories.like_literal`) that search uses too.
+
+## [0.0.141.114] - 2026-12-12
+
+### Added — Design System v3: settings row, language picker, notification explanation (T-082 phase 2d-i)
+Documents and reference pages only: nothing the live site runs changed.
+- **Three new component specs** in `docs/design/v3/components/`: `settings-row.md`, `language-picker.md`,
+  `notification-explanation.md`, each with references (at least 9 mobile and 9 desktop), anatomy, every state,
+  accessibility and the native note. Chosen from three drawn comps by an independent critic's ranking.
+- **`docs/design/v3/pages/settings.md`**: how the settings page, the first-run language step and the alerts
+  offer behave on phone web, desktop web and in the app.
+- **Reference pages** `directions/d/you.html` and `components-2d.html`: the settings page as one 680 px column
+  starting at the page's edge; a setting in a row applies at once, a choice in a sheet waits for its action.
+- **Alerts never overwrite a reader's choice.** With alerts off or blocked on the device no switch moves:
+  pressing one opens the explanation, and each story keeps the setting it had.
+- README decisions 42-58; `form-inputs.md`, `sheet.md`, `dialog.md` and DESIGN.md amended to match; two spacing
+  tokens (`settings-row`, `settings-group`). The gap above a task sheet's actions is 8 px (was 4).
+- Measured (`measurements/phase-2d-i.md`): no sideways scroll from 320 to 1440 or at 200% text, no target under
+  44 px, lowest text contrast 5.83 dark / 5.27 light. Open: one focus ring clipped in a sheet at 320 x 640 with
+  200% text (phase 4a).
+
+## [0.0.141.113] - 2026-12-12
+
+### Changed — the archive, state, name, corrections and set-up pages use the reader's words (T-046 phase 2c-i)
+Words only: no layout, element, address, page title or description changed. The words come from PRODUCT.md,
+"Words".
+- **A counted item is a story.** `records from two or more outlets` is `stories from two or more outlets` on
+  /archive, the day strip, the state list and each state's page; a name's page says `Newest stories` and
+  `Older stories`, and `As the reports put it:` before a role.
+- **`today’s record` is `today’s stories`** on the links out of /archive, /pulse and the Plus welcome.
+- **/corrections** says a story is fixed and that Prism keeps every earlier version of a story.
+- **/pulse.** The written section is `Summary`, `Written by software from the rows on this board, and
+  nothing else.`; when the board cannot load: `The board is rebuilt every half hour.`
+- **Set-up.** `States with a local outlet Prism reads`, `All states and union territories`, `Reading:`
+  before the chosen profession's reading, and a state `gets its own view on Today`.
+- The subject strip says `One page per story, from the outlets Prism reads. Every quote and report stays
+  open.`; the listen button's name is `Listen to this read aloud`.
+- Not changed here: the sign-in page, the Plus pages and emails, /for-publishers, /press and share text
+  (later phases), and Today.
+
+## [0.0.141.111] - 2026-12-12
+
+### Fixed — search matches what was typed as text (T-096-f)
+- **`%`, `_` and a backslash in a search are matched as themselves.** They went into the statement's
+  pattern as written, where `%` means any run of characters, `_` any one character and a backslash escapes
+  what follows: "100%" also found "1000 crore", "a_b" found "axb", and a word ending in a backslash found
+  nothing at all. Each is now escaped before the search runs; the same indexes serve it.
+- The trailing backslash never answered an error (the pattern always ends in `%`, which the backslash
+  turned into a literal one); it answered 200 with no results.
+
+## [0.0.141.110] - 2026-12-12
+
+### Changed — the landing, /about and the shared lines use the reader's words (T-046 phase 2a-ii)
+Words only: no layout, element, address, page title or description changed. The words come from PRODUCT.md,
+"Words".
+- **The count line.** `{k} of {n} monitored outlets` is now `{k} of the {n} outlets Prism reads` wherever it
+  prints: the story page, the landing, /sources, share links, the share card and the weekly email.
+- **The headline's byline.** `Headline by Prism · from {k} reports` is now `Prism's headline, from {k}
+  reports`; `Headline as filed by {Outlet}` is now `{Outlet}'s headline`.
+- **Landing.** The button is `Read today’s stories` (in the header too). A lens is a closer reading:
+  `Closer readings`, the control `Reading`, `{Lens} reading`, `Summary`. The panel is `Who reported it`.
+  The questions and the free/Plus grid say story, summary, reading and "exact words".
+- **/about.** The steps are `One story`, `Who reported it`, `Summary`, `A closer reading`,
+  `Ask about this story`. The glossary defines Story, Outlets Prism reads, One source so far, Who reported it
+  and Closer reading. The lines on what Prism refuses and answers for say story and summary.
+- **Everywhere.** The footer column is `About Prism` and its link `Outlets`; the missing page says
+  `Page not found`; the skip link is `Skip to content`; a quote's place is `In the report`; earlier and later
+  items are `developments`.
+- Kept until the founder chooses: the landing eyebrow `India’s verifiable news record` and
+  `{n} of {N} monitored languages`. Still to come: Today's rows (phase 2b), and the same words on the
+  archive, Market Pulse, the Plus welcome and the publishers' page.
+
+## [0.0.141.108] - 2026-12-12
+
+### Fixed — search no longer reads every record to answer one query (T-096-e)
+- **The search statement finds its matches through the indexes.** It was one condition over the whole
+  `events` table (the word in the title, or the summary, or the record in a set built from the cast), which no
+  index can serve: every search read all 228k records, and "india" took 27 s on a cold cache on 2026-12-11,
+  3 s short of the timeout. Each place a word may sit is now its own index lookup, the matches are ranked on
+  the listing, and `events` is opened for the page's rows only.
+- **A common word is answered from the title lookup alone** when records with it in the title already fill
+  the page, which is the page the whole statement would give.
+- Measured on production through the read-only role, warm cache, old then new: "india" 1.05 s → 0.15 s
+  (272k → 66k buffers), "nanavati" 0.40 s → 0.23 s (46k → 3.9k), "sun pharma" 2.3 s → 0.39 s (92k → 54k),
+  "ai" 8.2 s → 1.2 s. Fourteen queries compared: twelve give the same records in the same order, one
+  differs only among records with the same update time, and one is the change below.
+- **One deliberate change:** when a one-letter word or a repeat is dropped and one word is left ("a india"),
+  the title is ranked on that word. It used to be ranked on the typed phrase, which no title holds.
+- Equal update times now order by id, so a page is the same on every request.
+
+## [0.0.141.107] - 2026-12-12
+
+### Changed — the record, story and search pages use the reader's words (T-046 phase 2a-i)
+Words only: no layout, element, address or page title changed. The words come from PRODUCT.md, "Words".
+- **Record page.** The sections are `Summary`, `Latest reports`, `Who reported it`, `From podcasts`,
+  `Posts on X`, `How it unfolded` (`Provisional grouping` while the grouping is provisional) and
+  `Corrections`. A one-outlet story is marked `One source so far`. The
+  summary's note reads `Written by software from {k} reports.` The question box is `Ask about this story`,
+  and an answer the reports do not hold is `Not in the reports`. The way back is `← Today`.
+- **A lens is a reading.** The control is `Reading`, a professional view is `{Lens} reading`, and the limits
+  speak of closer readings.
+- **Story page and timeline.** The first kind of development is `What happened`; the names a story shares
+  are `People and organisations named`; a timeline entry counts outlets; the chart is `Reports per day`.
+- **Search.** The field is `Search stories`, the list is `Results`, and an empty search answers
+  `Nothing found for “{term}”.`
+- "Record", "lens" and "coverage" no longer appear in these strings. Still to come: the landing, /about, the
+  footer, the skip link, "{k} of {n} monitored outlets" and "Headline by Prism" (phase 2a-ii), and Today's
+  rows (phase 2b). Not changed, because each is more than a word: the Verified pill and the story rail's
+  Coverage heading, and the count on a provisional grouping, which still says records until its noun is
+  chosen.
+
+## [0.0.141.106] - 2026-12-12
+
+### Added — one place to read an account's allowance, and one place a client reads its start-up config (T-035 phase 3)
+- **`GET /api/v1/me/entitlements`** answers a signed-in reader's plan and what is left of the rolling day's
+  lens reads and questions, in the figures the gates themselves count. Plus is not metered on lenses, so
+  `lens_reads` is null there, never a made-up 0. The 402 and 429 still decide; this only reports. Never cached.
+- **`GET /api/v1/config`** is public and the same for everyone: the lens registry, three named switches
+  (podcast clips, X posts, the weekly digest), the oldest app version still served and a kill-switch message.
+  Cached five minutes with no stale copy after that.
+- **Two settings, both empty today:** `PRISM_MIN_APP_VERSION` (digits and dots; a mistyped value stops the
+  API at startup) and `PRISM_KILL_SWITCH_MESSAGE` (plain text, 280 characters at most).
+- Nothing calls either route yet. Contract and client regenerated.
+
+## [0.0.141.105] - 2026-12-12
+
+### Added — a signed-in reader's profile follows them to a new browser, and the story page marks a story read (T-035 phase 2b)
+- **The profile syncs once per account per browser.** On the feed, a signed-in reader's saved lens, state,
+  interests, languages and scope are read from the account: the account wins where it holds a value, and the
+  page shows the result at once. A signed-out reader keeps what the browser holds and nothing is called.
+- **The browser fills the account's blanks only when sign-in was asked for there**, within the link's
+  15 minutes. A sign-in link opened on another browser never moves that browser's choices into the account,
+  and a second account on a shared browser never inherits the first one's state or interests.
+- **The story page posts a read mark** for a signed-in reader (`POST /api/v1/me/reads`). The API refuses it
+  until the reader has agreed to reading history, and nothing asks for that yet, so nothing is stored today.
+  Consent is never sent from here.
+- **`GET /api/v1/trending/{slug}` carries the story's `id`**, the same for every reader; for a merged story
+  it is the surviving story's. Contract and client regenerated.
+
+## [0.0.141.104] - 2026-12-12
+
+### Changed — PRODUCT.md says what the code does, and holds the words a reader sees (T-046 phase 1)
+- **`PRODUCT.md` is rewritten against the code.** Platform, Users, Purpose (the reader loop), Capabilities,
+  the decisions that still bind, Brand and Accessibility. What is built, what is planned and what was removed
+  are listed apart, so a plan is not read as a fact. One tagline: "Follow the story, not the headlines."
+- **Gone from it:** the Leiden branch tree, the old typefaces and lens hues, the old tagline, "Platform: web"
+  as the whole answer, and every motion and type value. Those values are read from `DESIGN.md` (new work) and
+  `docs/archive/DESIGN-v2.md` (the live site).
+- **New section "Words":** a table, rows V-01 to V-41, from each internal term to the words a general reader
+  sees and where the internal term may stay. It answers every string the v3 component and page specs left
+  open for this task; a string a spec already fixes is kept. The rows where this task chose the word are marked "Decided in
+  T-046" for the founder to overrule.
+- **No reader sees a change yet:** the labels on the site are a later phase.
+
+## [0.0.141.101] - 2026-12-12
+
+### Changed — the worker's and the API's health checks fail when a consumer or the database is down (T-026 phase 1)
+- **The worker's `/healthz` says which consumer stopped.** It answered 200 whatever its consumers were doing;
+  it now answers 503 with each consumer silent for over two minutes (2 × `HEARTBEAT_S`) and how long. A consumer
+  shows life when Redis answers its reclaim pass (every minute), hands it messages, takes a long handler's claim
+  renewal, or after each message it handles. A worker that has started no consumer yet still answers 200.
+  Both answers are JSON and carry the worker's `rss_bytes` (T-090): `{"status":"ok","rss_bytes":N}`, or
+  `{"status":"error","stale":{…},"rss_bytes":N}`.
+- **The API's `/healthz` is 503 when the database cannot serve.** No session, a failing `SELECT 1`, or a
+  freshness query that fails with a lost connection (SQLSTATE class 08) or a full disk (53100, the `/dev/shm`
+  outages, when `SELECT 1` still passed) answers `{"status":"error",…}`; too many connections (53300) fails
+  while connecting, so it is 503 too. A slow freshness query (statement timeout) still answers 200 with
+  freshness "unavailable". A database-down answer is
+  kept 10 seconds, any other a minute.
+- **Railway reads these only while a deployment starts.** A red answer fails that new deployment and leaves a
+  running service alone; it never restarts one. Production `/healthz` must still answer 200 before a promote.
+- **A backlog threshold for the worker is deferred** until a week of `streams.*.waiting` readings sets the number.
+- Known false greens, listed in `docs/DEPLOYMENT.md`: the worker stays 200 while Postgres is down, and a
+  connection drop without a SQLSTATE during the freshness query stays 200.
+
+## [0.0.141.100] - 2026-12-12
+
+### Added — the reader's profile and read marks live on the server (T-035 phase 2a)
+- **`api/routes/me_profile.py`:** `GET` and `PUT /api/v1/me/profile` read and change an account's state,
+  languages in order, profession, lens, interests, scope, edition time and muted subjects. A PUT changes
+  only the fields it sends; state, lens, scope and edition time are cleared by null. It never changes the
+  name or the terms consent. Every value is checked against the same lists the pickers render, and a
+  request with one bad field writes nothing.
+- **Read marks:** `POST /api/v1/me/reads` marks a story read now; `GET /api/v1/me/reads?story=` answers
+  when the account last read it and how many live records joined since, with the first of them. A story
+  never read answers null, not zero. The answer is its own request and is not part of the story payload,
+  which stays the same for every reader.
+- **Consent and retention:** a read mark is stored only after the account agrees (`reads_consent: true`,
+  sent with `adult: true` — the reader confirms being 18 or over; no age is stored). Without it the mark
+  is refused (403) and nothing is kept. Withdrawing consent deletes the account's marks in the same
+  request. A mark is kept 180 days after the reader last opened the story (`common/readers.py`, the one
+  place the period is stated; the profile answer carries it). The worker removes expired marks daily,
+  and with them signed-out readers nobody has written to for 400 days, with their follows.
+- **`correlation/stories.py`:** when a story is absorbed into another, its read marks move to the
+  survivor; a reader of both keeps the earlier mark, so no development is hidden.
+- **Migration `b2e71930734c`:** table `reads` and six nullable columns on `users`. Deleting an account
+  deletes its marks. Nothing is dropped.
+- All four routes are for a signed-in account only and answer `private, no-store`. The web does not call
+  them yet: the one-time copy of a browser's saved profile is the next phase.
+
+## [0.0.141.98] - 2026-12-12
+
+### Fixed — the worker's embeddings run one batch of 16 at a time; a replay holds 2.2 GB, not more than 7 (T-090)
+- **What the worker held:** 13.9 GB on Railway, as process memory, not cache, and memory is most of the bill.
+- **The measured cause:** the embedding model's working memory, not a leak. fastembed's default batch of 256 put
+  every chunk of a long article (and every window of a podcast episode) into one ONNX run, and the twelve
+  enrichment slots ran the model at the same time; the process kept the high-water mark.
+- **`common/embeddings.py`:** the model runs one batch of 16 at a time, whoever calls. Async callers take turns
+  per batch on the event loop, so a waiting slot holds no executor thread and a long call lets others in
+  between its batches. **`Dockerfile`:** `MALLOC_ARENA_MAX=2`, so it needs no Railway variable.
+- **Measured** with `tools/worker_memory_replay.py` in a Linux container on 500 production article bodies,
+  12 slots as in production: before, killed at the 7 GB cap before article 100; now 2.2 GB peak over all 500,
+  2.2 GB at the end. The replay, which only embeds, runs at 0.12 articles/s against 0.26 before; production
+  averages 0.19 vCPU, so the extract call sets its pace. The table is in `docs/DEPLOYMENT.md`, "Worker memory".
+- **`worker/__main__.py`:** the worker's `/healthz` answers `{"status": "ok", "rss_bytes": N}`, its resident
+  memory. It is not on `/admin/pipeline` yet.
+- **Not yet measured:** production's memory and throughput after the promote. After a week under 3 GB the
+  founder sets a Railway memory limit on the worker at twice the steady state (S-20).
 
 ## [0.0.141.97] - 2026-12-12
 

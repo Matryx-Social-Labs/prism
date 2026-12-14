@@ -11,7 +11,12 @@ from fastapi.routing import APIRoute
 
 from api import errors
 from api.cache_headers import ErrorInsideCors, NoIndex, PublicCacheHeaders
-from api.deps import PREVIEW_ORIGIN, assert_admin_token_configured, docs_urls
+from api.deps import (
+    PREVIEW_ORIGIN,
+    assert_admin_token_configured,
+    assert_email_provider_configured,
+    docs_urls,
+)
 from api.routes import (
     admin,
     admin_controls,
@@ -24,6 +29,7 @@ from api.routes import (
     billing,
     corrections,
     digest,
+    edition,
     entity,
     events,
     feed,
@@ -33,6 +39,7 @@ from api.routes import (
     labeller,
     links,
     me,
+    me_profile,
     meta,
     search,
     subject,
@@ -62,6 +69,7 @@ app = FastAPI(
     **docs_urls(settings),  # closed outside local; the schema itself stays served
 )
 assert_admin_token_configured(settings)
+assert_email_provider_configured(settings)
 errors.install(app)  # every error body: `detail` as before, plus the `error` envelope
 # Each add_middleware wraps the ones added earlier, so the first added sits innermost.
 # Browser cache headers on the public reads (api/cache_headers.py). Innermost on purpose: it
@@ -93,13 +101,13 @@ ROUTERS = {
     "public": [
         meta.router, feed.router, search.router, digest.router, events.router, corrections.router,
         grievances.router, entity.router, hubs.router, subject.router, trending.router, beacon.router,
-        links.router,
+        links.router, edition.router,
     ],
-    "reader": [auth.router, billing.router, me.router, watchlist.router, weekly_digest.router],
+    "reader": [auth.router, billing.router, me.router, me_profile.router, watchlist.router, weekly_digest.router],
     "metered": [events.metered],
     "internal": [
         label.router, labeller.router, admin.router, admin_labellers.router, admin_controls.router,
-        admin_metrics.router, admin_marketing.router, admin_stories.router, grievances.admin,
+        admin_metrics.router, admin_marketing.router, admin_stories.router, grievances.admin, edition.admin,
     ],
 }
 # Internal routes are served but left out of the schema; the rest document the error envelope

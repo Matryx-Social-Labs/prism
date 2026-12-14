@@ -6,6 +6,7 @@
 import { fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
 import { dayRevalidate, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
+import { clusters } from "@/lib/graphemes";
 import { findQuote } from "@/lib/quotes";
 import { stateBySlug } from "@/lib/regions";
 
@@ -76,7 +77,7 @@ export type Facts =
   | { kind: "page"; name: string; path: string };
 
 const PAGE_NAME: Record<string, string> = {
-  "/": "The front page (landing)", "/feed": "Today's record", "/plus": "Prism Plus", "/about": "About Prism",
+  "/": "The front page (landing)", "/feed": "Today", "/plus": "Prism Plus", "/about": "About Prism",
   "/archive": "The archive", "/sources": "The outlets Prism reads", "/state": "Every state", "/press": "Press",
 };
 
@@ -141,11 +142,11 @@ export function body(f: Facts): string {
     case "trending":
       return `${f.title}\n\nThe story so far, on one page, with who reported each part.`;
     case "entity":
-      return `${f.name}: every Prism record that names them${f.quotes ? `, and ${plural(f.quotes, "quote", "quotes")} checked word for word against the article` : ""}.`;
+      return `${f.name}: every story that names them${f.quotes ? `, and ${plural(f.quotes, "quote", "quotes")} checked word for word against the article` : ""}.`;
     case "state":
-      return `${f.name}: ${plural(f.multi, "story", "stories")} two or more monitored outlets reported in the last ${f.days} days, with who reported each.`;
+      return `${f.name}: ${plural(f.multi, "story", "stories")} two or more outlets reported in the last ${f.days} days, with who reported each.`;
     case "day":
-      return f.multi === null ? `The record for ${f.long}.` : `The record for ${f.long}: ${plural(f.multi, "story", "stories")} reported by two or more monitored outlets, by subject.`;
+      return f.multi === null ? `${f.long}. Not counted: Prism was not reading the news that day.` : `${f.long}: ${plural(f.multi, "story", "stories")} reported by two or more outlets, by subject.`;
     case "page":
       return f.path === "/plus" ? "Prism Plus: what it adds, and what it costs, GST included." : PROMISE;
   }
@@ -165,7 +166,16 @@ export function draft(f: Facts, platform: Platform, link: string): string {
   const text = body(f);
   if (platform === "x") {
     const room = X_LIMIT - 1 - X_LINK;
-    return [...text].length <= room ? text : `${[...text].slice(0, room - 1).join("").trimEnd()}…`;
+    if ([...text].length <= room) return text;
+    // X's budget is code points; the cut lands between whole characters, never before a vowel sign or after a virama.
+    let points = 0;
+    let end = 0;
+    for (const c of clusters(text)) {
+      points += [...c].length;
+      if (points > room - 1) break;
+      end += c.length;
+    }
+    return `${text.slice(0, end).trimEnd()}…`;
   }
   // No link in an Instagram caption: it is not clickable there (the bio, or a Story's link sticker).
   if (platform === "instagram") return text;

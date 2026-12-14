@@ -647,6 +647,7 @@ async def absorb(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) ->
         {"into": str(into), "s": str(story_id)},
     )
     await _move_follows(session, into, story_id)
+    await _move_reads(session, into, story_id)
     return moved
 
 
@@ -670,6 +671,81 @@ async def _move_follows(session: AsyncSession, into: uuid.UUID, story_id: uuid.U
              "INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
              "SELECT reader_id, 'story', :into, alerts, created_at FROM gone "
              "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"),
+        ids,
+    )
+
+
+# Follow kind -> the table its value is an id of. Both redirect along `merged_into`.
+_FOLLOWED = {"entity": "entities", "story": "stories"}
+SWEEP_MAX_HOPS = 50  # as api/routes/me.MAX_MERGE_HOPS: a cycle stops here and its follows stay put
+
+
+async def sweep_follows(session: AsyncSession, *, apply: bool) -> dict[str, int]:
+    """Follows left on a folded entity or an absorbed story move to the row that survived
+    (T-035-d). The fold and the absorb move the follows they can see; one inserted while
+    either commits (api/routes/me.py reads `merged_into`, then inserts, with no lock), or
+    made before the fold moved follows, is found here. Returns, per kind, the follows
+    moved; without `apply`, the follows stranded, and nothing is written. Counts only.
+
+    As `_move_follows`: readers locked first in id order, one statement, alerts on if
+    either had them on. A chain is followed to its end; a follow whose chain has no end
+    (a cycle) is left where it is."""
+    out = {}
+    for kind, table in _FOLLOWED.items():
+        stranded = (f"FROM follows f JOIN {table} t ON t.id::text = f.value "
+                    "WHERE f.kind = :kind AND t.merged_into IS NOT NULL")
+        p = {"kind": kind}
+        out[kind] = await session.scalar(text(f"SELECT count(*) {stranded}"), p)
+        if not (apply and out[kind]):
+            continue
+        # A fold of the survivor itself, running now, takes the same follows in the other
+        # order. Give up before the deadlock check (1 s) can pick the fold as its victim:
+        # the sweep runs again in ten minutes, a failed fold costs more.
+        await session.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        await session.execute(
+            text(f"SELECT 1 FROM readers WHERE id IN (SELECT f.reader_id {stranded}) ORDER BY id FOR KEY SHARE"), p)
+        out[kind] = await session.scalar(text(f"""
+            WITH RECURSIVE chain(lost, id, merged_into, hops) AS (
+                SELECT t.id, t.id, t.merged_into, 0 FROM {table} t
+                WHERE t.id IN (SELECT t.id {stranded})
+                UNION ALL
+                SELECT c.lost, t.id, t.merged_into, c.hops + 1 FROM {table} t JOIN chain c ON t.id = c.merged_into
+                WHERE c.hops < :max_hops
+            ), dest AS (SELECT lost::text AS lost, id::text AS survivor FROM chain WHERE merged_into IS NULL),
+            gone AS (DELETE FROM follows f USING dest d WHERE f.kind = :kind AND f.value = d.lost
+                     RETURNING f.reader_id, d.survivor, f.alerts, f.created_at),
+            moved AS (INSERT INTO follows (reader_id, kind, value, alerts, created_at)
+                      SELECT reader_id, :kind, survivor, bool_or(alerts), min(created_at)
+                      FROM gone GROUP BY reader_id, survivor
+                      ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts)
+            SELECT count(*) FROM gone"""), {**p, "max_hops": SWEEP_MAX_HOPS})
+    return out
+
+
+async def _move_reads(session: AsyncSession, into: uuid.UUID, story_id: uuid.UUID) -> None:
+    """Read marks on the absorbed story move to the survivor (T-035). A reader of both keeps
+    the EARLIER mark, time and development together: never hide a development, so they are
+    told about everything since the older of the two reads."""
+    ids = {"into": str(into), "s": str(story_id)}
+    # Lock the accounts first, in id order, as _move_follows does: a concurrent account
+    # deletion is waited for rather than failing the FK check and aborting the batch.
+    # FOR SHARE, not KEY SHARE: a consent withdrawal (api/routes/me_profile) UPDATEs the
+    # users row before it deletes the marks, so it waits for this move to commit and then
+    # sees the moved mark. With KEY SHARE it would not wait, and the mark would survive.
+    await session.execute(
+        text("SELECT 1 FROM users WHERE id IN (SELECT user_id FROM reads WHERE story_id = :s) "
+             "ORDER BY id FOR SHARE"),
+        ids,
+    )
+    await session.execute(
+        text("WITH gone AS (DELETE FROM reads WHERE story_id = :s "
+             "RETURNING user_id, last_seen_at, last_seen_development_id) "
+             "INSERT INTO reads (user_id, story_id, last_seen_at, last_seen_development_id) "
+             "SELECT user_id, :into, last_seen_at, last_seen_development_id FROM gone "
+             "ON CONFLICT (user_id, story_id) DO UPDATE SET "
+             "last_seen_at = LEAST(reads.last_seen_at, EXCLUDED.last_seen_at), "
+             "last_seen_development_id = CASE WHEN EXCLUDED.last_seen_at < reads.last_seen_at "
+             "THEN EXCLUDED.last_seen_development_id ELSE reads.last_seen_development_id END"),
         ids,
     )
 

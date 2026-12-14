@@ -89,7 +89,7 @@ in D (Open 4).
 |---|---|
 | compact-narrow | one column; the headline's target 259 × 44 at 320 ([phase-2b.md](../measurements/phase-2b.md) §2) |
 | compact | one column; 329 × 44 at 390 |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | the day gutter and the line beside it; at most 920 px wide (no token, Open 1); 707 × 44 at 768 |
 | expanded-wide | as expanded; 763 × 44 at 1440; no detail pane on a story (story.md) |
 

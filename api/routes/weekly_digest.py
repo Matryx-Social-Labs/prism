@@ -44,7 +44,7 @@ def _page(title: str, line: str, status: int, confirm: str | None = None) -> HTM
     button = (
         f'<form method="post" action="/api/v1/digest/unsubscribe?t={html.escape(confirm, quote=True)}">'
         '<button type="submit" style="font:bold 16px/1 Arial,Helvetica,sans-serif;padding:14px 18px;border-radius:8px;'
-        'border:0;background:#0B57D0;color:#fff;cursor:pointer">Stop the week\'s record</button></form>'
+        'border:0;background:#0B57D0;color:#fff;cursor:pointer">Stop the week\'s stories</button></form>'
         if confirm else ""
     )
     return HTMLResponse(
@@ -62,9 +62,9 @@ def _page(title: str, line: str, status: int, confirm: str | None = None) -> HTM
 async def _unsubscribe(t: str, db: AsyncSession) -> HTMLResponse:
     user_id = weekly_digest.verify_unsubscribe_token(t)
     if user_id is None:
-        return _page("This link is not valid", "Nothing was changed. You can turn the week's record off in your account.", 400)
+        return _page("This link is not valid", "Nothing was changed. You can turn the week's stories off in your account.", 400)
     await weekly_digest.unsubscribe(db, user_id)
-    return _page("You are unsubscribed", "The week's record will not be sent to you again unless you turn it back on in your account.", 200)
+    return _page("You are unsubscribed", "The week's stories will not be sent to you again unless you turn them back on in your account.", 200)
 
 
 # These two answer an invalid link with a page, not the JSON error envelope (api/main.ROUTERS).
@@ -78,8 +78,8 @@ HTML_ERROR = {"4XX": {"description": "An HTML page", "content": {"text/html": {"
 @router.get("/api/v1/digest/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
 async def unsubscribe_link(t: str = ""):
     if weekly_digest.verify_unsubscribe_token(t) is None:
-        return _page("This link is not valid", "Nothing was changed. You can turn the week's record off in your account.", 400)
-    return _page("Stop the week's record?", "One press and it stops. You can turn it back on in your account.", 200, confirm=t)
+        return _page("This link is not valid", "Nothing was changed. You can turn the week's stories off in your account.", 400)
+    return _page("Stop the week's stories?", "One press and they stop. You can turn them back on in your account.", 200, confirm=t)
 
 
 @router.post("/api/v1/digest/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)

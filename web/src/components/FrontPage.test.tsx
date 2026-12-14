@@ -9,7 +9,8 @@ const fetchFeed = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
 const loadProfile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({ fetchFeed, fetchTrending, fetchRegions: () => Promise.resolve([{ code: "IN-KL", name: "Kerala", covered: true }]) }));
-vi.mock("@/lib/profile", () => ({ loadProfile }));
+const syncProfileOnce = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/profile", () => ({ loadProfile, syncProfileOnce }));
 const useScrollRestore = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/useScrollRestore", () => ({ useScrollRestore }));
 const track = vi.hoisted(() => vi.fn());
@@ -50,6 +51,7 @@ beforeEach(() => {
   fetchFeed.mockReset().mockResolvedValue([item()]);
   fetchTrending.mockReset().mockResolvedValue([]);
   loadProfile.mockReset().mockReturnValue(null);
+  syncProfileOnce.mockReset().mockResolvedValue(false);
   localStorage.clear();
   session.store.clear();
   vi.stubGlobal("sessionStorage", {
@@ -101,7 +103,7 @@ describe("FrontPage — one chart for everyone (D2)", () => {
   it("names the subject when a sector has nothing today", async () => {
     fetchFeed.mockResolvedValue([]);
     render(<FrontPage sector="sports" />);
-    expect(await screen.findByText(/No Sports records today/)).toBeInTheDocument();
+    expect(await screen.findByText(/No Sports stories today/)).toBeInTheDocument();
   });
 });
 
@@ -158,6 +160,28 @@ describe("FrontPage — scope", () => {
     await userEvent.click(screen.getByRole("button", { name: "National" }));
     await waitFor(() => expect(lastQuery().scope).toBe("national"));
     expect(fetchFeed).toHaveBeenCalledTimes(3);
+  });
+
+  it("syncs the profile on mount and picks up what the sync wrote", async () => {
+    syncProfileOnce.mockImplementation(async () => {
+      await null;
+      loadProfile.mockReturnValue({ state: "IN-KL" });
+      return true;
+    });
+    render(<FrontPage sector="politics" />);
+    expect(syncProfileOnce).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("button", { name: "Kerala" })).toBeInTheDocument();
+  });
+
+  it("does not re-read when the sync changed nothing", async () => {
+    syncProfileOnce.mockImplementation(async () => {
+      await null;
+      loadProfile.mockReturnValue({ state: "IN-KL" });
+      return false;
+    });
+    render(<FrontPage sector="politics" />);
+    await screen.findAllByText("A story on the chart");
+    expect(screen.queryByRole("button", { name: /Your state|Kerala/ })).toBeNull();
   });
 
   it("names the reader's state on the pill once the regions have loaded", async () => {
@@ -282,14 +306,14 @@ describe("FrontPage — has a professional read", () => {
     fetchFeed.mockResolvedValue([item({ id: "m", title: "Ticker story", tickers: ["INFY"], source_count: 1 }), item({ id: "p", title: "Plain story", source_count: 1 })]);
     render(<FrontPage sector="politics" />);
     await screen.findByRole("heading", { name: "Plain story" });
-    await user.click(screen.getByRole("button", { name: "Has a professional read" }));
+    await user.click(screen.getByRole("button", { name: "Has a closer reading" }));
     expect(screen.queryByRole("heading", { name: "Plain story" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ticker story" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 2 records · most-reported first")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 stories · latest first")).toBeInTheDocument();
 
     fetchFeed.mockResolvedValue([item({ id: "p", title: "Plain story", source_count: 1 })]);
     await user.click(screen.getByRole("button", { name: "World" }));
-    expect(await screen.findByText("No stories with a professional read in Politics today")).toBeInTheDocument();
+    expect(await screen.findByText("No stories with a closer reading in Politics today")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show every story" }));
     expect(screen.getByRole("heading", { name: "Plain story" })).toBeInTheDocument();
   });
@@ -313,12 +337,12 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
 
   it("ends the record with what a free account keeps, for a reader who is not signed in (P2-7)", async () => {
     render(<FrontPage />);
-    expect(await screen.findByText(/Back tomorrow\? A free account keeps 10 lens readings and 10 questions a day\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Back tomorrow\? A free account keeps 10 closer readings and 10 questions a day\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue free" })).toHaveAttribute("href", "/signin?next=/feed");
     cleanup();
     localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "u1", email: "r@example.com" }));
     render(<FrontPage />);
-    await screen.findByText("That’s today’s record.");
+    await screen.findByText("That’s the end of today’s list.");
     expect(screen.queryByText(/Back tomorrow/)).toBeNull();
   });
 });
@@ -328,7 +352,7 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
 describe("FrontPage — the lens toggle on Today", () => {
   it("is on its own row below xl, beside the subject chips only from xl", async () => {
     render(<FrontPage />);
-    const toggle = await screen.findByRole("button", { name: "Has a professional read" });
+    const toggle = await screen.findByRole("button", { name: "Has a closer reading" });
     const row = toggle.parentElement!;
     expect(row).toContainElement(screen.getByRole("navigation", { name: "Subjects" }));
     const classes = row.className.split(/\s+/);
@@ -347,7 +371,7 @@ describe("FrontPage — how to read this", () => {
   it("is not printed over an empty day, nor on a subject page", async () => {
     fetchFeed.mockResolvedValue([]);
     render(<FrontPage />);
-    expect(await screen.findByText("Nothing on today's record yet")).toBeInTheDocument();
+    expect(await screen.findByText("No stories yet today")).toBeInTheDocument();
     expect(screen.queryByText("How to read this")).toBeNull();
     cleanup();
     fetchFeed.mockResolvedValue([item()]);

@@ -79,7 +79,7 @@ with no photograph) and `fig-d` from 1024, with or without a photograph; its sen
 |---|---|
 | compact-narrow | the bare hero figure shrinks below its step where a three-digit figure would pass the edge; the sentence wraps under the figure |
 | compact | hero `semantic.role.fig`; languages `semantic.role.small` |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | hero `semantic.role.fig-d`; languages `semantic.role.ui` |
 | expanded-wide | as expanded; search's detail pane keeps the hero at `hero` |
 

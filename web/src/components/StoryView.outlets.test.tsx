@@ -42,8 +42,8 @@ describe("outlets are counted by masthead on the record page", () => {
     const sources = [1, 2, 3, 4, 5].map((i) => SRC(`a${i}`, i % 2 ? "ie_india" : "ie_cities", "indianexpress", "The Indian Express", "IE"));
     render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
 
-    expect(screen.getAllByText("Single source · not yet corroborated").length).toBeGreaterThan(0);
-    const coverage = screen.getAllByRole("region", { name: /^coverage/i })[0];
+    expect(screen.getAllByText("One source so far").length).toBeGreaterThan(0);
+    const coverage = screen.getAllByRole("region", { name: /^who reported it/i })[0];
     expect(within(coverage).getByText("1 outlet")).toBeInTheDocument();
     // The legend's count is outlets, the same number the heading prints — not reports.
     expect(within(coverage).getByText("English national").textContent).toBe("English national1");
@@ -65,7 +65,7 @@ describe("outlets are counted by masthead on the record page", () => {
     expect(within(said).getByText("3 quotes · 1 outlet")).toBeInTheDocument();
     // One speaker quoted by both ToI desks: one outlet on the card too.
     expect(within(said).getByText(/2 quotes · 1 outlet/)).toBeInTheDocument();
-    const coverage = screen.getAllByRole("region", { name: /^coverage/i })[0];
+    const coverage = screen.getAllByRole("region", { name: /^who reported it/i })[0];
     expect(within(coverage).getByText("2 outlets")).toBeInTheDocument();
     expect(within(coverage).getByText("English national").textContent).toBe("English national2");
   });

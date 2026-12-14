@@ -30,9 +30,19 @@
   --gutter: 20px; --page-x: 72px; --mast-h: 3rem; --mast-h-d: 5.5rem; --tbar-x: 12px; /* the gutter less a quiet control's padding (s-2) */
   --column: 680px; --col-search: 760px; --rail: 264px; --detail: 400px; --cover-t: 620px; --cv-h: 248px; --cv-h-d: 540px; --cv-h-pane: 280px;
   --ph-band: 240px; --ph-band-d: 360px; /* the record's photograph: a band on a phone; from 1024 a column at least this tall */
+  /* the layout's size classes (layout.css): the medium margin and masthead row, the cover's photograph beside the lead,
+     a story's day gutter, and the shell's cap from xlarge (past it only the margins grow) */
+  --margin-m: 40px; --mast-h-m: 3.5rem; --cv-h-m: 360px; --day-gutter: 136px; --shell-max: 1600px;
+  --mask-cover-d: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+  --mask-cover-d-rtl: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+  --mask-mast-d: linear-gradient(to bottom, rgb(0 0 0 / 0.25) 0, rgb(0 0 0 / 0.25) var(--mast-h-d), #000 calc(var(--mast-h-d) + 100px)); /* Today's photograph under the masthead, 1024-1535 (layout.css) */
   --mask-band: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
   --mask-band-d: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
   --mask-band-d-rtl: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+  --settings-row: var(--s-3); --settings-group: var(--s-7); /* /you: a settings row's block padding; the space between its groups (R13) */
+  --transcript-max: 150px; /* a clip's transcript box: about five lines, then it scrolls itself to the word (2d-ii) */
+  --card-pad: 64px; --card-label: 44px; --card-head: 88px; --card-head-min: 40px; --card-mark: 36px; /* a share card at 1200 x 630 (2d-ii): its margin, the label and foot line (11 px at a 300 px thumbnail), the headline's first and least size, the mark (ogCard.tsx, D-25) */
+  --card-tall: 1.4; --card-ig-top: 250px; --card-ig-foot: 340px; /* 1080 x 1350 and 1920: the card's steps times this; Instagram's top and reply bars kept clear */
   --sheet-w: 520px; --sheet-anchor-w: 360px; --sheet-max-h-centred: 720px; --toast-w: 420px; --rep-gutter: 3.25rem; --node: 11px;
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
@@ -197,9 +207,10 @@ svg { flex: none; }
 
 /* A line of parts: a ` · ` stands only between two parts on one line */
 .dots { display: block; overflow: hidden; }
-.dl { display: block; margin-inline-start: -1em; }
-.dp { display: inline-block; max-width: 100%; padding-inline-start: 1em; position: relative; }
-.dp::before { content: "·" / ""; position: absolute; inset-inline-start: 0; width: 1em; text-align: center; }
+/* the dot's slot is 1em, never more than the gutter: at 200% text a wider slot ran past the screen's edge (Urdu story, 320) */
+.dl { display: block; margin-inline-start: calc(-1 * min(1em, var(--gutter))); }
+.dp { display: inline-block; max-width: 100%; padding-inline-start: min(1em, var(--gutter)); position: relative; }
+.dp::before { content: "·" / ""; position: absolute; inset-inline-start: 0; width: min(1em, var(--gutter)); text-align: center; }
 
 /* ---- The wordmark (kept: web/src/lib/mark.ts; the band is the mark's own gradient). One labelled unit, as a logo
    image is: the address is its accessible name, and "read" and ".news" are drawn quiet around Prism ---- */
@@ -236,8 +247,8 @@ svg { flex: none; }
 .panel .dest { padding: 0 var(--s-2); }
 /* the day at rest; under a lens, its scope. One line each, stacked; the chosen one shows. On a phone it may wrap to
    two lines inside the 48 px row rather than run off a 320 screen */
-.scope { display: grid; justify-items: end; font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); white-space: nowrap; }
-.scope > [data-l] { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden;
+.scope { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; font: var(--w-text) var(--fs-small)/1.3 var(--f-text); color: var(--ink-2); } /* a line wraps where it is wider than its place (the masthead sets its own) */
+.scope > [data-l] { grid-area: 1 / 1; display: inline-flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 6px; opacity: 0; visibility: hidden;
   transition: opacity var(--t-scope) var(--ease-out), visibility var(--t-scope); }
 .scope > .on { opacity: 1; visibility: visible; }
 .scope b:not(.fig) { font-weight: var(--w-strong); color: var(--lh); }
@@ -246,7 +257,7 @@ svg { flex: none; }
 .mast-row .scope { flex: 1 1 6em; min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; } /* under 6em beside the wordmark, its own line */
 .mast-row .scope > [data-l] { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; min-width: 0; }
 /* a record's top on a phone: the way back · k of n · Share */
-.tbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--mast-h); margin-top: var(--s-2); padding: 0 var(--tbar-x); } /* at least 8 px under Menu */
+.tbar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--mast-h); margin-top: var(--s-2); padding: 0 var(--tbar-x); } /* at least 8 px under Menu */
 .tb { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-2); border: 0; background: none;
   color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; }
 .kn { color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
@@ -429,14 +440,21 @@ svg { flex: none; }
   .cv { min-height: var(--cv-h-d); }
   /* the photograph is gone by 74% (400 px: today.css --td-side-top + the masthead), so the rows under it sit on the ground */
   .cv-img { position: absolute; top: calc(-1 * var(--mast-h-d)); inset-inline-end: calc(-1 * var(--page-x)); width: min(880px, 68%); height: var(--cv-h-d); margin: 0; }
-  .cv-img img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
-    -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%); mask-composite: intersect; }
-  .cv-img img:dir(rtl) { -webkit-mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
-    mask-image: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%); }
+  .cv-img img { -webkit-mask-image: var(--mask-cover-d);
+    -webkit-mask-composite: source-in; mask-image: var(--mask-cover-d); mask-composite: intersect; }
+  .cv-img img:dir(rtl) { -webkit-mask-image: var(--mask-cover-d-rtl);
+    mask-image: var(--mask-cover-d-rtl); }
   .cv-t { width: var(--cover-t); max-width: 100%; margin-top: 0; padding-top: 44px; }
   /* the credit stays beside "1 of 6", on the ground, as on a phone: over the photograph it fell under AA in daylight */
   .pos { justify-content: flex-start; gap: var(--s-6); }
   .cv--bare .cv-t { padding-top: 44px; }
+}
+/* review M13: in light the record band's shorter ramps, so a bright picture keeps its own tone (21 photographs at 1440:
+   at its own tone 0.26 -> 0.41 of the box; the headline over it at least 5.14). From 1280 only: under it the headline
+   sits further over the picture (light, p5 2.04 at 1024 and 1.73 at 1023 with these ramps) */
+@container page (min-width: 1280px) {
+  [data-theme="light"] .cv-img img { -webkit-mask-image: var(--mask-band-d); mask-image: var(--mask-band-d); }
+  [data-theme="light"] .cv-img img:dir(rtl) { -webkit-mask-image: var(--mask-band-d-rtl); mask-image: var(--mask-band-d-rtl); }
 }
 
 /* a cover in the detail pane (search from 1280): the phone's form, the photograph dissolving into the pane's top */
@@ -638,9 +656,9 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .chip[aria-pressed="true"] { border: calc(2 * var(--hairline)) solid var(--ink); padding-inline: calc(var(--s-4) - var(--hairline)); color: var(--ink); font-weight: var(--w-strong); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
 .chip:active { transform: scale(var(--press-scale)); }
 .chip[hidden] { display: none; }
-.field { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-field);
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) 0; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-field);
   background: var(--raised); transition: border-color var(--t-fade) var(--ease-out); }
-.field input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: none; font-size: var(--fs-src); outline: none; box-shadow: none; }
+.field input { flex: 1; min-width: var(--target); min-height: var(--target); border: 0; background: none; font-size: var(--fs-src); outline: none; box-shadow: none; } /* never under a target wide: Clear wraps first (320, 200%, Urdu) */
 .field input::placeholder { color: var(--ink-3); }
 @container page (max-width: 1023px) { .field input::placeholder { font-size: min(1em, var(--fs-4)); } } /* read whole in a phone's field */
 .field:focus-within, .field.is-focus { border-color: var(--ink); outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
@@ -675,10 +693,10 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   transition: background-color var(--t-press) ease, border-color var(--t-press) ease; }
 .sw-t::after { content: ""; position: absolute; top: 50%; inset-inline-start: var(--s-1); width: var(--s-4); height: var(--s-4); border-radius: 50%; background: var(--ink-2);
   translate: 0 -50%; transition: translate var(--t-press) var(--ease-out), background-color var(--t-press) ease; }
-.sw[aria-checked="true"] .sw-w { color: var(--ink); }
-.sw[aria-checked="true"] .sw-t { background: var(--ink); border-color: var(--ink); }
-.sw[aria-checked="true"] .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
-.sw[aria-checked="true"]:dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
+.sw:is([aria-checked="true"], [data-on]) .sw-w { color: var(--ink); }
+.sw:is([aria-checked="true"], [data-on]) .sw-t { background: var(--ink); border-color: var(--ink); }
+.sw:is([aria-checked="true"], [data-on]) .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
+.sw:is([aria-checked="true"], [data-on]):dir(rtl) .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
 :is(.sw, .ch):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 /* choice rows: one row a choice, the row the input's label; chosen is the 2 px ink edge, ink and 600 (a check icon too
    when several may be chosen); the input itself is visually hidden, its focus drawn on the row */
@@ -690,7 +708,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   color: var(--ink-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ch + .ch { border-top: var(--hairline) solid var(--hair); }
 .ch-t { display: grid; flex: 1; min-width: 0; }
-.ch-s { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink-2); }
+.ch-l { line-height: var(--lh-b, 1.3); } /* a name in another script takes its own leading (Urdu 1.9, Indian 1.6), not the row's (2d fix 6) */
+.ch-s { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.4) var(--f-text); color: var(--ink-2); }
 .ch-k { visibility: hidden; flex: none; }
 .ch:has(input[type="radio"]) .ch-k { display: none; } /* one choice: the edge alone; several: the check too */
 .ch:has(input:checked) { color: var(--ink); font-weight: var(--w-strong); box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink); border-color: transparent; }
@@ -709,7 +728,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 .ch:has(input:checked) + .ch:has(input[type="checkbox"]:checked):has(+ .ch input:checked) {
   box-shadow: inset calc(2 * var(--hairline)) 0 var(--ink), inset calc(-2 * var(--hairline)) 0 var(--ink); border-radius: 0; }
 /* focus on a row's hidden input brings the whole row and its ring into a scrolling sheet's view (ui.js, focusin) */
-.ch { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); }
+.ch, .tf-i { scroll-margin-block: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); } /* scrolled to, the ring clears a sheet's edge (2d fix round) */
 @supports selector(:has(*)) { .ch input:focus-visible { outline: none; box-shadow: none; } } /* drawn on the row; the chosen state needs :has too */
 .ch:has(input:focus-visible), .ch.is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
 .ch:has(input:checked):is(:has(input:focus-visible), .is-focus) { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
@@ -719,8 +738,8 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
   .ch:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .ch:has(input:checked) :is(.ch-k, .ch-l, .ch-s) { color: HighlightText; } /* forced-color-adjust: none reaches the lines too */
   .sw-t::after { forced-color-adjust: none; background: CanvasText; }
-  .sw[aria-checked="true"] .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
-  .sw[aria-checked="true"] .sw-t::after { background: HighlightText; }
+  .sw:is([aria-checked="true"], [data-on]) .sw-t { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .sw:is([aria-checked="true"], [data-on]) .sw-t::after { background: HighlightText; }
 }
 @media (hover: hover) and (pointer: fine) { :is(.sw, .ch):hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); } }
 @media (hover: hover) and (pointer: fine) {
@@ -773,7 +792,7 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
    The actions stand outside the scrolling body, at the sheet's foot, always in view (final review H2); the body's
    foot padding and theirs keep the gap and the foot the same as when they sat inside it */
 .panel-body > * + * { margin-top: var(--s-4); }
-.panel-acts { flex: none; display: grid; gap: var(--s-2); padding: calc(var(--s-5) - var(--s-4)) var(--s-4) var(--s-4); }
+.panel-acts { flex: none; display: grid; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-4); } /* s-2 above: a row scrolled to the body's edge stays 8px from the first action (2d; was 4px) */
 .panel-acts .btn { width: 100%; }
 .panel-acts--pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); } /* two answers offered equally (spec 02's ask): side by side, stacked only where they cannot share a line */
 .group li > .btn { flex: none; }
@@ -790,6 +809,10 @@ button.figure { padding: 0; border: 0; background: none; font: inherit; text-ali
 /* Share says what happened beside itself: Link copied (a status line), or that it could not (an alert) */
 .share-st { font: var(--w-text) var(--fs-small)/var(--lh-b, 1.3) var(--f-text); color: var(--ink-2); }
 .share-st:empty { position: absolute; } /* in the tree from the start, out of the row's layout until it speaks */
+/* Share is on the page once, in the top bar; its line hangs under the bar at its end, so `Link copied` or the failure
+   moves the page 0 px (share-card.md) */
+.tbar .share-st { position: absolute; top: 100%; inset-inline-end: var(--tbar-x); padding-inline: var(--s-2); }
+.share-st [role="alert"] { color: var(--ink); font-weight: var(--w-strong); }
 .loading { display: grid; gap: var(--s-5); }
 .skel { display: block; height: 1em; border-radius: var(--r-record); background: var(--raised-2); }
 .msg { display: grid; gap: var(--s-3); justify-items: start; }

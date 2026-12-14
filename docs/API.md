@@ -45,7 +45,7 @@ Every error body is `{"detail": ..., "error": {code, message, details}}` (`api/e
 
 | Method & path | Params | Auth | Notes |
 |---|---|---|---|
-| `GET /healthz` | `freshness_window_hours` (query, clamped `MIN_WINDOW_HOURS..MAX_WINDOW_HOURS`) | public | **No `/api/v1` prefix.** Never fails on pipeline backlog — always `SELECT 1`, then reports Redis stream depth (`streams`) and a 24h window of p50/p95 pipeline-stage latencies (`freshness`). `freshness.ok` is `false` and `freshness.stalled` `true` when the window observed nothing, with `freshness.newest_observed_at` saying since when; `status` stays `"ok"`. `-1`/`null` means "unavailable," not zero. |
+| `GET /healthz` | `freshness_window_hours` (query, clamped `MIN_WINDOW_HOURS..MAX_WINDOW_HOURS`) | public | **No `/api/v1` prefix.** Never fails on pipeline backlog. No session or `SELECT 1` failing → 503 `{"status":"error","database":"unreachable"}`; the freshness query failing with SQLSTATE class 08 or 53100 (the database is down or its disk full) → 503 with `status: "error"` (that answer is cached 10 s, the rest 60 s); a statement timeout or any other freshness error stays 200. Then reports Redis stream depth (`streams`) and a 24h window of p50/p95 pipeline-stage latencies (`freshness`). `freshness.ok` is `false` and `freshness.stalled` `true` when the window observed nothing, with `freshness.newest_observed_at` saying since when; `status` stays `"ok"`. `-1`/`null` means "unavailable," not zero. |
 | `GET /api/v1/lenses` → `LensesResponse` | — | public | Shipped lenses only. |
 | `GET /api/v1/sources` → `SourcesResponse` | — | public | Public monitored-outlet list; deliberately excludes feed URLs and error text. |
 | `GET /api/v1/regions` | — | public | `common.regions.states_payload()`. |
@@ -58,7 +58,7 @@ Every error body is `{"detail": ..., "error": {code, message, details}}` (`api/e
 
 ## Auth (`api/routes/auth.py`)
 
-Passwordless magic link + Google sign-in.
+Passwordless magic link + Google and Apple sign-in.
 
 | Method & path | Body | Response | Auth | Notes |
 |---|---|---|---|---|
@@ -66,7 +66,9 @@ Passwordless magic link + Google sign-in.
 | `GET /api/v1/languages` | — | — | public | Offered languages + `DEFAULT_LANGUAGES`. |
 | `POST /api/v1/auth/request` | `{email, next?}` | — | public | Always `200 {"ok":true}`, even when internally rate-limited (`RateLimited`) — no account enumeration. `next` is validated by `safe_next()` (must start with `/`, not `//`, ≤500 chars) to block an open redirect. |
 | `POST /api/v1/auth/verify` | `{token}` | `SessionResponse` | public | `401` on invalid/expired token. Sets the session cookie. |
+| `POST /api/v1/auth/verify-code` | `{email, code, link?, device?}` | `SessionResponse` | public | The 6-digit code from the sign-in email (`^[0-9]{6}$`, else `422`); link and code are one sign-in, so either spends both. Native (`device`, no `Origin`, no `Sec-Fetch-Site`) gets `token` and no cookie; a browser gets the cookie and no `token`. One `401 "invalid or expired code"` for every failure (unknown email, wrong, used, expired, 5 tries per code, 10 per email an hour). `429` past 30 tries an hour from one connection (Redis; fails open). |
 | `POST /api/v1/auth/google` | `{credential?, access_token?}` | `SessionResponse` | public | Accepts a Google ID token (button/One Tap) or an OAuth access token — one of the two. `422` if neither given, `401` on `GoogleTokenInvalid`. |
+| `POST /api/v1/auth/apple` | `{id_token, nonce, link?, device?}` | `SessionResponse` | public | Sign in with Apple from the app. The app makes a random raw nonce, gives Apple its sha256 hex, and sends us the RAW value (16–128 chars); the token must carry sha256(raw), be RS256-signed by Apple's key, have `iss` `https://appleid.apple.com`, an `aud` that is one string in `APPLE_CLIENT_IDS` (unset → every token refused; a list is refused), and an `iat` under 10 minutes old; a token is accepted once, by its `sub`, `iat` and `nonce` (a replay, however re-encoded, gets the `401`; a token refused with `403` is not spent; Redis down → not checked). The account is found by Apple's `sub` first; a first sign-in joins the account holding its verified (`email_verified` true), non-relay address if that account has no Apple id yet, else makes its own account (so a new relay address, `is_private_email` anything but absent/false or the relay domain, signs in with `200` to an account of its own); the name is never stored. Native/browser as verify-code. `200`; `401 "invalid Apple sign-in"`; `403` (no verified address; or an address whose account cannot be joined: it already holds another Apple id, or the address is a relay address an account already holds; the reader is told to sign in by email); `429` past 30 tries an hour from one connection (its own budget, not the code-guess one; Redis, fails open); `503` when Apple's keys cannot be fetched. |
 | `POST /api/v1/auth/profile` | `{name, profession, state?, languages[]=[], consent=false}` | `MeResponse` | session (required) | `422` on missing name, invalid profession, no valid language, or `consent=false` (DPDP requirement). |
 | `DELETE /api/v1/auth/session` | — | `204` | none required | Revokes whatever token is presented; always `204`. |
 | `POST /api/v1/auth/cookie` | — | `204` | Bearer header required | "Adopts" a page's localStorage bearer token into the HttpOnly cookie. `401` if the token is invalid. |

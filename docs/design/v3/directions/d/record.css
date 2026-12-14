@@ -3,7 +3,7 @@
 /* "k of n": in the top bar on a phone; from 1024 that bar spans the page, so it stands above the headline, as on the cover */
 .rc-pos { display: none; }
 @container page (min-width: 1024px) { .rc-pos { display: flex; } [data-page="record"] .tbar .kn { visibility: hidden; } }
-.rc-top { padding-top: var(--s-6); }
+.rc-top { padding-top: max(var(--s-6), 1.75rem); } /* 28 px; at 200% text, room for the share status line hung under the top bar (it overlapped the headline by 8-19 px at 320) */
 .rc-top .head:lang(en) { font-size: var(--fs-head-rec); }
 .rc-at { margin-top: var(--s-2); }
 .rc-top > .state { margin-top: var(--s-3); }

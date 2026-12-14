@@ -99,9 +99,9 @@ Wrong:
 
 The app keeps the rule: no `Picker` with `.segmented` style and no Material `TabRow` or `SegmentedButton` for these
 needs. The app's form of the five (a system tab bar or the web's form) is undecided ([`navigation.md`](navigation.md)
-Open, phase 3, app lane).
+Open: T-083, app lane).
 
 ## Open
 
 1. Whether exclusive chips are a radio group rather than `aria-pressed` buttons (chip.md Open): phase 4a.
-2. The app's form of the five destinations: phase 3, app lane.
+2. The app's form of the five destinations: Open: T-083, app lane.

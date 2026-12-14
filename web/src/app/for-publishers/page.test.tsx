@@ -6,7 +6,7 @@ describe("/for-publishers — for the outlets Prism reads", () => {
   it("says what Prism takes, what it sends back, and the ways in to correct or remove", () => {
     render(<ForPublishersPage />);
     expect(screen.getByRole("heading", { level: 1, name: "For the outlets Prism reads" })).toBeInTheDocument();
-    for (const name of ["What Prism reads", "What a record shows from your report", "What it sends back", "Corrections and removal", "The list"]) {
+    for (const name of ["What Prism reads", "What a story shows from your report", "What it sends back", "Corrections and removal", "The list"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     const page = document.body.textContent ?? "";

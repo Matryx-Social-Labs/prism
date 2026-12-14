@@ -19,14 +19,14 @@ export default defineRailway(() => {
 
   const worker = service("worker", {
     source: prism,
-    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "/Dockerfile", watchPatterns: ["common/**", "ingestion/**", "classification/**", "enrichment/**", "correlation/**", "personalization/**", "podcasts/**", "xposts/**", "agent/**", "api/**", "worker/**", "db/**", "pyproject.toml", "uv.lock", "Dockerfile"] },
+    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "/Dockerfile", watchPatterns: ["common/**", "ingestion/**", "classification/**", "enrichment/**", "correlation/**", "personalization/**", "podcasts/**", "xposts/**", "notify/**", "agent/**", "api/**", "worker/**", "db/**", "pyproject.toml", "uv.lock", "Dockerfile"] },
     healthcheck: "/healthz",
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
     replicas: { "asia-southeast1-eqsg3a": 1 },
   });
   const api = service("api", {
     source: prism,
-    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "/Dockerfile", watchPatterns: ["common/**", "ingestion/**", "classification/**", "enrichment/**", "correlation/**", "personalization/**", "podcasts/**", "xposts/**", "agent/**", "api/**", "worker/**", "db/**", "pyproject.toml", "uv.lock", "Dockerfile"] },
+    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "/Dockerfile", watchPatterns: ["common/**", "ingestion/**", "classification/**", "enrichment/**", "correlation/**", "personalization/**", "podcasts/**", "xposts/**", "notify/**", "agent/**", "api/**", "worker/**", "db/**", "pyproject.toml", "uv.lock", "Dockerfile"] },
     healthcheck: "/healthz",
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
     replicas: { "asia-southeast1-eqsg3a": 1 },

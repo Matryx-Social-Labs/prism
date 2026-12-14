@@ -86,7 +86,7 @@ the hover flood; nothing else changes.
 |---|---|
 | compact-narrow | as compact; a row of buttons wraps to a second line rather than shrink a button under its target |
 | compact | as wide as the word plus `primitive.space.5` a side; at least `primitive.size.target` either way |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | as compact; the hover flood applies under a fine pointer |
 | expanded-wide | as expanded |
 

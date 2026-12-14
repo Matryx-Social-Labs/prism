@@ -27,9 +27,8 @@ Leiden-era. They are still in `tools/`:
 | `scratch` | `score_cascade`, `title_cosine`, and three test files |
 | `title_cosine` | the headline tier in `correlation/clustering.py` (off; deleted by T-004), three tools and a test |
 | `l2` | `gold_candidates` and its test |
-| `score_stories` | `l2`, `sweep_partition`, `tests/test_gold_stories.py` |
-| `sweep_partition` | `make sweep` (removed by T-004) |
-| `score_clustering` | not Leiden, whatever the audit's list says: `make score` runs it to score the stored record clustering against the hand labels |
+| `score_stories` | `l2`, `tests/test_gold_stories.py` |
+| `score_clustering` | not Leiden, whatever the audit's list says: it scores the stored record clustering against the hand labels (run by hand; `make score` went with T-004) |
 | `backfill_classification`, `backfill_first_published`, `backfill_headlines`, `backfill_reported_claims`, `backfill_source_count` | a test imports each |
 | `tune_embed_threshold`, `score_embeddings`, `score_crosslingual`, `score_crosslingual_news` | not finished: they calibrate the distance scale the live match cascade uses, and the `embedding_model_uncalibrated` warning in `correlation/clustering.py` tells an operator to run the first. Programme task T-020 is the next user |
 | `stories_live` | not finished: it is the go-live step for any environment that turns `PRISM_STORIES` to `live` |

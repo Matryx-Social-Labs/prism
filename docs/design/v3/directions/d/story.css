@@ -74,10 +74,10 @@
   .st-latest .st-dh:lang(ur) { line-height: var(--lh-head-ur); } /* 28 px here, as under 1024 */
   .st-began { margin-top: 0; padding-top: 0; border-top: 0; }
   .unf .tl, .unf .pscope { max-width: 920px; }
-  .unf .tl { display: grid; grid-template-columns: 136px minmax(0, 1fr); margin-top: var(--s-5); border: 0; padding: 0; }
+  .unf .tl { display: grid; grid-template-columns: var(--day-gutter) minmax(0, 1fr); margin-top: var(--s-5); border: 0; padding: 0; }
   .unf .tl > .tl-l { grid-column: 2; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
   .unf .tl > .tl-day { grid-column: 1; padding-block: 14px 0; padding-inline: 0 var(--s-4); font-size: var(--fs-row); }
-  .older { padding-inline-start: calc(136px + var(--s-5) + 1px); }
+  .older { padding-inline-start: calc(var(--day-gutter) + var(--s-5) + 1px); }
 }
 
 /* A headline's link keeps a 44 px target without a gap: padding drawn back with a negative margin (11 px: a one-line

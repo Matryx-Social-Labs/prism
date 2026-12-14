@@ -112,4 +112,4 @@ size.
    accessible name, a 44 px target and an 8 px gap, and its name never depends on hover. No need in D meets this
    (phase 4a, with the founder).
 2. **The app's bar items** (whether the platform's glyph-only defaults are overridden everywhere) are the app lane's
-   (phase 3).
+   (Open: T-083).

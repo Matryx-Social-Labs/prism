@@ -5,7 +5,7 @@ feed_items, role_lenses) bolt on later; the schema is additive by design.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -18,8 +18,10 @@ from sqlalchemy import (
     Index,
     Integer,
     Text,
+    Time,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -187,11 +189,12 @@ class Event(TimestampMixin, Base):
     # container migrates, and a worker loading Event before the column exists
     # would fail every attach.
     first_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
-    # correlation/heat.py: when the record crossed the breaking bar, and on what count.
+    # The Breaking marker's four columns: no longer written since T-021 (the loop failed its
+    # shadow read, docs/evals/breaking-shadow-read-2026-12-12.md); the columns go in T-028.
     breaking_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
     breaking_outlets: Mapped[int | None] = mapped_column(Integer, deferred=True)
     breaking_languages: Mapped[int | None] = mapped_column(Integer, deferred=True)
-    breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)  # the judge's reading (heat.py)
+    breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)
     projection: Mapped[dict | None] = mapped_column(JSONB)  # promoted shared + lens fields for serving
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
     # Set when this record was folded into another it duplicates
@@ -404,6 +407,7 @@ class User(TimestampMixin, Base):
     AgentSession.user_ref='default' placeholder)."""
 
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("apple_sub", name="uq_users_apple_sub"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -416,11 +420,20 @@ class User(TimestampMixin, Base):
     languages: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     state: Mapped[str | None] = mapped_column(Text)
     consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # T-035 phase 2a: consent to keep reading history (table reads), and the profile the web kept locally.
+    reads_consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    muted_subjects: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    interests: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    lens: Mapped[str | None] = mapped_column(Text)
+    scope: Mapped[str | None] = mapped_column(Text)
+    edition_time: Mapped[time | None] = mapped_column(Time)
     # The week's record by email (common/weekly_digest.py): the consent record
     # (on, and off once withdrawn) and the ISO week last sent (migration d7e2b4c81f05).
     digest_opted_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     digest_unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     digest_last_week: Mapped[str | None] = mapped_column(Text)
+    # Sign in with Apple's stable subject (the id token's `sub`); migration e56d10a8ab6c.
+    apple_sub: Mapped[str | None] = mapped_column(Text)
 
 
 class UsageQuota(TimestampMixin, Base):
@@ -461,12 +474,16 @@ class AuthToken(TimestampMixin, Base):
     name: Mapped[str | None] = mapped_column(Text)
     profession: Mapped[str | None] = mapped_column(Text)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The emailed sign-in code, as an HMAC (common/auth.py); NULL on a link-only row.
+    code_hash: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
 
 class Session(TimestampMixin, Base):
-    """Bearer session. The client holds the raw token; we store its SHA-256 hash.
-    Bearer (not cookie) so there is no CSRF surface (N3). Revocable by deleting
-    the row."""
+    """A session. The client holds the raw token (Bearer header or HttpOnly
+    cookie); we store its SHA-256 hash. Revocable by deleting the row. A native
+    app's session names its device and slides its expiry on use; a web session
+    leaves the device fields empty and keeps its fixed expiry."""
 
     __tablename__ = "sessions"
 
@@ -474,6 +491,10 @@ class Session(TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    device_id: Mapped[str | None] = mapped_column(Text)
+    platform: Mapped[str | None] = mapped_column(Text)
+    app_version: Mapped[str | None] = mapped_column(Text)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LensUnlock(TimestampMixin, Base):
@@ -556,6 +577,7 @@ class Reader(Base):
     __tablename__ = "readers"
     __table_args__ = (
         CheckConstraint("(user_id IS NULL) <> (token_hash IS NULL)", name="ck_readers_account_or_device"),
+        Index("ix_readers_idle_device", "last_seen_at", postgresql_where=text("user_id IS NULL")),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -583,3 +605,20 @@ class Follow(Base):
     value: Mapped[str] = mapped_column(Text, nullable=False)
     alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Read(Base):
+    """When an account last opened a story, and the newest development it saw (T-035).
+    Kept only with consent and for common.readers.READS_RETENTION_DAYS."""
+
+    __tablename__ = "reads"
+    __table_args__ = (
+        Index("ix_reads_story", "story_id"),
+        Index("ix_reads_last_seen", "last_seen_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    story_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stories.id", ondelete="CASCADE"), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # No foreign key on purpose: ON DELETE SET NULL would scan reads on every record delete.
+    last_seen_development_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

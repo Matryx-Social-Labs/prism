@@ -10,5 +10,13 @@
   },
   "devDependencies": {
     "railway": "3.22.0"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.23"
+    },
+    "vitest": {
+      "tinypool": "^2.1.2"
+    }
   }
 }

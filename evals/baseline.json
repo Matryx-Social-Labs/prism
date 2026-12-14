@@ -1,0 +1,7 @@
+{
+  "clip candidate floor": {
+    "k": 23,
+    "n": 53,
+    "threshold": "0.84"
+  }
+}

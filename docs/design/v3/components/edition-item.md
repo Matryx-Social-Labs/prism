@@ -87,7 +87,7 @@ yesterday's), finished earlier today, changed since read and offline are spec 01
 |---|---|
 | compact-narrow | as compact; the end buttons keep 8 px apart (206.9 × 44, phase-2b §2), and a row of buttons wraps rather than shrink ([`button.md`](button.md)); the foot's controls 8 px apart |
 | compact | one column: cover, rows, edition line, chart; the sequence one happening per screen; the End heading at `head-bare` |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | one column from 1024 to 1279, the bar in the mast; end heading at `head-d`; end buttons 12 px apart |
 | expanded-wide | the cover's two parts (lead left; photograph, rows and edition line right); the End's closing words sticky on the left, the recap right |
 

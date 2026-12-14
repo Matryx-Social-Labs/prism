@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { PlusPage } from "@/components/PlusPage";
 import { fetchPlans } from "@/lib/billing";
 
-const title = "Plus: professional readings and more questions";
-const description = "The record stays free. Plus opens the professional readings of a story and more questions a day, answered from the whole story.";
+const title = "Plus: closer readings and more questions";
+const description = "Reading the news stays free. Plus opens the closer readings of a story and more questions a day, answered from the whole story.";
 export const metadata: Metadata = {
   title,
   description,
