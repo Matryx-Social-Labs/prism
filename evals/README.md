@@ -11,6 +11,7 @@ Gold sets + Langfuse experiments for the pipeline stages that gate quality
 | `classification.jsonl` (32 items) | `prism-classification` | Sector + role-interest accuracy |
 | `agent_groundedness.jsonl` (10 items) | `prism-agent-groundedness` | Groundedness, citation quality, correct refusal (LLM-as-judge) |
 | `event_links.jsonl` (8 items) | — | causal / follow-up links between events |
+| `embed_bench.json` (ids and labels only, no text; 6 sets) | — | Embedding bench manifest (T-020): item ids, labels, strata and clusters; texts are rebuilt by `tools/bench_embeddings.py build` ([docs/ML-EVALUATION.md §2.2](../docs/ML-EVALUATION.md)) |
 
 Counts are lines in the file (2026-09-25); the larger labelled sets — event identity,
 story boundaries, claims, clips, X posts — live in `tools/gold_*.py` and are scored by
