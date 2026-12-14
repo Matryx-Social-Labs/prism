@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { clusters } from "@/lib/graphemes";
 import { type Facts, X_LIMIT, body, cardImages, draft, kindOf, shareUrl, targetPath, xLength } from "@/lib/shareLinks";
 
 const LINK = "https://readprism.news/go/k3f9qa";
@@ -63,6 +64,25 @@ describe("the post", () => {
     expect(draft(STORY, "x", LINK)).not.toContain(LINK); // the intent adds it
     expect(draft(STORY, "instagram", LINK)).not.toContain(LINK);
     expect(draft(STORY, "whatsapp", LINK).endsWith(`\n\n${LINK}`)).toBe(true);
+  });
+
+  // X counts code points, so the budget stays in them; the cut lands between
+  // whole characters, never between a consonant and its vowel sign or virama.
+  it.each([
+    ["Kannada", "ಬೆಂಗಳೂರಿನಲ್ಲಿ ಸುರಿದ ಭಾರಿ ಮಳೆಯಿಂದಾಗಿ ನಗರದ ಹಲವು ತಗ್ಗು ಪ್ರದೇಶಗಳು ಜಲಾವೃತಗೊಂಡಿದ್ದು, ಪ್ರವಾಹ ಪೀಡಿತ ಪ್ರದೇಶಗಳಿಗೆ ಮುಖ್ಯಮಂತ್ರಿ ಸಿದ್ದರಾಮಯ್ಯ ಅವರು ಭೇಟಿ ನೀಡಿ ಪರಿಹಾರ ಕಾರ್ಯಗಳನ್ನು ಪರಿಶೀಲಿಸಿದರು; ಸಂತ್ರಸ್ತರಿಗೆ ತಕ್ಷಣ ಪರಿಹಾರ ನೀಡುವಂತೆ ಅಧಿಕಾರಿಗಳಿಗೆ ಸೂಚನೆ ನೀಡಿದ ಅವರು, ರಾಜಕಾಲುವೆ ಒತ್ತುವರಿ ತೆರವು ಕಾರ್ಯಾಚರಣೆಯನ್ನು ತೀವ್ರಗೊಳಿಸುವುದಾಗಿ ಪ್ರಕಟಿಸಿದರು"],
+    ["Devanagari", "प्रधानमंत्री ने राष्ट्रीय राजधानी क्षेत्र में बढ़ते वायु प्रदूषण पर उच्चस्तरीय बैठक की अध्यक्षता करते हुए दिल्ली, हरियाणा, पंजाब और उत्तर प्रदेश के मुख्यमंत्रियों से पराली जलाने पर रोक के लिए तत्काल कदम उठाने को कहा; पर्यावरण मंत्रालय ने निर्माण कार्यों पर अस्थायी प्रतिबंध और स्कूलों में ऑनलाइन कक्षाओं की सिफारिश की है"],
+  ])("cuts a long %s headline for X on whole characters", (_, headline) => {
+    // The headline less its first few words moves the cut through several words.
+    for (let skip = 0; skip < 6; skip++) {
+      const title = headline.split(" ").slice(skip).join(" ");
+      const post = draft({ ...STORY, title }, "x", LINK);
+      expect(xLength(post)).toBeLessThanOrEqual(X_LIMIT);
+      const cut = post.replace(/…$/, "");
+      expect(cut.length).toBeLessThan(title.length);
+      expect(cut).not.toMatch(/[्್]$/);
+      const ends = new Set(clusters(title).map((_c, i, all) => all.slice(0, i + 1).join("").length));
+      expect(ends.has(cut.length)).toBe(true);
+    }
   });
 });
 
