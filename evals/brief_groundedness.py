@@ -56,6 +56,9 @@ from correlation import briefs, consumer
 
 FLAG_BELOW = 0.7
 SAMPLE_DAYS = 7  # the window keeps the sample under the read-only role's 30 s statement limit
+# A verdict is 20-140 output tokens; one call in three at reasoning minimal ran to 8,176 with no
+# JSON (USD 0.075, T-004-b). Cut there it fails to parse and counts as judge_failed.
+JUDGE_MAX_TOKENS = 800
 _SENT: ContextVar[list] = ContextVar("_SENT")  # the messages each regeneration sent its model
 _USAGE: dict[str, Counter] = {}  # stage -> calls/tokens/cost, in memory (never the Redis ledger)
 _DSN = re.compile(r"://\S*?@[^\s/]*")  # a URL's user:password@host:port
@@ -70,8 +73,9 @@ class BriefGroundednessVerdict(BaseModel):
         le=1.0,
         validation_alias=AliasChoices("grounded", "grounded_score", "groundedness_score", "score"),
     )
-    unsupported_claims: list[str] = Field(default_factory=list)
-    reasoning: str = ""
+    # Required: a bare {"score": 1} is not a verdict, and fails as a judge failure (T-004-b).
+    unsupported_claims: list[str]
+    reasoning: str = ""  # the judge omits it on 44 of 45 calls at reasoning minimal; nothing scores it
 
 
 def _record(ev: dict, impacts: list) -> str:
@@ -145,6 +149,7 @@ async def _judge(item: dict) -> BriefGroundednessVerdict:
         # (USD 0.015-0.019 a record, T-004-b). gemini refuses "off" and gets
         # {"effort": "minimal"} (common/llm.reasoning_payload).
         reasoning=REASONING_OFF,
+        max_tokens=JUDGE_MAX_TOKENS,
     )
 
 

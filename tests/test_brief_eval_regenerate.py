@@ -40,7 +40,7 @@ def isolated(monkeypatch):
         return ANSWER if kw["trace_name"] == "event-analysis" else ANSWER.briefs
 
     async def judge(item):
-        return bg.BriefGroundednessVerdict(grounded=1.0)
+        return bg.BriefGroundednessVerdict(grounded=1.0, unsupported_claims=[])
 
     monkeypatch.setattr(consumer, "structured_chat", chat)
     monkeypatch.setattr(briefs, "structured_chat", chat)
@@ -140,11 +140,21 @@ async def test_the_judge_thinks_at_the_lowest_effort(monkeypatch):
 
     async def chat(**kw):
         sent.append(kw)
-        return bg.BriefGroundednessVerdict(grounded=1.0)
+        return bg.BriefGroundednessVerdict(grounded=1.0, unsupported_claims=[])
 
     monkeypatch.setattr(bg, "structured_chat", chat)
     await bg._judge({"record": "Title: x", "brief": "x"})
     assert sent[0]["reasoning"] == bg.REASONING_OFF  # gemini gets {"effort": "minimal"} (llm.reasoning_payload)
+    assert sent[0]["max_tokens"] == bg.JUDGE_MAX_TOKENS == 800, "a runaway judge stops at the cap"
+
+
+async def test_a_verdict_without_its_claims_list_is_a_judge_failure(monkeypatch):
+    async def chat(**kw):
+        return kw["output_model"].model_validate({"score": 1.0})  # what structured_chat would parse
+
+    monkeypatch.setattr(bg, "structured_chat", chat)
+    r = await bg._judged({"id": "x", "record": "Title: x", "brief": "x"})
+    assert r["status"] == "judge_failed" and "grounded" not in r
 
 
 @pytest.mark.parametrize("raw, why", [
@@ -162,7 +172,7 @@ async def test_an_empty_brief_says_why(raw, why):
 
 async def test_rejudge_scores_saved_briefs_again_and_keeps_empty_ones(tmp_path, monkeypatch):
     async def judge(item):
-        return bg.BriefGroundednessVerdict(grounded=0.5)
+        return bg.BriefGroundednessVerdict(grounded=0.5, unsupported_claims=[])
 
     monkeypatch.setattr(bg, "_judge", judge)
     monkeypatch.setattr(bg, "_USAGE", {})
