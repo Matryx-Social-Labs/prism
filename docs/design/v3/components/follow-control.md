@@ -61,11 +61,21 @@ By where it stands (one control, the same everywhere):
 - **A story's head**: at the end of the span line; it wraps under the line on a phone (pages/story.md).
 - **A story line** (an edition item, a record's "Part of"): the story's name as a link, `{d} developments`, then
   Follow (pages/today.md, pages/record.md).
-- **A row in Stories, the Following tab, a person, subject or company page**: not drawn in D (Open 9). On a person,
-  subject or company the panel holds no switch (spec 02).
+- **A hub's header** (phase 3b-i, [`../pages/hub.md`](../pages/hub.md)): on a person or organisation, a sector, a
+  subject and a place (a state, or a country), never on a day. Under 47.5rem on the `h1`'s line when the name keeps its
+  lines, else at the facts line's end; from 47.5rem at the facts line's end; its own line only at 200% text or on an
+  empty entity (README 112). Built with `UI.follow(name, state, plain)`, which adds `data-plain`.
+- **A row in Stories or the Following tab**: not drawn in D (Open 9).
+
+Kinds it follows: a story; a person, subject or company (spec 02); a place, a state or a country (the founder,
+2026-12-14, request 20261214-194605; README 103). Spec 02 is not yet amended for place: outside this task, its
+amendment goes in a note to T-035, T-050 and T-083. Hot topics under a place, followable on their own, come later.
 
 Panels it opens (spec 02):
 - **What opens from Following**: the switch, then Unfollow. Modal at compact, anchored from medium.
+- **The hub panel** (a person, organisation, sector, subject or place): `Unfollow` alone, no switch (alerts are per
+  story; spec 02). `UI.followBody(null)` drops the switch. Focus goes to `Unfollow` on open; `Unfollow` returns the
+  control to `Follow` and focus to it (README 104; measured by `hub-follow.mjs`, phase-3b-i.md).
 - **The limit panel** (a sixth follow): modal, titled `You follow {k} of {n} stories`; the sentence; `Your {n}
   stories`, one line each with its own `Unfollow` (named `Unfollow {story}`); `Not now`. D draws the form for
   while Plus is not on sale.
@@ -246,7 +256,8 @@ Other open items:
    a short name and the sentence as its description need a string spec 02 does not give (T-046). And **the
    accessible name's word order** in Hindi, Kannada and Urdu (A4): T-046; an `aria-label` would lose the
    story's `lang`.
-9. **Rows in Stories and the Following tab**, and person, subject and company pages: not drawn (Open: T-083).
+9. **Rows in Stories and the Following tab**: not drawn (Open: T-083). Person, subject, sector and place pages are
+   drawn in phase 3b-i (`hub.html`); a company hub has no payload and is drawn as an organisation.
 10. **Follow state not loaded** (busy `Follow`) and **failed to load** (`Follow` at rest, nothing said) are drawn in
     the reference prototype (`follow` block); D's pages do not draw them.
 11. **Turning the switch on with no permission** should open spec 03's explanation; a sheet that opens another
@@ -261,3 +272,8 @@ Other open items:
     `shared/lib.js`'s: T-046. Meanwhile `aria-busy` carries the state (ruling X16).
 16. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
     fonts); they need a re-measure with the fonts loaded in phase 4a, with the check beside `Following` (decision 116).
+17. **Place as a followable kind** is drawn on the state hub and decided by the founder (2026-12-14), but the API has
+    no follow for a person, subject, sector or place yet and spec 02 is not amended: notes to T-035, T-050 and T-083
+    ([`../pages/hub.md`](../pages/hub.md), Before this ships in the product).
+18. **The signed-out message on a hub** (critique MEDIUM 19): D's toast "Following" is kept; spec 02's person form
+    ("Following. Stories on {name} appear in Following.") is Open 1's question.

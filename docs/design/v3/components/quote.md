@@ -11,8 +11,9 @@ but is labelled and never set as a quote.
 
 **Where a quote appears, and nowhere else:** the edition's lead (on desktop, and on a phone's cover without a
 photograph), each happening of the edition's sequence (`?view=seq`, one quote, the item's own), and a record's "Exact
-words" (every quote). Rows 2 to n of the edition carry no quote: their quote is in the sequence, as the lead's is
-(spec 01, amended 2026-12-11). Never on a chart row, a timeline item, a search result or search's pane.
+words" (every quote), and an entity hub's "What {name} said" (phase 3b-i, README 111: the same form, no card). Rows 2
+to n of the edition carry no quote: their quote is in the sequence, as the lead's is (spec 01, amended 2026-12-11).
+Never on a chart row, a timeline item, a search result or search's pane, and never between a hub's rows.
 
 ## References
 
@@ -67,13 +68,18 @@ language; the attribution names that language in its own script when it is not t
 
 Where it sits (Purpose): the lead and each sequence happening carry the item's one direct quote, with air above and
 below it; a record's "Exact words" carries every quote in the data's order under the sentence "Only words found
-exactly in the article are shown."
+exactly in the article are shown."; an entity hub's "What {name} said" carries the quotes of page one, newest first,
+40 apart (`primitive.space.7`, `primitive.space.4` before the first), with `{k} of {n}` and "from the latest {w}
+stories" in its sub-line when they apply. On the hub the attribution starts at the outlet: the section's heading
+names the speaker, so no quote repeats him, and the hub still carries one speaker per quote. Under each quote "From
+{event}" links to the record it came from. Reported speech keeps its label there too. From 47.5rem the section sits in
+the hub's second track ([`../pages/hub.md`](../pages/hub.md)).
 
 ## States
 
 | state | what it looks like | in D |
 |---|---|---|
-| default | the words, then the attribution, as Anatomy | drawn (record, sequence, the lead on desktop, component sheet: Quote) |
+| default | the words, then the attribution, as Anatomy | drawn (record, sequence, the lead on desktop, the entity hub, component sheet: Quote) |
 | hover | does not apply: the quote and its attribution are text, with no link ([phase-2b.md](../measurements/phase-2b.md) §2) | |
 | pressed | does not apply: nothing in it is a control | |
 | focus | does not apply: nothing in it takes focus; it is read in DOM order | |
@@ -101,7 +107,8 @@ the record in every mode).
 - **Verbatim or absent**, to the article that printed it: never trimmed, never joined, no ellipsis inside, no "more".
   DESIGN.md and D fix no length limit; a long quote wraps.
 - **Speaker and outlet are required.** A quote without a speaker or without its outlet is left out. The role is
-  printed when the data has one; the time when the data has one.
+  printed when the data has one; the time when the data has one. On an entity hub the speaker is the section's
+  heading ("What {name} said") and is not repeated in each attribution.
 - **The article's language.** The words are printed as the article printed them; Prism never translates a quote. The
   language's own name is printed only when it is not the interface language, in its own script with its `lang`.
 - **Reported speech** is labelled before its words and never set as a quote.
@@ -140,6 +147,7 @@ Right:
 - One direct quote on a happening in the sequence, in the language it was printed in.
 - A Hindi quote upright at step 4 with the language named in its own script in the attribution, on an English page.
 - Reported speech as body text under "Reported, not a direct quote".
+- An entity hub's "What {name} said": every quote of page one in this form, each with "From {event}" under it.
 
 Wrong:
 - A quote cut to fit, or with words added or joined.
@@ -173,3 +181,6 @@ Wrong:
 4. **An outlet name's language.** D marks a name in Latin letters `lang="en"`; the data does not know a name's
    language, so a name in another script keeps the line's. Real name languages come from the API. T-046 and phase 4a.
 5. A quote in forced colours: not yet drawn in D: gallery, phase 4a.
+6. **A Marathi candra A** typed as U+0905 U+0945 draws a dotted circle in every shaper. The entity hub draws it as
+   U+0972 at display only, the data verbatim (README 115); the record and the sequence do not yet. The product and the
+   app need the same mapping before quotes ship on hubs (phase 4a, T-083).
