@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.147] - 2026-12-14
+
+### Added — check a forward: a pasted link or message → the record that reported it (T-037 phase 4)
+`POST /api/v1/check` takes `{"url": …}` or `{"text": …}` (exactly one) and answers `{item}`: the record as search
+serves it, with its outlet and language counts, or `item: null` — this link, or these words, are in no report we
+hold. Never a verdict of true or false. The page that uses it is T-060's.
+- **A link** is matched against the addresses of the reports we hold, after the same clean-up ingestion applies
+  (tracking parameters, `http`/`https`, host case, the fragment); the newest record holding it wins. It is never
+  fetched. An AMP, mobile-host or shortened copy of a link does not match.
+- **A message** is matched by its six longest words (links, emoji and punctuation dropped, words under three or
+  over thirty characters ignored, Indian scripts kept whole) through the search, every word required, top row.
+  A message whose words are paraphrased returns nothing; one that takes over 3 seconds returns nothing too.
+  A NUL character is a 422.
+- One address may check 300 times a day (429 past it); a counting outage lets checks through.
+
 ## [0.0.141.145] - 2026-12-14
 
 ### Added — search pages on, takes a date window, and finds people and stories by name (T-037 phase 2)

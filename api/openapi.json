@@ -796,6 +796,54 @@
         "title": "CastRef",
         "type": "object"
       },
+      "CheckIn": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "CheckResponse": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CheckResponse",
+        "type": "object"
+      },
       "CheckoutIn": {
         "properties": {
           "plan": {
@@ -8244,6 +8292,48 @@
         "summary": "Verify",
         "tags": [
           "reader"
+        ]
+      }
+    },
+    "/api/v1/check": {
+      "post": {
+        "description": "A pasted forward → the record that reported it, or nothing. A link is matched against the reports'\nstored addresses, never fetched; a message by its longest words through the search (top row).",
+        "operationId": "search_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "public"
         ]
       }
     },

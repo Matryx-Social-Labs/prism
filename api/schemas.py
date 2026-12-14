@@ -122,6 +122,12 @@ class SearchResponse(FeedResponse):
     story_matches: list[SearchStoryOut] = []
 
 
+class CheckResponse(BaseModel):
+    # The record a pasted forward points at, or None: this exact link, or these words, are in no report we hold
+    # (an AMP, mobile or shortened copy of a link is not matched). Never a verdict.
+    item: FeedItem | None = None
+
+
 class LensOut(BaseModel):
     slug: str
     name: str
