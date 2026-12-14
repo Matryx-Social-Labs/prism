@@ -127,3 +127,78 @@ async def test_the_regenerate_engine_refuses_writes(record, isolated):
     finally:
         await db._engine.dispose()
         db._engine, db._session_factory = engine, factory
+
+
+async def test_a_record_updated_8_days_before_as_of_is_not_sampled(record):
+    eid = await record({}, members=2)
+    assert str(eid) in await bg._sample_ids(10_000, None, TOMORROW)
+    assert str(eid) not in await bg._sample_ids(10_000, None, TOMORROW + dt.timedelta(days=7))
+
+
+async def test_the_judge_thinks_at_the_lowest_effort(monkeypatch):
+    sent = []
+
+    async def chat(**kw):
+        sent.append(kw)
+        return bg.BriefGroundednessVerdict(grounded=1.0)
+
+    monkeypatch.setattr(bg, "structured_chat", chat)
+    await bg._judge({"record": "Title: x", "brief": "x"})
+    assert sent[0]["reasoning"] == bg.REASONING_OFF  # gemini gets {"effort": "minimal"} (llm.reasoning_payload)
+
+
+@pytest.mark.parametrize("raw, why", [
+    (None, "model_returned_none"),
+    ("", "model_returned_empty"),
+    ("The provided text contains no news content.", "model_commentary"),
+    ("The coverage is neutral in tone.", "tone_cut"),
+    ("The vote passed.", None),
+])
+async def test_an_empty_brief_says_why(raw, why):
+    brief, reason = bg._reader_brief({"text": raw, "points": []} if raw is not None else None)
+    assert reason == why
+    assert bool(brief) == (why is None)
+
+
+async def test_rejudge_scores_saved_briefs_again_and_keeps_empty_ones(tmp_path, monkeypatch):
+    async def judge(item):
+        return bg.BriefGroundednessVerdict(grounded=0.5)
+
+    monkeypatch.setattr(bg, "_judge", judge)
+    monkeypatch.setattr(bg, "_USAGE", {})
+    old = [
+        {"id": "a", "brief": "B.", "record": "R", "status": "judged", "grounded": 1.0},
+        {"id": "b", "brief": "", "record": "R", "status": "empty_brief"},
+        {"id": "c", "status": "generation_failed", "error": "x"},
+    ]
+    src, out = tmp_path / "in.json", tmp_path / "out.json"
+    src.write_text(json.dumps({"mode": "analysis", "lens": "reader", "results": old}))
+    await bg.rejudge(str(src), str(out))
+    new = {r["id"]: r for r in json.loads(out.read_text())["results"]}
+    assert new["a"]["grounded"] == 0.5 and new["a"]["status"] == "judged"
+    assert new["b"]["status"] == "empty_brief" and new["c"]["status"] == "generation_failed"
+
+
+async def test_compare_pairs_the_records_judged_in_both():
+    a = [
+        {"id": "1", "status": "judged", "grounded": 0.9, "record": "- id=x source=S stance=neutral summary=s"},
+        {"id": "2", "status": "judged", "grounded": 0.8, "record": "r2"},
+        {"id": "3", "status": "judged", "grounded": 0.5, "record": "r3"},
+        {"id": "4", "status": "empty_brief", "record": "r4"},
+        {"id": "only-a", "status": "judged", "grounded": 0.0, "record": "r"},
+    ]
+    b = [
+        {"id": "1", "status": "judged", "grounded": 0.7, "record": "- id=x source=S summary=s"},
+        {"id": "2", "status": "judged", "grounded": 0.8, "record": "r2 drifted"},
+        {"id": "3", "status": "judged", "grounded": 0.9, "record": "r3"},
+        {"id": "4", "status": "judge_failed", "record": "r4"},
+    ]
+    c = bg.compare(a, b)
+    assert c["ids_in_both"] == 4 and c["pairs"] == 3
+    assert c["mean_diff"] == pytest.approx((-0.2 + 0.0 + 0.4) / 3)
+    assert c["sd"] == pytest.approx(0.30550504633)
+    assert c["lower_95"] == pytest.approx(c["mean_diff"] - 2.920 * c["sd"] / 3 ** 0.5)
+    assert (c["lower"], c["equal"], c["higher"]) == (1, 1, 1)
+    assert c["A"] == {"empty_brief": 1, "generation_failed": 0, "judge_failed": 0}
+    assert c["B"] == {"empty_brief": 0, "generation_failed": 0, "judge_failed": 1}
+    assert c["same_record"] == 3, "record 1 differs only by stance=, record 2 drifted"
