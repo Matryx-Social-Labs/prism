@@ -10,12 +10,7 @@ from common.config import Settings, get_settings
 from evals import quality
 from tools import gold_clips
 
-THRESHOLDS = (
-    "prism_clip_min_cos",
-    "prism_event_escalate_floor",
-    "prism_event_escalate_min",
-    "prism_event_verify_min",
-)
+THRESHOLDS = ("prism_clip_min_cos", "prism_event_escalate_floor", "prism_event_escalate_min", "prism_event_verify_min")
 META = {"kind": "meta", "taken": "2026-12-14"}
 # (k, n) of every stored row on the checked-in snapshot: edit with a re-snapshot, in the same PR.
 PINNED = {
@@ -26,7 +21,7 @@ PINNED = {
     "stored records R silver": (27, 63),
     "stored clusters P": (338, 469),
     "stored clusters R": (338, 608),
-    "merge judge silver": (24, 24),
+    "merge judge silver": (29, 29),
     "clip judge": (9, 9),
 }
 
@@ -139,7 +134,7 @@ def test_stored_rows_are_printed_never_gated(snapshot, capsys):
 
 
 def test_no_bound_on_pairs_that_share_articles_or_on_silver(snapshot):
-    # gold_pairs' together pairs come from a few seed articles; silver is two models agreeing.
+    # Every pair set's pairs share articles (BATCH_3: 268 pairs from 356); silver is two models agreeing.
     pairs = [
         _pair(s, True, True, 0.9) for s in ("gold_pairs", "batch3", "silver") for _ in range(40)
     ]
@@ -148,8 +143,8 @@ def test_no_bound_on_pairs_that_share_articles_or_on_silver(snapshot):
     assert bounds == {
         "stored records P": "-",
         "stored records R": "-",
-        "stored records P xlang": "0.912",
-        "stored records R xlang": "0.912",
+        "stored records P xlang": "-",
+        "stored records R xlang": "-",
         "stored records P silver": "-",
         "stored records R silver": "-",
         "stored clusters P": "-",
@@ -182,7 +177,9 @@ def test_clip_judge_counts_event_verdicts_against_y(snapshot):
     r = _stored("clip judge")
     assert (r["k"], r["n"]) == (1, 2)
     assert r["labels"] == "gold_clips human, near-floor sample, 1 y refused"  # (topic, y)
-    assert "gold_clips 1 unjudged" in "\n".join(quality.stored_notes())
+    notes = quality.stored_notes()
+    assert "* 1 of 4 clips have no stored verdict" in notes
+    assert not [n for n in notes if "lost from production" in n and "clip" in n]
 
 
 def test_small_n_prints_counts_not_a_rate(snapshot):
@@ -206,6 +203,8 @@ def test_stored_clusters_count_article_pairs_without_a_bound(snapshot):
     notes = "\n".join(quality.stored_notes())
     assert "2 stored vs 2 labelled clusters" in notes and "gold_labels 1 articles" in notes
     assert "pairs share articles" in notes
+    assert p["labels"] == "gold_labels human, 6 largest July events"
+    assert "recall on them is close to meaningless" in notes
     assert quality._line(p).split()[-3:] == ["-", "not", "gated"]
 
 
@@ -253,10 +252,7 @@ def test_baseline_mismatch_returns_1_and_prints_old_to_new(tmp_path, capsys):
     bad = {**good, quality.CLIPS: {"k": 1, "n": 999, "threshold": r["threshold"]}}
     path.write_text(json.dumps(bad))
     assert quality.main(["--baseline", str(path)]) == 1
-    assert (
-        f"1/999 at {r['threshold']} -> {r['k']}/{r['n']} at {r['threshold']}"
-        in capsys.readouterr().out
-    )
+    assert f"1/999 at {r['threshold']} -> {r['k']}/{r['n']} at {r['threshold']}" in capsys.readouterr().out
 
 
 def test_a_lowered_clip_floor_fails_the_checked_in_baseline(defaults, monkeypatch, capsys):
@@ -277,9 +273,7 @@ def test_a_missing_label_set_fails_loudly(tmp_path, monkeypatch):
 
 def test_write_baseline_and_baseline_are_exclusive(tmp_path):
     with pytest.raises(SystemExit):
-        quality.main(
-            ["--baseline", str(tmp_path / "b.json"), "--write-baseline", str(tmp_path / "b.json")]
-        )
+        quality.main(["--baseline", str(tmp_path / "b.json"), "--write-baseline", str(tmp_path / "b.json")])
 
 
 def test_table_has_one_line_per_decision_with_n_and_labels(capsys):
@@ -297,9 +291,7 @@ def test_table_has_one_line_per_decision_with_n_and_labels(capsys):
 
 def test_checked_in_baseline_matches_checked_in_data(defaults, capsys):
     # The CI gate: a code, threshold or label change that moves a gated row fails here.
-    assert quality.main(["--baseline", str(quality.HERE / "baseline.json")]) == 0, (
-        capsys.readouterr().out
-    )
+    assert quality.main(["--baseline", str(quality.HERE / "baseline.json")]) == 0, capsys.readouterr().out
 
 
 def test_checked_in_snapshot_scores_exactly(defaults, monkeypatch):

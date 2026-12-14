@@ -30,16 +30,15 @@ BAND_PAIRS = HERE / "datasets" / "band_pairs.jsonl"
 PROD_SNAPSHOT = HERE / "datasets" / "prod_snapshot.jsonl"
 SNAPSHOT_CMD = "uv run python -m evals.snapshot (read-only prod role, see evals/README.md)"
 Z = 1.96
-SMALL_N = (
-    30  # below this the figure cell prints "k of n": a rate over a handful reads as more than it is
-)
+# below this the figure cell prints "k of n": a rate over a handful reads as more than it is
+SMALL_N = 30
 LABELS_W = 48  # the labels column: every labels cell fits, shared caveats go to the notes
-# set in the snapshot -> (name, labeller, decision suffix, Wilson bound). gold_pairs' together
-# pairs come from a few seed articles (53 from 24): not independent. Silver is model agreement.
+# set in the snapshot -> (name, labeller, decision suffix). No Wilson bound on any: every set's
+# pairs share articles (BATCH_3 268 from 356), so they are not independent. Silver is model agreement.
 PAIR_SETS = {
-    "gold_pairs": ("gold_pairs", "human", "", False),
-    "batch3": ("same_happening BATCH_3", "human", " xlang", True),
-    "silver": ("same_happening SILVER", "model agreement", " silver", False),
+    "gold_pairs": ("gold_pairs", "human", ""),
+    "batch3": ("same_happening BATCH_3", "human", " xlang"),
+    "silver": ("same_happening SILVER", "model agreement", " silver"),
 }
 
 QUOTES = "quote attribution"
@@ -55,43 +54,25 @@ def wilson_lower(k: int, n: int) -> float | None:
 
 
 def _labels(path: pathlib.Path, fix: str = "") -> list[dict]:
-    rows = [
-        json.loads(line)
-        for line in (path.read_text() if path.exists() else "").splitlines()
-        if line.strip()
-    ]
+    rows = [json.loads(line) for line in (path.read_text() if path.exists() else "").splitlines() if line.strip()]
     if not rows:
-        raise SystemExit(
-            f"evals.quality: no labels at {path} (missing or empty), so nothing to score{fix}"
-        )
+        raise SystemExit(f"evals.quality: no labels at {path} (missing or empty), so nothing to score{fix}")
     return rows
 
 
 def _quotes() -> dict:
     # The extractor's attribution on the label set (not faithful_role), adjudicated: a constant of the set.
     k = sum(1 for *_, attributed, _ in gold_claims.CLAIMS.values() if attributed)
-    return {
-        "decision": QUOTES,
-        "labels": f"gold_claims {gold_claims.BATCH}, extractor",
-        "threshold": "rule",
-        "k": k,
-        "n": len(gold_claims.CLAIMS),
-        "gated": False,
-    }
+    return {"decision": QUOTES, "labels": f"gold_claims {gold_claims.BATCH}, extractor", "threshold": "rule",
+            "k": k, "n": len(gold_claims.CLAIMS), "gated": False}
 
 
 def _clips() -> dict:
     # The candidate stage (podcasts/match.py): the clip judge decides after it, so this is not shipped precision.
     floor = get_settings().prism_clip_min_cos
     kept = [g for g in _labels(gold_clips.GOLD) if g["score"] >= floor]
-    return {
-        "decision": CLIPS,
-        "labels": "gold_clips.jsonl, y only, near-floor",
-        "threshold": f"{floor:g}",
-        "k": sum(g["label"] == "y" for g in kept),
-        "n": len(kept),
-        "gated": True,
-    }
+    return {"decision": CLIPS, "labels": "gold_clips.jsonl, y only, near-floor", "threshold": f"{floor:g}",
+            "k": sum(g["label"] == "y" for g in kept), "n": len(kept), "gated": True}
 
 
 def _band() -> dict:
@@ -101,21 +82,11 @@ def _band() -> dict:
     s = get_settings()
     pairs = _labels(BAND_PAIRS)
     lo, hi = min(p["noul"] for p in pairs), max(p["noul"] for p in pairs)
-    kept = [
-        p
-        for p in pairs
-        if p["label"] != "U"
-        and p["noul"] >= s.prism_event_escalate_floor
-        and min(p["ab_same"], p["ba_same"]) >= s.prism_event_escalate_min
-    ]
-    return {
-        "decision": BAND,
-        "labels": f"band_pairs silver replay, noul {lo:.2f}-{hi:.2f}",
-        "threshold": f"{s.prism_event_escalate_floor:g}/{s.prism_event_escalate_min:g}",
-        "k": sum(p["label"] == "S" for p in kept),
-        "n": len(kept),
-        "gated": False,
-    }
+    kept = [p for p in pairs if p["label"] != "U" and p["noul"] >= s.prism_event_escalate_floor
+            and min(p["ab_same"], p["ba_same"]) >= s.prism_event_escalate_min]
+    return {"decision": BAND, "labels": f"band_pairs silver replay, noul {lo:.2f}-{hi:.2f}",
+            "threshold": f"{s.prism_event_escalate_floor:g}/{s.prism_event_escalate_min:g}",
+            "k": sum(p["label"] == "S" for p in kept), "n": len(kept), "gated": False}
 
 
 def rows() -> list[dict]:
@@ -128,7 +99,7 @@ def rows() -> list[dict]:
 
 
 def _stored(
-    decision: str, labels: str, k: int, n: int, threshold: str = "stored", wilson: bool = True
+    decision: str, labels: str, k: int, n: int, threshold: str = "stored", wilson: bool = False
 ) -> dict:
     return {
         "decision": decision,
@@ -145,24 +116,12 @@ def _pair_rows(pairs: list[dict], set_: str) -> list[dict]:
     """P and R of stored membership on one pair set. A pair with an article no longer in
     production (together null) is excluded, never counted apart. A row with n = 0 (no pair
     together, so no precision) is not printed."""
-    name, kind, suffix, bound = PAIR_SETS[set_]
+    name, kind, suffix = PAIR_SETS[set_]
     alive = [p for p in pairs if p["set"] == set_ and p["together"] is not None]
     both = sum(p["together"] and p["label"] for p in alive)
     out = [
-        _stored(
-            f"stored records P{suffix}",
-            f"{name} {kind}",
-            both,
-            sum(p["together"] for p in alive),
-            wilson=bound,
-        ),
-        _stored(
-            f"stored records R{suffix}",
-            f"{name} {kind}",
-            both,
-            sum(p["label"] for p in alive),
-            wilson=bound,
-        ),
+        _stored(f"stored records P{suffix}", f"{name} {kind}", both, sum(p["together"] for p in alive)),
+        _stored(f"stored records R{suffix}", f"{name} {kind}", both, sum(p["label"] for p in alive)),
     ]
     return [r for r in out if r["n"]]
 
@@ -185,8 +144,10 @@ def _merge_judge(pairs: list[dict]) -> dict:
         sum(p["label"] for p in kept),
         len(kept),
         f"{floor:g}",
-        wilson=False,
     )
+
+
+CLUSTER_LABELS = "gold_labels human, 6 largest July events"
 
 
 def _cluster_rows(clusters: list[dict]) -> list[dict]:
@@ -202,12 +163,8 @@ def _cluster_rows(clusters: list[dict]) -> list[dict]:
         pairs(Counter(c["label"] for c in alive)),
     )
     return [
-        _stored(
-            "stored clusters P", "gold_labels human, article pairs", both, stored, wilson=False
-        ),
-        _stored(
-            "stored clusters R", "gold_labels human, article pairs", both, labelled, wilson=False
-        ),
+        _stored("stored clusters P", CLUSTER_LABELS, both, stored),
+        _stored("stored clusters R", CLUSTER_LABELS, both, labelled),
     ]
 
 
@@ -221,6 +178,7 @@ def _clip_judge(clips: list[dict]) -> dict:
         sum(c["label"] == "y" for c in attached),
         len(attached),
         "event",
+        wilson=True,  # one clip per (record, window): independent
     )
 
 
@@ -260,13 +218,16 @@ def stored_notes() -> list[str]:
     return [
         f"* stored rows: production on {taken} (datasets/prod_snapshot.jsonl), never gated",
         f"* lost from production, left out (never counted apart): {lost} pairs;"
-        f" gold_labels {len(clusters) - len(alive)} articles; gold_clips {unjudged} unjudged",
+        f" gold_labels {len(clusters) - len(alive)} articles",
+        f"* {unjudged} of {len(clips)} clips have no stored verdict",
         f"* gold_labels B3 P {b3.b3_precision:.3f} R {b3.b3_recall:.3f},"
         f" {b3.predicted_clusters} stored vs {b3.gold_clusters} labelled clusters",
-        "* no Wilson bound on gold_pairs or clusters (pairs share articles), nor on silver rows"
+        "* gold_labels is the six largest July events, picked where over-merge was worst:"
+        " recall on them is close to meaningless",
+        "* no Wilson bound on any pair set or on clusters (pairs share articles), nor on silver rows"
         " (model labels against a model judge)",
-        "* merge judge: the lower of the two orders' answers where one record's founder was asked,"
-        " as correlation/merge.py reads them",
+        "* merge judge: the lower of the two orders' answers by one article, founder of its record,"
+        " about the other's current record, as correlation/merge.py _known reads them",
     ]
 
 
@@ -281,11 +242,7 @@ def _line(r: dict) -> str:
 
 
 def _gated(current: list[dict]) -> dict:
-    return {
-        r["decision"]: {"k": r["k"], "n": r["n"], "threshold": r["threshold"]}
-        for r in current
-        if r["gated"]
-    }
+    return {r["decision"]: {"k": r["k"], "n": r["n"], "threshold": r["threshold"]} for r in current if r["gated"]}
 
 
 def _kn(x: dict | None) -> str:
@@ -301,9 +258,7 @@ def compare(current: list[dict], baseline: dict) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     io = ap.add_mutually_exclusive_group()  # writing then comparing the same file would always pass
     io.add_argument("--baseline", type=pathlib.Path)
     io.add_argument("--write-baseline", type=pathlib.Path)

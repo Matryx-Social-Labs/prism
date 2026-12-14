@@ -101,6 +101,30 @@ async def test_a_connect_failure_never_prints_the_url(monkeypatch):
     assert exc.value.__cause__ is None and exc.value.__suppress_context__
 
 
+def test_a_merged_into_cycle_stops_at_the_hop_cap():
+    root = snapshot._rooter({"a": "b", "b": "a"})
+    with pytest.raises(SystemExit, match=f"within {snapshot.MAX_HOPS} hops"):
+        root("a")
+    assert snapshot._rooter({"a": "b", "b": None})("a") == "b"
+
+
+def _meta(**alive) -> list[dict]:
+    return [{"kind": "meta", "taken": "2026-12-14", "alive": alive}]
+
+
+def test_a_snapshot_that_found_under_half_a_set_writes_nothing(tmp_path):
+    out = tmp_path / "prod_snapshot.jsonl"
+    out.write_text("the checked-in file\n")
+    rows = _meta(gold_pairs={"asked": 10, "found": 5}, silver={"asked": 10, "found": 4})
+    with pytest.raises(SystemExit, match="silver 4 of 10") as exc:
+        snapshot.write(rows, out)
+    assert "gold_pairs" not in str(exc.value)  # exactly half is found enough
+    assert out.read_text() == "the checked-in file\n"
+    assert not list(tmp_path.glob("*.tmp"))
+    snapshot.write(_meta(silver={"asked": 10, "found": 5}), out)
+    assert json.loads(out.read_text())["alive"]["silver"]["found"] == 5
+
+
 # ── against the test database ───────────────────────────────────────────────
 
 
@@ -178,8 +202,8 @@ async def _window(c) -> str:
 
 async def _plant(c, tmp_path, monkeypatch) -> dict:
     """root R absorbs M (M's member still points at M); X is apart; a4 holds no membership.
-    a3 founds X; a1 founded a record since folded into R (apply() left its membership on R,
-    'merged'); a2 is a plain member of M, so its verdicts are no record's."""
+    a3 founds X and a5 founds R; a1 founded a record since folded into R (apply() left its
+    membership on R, 'merged'); a2 is a plain member of M, so its verdicts are no record's."""
     r, m, x = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     for e in (r, m, x):
         await c.execute("INSERT INTO events (id, title) VALUES ($1, 'a record title')", e)
@@ -190,18 +214,21 @@ async def _plant(c, tmp_path, monkeypatch) -> dict:
         await _article(c, x, "new_event"),
         await _article(c, None),
     )
+    a5 = await _article(c, r, "new_event")
     # X's founder judged M (now R) 0.7 and R 0.99; a1 judged X 0.6 and R 0.9 (the answer that
-    # folded its record into R); a2 founds nothing.
+    # folded its record into R); a2 founds nothing; R's founder a5 judged X 0.95.
     await c.execute(
         "INSERT INTO event_match_verdicts (article_id, event_id, noul, model, mode) VALUES "
         "($1, $2, 0.7, 'jev', 'pair'), ($1, $3, 0.99, 'jev', 'attach'), "
-        "($4, $5, 0.6, 'jev', 'pair'), ($6, $5, 0.1, 'jev', 'attach'), ($4, $3, 0.9, 'jev', 'pair')",
+        "($4, $5, 0.6, 'jev', 'pair'), ($6, $5, 0.1, 'jev', 'attach'), ($4, $3, 0.9, 'jev', 'pair'), "
+        "($7, $5, 0.95, 'jev', 'pair')",
         uuid.UUID(a3),
         m,
         r,
         uuid.UUID(a1),
         x,
         uuid.UUID(a2),
+        uuid.UUID(a5),
     )
     win = await _window(c)
     await c.execute(
@@ -224,12 +251,14 @@ async def _plant(c, tmp_path, monkeypatch) -> dict:
         )
         + "\n"
     )
-    monkeypatch.setattr(gold_pairs, "GOLD_PAIRS", {(a1, a2): True, (a1, a3): False, (a1, a4): True})
+    monkeypatch.setattr(
+        gold_pairs, "GOLD_PAIRS", {(a1, a2): True, (a1, a3): False, (a1, a4): True, (a5, a3): True}
+    )
     monkeypatch.setattr(gold_same_happening, "BATCH_3_CROSSLINGUAL", {(a2, a3): True})
     monkeypatch.setattr(gold_same_happening, "SILVER_SAME_LANGUAGE", {(a3, a2): False})
     monkeypatch.setattr(gold_labels, "GOLD", {a1: "g1", a2: "g1", a3: "g2", a4: "g2"})
     monkeypatch.setattr(gold_clips, "GOLD", clips)
-    return {"r": str(r), "m": str(m), "x": str(x), "a": (a1, a2, a3, a4), "win": win}
+    return {"r": str(r), "m": str(m), "x": str(x), "a": (a1, a2, a3, a4, a5), "win": win}
 
 
 async def test_snapshot_follows_merged_into_and_writes_no_text(tmp_path, monkeypatch):
@@ -245,24 +274,22 @@ async def test_snapshot_follows_merged_into_and_writes_no_text(tmp_path, monkeyp
         await c.close()
 
     rows = [json.loads(line) for line in out.read_text().splitlines()]
-    a1, a2, a3, a4 = p["a"]
+    a1, a2, a3, a4, a5 = p["a"]
     pairs = {
         (r["set"], r["a"], r["b"]): (r["label"], r["together"], r["merge_noul"])
         for r in rows
         if r["kind"] == "pair"
     }
+    # merge._known: a 'new_event' founder's answer about the other's CURRENT record, never
+    # one about a record since folded (a3's 0.7 on M); a1's 0.6 on X was about its old record.
     assert pairs == {
-        ("gold_pairs", a1, a2): (
-            True,
-            True,
-            0.9,
-        ),  # together only through M -> R, by a1's own answer
-        # both orders on file (0.6 a->b, 0.7 and 0.99 b->a): the merge pass takes the lower
-        ("gold_pairs", a1, a3): (False, False, 0.6),
+        ("gold_pairs", a1, a2): (True, True, 0.9),  # together: a1's answer that folded it into R
+        ("gold_pairs", a1, a3): (False, False, 0.99),  # a3 on R only
         ("gold_pairs", a1, a4): (True, None, None),  # a4 is lost, not apart
-        # b->a only (a3's 0.7 on M, whose root is a2's); a2 founds no record, so its 0.1 is not a pair answer
-        ("batch3", a2, a3): (True, False, 0.7),
-        ("silver", a3, a2): (False, False, 0.7),  # the same answers joined a->b
+        ("gold_pairs", a5, a3): (True, False, 0.95),  # both orders (0.95, 0.99): the lower
+        # a2 founds no record, so its 0.1 is not a pair answer
+        ("batch3", a2, a3): (True, False, 0.99),
+        ("silver", a3, a2): (False, False, 0.99),  # the same answer joined a->b
     }
     assert {r["article"]: r["event"] for r in rows if r["kind"] == "cluster"} == {
         a1: p["r"],
@@ -275,9 +302,23 @@ async def test_snapshot_follows_merged_into_and_writes_no_text(tmp_path, monkeyp
     ] == [(p["m"], p["win"], "y", "event")]
     meta = rows[0]
     assert meta["kind"] == "meta"
-    assert meta["alive"]["gold_pairs"] == {"asked": 4, "found": 3}
+    assert meta["alive"]["gold_pairs"] == {"asked": 5, "found": 4}
     assert meta["alive"]["gold_clips"] == {"asked": 1, "found": 1}
     assert not [k for r in rows for k in r if k in TEXT_KEYS]
     written = out.read_text()
     assert not [t for t in PLANTED_TEXT if t in written]
     assert not list(tmp_path.glob("*.tmp"))  # written beside the target, then renamed over it
+
+
+async def test_the_connection_the_tool_opens_refuses_a_write(monkeypatch):
+    await (await _connect()).close()  # a _test database, or skip
+    monkeypatch.setenv(snapshot.ENV, _dsn())
+    conn = await snapshot._open()
+    tr = conn.transaction()
+    await tr.start()
+    try:
+        with pytest.raises(asyncpg.ReadOnlySQLTransactionError):
+            await conn.execute("INSERT INTO events (id, title) VALUES ($1, 'x')", uuid.uuid4())
+    finally:
+        await tr.rollback()
+        await conn.close()
