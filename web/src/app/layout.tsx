@@ -9,7 +9,11 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { jsonLd, siteGraph } from "@/lib/seo";
 import { FEED_TITLE } from "@/lib/atom";
 import { SITE_URL } from "@/lib/site";
+import { PRE_PAINT } from "@/lib/prePaint";
 import "./globals.css";
+// Design System v3, built beside v2: every rule in it waits for <html data-ds="v3"> (the ?ds=v3 preview,
+// lib/prePaint.ts). After globals.css, so on a tie it wins.
+import "@prism/tokens/tokens.css";
 
 // THREE VOICES (Design System v2, tokens/typography.css). A word in the wrong
 // voice is a bug. Every family sets a variable named --font-<family> on <html>;
@@ -89,16 +93,11 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before first paint: sets the saved theme, and marks the document as
-// JS-capable (the `js` class gates anything that must never hide content from
-// a crawler or a reader whose JS failed).
-const themeInit = `(function(){document.documentElement.classList.add("js");try{var t=localStorage.getItem("prism.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}})();`;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" className={FONT_VARIABLES} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        <script dangerouslySetInnerHTML={{ __html: PRE_PAINT }} />
         {/* Who publishes this and how to search it — the same on every page (lib/seo). */}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(siteGraph()) }} />
         {/* Here, not metadata.alternates: a page's own alternates (its canonical) replace the layout's, so the feed would vanish from every page that sets one. */}
