@@ -7,7 +7,8 @@ DESIGN.md wins and the spec lists the difference under **Open**. Values are name
 names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
 contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a, 2b and 2c measurements in the repo,
 [`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md),
-[`../measurements/phase-2c.md`](../measurements/phase-2c.md) and [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md), cited by file and section (phase 2b's fix round is
+[`../measurements/phase-2c.md`](../measurements/phase-2c.md), [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and
+[`../measurements/phase-2d-ii.md`](../measurements/phase-2d-ii.md), cited by file and section (phase 2b's fix round is
 phase-2b §9; phase 2c's sections are cited by name, its fix round is "Fix round").
 The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
 
@@ -44,12 +45,18 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 | [`settings-row.md`](settings-row.md) | the row of `/you` and its ledger: onward, switch, select at once, Change, fact, state line, choice rows at once, Sign out | 2d-i | written |
 | [`language-picker.md`](language-picker.md) | spec 04's two questions: the onboarding step, the `/you` rows, the `Read the news in` sheet | 2d-i | written |
 | [`notification-explanation.md`](notification-explanation.md) | spec 03's offer, the explanation sheet and its blocked and email forms, the state on `/you` | 2d-i | written |
+| [`plan-card-and-paywall.md`](plan-card-and-paywall.md) | `/plus`'s plan rows, the wall where a free allowance ends, the upgrade sheet, the plan on `/account`, cancelling | 2d-ii | written |
+| [`audio-player.md`](audio-player.md) | podcast clips with their transcript, Now playing, read-aloud | 2d-ii | written |
+| [`share-card.md`](share-card.md) | Share and its status line; the record, quote, story and brand cards | 2d-ii | written |
 
-Phase 2c's nine partly built components and phase 2d-i's three new ones are written; their measurements are in
-[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and the `/you` page's behaviour in
-[`../pages/settings.md`](../pages/settings.md). Later batches add rows here and follow the template below.
+Phase 2c's nine partly built components and phase 2d's six new ones are written; their measurements are in
+[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and
+[`../measurements/phase-2d-ii.md`](../measurements/phase-2d-ii.md), and the pages' behaviour in
+[`../pages/settings.md`](../pages/settings.md), [`../pages/plus.md`](../pages/plus.md),
+[`../pages/account.md`](../pages/account.md) and [`../pages/record.md`](../pages/record.md). Later batches add rows
+here and follow the template below.
 
-## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c and 2d-i, and their fix rounds)
+## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c, 2d-i and 2d-ii, and their fix rounds)
 
 These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
@@ -269,6 +276,62 @@ Phase 2d-i, fix round after the reviews (rulings F1 to F15, 2026-12-12):
 58. **A page heading is the record voice** (F15): the `h1` of a page (`You`, `Your languages`) is Newsreader, as on
     every D page; nothing else on these pages is serif. Amends the ruling "only the `You` heading" to "only page
     headings". The same ruling has Theme's change announced in a status line (Open: string for T-046).
+
+Phase 2d-ii (orchestrator rulings R1 to R21 and the critic's hybrid, 2026-12-12; founder's answers to requests
+20261212-175152 and 20261212-182324, 2026-12-14):
+
+59. **No accent and no selling devices** (R1, R2). The main action is filled ink; links are ink with the one underline
+    set. No eyebrow, no `Recommended` or `Launch offer` badge, no dashed box, no faded sold-out row, no segmented
+    Monthly/Yearly switch: plans are single choice rows, founding first while it is sold, with no badge; sold out is a
+    state line; `Launch offer` is a plain line of facts ([`plan-card-and-paywall.md`](plan-card-and-paywall.md)).
+60. **A price is the text voice at `primitive.fontSize.5`**, 600 on the chosen row, never the record voice and never
+    the hero (R3, hybrid row 1): the large figure means outlets.
+61. **`/plus` is one choice and one action** (hybrid row 2): on a phone three plan rows and one filled action whose
+    label follows the chosen row; from 1024 paid beside Free in two columns with a hairline between. No comparison
+    table (hybrid row 3).
+62. **The renewal sentence stands directly above the main action**: the total, GST and renewal in one sentence. In the
+    upgrade sheet it is pinned at the foot with the action and `Not now`; when that foot would take more than half the
+    sheet (320 × 640 at 200% text) the whole sheet scrolls as one, `Not now` right after the accept: never the accept
+    pinned alone (R19).
+63. **A wall stands in the place of what stopped** (hybrid row 4): a state line with the count, one sentence and two
+    outlined buttons of equal width; the story stays readable, nothing is blurred, the count takes no hue while the
+    reading is locked. The upgrade sheet it opens has the checked gains, one line of links, no count line and no price
+    figure; `Plus opens soon` is a disabled action with its reason and the price line without "today" (hybrid row 5).
+64. **The plan on `/account` is a heading, a state line and the one action the state allows** (hybrid row 6): `Refund`
+    on its window's line, `Cancel` last, outlined, alone under a hairline; `Payments` under it; no payment-method row
+    (R20). Past due says the grace sentence once, in the alert.
+65. **A destructive verb is outlined or quiet, never filled** (`Cancel`, `Refund`, `Yes, cancel`, `Yes, refund`,
+    `Cancel anyway`). Yearly confirms in place; monthly opens the cancel sheet, whose reasons are optional choice rows,
+    whose offer is a sentence and a hug-width outlined button in the body, and whose `Cancel anyway` is pinned, full
+    width, outlined (hybrid row 7). Only `Too expensive` earns an offer (`Switch to yearly`); the other reasons show
+    the pause sentence (the build's reading of the source, put to this phase's review).
+66. **Clips are a list with the playing clip open in place** (hybrid row 8): its transcript in the text voice, the word
+    now lit by an ink step only (not said `ink-3`, said `ink-2`, now `ink`), never by weight or hue; show art at the
+    target's size with a monogram fallback; no skip, no speed. Clips are live (request 20261212-175152): the section is
+    a first-class part of the story page.
+67. **Now playing takes the action bar's place on a phone** (R6, hybrid row 9): two lines, `{show} · {publisher}` and
+    `{m:ss} of {m:ss}`, no episode title; with the lens bar at most 128 px; unpinned past 128 px (200% text) and under
+    480 px high; `Ask · {n} reports` returns when it stops. From 1024 it docks at the reading column's foot at the
+    column's width, only while audio plays.
+68. **Read-aloud is a quiet `Listen` at the end of `Written by software from {k} reports.`** (hybrid row 10): `{n}
+    sentences · read aloud` (the synthetic voice's label, R13); speaking, `Pause` · `Stop` · `{i} / {n}`, the sentence
+    read in `ink` and the rest in `ink-2`. One sound at a time: a clip pauses narration and narration pauses a clip.
+69. **In Urdu a player's row mirrors and its transport does not** (R14): play, next, the times and the progress line
+    stay left to right.
+70. **Share is on a page once, in the top bar; its status line hangs under the bar and moves nothing** (R11, hybrid
+    row 12): `Link copied` in a `role="status"`, a failure in a `role="alert"`; the phone's action bar holds Ask alone.
+    tokens.css's `.tbar .share-st` now hangs on story, record and today too.
+71. **Share cards are dark, in v3 words, with no photograph** (R4, R5, R9, R17; request 20261212-182324 answered
+    `dark`): the headline fitted from `component.card.head` (88) down to `.head-min` (40), its label tight under it,
+    one foot row of `Reported by {k} outlets in {l} languages` (or `One source so far` with its ring) and the wordmark;
+    no bar, no slot colour, no `[n]`, no `Verified`, no capitals as labels. A quote is whole or the card is the
+    record's (R10). Record, quote, story and brand cards now; entity, state and day cards in phase 4a.
+72. **Strings no source gives are the designers' working words marked `data-open-string`** (R20) and listed in each
+    spec's Open for T-046; `{date}`, `{ago}` and `{graceUntil}` are filled from the fixture's day.
+73. **The story's 2d-ii parts are drawn on `record.html?f=1`** (the build's departure): the live `/story/{id}` is D's
+    record page; `record.html` without `f` is unchanged and `story.html` stays the thread page.
+74. **Nine tokens**: `component.clip.transcript-max` (150) and `component.card.pad` (64), `.label` (44), `.head` (88),
+    `.head-min` (40), `.mark` (36), `.tall` (1.4), `.ig-top` (250), `.ig-foot` (340).
 
 ## Size classes
 

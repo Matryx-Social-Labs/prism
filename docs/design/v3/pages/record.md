@@ -118,3 +118,111 @@ no quotes, no section; one outlet, "One source so far"; no photograph, no band.
 - **Re-measure on a device:** the band's fade stops on OLED black; the 2 px lens rule and the lens hue on the
   label at the platform's contrast; Indic headlines in the ledger at Dynamic Type sizes; the one-source ring mark
   at 3x; 44 pt targets on the report rows.
+
+## Phase 2d-ii on the story's page: the wall, the clips, read-aloud, the share line
+
+Comp: `record.html?f=1` (`UI.story2` in `ui-2d2-audio.js`, with `ui-2d2.js` and `components-2d2.css`), because the
+live `/story/{id}` is this record page; `record.html` without `f` is unchanged. Address parameters: `wall=1|out`,
+`sheet=up`, `up=busy|declined|soon`, `checkout=soon`, `pay=declined|paid`, `play=<i>`, `at=<seconds>`, `still`,
+`clip=buffer|fail|ended|noart`, `read=1`, `ri=<n>`, `share=copied|fail`, with `lang`, `theme`, `text=200`. Components:
+[`plan-card-and-paywall.md`](../components/plan-card-and-paywall.md),
+[`audio-player.md`](../components/audio-player.md), [`share-card.md`](../components/share-card.md). Figures:
+[`phase-2d-ii.md`](../measurements/phase-2d-ii.md).
+
+### What changes on the page
+
+- **Share is on the page once, in the top bar** (spec 06 rule 10). The actions row loses its Share; the status line
+  hangs under the top bar at its end, so `Link copied` or the failure moves the page 0 px (it used to push the
+  headline down). On a phone the foot bar holds `Ask · {n} reports` alone, filled.
+- **The wall** (`wall=1`): a closer reading chosen and its free allowance spent. In the reading's place, under its
+  label: `You have read 10 of 10 free closer readings today` (a state line), `Plus opens every reading on every story.
+  The reader view of this story stays open, with its reports and quotes.`, then `Get Plus` and `Back to the reader
+  view`, outlined and equally wide. The count above takes no hue while the reading is locked. Ask stays the one filled
+  action. Signed out (`wall=out`): `10 closer readings a day with a free account`, `You have read 3 without one. …`,
+  `Sign in to keep reading` and `Every reading with Plus →`.
+- **The upgrade sheet** (`Get Plus`): `Every closer reading on this story`, the three checked gains, `Or become a founding
+  member · ₹999 a year · All plans`; the foot: the alert line, the renewal sentence, `Get Plus · ₹149 a month`, `Not
+  now`. `Opening…` → declined (the reason in the alert, the action idle) or paid (`You're on Plus.`, `The {Lens}
+  reading is open.`, the receipt line, `Back to the story`). After paid the reading opens: `Writing the {Lens}
+  reading…` in its status, the loading blocks, and the bar's lens loses `Locked`. `up=soon`: `Plus opens soon` disabled
+  with its reason, the monthly price line.
+- **From podcasts**, after the brief: `{n} shows`, the hint, the clip list. Play opens the clip's transcript in place
+  and lights the words; Now playing replaces Ask in the foot bar until the audio stops.
+- **Read-aloud** on the brief's `Written by software from {k} reports.` line: `Listen` and `{n} sentences · read
+  aloud`; speaking, `Pause`, `Stop`, `{i} / {n}`, and Now playing carries `The brief`.
+
+### States and what triggers them
+
+| part | state | trigger |
+|---|---|---|
+| wall | limit reached | choosing a reading whose free allowance is spent |
+| wall | gone | `Back to the reader view` (the Reader lens, by the lens bar's own flip), or paid |
+| sheet | open / busy / declined / paid / soon | `Get Plus`; its action; Razorpay's answer; checkout's state |
+| clip | idle / buffering / playing / paused / failed / ended | Play; the audio's own events (D: 700 ms, then a 250 ms tick); Pause; a failed load; the last clip's end |
+| foot bar | Ask / Now playing (clip) / Now playing (narration) | nothing playing; a clip playing, buffering or paused part-way; narration started |
+| read-aloud | idle / speaking / paused | `Listen`; `Pause`; `Resume`; `Stop`, a clip starting, or choosing a reading |
+| share line | empty / copied / failed | the next press anywhere clears it; the copy succeeding; the copy refused |
+
+### Motion (with the reduced-motion form)
+
+- The sheet: from the foot under 1024 (`primitive.duration.sheet`, `primitive.easing.drawer`), a fade from 1024;
+  reduced motion: instant.
+- A lit word or sentence: a colour change on `primitive.duration.fade` (160 ms); reduced motion: 0. (Brief §3.8 asks
+  for an instant change in every mode: audio-player.md Open 5.)
+- The transcript box scrolls itself to keep the word a third down: a jump, not a smooth scroll.
+- The wall's arrival and going, the foot bar's swap between Ask and Now playing, the share line, the paid reading's
+  opening: instant, never a crossfade. The lens flip back to the Reader is DESIGN.md's own.
+- Nothing loops; a clip advances to the next only after the reader started it (400 ms after the end).
+
+### Gestures, keyboard and focus
+
+- No swipe of our own. The sheet closes by `Not now`, Escape or a press that began on the scrim.
+- Focus order, added to the record's: the top bar's Share after Back; From podcasts after the brief (each clip's play,
+  then the open clip's `Keep listening` and `Full episode`); `Listen` on the brief's line; the foot bar last (Ask, or
+  Now playing's controls).
+- Space or Enter plays and pauses; ← / → move between the clips' play controls, the same way in Urdu. When the bar goes
+  while focus is in it, focus moves to the clip's play control. `Stop` focuses `Listen`. `Back to the reader view`
+  focuses `The brief`. The sheet opens on its title; Escape returns focus to `Get Plus`; after paid, focus goes to the
+  opened reading's label.
+- `scroll-padding-block-end` clears the lens bar and the foot bar together, so focus is never under them.
+
+### Right to left and scripts
+
+Urdu mirrors the wall, the sheet and the clip row (art at the right, play at the left); play, next, the times, the
+progress line and Now playing's controls stay left to right (R14). The wall's and the section's strings stay English
+with `lang="en"` in Hindi, Kannada and Urdu (R9); the Hindi wall is drawn.
+
+### Loading, empty, error, offline
+
+- No clips: the section is left out. No brief: no `Listen`. A browser without speech: no `Listen`.
+- Buffering: `Loading…` on the clip's play control. A clip that fails: `This clip did not load.`, `Try again`, `Full
+  episode`, and the bar goes. Ended: `The last clip has ended.` in the section's status. (Strings: Open for T-046.)
+- A declined payment: the sheet's alert line. The plans failing to load inside the sheet: not drawn (gallery, 4a).
+- Offline: a clip cannot load and takes the failed form; Share copies the link (no network needed).
+
+### Phone web, desktop web, the app
+
+- Phone web: the foot bar sits `primitive.space.2` above the lens bar: 62 + 8 + 58 = 128 px. At 200% text, or on a
+  screen under 480 px high, it is unpinned and sits at the reading column's end. Under 300 px of bar width (320
+  screens) its clip controls show icons alone (audio-player.md Open 4).
+- Desktop web (from 1024): Ask in the actions row; Now playing docked at the reading column's foot (x 72, 753 wide at
+  1440) only while audio plays; the sheet centred.
+- The app: below.
+
+### For the mobile app
+
+- **Audio.** `AVPlayer` with a playback `AVAudioSession` / Media3 `ExoPlayer` in a `MediaSessionService`; the lock
+  screen and Control Centre through `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` / the media notification:
+  `{episode_title}`, `{show} · {publisher}`, the art, play, pause and next. Whether a clip keeps playing on another
+  screen (a bar across screens) is T-073's to propose; the web has none.
+- **Read-aloud.** `AVSpeechSynthesizer` / `TextToSpeech`, sentence by sentence, the lit sentence by ink step; the
+  label `read aloud` stays.
+- **Pinned bars.** Now playing replaces the action bar above the tab bar and the lens bar, inside the bottom safe area;
+  the 128 px rule holds at the largest Dynamic Type or the bar joins the content.
+- **The wall.** The same words and two outlined buttons, but no price and no buy (D-14; PRISM-101 unanswered): `Get
+  Plus` becomes a line that Plus is bought on the web (Open: string for T-046).
+- **Share.** `ShareLink` / `ACTION_SEND` chooser; the system confirms a copy, so no status line is needed unless the app
+  copies itself. The link's card is the server's PNG.
+- **Hover**: nothing in these parts means something only on hover, so nothing moves to a long press.
+- **Re-measure on a device**: the two bars at the largest text size; the lit word on OLED black; VoiceOver's name for
+  play (`Play the clip from {show}`); lock-screen controls after the page is left.

@@ -562,7 +562,8 @@ The audit's limits (§6.1) bind every screen:
 - at most two pinned bars at once, together at most 128 px of a 360 × 640 screen, and nothing pinned under
   480 px high. A pinned bar that would pass 128 px sheds what it can: the language step's actions at 200% text keep
   only the main action pinned and `Skip for now` ends the list; a bar still past 128 px is unpinned and ends its
-  list. The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
+  list. While audio plays on a phone's story page, Now playing takes the action bar's place (Ask returns when it
+  stops), so it is never a third bar (`components/audio-player.md`). The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
   over it is measured (system.md §3).
 
 The aims (audit §6.2) and the orchestrator's ruling 7 (at most 6 sizes and 9 styles on a first screen; Today at
@@ -578,7 +579,9 @@ the audit's aim of eight. The misses are phase 3's.
   grouped and wrap whole. A figure not counted yet prints the words "Not counted yet" in its place, keeps its
   label and is not a control; no dash stands beside the words (a dash says nothing they do not).
 - **The large figure means outlets, everywhere** (Today's cover and rows, a record, search's reports). A story
-  leads with where it stands, not a figure; its days and developments are figures at the line's own size.
+  leads with where it stands, not a figure; its days and developments are figures at the line's own size. A price
+  is the text voice at `primitive.fontSize.5`, never the record voice and never the hero
+  (`components/plan-card-and-paywall.md`).
 - **A count says what it counts, in one of two forms.** Where a figure leads (the cover, a record, a row), the
   share: `{k} of the {N} outlets Prism reads`, the languages on their own line (`{l} languages`, then each name in
   its script); a row prints the figure with "outlets" under it and the same sentence as its label. Where no figure
@@ -631,7 +634,8 @@ the audit's aim of eight. The misses are phase 3's.
   messages with actions are a founder question, listed under Open there). Follow is outlined on every surface,
   keeps the width of its longest word in every language, and is busy in place with its word, `aria-busy` and
   `aria-disabled`. **Share does not toast:** it confirms with a status line in place, beside the
-  control (`role="status"`), and reports a failure with one `role="alert"` line.
+  control (`role="status"`), and reports a failure with one `role="alert"` line. Share is on a page once, in the
+  top bar; its line hangs under the bar and moves nothing (`components/share-card.md`).
 - **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
   hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
   then the language's own name when it is not the interface language, the outlet and the time. Reported speech
@@ -641,6 +645,9 @@ the audit's aim of eight. The misses are phase 3's.
   on the first screen; the quote is one tap away in the sequence and shows on desktop (founder, D-24; spec 01,
   Decided #2). The edition's rows 2 to n carry no quote; an item's quote is on the lead and on its step in the
   sequence.
+- **A share card** (the image a shared link becomes) is dark, the night edition, with no photograph: the headline
+  and its label, `Reported by {k} outlets in {l} languages` (or "One source so far" with its ring) and the
+  wordmark; no coverage bar, slot colour, `[n]` or badge; a quote whole or not at all (`components/share-card.md`).
 - **What software wrote is labelled:** "Written by software from the {k} reports below" over a brief, and the way
   to those reports follows it.
 
