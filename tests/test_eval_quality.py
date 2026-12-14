@@ -10,7 +10,13 @@ from common.config import Settings, get_settings
 from evals import quality
 from tools import gold_clips
 
-THRESHOLDS = ("prism_clip_min_cos", "prism_event_escalate_floor", "prism_event_escalate_min")
+THRESHOLDS = (
+    "prism_clip_min_cos",
+    "prism_event_escalate_floor",
+    "prism_event_escalate_min",
+    "prism_event_verify_min",
+)
+META = {"kind": "meta", "taken": "2026-12-14"}
 
 
 @pytest.fixture
@@ -22,8 +28,151 @@ def defaults(monkeypatch):
     return s
 
 
+def _write(path, rows: list[dict]) -> None:
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+@pytest.fixture(autouse=True)
+def snapshot(tmp_path, monkeypatch):
+    # The gate and the table must not depend on the production snapshot's contents.
+    path = tmp_path / "prod_snapshot.jsonl"
+    _write(path, [META, _pair("gold_pairs", True, True), _clip("event", "y")])
+    monkeypatch.setattr(quality, "PROD_SNAPSHOT", path)
+    return path
+
+
+def _pair(set_: str, label: bool, together: bool | None, noul: float | None = None) -> dict:
+    return {
+        "kind": "pair",
+        "set": set_,
+        "a": "a",
+        "b": "b",
+        "label": label,
+        "together": together,
+        "merge_noul": noul,
+    }
+
+
+def _clip(verdict: str | None, label: str) -> dict:
+    return {"kind": "clip", "event": "e", "window": "w", "label": label, "verdict": verdict}
+
+
 def _row(name: str) -> dict:
     return next(r for r in quality.rows() if r["decision"] == name)
+
+
+def _stored(name: str) -> dict:
+    return next(r for r in quality.stored_rows() if r["decision"] == name)
+
+
+def test_stored_pair_rows_count_together_by_label(snapshot):
+    pairs = [
+        (True, True),
+        (True, True),
+        (False, True),
+        (True, False),
+        (True, False),
+        (False, False),
+    ]
+    _write(snapshot, [META, *(_pair("gold_pairs", lab, tog) for lab, tog in pairs)])
+    p, r = _stored("stored records P"), _stored("stored records R")
+    assert (p["k"], p["n"]) == (2, 3)
+    assert (r["k"], r["n"]) == (2, 4)
+    assert "gold_pairs human" in p["labels"] and "prod 2026-12-14" in p["labels"]
+
+
+def test_a_lost_article_is_excluded_not_counted_apart(snapshot):
+    pairs = [(True, True), (True, False), (True, None), (False, None)]
+    _write(snapshot, [META, *(_pair("batch3", lab, tog) for lab, tog in pairs)])
+    r = _stored("stored records R xlang")
+    assert (r["k"], r["n"]) == (1, 2)
+    assert "2 lost" in r["labels"]
+
+
+def test_precision_is_printed_only_once_some_pair_is_together(snapshot):
+    # The cross-language set had 0 together: P has n = 0 and is not a row; the first together pair adds it.
+    _write(snapshot, [META, _pair("batch3", True, False), _pair("batch3", False, False)])
+    names = [r["decision"] for r in quality.stored_rows()]
+    assert "stored records R xlang" in names and "stored records P xlang" not in names
+    _write(snapshot, [META, _pair("batch3", True, False), _pair("batch3", False, True)])
+    assert (_stored("stored records P xlang")["k"], _stored("stored records P xlang")["n"]) == (
+        0,
+        1,
+    )
+
+
+def test_stored_rows_are_printed_never_gated(snapshot, capsys):
+    pairs = [_pair(s, True, True, 0.9) for s in ("gold_pairs", "batch3", "silver")]
+    cluster = {"kind": "cluster", "article": "x", "label": "L", "event": "E"}
+    _write(snapshot, [META, *pairs, cluster, _clip("event", "y")])
+    stored = quality.stored_rows()
+    assert quality.main([]) == 0
+    out = capsys.readouterr().out
+    assert (
+        len(stored) == 10
+    )  # P and R on three pair sets (each has a together pair), 2 cluster, 2 judge
+    for r in stored:
+        assert r["gated"] is False, r["decision"]
+        assert quality._line(r) in out
+        assert quality._line(r).endswith("not gated")
+    silver = [r for r in stored if "SILVER" in r["labels"]]
+    assert {r["decision"] for r in silver} == {
+        "stored records P silver",
+        "stored records R silver",
+        "merge judge silver",
+    }
+    assert all("silver" in r["labels"] for r in silver)
+
+
+def test_merge_replay_reads_the_verify_floor(snapshot, defaults, monkeypatch):
+    nouls = [(True, 0.80), (False, 0.86), (True, 0.90), (True, None)]
+    _write(snapshot, [META, *(_pair("silver", lab, True, noul) for lab, noul in nouls)])
+    r = _stored("merge judge silver")
+    assert (r["k"], r["n"], r["threshold"]) == (1, 2, "0.85")
+    monkeypatch.setattr(defaults, "prism_event_verify_min", 0.75)
+    r = _stored("merge judge silver")
+    assert (r["k"], r["n"], r["threshold"]) == (2, 3, "0.75")
+
+
+def test_clip_judge_counts_event_verdicts_against_y(snapshot):
+    clips = [_clip("event", "y"), _clip("event", "t"), _clip("topic", "y"), _clip(None, "y")]
+    _write(snapshot, [META, *clips])
+    r = _stored("clip judge")
+    assert (r["k"], r["n"]) == (1, 2)
+    assert "1 unjudged" in r["labels"]
+
+
+def test_small_n_prints_counts_not_a_rate(snapshot):
+    _write(snapshot, [META, *(_clip("event", "y") for _ in range(9))])
+    line = quality._line(_stored("clip judge"))
+    assert "9 of 9" in line
+    assert "1.000" not in line and "0.701" not in line  # no rate, no Wilson bound below 30
+
+
+def test_stored_clusters_count_article_pairs_without_a_bound(snapshot):
+    # Ten articles of label L in event E, one L2 article also in E, one L2 in F, one lost.
+    rows = [{"kind": "cluster", "article": f"a{i}", "label": "L", "event": "E"} for i in range(10)]
+    rows += [
+        {"kind": "cluster", "article": "x", "label": "L2", "event": "E"},
+        {"kind": "cluster", "article": "y", "label": "L2", "event": "F"},
+        {"kind": "cluster", "article": "z", "label": "L2", "event": None},
+    ]
+    _write(snapshot, [META, *rows])
+    p, r = _stored("stored clusters P"), _stored("stored clusters R")
+    assert (p["k"], p["n"], r["k"], r["n"]) == (45, 55, 45, 46)
+    assert "2 vs 2 clusters" in p["labels"] and "1 lost" in p["labels"]
+    line = quality._line(p)
+    assert "pairs, not independent" in line
+    assert line.split()[-3:] == ["-", "not", "gated"]
+
+
+def test_a_missing_snapshot_fails_loudly(tmp_path, monkeypatch):
+    monkeypatch.setattr(quality, "PROD_SNAPSHOT", tmp_path / "absent.jsonl")
+    with pytest.raises(SystemExit, match="python -m evals.snapshot"):
+        quality.main([])
+    (tmp_path / "absent.jsonl").write_text("\n")
+    with pytest.raises(SystemExit, match="python -m evals.snapshot"):
+        quality.stored_rows()
 
 
 def test_wilson_lower_matches_known_values():
@@ -58,7 +207,10 @@ def test_baseline_mismatch_returns_1_and_prints_old_to_new(tmp_path, capsys):
     bad = {**good, quality.CLIPS: {"k": 1, "n": 999, "threshold": r["threshold"]}}
     path.write_text(json.dumps(bad))
     assert quality.main(["--baseline", str(path)]) == 1
-    assert f"1/999 at {r['threshold']} -> {r['k']}/{r['n']} at {r['threshold']}" in capsys.readouterr().out
+    assert (
+        f"1/999 at {r['threshold']} -> {r['k']}/{r['n']} at {r['threshold']}"
+        in capsys.readouterr().out
+    )
 
 
 def test_a_lowered_clip_floor_fails_the_checked_in_baseline(defaults, monkeypatch, capsys):
@@ -79,7 +231,9 @@ def test_a_missing_label_set_fails_loudly(tmp_path, monkeypatch):
 
 def test_write_baseline_and_baseline_are_exclusive(tmp_path):
     with pytest.raises(SystemExit):
-        quality.main(["--baseline", str(tmp_path / "b.json"), "--write-baseline", str(tmp_path / "b.json")])
+        quality.main(
+            ["--baseline", str(tmp_path / "b.json"), "--write-baseline", str(tmp_path / "b.json")]
+        )
 
 
 def test_table_has_one_line_per_decision_with_n_and_labels(capsys):
@@ -96,4 +250,6 @@ def test_table_has_one_line_per_decision_with_n_and_labels(capsys):
 
 def test_checked_in_baseline_matches_checked_in_data(defaults, capsys):
     # The CI gate: a code, threshold or label change that moves a gated row fails here.
-    assert quality.main(["--baseline", str(quality.HERE / "baseline.json")]) == 0, capsys.readouterr().out
+    assert quality.main(["--baseline", str(quality.HERE / "baseline.json")]) == 0, (
+        capsys.readouterr().out
+    )

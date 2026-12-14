@@ -38,6 +38,32 @@ missing or empty label file stops the run; it never scores 0/0.
 | quote attribution | `tools/gold_claims.py` (59, human, adjudicated) | no: the extractor's attribution on the label set (does the article credit these words to this speaker), not `faithful_role`. An attribution rate, not a decision's precision, so a constant of the set. 58/59 after adjudication; 56/59 deferring to both labellers on the two adjudicated items (#2, #11) |
 | clip candidate floor | `tools/gold_clips.jsonl` (53, human) at `prism_clip_min_cos` | yes, on (k, n) and the threshold. Precision among candidates ALREADY above the floor (the sample is drawn from stored `event_clips`, half from the lowest-scoring, so it weights the near-floor band); recall is not measurable. Labels: `y` about this event, `t` about the topic not this event, `n` unrelated; only `y` counts as right. The candidate stage only: the clip judge decides after it |
 | band escalation | `datasets/band_pairs.jsonl` (160 refused 0.55-0.85 candidates, 2026-10-01; ids, first reading, both-order p(same), label; no text) | no: SILVER, labelled by a model session (147 decided). A replay of the rule in `correlation/clustering.py` `_escalated`; meaningful only while `prism_event_escalate_floor` stays inside the first-reading range the labels cell prints (0.55-0.84) |
+| stored records P / R | `tools/gold_pairs.py` (human) against `datasets/prod_snapshot.jsonl` | no (every stored row): what production holds, not code in the PR, so the movement shows in the snapshot's diff. P = pairs stored in one record that are labelled the same / pairs stored together; R = the same count / pairs labelled the same |
+| stored records P / R xlang | `same_happening` BATCH_3 (human, cross-language) | no. P is printed only once some pair is stored together (a row with n = 0 is not printed); R is the cross-language merge hole |
+| stored records P / R silver | `same_happening` SILVER (model) | no: silver |
+| stored clusters P / R | `tools/gold_labels.py` (human, articles) | no. Pairwise over article pairs: same stored root record vs same label. The labels cell carries `correlation/cluster_metrics.score` (B3 precision and recall, N clusters vs M labelled). No Wilson bound: pairs inside one cluster are not independent, so a bound would claim precision the set does not have |
+| merge judge silver | `same_happening` SILVER, stored merge-pass verdicts | no: silver. Pairs whose stored merge-pass reading (`merge_noul`) is at or above `prism_event_verify_min` (the floor `correlation/merge.py` uses unless `tools/merge_duplicates --min` sets one), and of those the ones labelled the same |
+| clip judge | `tools/gold_clips.jsonl` (human), stored clip verdicts | no. n = clips the judge attached (`event`), k = of those labelled `y`; a clip with no stored verdict is left out and counted in the labels cell |
+
+Every stored row's labels cell names the set, its labeller and `prod <date>` (when the snapshot
+was taken), and how many pairs or articles were left out because an article is no longer in
+production; a lost article is never counted as apart. Below n = 30 the figure cell prints
+"k of n" and no Wilson bound, on every row.
+
+The snapshot is the ids of the label sets, their labels and what production stores for them (no
+title, headline or text). Refresh it with the read-only role; it makes no model call and writes
+nothing to the database:
+
+```bash
+set -a; . ~/prism-program/secrets/prod-ro.env; set +a; uv run python -m evals.snapshot
+```
+
+A missing or empty `datasets/prod_snapshot.jsonl` stops `evals.quality` with that command in the message.
+
+Not scored yet. The story layer: the labelled story pairs (`tools/gold_story_pairs.py`) are
+July-August events, and judge-built stories start on 1 October, so no labelled pair has two
+served stories to compare. The record verifier against human labels: stored verdicts start on
+26 September, and no human-labelled pair has one.
 
 ## Running
 
