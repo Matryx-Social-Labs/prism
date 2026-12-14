@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.169] - 2026-12-14
+
+### Fixed — the npm lock clears the critical and high advisories (T-093 phase 2)
+Lock and two root overrides (`package-lock.json`, `package.json`); `web/package.json` is unchanged.
+`npm audit` goes from 4 critical, 6 high and 9 moderate to 0, 0 and 9.
+- In the web's production tree: **next 15.5.25 → 15.5.29**, **sharp 0.35.4 → 0.35.6**,
+  **cross-spawn 7.0.6 → 7.1.2**, **source-map-js 1.2.1 → 1.3.0**, and one **postcss 8.5.35** where next
+  carried its own 8.4.31 (the override `next › postcss`; no next 15 release moves that pin).
+- In the test tooling only: **undici 7.29.0 → 7.30.5**, **vite 7.3.6 → 7.3.8**,
+  **browserslist 4.28.6 → 4.29.6**, and **tinypool 1.1.1 → 2.1.2** (the override `vitest › tinypool`: vitest 3
+  asks for 1.x and no 1.x release has the fix). The three suites run the same tests as before.
+- Still open, all moderate and all tooling: vitest and @vitest/mocker (fixed only in vitest 4),
+  minimatch under typescript-eslint, postcss-selector-parser.
 ## [0.0.141.167] - 2026-12-14
 
 ### Added — Sign in with Apple for the phone app (T-034 phase 3)
