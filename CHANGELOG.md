@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.133] - 2026-12-14
+
+### Added — /admin/edition: a founder previews the day's edition, pins, removes and clears (T-038 phase 4)
+- **The page over phase 3's founder routes.** A day and a language picker; the edition as the next write would
+  store it (whatever `PRISM_EDITION` says), in order, each record with its outlet and language counts, its lead
+  outlet's headline, its story and quote, and a Pinned mark; the switch, the write hour and the stored version in
+  the head line. Pin or Remove on each record, Pin on the next eligible records the rule did not choose, Clear on
+  each pin or remove of the day. Every change is in the audit log and rewrites a stored edition of that day.
+- **A slower answer for a day no longer picked is dropped**, so the list shown, and the day a pin is made on, is
+  always the picker's. Clearing an override that is already gone counts as cleared.
+- Web only: no migration, no contract change. `PRISM_EDITION=live` waits on the founder reading the shadow log
+  and this preview.
+
 ## [0.0.141.132] - 2026-12-14
 
 ### Added — Design System v3: plan card and paywall, audio player, share card (T-082 phase 2d-ii)
