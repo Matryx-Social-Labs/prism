@@ -3,6 +3,191 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.131] - 2026-12-14
+
+### Added — a switch that stops paying twice for a runaway extraction (T-012-b)
+Nothing changes until it is set: `PRISM_RUNAWAY_GUARD` is `off` by default.
+- **What it is for.** In production 30 of 5,000 extraction attempts (about 30 hours to 2026-12-14) filled a
+  field with whitespace up to the 6,000-token output cap, failed to parse, and were retried with the first
+  2,000 characters of the broken reply quoted back.
+- **`shadow`** changes nothing and logs `structured_output_length_cut` for each such reply: output tokens,
+  the characters the retry quotes back, and how the reply ends (counts only, never text).
+- **`on`** retries the first cut-off reply with the same request, nothing quoted back; a second cut-off gets
+  the old quoted retry, on a third attempt. Extraction's output cap drops from 6,000 to 4,000 tokens (the
+  largest reply that finished, of 4,970, was 3,773).
+- Only extraction opts in; every other model call retries as before. `structured_output_parse_failed` now
+  carries `finish_reason`.
+
+## [0.0.141.129] - 2026-12-14
+
+### Added — a founder can preview a day's edition and pin or remove a record (T-038 phase 3)
+Nothing a reader sees changes: `PRISM_EDITION` is still off by default.
+- **A pin or a remove for a day** (`edition_overrides`, one row per day and record, the same in every
+  language). A removed record is left out; pinned ones lead, in the rule's order. A pin never lets in a
+  record with one outlet; a pinned record passes the two-per-subject cap but counts toward it.
+- **`GET /api/v1/admin/edition/{date}?lang=`** shows a founder what the next write would store, whatever
+  the switch says, with the next ten eligible records and the day's pins and removes.
+- **`PUT` and `DELETE /api/v1/admin/edition/{date}/overrides/{event_id}`** set and clear one. Only a record
+  that day's edition can hold is accepted. Each change is in the audit log and rewrites that day's stored
+  edition at once, when one is stored.
+- A pin or a remove follows its record when the record is merged into another.
+
+## [0.0.141.127] - 2026-12-14
+
+### Added — the day's edition is written on a schedule and can be served (T-038 phase 2)
+Nothing a reader sees changes yet: the switch `PRISM_EDITION` is off by default.
+- **The worker writes the edition.** In its 10-minute loop, once it is past 06:00 IST, the worker writes
+  today's edition in every language (`PRISM_EDITION=shadow` or `live`). A language's version moves only when
+  its document changed. The whole step stops after 120 s, each statement after 30 s; a failure is logged and
+  the rest of the loop carries on.
+- **`GET /api/v1/edition/{date}?lang=`** serves the stored document when the switch is `live`. A day with no
+  edition (or a switch that is not live) is a 404 that carries the hour the edition is written; a quiet day
+  with no items is a 200. The date is `YYYY-MM-DD` only. Public, cached for 60 s, with an ETag.
+- **The lead item may carry a photograph**, a report's own picture credited to its outlet; never one without
+  a credit. The other items carry none.
+- Set `PRISM_EDITION` on both the worker (writes) and the API (serves). Not live until the founder preview
+  (phase 3) exists.
+
+## [0.0.141.126] - 2026-12-14
+
+### Changed — Today and the day pages use the reader's words (T-046 phase 2b)
+Words only.
+- **Today** counts `stories`, not records (`60+ stories · 24 outlets`), and its empty, loading and error lines
+  say "stories". The filter is `Has a closer reading`; a row's mark reads `Markets reading`, `Cyber reading`.
+- **Today's order is named as it is:** `latest first`. The line said "most-reported first", but the list has
+  always been newest-updated first.
+- **The end of the list** reads `That's the end of today's list.` (the list stops at 60, so it never claimed
+  to be everything) with `Yesterday's stories →`; the free-account line says "closer readings".
+- **A past day** is headed `Stories first seen on` its date, counts `{n} from one outlet, counted but not
+  listed`, and says `this day's list is not complete` where Prism stopped reading part-way.
+- The landing says `Closer readings are free…`.
+- Kept: page titles and descriptions; `1 outlet · one source so far` on a row.
+
+## [0.0.141.125] - 2026-12-14
+
+### Removed — the Breaking loop, which failed its shadow read (T-021)
+Nothing a reader sees changes: the loop ran in shadow and nothing ever read its output.
+- **The Breaking marker is deleted** (founder decision D-10, 2026-12-14): `correlation/heat.py`, its pass in the
+  worker's ten-minute loop, the judge call that asked whether a record reports a sudden happening, and the
+  settings `PRISM_BREAKING`, `PRISM_BREAKING_MIN_OUTLETS` and `PRISM_BREAKING_MIN_LANGUAGES`. A value still set
+  in an environment is ignored.
+- **Why:** the read of every firing from 2026-10-05 to 2026-12-12 failed both bars — 49 false alarms in the 8
+  full weeks after the judge (6.1 a week; the bar is 1), and 29 of 49 must-hit happenings caught (the bar is
+  0.8). The read is `docs/evals/breaking-shadow-read-2026-12-12.md`.
+- **Kept:** the four columns the loop wrote on `events` (`breaking_at`, `breaking_outlets`,
+  `breaking_languages`, `breaking_sudden`). Nothing writes them now; they are dropped by T-028 after a confirmed
+  backup. The feed clock fault the read found is its own task (T-021-b).
+
+## [0.0.141.123] - 2026-12-14
+
+### Changed — three word choices the founder made (T-046 phase 2d)
+Words only.
+- **A provisional grouping counts "stories"**, no longer "records" or "reports": `5 stories · 4 outlets` on the
+  Stories list, Today's rail, search, subject rails, the grouping's own page, its share text, its share card
+  and its description. A verified story still counts developments.
+- **The landing's eyebrow** is `India's verifiable news`.
+- **The landing's language figure** reads `of the {N} languages Prism reads`.
+- Kept: page titles, the feed title, the press paragraph and `/llms.txt` still say "India's verifiable news
+  record".
+
+## [0.0.141.122] - 2026-12-14
+
+### Added — the rule that picks the day's edition, and the table that will hold it (T-038 phase 1)
+Nothing is scheduled or served yet: no reader sees a change.
+- **The selection rule** (`correlation/edition.py`): from the stories first seen in the 24 hours before 06:00 IST,
+  the most-reported first (distinct outlets, then distinct languages, then newest), at most 7, at most 2 from
+  one subject, never a story only one outlet reported. A quiet day gives fewer; nothing is added to fill it.
+- **One document per language, the same stories in the same order in each.** Each item carries the lead outlet's
+  own headline (an outlet's line in the reader's language when there is one; never a line Prism wrote), the
+  outlet and language counts, one quote in direct speech with its speaker (never an outlet's translation where
+  the quote check marks one), and the running story it belongs to. No reading time: it is left out, not guessed.
+- **Table `editions`** (migration `4a8095046378`): one row per date and language, with a version that goes up
+  only when the document changes.
+- `uv run python -m correlation.edition --date YYYY-MM-DD` prints the day's documents and writes nothing;
+  `--write` stores them.
+
+## [0.0.141.121] - 2026-12-14
+
+### Added — sessions know their device, and a phone app can sign in and manage them (T-034 phase 1)
+- **A session remembers the device it was issued to.** A phone app's session stays alive while it is used:
+  each use moves its expiry 30 days on, checked at most once an hour. The web's session keeps its fixed
+  30 days, as before.
+- **A phone app receives its session in the sign-in reply.** A sign-in that names a device and comes from
+  the app gets a `token` key in the reply and no cookie. A browser never does: anything that sends Origin or
+  Sec-Fetch-Site gets the HttpOnly cookie and no token, as before. Signing in again on the same device
+  replaces that device's earlier session.
+- **A signed-in reader can see and sign out their devices.** `GET /api/v1/me/sessions` lists them, newest
+  first, with the one asking marked; `DELETE /api/v1/me/sessions/{id}` signs one out (404 alike for none
+  and for another reader's); `DELETE /api/v1/me/sessions` signs out everywhere else and says how many.
+  None of these replies is stored by a shared cache.
+- **Google sign-in accepts several client ids** (web, iOS, Android), comma-separated in the one existing
+  `GOOGLE_CLIENT_ID` setting.
+- Nothing changes for a reader on the web.
+- Migration `a5467f2955ed` adds four nullable columns to `sessions`: the device id, platform, app version
+  and when it was last used.
+
+## [0.0.141.120] - 2026-12-12
+
+### Fixed — no follow stays on a name or story that was folded into another (T-035-d)
+- **A follow left on a folded entity or an absorbed story now moves to the one that survived.** The fold and
+  the story merge move the follows they can see; a follow saved in the same instant, or made before the fold
+  moved follows, stayed on an id no page shows. The worker now looks for these every ten minutes
+  (`follows_swept` in its log, counts only) and moves them: a chain of folds is followed to its end, a reader
+  who followed both keeps one follow, with alerts on if either had them on.
+- `uv run python -m tools.sweep_follows` prints how many are stranded and writes nothing; `--apply` moves them.
+
+## [0.0.141.119] - 2026-12-12
+
+### Changed — the publisher, press and shared words use the reader's words (T-046 phase 2c-iii)
+Words only: no layout, link, limit or behaviour changed.
+- **/for-publishers and /press** say "story" and "page" where they said "record", "the outlets Prism reads"
+  or "outlets" where they said "monitored outlets", and "summary" where they said "brief". The press
+  paragraph and the citation line still match `/llms.txt` word for word (`Cite a story as:`).
+- **`/llms.txt`** uses the same words, names the pages as the site does (`Today`, `The outlets Prism reads`),
+  and says a one-outlet story is marked "One source so far", which is what the site prints.
+- **Share posts, share cards and the Atom feed subtitle:** `every story that names them`, `stories that name
+  them`, `two or more outlets reported`. A day Prism did not read is shared as `Not counted: Prism was not
+  reading the news that day.`
+- **The shared free Ask budget** is named as on /plus: `The day's budget for free questions is spent. Back at
+  5:30 am IST` (the Ask box, the upgrade sheet's heading and the API's 503 message), no longer "Ask is resting".
+- **/plus's title and description** and one landing answer say "closer readings", not "professional readings".
+- Kept: "India's verifiable news record" (held for the founder), a provisional grouping's count noun, other
+  pages' titles and descriptions, legal text.
+
+## [0.0.141.118] - 2026-12-12
+
+### Fixed — following a name survives its fold into another spelling (T-035-c)
+- **A reader who followed an entity that is later folded into another now follows the survivor.** The fold
+  moved every mention and set the redirect but left `follows` rows on the folded id, which no page shows.
+  A reader who followed both keeps one follow, with alerts on if either had them on.
+- Follows are not written to the fold's journal, so undoing a fold leaves them on the survivor.
+- `scripts/backfill_entity_slugs.py`, which deletes the duplicate rows outright, moves their follows first.
+
+## [0.0.141.117] - 2026-12-12
+
+### Changed — the Plus pages and emails use the reader's words (T-046 phase 2c-ii)
+Words only: no limit, price, layout or behaviour changed.
+- **/plus, the upgrade sheet, the plan card, the Plus welcome and the Plus FAQ** say "closer reading" where they
+  said "lens" (`Every closer reading on every story`, `10 closer readings a day`), "story" and "report" where
+  they said "record" and "source", and "Reading the news stays free for everyone".
+- **Free Ask is named for what it reads:** `Answers from this development only`, against Plus's whole story.
+- **"The free box rests" is now plain:** Ask stops for free readers when `the day's budget for free questions
+  is spent`.
+- **The weekly email is "The week's stories"** on the toggle, in the email (subject, body, unsubscribe line) and
+  on its unsubscribe pages; the welcome and billing emails use the same words as the pages.
+- Not changed here: the sign-in page (T-034 holds it), Today's own plan line (`FrontPage.tsx`, phase 2b), the
+  legal text, page metadata, and "Ask is resting" on the Ask panel and its API message.
+
+## [0.0.141.116] - 2026-12-12
+
+### Fixed — the admin story filter and /trending?subject= match what was typed as text (T-096-g)
+- **The admin story filter matches `%`, `_` and a backslash as themselves.** Typing `%` or `_` listed every
+  served story, and a headline ending in a backslash could not be found by typing it.
+- **`/api/v1/trending?subject=` no longer matches by wildcard.** `subject=%`, or a subject with `_` in place
+  of a letter, listed stories as if it were a real subject; each now lists nothing. A real subject lists
+  what it did before.
+- The escape is one helper (`api/queries/stories.like_literal`) that search uses too.
+
 ## [0.0.141.114] - 2026-12-12
 
 ### Added — Design System v3: settings row, language picker, notification explanation (T-082 phase 2d-i)

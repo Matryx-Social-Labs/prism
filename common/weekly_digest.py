@@ -41,7 +41,7 @@ from common.logging import get_logger
 
 logger = get_logger(__name__)
 
-SUBJECT = "The week's record"
+SUBJECT = "The week's stories"
 DIGEST_TOP = 10  # records listed in one email
 DIGEST_MIN_RECORDS = 3  # below this many multi-outlet records the week is not sent
 DIGEST_DAYS = 7
@@ -198,19 +198,19 @@ def digest_email(week: Week, *, to: str, unsubscribe: str) -> tuple[str, str]:
         title=SUBJECT,
         meta=f"{first:%-d %b} – {last:%-d %b %Y} · IST",
         paragraphs=[
-            f"From {span}, {_plural(week.records, 'record was', 'records were')} reported by two or more of the outlets "
-            f"Prism monitors, in {_plural(week.languages, 'language', 'languages')}. "
+            f"From {span}, {_plural(week.records, 'story was', 'stories were')} reported by two or more of the outlets "
+            f"Prism reads, in {_plural(week.languages, 'language', 'languages')}. "
             f"The {len(week.top)} most widely reported:",  # a sent week has at least DIGEST_MIN_RECORDS
         ],
         records=[(title, monitored_text(k, week.monitored), f"{web}/story/{eid}") for eid, title, k in week.top],
         facts=[
-            ("Records, two or more outlets", str(week.records)),
+            ("Stories, two or more outlets", str(week.records)),
             ("Languages", str(week.languages)),
             ("Corrections", fixes),
         ],
         cta=("Open the corrections log", f"{web}/corrections"),
-        because=f"you turned on the week's record for {to} in your Prism account. Turn it off there, or with the link below.",
-        preheader=f"{_plural(week.records, 'record', 'records')} from two or more outlets, {span}. {fixes}.",
+        because=f"you turned on the week's stories for {to} in your Prism account. Turn them off there, or with the link below.",
+        preheader=f"{_plural(week.records, 'story', 'stories')} from two or more outlets, {span}. {fixes}.",
         unsubscribe=unsubscribe,
     )
 

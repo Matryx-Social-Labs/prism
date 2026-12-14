@@ -160,6 +160,10 @@ async def _unplaced_watch() -> None:
 TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
 # refresh_summaries' slowest statement measured on production is 0.8 s: not the tick's 600 s.
 SUMMARIES_STATEMENT_TIMEOUT = "30s"
+EDITION_STATEMENT_TIMEOUT = "30s"  # a write that hangs gives up and is retried on the next tick
+# The whole write, the day's lock wait included (it runs with no statement timeout): a CLI
+# --write holding the lock must not stall the next tick's stories, summaries and follows.
+EDITION_WRITE_TIMEOUT_S = 120
 
 
 async def _trending_reconciler() -> None:
@@ -169,8 +173,7 @@ async def _trending_reconciler() -> None:
     from api.queries.stories import membership_drift, refresh_summaries
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
-    from correlation.heat import mark_breaking
-    from correlation.stories import refresh_stories
+    from correlation.stories import refresh_stories, sweep_follows
 
     if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
         logger.warning("trending_not_live", mode=mode)
@@ -182,11 +185,6 @@ async def _trending_reconciler() -> None:
                     await refresh_stories(session)
         except Exception:
             logger.exception("trending_reconciler_error")
-        try:  # what is breaking, on the same 10-minute clock (PRISM_BREAKING)
-            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
-                await mark_breaking(session)
-        except Exception:
-            logger.exception("breaking_marker_error")
         # Its own transaction, after refresh_stories committed: seconds of reads must not
         # hold the row locks refresh_stories took (assign_story's _join waits on them).
         try:
@@ -203,6 +201,37 @@ async def _trending_reconciler() -> None:
                 logger.info("story_membership_drift", drifted=drifted, compared=compared)
         except Exception:
             logger.exception("story_membership_drift_error")
+        # Follows left on a folded entity or an absorbed story: the follow-against-fold race (T-035-d).
+        try:
+            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
+                moved = await sweep_follows(session, apply=True)
+            logger.info("follows_swept", **moved)
+        except Exception:
+            logger.exception("follows_sweep_error")
+        await _write_edition(datetime.now(UTC))
+
+
+async def _write_edition(now: datetime) -> None:
+    """The day's edition (T-038), once the IST hour has passed EDITION_HOUR: every tick after
+    it rewrites today's, and a language's version bumps only when its body changed. Written
+    when PRISM_EDITION is shadow or live (the route serves it only when live). An error is
+    logged, never raised: the tick's other work goes on."""
+    from common.config import get_settings
+    from common.db import session_scope
+    from correlation.edition import EDITION_HOUR, IST, write_editions
+
+    local = now.astimezone(IST)
+    if get_settings().prism_edition == "off" or local.hour < EDITION_HOUR:
+        return
+    async def write() -> int:
+        async with session_scope(EDITION_STATEMENT_TIMEOUT) as session:
+            return await write_editions(session, local.date(), now)
+
+    try:  # TimeoutError is an Exception; the loop's own CancelledError is not, and propagates
+        if written := await asyncio.wait_for(write(), EDITION_WRITE_TIMEOUT_S):
+            logger.info("edition_written", day=local.date().isoformat(), written=written)
+    except Exception:
+        logger.exception("edition_write_error", day=local.date().isoformat())
 
 
 STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))

@@ -70,6 +70,74 @@ async def test_a_good_access_token_yields_the_email(monkeypatch):
     assert await auth.verify_google_access_token("ya29.x") == "Reader@Example.com"
 
 
+# ── Several client ids (web, iOS, Android) ──────────────────────────────────
+# GOOGLE_CLIENT_ID takes a comma-separated list; a token for any listed id is
+# ours, anything else is refused, and an empty list refuses everything.
+
+_APPS = " prism-web.apps.googleusercontent.com, prism-ios.apps.googleusercontent.com ,prism-android.apps.googleusercontent.com,"
+
+
+def _id_claims(aud):
+    return {"aud": aud, "iss": "accounts.google.com", "email": "a@b.c", "email_verified": "true"}
+
+
+def _access_claims(aud):
+    return {"aud": aud, "azp": aud, "email": "a@b.c", "email_verified": "true", "expires_in": "3000"}
+
+
+@pytest.mark.parametrize("aud", ["prism-web.apps.googleusercontent.com", "prism-ios.apps.googleusercontent.com", "prism-android.apps.googleusercontent.com"])
+async def test_a_token_for_any_listed_client_id_is_accepted_with_spaces_and_a_trailing_comma(monkeypatch, aud):
+    # Arrange
+    _tokeninfo(monkeypatch, **_id_claims(aud))
+    monkeypatch.setattr(get_settings(), "google_client_id", _APPS)
+    # Act
+    id_email = await auth.verify_google_id_token("x")
+    _tokeninfo(monkeypatch, **_access_claims(aud))
+    monkeypatch.setattr(get_settings(), "google_client_id", _APPS)
+    access_email = await auth.verify_google_access_token("ya29.x")
+    # Assert
+    assert id_email == access_email == "a@b.c"
+
+
+async def test_a_token_for_an_unlisted_client_id_is_refused_on_both_paths(monkeypatch):
+    # Arrange
+    _tokeninfo(monkeypatch, **_id_claims("prism-other.apps.googleusercontent.com"))
+    monkeypatch.setattr(get_settings(), "google_client_id", _APPS)
+    # Act / Assert
+    with pytest.raises(auth.GoogleTokenInvalid):
+        await auth.verify_google_id_token("x")
+    _tokeninfo(monkeypatch, **_access_claims("prism-other.apps.googleusercontent.com"))
+    monkeypatch.setattr(get_settings(), "google_client_id", _APPS)
+    with pytest.raises(auth.GoogleTokenInvalid):
+        await auth.verify_google_access_token("ya29.x")
+
+
+def test_the_audiences_are_the_listed_ids_and_a_single_id_still_works(monkeypatch):
+    # Arrange
+    settings = get_settings()
+    # Act / Assert
+    monkeypatch.setattr(settings, "google_client_id", _APPS)
+    assert settings.google_audiences == {
+        "prism-web.apps.googleusercontent.com", "prism-ios.apps.googleusercontent.com", "prism-android.apps.googleusercontent.com"}
+    monkeypatch.setattr(settings, "google_client_id", "prism-web.apps.googleusercontent.com")
+    assert settings.google_audiences == {"prism-web.apps.googleusercontent.com"}
+
+
+@pytest.mark.parametrize("setting", ["", " , ,"])
+@pytest.mark.parametrize("aud", ["", "prism-web.apps.googleusercontent.com"])
+async def test_an_empty_setting_refuses_every_token_even_one_with_an_empty_aud(monkeypatch, setting, aud):
+    # Arrange
+    _tokeninfo(monkeypatch, **_id_claims(aud))
+    monkeypatch.setattr(get_settings(), "google_client_id", setting)
+    # Act / Assert
+    with pytest.raises(auth.GoogleTokenInvalid):
+        await auth.verify_google_id_token("x")
+    _tokeninfo(monkeypatch, **_access_claims(aud))
+    monkeypatch.setattr(get_settings(), "google_client_id", setting)
+    with pytest.raises(auth.GoogleTokenInvalid):
+        await auth.verify_google_access_token("ya29.x")
+
+
 async def test_the_route_takes_an_access_token_too(monkeypatch):
     if not await _db():
         pytest.skip("no local database")

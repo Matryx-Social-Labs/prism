@@ -76,6 +76,7 @@ KEYED = {
     "event_x_posts": ("post_id",),
     "x_post_verdicts": ("post_id",),
     "story_verdicts": ("story_id",),
+    "edition_overrides": ("date",),  # a founder's pin or remove follows the record (T-038)
 }
 # Left on the absorbed row on purpose. The verdicts are the evidence for the
 # merge; a labelling task is history; a veto verdict is a cache keyed on a

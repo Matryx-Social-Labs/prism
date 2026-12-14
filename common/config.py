@@ -198,19 +198,20 @@ class Settings(BaseSettings):
     # off | shadow (verdicts kept, merges logged, none folded) | live.
     prism_record_merge: Literal["off", "shadow", "live"] = "off"
     prism_record_merge_interval_s: int = Field(3600, ge=60)
+    # The edition (correlation/edition.py, T-038): the worker writes the day's documents
+    # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
+    # GET /api/v1/edition 404s) | live (served).
+    prism_edition: Literal["off", "shadow", "live"] = "off"
+    # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
+    # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
+    # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).
+    prism_runaway_guard: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.
     prism_match: Literal["legacy", "optimistic"] = "legacy"
     # Correlation stream workers (worker/__main__); above 1 only pays with optimistic.
     prism_correlate_concurrency: int = Field(1, ge=1)
-    # Breaking (correlation/heat.py): a record first reported in the last 3 h
-    # reaching >= min_outlets outlets within 2 h of its first report, in >= min_languages
-    # languages, unless its story was already covered. off | shadow (computed and
-    # stored, never shown) | live. Calibrated 2026-10-01: ~1.6 a day.
-    prism_breaking: str = "off"
-    prism_breaking_min_outlets: int = 6
-    prism_breaking_min_languages: int = 2
     # One name, one entity (correlation/variants.py): an article joining a record
     # whose cast already holds another spelling of one of its names (same type,
     # same consonant skeleton) asks Jev whether both name one entity. off |
@@ -336,7 +337,8 @@ class Settings(BaseSettings):
     prism_cookie_secure: bool = True
     prism_magic_request_cooldown_s: int = 30  # per-email rate limit on link requests
     # Google sign-in (Google Identity Services, ID-token mode). The client id is
-    # public; the API only uses it to check a token's audience. Empty = off.
+    # public; the API only uses it to check a token's audience. A comma list
+    # (web, iOS, Android ids) accepts a token for any of them. Empty = off.
     google_client_id: str = ""
     # Billing (common/billing.py). The paid launch date starts the 90-day offer
     # clock; empty = not launched, offer prices shown. Razorpay keys are read
@@ -362,6 +364,11 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def google_audiences(self) -> frozenset[str]:
+        """The client ids a Google token may be minted for (web, iOS, Android)."""
+        return frozenset(c.strip() for c in self.google_client_id.split(",") if c.strip())
 
     @property
     def langfuse_enabled(self) -> bool:

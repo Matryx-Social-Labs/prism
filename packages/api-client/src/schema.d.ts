@@ -479,6 +479,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/edition/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition
+         * @description 404 until that day's edition is written in `lang`, and while PRISM_EDITION is not live; the
+         *     detail names the hour it is written (EDITION_HOUR, IST). A day written with no items is a 200.
+         */
+        get: operations["edition_get_edition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entity/{slug}": {
         parameters: {
             query?: never;
@@ -840,6 +861,51 @@ export interface paths {
          */
         post: operations["me_profile_record_read"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description The reader's signed-in devices and browsers, newest first.
+         */
+        get: operations["auth_list_sessions"];
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Other Sessions
+         * @description Sign out everywhere but here: every other session of the reader's is revoked.
+         */
+        delete: operations["auth_revoke_other_sessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Session
+         * @description Sign one of the reader's sessions out. 404 alike for another reader's
+         *     session and for none, so an id never reveals whether it exists.
+         */
+        delete: operations["auth_revoke_session"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1793,6 +1859,21 @@ export interface components {
             workaround?: string | null;
         };
         /**
+         * DeviceIn
+         * @description The native app install signing in (common/auth.Device).
+         */
+        DeviceIn: {
+            /** App Version */
+            app_version?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "ios" | "android";
+        };
+        /**
          * DigestResponse
          * @description Market Pulse: the last 24 hours of business and finance reporting as a
          *     ticker board, most-corroborated first, and at most three lines read from it.
@@ -1822,6 +1903,81 @@ export interface components {
         DigestState: {
             /** On */
             on: boolean;
+        };
+        /** EditionHeadline */
+        EditionHeadline: {
+            /** Lang */
+            lang: string | null;
+            /** Outlet */
+            outlet: string;
+            /** Text */
+            text: string;
+        };
+        /** EditionItem */
+        EditionItem: {
+            headline: components["schemas"]["EditionHeadline"] | null;
+            /** Id */
+            id: string;
+            /** Languages */
+            languages: number;
+            /** Latest Published At */
+            latest_published_at: string | null;
+            /** Outlets */
+            outlets: number;
+            photo?: components["schemas"]["EditionPhoto"] | null;
+            quote: components["schemas"]["EditionQuote"] | null;
+            story: components["schemas"]["EditionStory"] | null;
+            /** Subject */
+            subject: string | null;
+        };
+        /**
+         * EditionOut
+         * @description The day's edition in one language (correlation/edition.py, T-038), as stored.
+         */
+        EditionOut: {
+            /** Date */
+            date: string;
+            /** Items */
+            items: components["schemas"]["EditionItem"][];
+            /** Lang */
+            lang: string;
+            /** Outlets Read */
+            outlets_read: number;
+            /** Updated At */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** EditionPhoto */
+        EditionPhoto: {
+            /** Credit */
+            credit: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionQuote */
+        EditionQuote: {
+            /** Lang */
+            lang: string | null;
+            /** Outlet */
+            outlet: string;
+            /** Published At */
+            published_at: string | null;
+            /** Role */
+            role: string | null;
+            /** Speaker */
+            speaker: string;
+            /** Text */
+            text: string;
+        };
+        /** EditionStory */
+        EditionStory: {
+            /** Developments */
+            developments: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /** EntitlementsResponse */
         EntitlementsResponse: {
@@ -2339,6 +2495,7 @@ export interface components {
             access_token?: string | null;
             /** Credential */
             credential?: string | null;
+            device?: components["schemas"]["DeviceIn"] | null;
             /** Link */
             link?: string | null;
         };
@@ -2945,6 +3102,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** RevokedResponse */
+        RevokedResponse: {
+            /** Revoked */
+            revoked: number;
+        };
         /**
          * RouteNodeOut
          * @description One member of a story's route, enough to draw its glyph: the branch tree's
@@ -3012,14 +3174,42 @@ export interface components {
             /** Subsectors */
             subsectors: components["schemas"]["SubsectorOut"][];
         };
+        /** SessionOut */
+        SessionOut: {
+            /** App Version */
+            app_version: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Platform */
+            platform: string | null;
+        };
         /** SessionResponse */
         SessionResponse: {
             /** Email */
             email: string;
             /** Needs Profile */
             needs_profile: boolean;
+            /** Token */
+            token?: string;
             /** User Id */
             user_id: string;
+        };
+        /** SessionsResponse */
+        SessionsResponse: {
+            /** Sessions */
+            sessions: components["schemas"]["SessionOut"][];
         };
         /**
          * ShortLink
@@ -3512,6 +3702,7 @@ export interface components {
         };
         /** VerifyRequest */
         VerifyRequest: {
+            device?: components["schemas"]["DeviceIn"] | null;
             /** Link */
             link?: string | null;
             /** Token */
@@ -4385,6 +4576,39 @@ export interface operations {
             };
         };
     };
+    edition_get_edition: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     entity_get_entity: {
         parameters: {
             query?: {
@@ -5126,6 +5350,99 @@ export interface operations {
                 "application/json": components["schemas"]["ReadMark"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_list_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_other_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

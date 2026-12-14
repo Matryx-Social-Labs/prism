@@ -110,6 +110,37 @@ async def test_subject_scope_reads_the_hero_records_subject_path():
             await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": [str(edu_ev), str(civ_ev)]})
 
 
+
+@pytest.mark.parametrize("subject", ["%", "educatio_", "_ducation", "education.exam_"])
+async def test_a_subject_is_a_node_name_not_a_like_pattern(subject):
+    """?subject= went into LIKE unescaped: `%` or a name with `_` for a letter listed the
+    stories of a real node by wildcard (T-096-g)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    ev, sid = uuid.uuid4(), uuid.uuid4()
+    try:
+        async with session_scope() as s:
+            await s.execute(text("INSERT INTO events (id, title, sector, subject_path) VALUES (:i, 't', 'other', "
+                                 "'education.exams.results')"), {"i": str(ev)})
+            await s.execute(
+                text('INSERT INTO stories (id,slug,label,"cast",member_event_ids,hero_event_id,sector,source_count,velocity,status) '
+                     "VALUES (:i,:sl,'x','[]'::jsonb,'[]'::jsonb,:h,'other',4,1,'active')"),
+                {"i": str(sid), "sl": f"edu-{tag}", "h": str(ev)},
+            )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            async def slugs(**p):
+                r = await ac.get("/api/v1/trending", params={"limit": 50, **p})
+                assert r.status_code == 200
+                return {x["slug"] for x in r.json()["stories"]}
+
+            assert f"edu-{tag}" in await slugs(subject="education.exams")  # the real node still lists it
+            assert f"edu-{tag}" not in await slugs(subject=subject)
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM stories WHERE id = :i"), {"i": str(sid)})
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(ev)})
+
 # --- story labels: a headline, in a script the reader can read ---------------
 
 # Verbatim from production: label as it rendered vs the hero's actual headline.

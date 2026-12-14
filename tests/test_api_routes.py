@@ -30,6 +30,7 @@ EXPECTED = {
     ("GET", "/api/v1/sitemap/atom"),
     ("GET", "/api/v1/sitemap/entities"),
     ("GET", "/api/v1/entity/{slug}"),
+    ("GET", "/api/v1/edition/{date}"),
     ("GET", "/api/v1/subjects"),
     ("GET", "/api/v1/subject/{path}"),
     ("GET", "/api/v1/regions"),
@@ -71,6 +72,10 @@ EXPECTED = {
     ("POST", "/api/v1/auth/profile"),
     ("GET", "/api/v1/auth/me"),
     ("DELETE", "/api/v1/auth/session"),
+    # The reader's signed-in devices and browsers: list, revoke one, revoke the rest (T-034).
+    ("GET", "/api/v1/me/sessions"),
+    ("DELETE", "/api/v1/me/sessions/{session_id}"),
+    ("DELETE", "/api/v1/me/sessions"),
     ("GET", "/api/v1/feed"),
     ("GET", "/api/v1/search"),
     ("GET", "/api/v1/digest/markets"),
@@ -150,6 +155,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/stories"),
     ("POST", "/api/v1/admin/stories/{slug}/pin"),
     ("DELETE", "/api/v1/admin/stories/{slug}/pin"),
+    ("GET", "/api/v1/admin/edition/{date}"),
+    ("PUT", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
+    ("DELETE", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
     ("GET", "/api/v1/links/{code}"),
 }
 

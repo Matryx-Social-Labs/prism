@@ -92,10 +92,10 @@ describe("UpgradeSheet", () => {
     billing.subscribe.mockResolvedValue({ plan: "plus_monthly", status: "active", entitled: true });
     const onSubscribed = vi.fn();
     render(<UpgradeSheet open onClose={() => {}} reason="lens-limit" used={10} limit={10} lensName="Markets" back="/story/e1" onSubscribed={onSubscribed} />);
-    const dialog = screen.getByRole("dialog", { name: "Every lens on this story" });
-    expect(dialog.querySelector("li")).toHaveTextContent("Every lens on every story that earns one, as often as you like");
+    const dialog = screen.getByRole("dialog", { name: "Every closer reading on this story" });
+    expect(dialog.querySelector("li")).toHaveTextContent("Every closer reading on every story that earns one, as often as you like");
     await userEvent.click(await screen.findByRole("button", { name: /Get Plus · ₹149 a month/ }));
-    expect(await screen.findByRole("status")).toHaveTextContent("The Markets read is open.");
+    expect(await screen.findByRole("status")).toHaveTextContent("The Markets reading is open.");
     expect(onSubscribed).toHaveBeenCalled();
   });
 

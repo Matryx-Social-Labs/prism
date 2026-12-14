@@ -252,7 +252,7 @@ describe("the developing story's share card", () => {
       developments: [{ id: "d1", occurred_at: "2026-09-26T00:00:00Z" }, { id: "d2", occurred_at: "2026-09-27T00:00:00Z" }],
       counts: { days: 2, developments: 2, outlets: 2, languages: 1 },
     });
-    expect(await cardText(trendingRoute.default({ params: Promise.resolve({ slug: "ring-road" }) }))).toContain("2 records · 2 of the 40 outlets Prism reads");
+    expect(await cardText(trendingRoute.default({ params: Promise.resolve({ slug: "ring-road" }) }))).toContain("2 stories · 2 of the 40 outlets Prism reads");
   });
 
   // The API sends one page of developments (30, newest first). The card counts

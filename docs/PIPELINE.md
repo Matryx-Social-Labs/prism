@@ -44,7 +44,7 @@ files.
 Four ordered stages run as independent, idempotent consumer groups over a Redis Streams spine
 (`worker/__main__.py:1-16`); each stage reads one topic and writes the next. A fifth layer
 (stories) runs off the ingest path, not on the stream: story assignment in the analysis sweeper, and the
-refresh, merge and breaking passes on scheduled loops. Two more layers (side channels, Ask) read the same tables but do not sit on the
+refresh and merge passes on scheduled loops. Two more layers (side channels, Ask) read the same tables but do not sit on the
 ingest critical path.
 
 ```mermaid
@@ -75,7 +75,7 @@ flowchart TD
     SWEEP -->|"perspectives, impacts,<br/>lens briefs, thread links"| EV
 
     SWEEP -->|"assign_story() per record<br/>(PRISM_STORIES)"| STORIES[("stories / story_events")]
-    REFRESH["refresh_stories() + mark_breaking()<br/>every 10 min (live)"] --> STORIES
+    REFRESH["refresh_stories()<br/>every 10 min (live)"] --> STORIES
     MERGE["story merge pass, hourly<br/>(PRISM_STORY_MERGE)"] --> STORIES
 
     EV --> API["API: /api/v1/feed, /events, /trending"]
@@ -121,7 +121,7 @@ scaling with a unique `PRISM_CONSUMER_NAME` per replica (`worker/__main__.py:1-1
 | LLM balance watch | `_budget_watch()` | `PRISM_BUDGET_INTERVAL_S=900` (15 min) | `worker/__main__.py:63,70-79`; only under the `correlation` stage (`worker/__main__.py:354`) |
 | Debounced event analysis | `_analysis_sweeper()` → `run_due_analyses()` | `SWEEP_INTERVAL_S=5` (hardcoded) | `worker/__main__.py:60,82-89` |
 | Story refresh | `_trending_reconciler()` → `correlation.stories.refresh_stories()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Only when `PRISM_STORIES=live` |
-| Breaking | `_trending_reconciler()` → `correlation.heat.mark_breaking()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Same loop, after the refresh; flag `PRISM_BREAKING` (off \| shadow \| live) |
+| Edition | `_trending_reconciler()` → `_write_edition()` → `correlation.edition.write_editions()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Same loop, last; today's IST date once the IST hour ≥ `EDITION_HOUR` (6), its own transaction under a 30 s statement timeout; a language's version bumps only when its body changed. Flag `PRISM_EDITION` (off \| shadow: written, `GET /api/v1/edition/{date}` 404s \| live: served). A founder may also pin or remove a record for a day from `/api/v1/admin/edition/{date}` (`edition_overrides`, one row per day and record for every language, each change in `admin_audit`): `select()` drops a removed record and leads with pinned ones (never a one-outlet record; a pin passes the subject cap but counts toward it), and a change rewrites that day's stored edition at once. |
 | Story merge | `_story_merger()` → `plan_merges()` / `apply_merges()` (`correlation/story_merge.py`) | `PRISM_STORY_MERGE_INTERVAL_S=3600` (1 hr) | Skips unless `PRISM_STORY_MERGE` is `shadow` (logs) or `live` (applies) |
 | Story assignment | `assign_story()` (`correlation/stories.py`), called from the deferred analysis in `correlation/consumer.py`, i.e. the analysis sweeper's work | per record, as the sweeper runs it | `PRISM_STORIES` off \| shadow \| live; attach floor `PRISM_STORY_MIN` |
 | Quote/rendering verdicts | `_quote_reconciler()` → `enrichment.renderings.sweep()` | `PRISM_QUOTES_INTERVAL_S=900` (15 min) | `worker/__main__.py:142-161`; only when `PRISM_QUOTE_VERDICTS` is on |
@@ -599,6 +599,13 @@ nothing (`enrichment/consumer.py:124-127`). **`claims` is deliberately kept** de
 "nothing reads it" reasoning once applying to it too — pruning claims *was* the reason the
 perspectives layer didn't exist, per the comment (`enrichment/consumer.py:129-132`).
 
+**Runaway outputs, flag `PRISM_RUNAWAY_GUARD`** (off | shadow | on, T-012-b): about 1 in 167 extraction
+attempts fills one string with whitespace escapes until the 6,000-token cap and fails to parse. Shadow logs
+`structured_output_length_cut` (output tokens, whitespace escapes and the trailing run of them, the characters
+the retry quotes back); on retries the call's first length cut with the same messages, nothing fed back, a
+second one with today's fed-back retry, and gives extraction 4,000 tokens and a third attempt. Only extraction
+opts in (`structured_chat(runaway_guard=...)`); every other stage keeps the fed-back retry.
+
 **Model choice, measured 2026-09-04** (`common/config.py:41-64`), on 10 production articles, same
 prompt, claims enabled:
 
@@ -923,8 +930,8 @@ cache.
 Stories are persistent and judge-built, computed off the stream. `correlation/stories.py` places each new
 record in a story (`assign_story()`, called from the deferred analysis in `correlation/consumer.py`) and
 `refresh_stories()` keeps the list current; `correlation/story_merge.py` folds split stories together.
-They serve while `PRISM_STORIES=live` (`PRISM_STORY_MERGE`, `PRISM_BREAKING` gate the merge and breaking
-passes). Full description: [STORIES](./STORIES.md).
+They serve while `PRISM_STORIES=live` (`PRISM_STORY_MERGE` gates the merge
+pass). Full description: [STORIES](./STORIES.md).
 
 | Table | Written by | Notes |
 |---|---|---|
@@ -1162,7 +1169,7 @@ sequenceDiagram
 
 ## 11. Production configuration (worker, 2026-09-25)
 
-This table is a snapshot of that date. The story flags (`PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_BREAKING`) were added after it and are not in it. `PRISM_VETO_ENABLED` has since been deleted, with the story veto it switched.
+This table is a snapshot of that date. The story flags (`PRISM_STORIES`, `PRISM_STORY_MERGE`) were added after it and are not in it. `PRISM_VETO_ENABLED` has since been deleted, with the story veto it switched.
 
 What production actually runs, read from the Railway worker's environment — the code
 defaults above are not the whole story:

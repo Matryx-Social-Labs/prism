@@ -189,11 +189,12 @@ class Event(TimestampMixin, Base):
     # container migrates, and a worker loading Event before the column exists
     # would fail every attach.
     first_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
-    # correlation/heat.py: when the record crossed the breaking bar, and on what count.
+    # The Breaking marker's four columns: no longer written since T-021 (the loop failed its
+    # shadow read, docs/evals/breaking-shadow-read-2026-12-12.md); the columns go in T-028.
     breaking_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
     breaking_outlets: Mapped[int | None] = mapped_column(Integer, deferred=True)
     breaking_languages: Mapped[int | None] = mapped_column(Integer, deferred=True)
-    breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)  # the judge's reading (heat.py)
+    breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)
     projection: Mapped[dict | None] = mapped_column(JSONB)  # promoted shared + lens fields for serving
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
     # Set when this record was folded into another it duplicates
@@ -473,9 +474,10 @@ class AuthToken(TimestampMixin, Base):
 
 
 class Session(TimestampMixin, Base):
-    """Bearer session. The client holds the raw token; we store its SHA-256 hash.
-    Bearer (not cookie) so there is no CSRF surface (N3). Revocable by deleting
-    the row."""
+    """A session. The client holds the raw token (Bearer header or HttpOnly
+    cookie); we store its SHA-256 hash. Revocable by deleting the row. A native
+    app's session names its device and slides its expiry on use; a web session
+    leaves the device fields empty and keeps its fixed expiry."""
 
     __tablename__ = "sessions"
 
@@ -483,6 +485,10 @@ class Session(TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    device_id: Mapped[str | None] = mapped_column(Text)
+    platform: Mapped[str | None] = mapped_column(Text)
+    app_version: Mapped[str | None] = mapped_column(Text)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LensUnlock(TimestampMixin, Base):

@@ -159,13 +159,13 @@ function Hero({ evidence, leadRow }: { evidence: Evidence | null; leadRow: FeedI
     ? [
         // Counted over the newest rows, not the IST day, so the label says so (audit 03 P2-7).
         [String(evidence.outlets), `${evidence.monitored && evidence.monitored >= evidence.outlets ? `of the ${evidence.monitored} outlets Prism reads` : "outlets"} in ${where}`],
-        [String(evidence.languages), `${monitoredLanguages >= evidence.languages ? `of ${monitoredLanguages} monitored languages` : evidence.languages === 1 ? "language" : "languages"} in ${where}`],
+        [String(evidence.languages), `${monitoredLanguages >= evidence.languages ? `of the ${monitoredLanguages} languages Prism reads` : evidence.languages === 1 ? "language" : "languages"} in ${where}`],
       ]
     : [];
   return (
     <section className="sc-shell grid items-center gap-8 pb-9 pt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pb-14 lg:pt-[72px]">
       <div className="min-w-0">
-        <p className="p-eyebrow" style={{ color: "var(--accent)" }}>India&rsquo;s verifiable news record</p>
+        <p className="p-eyebrow" style={{ color: "var(--accent)" }}>India&rsquo;s verifiable news</p>
         <div className="mt-3.5"><IndicName languages={evidence?.monitoredLanguages ?? null} /></div>
         <h1 className="mt-[18px] max-w-[16ch] text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)" }}>Follow the story, not the headlines.</h1>
         <p className="mt-3 max-w-[44ch]" style={{ font: "var(--t-body-l)", color: "var(--ink-2)" }}>
@@ -304,7 +304,7 @@ function Signature({ event }: { event: EventDetail | null }) {
             {story ? "A closer reading reads the story for one kind of work. Tap one: the facts stay where they are, only the reading changes." : "Every story can get a closer reading for your work. The story underneath never changes; only the reading does."}
           </p>
           <p className="mt-2.5" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            The general reading is free on every story. Professional readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every reading is open on Plus.
+            The general reading is free on every story. Closer readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every reading is open on Plus.
           </p>
           {story && (
             <p className="mt-4" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
