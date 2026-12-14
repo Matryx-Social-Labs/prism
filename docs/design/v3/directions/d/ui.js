@@ -142,9 +142,9 @@
   function followAttrs(w) { // busy: aria-busy and aria-disabled; Following: it opens a dialog (spec 02, What opens)
     return (/Busy$/.test(w) ? ' aria-busy="true" aria-disabled="true"' : '') + (w === 'followingState' ? ' data-on aria-haspopup="dialog" aria-expanded="false"' : '');
   }
-  UI.follow = function (story, state) {
+  UI.follow = function (story, state, plain) { // plain: a person, subject or place, whose panel holds Unfollow alone (spec 02)
     var w = state || 'follow';
-    return '<button type="button" class="btn" data-follow' + followAttrs(w) + '><span class="fw">' + FOLLOW_WORDS.map(function (k) {
+    return '<button type="button" class="btn" data-follow' + (plain ? ' data-plain' : '') + followAttrs(w) + '><span class="fw">' + FOLLOW_WORDS.map(function (k) {
       return '<span data-w="' + k + '"' + (k === w ? ' class="on"' : '') + '>' + esc(t(k)) + '</span>';
     }).join('') + '</span><span class="vh"' + la('en') + '> ' + esc(story) + '</span></button>';
   };
@@ -554,8 +554,8 @@
   };
   // What opens from Following (spec 02): the alerts switch, then Unfollow, the outlined button it is in every panel (an
   // action, not a choice; ruling X10)
-  UI.followBody = function (on) {
-    return UI.switchRow(dt('alertsStory'), dt('alertsWhen'), on) + UI.button(dt('unfollow'), { attrs: ' data-unfollow' });
+  UI.followBody = function (on) { // on null: no switch (a person, subject or place: spec 02)
+    return (on === null ? '' : UI.switchRow(dt('alertsStory'), dt('alertsWhen'), on)) + UI.button(dt('unfollow'), { attrs: ' data-unfollow' });
   };
   UI.scrollStop = function (b) {
     var on = b.scrollHeight > b.clientHeight;
@@ -774,7 +774,7 @@
     var open = el.nextElementSibling;
     if (open && open.matches('dialog.panel--anchor[open]')) { open.close(); return; } // a second press closes it
     var anchor = window.innerWidth >= MEDIUM, story = el.querySelector('.vh').textContent.trim(), w = document.createElement('div');
-    w.innerHTML = UI.panel(null, story, UI.followBody(el.dataset.alerts === 'on'), { anchor: anchor, lang: 'en' });
+    w.innerHTML = UI.panel(null, story, UI.followBody(el.hasAttribute('data-plain') ? null : el.dataset.alerts === 'on'), { anchor: anchor, lang: 'en' });
     var d = w.firstChild;
     d.opener = el;
     el.setAttribute('aria-expanded', 'true');
@@ -798,7 +798,7 @@
       if (el.hasAttribute('aria-haspopup') && !again) el.setAttribute('aria-expanded', 'false'); // not after an Unfollow (it is Follow again)
       d.remove();
     });
-    d.querySelector('[role="switch"]').focus();
+    d.querySelector('[role="switch"], [data-unfollow]').focus(); // the switch comes first where there is one
   };
   // under its control, its start on the control's start (mirrored right to left), kept inside the page's gutters
   function place(d, el) {
