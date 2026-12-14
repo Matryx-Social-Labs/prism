@@ -512,13 +512,27 @@ export interface SearchResult {
   /** Every match, in the search's own order; the ungrouped ones are those no story names. */
   items: FeedItem[];
   stories: SearchStory[];
+  /** The cursor for the page after this one; null on the last. */
+  nextBefore: string | null;
+  /** First page only: the people and organisations, and the stories, whose own name holds the phrase. */
+  people: EntityRef[];
+  storyMatches: SearchStory[];
 }
 
-export async function searchEvents(q: string): Promise<SearchResult> {
-  const { data, response } = await api.GET("/api/v1/search", { params: { query: { q } }, cache: "no-store" });
-  if (!response.ok || !data) return { items: [], stories: [] };
-  // An older payload may have no stories.
-  return { items: data.items, stories: data.stories ?? [] };
+/** One page of matches; `before` is the previous page's `nextBefore`. */
+export async function searchEvents(q: string, before?: string): Promise<SearchResult> {
+  const query = before ? { q, before } : { q };
+  const { data, response } = await api.GET("/api/v1/search", { params: { query }, cache: "no-store" });
+  if (!response.ok || !data) {
+    // A later page that fails is an error the reader can retry, never "no more results".
+    if (before) throw new Error(`search page: HTTP ${response.status}`);
+    return { items: [], stories: [], nextBefore: null, people: [], storyMatches: [] };
+  }
+  // An older payload may have none of the lists.
+  return {
+    items: data.items, stories: data.stories ?? [], nextBefore: data.next_before ?? null,
+    people: data.people ?? [], storyMatches: data.story_matches ?? [],
+  };
 }
 
 export type TaxonomySector = Schema<"SectorOut">;

@@ -265,12 +265,24 @@ describe("searchEvents", () => {
 
   it("answers nothing on a 5xx", async () => {
     serve("x", 500);
-    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [] });
+  });
+
+  it("asks for the page after a cursor, and passes the next one, the people and the stories by name on", async () => {
+    const f = serve({ items: [], stories: [], next_before: "1~t~x", people: [{ slug: "p" }], story_matches: [{ slug: "s" }] });
+    await expect(searchEvents("q", "0~t~a")).resolves.toEqual({ items: [], stories: [], nextBefore: "1~t~x", people: [{ slug: "p" }], storyMatches: [{ slug: "s" }] });
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~t~a`);
+  });
+
+  // A later page that fails is an error the reader can retry, never "no more results".
+  it("throws when a later page fails", async () => {
+    serve("x", 429);
+    await expect(searchEvents("q", "0~t~a")).rejects.toThrow();
   });
 
   it("an older payload without stories answers an empty list", async () => {
     serve({ items: [{ id: "a" }] });
-    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [], nextBefore: null, people: [], storyMatches: [] });
   });
 });
 
