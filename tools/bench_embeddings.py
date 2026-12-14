@@ -8,6 +8,9 @@ multilingual-e5-base on the English gist — on our gold sets? USD 0, no API, no
           B=<quito>/.context/arch-2026-11/embed-bench
           HF_HOME=$B/hf_cache HF_HUB_OFFLINE=1 $B/.venv/bin/python -I tools/bench_embeddings.py run e5-base
   table   uv run python -m tools.bench_embeddings table
+  truncation  (the bench venv as run, tokenizers only) share of texts over MAX_TOKENS per model, view, script
+
+<quito> is $EMBED_BENCH_QUITO (default: the founder's quito workspace); build reads the old bench's sets there.
 
 `build` writes the frozen manifest evals/datasets/embed_bench.json (ids, labels, scripts,
 clusters and how each set was sampled, never text) and the texts to the gitignored
@@ -35,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "evals/datasets/embed_bench.json"
 TEXTS = ROOT / ".cache/embed_bench_texts.json.gz"
 SCORES = ROOT / ".cache/embed_bench"
-QUITO = Path("/Users/sagarkishore/conductor/workspaces/prism/quito")
+QUITO = Path(os.environ.get("EMBED_BENCH_QUITO", "/Users/sagarkishore/conductor/workspaces/prism/quito"))
 OLD_SETS = QUITO / ".context/arch-2026-11/embed-bench/out/sets.json"
 
 BASE = "e5-base"
@@ -46,12 +49,12 @@ ID_CHUNK = 500  # ids per production query: the read-only role has a 30 s statem
 STORY_CAP = 10  # R-precision@<=10, as the old bench
 RECALL_KS = (1, 5, 10)  # recall@k of the labelled positives, each seed ranked against the whole batch-3 pool
 # "Low", fixed before any run: e5-base gist–gist ranks the true candidate below this in the
-# pool, i.e. the current path misses it at k = 10. Recall@10 on these is what a model adds.
+# pool, i.e. the current path misses it at k = 10 (the table counts them).
 E5_LOW_RANK = 10
 MIN_N = 5  # fewer clusters in a stratum (or, for an AUC, of either class) = untestable, never a pass
 MS_RATIO = 3  # a candidate may cost at most this many times e5-base's batched ms/text
 SCRIPT_CODE = {"latin": "en", "devanagari": "hi", "kannada": "kn", "tamil": "ta"}
-STRATA = ("all", "en", "hi", "kn", "ta")
+STRATA = ("all", "en", "hi", "kn", "ta", "other")  # other = every script without a column
 DELTA_STRATA = ("all", "hi", "kn", "ta")
 GATE_STRATA = ("all", "kn", "ta")
 
@@ -75,7 +78,7 @@ PAIR_SETS = {
     "story_pairs": ("gist_gist",),
     "attach": ("gist_gist", "title_gist"),
 }
-SILVER = {"attach", "xling", "story"}  # never gated; the one definition (the manifest's flag is a copy)
+SILVER = {"attach", "xling", "story"}  # never gated
 STRATUM_NAME = {"all": "overall", "kn": "Kannada", "ta": "Tamil"}
 
 
@@ -161,6 +164,11 @@ def stratum_of(a_script: str, b_script: str) -> str:
     return SCRIPT_CODE.get(other, other)
 
 
+def column(stratum: str) -> str:
+    """The table column a stratum prints in."""
+    return stratum if stratum in STRATA else "other"
+
+
 def gate(lower: dict, ms: float, base_ms: float) -> bool:
     """True only when the Δ lower bound is > 0 overall AND in kn AND in ta (None = untestable
     = not passed) AND the model costs at most MS_RATIO x e5-base's batched ms/text."""
@@ -172,8 +180,8 @@ def verdict(lower: dict, why: dict, ms: float, base_ms: float) -> str:
     if gate(lower, ms, base_ms):
         return "yes"
     for s in GATE_STRATA:
-        if lower.get(s) is None:
-            return f"no: {STRATUM_NAME[s]} untestable ({why.get(s, 'no items')})"
+        if lower.get(s) is None or np.isnan(lower[s]):
+            return f"no: {STRATUM_NAME[s]} untestable ({why.get(s) or 'CI undefined: every resample one-class'})"
     for s in GATE_STRATA:
         if not lower[s] > 0:
             return f"no: {STRATUM_NAME[s]} Δ lower bound {lower[s]:+.3f}"
@@ -277,6 +285,8 @@ async def _prod_sets() -> tuple[dict, dict]:
 
 def _old_sets() -> tuple[dict, dict]:
     """band, attach, xling and the story corpus exactly as the old bench built them (out/sets.json)."""
+    if not QUITO.is_dir():
+        raise SystemExit(f"{QUITO} is missing: set EMBED_BENCH_QUITO to the workspace holding the old bench's sets")
     old = json.loads(OLD_SETS.read_text())
     ids = {r["k"]: r for r in json.loads((QUITO / ".context/audit2/band_labelled.json").read_text())}
     sets: dict = {"band": [{"k": p["k"], "a": ids[p["k"]]["article_id"], "b": ids[p["k"]]["event_id"], "y": p["y"],
@@ -331,7 +341,7 @@ def build(force: bool = False) -> None:
     sets |= old_sets
     texts |= old_texts
     manifest = {"note": "T-020 embedding bench: ids, labels, strata, clusters. No article text (see TEXTS).",
-                "sets": {k: {"silver": k in SILVER, "sampling": SAMPLING[k], "items": v} for k, v in sets.items()}}
+                "sets": {k: {"sampling": SAMPLING[k], "items": v} for k, v in sets.items()}}
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
     TEXTS.parent.mkdir(exist_ok=True)
     with gzip.open(TEXTS, "wt") as f:
@@ -339,7 +349,7 @@ def build(force: bool = False) -> None:
     for name in ("batch3", "band", "story_pairs"):
         items = sets[name]
         for s in STRATA:
-            sel = [p for p in items if s == "all" or p["stratum"] == s]
+            sel = [p for p in items if s in ("all", column(p["stratum"]))]
             print(f"{name} {s}: {len(sel)} pairs, {sum(p['y'] for p in sel)} positives, "
                   f"{len({p['cluster'] for p in sel})} clusters")
     print(f"wrote {MANIFEST.relative_to(ROOT)} and {TEXTS.relative_to(ROOT)}")
@@ -459,8 +469,7 @@ def run(key: str) -> None:
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1e6 if sys.platform == "darwin" else 1e3)
     timing = {"load_s": round(load_s, 1), "texts": len(enc.vec), "embed_s": round(enc.seconds, 1),
               "batched_ms": round(1000 * enc.seconds / len(enc.vec), 2), "threads": THREADS,
-              "single_gist_ms": _latency(raw, texts["band"][0]["a"]["gist"]), "peak_rss_mb": round(rss),
-              "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+              "single_gist_ms": _latency(raw, texts["band"][0]["a"]["gist"]), "peak_rss_mb": round(rss)}
     SCORES.mkdir(parents=True, exist_ok=True)
     out = SCORES / f"scores_{key}.json"
     # A rerun keeps the earlier timings: the table averages them (e5-base runs first and last in a sweep).
@@ -481,7 +490,7 @@ GIST_LABEL = {"story_pairs": "gist_gist (raw title + English summary)"}
 
 def _timing(r: dict) -> dict:
     runs = r["timings"]
-    return {k: (round(statistics.mean(t[k] for t in runs), 2) if k != "at" else runs[-1][k]) for k in runs[0]}
+    return {k: round(statistics.mean(t[k] for t in runs), 2) for k in runs[0] if k != "at"}  # "at": older runs
 
 
 def _mean(v, idx) -> float:
@@ -499,7 +508,7 @@ def _story_pair_forms() -> list[str]:
 
 
 def _rows(sets: dict) -> list[tuple]:
-    """(label, set, field, metric, base field, item meta, mask: None | "low" | item indices)."""
+    """(label, set, field, metric, base field, item meta, mask: None | item indices)."""
     rows = []
     for name, views in PAIR_SETS.items():
         meta = sets[name]["items"]
@@ -516,8 +525,6 @@ def _rows(sets: dict) -> list[tuple]:
         f = f"batch3.rank.{view}"
         for k in RECALL_KS:
             rows.append((f"batch3 pool recall@{k} {view}", "batch3", f, f"recall{k}", "batch3.rank.gist_gist", pos, None))
-        rows.append((f"batch3 pool recall@{E5_LOW_RANK} {view}, e5-gist-low", "batch3", f, f"recall{E5_LOW_RANK}",
-                     "batch3.rank.gist_gist", pos, "low"))
     xl, xf = sets["xling"]["items"], "xling.rank.title_title"
     rows.append(("xling title P@1", "xling", xf, "p1", xf, xl, None))
     rows += [(f"xling title recall@{k}", "xling", xf, f"recall{k}", xf, xl, None) for k in RECALL_KS[1:]]
@@ -582,9 +589,8 @@ def _delta(kind, fn, v, bv, idx, meta) -> tuple[str, float | None, str | None]:
 def _row_lines(row: tuple, scores: dict) -> list[str]:
     label, name, field, kind, base_field, meta, mask = row
     base = scores[BASE]
-    keep = np.arange(len(meta)) if mask is None or mask == "low" else np.array(mask, dtype=int)
-    if mask == "low":
-        keep = keep[np.asarray(base["fields"]["batch3.rank.gist_gist"]) > E5_LOW_RANK]
+    keep = range(len(meta)) if mask is None else mask
+    idx_of = {s: np.array([i for i in keep if s in ("all", column(meta[i]["stratum"]))], dtype=int) for s in STRATA}
     fn = _metric(kind, meta)
     bt = _timing(base)
     lines = []
@@ -592,14 +598,12 @@ def _row_lines(row: tuple, scores: dict) -> list[str]:
         v, bv = r["fields"][field], base["fields"][base_field]
         cells, lower, why = [], {}, {}
         for s in STRATA:
-            idx = np.array([i for i in keep if s == "all" or meta[i]["stratum"] == s], dtype=int)
-            cells.append(_cell(kind, v, idx, meta, fn))
+            cells.append(_cell(kind, v, idx_of[s], meta, fn))
         for s in DELTA_STRATA:
-            idx = np.array([i for i in keep if s == "all" or meta[i]["stratum"] == s], dtype=int)
             if model == BASE and field == base_field:
                 cells.append("base")
                 continue
-            text, lower[s], why[s] = _delta(kind, fn, v, bv, idx, meta)
+            text, lower[s], why[s] = _delta(kind, fn, v, bv, idx_of[s], meta)
             cells.append(text)
         t = _timing(r)
         gate_cell = ("silver" if name in SILVER else "base" if model == BASE
@@ -626,9 +630,8 @@ def _note(sets: dict, scores: dict) -> str:
     e5_ranks = scores[BASE]["fields"]["batch3.rank.gist_gist"]
     low = sum(r > E5_LOW_RANK for r in e5_ranks)
     pool = len({p[s] for p in sets["batch3"]["items"] for s in "ab"})
-    low_note = f"{low} of {len(e5_ranks)} low at k={E5_LOW_RANK} in a pool of {pool}"
-    if not low:
-        low_note += " — the set cannot show misses"
+    low_note = (f"{low} of {len(e5_ranks)} positives rank below {E5_LOW_RANK} for the current path in a pool of "
+                f"{pool}" + ("" if low else " — the set cannot show misses"))
     return (f"\nΔ: paired bootstrap against e5-base on the same items ({N_BOOT} resamples of whole clusters, seed "
             f"{SEED}); the base is e5-base's gist–gist on that set where the set has one. Gist = production's "
             f"gist_text (correlation/verify.py:127): the extractor's English headline + English summary; on "
@@ -640,9 +643,9 @@ def _note(sets: dict, scores: dict) -> str:
             f"in the sweep). Pool recall@k: each batch-3 seed ranked against all {pool} batch-3 articles but itself "
             f"and its other positives; micro over the {len(e5_ranks)} labelled positives, cluster = seed. An "
             f"unlabelled pool article may truly be the same happening, so recall is a lower bound and precision is "
-            f"not reported. 'e5-gist-low' = positives e5-base gist–gist ranks below {E5_LOW_RANK}: {low_note}. "
-            f"xling recall@k: among all English titles of the same script. Strata: the pair's non-Latin script "
-            f"(hi = Devanagari). Counts are 'k of n' under 30.\n")
+            f"not reported. xling recall@k: among all English titles of the same script. Strata: the pair's non-Latin "
+            f"script (hi = Devanagari; other = every script without a column, so the strata add up to all). Counts "
+            f"are 'k of n' under 30.\n\n{low_note}\n")
 
 
 def table() -> None:
@@ -670,13 +673,40 @@ def table() -> None:
               f"{t['single_gist_ms'] / bt['single_gist_ms']:.2f} | {t['threads']:.0f} | {t['peak_rss_mb']:.0f} |")
 
 
+def truncation() -> None:
+    """Share of distinct texts longer than MAX_TOKENS (prefix and special tokens counted), so cut, per model,
+    view and the text's own script: tokenizers only, no forward pass (bench venv, offline)."""
+    from transformers import AutoTokenizer
+
+    with gzip.open(TEXTS, "rt") as f:
+        texts = json.load(f)
+    views: dict = {"gist": set(texts.pop("story"))}
+    for rows in texts.values():
+        for side in (s for row in rows for s in row.values()):
+            for view, t in side.items():
+                views.setdefault(view, set()).add(t)
+    cols = STRATA[1:]
+    print(f"| model | view | {' | '.join(cols)} |\n|" + "---|" * (2 + len(cols)))
+    for key, (hf_id, loader, prefix) in MODELS.items():
+        tok = AutoTokenizer.from_pretrained(hf_id, trust_remote_code=loader != "st", local_files_only=True)
+        for view, ts in sorted(views.items()):
+            ts = sorted(ts)
+            cut = [len(ids) > MAX_TOKENS for ids in tok([prefix + t for t in ts])["input_ids"]]
+            col = [column(SCRIPT_CODE.get(script_of(t), "other")) for t in ts]
+            cells = []
+            for c in cols:
+                n, k = col.count(c), sum(x for x, cc in zip(cut, col, strict=True) if cc == c)
+                cells.append("—" if not n else f"{k} of {n}" if n < 30 else f"{k / n:.1%} ({n})")
+            print(f"| {key} | {view} | " + " | ".join(cells) + " |")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "build" and sys.argv[2:] in ([], ["--force"]):
         build(force=sys.argv[2:] == ["--force"])
     elif cmd == "run" and len(sys.argv) == 3 and sys.argv[2] in MODELS:
         run(sys.argv[2])
-    elif cmd == "table":
-        table()
+    elif cmd in ("table", "truncation") and len(sys.argv) == 2:
+        {"table": table, "truncation": truncation}[cmd]()
     else:
-        raise SystemExit(f"usage: bench_embeddings.py build [--force] | run {{{','.join(MODELS)}}} | table")
+        raise SystemExit(f"usage: bench_embeddings.py build [--force] | run {{{','.join(MODELS)}}} | table | truncation")

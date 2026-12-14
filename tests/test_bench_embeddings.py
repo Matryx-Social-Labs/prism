@@ -8,7 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
+from correlation.verify import gist_text
 from tools.bench_embeddings import (
+    _batch3_ranks,
+    _gist,
     auc,
     boot_ci,
     gate,
@@ -131,6 +134,25 @@ def test_the_gate_cell_names_why_a_model_fails():
         "no: Tamil untestable (0 positives of 6)"
     assert verdict({**ok, "kn": -0.01}, {}, ms=10, base_ms=10) == "no: Kannada Δ lower bound -0.010"
     assert verdict(ok, {}, ms=31, base_ms=10) == "no: 3.1x e5-base ms"
+    assert verdict({**ok, "kn": float("nan")}, {}, ms=10, base_ms=10) == \
+        "no: Kannada untestable (CI undefined: every resample one-class)"
+
+
+def test_the_copied_gist_agrees_with_production():
+    for shared in ({"headline": "Dam opens", "headline_summary": "Gates raised."},
+                   {"headline_summary": "Gates raised."},
+                   {"headline": "Dam opens", "headline_summary": ""}):
+        assert _gist(shared, "ಅಣೆಕಟ್ಟು") == gist_text(shared, "ಅಣೆಕಟ್ಟು")
+
+
+def test_batch3_ranks_stay_aligned_with_their_positives():
+    # Seed s1's positive c1 ranks 1; seed s2's positive c2 ranks 2 (behind the distractor d).
+    vec = {"s1": [1, 0, 0], "c1": [0.9, 0.1, 0], "s2": [0, 1, 0], "d": [0, 0.9, 0.1], "c2": [0, 0.5, 0.5]}
+    items = [{"a": a, "b": b, "y": y} for a, b, y in
+             (("s2", "d", 0), ("s1", "c1", 1), ("s1", "d", 0), ("s2", "c2", 1))]
+    texts = [{"a": {"gist": p["a"]}, "b": {"gist": p["b"]}} for p in items]
+    enc = lambda ts: np.array([vec[t] for t in ts], dtype=float)  # noqa: E731
+    assert _batch3_ranks(enc, items, texts, "gist_gist") == [1, 2]
 
 
 def test_module_imports_without_torch_or_asyncpg():

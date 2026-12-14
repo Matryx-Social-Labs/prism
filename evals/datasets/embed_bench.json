@@ -2,7 +2,6 @@
  "note": "T-020 embedding bench: ids, labels, strata, clusters. No article text (see TEXTS).",
  "sets": {
   "batch3": {
-   "silver": false,
    "sampling": "tools/gold_same_happening BATCH_3_CROSSLINGUAL: labeller batch MGDmtLPZOdjy (2 humans, disputes excluded); seeds non-English founders, candidates English events at headline cosine >= 0.30. Texts read from production (read-only) on build day; cluster = seed.",
    "items": [
     {
@@ -1884,7 +1883,6 @@
    ]
   },
   "story_pairs": {
-   "silver": false,
    "sampling": "tools/gold_story_pairs: 1,147 adjudicated seed/candidate event pairs, 123 seeds drawn uniformly; each event read as its founding article's gist (earliest member when repairs moved the founder), from production; cluster = seed event.",
    "items": [
     {
@@ -14507,7 +14505,6 @@
    ]
   },
   "band": {
-   "silver": false,
    "sampling": "147 human-adjudicated band pairs (quito .context/audit2, labels S/D, U dropped): article vs record from the pipeline's candidate band, i.e. pairs e5-base already put close; texts from the band sheet (old bench out/sets.json); cluster = record.",
    "items": [
     {
@@ -15689,7 +15686,6 @@
    ]
   },
   "attach": {
-   "silver": true,
    "sampling": "SILVER: 300 attach candidates (quito .context/labels label_attaches_20260929T191327Z), label = production judge p(same) >= 0.8 / <= 0.3, middle dropped; the judge reads gists. Never gated.",
    "items": [
     {
@@ -17295,7 +17291,6 @@
    ]
   },
   "xling": {
-   "silver": true,
    "sampling": "SILVER: old bench cross-lingual titles: one non-Latin original title vs its English sibling, same production event; retrieval among that script's English titles. Never gated.",
    "items": [
     {
@@ -18279,7 +18274,6 @@
    ]
   },
   "story": {
-   "silver": true,
    "sampling": "SILVER: old bench story corpus, 4,396 record gists (judge-made shadow stories >= 5 members, <= 40 each, + 2,500 others, seed 7), 1,000 queries; cluster = story. Never gated.",
    "items": {
     "records": [
