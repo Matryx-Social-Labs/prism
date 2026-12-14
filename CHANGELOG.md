@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.150] - 2026-12-14
+
+### Added — an embedding bench on the human gold sets, and its result: keep e5-base (T-020)
+- **`tools/bench_embeddings.py`** (`build`, `run MODEL`, `table`) scores eight embedders on local CPU, one process each,
+  on the frozen manifest `evals/datasets/embed_bench.json` (ids and labels only; texts are rebuilt through the
+  read-only role and never committed). Differences are paired bootstraps by cluster against e5-base.
+- **Result, in `docs/ML-EVALUATION.md` §2.2:** no model on original text reaches the English-gist path; wire-copy
+  skipping is not testable with embeddings (use shingles or MinHash); story neighbours stay on e5-base (BGE-M3 and
+  Qwen3-0.6B gain only on pairs with a native-script title, at 3.35x and 7.60x the CPU); Tamil is untestable, so no
+  model could pass. D-16 stands. Question 2 (a fine-tuned encoder) waits for a GPU budget; nothing was rented.
+- Nothing in production changes.
+
 ## [0.0.141.149] - 2026-12-14
 
 ### Added — search shows the people and stories it finds by name, and pages on (T-037 phase 5)
