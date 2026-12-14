@@ -19,6 +19,16 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - The image gains the Postgres 18 client (from PGDG, key checked against a pinned checksum) and rclone.
 - Nothing runs until the four `BACKUP_S3_*` variables are set on the worker: until then, one log line.
 
+## [0.0.141.160] - 2026-12-14
+
+### Fixed — the API and the worker no longer start off a laptop with the console email provider (T-034-c)
+- **Why:** `PRISM_EMAIL_PROVIDER` defaults to `console`, which writes the whole email to the log instead of
+  sending it. A deploy that forgot the variable would have printed every sign-in link and six-digit code into
+  the logs, and nobody would have received an email.
+- **What:** with `PRISM_EMAIL_PROVIDER` unset or `console` and `PRISM_WEB_URL` not on localhost, the API refuses
+  to start, and so does the worker, before it schedules anything; both exit with an error that names the
+  variable. Set it to `resend` (with `RESEND_API_KEY`) on every deployed service. A laptop keeps `console`.
+
 ## [0.0.141.156] - 2026-12-14
 
 ### Added — `make eval`, the offline quality table (T-019 phase 1)
