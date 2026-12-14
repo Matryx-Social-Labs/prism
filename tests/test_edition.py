@@ -11,15 +11,18 @@ import uuid
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from api.schemas import ClaimOut, SpeakerClaims
 from common import outlets
+from common.config import get_settings
 from common.db import session_scope
 from common.languages import LANGUAGES
 from common.outlets import Outlet
 from correlation import edition
 from correlation.edition import EDITION_MAX, SUBJECT_CAP, headline, quote, select, window
+from enrichment.claims import speaker_key
+from enrichment.renderings import claim_key
 
 T = dt.datetime(2026, 12, 11, 12, 0, tzinfo=dt.UTC)
 
@@ -39,9 +42,10 @@ REG = {
 }
 
 
-def _row(n: int, slugs: list[str], subject: str | None = None, at: dt.datetime = T) -> dict:
+def _row(n: int, slugs: list[str], subject: str | None = "own", at: dt.datetime = T) -> dict:
+    """`subject` "own" gives the record a subject no other row has."""
     return {"id": str(uuid.UUID(int=n)), "source_slugs": slugs,
-            "subject_path": subject if subject is not None else f"s{n}.x", "last_updated_at": at}
+            "subject_path": f"s{n}.x" if subject == "own" else subject, "first_seen_at": at}
 
 
 def _ids(rows: list[dict]) -> list[str]:
@@ -77,6 +81,18 @@ def test_subject_cap_is_applied_while_walking_so_the_edition_still_fills():
     assert [r["subject"] for r in chosen[:2]] == ["politics", "politics"]
 
 
+def test_records_with_no_subject_are_not_capped_as_one_subject():
+    # Arrange
+    unplaced = [_row(n, ["a_en", "b_en"], subject=None) for n in range(1, 4)]
+
+    # Act
+    chosen = select(unplaced, REG)
+
+    # Assert
+    assert sorted(_ids(chosen)) == sorted(_ids(unplaced))
+    assert {r["subject"] for r in chosen} == {None}
+
+
 def test_outlets_are_publishers_not_feeds_and_raw_record_feeds_never_count():
     # Arrange
     one_publisher = _row(1, ["a_en", "a_kn"])
@@ -103,7 +119,7 @@ def test_a_quiet_day_is_not_padded_with_single_outlet_records():
     assert sorted(_ids(chosen)) == sorted(_ids(eligible))
 
 
-def test_ties_break_on_languages_then_recency_then_id():
+def test_ties_break_on_languages_then_first_seen_then_id():
     # Arrange
     later_high_id = _row(3, ["a_en", "b_en"], at=T + dt.timedelta(hours=1))
     two_languages = _row(5, ["a_en", "c_hi"], at=T)
@@ -160,12 +176,41 @@ def test_a_prism_written_title_is_never_printed():
     # Assert
     assert kn == {"text": "Outlet line", "lang": "en", "outlet": "Outlet b"}
     assert none is None
+    assert headline("en", bare, ("Outlet a", "en"), REG) is None, "a lead, but only Prism's words: none"
 
 
-def _claim(words: str, lang: str, speech: str = "direct") -> ClaimOut:
+def _line(lang: str, slug: str) -> dict:
+    return {"lang": lang, "title": f"{lang} line", "source_slug": slug}
+
+
+def test_with_no_lead_and_no_line_in_the_language_english_comes_first_then_the_first_code():
+    # Arrange
+    with_english = _record("Prism line", "prism", [_line("hi", "c_hi"), _line("as", "d_kn"), _line("en", "b_en")])
+    without = _record("Prism line", "prism", [_line("ta", "d_kn"), _line("hi", "c_hi")])
+
+    # Act
+    ta, kn = headline("ta", with_english, None, REG), headline("kn", without, None, REG)
+
+    # Assert
+    assert ta == {"text": "en line", "lang": "en", "outlet": "Outlet b"}
+    assert kn == {"text": "hi line", "lang": "hi", "outlet": "Outlet c"}, "no English: the first language code"
+
+
+def test_a_line_from_an_unregistered_source_is_never_printed():
+    # Arrange: no outlet to credit for the Hindi line
+    rec = _record("Prism line", "prism", [_line("hi", "gone_feed"), _line("en", "b_en")])
+
+    # Act
+    hi = headline("hi", rec, None, REG)
+
+    # Assert
+    assert hi == {"text": "en line", "lang": "en", "outlet": "Outlet b"}
+
+
+def _claim(words: str, lang: str, speech: str = "direct", *, translated: bool = False) -> ClaimOut:
     return ClaimOut(id=words[:4], quote_text=words, quote_start=0, quote_end=len(words), article_id="a",
                     source_name=f"Outlet {lang}", url=None, published_at="2026-12-11T10:00:00+00:00", lang=lang,
-                    speech=speech)
+                    speech=speech, translated=translated)
 
 
 def test_the_quote_is_direct_speech_in_the_readers_language_first():
@@ -173,16 +218,27 @@ def test_the_quote_is_direct_speech_in_the_readers_language_first():
     groups = [
         SpeakerClaims(speaker="Reported", claims=[_claim("he said that it would open", "hi", "reported")]),
         SpeakerClaims(speaker="Asha Rao", role="Mayor", claims=[_claim("We will open it", "en"),
-                                                                _claim("हम इसे खोलेंगे", "hi")]),
+                                                                _claim("हम इसे खोलेंगे", "hi", translated=True)]),
+        SpeakerClaims(speaker="Ravi Kumar", role="Engineer", claims=[_claim("पुल अगले हफ्ते खुलेगा", "hi")]),
     ]
 
     # Act
     hi, kn = quote(groups, "hi"), quote(groups, "kn")
 
-    # Assert
-    assert hi == {"text": "हम इसे खोलेंगे", "lang": "hi", "speaker": "Asha Rao", "role": "Mayor",
+    # Assert: the Hindi rendering of the mayor's words is an outlet's translation, never printed
+    assert hi == {"text": "पुल अगले हफ्ते खुलेगा", "lang": "hi", "speaker": "Ravi Kumar", "role": "Engineer",
                   "outlet": "Outlet hi", "published_at": "2026-12-11T10:00:00+00:00"}
     assert kn["text"] == "We will open it", "none in Kannada: the first direct quote"
+
+
+def test_an_outlets_translation_is_never_printed_as_the_speakers_words():
+    # Arrange
+    rendering = _claim("हम इसे खोलेंगे", "hi", translated=True)
+    groups = [SpeakerClaims(speaker="Asha Rao", claims=[rendering, _claim("We will open it", "en")])]
+
+    # Act / Assert
+    assert quote(groups, "hi")["text"] == "We will open it"
+    assert quote([SpeakerClaims(speaker="Asha Rao", claims=[rendering])], "hi") is None
 
 
 def test_no_direct_speech_means_no_quote():
@@ -230,7 +286,7 @@ class World:
         return slug
 
     async def record(self, s, seen: dt.datetime, slugs: list[str], *, title: str = "t",
-                     headlines: list[dict] | None = None, subject: str = "politics.x") -> str:
+                     headlines: list[dict] | None = None, subject: str | None = "politics.x") -> str:
         eid = str(uuid.uuid4())
         self.events.append(eid)
         projection = {"source_slugs": slugs, "headlines": headlines or [], "latest_published_at": seen.isoformat()}
@@ -241,7 +297,7 @@ class World:
         )
         return eid
 
-    async def report(self, s, event: str, slug: str, title: str, *, body: str = "x", said: dict | None = None) -> None:
+    async def report(self, s, event: str, slug: str, title: str, *, body: str = "x", said: dict | None = None) -> str:
         raw, art = str(uuid.uuid4()), str(uuid.uuid4())
         self.raws.append(raw)
         await s.execute(
@@ -257,6 +313,7 @@ class World:
             await s.execute(text("INSERT INTO enrichments (id, article_id, shared_fields) "
                                  "VALUES (gen_random_uuid(), :a, CAST(:sf AS jsonb))"),
                             {"a": art, "sf": json.dumps({"claims": [said]})})
+        return art
 
     async def story(self, s, members: list[str], *, status: str, anchored: bool) -> str:
         sid = str(uuid.uuid4())
@@ -303,15 +360,21 @@ START, END = window(DAY)
 EPS = dt.timedelta(microseconds=1)
 
 
+
+
+async def _pair(world: World, s) -> list[str]:
+    return [await world.source(s, "a", "en"), await world.source(s, "b", "en")]
+
+
 @pytest.mark.asyncio(loop_scope="session")
 async def test_candidates_are_first_seen_from_the_edition_hour_to_the_next(world):
     # Arrange
     async with session_scope() as s:
-        a, b = await world.source(s, "a", "en"), await world.source(s, "b", "en")
-        at_start = await world.record(s, START, [a, b])
-        before_end = await world.record(s, END - EPS, [a, b])
-        await world.record(s, START - EPS, [a, b])
-        await world.record(s, END, [a, b])
+        two = await _pair(world, s)
+        at_start = await world.record(s, START, two)
+        before_end = await world.record(s, END - EPS, two)
+        await world.record(s, START - EPS, two)
+        await world.record(s, END, two)
 
     # Act
     async with session_scope() as s:
@@ -321,27 +384,43 @@ async def test_candidates_are_first_seen_from_the_edition_hour_to_the_next(world
     assert {r["id"] for r in rows} == {at_start, before_end}
 
 
+@pytest.mark.asyncio(loop_scope="session")
+async def test_candidates_are_only_served_records(world):
+    # Arrange: a record wholly from raw-record feeds, and one of no source, are never served
+    async with session_scope() as s:
+        served = await world.record(s, START, await _pair(world, s))
+        await world.record(s, START, ["nvd", "cisa_kev"])
+        await world.record(s, START, [])
+
+    # Act
+    async with session_scope() as s:
+        rows = await edition.candidates(s, DAY)
+
+    # Assert
+    assert [r["id"] for r in rows] == [served]
+
+
 async def _two_record_day(world: World) -> dict:
-    """R1 (newer): an English lead headline, a Hindi outlet headline, a direct English quote, a judge-built
-    story of two records. R2: a shadow story holding it."""
+    """R1 (first seen later): an English lead headline, a Hindi outlet headline, a direct English quote, a
+    story of two records. R2: no subject, a story of three."""
     async with session_scope() as s:
         en, hi = await world.source(s, "en", "en"), await world.source(s, "hi", "hi")
         r1 = await world.record(s, START + dt.timedelta(hours=2), [en, hi], title="Bridge opens",
                                 headlines=[{"lang": "en", "title": "Bridge opens", "source_slug": en},
                                            {"lang": "hi", "title": "पुल खुला", "source_slug": hi}])
-        r2 = await world.record(s, START + dt.timedelta(hours=1), [en, hi], title="Rain", subject="weather.x",
+        r2 = await world.record(s, START + dt.timedelta(hours=1), [en, hi], title="Rain", subject=None,
                                 headlines=[{"lang": "en", "title": "Rain", "source_slug": en}])
-        sibling = await world.record(s, START - dt.timedelta(days=3), [en])
+        older = [await world.record(s, START - dt.timedelta(days=3), [en]) for _ in range(3)]
         said = {"speaker": "Asha Rao", "quote_text": "We will open the bridge next week"}
         await world.report(s, r1, en, "Bridge opens",
                            body='Asha Rao said, "We will open the bridge next week," at the site.', said=said)
         await world.report(s, r1, hi, "पुल खुला")
-        story = await world.story(s, [r1, sibling], status="active", anchored=True)
-        await world.story(s, [r2], status="shadow", anchored=False)
+        story1 = await world.story(s, [r1, older[0]], status="active", anchored=True)
+        story2 = await world.story(s, [r2, *older[1:]], status="active", anchored=True)
     async with session_scope() as s:
-        chosen = select(await edition.candidates(s, DAY), await outlets.registry(s))
-        docs = await edition.build(s, DAY, chosen)
-    return {"r1": r1, "r2": r2, "story": story, "docs": docs}
+        docs = await edition.edition(s, DAY)
+        outlets_read = (await outlets.monitored(s)).outlets
+    return {"r1": r1, "r2": r2, "stories": (story1, story2), "docs": docs, "outlets_read": outlets_read}
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -360,14 +439,103 @@ async def test_every_language_gets_the_same_items_with_its_own_headline(world):
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_an_item_names_its_story_and_a_shadow_story_is_left_out(world):
+async def test_the_document_carries_its_day_language_and_the_outlets_prism_reads(world):
+    # Arrange / Act
+    day = await _two_record_day(world)
+    hi = day["docs"]["hi"]
+    r1, r2 = hi["items"]
+
+    # Assert
+    assert (hi["date"], hi["lang"]) == (DAY.isoformat(), "hi")
+    assert hi["outlets_read"] == day["outlets_read"] > 0
+    assert r1["latest_published_at"] == (START + dt.timedelta(hours=2)).isoformat()
+    assert (r1["subject"], r2["subject"]) == ("politics", None)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_each_item_names_its_own_story_and_its_developments(world):
     # Arrange / Act
     day = await _two_record_day(world)
     r1, r2 = day["docs"]["en"]["items"]
 
     # Assert
-    assert r1["story"] == {"slug": day["story"], "name": "Story 1", "developments": 2}
-    assert r2["story"] is None
+    assert r1["story"] == {"slug": day["stories"][0], "name": "Story 1", "developments": 2}
+    assert r2["story"] == {"slug": day["stories"][1], "name": "Story 2", "developments": 3}
+
+
+async def _story_item(world: World, status: str, *, anchored: bool, cycle: bool = False) -> dict:
+    """The edition's one item, its record in a story of two (`cycle`: merged into a story merged back)."""
+    async with session_scope() as s:
+        eid = await world.record(s, START, await _pair(world, s))
+        sibling = await world.record(s, START - dt.timedelta(days=3), [])
+        slug = await world.story(s, [eid, sibling], status=status, anchored=anchored)
+        if cycle:
+            other = await world.story(s, [], status="active", anchored=False)
+            await s.execute(text("UPDATE stories a SET merged_into = b.id FROM stories b "
+                                 "WHERE (a.slug, b.slug) IN ((:x, :y), (:y, :x))"), {"x": slug, "y": other})
+    async with session_scope() as s:
+        (item,) = (await edition.edition(s, DAY))["en"]["items"]
+    return item
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_shadow_story_grouped_before_the_judge_is_left_out(world):
+    assert (await _story_item(world, "shadow", anchored=False))["story"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_judge_built_shadow_story_is_left_out(world):
+    assert (await _story_item(world, "shadow", anchored=True))["story"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_story_that_does_not_resolve_leaves_the_item_without_one(world):
+    # Arrange / Act: a merge cycle makes the story lookup raise
+    item = await _story_item(world, "active", anchored=True, cycle=True)
+
+    # Assert
+    assert item["story"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_quote_judged_an_outlets_translation_is_not_printed(world, monkeypatch):
+    # Arrange: the verdicts are on, as the record page reads them, and judge the only quote a translation
+    monkeypatch.setattr(get_settings(), "prism_quote_verdicts", True)
+    words = "We will open the bridge next week"
+    async with session_scope() as s:
+        a, b = await _pair(world, s)
+        eid = await world.record(s, START, [a, b])
+        art = await world.report(s, eid, a, "t", body=f'Asha Rao said, "{words}," at the site.',
+                                 said={"speaker": "Asha Rao", "quote_text": words})
+        await s.execute(text("INSERT INTO claim_verdicts (event_id, speaker_key, card_hash, verdicts) "
+                             "VALUES (:e, :k, 'h', CAST(:v AS jsonb))"),
+                        {"e": eid, "k": speaker_key("Asha Rao"), "v": json.dumps({"spoken": {claim_key(art, words): 0.0}})})
+
+    # Act
+    async with session_scope() as s:
+        (item,) = (await edition.edition(s, DAY))["en"]["items"]
+
+    # Assert
+    assert item["quote"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_record_merged_or_deleted_after_selection_is_left_out(world):
+    # Arrange
+    async with session_scope() as s:
+        two = await _pair(world, s)
+        kept, merged = await world.record(s, START, two), await world.record(s, START, two)
+    async with session_scope() as s:
+        reg = await outlets.registry(s)
+        chosen = select(await edition.candidates(s, DAY), reg)
+        await s.execute(text("UPDATE events SET merged_into = :k WHERE id = :m"), {"k": kept, "m": merged})
+        gone = {**chosen[0], "id": str(uuid.uuid4())}
+
+        # Act
+        docs = await edition.build(s, DAY, [*chosen, gone], reg)
+
+    # Assert
+    assert [i["id"] for i in docs["en"]["items"]] == [kept]
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -389,26 +557,41 @@ async def test_an_empty_day_is_written_and_an_unwritten_day_reads_none(world):
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_the_version_bumps_only_when_the_body_changes(world):
+async def test_only_the_language_whose_body_changed_gets_a_new_version(world):
     # Arrange
     world.days.append(DAY)
     async with session_scope() as s:
-        a, b = await world.source(s, "a", "en"), await world.source(s, "b", "en")
-        eid = await world.record(s, START, [a, b], headlines=[{"lang": "en", "title": "One", "source_slug": a}])
+        a, b = await world.source(s, "a", "en"), await world.source(s, "b", "hi")
+        eid = await world.record(s, START, [a, b], headlines=[{"lang": "en", "title": "One", "source_slug": a},
+                                                              {"lang": "hi", "title": "एक", "source_slug": b}])
 
     # Act
     async with session_scope() as s:
         first = await edition.write_editions(s, DAY, T)
     async with session_scope() as s:
         again = await edition.write_editions(s, DAY, T + dt.timedelta(minutes=10))
-        same = await edition.read_edition(s, DAY, "en")
-        await s.execute(text("UPDATE events SET projection = jsonb_set(projection, '{headlines,0,title}', '\"Two\"') "
+        await s.execute(text("UPDATE events SET projection = jsonb_set(projection, '{headlines,1,title}', '\"दो\"') "
                              "WHERE id = :i"), {"i": eid})
     async with session_scope() as s:
         changed = await edition.write_editions(s, DAY, T + dt.timedelta(minutes=20))
-        bumped = await edition.read_edition(s, DAY, "en")
+        en, hi = await edition.read_edition(s, DAY, "en"), await edition.read_edition(s, DAY, "hi")
 
     # Assert
-    assert (first, again, changed) == (len(LANGUAGES), 0, len(LANGUAGES))
-    assert (same["version"], same["updated_at"]) == (1, T.isoformat())
-    assert bumped["version"] == 2 and bumped["items"][0]["headline"]["text"] == "Two"
+    assert (first, again, changed) == (len(LANGUAGES), 0, 1)
+    assert (en["lang"], en["version"], en["updated_at"]) == ("en", 1, T.isoformat())
+    assert (hi["lang"], hi["version"]) == ("hi", 2)
+    assert hi["items"][0]["headline"]["text"] == "दो"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_write_waits_for_another_writer_of_the_same_day(world):
+    # Arrange: another writer holds the day's lock
+    world.days.append(DAY)
+    async with session_scope() as holder:
+        await holder.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"edition:{DAY.isoformat()}"})
+
+        # Act / Assert
+        with pytest.raises(DBAPIError, match="lock timeout"):
+            async with session_scope() as writer:
+                await writer.execute(text("SET LOCAL lock_timeout = '300ms'"))
+                await edition.write_editions(writer, DAY, T)

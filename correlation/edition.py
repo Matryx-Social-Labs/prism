@@ -21,24 +21,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.hubs import record_sources
 from api.queries.listing import CVE_ONLY_JSON, SERVED
-from api.queries.records import event_story_slug, group_claims
+from api.queries.records import event_claim_verdicts, event_story_slug, group_claims
 from api.queries.stories import _lead_outlets, _resolve_story, story_counts, story_members
 from api.routes.hubs import IST
 from api.schemas import SpeakerClaims
 from common import outlets
-from common.db import session_scope
+from common.db import session_scope, wait_for_xact_lock
 from common.languages import LANGUAGES
 from common.outlets import RAW_RECORD_FEEDS, RECORD_MIN_OUTLETS, Outlet, publishers_of
 from enrichment.claims import dedupe_sources
 
 EDITION_HOUR = 6  # IST: the edition covers the 24 hours before it, whenever it is written
 EDITION_MAX = 7
-SUBJECT_CAP = 2  # records from one subject root
+SUBJECT_CAP = 2  # records from one subject root; a record with no subject is not capped
 UNVERSIONED = ("version", "updated_at")  # what write_editions adds; a change elsewhere bumps the version
 
 _CANDIDATES = text(
     f"""
-    SELECT l.event_id::text AS id, l.source_slugs, l.subject_path, l.last_updated_at
+    SELECT l.event_id::text AS id, l.source_slugs, l.subject_path, l.first_seen_at
     FROM event_listing l
     WHERE l.first_seen_at >= :start AND l.first_seen_at < :end AND {SERVED}
     """
@@ -47,7 +47,7 @@ _RECORDS = text(
     """
     SELECT id::text AS id, title, headline_by, projection -> 'headlines' AS headlines,
            projection ->> 'latest_published_at' AS latest_published_at
-    FROM events WHERE id = ANY(CAST(:ids AS uuid[]))
+    FROM events WHERE id = ANY(CAST(:ids AS uuid[])) AND merged_into IS NULL
     """
 )
 _UPSERT = text(
@@ -77,39 +77,40 @@ def _counted(row, reg: dict[str, Outlet]) -> dict:
     # T-014: count origins here once built
     languages = {reg[s].language or "en" for s in slugs if s in reg and s not in RAW_RECORD_FEEDS}
     return {**row, "outlets": len(publishers_of(slugs, reg)), "languages": len(languages),
-            "subject": (row["subject_path"] or "").split(".")[0]}
+            "subject": row["subject_path"].split(".")[0] if row["subject_path"] else None}
 
 
 def select(rows, reg: dict[str, Outlet]) -> list[dict]:
-    """Most outlets first, then most languages, then the latest, then id; from two outlets
-    up, at most SUBJECT_CAP a subject, at most EDITION_MAX. A quiet day prints fewer."""
+    """Most outlets first, then most languages, then the latest first seen, then id; from two
+    outlets up, at most SUBJECT_CAP a subject, at most EDITION_MAX. A quiet day prints fewer.
+    first_seen_at, not last_updated_at: Prism rewrites that on every rebuild, which reshuffled ties."""
     counted = [r for r in (_counted(r, reg) for r in rows) if r["outlets"] >= RECORD_MIN_OUTLETS]
-    counted.sort(key=lambda r: (-r["outlets"], -r["languages"], -r["last_updated_at"].timestamp(), r["id"]))
+    counted.sort(key=lambda r: (-r["outlets"], -r["languages"], -r["first_seen_at"].timestamp(), r["id"]))
     chosen: list[dict] = []
     per_subject: Counter[str] = Counter()
     for r in counted:
         if len(chosen) == EDITION_MAX:
             break
-        if per_subject[r["subject"]] < SUBJECT_CAP:
+        if r["subject"] is None or per_subject[r["subject"]] < SUBJECT_CAP:
             per_subject[r["subject"]] += 1
             chosen.append(r)
     return chosen
 
 
 def _printed(h: dict, reg: dict[str, Outlet]) -> dict:
-    slug = h.get("source_slug")
-    return {"text": h["title"], "lang": h.get("lang"), "outlet": reg[slug].name if slug in reg else None}
+    return {"text": h["title"], "lang": h.get("lang"), "outlet": reg[h["source_slug"]].name}
 
 
 def headline(lang: str, rec, lead: tuple[str, str | None] | None, reg: dict[str, Outlet]) -> dict | None:
     """The lead outlet's own title in `lang`, else an outlet's headline in `lang`, else the
     lead's as printed. A Prism-written title is never printed: an outlet's line instead,
-    English first, else none."""
+    English first, else the first language code, else none. A line from a source no longer
+    registered has no outlet to credit and is skipped."""
     own = None if rec["headline_by"] == "prism" or lead is None else {"text": rec["title"], "lang": lead[1],
                                                                        "outlet": lead[0]}
     if own and own["lang"] == lang:
         return own
-    lines = [h for h in rec["headlines"] or [] if isinstance(h, dict) and h.get("title")]
+    lines = [h for h in rec["headlines"] or [] if isinstance(h, dict) and h.get("title") and h.get("source_slug") in reg]
     in_lang = next((h for h in lines if h.get("lang") == lang), None)
     if in_lang:
         return _printed(in_lang, reg)
@@ -120,8 +121,9 @@ def headline(lang: str, rec, lead: tuple[str, str | None] | None, reg: dict[str,
 
 
 def quote(groups: list[SpeakerClaims], lang: str) -> dict | None:
-    """One quote in the speaker's words as printed: direct speech only, in `lang` when there is one."""
-    direct = [(g, c) for g in groups for c in g.claims if c.speech == "direct"]
+    """One quote in the speaker's words as printed: direct speech, never an outlet's translation
+    (spec 01 rule 6), and among those in `lang` when there is one."""
+    direct = [(g, c) for g in groups for c in g.claims if c.speech == "direct" and not c.translated]
     pick = next(((g, c) for g, c in direct if c.lang == lang), direct[0] if direct else None)
     if pick is None:
         return None
@@ -148,19 +150,20 @@ async def _stories(db: AsyncSession, ids: list[str]) -> dict[str, dict]:
             for (eid, s), c in zip(found.items(), counts, strict=True)}
 
 
-async def build(db: AsyncSession, day: date, chosen: list[dict]) -> dict[str, dict]:
-    """The document for every language; each chosen record's own rows read once."""
+async def build(db: AsyncSession, day: date, chosen: list[dict], reg: dict[str, Outlet]) -> dict[str, dict]:
+    """The document for every language; each chosen record's own rows read once. A record merged
+    or deleted since it was chosen is left out."""
     ids = [r["id"] for r in chosen]
-    reg = await outlets.registry(db)
     records = {r["id"]: r for r in (await db.execute(_RECORDS, {"ids": ids})).mappings()}
     leads = await _lead_outlets(db, ids)
     sources: dict[str, list] = {}
     for r in await record_sources(db, ids):
         sources.setdefault(str(r["event_id"]), []).append(r)
-    said = {eid: group_claims(dedupe_sources(sources.get(eid, []))) for eid in ids}
+    # As the record page calls it, so a quote judged an outlet's translation is marked as one.
+    said = {eid: group_claims(dedupe_sources(sources.get(eid, [])), await event_claim_verdicts(db, eid)) for eid in ids}
     stories = await _stories(db, ids)
     outlets_read = (await outlets.monitored(db)).outlets
-    present = [r for r in chosen if r["id"] in records]  # deleted since it was selected: left out
+    present = [r for r in chosen if r["id"] in records]
     return {
         lang: {"date": day.isoformat(), "lang": lang, "outlets_read": outlets_read, "items": [
             {"id": r["id"], "subject": r["subject"] or None, "outlets": r["outlets"], "languages": r["languages"],
@@ -174,12 +177,14 @@ async def build(db: AsyncSession, day: date, chosen: list[dict]) -> dict[str, di
 
 
 async def edition(db: AsyncSession, day: date) -> dict[str, dict]:
-    return await build(db, day, select(await candidates(db, day), await outlets.registry(db)))
+    reg = await outlets.registry(db)
+    return await build(db, day, select(await candidates(db, day), reg), reg)
 
 
 async def write_editions(db: AsyncSession, day: date, now: datetime) -> int:
     """Store every language's document; a language's version bumps only when its body changed.
-    Returns how many were written."""
+    Returns how many were written. The day's lock first: a worker and a CLI run never write one version twice."""
+    await wait_for_xact_lock(db, f"edition:{day.isoformat()}")
     stored = {r.lang: r for r in await db.execute(text("SELECT lang, version, body FROM editions WHERE date = :d"),
                                                   {"d": day})}
     written = 0
