@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.122] - 2026-12-14
+
+### Added — the rule that picks the day's edition, and the table that will hold it (T-038 phase 1)
+Nothing is scheduled or served yet: no reader sees a change.
+- **The selection rule** (`correlation/edition.py`): from the stories first seen in the 24 hours before 06:00 IST,
+  the most-reported first (distinct outlets, then distinct languages, then newest), at most 7, at most 2 from
+  one subject, never a story only one outlet reported. A quiet day gives fewer; nothing is added to fill it.
+- **One document per language, the same stories in the same order in each.** Each item carries the lead outlet's
+  own headline (an outlet's line in the reader's language when there is one; never a line Prism wrote), the
+  outlet and language counts, one quote in direct speech with its speaker (never an outlet's translation where
+  the quote check marks one), and the running story it belongs to. No reading time: it is left out, not guessed.
+- **Table `editions`** (migration `4a8095046378`): one row per date and language, with a version that goes up
+  only when the document changes.
+- `uv run python -m correlation.edition --date YYYY-MM-DD` prints the day's documents and writes nothing;
+  `--write` stores them.
+
 ## [0.0.141.121] - 2026-12-14
 
 ### Added — sessions know their device, and a phone app can sign in and manage them (T-034 phase 1)
