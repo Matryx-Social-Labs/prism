@@ -579,6 +579,24 @@ off-title guard passes them), and 26 of them embedded together into one record. 
 there is a summary to fall back to; measured on 25,287 pages it flags the 72 short-video pages and
 10 others (live blogs, a trains list, appointment lists).
 
+**Structured bodies and site furniture, flag `PRISM_FETCH_QUALITY`** (off | shadow | on, T-029): the
+fetched page's schema.org JSON-LD is read first (`_ld_body`): a NewsArticle / Article /
+ReportageNewsArticle `articleBody`, or a LiveBlogPosting's body then each `liveBlogUpdate` headline and
+body in order. Entities are resolved as often as the CMS escaped them (NDTV twice); an HTML body keeps
+only the text inside its elements (Prajavani writes related headlines as bare text between them).
+Measured 2026-12-14 on 12 pages an outlet: Inc42's JSON-LD carries 457 words where trafilatura reads
+its course adverts (140; Inc42 is 97% snippet). Then a site's measured furniture lines are removed as
+whole lines, exact strings only (`_FURNITURE_LINES`: Prajavani's promo and app lines, Amar Ujala's
+label lines and tails; no Aaj Tak rule), plus a leading `{"_id":…,"slug":…}` metadata object with the
+headline and timestamp under it (Amar Ujala, 108 of 200 texts). The JSON-LD text must pass the guards
+trafilatura's text passes (off-title, headline list, at least the summary) and a 400-character floor
+even without a summary; failing that, trafilatura's text without furniture under the same guards;
+failing that, today's text. The tier stays `direct`; og-image and meta still come from the page.
+Shadow stores today's text and logs one `fulltext_fetch_quality` line an article (`host`,
+`would_win` jsonld | trafilatura | none, `ld_chars`, `trafilatura_chars`, `stripped_chars`); on stores
+the new text and logs that line at debug. Read the shadow log before on: a site whose articleBody is a
+truncated teaser over 400 characters shows as `jsonld` with `ld_chars` well under `trafilatura_chars`.
+
 The og-image comes free from the same fetch's metadata — never a separate request
 (`enrichment/fulltext.py:66-67`).
 
