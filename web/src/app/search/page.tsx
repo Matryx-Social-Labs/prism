@@ -100,11 +100,11 @@ function StoryGroup({ story, items }: { story: SearchStory; items: FeedItem[] })
           {latest && <><span className="p-meta__sep" /><span className="p-meta__prov">latest {shortDate(latest)} {istTime(latest)}</span></>}
         </span>
       </div>
-      <h2 className="text-balance" style={{ font: "var(--t-title)" }}>
+      <h3 className="text-balance" style={{ font: "var(--t-title)" }}>
         <Link href={`/trending/${story.slug}`} rel={followRel(verified)} className="underline-offset-4 hover:underline" style={{ color: "var(--ink)" }}>
           {story.label}
         </Link>
-      </h2>
+      </h3>
       {items.length > 0 && <StoryTimeline story={{ developments, cast: [] }} mode="related" />}
     </li>
   );
@@ -118,11 +118,10 @@ function SearchInner() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [found, setFound] = useState<Found>(NOTHING);
   const { items: results, stories, nextBefore, people } = found;
-  // A page past the first: busy in place, and a failure the reader can retry.
-  const [paging, setPaging] = useState(false);
-  const [pageFailed, setPageFailed] = useState(false);
-  // The query `found` belongs to, so a page that lands after the reader moved on is dropped.
-  const foundFor = useRef("");
+  // A page past the first: busy in place, or failed and open to a retry.
+  const [pageState, setPageState] = useState<"idle" | "busy" | "failed">("idle");
+  // Bumped on every change of the box, so a page that lands after the reader moved on is dropped.
+  const asking = useRef(0);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   // A rejected search is NOT the same as no results: without this flag every
@@ -160,11 +159,10 @@ function SearchInner() {
 
   useEffect(() => {
     const term = q.trim();
-    setPaging(false);
-    setPageFailed(false);
+    asking.current += 1;
+    setPageState("idle");
     if (term.length < 2) {
       setFound(NOTHING);
-      foundFor.current = "";
       setSearched(false);
       setFailed(false);
       // Clearing the box mid-flight used to strand `loading` at true: the
@@ -182,7 +180,6 @@ function SearchInner() {
         const page = await searchEvents(term);
         if (cancelled) return;
         setFound(page);
-        foundFor.current = term;
         setResultsTerm(term);
         setSearched(true);
         router.replace(`/search?q=${encodeURIComponent(term)}`, { scroll: false });
@@ -190,7 +187,6 @@ function SearchInner() {
         // A network failure REJECTS (searchEvents only swallows !res.ok).
         if (!cancelled) {
           setFound(NOTHING);
-          foundFor.current = "";
           setFailed(true);
         }
       } finally {
@@ -204,13 +200,12 @@ function SearchInner() {
   }, [q, router]);
 
   async function loadMore() {
-    const asked = foundFor.current;
-    if (paging || !nextBefore || !asked) return;
-    setPaging(true);
-    setPageFailed(false);
+    const asked = asking.current;
+    if (pageState === "busy" || !nextBefore) return;
+    setPageState("busy");
     try {
-      const page = await searchEvents(asked, nextBefore);
-      if (foundFor.current !== asked) return;
+      const page = await searchEvents(resultsTerm, nextBefore);
+      if (asking.current !== asked) return;
       setFound((held) => {
         const ids = new Set(held.items.map((i) => i.id));
         return {
@@ -220,10 +215,9 @@ function SearchInner() {
           nextBefore: page.nextBefore,
         };
       });
+      setPageState("idle");
     } catch {
-      if (foundFor.current === asked) setPageFailed(true);
-    } finally {
-      if (foundFor.current === asked) setPaging(false);
+      if (asking.current === asked) setPageState("failed");
     }
   }
 
@@ -236,11 +230,9 @@ function SearchInner() {
   // sank below broad stories that merely mention it (audit 2026-09-27).
   const shown = useMemo(() => results.filter((r) => underNav(group, r)), [results, group]);
   const blocks = useMemo(() => searchBlocks(shown, stories), [shown, stories]);
-  // Stories found by their own name, never one already grouped among the records.
-  const storyMatches = useMemo(() => {
-    const grouped = new Set(stories.map((s) => s.slug));
-    return found.storyMatches.filter((s) => !grouped.has(s.slug));
-  }, [found.storyMatches, stories]);
+  // Stories found by their own name, as served: the API leaves out the first page's groups, and one a later
+  // page groups stays here rather than move above the reader.
+  const { storyMatches } = found;
   const anything = results.length > 0 || people.length > 0 || storyMatches.length > 0;
   const settled = searched && !loading && !failed;
 
@@ -305,6 +297,24 @@ function SearchInner() {
           </div>
         )}
 
+        {settled && people.length > 0 && (
+          <section aria-labelledby="people-title" className="grid gap-2.5">
+            <SectionHead id="people-title" title="People and organisations" />
+            <ul className="flex flex-wrap gap-1.5">
+              {people.map((p) => (
+                <li key={p.slug}><Link href={entityHref(p.slug)} prefetch={false} className="p-chip">{p.name}</Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {settled && storyMatches.length > 0 && (
+          <section aria-labelledby="stories-title" className="grid gap-2.5">
+            <SectionHead id="stories-title" title="Stories" />
+            <ol className="p-print grid gap-2.5">
+              {storyMatches.map((s) => <StoryGroup key={s.slug} story={s} items={[]} />)}
+            </ol>
+          </section>
+        )}
         <section aria-label="Results" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {loading && <p className="p-count py-6" role="status">Searching…</p>}
           {!loading && failed && (
@@ -314,24 +324,6 @@ function SearchInner() {
             <EmptyState title={<>Nothing found for &ldquo;{term}&rdquo;.</>}>
               Search reads every story&rsquo;s headline, summary and the names in it. Try fewer words or a name.
             </EmptyState>
-          )}
-          {settled && people.length > 0 && (
-            <section aria-labelledby="people-title" className="grid gap-2.5">
-              <SectionHead id="people-title" title="People and organisations" />
-              <ul className="flex flex-wrap gap-1.5">
-                {people.map((p) => (
-                  <li key={p.slug}><Link href={entityHref(p.slug)} prefetch={false} className="p-chip">{p.name}</Link></li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {settled && storyMatches.length > 0 && (
-            <section aria-labelledby="stories-title" className="grid gap-2.5">
-              <SectionHead id="stories-title" title="Stories" />
-              <ol className="p-print grid gap-2.5">
-                {storyMatches.map((s) => <StoryGroup key={s.slug} story={s} items={[]} />)}
-              </ol>
-            </section>
           )}
           {settled && results.length > 0 && (
             <>
@@ -351,12 +343,16 @@ function SearchInner() {
           )}
           {settled && nextBefore && (
             <div className="grid justify-items-start gap-2.5 pt-2">
-              {pageFailed && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
+              {pageState === "failed" && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
               {/* aria-disabled, not disabled: a disabled button drops the focus the reader pressed it with. */}
-              <button type="button" onClick={loadMore} className="p-btn p-btn--secondary" aria-disabled={paging} aria-busy={paging}>
-                More results
+              <button type="button" onClick={loadMore} className="p-btn p-btn--secondary" aria-disabled={pageState === "busy"} aria-busy={pageState === "busy"}>
+                {pageState === "busy" ? "Loading…" : "More results"}
               </button>
             </div>
+          )}
+          {/* Announces what a further page added; there from the first page, so a live region exists to change. */}
+          {settled && results.length > 0 && (
+            <p role="status" className="sr-only">{shown.length} {shown.length === 1 ? "result" : "results"} shown</p>
           )}
         </section>
       </div>

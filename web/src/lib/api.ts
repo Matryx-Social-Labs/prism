@@ -521,8 +521,7 @@ export interface SearchResult {
 
 /** One page of matches; `before` is the previous page's `nextBefore`. */
 export async function searchEvents(q: string, before?: string): Promise<SearchResult> {
-  const query = before ? { q, before } : { q };
-  const { data, response } = await api.GET("/api/v1/search", { params: { query }, cache: "no-store" });
+  const { data, response } = await api.GET("/api/v1/search", { params: { query: { q, before } }, cache: "no-store" });
   if (!response.ok || !data) {
     // A later page that fails is an error the reader can retry, never "no more results".
     if (before) throw new Error(`search page: HTTP ${response.status}`);

@@ -274,6 +274,13 @@ describe("searchEvents", () => {
     expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~t~a`);
   });
 
+  // A real cursor carries the time's "+": sent raw, the API would read a space.
+  it("sends a real cursor with its + and : escaped", async () => {
+    const f = serve({ items: [], stories: [] });
+    await searchEvents("q", "0~2026-12-10T00:00:00+00:00~r1");
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~2026-12-10T00%3A00%3A00%2B00%3A00~r1`);
+  });
+
   // A later page that fails is an error the reader can retry, never "no more results".
   it("throws when a later page fails", async () => {
     serve("x", 429);
