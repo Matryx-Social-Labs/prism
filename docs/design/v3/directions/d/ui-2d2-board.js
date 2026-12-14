@@ -14,7 +14,9 @@
   var CHECKED = 'Word for word, checked against the article'; // the live quote card's check line (brief §4.3)
   var BRAND = ['Follow the story, not the headlines.', 'One page per story from the outlets Prism monitors, in English and Indian languages: who said what, word for word, and who covered it. Free to read.'];
   var LONG_QUOTE = 'Test quote, not from any report: words long enough that they cannot be printed whole on a card at the least headline size, so the card leaves the quote off and is the record\'s card instead, because a quote is printed whole or not at all. These words go on to fill the field: a second sentence, then a third, so that at forty pixels on a twelve-hundred-pixel card they still need more lines than the card has room for between its label and its foot. A fourth sentence adds more of the same, and a fifth makes sure of it: these test words are here only to be too long, so the reader of a chat sees the record\'s card and never a quote cut short or ended with three dots.';
-  function count(k, l) { return k === 1 ? '<span class="cd-ring" aria-hidden="true"></span>' + esc(t('oneSource', null, 'en')) : esc(t('countSentence', { k: k, l: l }, 'en')); }
+  function count(k, l) { // a figure never parted from its noun (critic M16)
+    return k === 1 ? '<span class="cd-ring" aria-hidden="true"></span>' + esc(t('oneSource', null, 'en')) : esc(t('countSentence', { k: k, l: l }, 'en')).replace(/(\d[\d,]*) /g, '$1\u00a0');
+  }
   function editionOf(title) { return D().edition.concat(D().chart).filter(function (x) { return (x.outletHeadlines || []).some(function (h) { return h.title === title; }); })[0]; }
   function kinds() {
     var R = D().record, ur = R.outletHeadlines.filter(function (h) { return h.lang === 'ur'; })[0], L = D().stress.longestRealHeadline, Lr = editionOf(L.title), one = D().stress.oneOutletRecord, q = R.quotes[0];
@@ -29,32 +31,34 @@
       brand: { head: BRAND[0], lang: 'en', line: BRAND[1], foot: '' }
     };
   }
-  function cwm() { return '<span class="cd-wm" aria-hidden="true">' + UI.mark() + '<span><i>read</i>' + esc(P.brand.name) + '<i>.news</i></span></span>'; }
-  // a card: o = {w, h, theme, tall, ig, scale}; the card is an image: one label for what it shows
+  function cwm(id) { return '<span class="cd-wm" aria-hidden="true" id="' + id + '">' + UI.mark() + '<span><i>read</i>' + esc(P.brand.name) + '<i>.news</i></span></span>'; }
+  // a card: o = {w, h, theme, tall, ig, scale}; the card is an image named by its own words, each in its own language:
+  // the card's lang is the headline's, the label and foot say lang="en" (F20, a11y M)
   UI.card = function (k, o) {
-    var c = kinds()[k], cls = 'cd' + (o.tall ? ' cd--tall' : '') + (o.ig ? ' cd--ig' : '');
-    var head = c.quote ? '<blockquote class="cd-head cd-q"' + la(c.lang) + '>“' + esc(c.quote) + '”</blockquote>' : '<p class="cd-head"' + la(c.lang) + '>' + esc(c.head) + '</p>';
-    var alt = (c.quote ? '“' + c.quote + '” ' : (c.head || '') + '. ') + (c.label || '') + '. readPrism.news';
-    return '<div class="' + cls + '" data-k="' + k + '" data-theme="' + (o.theme || 'dark') + '" lang="en" dir="ltr" role="img" aria-label="' + esc(alt) + '" style="width:' + o.w + 'px;height:' + o.h + 'px' +
-      (o.scale ? ';transform:scale(' + o.scale + ')' : '') + '"><div class="cd-base">' + head + (c.label ? '<p class="cd-label"' + (c.open ? ' data-open-string="T-046"' : '') + '>' + esc(c.label) + '</p>' : '') +
-      (c.line ? '<p class="cd-label cd-line"' + (c.open ? ' data-open-string="T-046"' : '') + '>' + esc(c.line) + '</p>' : '') + '</div>' + (o.ig ? '<span class="cd-sp"></span>' : '') +
-      '<div class="cd-foot"><span class="cd-n">' + c.foot + '</span>' + cwm() + '</div></div>';
+    var c = kinds()[k], cls = 'cd' + (o.tall ? ' cd--tall' : '') + (o.ig ? ' cd--ig' : ''), hid = U.id('cdh'), lid = U.id('cdl'), wid = U.id('cdw'), op = c.open ? ' data-open-string="T-046"' : '';
+    var head = c.quote ? '<blockquote class="cd-head cd-q" id="' + hid + '">“' + esc(c.quote) + '”</blockquote>' : '<p class="cd-head" id="' + hid + '">' + esc(c.head) + '</p>';
+    return '<div class="' + cls + '" data-k="' + k + '" data-theme="' + (o.theme || 'dark') + '" lang="' + c.lang + '" dir="ltr" role="img" aria-labelledby="' + hid + (c.label ? ' ' + lid : '') + ' ' + wid + '" style="width:' + o.w + 'px;height:' + o.h + 'px' +
+      (o.scale ? ';transform:scale(' + o.scale + ')' : '') + '"><div class="cd-base">' + head + (c.label ? '<p class="cd-label" id="' + lid + '" lang="en"' + op + '>' + esc(c.label) + '</p>' : '') +
+      (c.line ? '<p class="cd-label cd-line" lang="en"' + op + '>' + esc(c.line) + '</p>' : '') + '</div>' +
+      '<div class="cd-foot" lang="en"><span class="cd-n">' + c.foot + '</span>' + cwm(wid) + '</div>' + (o.ig ? '<span class="cd-sp"></span>' : '') + '</div>'; // story shape: the group and its foot together on the optical centre (critic M16)
   };
   // fit: the headline from --card-head (x the tall factor) down by 2 px to --card-head-min; a quote that does not fit whole
   // at the least size is left off and the card is the record's card (R10)
   var STEP = 2;
-  UI.fitCards = function (root) {
-    root.querySelectorAll('.cd').forEach(function (c) {
-      var cs = getComputedStyle(c), k = parseFloat(cs.getPropertyValue('--k')) || 1, hd = c.querySelector('.cd-head');
-      var size = parseFloat(cs.getPropertyValue('--card-head')) * k, min = parseFloat(cs.getPropertyValue('--card-head-min')) * k;
-      var over = function () { return c.scrollHeight > c.clientHeight + 1; };
-      hd.style.fontSize = size + 'px';
-      while (over() && size > min) { size -= STEP; hd.style.fontSize = size + 'px'; }
-      c.dataset.fit = Math.round(size);
-      var fb = kinds()[c.dataset.k].fallback;
-      if (over() && fb) { var x = document.createElement('div'); x.innerHTML = UI.card(fb, { w: c.offsetWidth, h: c.offsetHeight, theme: c.dataset.theme }); x.firstChild.dataset.fellBack = c.dataset.k; x.firstChild.style.transform = c.style.transform; c.replaceWith(x.firstChild); UI.fitCards(x); }
-    });
-  };
+  function fitCard(c) {
+    var cs = getComputedStyle(c), k = parseFloat(cs.getPropertyValue('--k')) || 1, hd = c.querySelector('.cd-head');
+    var size = parseFloat(cs.getPropertyValue('--card-head')) * k, min = parseFloat(cs.getPropertyValue('--card-head-min')) * k;
+    var over = function () { return c.scrollHeight > c.clientHeight + 1; };
+    hd.style.fontSize = size + 'px';
+    while (over() && size > min) { size -= STEP; hd.style.fontSize = size + 'px'; }
+    c.dataset.fit = Math.round(size);
+    var fb = kinds()[c.dataset.k].fallback;
+    if (!over() || !fb) return;
+    var x = document.createElement('div'), n; // the record's card in its place, the same shape, fitted like any card (F20)
+    x.innerHTML = UI.card(fb, { w: c.offsetWidth, h: c.offsetHeight, theme: c.dataset.theme, tall: c.classList.contains('cd--tall'), ig: c.classList.contains('cd--ig') });
+    n = x.firstChild; n.dataset.fellBack = c.dataset.k; n.style.transform = c.style.transform; c.replaceWith(n); fitCard(n);
+  }
+  UI.fitCards = function (root) { root.querySelectorAll('.cd').forEach(fitCard); };
   var THUMB = 300;
   function thumb(k, theme, w, h) { var s = THUMB / w; return '<div class="thumb" style="height:' + Math.round(h * s) + 'px">' + UI.card(k, { w: w, h: h, theme: theme, scale: s, tall: w < 1200, ig: h === 1920 }) + '</div>'; }
   function sized(k, theme, w, h, cap) {
@@ -96,7 +100,7 @@
       if (st === 'default' || st === 'focus' || st === 'pressed') return cls(UI.button(s('mAct'), { main: true }), FROZEN[st]);
       if (st === 'disabled') return UI.button(s('opensSoon'), { main: true, disabled: true }) + p2.w('soonWhy', null, 'sec-l', 'p');
       if (st === 'busy') return UI.button(s('opening'), { main: true, busy: true, disabled: true });
-      if (st === 'error') return '<p class="state" role="alert">' + '<span' + U.la('en') + '>' + esc(s('failT')) + '</span><span class="pl-alb">' + esc(s('declined')) + '</span></p>' + UI.button(s('mAct'), { main: true });
+      if (st === 'error') return '<p class="state pl-al" role="alert">' + '<span' + U.la('en') + '>' + esc(s('failT')) + '</span><span class="pl-alb">' + esc(s('declined')) + '</span></p>' + UI.button(s('mAct'), { main: true });
       if (st === 'paid') return UI.state(s('onPlus')) + UI.button(s('yourPlan'));
       return na({ hover: NO_HOVER, selected: 'Does not exist.', empty: 'Does not exist: an action always has its words.' }[st]);
     }],
@@ -141,7 +145,7 @@
       if (st === 'buffering') return clipAt('buffer');
       if (st === 'clip unavailable') return clipAt('fail');
       if (st === 'ended') return clipAt('ended');
-      if (st === 'no art') return '<ul class="cl-list"><li class="cl">' + au.clipRow(1) + '</li></ul>';
+      if (st === 'no art') return na('In D every show draws its monogram: no image is fetched from an outside server (F16). The product draws the feed\'s art (ClipShow.art_url) and the monogram where it fails.');
       return na({ disabled: 'Does not exist: a clip that will not play says so (clip unavailable).', busy: 'See buffering.', empty: 'No clips: the section is left out (live StoryView).', error: 'See clip unavailable.' }[st]);
     }],
     ['Now playing (the foot bar, R6): two lines, Pause and Next clip; read-aloud takes it too (The brief · i / n, Pause, Stop)', ['ended'], function (st) {
@@ -188,7 +192,7 @@
   function frames(list) { return '<div class="ifrs">' + list.map(function (x) { return ifr.apply(null, x); }).join('') + '</div>'; }
   var PAGES = {
     plus: [['plus.html', 390, 844, '/plus, founding on sale'], ['plus.html', 1440, 900, '/plus at 1440: paid beside Free'], ['plus.html?founding=soldout', 390, 844, 'Founding sold out'],
-      ['plus.html?checkout=soon', 390, 844, 'Checkout not ready: Opens soon'], ['plus.html?lang=hi', 390, 844, '/plus, Hindi'], ['plus.html?lang=ur', 390, 844, '/plus, Urdu'], ['plus.html?text=200', 320, 640, '/plus at 200% text']],
+      ['plus.html?checkout=soon', 390, 844, 'Checkout not ready: Opens soon'], ['plus.html?signed=out', 390, 844, 'Signed out'], ['plus.html?plans=error', 390, 844, 'The plans could not be loaded'], ['plus.html?lang=hi', 390, 844, '/plus, Hindi'], ['plus.html?lang=ur', 390, 844, '/plus, Urdu'], ['plus.html?text=200', 320, 640, '/plus at 200% text']],
     acct: [['account.html', 390, 844, 'Active, refund window open'], ['account.html?plan=ending', 390, 844, 'Ending'], ['account.html?plan=pastdue', 390, 844, 'Past due'], ['account.html?plan=lapsed', 390, 844, 'Lapsed'],
       ['account.html?plan=monthly&payments=empty', 390, 844, 'Monthly, no charges yet'], ['account.html?payments=error', 390, 844, 'Payments did not load'], ['account.html?plan=monthly&sheet=cancel&why=price', 390, 844, 'Cancel sheet, Too expensive'],
       ['account.html?plan=monthly&sheet=cancel&done=1', 390, 844, 'Cancel: done'], ['account.html', 1440, 900, '/account at 1440']],
@@ -197,7 +201,7 @@
       ['record.html?f=1&wall=1&sheet=up&up=soon', 390, 844, 'Plus opens soon'], ['record.html?f=1&wall=1&sheet=up&text=200', 320, 640, 'Worst case: 320 × 640 at 200% text, the sheet scrolls as one (R19)'], ['record.html?f=1&wall=1&sheet=up', 1440, 900, 'Upgrade sheet, centred']],
     audio: [['record.html?f=1#pods', 390, 844, 'From podcasts'], ['record.html?f=1&play=0&at=41&still#pods', 390, 844, 'Playing at 0:41: Now playing in the action bar\'s place'], ['record.html?f=1&play=0&at=41&still&theme=light#pods', 390, 844, 'Playing, light'],
       ['record.html?f=1&play=0&at=41&still#pods', 1440, 900, 'Playing at 1440: the column-foot bar'], ['record.html?f=1&play=0&clip=buffer#pods', 390, 844, 'Buffering'], ['record.html?f=1&play=0&clip=fail#pods', 390, 844, 'Clip unavailable'],
-      ['record.html?f=1&clip=ended#pods', 390, 844, 'Ended'], ['record.html?f=1&clip=noart#pods', 390, 844, 'No art: monograms'], ['record.html?f=1&play=0&at=41&still&lang=ur#pods', 390, 844, 'Urdu: the row mirrors, play and times stay LTR (R14)'],
+      ['record.html?f=1&clip=ended#pods', 390, 844, 'Ended'], ['record.html?f=1&play=0&at=41&still&lang=ur#pods', 390, 844, 'Urdu: the row mirrors, play and times stay LTR (R14)'],
       ['record.html?f=1&read=1&ri=2&still#brief', 390, 844, 'Read-aloud playing']],
     share: [['record.html?f=1', 390, 844, 'Share idle'], ['record.html?f=1&share=copied&still', 390, 844, 'Link copied'], ['record.html?f=1&share=fail&still', 390, 844, 'Copy failed']]
   };

@@ -3,14 +3,15 @@
    Only what tokens.css, components-2c.css and components-2d.css do not already draw. Tokens only. */
 
 /* ---- Shared: a line drawn empty for a live region is out of the layout until it speaks; a checked list ---- */
-:is(.pl-al, .up-al, .cl-end):empty { position: absolute; }
+:is(.pl-al, .pl-ok, .up-al, .cl-end, .cx-off):empty { position: absolute; } /* rendered, never display:none (a11y H2) */
+:is(.pl-al, .up-al) { flex-direction: column; align-items: flex-start; gap: var(--s-1); } /* the title, then its sentence: one column (F3) */
 :is(.pl-alb, .up-alb) { display: block; font-weight: var(--w-text); color: var(--ink-2); }
 .gl { display: grid; gap: var(--s-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.45) var(--f-text); color: var(--ink); }
 .gl li { display: flex; align-items: flex-start; gap: var(--s-2); }
 .gl .i { flex: none; margin-top: 0.15em; }
 .gl--no { color: var(--ink-2); }
 .gl--no li { padding-inline-start: calc(var(--icon-s) + var(--s-2)); } /* what Free does not include: the words, no mark, in line with the checked ones */
-:is(.pl-tl, .up-links) a { display: inline-flex; align-items: center; min-height: var(--target); }
+:is(.pl-tl, .up-links) a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); min-inline-size: var(--target); } /* Terms is 44 wide too (F18) */
 
 /* ---- /plus: one column on a phone (A's rows); from 1024 paid beside Free (B's ledger), the price in the text voice ---- */
 .pl { max-width: var(--column); }
@@ -83,14 +84,13 @@
 .ac-cf { display: grid; gap: var(--s-3); }
 .ac-cf .body { margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2); }
 .ac-al { font: var(--w-text) var(--fs-body)/var(--lh-b, 1.6) var(--f-text); color: var(--ink-2); }
-.ac-al b { display: block; font-weight: var(--w-strong); color: var(--ink); }
+.ac-alt { display: block; font-weight: var(--w-strong); color: var(--ink); } /* the title alone, never the figures (F2) */
 .ac-pay li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s-3); align-items: baseline; padding-block: var(--s-3); border-top: var(--hairline) solid var(--hair);
   font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); color: var(--ink); }
 .ac-pay li:first-child { border-top: 0; }
 .ac-pay .facts, .ac-pay .more-link { grid-column: 1 / -1; justify-self: start; }
 .ac-amt { font-weight: var(--w-strong); }
 .cx-off { display: grid; gap: var(--s-2); justify-items: start; }
-.cx-off:empty { display: none; }
 .cx-off .field { width: 100%; }
 
 /* ---- From podcasts (A): a row per clip, the active one open in place: the transcript lit by ink step, the time, the ways
@@ -104,11 +104,11 @@
 .cl-t { display: grid; gap: var(--s-1); min-width: 0; }
 .cl-s { font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); color: var(--ink); }
 .cl-e { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.4) var(--f-text); color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cl:has(.cl-o > *) .cl-e { display: block; overflow: visible; } /* the open row shows the whole title (a11y M14) */
 .cl-tp { align-self: center; }
 .cl-p { padding-inline: var(--s-3) var(--s-4); }
 .cl-x, .cl-f { margin-top: var(--s-3); display: grid; gap: var(--s-2); }
 .cl-tx { max-height: var(--transcript-max); overflow: auto; overscroll-behavior: contain; font: var(--w-text) var(--fs-body)/var(--lh-b, 1.6) var(--f-text); color: var(--ink-3); }
-.cl-tx .w { transition: color var(--t-fade) ease; }
 .cl-tx .w.s { color: var(--ink-2); } /* said */
 .cl-tx .w.on { color: var(--ink); } /* now: lit by ink step only, no weight, no hue, no box */
 .cl-pg { display: flex; align-items: center; gap: var(--s-3); }
@@ -119,14 +119,28 @@
 .cl-l .linkish { color: var(--ink); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); }
 .cl-on { font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink-2); }
 .cl-end { margin-top: var(--s-3); }
-.more-link .i--out { transform: none; } /* Full episode, Invoice: the leave-site arrow points out, never mirrored (the more-link flip is for the back arrow) */
+.more-link .i--out { transform: none; }
+.rc-at a[href="#pods"] { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); color: var(--ink);
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); } /* Heard on {n} shows: down to the clips (F4) */
+@container page (min-width: 1024px) { /* From podcasts right after the brief at every width (F4): the record's rows from the brief on move down one */
+  .rc:has(> #pods) { grid-template-rows: repeat(6, auto) minmax(0, 1fr); }
+  .rc > #pods { grid-column: 1; grid-row: 3; }
+  .rc:has(> #pods) > [data-sec="words"] { grid-row: 4; }
+  .rc:has(> #pods) > [data-sec="story"] { grid-row: 5; }
+  .rc:has(> #pods) > .rc-acts { grid-row: 6; }
+  .rc > .pbar { grid-column: 1; grid-row: 7; align-self: end; }
+}
+/* Share's status line on the story page (record.html?f=1) hangs under the top bar, so it moves nothing (R11, fix 11);
+   record.html, story.html and today.html keep their own row (F7) */
+.shell:has(.pbar) .tbar { position: relative; }
+.shell:has(.pbar) .tbar .share-st { position: absolute; top: 100%; inset-inline-end: var(--tbar-x); padding-inline: var(--s-2); }
+.shell:has(.pbar) .tbar .share-st [role="alert"] { color: var(--ink); font-weight: var(--w-strong); } /* Full episode, Invoice: the leave-site arrow points out, never mirrored (the more-link flip is for the back arrow) */
 
 /* ---- Read-aloud (B): a quiet Listen on the "Written by software" line; the sentence read stays ink, the rest step down ---- */
 .ra { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .ra > .bnote { flex: 1 1 auto; }
 .ra-c { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); margin-inline-start: calc(-1 * var(--s-2)); }
 .ra-n { font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.bt .ra-s { transition: color var(--t-fade) ease; }
 .bt.ra-on .ra-s { color: var(--ink-2); }
 .bt.ra-on .ra-s.on { color: var(--ink); }
 
@@ -140,12 +154,13 @@
 .np { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-height: var(--target); padding-inline-start: var(--s-2); }
 .np[hidden], .act[hidden] { display: none; }
 .np-t { flex: 1 1 0; min-width: 6em; } /* at large text the controls go under the two lines */
-.np-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--w-strong) var(--fs-ui)/1.3 var(--f-text); color: var(--on-glass); }
+.np-s { font: var(--w-strong) var(--fs-ui)/1.3 var(--f-text); color: var(--on-glass); }
 .np-m { font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); color: var(--on-glass-2); font-variant-numeric: tabular-nums; text-align: start; }
 .np-c { display: flex; flex-wrap: wrap; gap: var(--s-2); max-width: 100%; }
 .np-c .tb { color: var(--on-glass); }
 .pbar { container: npbar / inline-size; }
-@container npbar (max-width: 300px) { .np-c .tb:has(> svg) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } } /* 320: a control with an icon shows the icon alone, its name kept for the ear (Stop has no product icon: its word stays), so the bar stays one line and pinned */
+.np-c .tb[hidden], .ra-c .tb[hidden] { display: none; }
+@container npbar (max-width: 300px) { .np-c [data-np="next"] { display: none; } } /* 320: Pause keeps its word; Next clip stays on the clip rows (F13) */
 .shell:has(.pbar) .rc-acts { display: none; } /* Ask moves into the foot bar; record.html without ?f keeps its row */
 html:has(.pbar) { scroll-padding-block-end: calc(var(--lk-h) + 2 * var(--bar-pad) + 2 * var(--hairline) + max(var(--s-4), env(safe-area-inset-bottom)) +
   var(--target) + 2 * var(--s-2) + 2 * var(--hairline) + var(--s-2) + var(--ring-offset) + var(--ring) + var(--ring-halo) + var(--s-1)); }
@@ -179,9 +194,9 @@ html:has(.pbar) { scroll-padding-block-end: calc(var(--lk-h) + 2 * var(--bar-pad
 .cd-line { margin-top: 0; }
 .cd-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--s-3) * var(--k)) calc(var(--s-6) * var(--k)); margin-top: auto; padding-top: calc(var(--s-6) * var(--k)); color: var(--ink); }
 .cd--ig .cd-foot { margin-top: 0; }
-.cd-n { text-wrap: balance; }
+.cd-n { text-wrap: pretty; }
 .cd-ring { display: inline-block; width: 0.5em; height: 0.5em; margin-inline-end: 0.35em; border: 0.08em solid currentColor; border-radius: 50%; vertical-align: 0.05em; }
-.cd-wm { display: inline-flex; flex: none; align-items: center; gap: 0.25em; color: var(--ink); font: var(--w-strong) calc(var(--card-label) * var(--k))/1 "Newsreader", Georgia, serif; white-space: nowrap; }
+.cd-wm { display: inline-flex; flex: none; align-items: center; gap: 0.25em; color: var(--ink); font: var(--w-strong) calc(var(--card-label) * var(--k))/1 var(--f-record); white-space: nowrap; }
 .cd-wm svg { width: calc(var(--card-mark) * var(--k)); height: calc(var(--card-mark) * var(--k)); }
 .cd-wm i { font-style: normal; font-weight: var(--w-text); color: var(--ink-2); }
 .cardf { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
