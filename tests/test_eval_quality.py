@@ -32,7 +32,7 @@ def test_wilson_lower_matches_known_values():
     assert quality.wilson_lower(0, 0) is None
 
 
-def test_threshold_comes_from_settings(monkeypatch):
+def test_threshold_comes_from_settings(monkeypatch, defaults):
     s = get_settings()
     clips, band = _row(quality.CLIPS)["n"], _row(quality.BAND)["n"]
     monkeypatch.setattr(s, "prism_clip_min_cos", 0.88)

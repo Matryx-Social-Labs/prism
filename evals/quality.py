@@ -5,7 +5,7 @@ an environment override is what gets scored.
     uv run python -m evals.quality [--baseline evals/baseline.json] [--write-baseline PATH]
 
 --baseline exits 1 when a gated row's (k, n) or threshold differs from the file: the
-label sets are fixed, so any change is a code or threshold change. Comparing (k, n) and
+label sets are fixed, so a difference is a threshold or label change (live code: later T-019). Comparing (k, n) and
 not "the lower bound did not fall" also catches a stricter threshold that shrinks n; the
 threshold catches a looser one when no label sits between the old and new value.
 Rows marked "not gated" are printed only: a constant, or silver (model) labels.
