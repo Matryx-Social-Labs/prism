@@ -7,6 +7,7 @@ GET /api/v1/admin/spend?days=14          — model spend per stage per day (comm
 GET /api/v1/admin/pipeline?days=7        — lock/Jev timings + dead letters (common/timings), the analysis
                                            queue, and items per hour per stage (common/freshness); each
                                            part is null when its store cannot be read
+GET /api/v1/admin/notifications?days=7   — the notification dry run (notify/run.report, T-036)
 
 Founder-only (api/deps.require_admin_user). common/metrics says what every
 number is, where it is counted, and what is deliberately not computed.
@@ -26,6 +27,7 @@ from common import budget, coverage, freshness, metrics, spend, timings
 from common.config import get_settings
 from common.db import get_db
 from common.logging import get_logger
+from notify import run as notify
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -112,3 +114,14 @@ async def pipeline(
         logger.warning("pipeline_throughput_unavailable", error=str(exc)[:200])
         throughput = None
     return {"days": timed, "sweeper": sweeper, "throughput": throughput}
+
+
+@router.get("/api/v1/admin/notifications")
+async def notifications(
+    response: Response,
+    days: Annotated[int, Query(ge=1, le=notify.LOG_RETENTION_DAYS)] = 7,
+    _: str = Depends(require_admin_user),
+    db: AsyncSession = Depends(get_db),
+):
+    response.headers.update(PRIVATE)
+    return await notify.report(db, days)
