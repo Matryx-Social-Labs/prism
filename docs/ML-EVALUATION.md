@@ -247,7 +247,7 @@ is the chance a same-happening pair scores above a different one.
 |---|---|---|---|---|
 | batch3 | 268 | 43 | human (2 labellers, disputes excluded) | `BATCH_3_CROSSLINGUAL`: seeds are non-English founders; candidates are English events at headline cosine >= 0.30. Cluster = seed. |
 | story_pairs | 1,147 | 42 | human, adjudicated | `tools/gold_story_pairs`: 123 seeds drawn uniformly, each with its candidates. Cluster = seed event. |
-| band | 147 | 105 | human (S/D; U dropped) | Article against record, from the pipeline's candidate band, so pairs e5-base already put close. Cluster = record. |
+| band | 147 | 105 | SILVER: 160 pairs labelled by a model session, 147 decided (S/D; U dropped); the band row of `make eval` | Article against record, from the pipeline's candidate band, so pairs e5-base already put close. Cluster = record. |
 | attach | 200 | 92 | SILVER: production judge p(same) >= 0.8 or <= 0.3 | 300 candidates; the judge's middle band (between 0.3 and 0.8) dropped. Judge reads gists. Reported, never gated. |
 | xling | 163 | not read | SILVER: same production event | One non-Latin title against the English titles of that script. Reported, never gated. |
 | story | 1,000 queries over 4,396 gists | not read | SILVER: judge-made stories | The older bench's corpus, reused so 0.763 stays comparable. Never gated. |
