@@ -3,6 +3,32 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.176] - 2026-12-14
+
+### Security — tools refuse an unencrypted connection to a non-local database (T-026-b)
+- The production database has offered TLS on its public address since 2026-12-14 13:54 UTC. From this release
+  the tools demand it: a tool no longer opens a plaintext session to a database that is not local.
+- Every tool in `tools/` that builds or takes a database URL (`--db`, `--index-url`, `REPAIR_DATABASE_URL`,
+  `PROD_RO_DATABASE_URL`, the Railway lookup) asks for `sslmode=require`, and asyncpg refuses a server that
+  declines TLS rather than falling back to plaintext. A weaker mode passed by hand is replaced;
+  `verify-ca`/`verify-full` are kept. This covers the tools added since the change was written: the search
+  bench, the collation repair, the attach replay and the embedding bench.
+- The tools that use the app's own engine (`repair_attaches`, the backfill and merge tools and others) get the
+  same rule: a non-local `DATABASE_URL`, from the environment or `.env`, gains `ssl=require` when `tools` is
+  imported. The API and the worker are unchanged.
+- Local databases, unix sockets, the docker compose names and Railway's private network are left exactly as
+  they were, so local development and the test suite behave as before. A list of hosts counts as local only
+  when every host in it is.
+- A malformed `--db` URL is reported without echoing it (it holds a password).
+
+### Changed — `docs/DEPLOYMENT.md` §2.5 records how TLS was switched on
+- Three settings and a reload on the running server, pointing at the certificate pair the image ships; no
+  restart and no image change. The earlier plan (Railway's TLS image) fails two prechecks on this database and
+  was not used; the section says which.
+- Three limits are written down: an image without those two files stops the server at start (so TLS is
+  switched off before an image change); the server offers TLS but does not demand it, so the clients enforce
+  it; and `require` encrypts without proving who the server is. T-026-c closes the last two.
+
 ## [0.0.141.174] - 2026-12-14
 
 ### Changed — no model call asks for perspectives or stance (T-004-b phase 2)
