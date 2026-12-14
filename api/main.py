@@ -24,6 +24,7 @@ from api.routes import (
     billing,
     corrections,
     digest,
+    edition,
     entity,
     events,
     feed,
@@ -94,7 +95,7 @@ ROUTERS = {
     "public": [
         meta.router, feed.router, search.router, digest.router, events.router, corrections.router,
         grievances.router, entity.router, hubs.router, subject.router, trending.router, beacon.router,
-        links.router,
+        links.router, edition.router,
     ],
     "reader": [auth.router, billing.router, me.router, me_profile.router, watchlist.router, weekly_digest.router],
     "metered": [events.metered],

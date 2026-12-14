@@ -30,6 +30,7 @@ EXPECTED = {
     ("GET", "/api/v1/sitemap/atom"),
     ("GET", "/api/v1/sitemap/entities"),
     ("GET", "/api/v1/entity/{slug}"),
+    ("GET", "/api/v1/edition/{date}"),
     ("GET", "/api/v1/subjects"),
     ("GET", "/api/v1/subject/{path}"),
     ("GET", "/api/v1/regions"),

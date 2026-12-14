@@ -311,13 +311,15 @@ class World:
         )
         return eid
 
-    async def report(self, s, event: str, slug: str, title: str, *, body: str = "x", said: dict | None = None) -> str:
+    async def report(self, s, event: str, slug: str, title: str, *, body: str = "x", said: dict | None = None,
+                     image: str | None = None) -> str:
         raw, art = str(uuid.uuid4()), str(uuid.uuid4())
         self.raws.append(raw)
         await s.execute(
-            text("INSERT INTO raw_items (id, source_id, external_id, url, title, published_at, language, raw, relevance) "
-                 "SELECT :r, id, :x, :u, :t, :p, language, '{}', 'relevant' FROM sources WHERE slug = :s"),
-            {"r": raw, "x": f"ed-{raw}", "u": f"https://example.org/ed/{raw}", "t": title, "p": T, "s": slug},
+            text("INSERT INTO raw_items (id, source_id, external_id, url, title, published_at, language, raw, relevance, "
+                 "image_url) SELECT :r, id, :x, :u, :t, :p, language, '{}', 'relevant', :img FROM sources WHERE slug = :s"),
+            {"r": raw, "x": f"ed-{raw}", "u": f"https://example.org/ed/{raw}", "t": title, "p": T, "s": slug,
+             "img": image},
         )
         await s.execute(text("INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count) "
                              "VALUES (:a, :r, :b, 'feed', 1)"), {"a": art, "r": raw, "b": body})
@@ -607,3 +609,72 @@ async def test_a_write_waits_for_another_writer_of_the_same_day(world):
             async with session_scope() as writer:
                 await writer.execute(text("SET LOCAL lock_timeout = '300ms'"))
                 await edition.write_editions(writer, DAY, T)
+
+
+# ── The lead's photograph (spec 01 Decided #2, superseded for the lead) ─────
+
+
+async def _photo_day(world: World, *, lead_image: str | None, second_image: str | None = None) -> tuple:
+    """Two records; the lead (three outlets) and the second (two), each with one report that may carry a photo."""
+    async with session_scope() as s:
+        a, b, c = [await world.source(s, p, "en") for p in "abc"]
+        lead = await world.record(s, START, [a, b, c], subject=None)
+        second = await world.record(s, START, [a, b], subject=None)
+        await world.report(s, lead, b, "t", image=lead_image)
+        await world.report(s, second, a, "t", image=second_image)
+    return lead, second
+
+
+@pytest.fixture
+def no_placeholders(monkeypatch):
+    from common import images
+
+    monkeypatch.setattr(images, "_placeholders", (0.0, frozenset()))
+    monkeypatch.setattr(images, "_PLACEHOLDER_TTL_S", float("inf"))
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_only_the_lead_carries_its_photograph_with_its_outlets_credit(world, no_placeholders):
+    # Arrange: both records have a photograph, one over plain http
+    await _photo_day(world, lead_image="http://example.org/lead.jpg", second_image="https://example.org/2.jpg")
+
+    # Act
+    async with session_scope() as s:
+        docs = await edition.edition(s, DAY)
+
+    # Assert: in every language
+    for doc in docs.values():
+        first, second = doc["items"]
+        assert first["photo"] == {"url": "https://example.org/lead.jpg", "credit": "Outlet b"}
+        assert second["photo"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_lead_with_no_photograph_carries_none(world, no_placeholders):
+    # Arrange
+    await _photo_day(world, lead_image=None, second_image="https://example.org/2.jpg")
+
+    # Act
+    async with session_scope() as s:
+        (first, second) = (await edition.edition(s, DAY))["en"]["items"]
+
+    # Assert: the second's photograph is never promoted
+    assert first["photo"] is None and second["photo"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_photograph_with_no_outlet_to_credit_is_never_printed(world, no_placeholders):
+    # Arrange: the photo's source is not in the registry the document is built with
+    lead, _ = await _photo_day(world, lead_image="https://example.org/lead.jpg")
+    async with session_scope() as s:
+        reg = await outlets.registry(s)
+        chosen = select(await edition.candidates(s, DAY), reg)
+        photographer = next(slug for slug, o in reg.items() if o.name == "Outlet b" and slug.startswith(f"ed-{world.tag}"))
+        without = {slug: o for slug, o in reg.items() if slug != photographer}
+
+        # Act
+        docs = await edition.build(s, DAY, chosen, without)
+
+    # Assert
+    assert docs["en"]["items"][0]["id"] == lead
+    assert docs["en"]["items"][0]["photo"] is None

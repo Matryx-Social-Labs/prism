@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.127] - 2026-12-14
+
+### Added — the day's edition is written on a schedule and can be served (T-038 phase 2)
+Nothing a reader sees changes yet: the switch `PRISM_EDITION` is off by default.
+- **The worker writes the edition.** In its 10-minute loop, once it is past 06:00 IST, the worker writes
+  today's edition in every language (`PRISM_EDITION=shadow` or `live`). A language's version moves only when
+  its document changed. The whole step stops after 120 s, each statement after 30 s; a failure is logged and
+  the rest of the loop carries on.
+- **`GET /api/v1/edition/{date}?lang=`** serves the stored document when the switch is `live`. A day with no
+  edition (or a switch that is not live) is a 404 that carries the hour the edition is written; a quiet day
+  with no items is a 200. The date is `YYYY-MM-DD` only. Public, cached for 60 s, with an ETag.
+- **The lead item may carry a photograph**, a report's own picture credited to its outlet; never one without
+  a credit. The other items carry none.
+- Set `PRISM_EDITION` on both the worker (writes) and the API (serves). Not live until the founder preview
+  (phase 3) exists.
+
 ## [0.0.141.126] - 2026-12-14
 
 ### Changed — Today and the day pages use the reader's words (T-046 phase 2b)
