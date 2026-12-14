@@ -71,6 +71,10 @@ EXPECTED = {
     ("POST", "/api/v1/auth/profile"),
     ("GET", "/api/v1/auth/me"),
     ("DELETE", "/api/v1/auth/session"),
+    # The reader's signed-in devices and browsers: list, revoke one, revoke the rest (T-034).
+    ("GET", "/api/v1/me/sessions"),
+    ("DELETE", "/api/v1/me/sessions/{session_id}"),
+    ("DELETE", "/api/v1/me/sessions"),
     ("GET", "/api/v1/feed"),
     ("GET", "/api/v1/search"),
     ("GET", "/api/v1/digest/markets"),
