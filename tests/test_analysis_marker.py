@@ -7,6 +7,7 @@ written before it still count until the table goes (T-028).
 """
 
 import json
+import re
 import uuid
 
 import pytest
@@ -14,14 +15,15 @@ import pytest_asyncio
 from sqlalchemy import text
 
 import correlation.consumer as consumer
+from common.config import get_settings
 from common.db import session_scope
+from common.observability import fetch_prompt
 from correlation.briefs import persist_briefs
 from correlation.schemas import (
     CorrelatedImpact,
     EventAnalysis,
     LensBriefs,
     LensRead,
-    PerspectiveGroup,
 )
 from tests.test_projection_summary import _add_member, _db_reachable
 
@@ -51,14 +53,14 @@ async def record():
         pytest.skip("no database")
     made = []
 
-    async def make(projection: dict, members: int = BETWEEN_TIERS) -> uuid.UUID:
+    async def make(projection: dict, members: int = BETWEEN_TIERS, slug: str | None = None) -> uuid.UUID:
         src, eid, created = uuid.uuid4(), uuid.uuid4(), []
         made.append((eid, src, created))
         async with session_scope() as s:
             await s.execute(
                 text("INSERT INTO sources (id, slug, name, source_type, country) "
                      "VALUES (:i, :s, 'Marker Test', 'rss', 'IN')"),
-                {"i": str(src), "s": f"marker-{src.hex[:8]}"},
+                {"i": str(src), "s": slug or f"marker-{src.hex[:8]}"},
             )
             await s.execute(
                 text("INSERT INTO events (id, title, summary, sector, projection, last_updated_at) "
@@ -86,6 +88,11 @@ async def record():
 async def _projection(eid) -> dict:
     async with session_scope() as s:
         return (await s.execute(text("SELECT projection FROM events WHERE id = :i"), {"i": str(eid)})).scalar_one()
+
+
+async def _perspectives(eid) -> int:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT count(*) FROM perspectives WHERE event_id = :e"), {"e": str(eid)})).scalar()
 
 
 async def test_an_analysed_record_between_tiers_is_not_analysed_again(monkeypatch, record):
@@ -130,10 +137,9 @@ async def test_a_record_never_analysed_is_analysed_once_and_marked(monkeypatch, 
 
 
 @pytest.mark.parametrize("result", [
-    EventAnalysis(perspectives=[PerspectiveGroup(label="One framing")]),
     EventAnalysis(impacts=[CorrelatedImpact(entity="No such entity", effect="delay")]),
     READ,
-], ids=["perspectives-only", "impacts-only", "briefs-only"])
+], ids=["impacts-only", "briefs-only"])
 async def test_anything_the_analysis_stored_marks_it(monkeypatch, record, result):
     monkeypatch.setattr(consumer, "structured_chat", _answer(result, []))
     eid = await record({})
@@ -141,9 +147,14 @@ async def test_anything_the_analysis_stored_marks_it(monkeypatch, record, result
     assert (await _projection(eid))["analysed_members"] == BETWEEN_TIERS
 
 
-async def test_an_empty_analysis_leaves_no_marker_so_the_next_member_retries(monkeypatch, record):
+@pytest.mark.parametrize("result", [
+    EventAnalysis(),
+    EventAnalysis.model_validate({"perspectives": [{"label": "One framing", "stance": "supportive"}]}),
+], ids=["empty", "perspectives-only"])
+async def test_an_empty_analysis_leaves_no_marker_so_the_next_member_retries(monkeypatch, record, result):
     # Reachable on news: its briefs come only from the model (template briefs are the CVE path's).
-    monkeypatch.setattr(consumer, "structured_chat", _answer(EventAnalysis(), []))
+    # Perspectives are not stored any more, so a reply of only those stored nothing.
+    monkeypatch.setattr(consumer, "structured_chat", _answer(result, []))
     eid = await record({})
     assert await consumer._analyze_event(eid) == (True, True)
     assert "analysed_members" not in await _projection(eid)
@@ -177,3 +188,46 @@ async def test_the_marker_survives_persist_briefs(record):
     proj = await _projection(eid)
     assert proj["lens_briefs"] == {"markets": "Kept.", "reader": "A new read."}
     assert proj["analysed_members"] == 3
+
+
+async def test_a_reply_that_still_carries_perspectives_is_read_and_they_are_dropped(monkeypatch, record):
+    """Production's Langfuse event-analysis prompt asks for them until the founder syncs it after the promote."""
+    reply = EventAnalysis.model_validate({
+        "perspectives": [{"label": "Government", "stance": "supportive", "article_ids": [], "summary": "s"}],
+        "briefs": {"reader": {"text": "The reader read."}},
+    })
+    calls = []
+    monkeypatch.setattr(consumer, "structured_chat", _answer(reply, calls))
+    eid = await record({})
+    assert await consumer._analyze_event(eid) == (True, True)
+    assert (await _projection(eid))["analysed_members"] == BETWEEN_TIERS
+    assert await _perspectives(eid) == 0, "no perspectives row is written"
+    assert "stance" not in json.dumps(calls[0]["messages"]), "the article lines carry no stance"
+
+
+async def test_a_cve_record_with_nothing_to_store_is_marked_and_not_run_again(monkeypatch, record):
+    # No model call, so nothing a retry could improve: the deterministic path is always marked.
+    slug = f"marker-cve-{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(consumer, "RAW_RECORD_FEEDS", frozenset({slug}))
+    monkeypatch.setattr(consumer, "template_briefs", lambda *_: {})
+    monkeypatch.setattr(consumer, "structured_chat", _no_call)
+    eid = await record({}, slug=slug)
+    assert await consumer._analyze_event(eid) == (False, True)
+    assert (await _projection(eid))["analysed_members"] == BETWEEN_TIERS
+    assert await _perspectives(eid) == 0, "no Advisory record perspective"
+    assert await consumer._analyze_event(eid) == (False, False)
+
+
+async def test_the_analysis_asks_for_no_perspectives_or_stance(monkeypatch):
+    monkeypatch.delenv("PRISM_LANGFUSE_ENABLED", raising=False)
+    get_settings.cache_clear()
+    try:
+        messages = fetch_prompt("event-analysis").compile(
+            event_summary="x", sector="x", regions="x", lenses="reader", articles="x", lens_fields="{}"
+        )
+    finally:
+        get_settings.cache_clear()
+    asked = re.compile(r"perspective|\bstances?\b", re.IGNORECASE)
+    assert not asked.search(json.dumps(EventAnalysis.model_json_schema()))
+    assert not asked.search(json.dumps(messages))
+    assert "{{" not in json.dumps(messages)

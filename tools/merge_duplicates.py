@@ -53,7 +53,7 @@ first: the copy is un-merged and gets back its members (with their match types),
 the rows the fold moved or dropped as twins (actors, lens unlocks, claim, clip
 and X-post verdicts, story verdicts), its thread links and agent sessions, and
 both records' clocks and the survivor's image. NOT restored: the copy's
-perspectives and impacts (deleted; the analysis pass writes them again), its
+impacts (deleted; the analysis pass writes them again) and legacy perspectives, its
 story placement (story_events, stories), articles that joined the survivor after
 the fold, and pages already served. --revert exits non-zero on a missing or
 empty journal, or when any entry is skipped.
@@ -299,7 +299,7 @@ async def revert_fold(e: dict) -> str:
         await mark_event_dirty(uuid.UUID(event_id))
     return (f"restored: {members} of {len(e['memberships'])} member(s), {held} of "
             f"{sum(len(v) for v in e['keyed'].values())} held rows, {links} of {len(e['links'])} links. Not restored: "
-            "its perspectives and impacts (queued for analysis), its story placement, articles that joined the survivor since")
+            "its impacts (queued for analysis) and legacy perspectives, its story placement, articles that joined the survivor since")
 
 
 async def _revert(path: Path) -> int:

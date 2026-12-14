@@ -11,7 +11,7 @@ evaluate sources).
 ## Scope
 The agent is scoped to a single canonical event. Its retrieval space is the set of articles that
 are members of that event (`event_memberships`), plus the event's structured projection (entities,
-perspectives, impacts, and, for a cyber story, the CVE and control fields). It does not answer from
+impacts, and, for a cyber story, the CVE and control fields). It does not answer from
 the open web or from unrelated events.
 
 ## How it works

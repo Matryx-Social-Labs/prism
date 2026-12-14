@@ -1,9 +1,9 @@
-"""Phase 4 — correlation: canonicalize into events, perspectives, impacts.
+"""Phase 4 — correlation: canonicalize into events and impacts.
 
 Consumes enriched.items. Assigns each enriched article to an existing event
 (match cascade in clustering.py, trail persisted on event_memberships) or
 creates a new one. Upserts entities, rebuilds the event projection, then
-runs perspective grouping + impact propagation and emits event.updates.
+runs the event analysis (impacts and lens briefs) and emits event.updates.
 """
 
 import asyncio
@@ -35,7 +35,6 @@ from common.models import (
     EventEntity,
     EventMembership,
     Impact,
-    Perspective,
     RawItem,
     Source,
 )
@@ -191,7 +190,7 @@ async def handle_enriched_item(payload: dict) -> None:
     brief = extracted_reader_brief(shared)
     if brief and (is_new_event or not await _has_reader_brief(event_id)):
         await persist_briefs(event_id, {"reader": brief})
-    # Defer the expensive per-story analysis (perspectives/impacts/briefs/threads)
+    # Defer the expensive per-story analysis (impacts/briefs/threads)
     # to the debounced sweeper: a burst of coverage for one story then costs a
     # single analysis pass, off the ingest hot path.
     await mark_event_dirty(event_id)
@@ -765,7 +764,7 @@ async def analysis_queue() -> dict | None:
 
 
 async def analyze_event_now(event_id: uuid.UUID) -> None:
-    """The deferred work: the record's story, perspectives/impacts/briefs + thread linking + republish."""
+    """The deferred work: the record's story, impacts/briefs + thread linking + republish."""
     try:
         await _place_now(event_id)
     except Exception:
@@ -1138,54 +1137,109 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
 # burst of near-simultaneous members otherwise re-buys the same analysis
 # once per article. Fibonacci-ish: early members change the story most.
 REGEN_TIERS = {2, 3, 5, 8, 13, 21, 34}
-# Single-source news has no competing perspective and its brief generates on
+# Single-source news has no second report to compare and its brief generates on
 # demand — so it never triggers the LLM analysis here (the throughput win).
 MIN_SOURCES_FOR_ANALYSIS = 2
 
 
+async def _analysis_members(session, event_id: uuid.UUID) -> list:
+    """The record's reports as the analysis reads them, the founder first."""
+    return (
+        await session.execute(
+            text(
+                """
+                SELECT a.id AS article_id, e.summary, e.shared_fields,
+                       s.name AS source_name, s.country AS source_country,
+                       s.slug AS source_slug
+                FROM event_memberships em
+                JOIN articles a ON a.id = em.article_id
+                JOIN enrichments e ON e.article_id = a.id
+                JOIN raw_items ri ON ri.id = a.raw_item_id
+                JOIN sources s ON s.id = ri.source_id
+                WHERE em.event_id = :eid
+                -- em.id breaks the tie, and the tie is REAL: created_at
+                -- defaults to now(), which Postgres evaluates as the
+                -- TRANSACTION start time — so every member inserted in one
+                -- transaction gets an identical timestamp and the row order
+                -- is then arbitrary. summaries[0] is the founder's summary,
+                -- so an unstable sort silently swaps the event's summary for
+                -- a later member's, reintroducing the exact headline/summary
+                -- mismatch #135 fixed.
+                -- The founder is the earliest member, and the tie is REAL:
+                -- created_at defaults to now(), which Postgres evaluates as
+                -- the TRANSACTION start time, so members written in one
+                -- transaction share a timestamp exactly. em.id is a uuid4 and
+                -- orders nothing. Falling back to the article's own clock makes
+                -- this both deterministic and semantically right — the founder
+                -- is the first article published, not the first row inserted.
+                -- summaries[0] is the event summary, so an unstable sort
+                -- silently swaps in a later member's and reintroduces the
+                -- headline/summary mismatch #135 fixed.
+                ORDER BY (em.match_type = 'new_event') DESC, em.created_at, ri.published_at NULLS LAST, a.id
+                """
+            ),
+            {"eid": str(event_id)},
+        )
+    ).mappings().all()
+
+
+async def _run_analysis(
+    event_id: uuid.UUID,
+    members: list,
+    event_summary: str | None,
+    event_sector: str | None,
+    event_regions: list[str],
+    event_projection: dict,
+) -> tuple[EventAnalysis, list[str]]:
+    """The event-analysis call: prompt from the members, the parsed answer and
+    the lenses it was asked for. Writes nothing (evals/brief_groundedness.py
+    calls it to regenerate a brief)."""
+    settings = get_settings()
+    article_lines = [
+        f"- id={m['article_id']} source={m['source_name']} country={m['source_country'] or '?'} "
+        f"summary={m['summary'] or '(none)'}"
+        for m in members
+    ]
+    # Every lens the story offers, not only its sector's: a Markets tap on a
+    # politics story found no brief and waited ~30 s on the model (audit,
+    # 2026-09-27). One more lens is a few hundred output tokens in a call
+    # that is made anyway.
+    lenses = available_lenses(event_projection, event_sector)
+    lens_fields = {k: v for k, v in event_projection.items() if k in ("cyber", "finance") and v}
+    prompt = fetch_prompt("event-analysis")
+    messages = prompt.compile(
+        event_summary=event_summary or "(no summary)",
+        sector=event_sector or "unspecified",
+        regions=", ".join(event_regions) or "unspecified",
+        lenses=", ".join(lenses),
+        articles="\n".join(article_lines),
+        lens_fields=json.dumps(lens_fields, default=str)[:2500] or "(none)",
+    )
+    analysis = await structured_chat(
+        model=settings.prism_model_correlate,
+        messages=messages,
+        output_model=EventAnalysis,
+        trace_name="event-analysis",
+        max_tokens=6000,
+        # At glm's default reasoning a call wrote 2,567 tokens in 39.5 s for
+        # $0.00166; minimal on the brief providers wrote 661 in 9.2 s for
+        # $0.00053, all valid, briefs as grounded (bake-off, 8 prod records,
+        # 2026-09-29). It was the second-largest line on the bill.
+        reasoning=REASONING_OFF,
+        providers=[p.strip() for p in settings.prism_brief_providers.split(",") if p.strip()] or None,
+        metadata={"stage": "correlation", "event_id": str(event_id)},
+        langfuse_prompt=prompt if prompt.version else None,
+    )
+    return analysis, lenses
+
+
 async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
-    """One pass per tier: perspectives + impacts + pipeline briefs.
+    """One pass per tier: impacts + pipeline briefs.
 
     Returns (has_news, ran_llm/deterministic-analysis).
     """
     async with session_scope() as session:
-        members = (
-            await session.execute(
-                text(
-                    """
-                    SELECT a.id AS article_id, e.summary, e.shared_fields,
-                           s.name AS source_name, s.country AS source_country,
-                           s.slug AS source_slug
-                    FROM event_memberships em
-                    JOIN articles a ON a.id = em.article_id
-                    JOIN enrichments e ON e.article_id = a.id
-                    JOIN raw_items ri ON ri.id = a.raw_item_id
-                    JOIN sources s ON s.id = ri.source_id
-                    WHERE em.event_id = :eid
-                    -- em.id breaks the tie, and the tie is REAL: created_at
-                    -- defaults to now(), which Postgres evaluates as the
-                    -- TRANSACTION start time — so every member inserted in one
-                    -- transaction gets an identical timestamp and the row order
-                    -- is then arbitrary. summaries[0] is the founder's summary,
-                    -- so an unstable sort silently swaps the event's summary for
-                    -- a later member's, reintroducing the exact headline/summary
-                    -- mismatch #135 fixed.
-                    -- The founder is the earliest member, and the tie is REAL:
-                    -- created_at defaults to now(), which Postgres evaluates as
-                    -- the TRANSACTION start time, so members written in one
-                    -- transaction share a timestamp exactly. em.id is a uuid4 and
-                    -- orders nothing. Falling back to the article's own clock makes
-                    -- this both deterministic and semantically right — the founder
-                    -- is the first article published, not the first row inserted.
-                    -- summaries[0] is the event summary, so an unstable sort
-                    -- silently swaps in a later member's and reintroduces the
-                    -- headline/summary mismatch #135 fixed.
-                    ORDER BY (em.match_type = 'new_event') DESC, em.created_at, ri.published_at NULLS LAST, a.id
-                    """
-                ),
-                {"eid": str(event_id)},
-            )
-        ).mappings().all()
+        members = await _analysis_members(session, event_id)
         event = await session.get(Event, event_id)
         event_summary = event.summary if event else ""
         event_sector = event.sector if event else None
@@ -1201,10 +1255,9 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
     if not members:
         return False, False
 
-    settings = get_settings()
     has_news = any(m["source_slug"] not in RAW_RECORD_FEEDS for m in members)
 
-    # Single-source news: no competing perspectives; brief is generated on demand
+    # Single-source news: nothing to compare across reports; brief is generated on demand
     # on first view. Skip the LLM entirely — this is where most events land.
     if has_news and len(members) < MIN_SOURCES_FOR_ANALYSIS:
         return has_news, False
@@ -1214,42 +1267,8 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
 
     briefs: dict = {}
     if has_news:
-        article_lines = []
-        for m in members:
-            stance = ((m["shared_fields"] or {}).get("stance") or {})
-            article_lines.append(
-                f"- id={m['article_id']} source={m['source_name']} country={m['source_country'] or '?'} "
-                f"stance={stance.get('label') or 'unknown'} summary={m['summary'] or '(none)'}"
-            )
-        # Every lens the story offers, not only its sector's: a Markets tap on a
-        # politics story found no brief and waited ~30 s on the model (audit,
-        # 2026-09-27). One more lens is a few hundred output tokens in a call
-        # that is made anyway.
-        lenses = available_lenses(event_projection, event_sector)
-        lens_fields = {k: v for k, v in event_projection.items() if k in ("cyber", "finance") and v}
-        prompt = fetch_prompt("event-analysis")
-        messages = prompt.compile(
-            event_summary=event_summary or "(no summary)",
-            sector=event_sector or "unspecified",
-            regions=", ".join(event_regions) or "unspecified",
-            lenses=", ".join(lenses),
-            articles="\n".join(article_lines),
-            lens_fields=json.dumps(lens_fields, default=str)[:2500] or "(none)",
-        )
-        analysis = await structured_chat(
-            model=settings.prism_model_correlate,
-            messages=messages,
-            output_model=EventAnalysis,
-            trace_name="event-analysis",
-            max_tokens=6000,
-            # At glm's default reasoning a call wrote 2,567 tokens in 39.5 s for
-            # $0.00166; minimal on the brief providers wrote 661 in 9.2 s for
-            # $0.00053, all valid, briefs as grounded (bake-off, 8 prod records,
-            # 2026-09-29). It was the second-largest line on the bill.
-            reasoning=REASONING_OFF,
-            providers=[p.strip() for p in settings.prism_brief_providers.split(",") if p.strip()] or None,
-            metadata={"stage": "correlation", "event_id": str(event_id)},
-            langfuse_prompt=prompt if prompt.version else None,
+        analysis, lenses = await _run_analysis(
+            event_id, members, event_summary, event_sector, event_regions, event_projection
         )
         result = analysis
         briefs = {
@@ -1261,24 +1280,9 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         result = _deterministic_correlation(members)
         briefs = template_briefs(event_projection, event_summary)
 
-    valid_article_ids = {str(m["article_id"]) for m in members}
     async with session_scope() as session:
-        # Idempotent rebuild: perspectives/impacts are derived data.
-        await session.execute(delete(Perspective).where(Perspective.event_id == event_id))
+        # Idempotent rebuild: impacts are derived data.
         await session.execute(delete(Impact).where(Impact.event_id == event_id))
-
-        for group in result.perspectives[:4]:  # cap for readability (prompt also asks for <=4)
-            member_ids = [uuid.UUID(a) for a in group.article_ids if a in valid_article_ids]
-            session.add(
-                Perspective(
-                    event_id=event_id,
-                    label=group.label[:200],
-                    origin_country=group.origin_country,
-                    stance=group.stance,
-                    member_articles=member_ids or None,
-                    summary=group.summary,
-                )
-            )
 
         impact_ids: list[uuid.UUID] = []
         for imp in result.impacts[:20]:
@@ -1308,11 +1312,10 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         # Briefs are additive; never fail the correlation stage over them.
         logger.exception("pipeline_briefs_failed", event_id=str(event_id))
         return has_news, True  # unmarked: the next member retries the analysis
-    # Marked once everything it produced is stored, never when it produced nothing:
-    # an empty analysis retries on the next member. Unlike the old rows check, a
-    # result with impacts or briefs and no perspectives counts as analysed (it was
-    # re-bought on every member before).
-    if result.perspectives or result.impacts or briefs:
+    # Marked once everything it produced is stored, never when the model produced
+    # nothing: an empty analysis retries on the next member. The CVE path makes no
+    # model call, so a retry could improve nothing: always marked.
+    if not has_news or result.impacts or briefs:
         async with session_scope() as session:
             await session.execute(
                 text(
@@ -1325,8 +1328,8 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
 
 
 def _deterministic_correlation(members) -> CorrelationResult:
-    """CVE-record-only events: advisory framing + impacts from enrichment."""
-    from correlation.schemas import CorrelatedImpact, PerspectiveGroup
+    """CVE-record-only events: impacts from enrichment."""
+    from correlation.schemas import CorrelatedImpact
 
     impacts: list[CorrelatedImpact] = []
     seen: set[tuple[str, str]] = set()
@@ -1345,18 +1348,7 @@ def _deterministic_correlation(members) -> CorrelationResult:
                     confidence=float(imp.get("confidence", 0.8)),
                 )
             )
-    return CorrelationResult(
-        perspectives=[
-            PerspectiveGroup(
-                label="Advisory record",
-                stance="neutral",
-                origin_country="US",
-                article_ids=[str(m["article_id"]) for m in members],
-                summary="Authoritative vulnerability database records (NVD / CISA KEV).",
-            )
-        ],
-        impacts=impacts,
-    )
+    return CorrelationResult(impacts=impacts)
 
 
 # Folds observed are one hop; this is a corruption guard, not a limit. Mirrors the
