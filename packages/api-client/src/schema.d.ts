@@ -479,6 +479,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/edition/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition
+         * @description 404 until that day's edition is written in `lang`, and while PRISM_EDITION is not live; the
+         *     detail names the hour it is written (EDITION_HOUR, IST). A day written with no items is a 200.
+         */
+        get: operations["edition_get_edition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entity/{slug}": {
         parameters: {
             query?: never;
@@ -1882,6 +1903,81 @@ export interface components {
         DigestState: {
             /** On */
             on: boolean;
+        };
+        /** EditionHeadline */
+        EditionHeadline: {
+            /** Lang */
+            lang: string | null;
+            /** Outlet */
+            outlet: string;
+            /** Text */
+            text: string;
+        };
+        /** EditionItem */
+        EditionItem: {
+            headline: components["schemas"]["EditionHeadline"] | null;
+            /** Id */
+            id: string;
+            /** Languages */
+            languages: number;
+            /** Latest Published At */
+            latest_published_at: string | null;
+            /** Outlets */
+            outlets: number;
+            photo: components["schemas"]["EditionPhoto"] | null;
+            quote: components["schemas"]["EditionQuote"] | null;
+            story: components["schemas"]["EditionStory"] | null;
+            /** Subject */
+            subject: string | null;
+        };
+        /**
+         * EditionOut
+         * @description The day's edition in one language (correlation/edition.py, T-038), as stored.
+         */
+        EditionOut: {
+            /** Date */
+            date: string;
+            /** Items */
+            items: components["schemas"]["EditionItem"][];
+            /** Lang */
+            lang: string;
+            /** Outlets Read */
+            outlets_read: number;
+            /** Updated At */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** EditionPhoto */
+        EditionPhoto: {
+            /** Credit */
+            credit: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionQuote */
+        EditionQuote: {
+            /** Lang */
+            lang: string | null;
+            /** Outlet */
+            outlet: string;
+            /** Published At */
+            published_at: string | null;
+            /** Role */
+            role: string | null;
+            /** Speaker */
+            speaker: string;
+            /** Text */
+            text: string;
+        };
+        /** EditionStory */
+        EditionStory: {
+            /** Developments */
+            developments: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /** EntitlementsResponse */
         EntitlementsResponse: {
@@ -4476,6 +4572,39 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+        };
+    };
+    edition_get_edition: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

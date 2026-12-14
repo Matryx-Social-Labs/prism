@@ -27,6 +27,7 @@ from api.routes.hubs import IST
 from api.schemas import SpeakerClaims
 from common import outlets
 from common.db import session_scope, wait_for_xact_lock
+from common.images import hi_res, placeholders, report_photo_join
 from common.languages import LANGUAGES
 from common.outlets import RAW_RECORD_FEEDS, RECORD_MIN_OUTLETS, Outlet, publishers_of
 from enrichment.claims import dedupe_sources
@@ -50,6 +51,7 @@ _RECORDS = text(
     FROM events WHERE id = ANY(CAST(:ids AS uuid[])) AND merged_into IS NULL
     """
 )
+_PHOTO = text(f"SELECT img.image_url, img.slug FROM events e {report_photo_join('e')} WHERE e.id = CAST(:id AS uuid)")
 _UPSERT = text(
     """
     INSERT INTO editions (date, lang, version, written_at, body) VALUES (:d, :l, :v, :w, CAST(:b AS jsonb))
@@ -132,6 +134,15 @@ def quote(groups: list[SpeakerClaims], lang: str) -> dict | None:
             "outlet": c.source_name, "published_at": c.published_at}
 
 
+async def lead_photo(db: AsyncSession, eid: str, reg: dict[str, Outlet]) -> dict | None:
+    """The lead's photograph as the chart's row picks it (a report's own photo of the
+    record, never a placeholder), credited to its outlet; none without an outlet to credit."""
+    row = (await db.execute(_PHOTO, {"id": eid, "placeholders": list(await placeholders(db))})).first()
+    url = hi_res(row.image_url) if row else None
+    outlet = reg.get(row.slug) if row and row.slug else None
+    return {"url": url, "credit": outlet.name} if url and outlet and outlet.name else None
+
+
 async def _stories(db: AsyncSession, ids: list[str]) -> dict[str, dict]:
     """Per record, the story it belongs to; none for a shadow story or one that no longer resolves."""
     found = {}
@@ -164,13 +175,14 @@ async def build(db: AsyncSession, day: date, chosen: list[dict], reg: dict[str, 
     stories = await _stories(db, ids)
     outlets_read = (await outlets.monitored(db)).outlets
     present = [r for r in chosen if r["id"] in records]
+    photo = await lead_photo(db, present[0]["id"], reg) if present else None  # the lead only (spec 01 Decided #2)
     return {
         lang: {"date": day.isoformat(), "lang": lang, "outlets_read": outlets_read, "items": [
             {"id": r["id"], "subject": r["subject"] or None, "outlets": r["outlets"], "languages": r["languages"],
              "latest_published_at": records[r["id"]]["latest_published_at"],
              "headline": headline(lang, records[r["id"]], leads.get(r["id"]), reg),
-             "quote": quote(said[r["id"]], lang), "story": stories.get(r["id"])}
-            for r in present
+             "quote": quote(said[r["id"]], lang), "story": stories.get(r["id"]), "photo": None if k else photo}
+            for k, r in enumerate(present)
         ]}
         for lang in LANGUAGES
     }

@@ -198,6 +198,10 @@ class Settings(BaseSettings):
     # off | shadow (verdicts kept, merges logged, none folded) | live.
     prism_record_merge: Literal["off", "shadow", "live"] = "off"
     prism_record_merge_interval_s: int = Field(3600, ge=60)
+    # The edition (correlation/edition.py, T-038): the worker writes the day's documents
+    # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
+    # GET /api/v1/edition 404s) | live (served).
+    prism_edition: Literal["off", "shadow", "live"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.

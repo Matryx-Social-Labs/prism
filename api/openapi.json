@@ -1614,6 +1614,269 @@
         "title": "DigestState",
         "type": "object"
       },
+      "EditionHeadline": {
+        "properties": {
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "lang",
+          "outlet"
+        ],
+        "title": "EditionHeadline",
+        "type": "object"
+      },
+      "EditionItem": {
+        "properties": {
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionHeadline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "languages": {
+            "title": "Languages",
+            "type": "integer"
+          },
+          "latest_published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Published At"
+          },
+          "outlets": {
+            "title": "Outlets",
+            "type": "integer"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "story": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionStory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "outlets",
+          "languages",
+          "latest_published_at",
+          "headline",
+          "quote",
+          "story",
+          "photo"
+        ],
+        "title": "EditionItem",
+        "type": "object"
+      },
+      "EditionOut": {
+        "description": "The day's edition in one language (correlation/edition.py, T-038), as stored.",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lang": {
+            "title": "Lang",
+            "type": "string"
+          },
+          "outlets_read": {
+            "title": "Outlets Read",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "lang",
+          "version",
+          "updated_at",
+          "outlets_read",
+          "items"
+        ],
+        "title": "EditionOut",
+        "type": "object"
+      },
+      "EditionPhoto": {
+        "properties": {
+          "credit": {
+            "title": "Credit",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "credit"
+        ],
+        "title": "EditionPhoto",
+        "type": "object"
+      },
+      "EditionQuote": {
+        "properties": {
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "lang",
+          "speaker",
+          "role",
+          "outlet",
+          "published_at"
+        ],
+        "title": "EditionQuote",
+        "type": "object"
+      },
+      "EditionStory": {
+        "properties": {
+          "developments": {
+            "title": "Developments",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "developments"
+        ],
+        "title": "EditionStory",
+        "type": "object"
+      },
       "EntitlementsResponse": {
         "properties": {
           "ask": {
@@ -8171,6 +8434,61 @@
         "summary": "Unsubscribe One Click",
         "tags": [
           "reader"
+        ]
+      }
+    },
+    "/api/v1/edition/{date}": {
+      "get": {
+        "description": "404 until that day's edition is written in `lang`, and while PRISM_EDITION is not live; the\ndetail names the hour it is written (EDITION_HOUR, IST). A day written with no items is a 200.",
+        "operationId": "edition_get_edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "pattern": "^(en|hi|kn|ta|te|mr|bn|gu|pa|ur|ml|or|as)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Edition",
+        "tags": [
+          "public"
         ]
       }
     },

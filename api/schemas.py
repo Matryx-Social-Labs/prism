@@ -994,3 +994,52 @@ class ArchiveDay(ArchiveReading):
     single_source: int | None
     languages: int | None
     items: list[FeedItem]
+
+
+class EditionHeadline(BaseModel):
+    text: str
+    lang: str | None
+    outlet: str
+
+
+class EditionQuote(BaseModel):
+    text: str
+    lang: str | None
+    speaker: str
+    role: str | None
+    outlet: str
+    published_at: str | None
+
+
+class EditionStory(BaseModel):
+    slug: str
+    name: str
+    developments: int
+
+
+class EditionPhoto(BaseModel):
+    url: str
+    credit: str  # the outlet that took it; a photograph is never printed without it
+
+
+class EditionItem(BaseModel):
+    id: str
+    subject: str | None
+    outlets: int
+    languages: int
+    latest_published_at: str | None
+    headline: EditionHeadline | None
+    quote: EditionQuote | None
+    story: EditionStory | None
+    photo: EditionPhoto | None  # the lead only; null on every other item
+
+
+class EditionOut(BaseModel):
+    """The day's edition in one language (correlation/edition.py, T-038), as stored."""
+
+    date: str
+    lang: str
+    version: int
+    updated_at: str
+    outlets_read: int
+    items: list[EditionItem]
