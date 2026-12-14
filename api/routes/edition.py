@@ -92,7 +92,9 @@ async def preview(response: Response, date: Day, lang: Lang = "en", _: str = Dep
 
 
 async def _rewrite(db: AsyncSession, date: dt.date) -> int:
-    """That day's stored edition rewritten now, so a remove does not wait for the next tick; none stored, none written."""
+    """That day's stored edition rewritten now, so a remove does not wait for the next tick; none stored, none written.
+    The rewrite re-ranks the day's window as it stands now, so a past day's edition may change by more than the
+    one record; write_editions takes the day's lock first, so it cannot cross a worker's write."""
     stored = (await db.execute(text("SELECT 1 FROM editions WHERE date = :d LIMIT 1"), {"d": date})).first()
     return await write_editions(db, date, dt.datetime.now(dt.UTC)) if stored else 0
 

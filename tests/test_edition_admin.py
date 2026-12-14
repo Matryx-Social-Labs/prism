@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from common.config import get_settings
 from common.db import session_scope
+from common.languages import LANGUAGES
 from correlation import edition
 from correlation.edition import EDITION_HOUR, EDITION_MAX
 from tests.test_edition import World, _db_reachable
@@ -122,12 +123,14 @@ async def test_a_pin_leads_a_remove_drops_and_a_clear_restores_audited_and_rewri
         assert [i["id"] for i in doc["items"]] == [lowest, *ranked[: EDITION_MAX - 1]]
         assert [i["pinned"] for i in doc["items"]] == [True] + [False] * (EDITION_MAX - 1)
         assert await _versions() == {}
+        assert (await put(best, "pin")).json()["rewritten"] == 0  # then removed below: the record keeps one row
 
         # With the day stored, a remove rewrites it in the same request
         async with session_scope() as s:
             await edition.write_editions(s, DAY, dt.datetime.now(dt.UTC))
         assert set((await _versions()).values()) == {1}
-        assert (await put(best, "remove")).json()["rewritten"] > 0
+        assert (await put(best, "remove")).json()["rewritten"] == len(LANGUAGES)
+        assert set((await _versions()).values()) == {2}
         doc = await preview()
         assert best not in [i["id"] for i in doc["items"] + doc["runners_up"]]
         assert [(o["event_id"], o["action"], o["actor"], o["title"]) for o in doc["overrides"]] == [
@@ -138,12 +141,13 @@ async def test_a_pin_leads_a_remove_drops_and_a_clear_restores_audited_and_rewri
 
         # A clear restores it, and rewrites again
         r = await c.delete(f"{BASE}/overrides/{best}", headers=h)
-        assert r.json() == {"date": DAY.isoformat(), "event_id": best, "action": None, "rewritten": r.json()["rewritten"]}
+        assert r.json() == {"date": DAY.isoformat(), "event_id": best, "action": None, "rewritten": len(LANGUAGES)}
         assert best in [i["id"] for i in (await preview())["items"]]
-        assert (await _versions())["en"] == 3
+        assert set((await _versions()).values()) == {3}
 
     async with session_scope() as s:
-        audited = (await s.execute(text("SELECT action, target FROM admin_audit WHERE actor = :a ORDER BY id"),
+        audited = (await s.execute(text("SELECT action, target, detail FROM admin_audit WHERE actor = :a ORDER BY id"),
                                    {"a": actor})).all()
-    assert [tuple(a) for a in audited] == [("edition.pin", f"{DAY}/{lowest}"), ("edition.remove", f"{DAY}/{best}"),
-                                           ("edition.clear", f"{DAY}/{best}")]
+    assert [tuple(a) for a in audited] == [
+        ("edition.pin", f"{DAY}/{lowest}", {}), ("edition.pin", f"{DAY}/{best}", {}),
+        ("edition.remove", f"{DAY}/{best}", {}), ("edition.clear", f"{DAY}/{best}", {"was": "remove"})]

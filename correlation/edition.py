@@ -55,7 +55,7 @@ _OVERRIDES = text(
     """
     SELECT o.event_id::text AS event_id, o.action, o.actor, o.created_at, e.title
     FROM edition_overrides o JOIN events e ON e.id = o.event_id
-    WHERE o.date = :d ORDER BY o.created_at, o.event_id
+    WHERE o.date = :d AND e.merged_into IS NULL ORDER BY o.created_at, o.event_id
     """
 )
 _PHOTO = text(f"SELECT img.image_url, img.slug FROM events e {report_photo_join('e')} WHERE e.id = CAST(:id AS uuid)")

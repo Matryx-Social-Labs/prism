@@ -158,6 +158,18 @@ def test_pinned_records_lead_among_themselves_in_the_rules_order():
     assert _ids(chosen) == [low["id"], lower["id"]] + _ids(rows[::-1][: EDITION_MAX - 2])
 
 
+def test_more_pins_than_the_edition_holds_keep_the_best_ranked_pins_only():
+    # Arrange: nine records pinned, one not and best-ranked of all
+    pinned = [_row(n, ["a_en", "b_en"], at=T + dt.timedelta(hours=n)) for n in range(1, 10)]
+    best = _row(20, ["a_en", "b_en", "c_hi"])
+
+    # Act
+    chosen = select([*pinned, best], REG, {p["id"]: "pin" for p in pinned})
+
+    # Assert
+    assert _ids(chosen) == _ids(pinned[::-1][:EDITION_MAX])
+
+
 def test_a_pin_never_makes_a_one_outlet_record_eligible():
     # Arrange
     single, pair = _row(1, ["a_en"]), _row(2, ["a_en", "b_en"])
@@ -505,16 +517,20 @@ async def test_the_days_overrides_apply_in_every_language(world):
     async with session_scope() as s:
         two = await _pair(world, s)
         best, mid, low = [await world.record(s, START + dt.timedelta(hours=h), two) for h in (3, 2, 1)]
-        for eid, action in ((low, "pin"), (best, "remove")):
+        merged = await world.record(s, START, two)
+        await s.execute(text("UPDATE events SET merged_into = :m WHERE id = :i"), {"m": mid, "i": merged})
+        for eid, action in ((low, "pin"), (best, "remove"), (merged, "pin")):
             await s.execute(text("INSERT INTO edition_overrides (date, event_id, action, actor) VALUES (:d, :e, :a, 'f')"),
                             {"d": DAY, "e": eid, "a": action})
 
     # Act
     async with session_scope() as s:
         docs = await edition.edition(s, DAY)
+        listed = await edition.overrides(s, DAY)
 
-    # Assert
+    # Assert: and a pin left on a merged record is never listed as a live one
     assert {lang: [i["id"] for i in d["items"]] for lang, d in docs.items()} == {lang: [low, mid] for lang in LANGUAGES}
+    assert {o["event_id"] for o in listed} == {low, best}
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -712,6 +728,22 @@ async def test_only_the_lead_carries_its_photograph_with_its_outlets_credit(worl
         first, second = doc["items"]
         assert first["photo"] == {"url": "https://example.org/lead.jpg", "credit": "Outlet b"}
         assert second["photo"] is None
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_pinned_lead_carries_the_photograph(world, no_placeholders):
+    # Arrange: the second record pinned ahead of the lead
+    _, second = await _photo_day(world, lead_image="https://example.org/lead.jpg", second_image="https://example.org/2.jpg")
+    async with session_scope() as s:
+        await s.execute(text("INSERT INTO edition_overrides (date, event_id, action, actor) VALUES (:d, :e, 'pin', 'f')"),
+                        {"d": DAY, "e": second})
+
+    # Act
+    async with session_scope() as s:
+        first, other = (await edition.edition(s, DAY))["en"]["items"]
+
+    # Assert
+    assert (first["id"], first["photo"]["url"], other["photo"]) == (second, "https://example.org/2.jpg", None)
 
 
 @pytest.mark.asyncio(loop_scope="session")

@@ -11,6 +11,7 @@ The shared local database holds other tests' verdicts, so every test here
 filters the plan down to the events it made.
 """
 
+import datetime as dt
 import json
 import uuid
 
@@ -176,6 +177,29 @@ async def test_a_merge_moves_the_members_and_every_row_that_points_at_the_copy()
     assert story == [[str(survivor), str(other)], str(survivor)]
     # The evidence stays where it was written.
     assert await _scalar("SELECT count(*) FROM event_match_verdicts WHERE article_id = :f", f=founder) == 1
+
+
+async def test_a_founders_edition_pin_or_remove_follows_the_survivor_unless_it_has_its_own():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    survivor, absorbed, _ = await _pair(uuid.uuid4().hex[:8])
+    rows = ((absorbed, dt.date(2018, 6, 1), "pin"), (survivor, dt.date(2018, 6, 2), "pin"),
+            (absorbed, dt.date(2018, 6, 2), "remove"))
+    async with session_scope() as s:
+        for ev, day, action in rows:
+            await s.execute(text("INSERT INTO edition_overrides (date, event_id, action, actor) "
+                                 "VALUES (:d, :e, :a, 'f')"), {"d": day, "e": str(ev), "a": action})
+    try:
+        merges, _ = await _mine(absorbed)
+        assert await merge.apply(merges[absorbed]) is True
+        moved = await _scalar("SELECT string_agg(date::text || ' ' || action, ',' ORDER BY date) FROM edition_overrides "
+                              "WHERE event_id = :s", s=survivor)
+        assert moved == "2018-06-01 pin,2018-06-02 pin"
+        assert await _scalar("SELECT count(*) FROM edition_overrides WHERE event_id = :a", a=absorbed) == 0
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM edition_overrides WHERE event_id IN (:a, :s)"),
+                            {"a": str(absorbed), "s": str(survivor)})
 
 
 async def test_star_resolution_points_every_copy_at_a_record_that_is_not_itself_a_copy():
