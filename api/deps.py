@@ -38,6 +38,18 @@ def assert_admin_token_configured(settings: Settings) -> None:
         raise RuntimeError("PRISM_ADMIN_TOKEN is the placeholder; set it before serving")
 
 
+def assert_email_provider_configured(settings: Settings) -> None:
+    """Refuse to start outside a laptop with the console email provider.
+
+    It is the default so `make up` sends nothing; on a deploy it would write every
+    sign-in link and code to the log and email nobody."""
+    if settings.prism_email_provider == "console" and not is_local(settings):
+        raise RuntimeError(
+            "PRISM_EMAIL_PROVIDER is console: sign-in links and codes would be written to the log "
+            "and nobody gets an email; set it (and RESEND_API_KEY) before serving"
+        )
+
+
 def client_ip(request: Any) -> str | None:
     """The caller's address, as far as a trusted proxy vouches for it.
 
