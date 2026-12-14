@@ -44,10 +44,10 @@ THREADS, MAX_TOKENS, BATCH = 4, 256, 16
 LEDE_CHARS = 600  # as correlation/verify.py LEDE_CHARS
 ID_CHUNK = 500  # ids per production query: the read-only role has a 30 s statement limit
 STORY_CAP = 10  # R-precision@<=10, as the old bench
-RECALL_K = 10
-# "Low", fixed before any run: e5-base gist–gist ranks the true candidate below RECALL_K
-# in the seed's pool, i.e. the current path misses it at k. Recall on these is what a model adds.
-E5_LOW_RANK = RECALL_K
+RECALL_KS = (1, 5, 10)  # recall@k of the labelled positives, each seed ranked against the whole batch-3 pool
+# "Low", fixed before any run: e5-base gist–gist ranks the true candidate below this in the
+# pool, i.e. the current path misses it at k = 10. Recall@10 on these is what a model adds.
+E5_LOW_RANK = 10
 MIN_N = 5  # fewer clusters in a stratum (or, for an AUC, of either class) = untestable, never a pass
 MS_RATIO = 3  # a candidate may cost at most this many times e5-base's batched ms/text
 SCRIPT_CODE = {"latin": "en", "devanagari": "hi", "kannada": "kn", "tamil": "ta"}
@@ -70,7 +70,7 @@ MODELS = {
 
 # set -> (views scored as pair AUC, silver?)  view = (left side's text kind, right side's)
 PAIR_SETS = {
-    "batch3": (("gist_gist", "lede_lede", "title_gist", "lede_gist"), False),
+    "batch3": (("gist_gist", "lede_lede", "title_title", "title_gist", "lede_gist"), False),
     "band": (("gist_gist", "lede_lede", "lede_gist"), False),
     "story_pairs": (("gist_gist",), False),
     "attach": (("gist_gist", "title_gist"), True),
@@ -123,6 +123,13 @@ def r_precision(emb, story, queries, cap: int = STORY_CAP) -> list[float]:
 def ranks_of(sim, pairs) -> list[int]:
     """Rank of pool item j in seed i's row, for each (i, j); ties rank optimistic."""
     return [int((sim[i] > sim[i, j]).sum()) + 1 for i, j in pairs]
+
+
+def pool_ranks(sim, self_cols, pairs) -> list[int]:
+    """ranks_of with each seed's own column (the seed in the pool) left out."""
+    sim = np.array(sim, dtype=float)
+    sim[np.arange(len(self_cols)), self_cols] = -np.inf
+    return ranks_of(sim, pairs)
 
 
 def script_of(text: str) -> str:
@@ -359,16 +366,18 @@ def _pair_scores(enc: Cached, texts: list[dict], view: str) -> list[float]:
 
 
 def _batch3_ranks(enc: Cached, items: list[dict], texts: list[dict], view: str) -> list[int]:
-    """Each positive's rank among every batch-3 candidate, for its seed (micro recall, cluster = seed)."""
+    """Each positive's rank for its seed among the WHOLE batch-3 article pool (seeds and candidates,
+    minus the seed itself); unlabelled articles are distractors. Micro recall, cluster = seed."""
     left, right = view.split("_")
-    seeds = list(dict.fromkeys(p["a"] for p in items))
-    pool = list(dict.fromkeys(p["b"] for p in items))
-    first = {}
+    art = {}
     for p, t in zip(items, texts, strict=True):
-        first.setdefault(("a", p["a"]), t["a"])
-        first.setdefault(("b", p["b"]), t["b"])
-    sim = enc([first["a", s][left] for s in seeds]) @ enc([first["b", c][right] for c in pool]).T
-    return ranks_of(sim, [(seeds.index(p["a"]), pool.index(p["b"])) for p in items if p["y"]])
+        art.setdefault(p["a"], t["a"])
+        art.setdefault(p["b"], t["b"])
+    pool = list(art)
+    seeds = list(dict.fromkeys(p["a"] for p in items))
+    sim = enc([art[s][left] for s in seeds]) @ enc([art[c][right] for c in pool]).T
+    pairs = [(seeds.index(p["a"]), pool.index(p["b"])) for p in items if p["y"]]
+    return pool_ranks(sim, [pool.index(s) for s in seeds], pairs)
 
 
 def _xling_ranks(enc: Cached, items: list[dict], texts: list[dict]) -> list[int]:
@@ -437,11 +446,15 @@ def _rows(sets: dict) -> list[tuple]:
     pos = [p for p in sets["batch3"]["items"] if p["y"]]
     for view in PAIR_SETS["batch3"][0]:
         f = f"batch3.rank.{view}"
-        rows.append((f"batch3 recall@{RECALL_K} {view}", "batch3", f, "recall", "batch3.rank.gist_gist", pos, None))
-        rows.append((f"batch3 recall@{RECALL_K} {view}, e5-gist-low", "batch3", f, "recall",
+        for k in RECALL_KS:
+            rows.append((f"batch3 pool recall@{k} {view}", "batch3", f, f"recall{k}", "batch3.rank.gist_gist", pos, None))
+        rows.append((f"batch3 pool recall@{E5_LOW_RANK} {view}, e5-gist-low", "batch3", f, f"recall{E5_LOW_RANK}",
                      "batch3.rank.gist_gist", pos, "low"))
     xl = sets["xling"]["items"]
     rows.append(("xling title P@1", "xling", "xling.rank.title_title", "p1", "xling.rank.title_title", xl, None))
+    for k in RECALL_KS[1:]:
+        rows.append((f"xling title recall@{k}", "xling", "xling.rank.title_title", f"recall{k}",
+                     "xling.rank.title_title", xl, None))
     rows.append(("xling title MRR", "xling", "xling.rank.title_title", "mrr", "xling.rank.title_title", xl, None))
     st = sets["story"]["items"]
     qmeta = [{"cluster": st["story"][q], "stratum": "en"} for q in st["queries"]]
@@ -453,8 +466,8 @@ def _metric(kind: str, meta: list[dict]):
     y = np.array([p.get("y", 0) for p in meta])
     if kind == "auc":
         return lambda v, idx: auc(np.asarray(v)[idx], y[idx])
-    if kind == "recall":
-        return lambda v, idx: _mean(np.asarray(v) <= RECALL_K, idx)
+    if kind.startswith("recall"):
+        return lambda v, idx: _mean(np.asarray(v) <= int(kind[6:]), idx)
     if kind == "p1":
         return lambda v, idx: _mean(np.asarray(v) == 1, idx)
     if kind == "mrr":
@@ -468,7 +481,7 @@ def _cell(kind: str, v, idx, meta, fn) -> str:
         return "—"
     if kind == "auc":
         return f"{fn(v, idx):.3f} ({n}; {sum(meta[i]['y'] for i in idx)} pos)"
-    if kind in ("recall", "p1") and n < 30:
+    if (kind == "p1" or kind.startswith("recall")) and n < 30:
         return f"{round(fn(v, idx) * n)} of {n}"
     return f"{fn(v, idx):.3f} ({n})"
 
@@ -519,6 +532,24 @@ def _row_lines(row: tuple, scores: dict, silver: bool) -> list[str]:
     return lines
 
 
+def _note(sets: dict, scores: dict) -> str:
+    e5_ranks = scores[BASE]["fields"]["batch3.rank.gist_gist"]
+    low = sum(r > E5_LOW_RANK for r in e5_ranks)
+    pool = len({p[s] for p in sets["batch3"]["items"] for s in "ab"})
+    low_note = f"{low} of {len(e5_ranks)} low at k={E5_LOW_RANK} in a pool of {pool}"
+    if not low:
+        low_note += " — the set cannot show misses"
+    return (f"\nΔ: paired bootstrap against e5-base on the same items ({N_BOOT} resamples of whole clusters, seed "
+            f"{SEED}); the base is e5-base's English gist–gist on that set where the set has one. Gate: Δ lower "
+            f"bound > 0 in all, kn and ta (untestable = fewer than {MIN_N} clusters, or for an AUC {MIN_N} of either "
+            f"class = not passed) and batched ms <= {MS_RATIO}x e5-base. Pool recall@k: each batch-3 seed ranked "
+            f"against all {pool} batch-3 articles but itself; micro over the {len(e5_ranks)} labelled positives, "
+            f"cluster = seed. An unlabelled pool article may truly be the same happening, so recall is a lower bound "
+            f"and precision is not reported. 'e5-gist-low' = positives e5-base gist–gist ranks below {E5_LOW_RANK}: "
+            f"{low_note}. xling recall@k: among all English titles of the same script. Strata: the pair's non-Latin "
+            f"script (hi = Devanagari). Counts are 'k of n' under 30.\n")
+
+
 def table() -> None:
     sets = json.loads(MANIFEST.read_text())["sets"]
     scores = {p.stem[7:]: json.loads(p.read_text()) for p in sorted(SCORES.glob("scores_*.json"))}
@@ -530,15 +561,7 @@ def table() -> None:
     print("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
     for row in _rows(sets):
         print("\n".join(_row_lines(row, scores, sets[row[1]]["silver"])))
-    e5_ranks = scores[BASE]["fields"]["batch3.rank.gist_gist"]
-    low = sum(r > E5_LOW_RANK for r in e5_ranks)
-    print(f"\nΔ: paired bootstrap against e5-base on the same items ({N_BOOT} resamples of whole clusters, seed "
-          f"{SEED}); the base is e5-base's English gist–gist on that set where the set has one. Gate: Δ lower bound "
-          f"> 0 in all, kn and ta (untestable = fewer than {MIN_N} clusters, or for an AUC {MIN_N} of either class "
-          f"= not passed) and batched ms <= {MS_RATIO}x e5-base. Recall@{RECALL_K}: micro over positives, ranked "
-          f"among every batch-3 candidate; 'e5-gist-low' = positives e5-base gist–gist ranks below {E5_LOW_RANK}: "
-          f"{low} of {len(e5_ranks)}. Strata: the pair's non-Latin script (hi = Devanagari). Counts are 'k of n' "
-          f"under 30.\n")
+    print(_note(sets, scores))
     for name, s in sets.items():
         print(f"- **{name}**: {s['sampling']}")
     print("\n| model | load s | texts | batched ms/text | single gist ms | threads | peak RSS MB |\n|---|---|---|---|---|---|---|")

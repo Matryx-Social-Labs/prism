@@ -5,7 +5,16 @@ import sys
 
 import numpy as np
 
-from tools.bench_embeddings import auc, boot_ci, gate, r_precision, ranks_of, stratum_of, untestable
+from tools.bench_embeddings import (
+    auc,
+    boot_ci,
+    gate,
+    pool_ranks,
+    r_precision,
+    ranks_of,
+    stratum_of,
+    untestable,
+)
 
 
 def test_auc_counts_a_tie_as_half():
@@ -53,6 +62,15 @@ def test_ranks_give_recall_at_k_with_a_one_hot_embedder():
     pool = _one_hot(["a", "b", "c"])
     sim = seeds @ pool.T
     assert ranks_of(sim, [(0, 0), (1, 1), (0, 2)]) == [1, 1, 2]  # (seed, pool index); ties rank optimistic
+
+
+def test_pooled_ranks_leave_the_seed_itself_out():
+    # pool = [seed itself, its positive, a distractor]; the seed would outrank its own positive.
+    pool = np.array([[1.0, 0.0], [0.8, 0.6], [0.6, 0.8]])
+    sim = pool[[0]] @ pool.T
+    assert ranks_of(sim, [(0, 1)]) == [2]
+    assert pool_ranks(sim, [0], [(0, 1)]) == [1]
+    assert pool_ranks(sim, [0], [(0, 2)]) == [2]  # recall@1 misses it, recall@5 finds it
 
 
 def test_stratum_is_the_non_latin_side():
