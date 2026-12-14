@@ -161,6 +161,9 @@ TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
 # refresh_summaries' slowest statement measured on production is 0.8 s: not the tick's 600 s.
 SUMMARIES_STATEMENT_TIMEOUT = "30s"
 EDITION_STATEMENT_TIMEOUT = "30s"  # a write that hangs gives up and is retried on the next tick
+# The whole write, the day's lock wait included (it runs with no statement timeout): a CLI
+# --write holding the lock must not stall the stories, breaking and follows behind it.
+EDITION_WRITE_TIMEOUT_S = 120
 
 
 async def _trending_reconciler() -> None:
@@ -220,10 +223,13 @@ async def _write_edition(now: datetime) -> None:
     local = now.astimezone(IST)
     if get_settings().prism_edition == "off" or local.hour < EDITION_HOUR:
         return
-    try:
+    async def write() -> int:
         async with session_scope(EDITION_STATEMENT_TIMEOUT) as session:
-            written = await write_editions(session, local.date(), now)
-        logger.info("edition_written", day=local.date().isoformat(), written=written)
+            return await write_editions(session, local.date(), now)
+
+    try:  # TimeoutError is an Exception; the loop's own CancelledError is not, and propagates
+        if written := await asyncio.wait_for(write(), EDITION_WRITE_TIMEOUT_S):
+            logger.info("edition_written", day=local.date().isoformat(), written=written)
     except Exception:
         logger.exception("edition_write_error", day=local.date().isoformat())
 

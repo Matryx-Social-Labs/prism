@@ -1924,7 +1924,7 @@ export interface components {
             latest_published_at: string | null;
             /** Outlets */
             outlets: number;
-            photo: components["schemas"]["EditionPhoto"] | null;
+            photo?: components["schemas"]["EditionPhoto"] | null;
             quote: components["schemas"]["EditionQuote"] | null;
             story: components["schemas"]["EditionStory"] | null;
             /** Subject */

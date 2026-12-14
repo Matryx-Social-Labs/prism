@@ -1031,7 +1031,7 @@ class EditionItem(BaseModel):
     headline: EditionHeadline | None
     quote: EditionQuote | None
     story: EditionStory | None
-    photo: EditionPhoto | None  # the lead only; null on every other item
+    photo: EditionPhoto | None = None  # the lead only; absent from documents written before it existed
 
 
 class EditionOut(BaseModel):

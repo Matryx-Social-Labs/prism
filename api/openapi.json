@@ -1729,8 +1729,7 @@
           "latest_published_at",
           "headline",
           "quote",
-          "story",
-          "photo"
+          "story"
         ],
         "title": "EditionItem",
         "type": "object"

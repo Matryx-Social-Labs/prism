@@ -126,6 +126,61 @@ async def test_a_failed_write_is_logged_and_the_tick_carries_on(monkeypatch):
     assert logs[0]["day"] == "2026-12-14"
 
 
+async def test_a_write_that_hangs_is_given_up_and_the_tick_carries_on(monkeypatch):
+    # Arrange: the day's lock held elsewhere; the write never returns
+    import asyncio
+
+    from worker import __main__ as worker_main
+
+    exited: list[bool] = []
+
+    @asynccontextmanager
+    async def scope(statement_timeout=None):
+        try:
+            yield None
+        finally:
+            exited.append(True)
+
+    async def hang(session, day, now):
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(db, "session_scope", scope)
+    monkeypatch.setattr(edition, "write_editions", hang)
+    monkeypatch.setattr(worker_main, "EDITION_WRITE_TIMEOUT_S", 0.01)
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+
+    # Act: bounded here too, so a write that is never given up fails rather than hangs
+    with capture_logs() as logs:
+        await asyncio.wait_for(worker_main._write_edition(AFTER), 5)
+
+    # Assert: the transaction's scope was left, and the timeout logged as an edition error
+    assert exited == [True]
+    assert [x["event"] for x in logs] == ["edition_write_error"]
+
+
+async def test_a_tick_that_changed_nothing_logs_nothing(monkeypatch):
+    # Arrange
+    from worker import __main__ as worker_main
+
+    @asynccontextmanager
+    async def scope(statement_timeout=None):
+        yield None
+
+    async def unchanged(session, day, now):
+        return 0
+
+    monkeypatch.setattr(db, "session_scope", scope)
+    monkeypatch.setattr(edition, "write_editions", unchanged)
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+
+    # Act
+    with capture_logs() as logs:
+        await worker_main._write_edition(AFTER)
+
+    # Assert
+    assert logs == []
+
+
 async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeypatch):
     # Arrange: everything else in the tick stubbed; the edition's call ends the loop
     import asyncio
@@ -171,6 +226,7 @@ async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeyp
 
 DAY = dt.date(2017, 6, 1)  # before any other test's rows
 EMPTY_DAY = DAY + dt.timedelta(days=1)
+PHASE_1_DAY = DAY + dt.timedelta(days=2)  # written before items carried a photo
 DOC = {
     "date": DAY.isoformat(), "lang": "en", "version": 3, "updated_at": "2017-06-01T02:00:00+00:00",
     "outlets_read": 41,
@@ -209,10 +265,14 @@ async def stored():
     if not await _db_reachable():
         pytest.skip("no database")
     await _store(DAY, DOC)
+    await _store(DAY, {**DOC, "lang": "hi"})
     await _store(EMPTY_DAY, {**DOC, "date": EMPTY_DAY.isoformat(), "items": []})
+    await _store(PHASE_1_DAY, {**DOC, "date": PHASE_1_DAY.isoformat(),
+                               "items": [{k: v for k, v in i.items() if k != "photo"} for i in DOC["items"]]})
     yield
     async with session_scope() as s:
-        await s.execute(text("DELETE FROM editions WHERE date = ANY(CAST(:d AS date[]))"), {"d": [DAY, EMPTY_DAY]})
+        await s.execute(text("DELETE FROM editions WHERE date = ANY(CAST(:d AS date[]))"),
+                        {"d": [DAY, EMPTY_DAY, PHASE_1_DAY]})
 
 
 async def _get(path: str, **headers):
@@ -232,11 +292,29 @@ async def test_live_serves_the_stored_document_exactly(stored, live):
     # Assert
     assert r.status_code == 200
     assert r.json() == DOC
-    assert r.headers["cache-control"].startswith("public")
+    assert r.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=120"
 
 
 async def test_the_language_defaults_to_english(stored, live):
     assert (await _get(f"/api/v1/edition/{DAY}")).json() == DOC
+
+
+async def test_another_language_is_served_its_own_document(stored, live):
+    # Act
+    r = await _get(f"/api/v1/edition/{DAY}?lang=hi")
+
+    # Assert
+    assert r.status_code == 200
+    assert r.json() == {**DOC, "lang": "hi"}
+
+
+async def test_a_document_written_before_items_carried_a_photo_is_still_served(stored, live):
+    # Act
+    r = await _get(f"/api/v1/edition/{PHASE_1_DAY}")
+
+    # Assert
+    assert r.status_code == 200
+    assert [i["photo"] for i in r.json()["items"]] == [None, None]
 
 
 async def test_a_day_written_with_no_items_is_200(stored, live):
@@ -250,7 +328,7 @@ async def test_a_day_written_with_no_items_is_200(stored, live):
 
 async def test_an_unwritten_edition_is_404_naming_the_hour_it_is_written(stored, live):
     # Act: a written day in a language not written, and a day never written
-    other_lang = await _get(f"/api/v1/edition/{DAY}?lang=hi")
+    other_lang = await _get(f"/api/v1/edition/{DAY}?lang=kn")
     unwritten = await _get(f"/api/v1/edition/{DAY - dt.timedelta(days=1)}")
 
     # Assert
@@ -276,6 +354,8 @@ async def test_not_live_is_404_even_when_written(stored, monkeypatch, mode):
 
 @pytest.mark.parametrize("path", [
     "/api/v1/edition/2017-02-30", "/api/v1/edition/today", "/api/v1/edition/20170601",
+    "/api/v1/edition/2017-06-01T00:00:00", "/api/v1/edition/2017-06-01T00:00:00Z", "/api/v1/edition/1496275200",
+    "/api/v1/edition/2017-6-1",
     f"/api/v1/edition/{DAY}?lang=xx", f"/api/v1/edition/{DAY}?lang=", f"/api/v1/edition/{DAY}?lang=EN",
 ])
 async def test_a_date_that_is_not_one_or_an_unknown_language_is_422(live, path):
