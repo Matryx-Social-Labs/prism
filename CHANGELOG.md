@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.125] - 2026-12-14
+
+### Removed — the Breaking loop, which failed its shadow read (T-021)
+Nothing a reader sees changes: the loop ran in shadow and nothing ever read its output.
+- **The Breaking marker is deleted** (founder decision D-10, 2026-12-14): `correlation/heat.py`, its pass in the
+  worker's ten-minute loop, the judge call that asked whether a record reports a sudden happening, and the
+  settings `PRISM_BREAKING`, `PRISM_BREAKING_MIN_OUTLETS` and `PRISM_BREAKING_MIN_LANGUAGES`. A value still set
+  in an environment is ignored.
+- **Why:** the read of every firing from 2026-10-05 to 2026-12-12 failed both bars — 49 false alarms in the 8
+  full weeks after the judge (6.1 a week; the bar is 1), and 29 of 49 must-hit happenings caught (the bar is
+  0.8). The read is `docs/evals/breaking-shadow-read-2026-12-12.md`.
+- **Kept:** the four columns the loop wrote on `events` (`breaking_at`, `breaking_outlets`,
+  `breaking_languages`, `breaking_sudden`). Nothing writes them now; they are dropped by T-028 after a confirmed
+  backup. The feed clock fault the read found is its own task (T-021-b).
+
 ## [0.0.141.123] - 2026-12-14
 
 ### Changed — three word choices the founder made (T-046 phase 2d)
