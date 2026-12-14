@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.132] - 2026-12-14
+
+### Added — Design System v3: plan card and paywall, audio player, share card (T-082 phase 2d-ii)
+Documents and reference pages only; nothing a reader sees changes until the screens are built.
+- **Three more component specs** in `docs/design/v3/components/`: `plan-card-and-paywall.md`, `audio-player.md`,
+  `share-card.md` (32 in all), with the behaviour notes for the web and the app in `docs/design/v3/pages/plus.md`,
+  `account.md` and a new section of `record.md`; README decisions 59 to 84; `measurements/phase-2d-ii.md`.
+- **Buying is stated plainly.** The price, its renewal and its GST are printed for every plan in every state and
+  tied to every paying button, including the yearly switch offered while cancelling. No badge, no struck-out
+  price, no urgency; declining is never lighter than accepting. The legal questions stay with Jira
+  (PRISM-94, -88, -93, -98, -101); these are the cautious defaults.
+- **Podcast clips are a first-class part of a story** (founder, request 20261212-175152): the section sits after
+  the summary at every width, the story's top lines link to it, the transcript lights word by word, and while a
+  clip plays its bar takes the place of the Ask and Share bar on a phone.
+- **Share cards are dark** (request 20261212-182324), carry the headline with its label, the count in words and
+  `readPrism.news`; no photograph, no coverage bar; a quote that does not fit whole is left off, never cut.
+- Reference pages in `docs/design/v3/directions/d/`: `plus.html`, `account.html`, `components-2d2.html`, and the
+  story variant at `record.html?f=1`. Nine tokens added to `tokens.css` and `design/tokens.v3.json` together.
+
 ## [0.0.141.131] - 2026-12-14
 
 ### Added — a switch that stops paying twice for a runaway extraction (T-012-b)
