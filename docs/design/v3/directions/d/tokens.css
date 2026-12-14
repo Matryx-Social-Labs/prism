@@ -35,6 +35,7 @@
   --margin-m: 40px; --mast-h-m: 3.5rem; --cv-h-m: 360px; --day-gutter: 136px; --shell-max: 1600px;
   --mask-cover-d: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
   --mask-cover-d-rtl: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+  --mask-mast-d: linear-gradient(to bottom, rgb(0 0 0 / 0.25) 0, rgb(0 0 0 / 0.25) var(--mast-h-d), #000 calc(var(--mast-h-d) + 100px)); /* Today's photograph under the masthead, 1024-1535 (layout.css) */
   --mask-band: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
   --mask-band-d: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
   --mask-band-d-rtl: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
@@ -256,7 +257,7 @@ svg { flex: none; }
 .mast-row .scope { flex: 1 1 6em; min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; text-align: end; line-height: 1.25; } /* under 6em beside the wordmark, its own line */
 .mast-row .scope > [data-l] { flex-wrap: wrap; justify-content: flex-end; column-gap: 6px; row-gap: 0; min-width: 0; }
 /* a record's top on a phone: the way back · k of n · Share */
-.tbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--mast-h); margin-top: var(--s-2); padding: 0 var(--tbar-x); } /* at least 8 px under Menu */
+.tbar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--mast-h); margin-top: var(--s-2); padding: 0 var(--tbar-x); } /* at least 8 px under Menu */
 .tb { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-2); border: 0; background: none;
   color: var(--ink); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); cursor: pointer; }
 .kn { color: var(--ink-2); font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); }
@@ -443,15 +444,17 @@ svg { flex: none; }
     -webkit-mask-composite: source-in; mask-image: var(--mask-cover-d); mask-composite: intersect; }
   .cv-img img:dir(rtl) { -webkit-mask-image: var(--mask-cover-d-rtl);
     mask-image: var(--mask-cover-d-rtl); }
-  /* review M13: in light the record band's shorter ramps, so a bright picture keeps its own tone (21 photographs at 1440:
-     at its own tone 0.26 -> 0.41 of the box; the headline over it at least 5.14). Desktop only: at medium the headline
-     sits further over the picture (light 1.73 with these ramps at 1023) */
-  [data-theme="light"] .cv-img img { -webkit-mask-image: var(--mask-band-d); mask-image: var(--mask-band-d); }
-  [data-theme="light"] .cv-img img:dir(rtl) { -webkit-mask-image: var(--mask-band-d-rtl); mask-image: var(--mask-band-d-rtl); }
   .cv-t { width: var(--cover-t); max-width: 100%; margin-top: 0; padding-top: 44px; }
   /* the credit stays beside "1 of 6", on the ground, as on a phone: over the photograph it fell under AA in daylight */
   .pos { justify-content: flex-start; gap: var(--s-6); }
   .cv--bare .cv-t { padding-top: 44px; }
+}
+/* review M13: in light the record band's shorter ramps, so a bright picture keeps its own tone (21 photographs at 1440:
+   at its own tone 0.26 -> 0.41 of the box; the headline over it at least 5.14). From 1280 only: under it the headline
+   sits further over the picture (light, p5 2.04 at 1024 and 1.73 at 1023 with these ramps) */
+@container page (min-width: 1280px) {
+  [data-theme="light"] .cv-img img { -webkit-mask-image: var(--mask-band-d); mask-image: var(--mask-band-d); }
+  [data-theme="light"] .cv-img img:dir(rtl) { -webkit-mask-image: var(--mask-band-d-rtl); mask-image: var(--mask-band-d-rtl); }
 }
 
 /* a cover in the detail pane (search from 1280): the phone's form, the photograph dissolving into the pane's top */

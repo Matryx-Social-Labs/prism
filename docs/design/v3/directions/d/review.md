@@ -302,11 +302,12 @@ Chromium, every photograph in `shared/data.js` on Today's cover, 21 of them).
   directions. Moving the line above the cover would push the headline and the first row down a line on every phone
   (D-24 keeps row 2 on the first screen). It stays where it is: at 390 × 844 at y 1334, at 1440 under the rows'
   column at y 951 of 900; the masthead carries the day.
-- M13: closed in D. In light, from 1024, Today's cover takes the record band's shorter ramps
-  (`component.photo.dissolve-band-desktop`; `tokens.css`, the `[data-theme="light"] .cv-img img` rule in the
-  expanded block). Over the 21 photographs at 1440 the share of the photograph's box shown at its own tone (within
+- M13: closed in D. In light, from 1280, Today's cover takes the record band's shorter ramps
+  (`component.photo.dissolve-band-desktop`; `tokens.css`, the `[data-theme="light"] .cv-img img` rule in its own
+  `min-width: 1280px` block; fix round F1: from 1024 it put the headline at p5 2.04 over the worst photograph, so
+  1024-1279 keeps the cover's mask, and with the masthead fade of F5 the headline there is at least p5 4.78). Over the 21 photographs at 1440 the share of the photograph's box shown at its own tone (within
   0.05 luminance) went from 0.26 to 0.41 on average and the box's mean luminance from 0.643 to 0.531 (the pictures'
   own: 0.316); the brightest (own 0.55) 0.781 → 0.703, the cover's own Amarinder Singh 0.677 → 0.534 (kept 0.19 →
-  0.34). The headline over the photograph is at least 5.14 (was 8.21) on all 21. Dark is unchanged. Medium keeps the
+  0.34). The headline over the photograph is at least 5.14 (was 8.21) on all 21. Dark is unchanged by M13 (F5's masthead fade, 1024-1535, is both themes'). Medium keeps the
   desktop cover's mask: with these ramps the headline fell to 1.73 at 1023, as built it is at least 3.9 at 1023
   and 4.82 at 768 over the 21 (large type, 3:1).

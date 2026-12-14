@@ -611,7 +611,7 @@
     return UI.panel('menu', t('menu'), '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav>');
   };
   UI.tbar = function (o) { // a record's top: the way back (o.back, o.backHref), k of n (o.pos, markup), Share
-    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</header>';
+    return '<div class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</div>'; // a div: the masthead is the page's one banner (a11y M1)
   };
   // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
@@ -887,7 +887,7 @@
   function fitBar(b) {
     if (!b.querySelector('.lk-one')) return;
     delete b.dataset.compact;
-    var t = b.querySelector('.track'), mast = b.closest('.mast-bar') && (b.closest('.shell') || document.body).clientWidth < DESK;
+    var t = b.querySelector('.track'), mast = b.closest('.mast-bar') && b.offsetParent && (b.closest('.shell') || document.body).clientWidth < DESK; // not the hidden copy
     if (mast || (t && t.scrollWidth > t.clientWidth + 1)) b.dataset.compact = '';
   }
   // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways. Hidden from the end;

@@ -1,12 +1,13 @@
 /* Direction D · the layout system's size classes (T-082 phase 3; rulings P1–P12, R1–R9). Linked last on every page.
-   compact  < 600       the phone, as built (tokens.css); nothing here applies
+   compact  < 600       the phone, as built (tokens.css); here only under 480 px high (below)
    medium   600–1023    one masthead row (wordmark, the day, the five as words; no Menu), the five whole on a second line
-                        when they do not fit; the 40 margin; the bar floats at the foot, or under 480 px high sits compact
-                        at the row's end, pinning nothing. From 47.5rem (760 at 100% text; it moves with text size): the
-                        record's reading beside who reported it (1.6 : 1), a story's now | then, Today's photograph beside
-                        the lead. Under it the record has a plain link to who reported it. Search and the settings pages:
-                        the column centred.
-   expanded 1024–1279   tokens.css, as built          large 1280–1535   tokens.css, as built
+                        when they do not fit; the 40 margin; the bar floats at the foot. From 47.5rem (760 at 100%
+                        text; it moves with text size): the record's reading beside who reported it (1.6 : 1), a
+                        story's now | then, Today's photograph beside the lead. Under it the record has a plain link
+                        to who reported it. Search and the settings pages: the column at the start edge (R9).
+   under 480 px high, any width under 1024: the bar compact on the masthead's first line, pinning nothing
+   expanded 1024–1279   tokens.css, as built, but Today's photograph fades under the masthead to 1535 (below)
+   large    1280–1535   tokens.css, as built (and the fade)
    xlarge   >= 1536     the shell holds --shell-max (1600) centred; the margins grow; a photograph still reaches the
                         screen's edge, its text stays inside
    The breakpoints are design/tokens.v3.json's component.shell.breakpoint.* (a custom property cannot sit in a query). */
@@ -27,20 +28,31 @@
   .shell[data-kind="record"] .mast-row .mast-menu { display: none; } /* a record page carries the five (spec 05 rule 4) */
   .dests-nav, .shell[data-kind="record"] .dests-nav { display: block; flex: 0 1 auto; min-width: 0; padding-top: 0; }
   .dests-nav .dests { flex-wrap: wrap; }
-
-  /* search and the settings pages: the column centred */
-  .page:has(> :is(.qbox, .yo, .pl, .ac)) { width: 100%; max-width: calc(var(--column) + 2 * var(--gutter)); margin-inline: auto; }
 }
-/* under 480 px high (a phone on its side): the bar leaves the foot for the masthead row's end, compact (ui.js fitBar) */
+/* under 480 px high (a phone on its side), at any width under 1024: nothing pins. The bar leaves the foot for the
+   masthead's first line, compact (ui.js fitBar), and the five take the second line before it does; Today's headline
+   comes before its photograph */
 @media (max-height: 479px) {
-  @container page (600px <= width < 1024px) {
+  @container page (width < 1024px) {
     .dock { display: none; }
-    .mast-bar:not(:empty) { display: block; flex: none; }
+    .mast, .shell[data-kind="record"] .mast { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-1); }
+    .mast-row { flex: 1 1 0; }
+    .mast-bar:not(:empty) { display: block; flex: none; order: 1; }
+    .dests-nav { order: 2; }
+    .td-front .cv:not(.cv--bare) { display: flex; flex-direction: column; }
+    .td-front .cv:not(.cv--bare) .cv-t { order: -1; margin-top: 0; }
+    .st-head { padding-top: var(--s-1); } /* the story's name inside 40% of the screen (667 x 375: 171 -> 147) */
+  }
+  @container page (width < 600px) {
+    .dests-nav { flex: 1 0 100%; } /* the phone's five keep their own line */
   }
 }
 /* under 47.5rem the record keeps one column, and a plain link (no number) leads to who reported it */
 @container page (600px <= width < 47.5rem) {
   .rc-who { display: block; margin-top: var(--s-2); }
+  /* Today's photograph above the lead keeps the picture's own 16:9 up to the medium cover's height, so a head at the
+     top of the frame stays in it (the phone's 248 px band cut the heads on 6 of the 21 photographs at 759) */
+  .td-front .cv-img { height: min(var(--cv-h-m), 100cqi * 9 / 16); }
 }
 
 /* ---- Two tracks from 47.5rem: where the reading keeps 22.5rem beside the rail's 264 ---- */
@@ -52,7 +64,7 @@
   .td-front .cv-img img { -webkit-mask-image: var(--mask-cover-d); -webkit-mask-composite: source-in; mask-image: var(--mask-cover-d); mask-composite: intersect; }
   .td-front .cv-img img:dir(rtl) { -webkit-mask-image: var(--mask-cover-d-rtl); mask-image: var(--mask-cover-d-rtl); }
   .td-front .cv:not(.cv--bare) .cv-t { width: 58%; margin-top: 0; padding-top: var(--s-6); }
-  .td-front .cv:not(.cv--bare) .whose { max-width: 72%; } /* small type stops where the photograph starts (0.38 w + 10 of the 0.58 column): over it, 2.8:1 */
+  .td-front .cv:not(.cv--bare) .whose { max-width: 72%; } /* small type ends on the ground, 5-14 px before the photograph's box (760-1023, measured; en, hi, ur, kn) */
   .td-front .pos { justify-content: flex-start; gap: var(--s-6); }
 
   /* a record: the reading beside who reported it (1.6 : 1, the ledger never under the rail); the photograph heads the
@@ -64,9 +76,11 @@
   .rc > .brief { grid-column: 1; grid-row: 2; }
   .rc-ph { grid-column: 2; grid-row: 1; align-self: stretch; display: flex; flex-direction: column; margin: var(--s-6) 0 0; margin-inline-end: calc(-1 * var(--gutter)); }
   .rc-ph img { flex: 1; height: auto; min-height: var(--ph-band); -webkit-mask-image: var(--mask-cover-d); -webkit-mask-composite: source-in; mask-image: var(--mask-cover-d); mask-composite: intersect; }
-  .rc-ph img:dir(rtl) { -webkit-mask-image: var(--mask-band-d-rtl); mask-image: var(--mask-band-d-rtl); }
+  .rc-ph img:dir(rtl) { -webkit-mask-image: var(--mask-cover-d-rtl); mask-image: var(--mask-cover-d-rtl); }
   .rc-ph > p { padding: 0; padding-inline-end: var(--gutter); }
   .rc > [data-sec="who"] { grid-column: 2; grid-row: 2 / -1; margin-top: var(--s-7); } /* level with the brief's rule */
+  /* each count once on the first screen: the hero keeps "k of the n outlets", the list's heading keeps "{n} reports" */
+  .rc > [data-sec="who"] .sec-l:not(.sec-l ~ .sec-l), .rc > .brief .bnote .fig { display: none; }
   .rc > [data-sec="words"] { grid-column: 1; grid-row: 3; }
   .rc > [data-sec="story"] { grid-column: 1; grid-row: 4; }
   .rc-acts { grid-column: 1; grid-row: 5; }
@@ -85,6 +99,14 @@
   .unf .tl > .tl-l { grid-column: 2; border-inline-start: var(--hairline) solid var(--ink-3); padding-inline-start: var(--s-5); }
   .unf .tl > .tl-day { grid-column: 1; padding-block: 14px 0; padding-inline: 0 var(--s-4); }
   .older { padding-inline-start: calc(var(--day-gutter) + var(--s-5) + 1px); }
+}
+
+/* ================================ expanded and large: 1024 to 1535 ================================
+   Today's photograph rises under the masthead: its top fades to a quarter over the masthead's height, so the five over
+   it keep 4.5:1 (a11y H1: 1.19 at 1024 on the worst of 21 photographs), and is whole 100 px under it. The box's mask
+   meets the picture's own (cover or band, either direction). From 1536 the five clear the picture as built */
+@container page (1024px <= width < 1536px) {
+  .td-front .cv-img { -webkit-mask-image: var(--mask-mast-d); mask-image: var(--mask-mast-d); }
 }
 
 /* ================================ xlarge: from 1536 ================================

@@ -167,7 +167,7 @@
       return na({ disabled: 'Left out where the browser cannot speak.', busy: 'Does not exist: speech starts at once.', empty: 'No summary: no Listen.', error: 'Speech that stops: the control returns to Listen.' }[st]);
     }],
     ['Share (the top bar): the status line hangs in a reserved row under it; Link copied (status) or the failure (alert)', ['failed'], function (st) {
-      var bar = function (said, c) { return '<header class="tbar">' + UI.back('backToday') + '<button type="button" class="tb' + (c ? ' ' + c : '') + '" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button><span class="share-st" role="status">' + said + '</span></header>'; };
+      var bar = function (said, c) { return '<div class="tbar">' + UI.back('backToday') + '<button type="button" class="tb' + (c ? ' ' + c : '') + '" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button><span class="share-st" role="status">' + said + '</span></div>'; };
       if (st === 'default' || FROZEN[st]) return bar('', FROZEN[st]);
       if (st === 'selected') return bar(esc(t('linkCopied'))) + note('Link copied (a status line, ink-2).');
       if (st === 'failed' || st === 'error') return bar('<span role="alert" data-open-string="T-046">' + esc(UI.dt('copyFailed')) + '</span>');
