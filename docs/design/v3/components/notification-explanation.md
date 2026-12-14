@@ -178,7 +178,7 @@ with no second screen.
    edited.
 2. **Blocked's actions**: see "Differs from spec 03" below.
 3. **R5 from Following's panel** (the panel closes, then the sheet opens) is not built here: the story page's
-   panel is phase 2c's; phase 3 wires it, the gallery (phase 4a) draws it.
+   panel is phase 2c's; T-083 wires it (Open: T-083), the gallery (phase 4a) draws it.
 4. **Not drawn**: `Alerts are on for this story.` (permission already granted), the save error above the actions,
    the end block's opener (spec 01): gallery, phase 4a.
 5. **Open: string for T-046**: `/you`'s cannot-notify lines (`… by email`; spec 03 gives fragments only), `{zone}`

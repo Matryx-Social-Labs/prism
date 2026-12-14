@@ -56,6 +56,8 @@ second coder (after2).
 
 ## Results: what did not change
 
+**Superseded by the last section, "What differs from dev, by width".** This is the first coder's state only; the final branch differs from dev in more places.
+
 - At 360, 390, 1024, 1280 and 1440, today, record, story, search and you in both themes, against d-before plus only
   R8: 50 of 50 rectangle sets identical, pixel diff 0. Diffs of 3,000 to 14,000 px move between runs and reproduce
   when the baseline is compared with itself. 1536 is identical.
@@ -119,7 +121,7 @@ Before: `findings-before.md` (d-before). After: `findings-after.json`, `for-docs
 | M13, the light photograph (1440, 21 photographs) | own tone shown 0.26; box luminance 0.643; headline least 8.21 (box) | from 1280: 0.41; 0.531; least 5.14. At 1024 the same ramps gave p5 2.04, so they apply from 1280 only (F1) |
 | the wordmark, 320 at 200% text | overflow 0 px, en and ur | not changed: closed on the measurement |
 | the story header's list, Urdu, 320 at 200% | items to x 332, 12 px past the viewport | x 320, 0 past (the dot's slot `min(1em, var(--gutter))`) |
-| Urdu headlines in an English page | aligned to the start edge (left) | unchanged: `text-align: match-parent`, deliberate code (critic L2: to be ruled) |
+| Urdu headlines in an English page | aligned to the start edge (left) | unchanged: `text-align: match-parent`, as built by the tokens.css rule (critic L2). Open: phase 4b |
 | Share's status line | hanging on `record.html?f=1` only; the row pushed the `h1` 132 → 156 at 390 | hanging under the top bar on the record, the story and Today's views; `h1` and document moved 0 px in 50 of 50 loads (320 at 200%, 390, 768, 1440, Urdu 390). One Share per page |
 | the line against the heading (F12) | overlapped at 320 at 200%: 8 / 12 / 19 px (en / hi / ur) | clear by 20 / 16 / 9; at 390 and 768 clear by 11 / 8 / 5; the story at least 40, the single-story view 188 |
 | search field, Urdu, 320 at 200% | input 39 wide (under 44) | 220 wide; Clear wraps under it |
@@ -161,7 +163,7 @@ Each bug was put back, measured, and restored by the inverse edit.
 
 | review | counts (critical / high / medium / low) | what happened |
 |---|---|---|
-| critic (`review-critic.md`) | 0 / 4 / 6 / 10 | H1 → F1, H2 → F2, H3 → F3, H4 → F4; M1 → F6, M2 → F7, M3 → F2, M4 ruled (1023 → 1024 is deliberate), M5 this docs pass, M6 re-measured (F1); L1 → F8, L2 left Open (Urdu alignment), L3 corrected in review.md, L4 ruled (Today keeps its photograph at 200% text), L5 and L8 written into shell.md, L6 the M9 disposition stands (its point on the empty band beside the figure at 1440 is not answered), L7 the test lens unnamed, L9 closed with its numbers, L10 noted |
+| critic (`review-critic.md`) | 0 / 4 / 6 / 10 | H1 → F1, H2 → F2, H3 → F3, H4 → F4; M1 → F6, M2 → F7, M3 → F2, M4 ruled (1023 → 1024 is deliberate), M5 this docs pass, M6 re-measured (F1); L1 → F8, L2 left Open (Urdu alignment), L3 corrected in review.md, L4 ruled (Today keeps its photograph at 200% text), L5 and L8 written into shell.md, L6 the M9 disposition stands (its point on the empty band beside the figure at 1440 is not answered: Open: phase 4b), L7 the test lens unnamed, L9 closed with its numbers, L10 noted |
 | accessibility (`review-a11y.md`) | 0 / 1 / 3 / 6 | H1 → F5; M1 → F11; M2 ruled (the bar's Tab stop is the phone's, by design); M3 ruled (the whole group may move to a second line; "never break inside the group"); L4 → F8; L6 → F12; L1, L2, L3, L5 no change |
 | code (`review-code.md`) | 0 / 0 / 4 / 5 | M1 → F8, M2 → F9 (the comment, not the cap), M3 the docs reworded (as a11y M3), M4 → F10; L5 → F12, L6 → F13; L7 not changed (1023.01 to 1023.99 only); L8 the lens names gone from this file; L9 no finding |
 
@@ -173,3 +175,25 @@ Each bug was put back, measured, and restored by the inverse edit.
 - Today's first headline at 43% at 600 × 900 and 42% at 759 × 900 (F7's cost).
 - The scores' misses, unchanged on the phone: Today 37 pieces of text (aim 24), 9 styles on Today and the story (aim
   8), 6 sizes on Today and the record (aim 5), Today's first headline at 360 × 640 46.7%.
+
+## What differs from dev, by width
+
+The one list of every intended difference of the final branch against `origin/dev` (the first-coder list above and the
+"Intended differences" in `for-docs.md`, its "Second coder" section, `for-docs-fix.md` and `final.md`, merged). Pages:
+today, record, story, search, you, plus, account, and the sheets `components.html` and `components-2c.html`. Nothing
+else moved: 1920 and 1536 are identical to large apart from the cap.
+
+| width | what differs from dev | ruling |
+|---|---|---|
+| 320 at 200% text | the story header's list stays inside (dot slot `min(1em, var(--gutter))`); the search field's input is 220 wide, Clear under it; `components.html` no longer scrolls sideways (title wraps); `.rc-top` has 28 px of top padding at least so the status line clears the heading | second coder, F12 |
+| 360 and 390 | no Share in a record's actions row or on the End; Share's status line hangs under the top bar on the record, the story and Today's views; the masthead's date and lens line keep their lines (the scope box is 38 high, no pixel change); search results start 16 px higher (the Reader scope is hidden); a story is 12 px shorter; the top bar is a `div`, so one banner per page; in `components.html` the sheet's content sits 208 px higher (cause not traced, likely the record frame's actions row losing Share); in `components-2c.html` the scope is 173 wide, not 53, and the five move 373 to 493 | R8, second coder, F11 |
+| under 600 | the five take their own line when the page is short (under 480 high) | F2 |
+| 600 to 759 | the medium shell: one 56 masthead row with the five as words and no Menu, a 40 margin, the column at the masthead's start edge; Today keeps one track with the photograph as a 16:9 strip (337 at 600, 360 from 640); a record carries a plain "Who reported it" link; search, `/you`, `/plus`, `/account` start at the margin; the bar floats at the foot | R1 to R5, R9, F3, F7 |
+| 760 to 1023 | as above, plus two tracks from 47.5rem: the record's reading beside its ledger at 1.6 : 1 (the ledger's repeated counts removed), a story's now beside then at 7 : 5 with the 136 day gutter, Today's photograph beside the lead | R4, R9, F6 |
+| under 480 high, any width under 1024 | nothing pins; the compact bar sits on the masthead's first line, the five on a second line before the bar does; Today puts the headline before the photograph | R2, F2 |
+| 1024 to 1279 | Today's photograph fades to a quarter under the masthead (`--mask-mast-d`); Today's single-story view starts its photograph below the top bar (y 144 to 548); the light record-band ramps are not used here | F5, F4, F1 |
+| 1280 to 1535 | the same fade and photograph place; the light record-band ramps on Today's photograph (M13); the scope's widest line is held, so Today's five sit at x 453, not 333 | F5, F4, M13, R8 |
+| 1536 and up | the shell caps at 1600 and the margins grow; Today's and the record's photograph run to the screen's edge, text stays inside the cap; `overflow-x: clip` | R7 |
+
+Every row is a document or a measured page rule; none of it is a ruling made after the sweep. `final.md` (1,224 loads:
+errors 0, sideways 0, targets under 44 0) and `compare.mjs` over 360, 390 and 1440 on all 11 pages are the evidence.

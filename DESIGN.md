@@ -537,7 +537,7 @@ a custom property cannot sit in a query.
   opens the five in a sheet, then the top bar (back · `{k} of {n}` · Share).
 - **Medium.** One masthead row on every page, at least `component.shell.masthead-height-medium` (3.5rem): the
   wordmark, the day or the scope, and the five as words; no Menu, no navigation rail, no bottom tab bar. The five
-  never break inside the group; the whole group may move to a second line (fit decides). A record or a story carries
+  never break inside the group; the whole group may move to a second line (fit decides; at 600 wide with 200% text in Kannada the group takes two rows on today, record, search and you: Open: phase 4b). A record or a story carries
   the five and keeps the top bar (a `div`: the masthead is the page's one banner). The lens bar floats at the foot;
   its Tab stop is the phone's, after the five, by design. Prose at most `component.shell.column`, lists and grids
   across the margins, and every column at the masthead's start edge, never centred; from two-track (47.5rem) a record's
@@ -778,8 +778,13 @@ T-046's words.
      text 37 (aim 24); type styles 9 on Today and the story (aim 8); sizes 6 on Today and the record (aim 5); the first
      headline on Today at 360 × 640 at 46.7% (limit 40%). Open: carried to 4b;
    - (4b) the phone on its side: the first headline in Hindi and Urdu at 41 to 42% (a story, 667 × 375; Urdu 41% at
-     844 × 390) and in Kannada at 50 to 52% (a record and a story, 667 × 375, the five on a second line); limit 40%.
+     844 × 390) and in Kannada at 50 to 52% (a record and a story, 667 × 375, the five on a second line), and 640 × 360 a record and a story at 52 to 53%, 568 × 320
+     a record 44%, a story 46%, Today 42%; limit 40%.
      Open: carried to 4b (`layouts/shell.md`);
    - (4b) Today's first headline at 600 to 759: 43% at 600 × 900 and 42% at 759 × 900 (limit 40%), the cost of the
      16:9 photograph strip that keeps heads in frame. Open: carried to 4b;
-   - (T-083) spec 05 still allows `9+` on Following; v3 forbids it (`components/navigation.md`; ruling P9).
+   - (T-083) spec 05 still allows `9+` on Following; v3 forbids it (`components/navigation.md`; ruling P9), and its
+     "height is not consulted" meets F2's under-480-high form (spec 05 is not edited);
+   - (4b) an Urdu headline inside an English page aligns to the page's start edge, as the tokens.css rule builds it
+     (critic L2); the empty band beside Today's hero figure at 1440 (critic L6);
+   - (T-040) margin tokens per class: only `margin-medium` exists (`layouts/shell.md`).

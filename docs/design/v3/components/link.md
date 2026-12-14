@@ -92,7 +92,7 @@ There is no `:visited` style (R7): "Read" marks an item opened in this visit, an
 |---|---|
 | compact-narrow | as compact; the span line wraps by item, each a 44 px line box |
 | compact | every link at least 44 high; standalone links take their own line |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | as compact; hover applies under a fine pointer |
 | expanded-wide | as expanded |
 

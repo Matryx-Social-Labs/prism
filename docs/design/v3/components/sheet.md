@@ -214,7 +214,7 @@ Wrong:
 | web | native |
 |---|---|
 | `<dialog>` rising from the foot | iOS: `.sheet` with `presentationDetents([.medium, .large])` and the system drag indicator; Android: Material 3 `ModalBottomSheet`; Expo Router: `presentation: 'formSheet'` with its allowed detents |
-| centred from 1024 | iPad: the form sheet presentation; Android tablets: a `Dialog` at `component.sheet.width`; phase 3 places them |
+| centred from 1024 | iPad: the form sheet presentation; Android tablets: a `Dialog` at `component.sheet.width`; Open: T-083 |
 | solid `raised-2` surface | set it explicitly: iOS 26 gives a sheet a glass background by default, so `.presentationBackground` takes `raised-2`; Android `containerColor` `raised-2`. Glass is forbidden on a sheet |
 | `primitive.radius.sheet` | `.presentationCornerRadius`; the bottom sheet's top-corner shape |
 | scrim | the system dimming; Android `scrimColor` from `semantic.{theme}.scrim` |
@@ -230,8 +230,8 @@ VoiceOver and TalkBack read the title first on open and land back on the opener 
 ## Open
 
 1. **The desktop form, placed.** From 1024 a modal sheet is centred (ruling B4, picked from three forms drawn at
-   1440: the foot sheet, centred, anchored). Phase 3 places it in the layouts, and decides whether a long list (Who
-   reported it) takes a side panel as the references do.
+   1440: the foot sheet, centred, anchored); phase 3a kept it (shell.md: the centred sheet stays on `@media`). Open:
+   T-083, whether a long list (Who reported it) takes a side panel as the references do.
 2. **No token** for the foot sheet's maximum height (D: 85% of the viewport). The head's 72 px allowance in the
    body's height is gone from D: the body takes what the head leaves (the Height rule above). Phase 4a.
 3. **Closed:** a press on the scrim closes a modal sheet (ruling R9, measured in phase 2c).
@@ -241,7 +241,7 @@ VoiceOver and TalkBack read the title first on open and land back on the opener 
    DESIGN.md's motion row now says.
 6. **A toast under a sheet.** The modal `<dialog>` is in the top layer, above `primitive.z.toast`, so a toast fired
    while a sheet is open is hidden behind it. DESIGN.md's stacking list does not name the sheet, nor the anchored
-   panel's layer (a literal 6 in D). Phase 3.
-7. **Medium.** The foot sheet runs to 1023 while spec 05 rule 8 does not allow the phone form there. Phase 3.
+   panel's layer (a literal 6 in D). Open: T-040.
+7. **Medium: closed in 3a.** The foot sheet runs to 1023: shell.md ("a sheet rises from the foot") chose it, and spec 05 allows any medium form.
 8. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
    fonts); they need a re-measure with the fonts loaded in phase 4a.

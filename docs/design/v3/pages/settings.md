@@ -194,4 +194,4 @@ in Hindi, Kannada and Urdu at 390 and on the board.
 ## Open
 
 - **The story header's list** bleeds 12 px at 320 px with 200% text in Urdu on the offer frame. It belongs to the story
-  page: owner T-082 phase 3.
+  page: closed in phase 3a (the status-line fix round and the dot slot, F12).

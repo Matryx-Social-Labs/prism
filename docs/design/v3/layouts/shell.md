@@ -16,7 +16,8 @@ Extra width buys margin, the evidence beside a record, a page's own list, or not
 ## The five size classes
 
 Width alone decides the class (spec 05: height is not consulted, so a phone held sideways is medium, or compact
-under 600 wide). Height decides one thing only: under 480 px high nothing pins.
+under 600 wide). Height decides only the short-screen form: under 480 px high nothing pins, the compact bar joins the
+masthead's first line and Today's headline comes before its photograph (F2).
 
 | class | width | what it is |
 |---|---|---|
@@ -91,7 +92,7 @@ The lens bar floats at the foot over the content.
   carries the five as a page that lists the day does (spec 05 rule 4), and keeps the top bar under the masthead.
 - **The five never break inside the group; the whole group may move to a second line.** When they do not fit beside
   the wordmark they take a line of their own (at 600 on Today, search and `/you`, where the scope takes the room; not on
-  a record or a story; at 768 with 200% text). Fit decides, by flex wrap, never a breakpoint. The masthead's height
+  a record or a story; at 768 with 200% text). At 600 wide with 200% text in Kannada the group takes two rows on today, record, search and you (Open: phase 4b; English, Hindi and Urdu hold one row, 768 holds in all four). Fit decides, by flex wrap, never a breakpoint. The masthead's height
   therefore differs between pages at 600 (56 or 92): accepted (a11y M3), the order of the five never changes.
 - **No navigation rail** (R1): it costs the column and adds icons. **No two-row desktop masthead squeezed into
   600** (R1). **No bottom tab bar** on the web (P11).
@@ -109,7 +110,7 @@ From 1024 up d/'s layout stands (R6), with four changes. The 1600 cap at xlarge.
 lens line on their lines, so Today's five sit after the widest lens line and move 24 px at 1279 → 1280 (429 → 453).
 Today's photograph fades to a quarter under the masthead from 1024 to 1535 (`component.photo.dissolve-under-masthead`,
 `--mask-mast-d`, F5): AA for the five is a fixed rule. Over the 21 photographs in the data the worst of the five, p5,
-was 1.19 at 1024 and is 4.87 at 1024 (the least of every width and theme); this is the least change to the chosen desktop that passes; from 1536 the
+was 1.19 (1024 dark) and is at least 4.87 (1024 light, You: the least of every width and theme); this is the least change to the chosen desktop that passes; from 1536 the
 five clear the photograph as built (4.69 light). The light record-band ramps on Today's photograph apply from 1280
 only (F1), and on Today's single-story view the photograph starts below the top bar (F4), so Share is never under it.
 
@@ -187,8 +188,9 @@ unchanged.
 ## References
 
 File: `~/prism-program/design-refs/layouts/shell.md` (6 mobile, 8 desktop; `coverage.md` row `shell`, 6/8).
-**The tablet tier is not from Mobbin**: Mobbin has no tablet screens. The researcher described Material 3's adaptive
-navigation and iPadOS 18 from memory; those rows are not counted. The refs file proposes a navigation rail with words
+The tablet tier has NO counted reference (Mobbin has no tablet screens, and the plan's live-site captures at 768 and 1024
+were not made): Open: phase 3b research. The researcher described Material 3's adaptive navigation and iPadOS 18 from
+memory; those rows are not counted. The refs file proposes a navigation rail with words
 for 600 to 1023; ruling R1 rejected it after the comps.
 
 | platform | app | mobbin_url | taken | left |
@@ -241,12 +243,19 @@ Wrong:
 
 - **For T-083:** spec 05 still allows `9+` on Following ("as a number (`9+` above nine)"); v3's navigation.md forbids
   it and wins (P9). Spec 05 is not edited in phase 3a.
+- **Open: T-083.** Spec 05 says "height is not consulted" (lines 39 and 140); F2 consults it under 480 px high (the bar
+  moves into the masthead, Today's headline comes first). Spec 05 is not edited here.
+- **Open: phase 4a (screen-reader pass).** Under 480 high the bar is drawn before the five while Tab reaches the five
+  first.
+- **Open: phase 4b.** The empty band beside Today's hero figure at 1440 (critic L6).
 - **For the founder (R4):** at tablet width, does a record show "Who reported it" beside the reading from 760 (built,
   the brief at about 45 characters a line at 768), or keep one column at the full measure with a link?
 - Margin tokens per class: the plan named `component.shell.margin-{compact..xlarge}`; the build added only
-  `margin-medium`. Compact uses `gutter`, expanded and large `page-x`, xlarge a formula.
-- Whether the five break inside their own line at 600 with 200% text: `layout.css`'s wrap allows it as a last
-  resort; not measured.
+  `margin-medium`. Compact uses `gutter`, expanded and large `page-x`, xlarge a formula. Open: T-040. The token
+  `component.cover.photo-height-medium` also caps the 16:9 strip under two-track (templates.md); its description names
+  the beside form only.
+- **Open: phase 4b.** The five take two rows at 600 wide with 200% text in Kannada (today, record, search, `/you`),
+  measured; English, Hindi and Urdu hold one row and 768 holds in all four.
 - **Carried to 4b: the phone on its side** in Hindi, Urdu and Kannada (41 to 52%, above).
 - **Carried to 4b: Today's first headline at 600 to 759** is at 43% at 600 × 900 and 42% at 759 × 900 (limit 40%),
   the cost of the photograph's 16:9 strip that keeps heads in the frame (F7).

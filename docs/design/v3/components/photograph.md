@@ -162,9 +162,9 @@ No difference from specs 02 to 04: none of them places a photograph.
 1. **Review M13 at desktop, light.** The side and foot ramps still turn the picture's reading side and lower third
    to milk in light at 1440; no form on the phase 2c board fixed it (the critic, Board 4). A fourth form (the
    record band's shorter side ramp, light only) is to be drawn and measured on five photographs or more, a bright
-   one among them, before it is ruled. Every figure here is from one photograph. Phase 3 (DESIGN.md Open items).
+   one among them, before it is ruled. Every figure here is from one photograph. Closed in 3a for Today: the light band applies from 1280 only (F1; `directions/d/review.md` M13).
 2. **The pane mask's 0.6 stop at 56%** is the coder's own, scaled from the phone's; the critic gave the 68% and 79%
-   stops. Phase 3, with M13.
+   stops. Open: phase 4a.
 3. **No caption in the data**, so every `alt` in D is the credit (who, not what: 1.1.1 is not met); the caption
    comes from T-038's document (T-084). A record's
    detail carries an image but no image outlet, so its credit has no source in the live data (T-084).
@@ -174,6 +174,6 @@ No difference from specs 02 to 04: none of them places a photograph.
    shift the reader sees once. Kept as it is (the critic's option b, no code): Chromium's scroll anchoring hides
    the move when the cover fails after the reader has scrolled, and WebKit's support has been missing, so measure
    on iOS Safari whether the page jumps when the cover fails after a scroll (phase 4a, on a device).
-6. **A story's photographs** exist in the API; D draws none on a story. Phase 3 or 2d.
+6. **A story's photographs** exist in the API; D draws none on a story. Open: T-083.
 7. Forced colours for the photograph's blocks: no figure taken (seen without issue in the accessibility review);
    gallery, phase 4a.

@@ -83,7 +83,7 @@ ledger's head beside them. The first headline at 13.7% at 768 × 1024; on a phon
   measured at medium in 3a.
 - Podcasts after the brief (`record.html?f=1`): the rows below move down one, as from 1024.
 
-**References** (`~/prism-program/design-refs/layouts/record.md`, `coverage.md` row `record` 8/8): Perplexity's
+**References** (`~/prism-program/design-refs/layouts/record.md`, `coverage.md` row `record` 6/6, products mobile/desktop): Perplexity's
 article, sources beside or under the reading (https://mobbin.com/screens/8a7e1093-c868-416c-9242-a686ba8ead7d);
 Phantom, the count as the heading over the report list
 (https://mobbin.com/screens/1876925c-4297-496c-a575-e3bdb829ddc6); Microsoft Copilot, the reading column with an index
@@ -115,7 +115,7 @@ carried to 4b).
 - One source: Latest prints "One source so far" with its ring.
 - An Urdu headline inside an English page carries its own `dir` and, as built, aligns to the page's start edge (left):
   `text-align: match-parent` in tokens.css, deliberate code, not a fault. The critic (L2) asked for it to be ruled
-  once; no ruling yet (Open, with the page-language pass).
+  once; no ruling yet. Open: phase 4b (the page-language pass).
 - The span line's list in Urdu at 320 with 200% text ran 12 px past the viewport before 3a; the dot's slot is now
   `min(1em, var(--gutter))` and the items end at 320, 0 px past (phase-3a.md).
 

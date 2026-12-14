@@ -154,17 +154,17 @@ Differences from specs 02 to 04, which are not edited:
    [`form-inputs.md`](form-inputs.md) Open 1). A founder question.
 2. **Spec 02's first-follow ask** is drawn in D with neither a title nor a Close, and with no dismissing action
    (both answers are answers); spec 02 makes closing without an answer "Not answered". The close rule needs a
-   form for it. Phase 3, with the gallery (phase 4a).
+   form for it. Open: phase 4a, with the gallery.
 3. **Spec 02's first follow on a story page** is an offer in place, not a panel (follow-control.md Open 6).
 
 Other open items:
 
-4. **The centred sheet is placed by phase 3** in the layouts; medium keeps the foot sheet until then.
+4. **Closed in 3a:** the centred sheet is from 1024 (shell.md); medium keeps the foot sheet.
 5. **The task sheet's save error**: not yet drawn in D: gallery, phase 4a. The explanation's blocked body and its
    "Check {address} and confirm" body are drawn in phase 2d-i (`d/you.html?f=offer&sheet=blocked`, and after `Send
    by email` signed out).
 6. **A sheet that opens another sheet** (the alerts switch with no permission opening the explanation): ruled R5
-   (README decision 45), the panel closes first, then the sheet opens; not built (follow-control.md Open 11). Phase 3.
+   (README decision 45), the panel closes first, then the sheet opens; not built (follow-control.md Open 11). Open: T-083.
    `Use email instead` closes the blocked sheet and opens `Get told by email`, never one over the other.
 7. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
    fonts); they need a re-measure with the fonts loaded in phase 4a.

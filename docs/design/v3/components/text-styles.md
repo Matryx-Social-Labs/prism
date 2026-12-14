@@ -91,7 +91,7 @@ Only these. A new role is a change to DESIGN.md, not to a page.
 |---|---|
 | compact-narrow | the phone steps; the bare count shrinks below `hero-bare` so it never passes the screen's edge (D: `min(step, 52cqi)`); the count's sentence wraps under the figure when the two do not fit |
 | compact | the phone steps: `fig`, `head`, a headline in another script at step `6` |
-| medium | phase 3 (DESIGN.md defers the medium class); until then the phone steps |
+| medium | the phone steps, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | `fig-d`, `head-d`, a headline in another script at step `8`; the cover's text column `component.cover.text-width` |
 | expanded-wide | as expanded |
 

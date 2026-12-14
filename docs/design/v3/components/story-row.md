@@ -88,7 +88,7 @@ one-outlet row has no `span.ri-c` at all.
 |---|---|
 | compact-narrow | as compact; at 320 the smallest row measured 280 × 140 (phase-2b §2) |
 | compact | full width inside `component.shell.gutter`; smallest row 350 × 116 at 390 |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact (728 × 92 at 768) |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) (728 × 92 at 768) |
 | expanded | one column from 1024 to 1279, the bar in the mast |
 | expanded-wide | the edition's rows beside the lead (556 × 92 at 1440); the chart in two columns, a count column per row |
 
@@ -168,7 +168,7 @@ Wrong:
 
 ## Open
 
-- Spec 01 keeps the chart's thumbnails (Decided #2); D's chart rows have none (phase 3, with T-051).
+- Spec 01 keeps the chart's thumbnails (Decided #2); D's chart rows have none (Open: T-083, with T-051).
 - An item's story line (`Part of · {story} · {d} developments`) is on spec 01's items and on no row of D's; the
   quote is ruled off rows 2 to n (spec 01, amended 2026-12-11), the story line is not (T-051).
 - The noun the edition counts its items by ("stories 2 to {n}") while a story runs over days (T-046).

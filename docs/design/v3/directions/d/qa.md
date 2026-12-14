@@ -69,8 +69,8 @@ and hi headlines, and the sequence view `view=seq&i=1&stress=1`). At 390 it fits
 (clause pushed off the right edge). With the longest real Urdu headline in the lead (`patch:'ur'`, 320): `span.fig-n` spans -65..241 px,
 the leading "1" of 128 is cut at the left edge (`shot-today-stress_1-320-ur.png`).
 
-**H2. Six lenses break the desktop masthead.** Repro: Today at 1024, 1280 and 1440 with lenses = Reader, Cyber, Markets, Health, Policy, Energy
-(`lenses6:true`, `lens=energy`). The five destinations (`nav.dests-nav`) stack vertically, 220 px tall in an 88 px masthead, and run over the
+**H2. Six lenses break the desktop masthead.** Repro: Today at 1024, 1280 and 1440 with six lenses, the sixth an unnamed test lens
+(`lenses6:true`). The five destinations (`nav.dests-nav`) stack vertically, 220 px tall in an 88 px masthead, and run over the
 cover ("1 of 6"): nav rect top -66 / bottom 154 at 1280, -22 / 110 at 1440. At 1024 the bar is 592..1276 px, wider than the screen: page
 scrolls sideways (`scrollWidth` > 1024) and Health is cut. Three lenses are fine at every width. Screenshot: `md.png`
 (`desk-1024-six.png`, `desk-1280-six.png`, `desk-1440-six.png`). The phone bar with six lenses holds (section 4).

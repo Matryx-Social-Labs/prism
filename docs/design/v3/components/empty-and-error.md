@@ -80,7 +80,7 @@ lens's own lines (`No {Lens} reading today`, `No {Lens} reading here`, `No {Lens
 |---|---|
 | compact-narrow | the sentence wraps in the column; Try again keeps 44 px ([phase-2b.md](../measurements/phase-2b.md) §2: no target under 44 in any state) |
 | compact | as compact-narrow |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | in the content's column (search: `component.shell.search-column`); no pane on search's empty or error |
 | expanded-wide | as expanded |
 
@@ -155,7 +155,7 @@ Wrong:
    status; the one status carried from "Loading" to the outcome's words: not yet drawn in D: gallery, phase 4a. The
    build keeps one element.
 3. **Text spacing** (1.4.12 values) on the empty and error states, in en, hi, kn and ur at 390: not measured.
-   Phase 3.
+   Open: phase 4b.
 4. Not yet drawn in D: gallery, phase 4a: the chart's own error with the edition loaded; the story's and the record's
    errors; spec 01's not-ready-yet (with and without yesterday's) and offline; a failed retry; `All stories` beside
    the story's error.

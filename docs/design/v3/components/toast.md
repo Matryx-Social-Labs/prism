@@ -176,9 +176,9 @@ drafted string with Dynamic Type at its largest; that VoiceOver and TalkBack rea
 
 1. **No token for its time on screen** (5 s, `TOAST_MS` in D's `ui.js`). Phase 4a, with T-084.
 2. **Desktop placement.** From 1024 the bar is docked in the masthead, yet D keeps the toast where the floating
-   bar would be. The references put it bottom centre or in a bottom corner. Phase 3.
+   bar would be. The references put it bottom centre or in a bottom corner. Open: T-083 (3a did not place it).
 3. **No single token for its offset** above the floating bar; D computes it from the bar's parts and a raw 16 px
    foot offset that is not the safe-area-aware offset the bar uses, and does not follow the bar's growth. Phase 4a.
-4. **Under an open sheet** the toast is hidden by the modal's top layer ([`sheet.md`](sheet.md) Open 6). Phase 3.
+4. **Under an open sheet** the toast is hidden by the modal's top layer ([`sheet.md`](sheet.md) Open 6). Open: T-040 (the stacking list).
 5. D's toast is `role="status"` with an explicit `aria-live="polite"`; the explicit attribute is redundant and
    harmless.

@@ -35,7 +35,7 @@ field and no help line paired with an error appear in any reference.
 **Phone and desktop.** On a phone the settings are rows (the label, its sentence, the control at the row's end, the
 whole row the 44 px target) and a field runs the column's width with its label above it; a select opens the
 platform's own picker. On desktop the same rows and fields sit in a narrower column, in a sheet at most
-`component.sheet.width` or in `/you`'s column (phase 3 places `/you`); a select opens the browser's list. Same on
+`component.sheet.width` or in `/you`'s column (templates.md places `/you`: one 680 column at the start edge); a select opens the browser's list. Same on
 both: the label above and never the placeholder, the help under the field, the error as words under it, state in
 words. No reference's hue-only error or hue-only switch is taken.
 
@@ -103,8 +103,8 @@ DOM (D's `ui.js`): `UI.textField` → `div.tf` > `label.label` + `input.tf-i` + 
 |---|---|
 | compact-narrow | as compact; at 320 with 200% text the inputs stay inside 320 and nothing in an input scrolls sideways ([phase-2c.md](../measurements/phase-2c.md), Fields; the masthead's wordmark does not, DESIGN.md Open items) |
 | compact | a field runs its column's width; a switch row and a choice row run the column's width, the row the target; a select is as wide as its longest option |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
-| expanded | in a task sheet at most `component.sheet.width` ([`sheet.md`](sheet.md)); on `/you`, phase 3 places the column |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
+| expanded | in a task sheet at most `component.sheet.width` ([`sheet.md`](sheet.md)); on `/you`, one 680 column at the start edge (templates.md) |
 | expanded-wide | as expanded |
 
 ## Content rules and limits
@@ -238,7 +238,7 @@ Differences from `docs/design/specs/02-follow.md`, `03-notifications.md` and `04
 2. **Spec 03 and spec 02: turning a switch on with no permission yet** opens the explanation, so that press does not
    take effect at once. Ruled (R5, README decision 45): the switch does not move and turns on only when permission
    is granted. Built on `/you` (`d/you.html?device=off|blocked`); from Following's panel (the panel closes first,
-   then the sheet) not built: phase 3.
+   then the sheet) not built (Open: T-083).
 
 Other open items:
 
@@ -256,7 +256,7 @@ Other open items:
 6. **The email field in an Urdu page** takes `dir="auto"`, so an empty or template value starts at the right;
    `dir="ltr"` for an address is proposed (the critic, below its bar). Phase 4a.
 7. **When a field is checked** (on leaving it, or on the sheet's action) is not decided in D. Every field draws its
-   alert empty; the error frames hold their words, as static frames. Phase 3, and the gallery (phase 4a) draws the
+   alert empty; the error frames hold their words, as static frames. Open: T-083, and the gallery (phase 4a) draws the
    moment it fills.
 8. **"Saving…" for a switch or a select**, and "That did not save. Try again." under a changed switch or select row:
    drawn on `d/components-2d.html` (phase 2d-i) and, for `Time`, live in `d/you.html`; a switch in the page redraws
@@ -264,8 +264,8 @@ Other open items:
 9. **The check marks a chosen row, "Read" and a done toast.** Settled in DESIGN.md Iconography: the check means
    "yes" and never stands alone; it sits beside the word or the edge that says what is affirmed ("Read"; a chosen
    row's label and edge; a toast's sentence). One icon, one meaning.
-10. **Medium**: phase 3. `/you`'s settings page is [`settings-row.md`](settings-row.md) and
-    [`../pages/settings.md`](../pages/settings.md) (phase 2d-i); its column's width is phase 3's (R10).
+10. **Closed in 3a: medium.** `/you`'s settings page is [`settings-row.md`](settings-row.md) and
+    [`../pages/settings.md`](../pages/settings.md) (phase 2d-i); its column is one 680 column at the masthead's start edge (templates.md).
 11. **Text metrics were measured with web fonts blocked** in most runs (fallback fonts); widths, lines and heights
     need a re-measure with the fonts loaded in phase 4a.
 12. **Closed: "Read Prism in" changed the page on an arrow press** (in Chromium on Windows and Linux an arrow key on

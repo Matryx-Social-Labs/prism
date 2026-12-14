@@ -213,8 +213,8 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     `aria-hidden`. The credit (and on the cover "{k} of {n}") stands on flat ground: on a phone and in the pane the
     mask (`component.cover.dissolve`, `component.cover.dissolve-pane`) is gone where its line starts; a page's CSS
     names a mask by its token's custom property, never a literal (the token check fails otherwise). A failed load
-    is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
-    phase 3's ([`photograph.md`](photograph.md)).
+    is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) was
+    closed in 3a from 1280 only (F1; [`photograph.md`](photograph.md)).
 
 Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
 
@@ -224,14 +224,14 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
     `Change {setting}`. Rows abut in a ledger, a hairline between them meeting the column's edges; a group is a
     section rule and its name, `component.settings.group` above it; `Sign out` is quiet words, last and apart
     ([`settings-row.md`](settings-row.md)).
-43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
+43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Open: phase 3b (sign-in and onboarding) confirms it.
 44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
     (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
     status line there from the start (a switch's `Saving…` is drawn on the board only; on the page only `Time` shows it) (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
     ([`form-inputs.md`](form-inputs.md)).
 45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
     form) and turns on only when permission is granted. From Following's panel the panel closes first, then the
-    sheet opens (not yet built: phase 3). How a gated switch is exposed: decision 55.
+    sheet opens (not yet built: Open: T-083). How a gated switch is exposed: decision 55.
 46. **Chosen times and policy hours are in the text voice** (R6): `07:30`, `22:00`, `IST` in a setting or a
     sentence. Mono stays for provenance times; this narrows decision 28's "mono is for times only".
 47. **A confirmation is said in place** (R7): `Alerts are on.` as a `role="status"` line where the offer stood or at
@@ -245,7 +245,7 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
     States and rule 8). After a grant too, which differs from spec 03 rule 7: put to the founder
     ([`notification-explanation.md`](notification-explanation.md), "Differs from spec 03").
 51. **Desktop `/you` is one `component.shell.column` column without a rail** (R11). The rail is the one question
-    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it. Where the column stands:
+    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3b adds it (Open: phase 3b). Where the column stands:
     decision 56.
 52. **The language step's actions stay in reach** (hybrid row 6, fixes 7 and 8): on a phone pinned at the foot,
     opaque and the screen's full width; past 128 px, decision 57; nothing pinned under 480 px high; from 1024 the
@@ -424,8 +424,7 @@ Phase 3a, the layout system (rulings P1 to P12 and R1 to R9, 2026-12-14; [`../la
     bar it covered Share; raised above the picture the bar's "1 of 6" fell to 3.79, so the picture moved, not the text.
 98. **From 1024 to 1535 Today's photograph fades to a quarter under the masthead** (F5, `--mask-mast-d`,
     `component.photo.dissolve-under-masthead`). Why: AA is a fixed rule; the five over the photograph were at p5 1.19
-    (worst of 21, 1024 dark). This changes the chosen desktop by the least that passes (worst now 4.87); the founder
-    is told in the request.
+    (worst of 21, 1024 dark). This changes the chosen desktop by the least that passes (worst now 4.87); filed as a request to the founder (see the task file's Result — phase 3a).
 
 ## Size classes
 
@@ -454,7 +453,7 @@ Every spec has exactly these sections, in this order. Aim for 120 to 200 lines.
 4. **Variants.** Each variant, when it is used, what differs.
 5. **States.** A table with a row for each of: default, hover, pressed, focus, disabled, busy, selected, empty,
    error. Every row is filled, or reads "does not apply" with the reason.
-6. **Sizes per size class.** The five classes above. Medium may say "phase 3" only where DESIGN.md defers it.
+6. **Sizes per size class.** The five classes above. Medium says what phase 3a decided ([`../layouts/shell.md`](../layouts/shell.md)); where 3a did not, it says "Open:" with an owner.
 7. **Content rules and limits.** Maximum lengths (only those DESIGN.md or D fix; never an invented number),
    truncation or wrap, Devanagari, Kannada, Urdu and right to left, the worst cases.
 8. **Accessibility.** Role, accessible name, keyboard, focus ring, target size and gap, contrast pairs by token
