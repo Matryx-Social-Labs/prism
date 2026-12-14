@@ -769,7 +769,7 @@
   // Pressing Following opens spec 02's panel: at compact (under 600, spec 05) the modal sheet, named by the story, with
   // Close; from medium the non-modal panel anchored under the control, next in tab order, closing on Escape, on a press
   // outside and when focus leaves it. aria-expanded says it is open; focus starts on the switch and returns to the control
-  var MEDIUM = 600; // spec 05's medium size class; tokens.css has no query at 600, so this is the one place it is written
+  var MEDIUM = 600; // spec 05's medium size class: layout.css's @container page (600px <= width), component.shell.breakpoint.medium
   UI.openFollowing = function (root, el) {
     var open = el.nextElementSibling;
     if (open && open.matches('dialog.panel--anchor[open]')) { open.close(); return; } // a second press closes it
@@ -883,15 +883,17 @@
     do { n -= 1; chips[n].hidden = true; more.textContent = t('more', { n: chips.length - n }, lang); } while (n > 1 && over(more));
   };
   // the compact form where the names do not fit the bar: measured, not a breakpoint (320 with five, 200% text, long names)
+  // Under 1024 a bar in the masthead (medium, under 480 px high: layout.css) is always the compact form, as at the row's end
   function fitBar(b) {
     if (!b.querySelector('.lk-one')) return;
     delete b.dataset.compact;
-    var t = b.querySelector('.track');
-    if (t && t.scrollWidth > t.clientWidth + 1) b.dataset.compact = '';
+    var t = b.querySelector('.track'), mast = b.closest('.mast-bar') && (b.closest('.shell') || document.body).clientWidth < DESK;
+    if (mast || (t && t.scrollWidth > t.clientWidth + 1)) b.dataset.compact = '';
   }
   // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways. Hidden from the end;
-  // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu
-  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px): there the row sizes to the five
+  // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu.
+  // Compact only: from MEDIUM the five are never behind Menu; they take a line of their own instead (layout.css)
+  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px)
   function fitDests(d) {
     var more = d.querySelector('.dest-more'), menu = more && more.querySelector('.dest');
     if (!more) return;
@@ -907,7 +909,7 @@
     menu.removeAttribute('aria-label');
     lis.forEach(function (li) { li.hidden = false; });
     more.hidden = true;
-    if ((d.closest('.shell') || document.body).clientWidth >= DESK || !over()) return;
+    if ((d.closest('.shell') || document.body).clientWidth >= MEDIUM || !over()) return;
     more.hidden = false;
     for (var i = lis.length - 1; i >= 0 && over(); i--) lis[i].hidden = true;
     lis.forEach(function (li) { if (li.hidden) { li.hidden = false; if (over()) li.hidden = true; } });
@@ -922,7 +924,8 @@
   // after every draw and resize: chips fit, the bar's seat sits, a redrawn part takes the lens
   var SAY_MS = 150; // long enough for assistive technology to have seen the region empty
   UI.fit = function (root) {
-    root.querySelectorAll('[data-say]').forEach(function (el) {
+    // not .scope: setLens keeps its announced line in the scope's dataset.say, and writing it in flattened the stacked lines to text (R8)
+    root.querySelectorAll('[data-say]:not(.scope)').forEach(function (el) {
       setTimeout(function () { if (el.dataset.say != null) { el.innerHTML = el.dataset.say; el.removeAttribute('data-say'); } }, SAY_MS);
     });
     root.querySelectorAll('.chips').forEach(UI.fitChips);

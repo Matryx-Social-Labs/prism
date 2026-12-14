@@ -135,7 +135,8 @@ const unclaimed = Object.entries(css).flatMap(([scope, decls]) =>
   Object.keys(decls).filter((n) => !claimed.has(`${scope}|${n}`) && !EXEMPT[n]).map((n) => `${n} (${scope})`));
 // no custom property to check against: primitives reached through an alias are checked by that alias, shapes against ui.js
 const aliased = new Set(JSON.stringify(TOKENS).match(/\{[\w.-]+\}/g).map((a) => a.slice(1, -1)));
-const unchecked = unmapped.filter((path) => !aliased.has(path) && !path.startsWith('primitive.lens.shape.'));
+// a breakpoint (prism.query) lives in an @container query, where no custom property can stand
+const unchecked = unmapped.filter((path) => !aliased.has(path) && !path.startsWith('primitive.lens.shape.') && !byPath.get(path).$extensions?.prism?.query);
 
 // lens shapes: the JSON's rulings against what ui.js draws
 function shapeOf(el, attrs) {
