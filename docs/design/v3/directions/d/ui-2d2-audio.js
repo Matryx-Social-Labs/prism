@@ -11,7 +11,7 @@
 // a clip that the reader started, which plays to its end and then the next (the live behaviour).
 (function () {
   'use strict';
-  var t = P.t, U = UI.util, esc = U.esc, icon = U.icon, dots = U.dots, lx = UI.lx, p2 = UI.p2, Q = p2.Q;
+  var t = P.t, U = UI.util, esc = U.esc, la = U.la, icon = U.icon, dots = U.dots, lx = UI.lx, p2 = UI.p2, Q = p2.Q;
   var S = {
     pods: 'From podcasts', shows: '{n} shows', show1: '1 show', hint: 'News podcasts that discussed this story, in the hosts\' own words. Plays the publisher\'s audio from the clip; the transcript is of that stretch only.',
     clipsLabel: 'Podcast clips', play: 'Play', pause: 'Pause', playName: 'Play the clip from {show}', pauseName: 'Pause the clip from {show}', transcript: 'Transcript', of: '{a} of {b}',
@@ -54,9 +54,9 @@
   function transcript(i) { // the active clip, open in place: the transcript (text voice, ink step), times LTR, the ways on
     var c = CLIPS[i], past = AU.t > c.len;
     return '<div class="cl-x"><p class="facts">' + esc(s('transcript')) + ' <span dir="ltr">' + c.from + '–' + c.to + '</span></p>' +
-      '<p class="cl-tx" lang="en">' + words(i) + '</p><div class="cl-pg" dir="ltr"><span class="cl-line" aria-hidden="true"><i style="width:' + Math.min(100, AU.t / c.len * 100) + '%"></i></span>' +
+      '<p class="cl-tx"' + la('en') + '>' + words(i) + '</p><div class="cl-pg" dir="ltr"><span class="cl-line" aria-hidden="true"><i style="width:' + Math.min(100, AU.t / c.len * 100) + '%"></i></span>' +
       '<span class="facts cl-time"' + lx(timeOf(i)) + '>' + esc(timeOf(i)) + '</span></div><p class="cl-l">' +
-      (AU.on ? (past ? w('playingOn', null, 'cl-on') : '<button type="button" class="linkish" data-keep' + lx(s('keep')) + '>' + esc(s('keep')) + '</button>') : '') +
+      (AU.on ? (past ? w('playingOn', null, 'cl-on') : '<button type="button" class="linkish" data-keep-listening' + lx(s('keep')) + '>' + esc(s('keep')) + '</button>') : '') +
       '<a class="more-link" href="#" target="_blank" rel="noopener"' + lx(s('full')) + '><span>' + esc(s('full')) + '</span>' + icon('out', 'i--out') + '</a></p></div>';
   }
   function failed() {
@@ -65,9 +65,9 @@
   }
   function clipRow(i) {
     var c = CLIPS[i], sh = SHOWS[c.show], me = AU.k === i && !AU.ended;
-    return '<div class="cl-r">' + art(sh) + '<div class="cl-t"><p class="cl-s" lang="en">' + esc(sh.name) + '</p><p class="facts">' +
-      dots(['<span lang="en">' + esc(sh.pub) + '</span>', '<span class="mono" dir="ltr">' + esc(P.time(c.at)) + '</span>', '<span dir="ltr">' + mss(c.len) + '</span>']) + '</p>' +
-      '<p class="cl-e" lang="en">' + esc(c.title) + '</p></div><span class="cl-tp" dir="ltr">' + playBtn(i) + '</span></div>' + (me && AU.fail ? failed() : me ? transcript(i) : '');
+    return '<div class="cl-r">' + art(sh) + '<div class="cl-t"><p class="cl-s"' + la('en') + '>' + esc(sh.name) + '</p><p class="facts">' +
+      dots(['<span' + la('en') + '>' + esc(sh.pub) + '</span>', '<span class="mono" dir="ltr">' + esc(P.time(c.at)) + '</span>', '<span dir="ltr">' + mss(c.len) + '</span>']) + '</p>' +
+      '<p class="cl-e"' + la('en') + '>' + esc(c.title) + '</p></div><span class="cl-tp" dir="ltr">' + playBtn(i) + '</span></div>' + (me && AU.fail ? failed() : me ? transcript(i) : '');
   }
   function pods() {
     var n = SHOWS.length, sub = n === 1 ? s('show1') : s('shows', { n: n });
@@ -90,7 +90,7 @@
     np.hidden = !show; act.hidden = show;
     if (clip) {
       var c = CLIPS[AU.k], sh = SHOWS[c.show], more = AU.k < CLIPS.length - 1;
-      np.querySelector('.np-s').innerHTML = '<span lang="en">' + esc(sh.name + ' · ' + sh.pub) + '</span>';
+      np.querySelector('.np-s').innerHTML = '<span' + la('en') + '>' + esc(sh.name + ' · ' + sh.pub) + '</span>';
       np.querySelector('.np-m').textContent = timeOf(AU.k);
       setCtl(np, (AU.on || AU.buf ? tb('pause', null, 'pause', ' data-np="toggle"') : tb('play', null, 'play', ' data-np="toggle"')) + (more ? tb('next', null, 'next', ' data-np="next"') : ''));
     } else if (ra) {
@@ -98,7 +98,16 @@
       np.querySelector('.np-m').textContent = s('iOfN', { i: RA.i, n: SENT.length });
       setCtl(np, (RA.on ? tb('pause', 'pauseNarr', 'pause', ' data-ra="pause"') : tb('resume', 'resumeNarr', 'play', ' data-ra="resume"')) + tb('stop', 'stopNarr', null, ' data-ra="stop"'));
     }
+    fitBar();
     if (had && !show) { var b = root0.querySelector('.cl-p[data-clip="' + AU.k + '"]') || root0.querySelector('.act .btn'); b.focus(); } // the bar went: focus to the clip it played
+  }
+  // R6: the two pinned bars together at most 128 px (2d-i's F8); past it (200% text) this bar sits in the page, not pinned
+  var PIN_MAX = 128;
+  function fitBar() {
+    var p = root0.querySelector('.pbar'), d = root0.querySelector('.dock > .bar');
+    p.classList.remove('pbar--flow');
+    var under = d && d.offsetParent ? parseFloat(getComputedStyle(p).bottom) - parseFloat(getComputedStyle(d.parentNode).bottom) : 0; // the lens bar and the gap above it
+    if (p.offsetHeight + under > PIN_MAX) p.classList.add('pbar--flow');
   }
   function setCtl(np, html) { // the controls redrawn in place; focus kept on the same control
     var c = np.querySelector('.np-c'), f = document.activeElement, key = c.contains(f) && (f.dataset.np || f.dataset.ra);
@@ -157,7 +166,7 @@
       if (b) { var i = +b.dataset.clip; if (AU.k === i && (AU.on || AU.buf)) clipPause(); else clipPlay(i); }
       if (np) { if (np.dataset.np === 'next') clipPlay(AU.k + 1); else if (AU.on || AU.buf) clipPause(); else clipPlay(AU.k); }
       if (e.target.closest('[data-clip-retry]')) clipPlay(AU.k);
-      if (e.target.closest('[data-keep]')) { AU.keep = true; drawClip(AU.k); var l = root.querySelector('.cl[data-k="' + AU.k + '"] .more-link'); if (l) l.focus(); }
+      if (e.target.closest('[data-keep-listening]')) { AU.keep = true; drawClip(AU.k); var l = root.querySelector('.cl[data-k="' + AU.k + '"] .more-link'); if (l) l.focus(); }
     });
     root.addEventListener('keydown', function (e) { // ← / → move between the clips' play controls (the live list's keys); never mirrored (R14)
       var b = e.target.closest && e.target.closest('.cl-p');
@@ -226,9 +235,9 @@
     root.querySelectorAll('[data-reads]').forEach(function (x) { x.dataset.reads = x.dataset.reads.split(' ').filter(function (r) { return r !== lens.slug; }).join(' '); }); // fix 15: no hue on a count while the reading is locked
     root.addEventListener('click', function (e) { // Back to the reader view: the Reader lens, focus to its label
       if (!e.target.closest('[data-reader]')) return;
-      var k = [].filter.call(root.querySelectorAll('.bar .lk[data-l="reader"]'), function (x) { return x.offsetParent; })[0];
-      if (k) k.click();
-      var h = root.querySelector('.layer[data-l="reader"] .bl'); h.tabIndex = -1; h.focus();
+      UI.setLens(root.querySelector('[data-lens-root]'), 'reader', e.target, false); // the lens bar's own flip (compact or not)
+      var h = root.querySelector('.layer[data-l="reader"] .bl'); h.tabIndex = -1;
+      requestAnimationFrame(function () { h.focus(); });
     });
   }
   function compose(root, o) { // D's record, then this phase's parts in place
@@ -236,7 +245,7 @@
     acts.querySelectorAll('[data-share], .share-st').forEach(function (x) { x.remove(); }); // Share is on the page once: the top bar's (spec 06 rule 10)
     root.querySelector('.rc > .brief').id = 'brief';
     root.querySelector('.rc > .brief').insertAdjacentHTML('afterend', pods());
-    root.querySelector('main').insertAdjacentHTML('afterend', npBar());
+    root.querySelector('.rc').insertAdjacentHTML('beforeend', npBar()); // in the reading column: on a phone above the lens bar, from 1024 docked at the column's foot
     readAloud(root);
     if (o.wall) wall(root, o.lens, o.out);
     var st = Q.get('up') || (Q.get('checkout') === 'soon' ? 'soon' : o.out ? 'out' : 'ready');
@@ -245,7 +254,7 @@
   function shareState(root) { // ?share=copied|fail: the control pressed as after a tap (the copy answered or refused)
     var q = Q.get('share');
     if (!q) return;
-    navigator.clipboard && Object.defineProperty(navigator, 'clipboard', { value: { writeText: function () { return q === 'fail' ? Promise.reject(new Error('blocked')) : Promise.resolve(); } } });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: function () { return q === 'fail' ? Promise.reject(new Error('blocked')) : Promise.resolve(); } } });
     var b = root.querySelector('.tbar [data-share]');
     b.click(); if (Q.has('still')) b.blur();
   }
@@ -258,6 +267,7 @@
     compose(root, o);
     p2.wireSheets(root); p2.wireUp(root, lens, function (d) { unlock(root, d, lens); });
     wireClips(root); wireRead(root);
+    new ResizeObserver(fitBar).observe(document.documentElement);
     UI.fit(root);
     if (Q.has('play')) { AU.k = +Q.get('play') || 0; clipPlay(AU.k); } else drawClip(AU.k);
     if (Q.get('read') === '1') { RA.i = +Q.get('ri') || 1; RA.on = true; speak(); }

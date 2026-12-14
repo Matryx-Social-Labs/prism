@@ -115,10 +115,11 @@
 .cl-line { flex: 1; height: var(--rule); background: var(--hair); border-radius: var(--rule); overflow: hidden; }
 .cl-line i { display: block; height: 100%; background: var(--ink); }
 .cl-time { flex: none; font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.cl-l { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); }
+.cl-l { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
 .cl-l .linkish { color: var(--ink); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); }
 .cl-on { font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); color: var(--ink-2); }
 .cl-end { margin-top: var(--s-3); }
+.more-link .i--out { transform: none; } /* Full episode, Invoice: the leave-site arrow points out, never mirrored (the more-link flip is for the back arrow) */
 
 /* ---- Read-aloud (B): a quiet Listen on the "Written by software" line; the sentence read stays ink, the rest step down ---- */
 .ra { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
@@ -132,25 +133,57 @@
 /* ---- The foot bar: Ask · {n} reports on a phone, Now playing in its place while audio plays (R6); pinned above the lens
    bar, the two at most 128 px (R6); nothing pinned under 480 px high. From 1024 Ask is in the page; Now playing docks at
    the reading column's foot ---- */
-.pbar { position: sticky; z-index: 5; margin: var(--s-4) var(--gutter) 0; padding: var(--s-2); border-radius: var(--r-sheet);
+.pbar { position: sticky; z-index: 5; margin-top: var(--s-4); padding: var(--s-2); border-radius: var(--r-sheet);
   bottom: calc(max(var(--s-4), env(safe-area-inset-bottom)) + var(--lk-h) + 2 * var(--bar-pad) + 2 * var(--hairline) + var(--s-2));
   background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); }
 .act .btn { width: 100%; }
-.np { display: flex; align-items: center; gap: var(--s-3); min-height: var(--target); padding-inline-start: var(--s-2); }
+.np { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-height: var(--target); padding-inline-start: var(--s-2); }
 .np[hidden], .act[hidden] { display: none; }
-.np-t { flex: 1; min-width: 0; }
+.np-t { flex: 1 1 0; min-width: 6em; } /* at large text the controls go under the two lines */
 .np-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--w-strong) var(--fs-ui)/1.3 var(--f-text); color: var(--on-glass); }
 .np-m { font: var(--w-text) var(--fs-meta)/1.3 var(--f-text); color: var(--on-glass-2); font-variant-numeric: tabular-nums; text-align: start; }
-.np-c { flex: none; display: flex; gap: var(--s-2); }
+.np-c { display: flex; flex-wrap: wrap; gap: var(--s-2); max-width: 100%; }
 .np-c .tb { color: var(--on-glass); }
+.pbar { container: npbar / inline-size; }
+@container npbar (max-width: 300px) { .np-c .tb:has(> svg) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } } /* 320: a control with an icon shows the icon alone, its name kept for the ear (Stop has no product icon: its word stays), so the bar stays one line and pinned */
 .shell:has(.pbar) .rc-acts { display: none; } /* Ask moves into the foot bar; record.html without ?f keeps its row */
 html:has(.pbar) { scroll-padding-block-end: calc(var(--lk-h) + 2 * var(--bar-pad) + 2 * var(--hairline) + max(var(--s-4), env(safe-area-inset-bottom)) +
   var(--target) + 2 * var(--s-2) + 2 * var(--hairline) + var(--s-2) + var(--ring-offset) + var(--ring) + var(--ring-halo) + var(--s-1)); }
+.pbar.pbar--flow { position: static; } /* past 128 px with the lens bar (R6) */
 @media (max-height: 479px) { .pbar { position: static; } }
 @media (min-width: 1024px) {
   .shell:has(.pbar) .rc-acts { display: flex; }
-  .pbar { bottom: var(--s-4); margin-inline: 0; }
+  .pbar { bottom: var(--s-4); }
   .pbar .act { display: none; }
   .pbar:not(:has(> .np:not([hidden]))) { display: none; }
   html:has(.pbar) { scroll-padding-block-end: calc(var(--target) + 2 * var(--s-2) + 2 * var(--hairline) + var(--s-4) + var(--ring-offset) + var(--ring) + var(--ring-halo) + var(--s-1)); }
 }
+.pbar--b { position: static; margin: 0; } /* the board's frozen bar */
+
+/* ---- The share card: an image at its pixel size, in the card's own theme (data-theme). The headline fitted to fill from
+   the top, its label tight under it; one foot row: the count sentence at the start, the wordmark at the end. No
+   photograph, no hue, no bar, no rule (R5, R16). Portrait and story shapes take the steps x --card-tall ---- */
+.cd { --k: 1; position: relative; display: flex; flex-direction: column; overflow: hidden; padding: calc(var(--card-pad) * var(--k));
+  background: var(--ground); color: var(--ink); text-align: start; transform-origin: 0 0; }
+.cd--tall { --k: var(--card-tall); }
+.cd--ig { padding-block: var(--card-ig-top) var(--card-ig-foot); }
+.cd--ig::before { content: ""; flex: 2; } /* the group on the optical centre of the clear field: 2 above to 3 below */
+.cd-sp { flex: 3; }
+.cd-base { flex: none; display: grid; gap: calc(var(--s-4) * var(--k)); } /* never shrinks: a headline too long pushes the foot out, which the fit measures */
+.cd-head { font: var(--w-mid) calc(var(--card-head) * var(--k))/1.06 var(--f-record); font-variation-settings: "opsz" 72; letter-spacing: -0.018em; text-wrap: balance; color: var(--ink); margin: 0; }
+.cd-head:not(:lang(en)) { line-height: var(--lh-head-in); letter-spacing: 0; }
+.cd-head:lang(ur) { line-height: var(--lh-head-ur); font-weight: var(--w-text); text-align: match-parent; }
+.cd-q { font-style: italic; text-indent: -0.38em; }
+.cd-label, .cd-foot { font: var(--w-text) calc(var(--card-label) * var(--k))/1.3 var(--f-text); color: var(--ink-2); }
+.cd-label { margin-top: calc(-1 * var(--s-1) * var(--k)); }
+.cd-line { margin-top: 0; }
+.cd-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--s-3) * var(--k)) calc(var(--s-6) * var(--k)); margin-top: auto; padding-top: calc(var(--s-6) * var(--k)); color: var(--ink); }
+.cd--ig .cd-foot { margin-top: 0; }
+.cd-n { text-wrap: balance; }
+.cd-ring { display: inline-block; width: 0.5em; height: 0.5em; margin-inline-end: 0.35em; border: 0.08em solid currentColor; border-radius: 50%; vertical-align: 0.05em; }
+.cd-wm { display: inline-flex; flex: none; align-items: center; gap: 0.25em; color: var(--ink); font: var(--w-strong) calc(var(--card-label) * var(--k))/1 "Newsreader", Georgia, serif; white-space: nowrap; }
+.cd-wm svg { width: calc(var(--card-mark) * var(--k)); height: calc(var(--card-mark) * var(--k)); }
+.cd-wm i { font-style: normal; font-weight: var(--w-text); color: var(--ink-2); }
+.cardf { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
+.thumbs { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-top: var(--s-4); }
+.thumb { width: 300px; overflow: hidden; outline: var(--hairline) solid var(--hair); }

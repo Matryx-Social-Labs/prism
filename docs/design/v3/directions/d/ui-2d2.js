@@ -259,7 +259,7 @@
   function confirmBox(kind) { // in place (PlanCard): the sentence, the destructive verb outlined (never filled), Keep Plus
     var x = kind === 'refund' ? s('confirmRefund', { amount: '₹1,199' }) : s('confirmCancel', { date: DATES.year });
     return '<div class="ac-cf"><p class="body" tabindex="-1"' + lx(x) + '>' + U.figs(x) + '</p><div class="btn-row">' +
-      UI.button(kind === 'refund' ? s('yesRefund') : s('yesCancel'), { attrs: ' data-yes="' + kind + '"' }) + UI.button(s('keepPlus'), { attrs: ' data-keep="' + kind + '"' }) + '</div></div>';
+      UI.button(kind === 'refund' ? s('yesRefund') : s('yesCancel'), { attrs: ' data-yes="' + kind + '"' }) + UI.button(s('keepPlus'), { attrs: ' data-stay="' + kind + '"' }) + '</div></div>';
   }
   function acActs(kind) {
     if (kind === 'email') return '<p class="ac-al" role="alert"><b' + lx(s('alertT')) + '>' + esc(s('alertT')) + '</b> ' + w('alertB', { amount: '₹149', date: DATES.grace }) + '</p><p>' + UI.button(s('checkEmail'), { main: true, href: '#' }) + '</p>';
@@ -310,9 +310,9 @@
     return f;
   }
   function acClick(root, e) {
-    var ask = e.target.closest('[data-ask]'), keep = e.target.closest('[data-keep]'), yes = e.target.closest('[data-yes]');
+    var ask = e.target.closest('[data-ask]'), keep = e.target.closest('[data-stay]'), yes = e.target.closest('[data-yes]');
     if (ask) { AC.confirm = ask.dataset.ask; drawPlan(root, '.ac-cf .body'); }
-    if (keep) { AC.confirm = null; drawPlan(root, '[data-ask="' + keep.dataset.keep + '"]'); }
+    if (keep) { AC.confirm = null; drawPlan(root, '[data-ask="' + keep.dataset.stay + '"]'); }
     if (yes && yes.getAttribute('aria-busy') !== 'true') {
       busy(yes, yes.dataset.yes === 'refund' ? s('refunding') : s('cancelling'));
       setTimeout(function () { AC.confirm = null; AC.plan = yes.dataset.yes === 'refund' ? 'refunded' : 'ending'; AC.endDate = DATES.year; drawPlan(root, '.ac-name'); }, BUSY_MS);

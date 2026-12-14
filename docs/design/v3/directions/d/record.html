@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="today.css">
 <link rel="stylesheet" href="record.css">
+<link rel="stylesheet" href="components-2d2.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- One font host stylesheet, split by unicode-range: a script's file is fetched only when a glyph needs it -->
@@ -21,9 +22,11 @@
 <script src="ui.js"></script>
 <script src="ui-today.js"></script>
 <script src="ui-record.js"></script>
+<script src="ui-2d2.js"></script>
+<script src="ui-2d2-audio.js"></script>
 <script>
 P.apply();
-UI.record(document.getElementById('app'));
+(P.params.f || new URLSearchParams(location.search).has('f') ? UI.story2 : UI.record)(document.getElementById('app')); // ?f=1: phase 2d-ii's parts on the record (ui-2d2-audio.js)
 P.ready(UI.faces()).then(UI.done);
 </script>
 </body>
