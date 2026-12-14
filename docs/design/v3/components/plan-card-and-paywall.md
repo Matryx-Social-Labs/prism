@@ -53,47 +53,53 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 | `/plus` heading | `h1` in the record voice (decision 58), `primitive.fontSize.7` (`.8` from 1024) |
 | lede, offer line | `.body` in `ink-2`; `Launch offer · Prices include GST` as `.facts` (`semantic.role.meta`, `ink-3`), a plain line, never a badge |
 | column name | `Plus`, `Free`: the record voice at `primitive.fontSize.6`, weight mid |
-| plan row | a single choice row (`.ch.pl-r`, decision 38): name (`.ch-l`) and price on one line (`.pl-rt`), the plan's own lines under it (`.ch-s`), each line its own element so one can go without re-layout |
-| price | the text voice at `primitive.fontSize.5`, `ink`, weight 400; 600 on the chosen row and in Free; `a year` / `a month` / `forever` beside it at `semantic.role.meta`, `ink-2`; `dir="ltr"` (R3, hybrid row 1). No token names "price": it is `fontSize.5` |
+| plan row | a single choice row (`.ch.pl-r`, decision 38): name (`.ch-l`) and price on one line (`.pl-rt`), the plan's own lines under it (`.ch-s`), each line its own element so one can go without re-layout. The first line of every row states the total with GST and the renewal (decision 75): founding `₹999 a year, including ₹152.39 GST (18%). Renews at ₹999 a year until you cancel. 7-day full refund.`, yearly `₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.`, monthly `₹149 a month, including ₹22.73 GST (18%). Renews until you cancel.` The chosen row's edge is a 2 px inset ink line; the radio itself is visually hidden |
+| price | the text voice at `primitive.fontSize.5`, `ink`, weight 400; 600 on the chosen row and in Free; `a year` / `a month` / `forever` beside it at `semantic.role.meta`, `ink-2`; the figure and its unit are one left-to-right isolate (`span.pr dir="ltr"`), so Urdu reads `₹999 a year` (R3, hybrid row 1). No token names "price": it is `fontSize.5` |
 | sold out | `.pl-sold`: the plan's name and a state line `All seats are taken. Thank you.` (DESIGN.md's one form), under a hairline; not a row, not faded |
-| price sentence | `.pl-pl` / `.up-pl`: `semantic.role.small`, `ink-2`, directly above the main action |
+| price sentence | `.pl-pl` / `.up-pl`: `semantic.role.small`, `ink-2`, directly above the main action, drawn in every state (decision 75); every buy action is `aria-describedby` it |
 | main action | button.md's filled ink, full width on a phone, hug from 1024; its label follows the chosen row |
-| payment line | `.pl-al`, a `role="alert"` in the page from load, empty and out of the layout until it speaks |
-| trust line | `.pl-trust`: four items joined by the facts dot, then `Refund policy` and `Terms` as links of the one underline set, each at least `primitive.size.target` tall |
+| payment line | `.pl-al` / `.up-al`, a `role="alert"` in the page from load, empty and out of the layout (`position: absolute`, never `display: none`) until it speaks; a declined payment lays out in one column, its title, then the sentence |
+| paid line | `/plus`: `p.state.pl-ok`, a `role="status"` drawn empty at load (decision 83) |
+| busy line | `p.vh.busy-st`, a visually hidden `role="status"` drawn empty in each page's `main` and each 2d-ii sheet's actions; `Opening…`, `Cancelling…` or `Refunding…` is written once on the press and cleared on the answer |
+| trust line | `.pl-trust`: four items joined by the facts dot, then `Refund policy` and `Terms` as links of the one underline set, each at least `primitive.size.target` tall and wide (the text centred) |
 | gains | `.gl`: the check icon (`primitive.size.icon-small`) beside each line in `ink`; what Free leaves out (`.gl--no`) in `ink-2` with no mark, aligned with the checked words |
 | questions | `Before you pay`: a section (2 px ink rule) of `details`, each `summary` 600 at `semantic.role.ui`, at least 44 px, a hairline between, the chevron turning |
 | wall | `.wl` in the reading's place under its label: a state line with the count, the sentence (`.body`, `ink-2`), two outlined buttons of equal width (`.wl-pair`, `primitive.space.2` apart, each full width of its track) |
 | upgrade sheet | task sheet, no Close (`Not now` dismisses), focus on the title; body: the gains, then one line of links (`.up-links`); foot: the alert line, the price sentence, the main action, `Not now` |
 | paid sheet | the same dialog swapped: `You're on Plus.`, `The {Lens} reading is open.` with the reading's mark and short name (the one place a hue speaks here), the receipt line, `Back to the story` (main) |
+| Free's state | signed in, Free's column ends in the state line `Your plan`; on Plus it reads `Included`; signed out, `Keep reading free` (a link) |
 | `/account` | `h1` `Account`; section `Your plan`: the plan name (`h3.ac-name`, record voice, `primitive.fontSize.6`), its state line, the line under it where the state has one, the state's actions; section `Payments` |
 | refund window | `.ac-win`: `Full refund open until {date}` with `Refund` (outlined) at its end |
 | Cancel | `.ac-cancel`: outlined, alone, last, under a hairline, `primitive.space.6` above |
 | in-place confirm | `.ac-cf`: the sentence (focused, `tabindex="-1"`), then the destructive verb and `Keep Plus`, both outlined |
-| past-due alert | `.ac-al` `role="alert"`: its title 600 in `ink`, then the sentence in `ink-2` |
+| past-due line | `p.ac-al`, plain text under the state line (not an alert: it is the plan's state at load, not news): its title `b.ac-alt` on its own line, 600 in `ink`, then the sentence in `ink-2`, which wraps as prose with its figures inline |
 | payments row | `.ac-pay li`: the plan, the amount (600, `dir="ltr"`), the date · `paid` as facts, `Invoice` with the leave-site arrow (new tab) |
-| cancel sheet | task sheet with Close (its action does not dismiss it): the keep-until sentence; `Why are you leaving? (optional)` as single choice rows; the offer the reason earns in `.cx-off` (`aria-live="polite"`); foot: `One click, any time · no calls, no forms` and `Cancel anyway`, outlined, full width |
+| cancel sheet | task sheet with Close (its action does not dismiss it): the keep-until sentence; `Why are you leaving? (optional)` as single choice rows; what the reason earns in `.cx-off` (`aria-live="polite"`, in the sheet from load and never `display: none`); foot: `One click, any time · no calls, no forms` and `Cancel anyway`, outlined, full width |
 | done sheet | the same dialog swapped: the end date as its title, `No further charges. You keep Plus until then.`, the email line, `Close` (main) |
 
 ## Variants
 
 - **`/plus`**: founding on sale (three rows, founding first, `plan=monthly` chosen first; `?plan=` wins); founding
   sold out (`founding=soldout`: two rows, yearly chosen first, the sold-out state line after them); checkout not
-  ready (`checkout=soon`: the action `Opens soon` disabled with its reason, the price sentence left out, the
-  question `Can I subscribe today?` first and open); signed out (`Sign in to continue`; Free shows `Keep reading
-  free`). From 1024 paid beside Free.
+  ready (`checkout=soon`: the action `Opens soon` disabled with its reason; the sentence above it is the chosen row's own
+  line, which drops only "today"; the question `Can I subscribe today?` first and open); signed out (`Sign in to
+  continue`; Free shows `Keep reading free`); the plans failing to load (`plans=error`: `The plans could not be loaded`
+  / `Nothing on this page can be bought until they do.` / `Try again`; the retry draws the plans and focuses `Plus`).
+  From 1024 paid beside Free.
 - **The wall** (`record.html?f=1&wall=1`): a free account's readings spent: `You have read 10 of 10 free closer
   readings today`, the sentence, `Get Plus` and `Back to the reader view`. Signed out (`wall=out`): `10 closer
   readings a day with a free account`, `You have read 3 without one. Read this story in the {short} reading:
   {plain}.`, `Sign in to keep reading` and `Every reading with Plus →` (which opens the sheet).
 - **The upgrade sheet** (lens-limit): ready (`Get Plus · ₹149 a month`); signed out (`Sign in to get Plus`); busy;
-  declined; soon (`Plus opens soon`); paid.
+  declined; soon (`Plus opens soon`, the monthly row's own line above it); paid.
 - **`/account`**: `plan=active` (yearly, in the refund window: `Refund` on its line, `Cancel` under, both confirm in
   place); `plan=monthly` (`Cancel` opens the cancel sheet); `plan=ending` (`Ends {date} · no further charges`, no
-  action); `plan=pastdue` (the state line, the alert, `Check your email` as the main action); `plan=lapsed` (`Free`,
+  action; an ending plan keeps its own name, so a yearly plan cancelled in place reads `Plus · yearly`); `plan=pastdue` (the state line, the alert, `Check your email` as the main action); `plan=lapsed` (`Free`,
   `Your Plus ended on {date}.`, the free line, `Get Plus`); refunded (reached after a refund).
 - **The cancel sheet** (monthly): no reason; `Too expensive` (`Switch to yearly · ₹1,199`, its sentence and an
-  outlined hug-width `Switch to yearly`); `Missing something` (a text field, 140 characters, optional); `Not using it
-  enough` or `Something else` (the pause sentence); done.
+  outlined hug-width `Switch to yearly`); every other reason earns the pause block, here its sentence `Pausing is not
+  available on this plan yet. You can still cancel below.` (CancelSheet.tsx); `Missing something` adds a text field
+  (`What's missing? One line is enough`, 140 characters, optional) above that sentence; done.
 
 ## States
 
@@ -104,12 +110,12 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 | pressed | a button shrinks to `component.press.scale`; a row takes 6% ink | drawn |
 | focus | the ring and halo on the row, the button or the link; a sheet opens with focus on its title (upgrade) or on Close (cancel: dialog.md allows either) | drawn |
 | disabled | only a button: `Opens soon` and `Plus opens soon`, `aria-disabled`, described by `Checkout opens soon; until then nothing on this page can be bought and nothing is charged.` beside it. A plan that cannot be bought is a state line, never a faded or disabled row (R2) | drawn (`checkout=soon`, `up=soon`) |
-| busy | the action keeps its fill and box and reads `Opening…` (`aria-busy`, `aria-disabled`); `Cancelling…`, `Refunding…` the same on the outlined verbs. Escape during `Opening…` drops it: the sheet closes, the button returns to idle | drawn |
+| busy | the action keeps its fill and box and reads `Opening…` (`aria-busy`, `aria-disabled`), said once in the busy line; `Cancelling…`, `Refunding…` the same on the outlined verbs. While busy the plan rows are disabled, and the action's label and the sentence always come from the one chosen plan. On `/account` the other ask is `aria-disabled` while one is busy; `Keep Plus` stays live and drops the pending request. Escape during `Opening…` drops it: the sheet closes, the button returns to idle | drawn |
 | selected | the chosen plan row: the 2 px ink edge, ink, 600, and the price at 600; the label of the main action follows it at once | drawn |
 | empty | Payments with no charge: `No charges yet.` A plan block is never empty: Free is a state | drawn (`payments=empty`) |
-| error | a declined payment: `The payment did not go through` then `That payment did not go through. Nothing was charged; Razorpay's sheet is still open — try UPI or another card.` written into the alert line above the action, the action back to idle. Payments: `Payments could not load` (`role="alert"`), its sentence, `Try again` (focus then goes to the `Payments` heading). A failed cancel or refund: no words in D (Open 3) | drawn (`pay=declined`, `up=declined`, `payments=error`) |
+| error | a declined payment: `The payment did not go through` then `That payment did not go through. Nothing was charged; Razorpay's sheet is still open — try UPI or another card.` written into the alert line above the action, in one column, the action back to idle and the rows enabled again. The plans failing to load (`plans=error`). Payments: `Payments could not load` (`role="alert"`), its sentence, `Try again` (focus then goes to the `Payments` heading). A failed cancel or refund: no words in D (Open 3) | drawn (`pay=declined`, `up=declined`, `plans=error`, `payments=error`) |
 | limit reached | the wall itself, in the reading's place; the story stays readable | drawn (`wall=1`, `wall=out`) |
-| paid | in the sheet: the paid swap; on `/plus`: `You're on Plus. Manage it from your account.` and the action becomes `Your plan` (Open 4) | drawn (`pay=paid`) |
+| paid | in the sheet: the paid swap; on `/plus`: `You're on Plus. Manage it from your account.` in the paid line (a status, not the alert), the price sentence hidden, the rows kept disabled, Free's `Your plan` becomes `Included`, and the action becomes the link `Your plan`, which takes focus | drawn (`pay=paid`) |
 | ending, past due, lapsed, refunded | the plan block's state line and its one action (Variants) | drawn |
 | sold out | the founding state line in the rows' place | drawn (`founding=soldout`) |
 
@@ -118,7 +124,7 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 | class | rule |
 |---|---|
 | compact-narrow | as compact; at 320 × 640 with 200% text the upgrade sheet's foot would take more than half the sheet, so the sheet scrolls as one (`panel--flow`) and `Not now` follows `Get Plus` 8 px below it: never the accept pinned alone (R19) |
-| compact | `/plus` one column (paid, then Free under a hairline); the sheets from the foot; the price sentence, `Get Plus` and `Not now` in view at 390 × 844 (dialog 506, foot 193: [phase-2d-ii.md](../measurements/phase-2d-ii.md)) |
+| compact | `/plus` one column (paid, then Free under a hairline); the sheets from the foot; the price sentence, `Get Plus` and `Not now` in view at 390 × 844 (dialog 506, the sentence from y 658, `Not now` ending at 827: [phase-2d-ii.md](../measurements/phase-2d-ii.md)) |
 | medium | phase 3 (R16); D uses the phone form |
 | expanded | `/plus` paid and Free in two columns (3 : 2, a hairline at Free's start edge), the action hugging its words; sheets centred |
 | expanded-wide | as expanded |
@@ -130,10 +136,10 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
   fixture's day, never shown as braces (R20).
 - **A price is a figure at a headline step in the text voice**, `primitive.fontSize.5`, never the hero and never the
   record voice (R3): the large figure means outlets.
-- **The total, GST and renewal in one sentence above the main action**: `{price} today, then {price} every {month|year}
-  until you cancel, each including {gst} GST (18%). Cancel in one click from your account; paid time is kept.` On
-  `/plus` it is left out while checkout is not ready (Open 5); in the sheet the soon state prints the monthly row's line
-  instead, without "today".
+- **The total, GST and renewal stated for every plan in every state** (decision 75): in each row's own line, and in one
+  sentence above the main action. Checkout ready: `{price} today, then {price} every {month|year} until you cancel, each
+  including {gst} GST (18%). Cancel in one click from your account; paid time is kept.` Checkout not ready, on `/plus`
+  and in the sheet: the chosen row's own line, so only "today" goes. Once paid, the sentence is hidden.
 - **The removable lines stand alone**: `save ₹589` and `Founding membership is ₹200 a year less while seats last.` are
   each their own line, so either can go without re-layout (PRISM-88 default).
 - **No comparison table** (hybrid row 3): each plan's gains list is the comparison. **No eyebrow, badge, dashed box,
@@ -150,19 +156,29 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 
 ## Accessibility
 
-- **Roles and names.** The plans are a `fieldset` of real radios named by the `Plus` heading. The main action is a
-  button (a link when signed out). A disabled action keeps its tab stop with `aria-disabled` and its reason as
-  `aria-describedby`. The wall's `Get Plus` and `Every reading with Plus →` carry `aria-haspopup="dialog"`. A sheet is
+- **Roles and names.** The plans are a `fieldset` of real radios named by the `Plus` heading (a name for the choice,
+  such as `Choose a plan`, has no product string: Open 2). Each radio is `aria-labelledby` its plan's name and price and
+  `aria-describedby` its lines, so the price is spoken once. The main action is a button (a link when signed out). A
+  disabled action keeps its tab stop with `aria-disabled` and its reason as `aria-describedby`.
+- **The renewal is tied to the action** (decision 75; 3.3.4). Every buy action is `aria-describedby` the sentence
+  above it: on `/plus` `pl-pl` (ready, and `Sign in to continue`), `pl-pl pl-why` on `Opens soon`; in the sheet
+  `up-pl` on `Get Plus · ₹149 a month`, `Opening…` and `Sign in to get Plus`, `up-pl up-why` on `Plus opens soon`.
+  Choosing a row rewrites that sentence in place, so the description follows the chosen plan. The wall's `Get Plus` and `Every reading with Plus →` carry `aria-haspopup="dialog"`. A sheet is
   `showModal()`, labelled by its title. The cancel reasons are a radio group named by `Why are you leaving?
   (optional)`; the `Missing something` field is named by its words (the live placeholder text, here a label).
-- **Announcements.** The payment line (`.pl-al`, `.up-al`) and the past-due line are `role="alert"`, present from load
-  and empty; the cancel sheet's offer is `aria-live="polite"`. A sheet's body swap moves focus to its new title.
+- **Announcements** (decision 83). Every live region is in the page from load and empty, kept out of the layout by
+  `position: absolute`, never `display: none`: the payment line (`.pl-al`, `.up-al`, `role="alert"`), `/plus`'s paid
+  line (`role="status"`: a success is never the alert), the busy line (`role="status"`, the busy word written once)
+  and the cancel sheet's `.cx-off` (`aria-live="polite"`). The past-due line is drawn with the page, so it is plain
+  text, not an alert. A sheet's body swap moves focus to its new title.
 - **Focus.** Escape and a press that began on the scrim close a sheet; focus returns to its opener (`Get Plus` on the
   wall, `Cancel`, `Refund`). `Back to the reader view` focuses the Reader's label `The brief`; after the paid sheet
-  closes, focus goes to the opened reading's label. In place on `/account`, `Refund` or the yearly `Cancel` focuses the
+  closes, focus goes to the opened reading's label. On `/plus`, paid moves focus to the new `Your plan` link (focus never
+  falls to the page's body, decision 84). In place on `/account`, `Refund` or the yearly `Cancel` focuses the
   confirm sentence; `Keep Plus` returns focus to the verb it confirmed; a done cancel or refund focuses the plan's name.
-- **Targets.** 0 under 44 × 44 on `/plus`, `/account`, the wall and both sheets, at every width and at 200% text,
-  including the trust links and `Cancel` (critique fix 3; [phase-2d-ii.md](../measurements/phase-2d-ii.md)).
+- **Targets.** 0 under 44 × 44 on `/plus`, `/account`, the wall and both sheets, at 320, 390 and 1440 and at 200% text,
+  counting inline links too: `Terms` 44 × 44, `Refund policy` 74 to 91 × 44 (critique fix 3;
+  [phase-2d-ii.md](../measurements/phase-2d-ii.md)).
 - **Reflow (1.4.10, 1.4.12).** 0 px sideways at 320 to 1440 and at 320 with 200% text.
 - **Reduced motion.** The sheets' slide and fade and the questions' chevron use `primitive.duration.sheet` and
   `.fade`, both 0 under reduced motion; the emulation was not run in this phase (Open 7).
@@ -173,7 +189,11 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 | lede, price sentence, Free's left-out lines: `ink-2` on `ground` | 8.37 | 6.85 | DESIGN.md |
 | offer line: `ink-3` on `ground` | 5.83 | 5.27 | DESIGN.md |
 | sheet text: `ink` / `ink-2` on `raised-2` | 14.28 / 7.19 | 18.25 / 7.66 | DESIGN.md |
-| least text on the wall frames | 4.94 | | the build's sweep ([phase-2d-ii.md](../measurements/phase-2d-ii.md); its pair is not named: Open 7) |
+| sheet facts: `ink-3` on `raised-2` (the cancel sheet's least, 5.01) | 5.01 | 5.90 | computed from the tokens; the sweep's 5.01 |
+| least text on the wall frames: the closer reading's label `Markets` (`.bl`, `lens.markets.hue` #007A19) on the light ground #F3F2EF; pre-existing (2c) | | 4.94 | the sweep ([phase-2d-ii.md](../measurements/phase-2d-ii.md)) |
+| non-text (3:1): the chosen row's 2 px edge, `ink` on `ground` / on `raised-2` | 16.63 / 14.28 | 16.30 / 18.25 | DESIGN.md |
+| non-text (3:1): the focus ring on `raised-2` and on `glass.solid` | 14.28 | 18.25 | DESIGN.md |
+| non-text (3:1): the `Missing something` field's edge, `ink-3` on its `raised` fill / on the sheet's `raised-2` | 5.33 / 5.01 | 5.65 / 5.90 | DESIGN.md / computed from the tokens |
 
 ## Right and wrong uses
 
@@ -181,7 +201,7 @@ Right:
 - Three plan rows, founding first while sold, the renewal sentence, one filled action whose label follows the row.
 - The wall in the reading's place with `Get Plus` and `Back to the reader view` outlined and equally wide, and Ask the
   one filled action on the screen.
-- `Plus opens soon` disabled with its reason in words beside it, the monthly price line still shown.
+- `Plus opens soon` disabled with its reason in words beside it, the monthly row's line (total, GST, renewal) above it.
 - `Cancel anyway` pinned, full width, outlined; `Switch to yearly` a hug-width outlined button in the body.
 
 Wrong:
@@ -212,18 +232,19 @@ Re-measure on a device: the wall's two buttons at the largest Dynamic Type; that
    unanswered; no price and no buy in the app, while PRISM-101 is unanswered.
 2. **Open: string for T-046** (R20, critique §6): the `Plus opens soon` reason inside a sheet (D reuses the FAQ's
    sentence, which says "on this page"); the signed-out sheet's title (D reuses the lens-limit title); a failed cancel
-   or refund; a `Resume` or other action on the ending state; the app's wall line; a declined payment's default reason,
-   which repeats its title. The four leftovers sent by note (brief §7 item 12) are T-046's.
+   or refund; a `Resume` or other action on the ending state (`Resume` after cancelling); the app's wall line that Plus
+   is bought on the web; a declined payment's default reason, which repeats its title; the plan group's name (`Choose a
+   plan`, a11y review: the fieldset stays named by `Plus` until a string exists). The four leftovers sent by note (brief §7 item 12) are T-046's.
 3. **A failed cancel or refund** has no words and is not drawn: gallery, phase 4a.
-4. **The paid line on `/plus`** (`You're on Plus. Manage it from your account.`) is written into the page's
-   `role="alert"`, the line meant for a failed payment; a success belongs in a `role="status"`. Put to this phase's
-   review.
-5. **The price sentence on `/plus` while checkout is not ready** is left out, and the yearly and founding rows print no
-   renewal words of their own (only the monthly line says `Renews until you cancel.`), while PRISM-94's drawn default
-   asks for renewal stated beside the price and above the action. Nothing can be bought in that state; put to this
-   phase's review.
+4. **States not drawn for lack of a product string or datum** (rulings F25): an unconfirmed payment (`We could not
+   confirm the payment (ref {id})…`: D has no `{id}` and R20 forbids a placeholder); on `/account`, paused (pausing is
+   not enabled), halted, and ending with a yearly plan queued (no product strings in brief §4). Each is `Open: string
+   for T-046`, noted to T-046; gallery, phase 4a.
+5. **An ending yearly plan still inside its 7 days**: the page drops `Refund` once the plan is cancelled in place; the
+   product's PlanCard keeps `Refund` while the window is open. Which is right is T-083's to settle with PRISM-94.
 6. **Seen and set aside**: pause choices inside the cancel sheet (only the pause sentence is drawn; the product's own
-   `Pausing is not available on this plan yet.` is used); a payment-method row (no datum, R20); a comparison table.
-7. **Reduced motion and forced colours** rely on the tokens and were not emulated in this phase; the 4.94 pair on the
-   wall frames is to be named: phase 4a.
+   `Pausing is not available on this plan yet.` is used); a payment-method row (no datum, R20); a comparison table; a
+   time limit on `Opening…` (the declined line covers a checkout that fails; no limit is drawn).
+7. **Reduced motion, forced colours and a screen reader** rely on the tokens and the source and were not run in a real
+   browser in this phase: phase 4a.
 8. **Medium widths**: phase 3 (R16).

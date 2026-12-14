@@ -2,7 +2,7 @@
 
 Comp: `docs/design/v3/directions/d/account.html` (`UI.account` in `ui-2d2.js`, `components-2d2.css`; the board
 `components-2d2.html`, group J). States are address parameters: `plan=active|monthly|ending|pastdue|lapsed` (unknown:
-`active`), `payments=empty|error`, `sheet=cancel`, `why=price|use|missing|else`, `done=1`, `theme=light`,
+`active`), `payments=empty|error`, `sheet=cancel`, `why=price|use|missing|else` (unknown: none), `done=1`, `theme=light`,
 `lang=hi|kn|ur`. Dates are filled from the fixture's day (R20). Component:
 [`plan-card-and-paywall.md`](../components/plan-card-and-paywall.md). Reached from `/you`'s onward row `Account and
 payments` ([`settings.md`](settings.md)). Figures: [`phase-2d-ii.md`](../measurements/phase-2d-ii.md).
@@ -23,28 +23,33 @@ then that state's actions:
 - `active` (yearly, inside the 7-day refund window): `Renews {date}`; `Full refund open until {date}` with `Refund`
   (outlined) at its end; `Cancel` last, outlined, alone under a hairline.
 - `monthly`: `Renews {date}`; `Cancel` (opens the cancel sheet).
-- `ending`: `Ends {date} · no further charges`; no action (whether `Resume` belongs here: Open).
-- `pastdue`: `The last charge did not go through`; the alert `A charge did not go through` / `Razorpay could not take
-  ₹149. Plus stays on until {date} while it tries again. Razorpay has emailed you a link to update the payment
-  method.`; `Check your email` (main). The grace sentence is said once (critique fix 13).
+- `ending`: `Ends {date} · no further charges`; no action (whether `Resume` belongs here: Open). The plan keeps its own
+  name: a yearly plan cancelled in place reads `Plus · yearly`.
+- `pastdue`: `The last charge did not go through`; under it, as plain text (drawn with the page, so not an alert), the
+  title `A charge did not go through` on its own line, then `Razorpay could not take ₹149. Plus stays on until {date}
+  while it tries again. Razorpay has emailed you a link to update the payment method.` as one wrapping sentence with
+  its figures inline; `Check your email` (main). The grace sentence is said once (critique fix 13).
 - `lapsed`: `Free`, `Your Plus ended on {date}.`, the free line, `Get Plus` (main, to `/plus`).
 - refunded (after a refund): `Free`, `Refunded ₹1,199 · reaches your bank in 5–7 working days`, `Get Plus`.
 
 **Confirm in place** (yearly). `Refund` replaces itself with `Refund ₹1,199 in full to the method you paid with? Plus
 ends now; the money shows in 5–7 working days.`, `Yes, refund` and `Keep Plus`, all outlined; `Cancel` with `Stop the
 next charge? You keep Plus until {date}.`, `Yes, cancel`, `Keep Plus`. `Yes, …` goes busy (`Refunding…`,
-`Cancelling…`, 700 ms in D), then the block redraws in its new state (refunded, or ending). `Keep Plus` puts the verb
-back.
+`Cancelling…`, 700 ms in D, said once in a hidden status), then the block redraws in its new state (refunded, or
+ending). While one is busy the other ask (`Cancel` under the refund window) is `aria-disabled` and does nothing;
+`Keep Plus` stays live, puts the verb back and drops the pending request, so nothing changes.
 
 **The cancel sheet** (monthly). Title `Before you go`; `You keep Plus until {date}. Paid time is never taken back.`;
 `Why are you leaving? (optional)` as four single choice rows. The choice writes, in a polite live region under the
-rows: `Too expensive` → `Switch to yearly · ₹1,199`, `Save ₹589 a year against monthly. Starts {date}, nothing
-charged twice; 7-day full refund.` and `Switch to yearly` (outlined, hug width); `Missing something` → a text field,
-140 characters; `Not using it enough` or `Something else` → `Pausing is not available on this plan yet. You can
-still cancel below.` The foot, always in view: `One click, any time · no calls, no forms` and `Cancel anyway`
+rows (in the sheet from load, never `display: none`), what CancelSheet.tsx gives: `Too expensive` → `Switch to yearly ·
+₹1,199`, `Save ₹589 a year against monthly. Starts {date}, nothing charged twice; 7-day full refund.` and `Switch to
+yearly` (outlined, hug width); every other reason → the pause block, here `Pausing is not available on this plan yet.
+You can still cancel below.`; `Missing something` → the field `What's missing? One line is enough` (140 characters)
+first, then that sentence. The foot, always in view: `One click, any time · no calls, no forms` and `Cancel anyway`
 (outlined, full width). `Cancel anyway` → `Cancelling…` → the done sheet: `Plus will end on {date}`, `No further
 charges. You keep Plus until then.`, `An email confirming this is on its way`, `Close` (main). `Switch to yearly` →
-`Opening…` → `Yearly starts {date}`. Closing the done sheet redraws the block (ending, or monthly) and resets the sheet.
+`Opening…` → `Yearly starts {date}`. Closing the done sheet redraws the block (ending, still `Plus · monthly`, its end
+a month on; or monthly) and resets the sheet.
 
 **Payments** (a section). One row per charge: the plan, the amount, `{date} · paid`, `Invoice` (new tab, the
 leave-site arrow). Empty: `No charges yet.` Error: `Payments could not load` (`role="alert"`), `Razorpay did not answer.
@@ -106,8 +111,9 @@ Urdu mirrors the block, the refund line (`Refund` at the left end), the choice r
 
 - Pause choices inside the cancel sheet (`1 month` … `Pause for {n} months`) are seen and set aside: only the
   not-available sentence is drawn.
-- A `Resume` or other action on the ending state; the cancel failure's words: Open, strings for T-046.
-- Only `Too expensive` earns an offer (`Switch to yearly`); the other reasons show the pause sentence. Put to this
-  phase's review.
+- Open, strings for T-046: `Resume` after cancelling (or any action on the ending state); the cancel failure's words;
+  the paused, halted and ending-with-yearly-queued states, which have no product strings and are not drawn.
+- An ending yearly plan inside its 7 days: the page drops `Refund`; the product's PlanCard keeps it while the window is
+  open ([`plan-card-and-paywall.md`](../components/plan-card-and-paywall.md) Open 5, T-083).
 - Legal defaults (cancel one press away and never lighter than an offer while PRISM-94 is unanswered; decline never
   smaller while PRISM-88 is unanswered): [`plan-card-and-paywall.md`](../components/plan-card-and-paywall.md) Open 1.
