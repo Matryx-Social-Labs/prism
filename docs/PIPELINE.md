@@ -579,6 +579,34 @@ off-title guard passes them), and 26 of them embedded together into one record. 
 there is a summary to fall back to; measured on 25,287 pages it flags the 72 short-video pages and
 10 others (live blogs, a trains list, appointment lists).
 
+**Structured bodies and site furniture, flag `PRISM_FETCH_QUALITY`** (off | shadow | on, T-029): the
+fetched page's schema.org JSON-LD is read (`_ld_body`): a NewsArticle / Article /
+ReportageNewsArticle `articleBody`, or a LiveBlogPosting's body then each `liveBlogUpdate` headline and
+body in order. Entities are resolved as often as the CMS escaped them (NDTV twice); an HTML body keeps
+all its text, a line break at block elements and `<br>`, except on prajavani.net, which writes related
+headlines as bare text between its top-level paragraphs: there that loose text is dropped.
+Measured 2026-12-14 on 12 pages an outlet: Inc42's JSON-LD carries 457 words where trafilatura reads
+its course adverts (140; Inc42 is 97% snippet). Then a site's measured furniture lines are removed as
+whole lines, exact strings only (`_FURNITURE_LINES`: Prajavani's promo and app lines, Amar Ujala's
+label lines and tails; no Aaj Tak rule), plus a leading `{"_id":…,"slug":…}` metadata object with the
+headline and timestamp under it (Amar Ujala, 108 of 200 texts). Which text is tried first depends on
+the host. On the host where JSON-LD was measured fuller and losing nothing (`_LD_PREFERRED`: inc42) the
+JSON-LD text comes first; failing the guards, trafilatura's text without furniture; failing that,
+today's text. Every other host gets trafilatura's text without furniture (today's text where the
+stripped one fails the guards), and its JSON-LD only where that text fails the guards (the article
+would otherwise be the feed's snippet). Amar Ujala and Prajavani are not preferred though their JSON-LD
+is cleaner: it drops Amar Ujala's summary paragraph and key points (saved page 04 loses the line citing
+Shubhendu Adhikari) and Prajavani's embedded tweets (page 04 loses a Nithya Raman quote). 50 of 59
+outlets are unmeasured, and NDTV's articleBody carries inline "ALSO READ | …" headlines that
+cannot be cut out safely. Aaj Tak's articleBody is cut at its end marker `---- समाप्त ----` (8 of 9
+bodies, followed by "ये भी देखें"). The JSON-LD text always passes the guards trafilatura's text passes
+(off-title, headline list, at least the summary) and a 400-character floor even without a summary. The
+tier stays `direct`; og-image and meta still come from the page. Shadow stores today's text and logs
+one `fulltext_fetch_quality` line an article (`url`, `host`, `preferred`, `would_win` jsonld | trafilatura |
+none, `ld_chars`, `trafilatura_chars`, `stripped_chars`); on stores the new text and logs that line at
+debug. To add a host to `_LD_PREFERRED`, read its shadow lines first: a site whose articleBody is a
+truncated teaser over 400 characters shows `ld_chars` well under `trafilatura_chars`.
+
 The og-image comes free from the same fetch's metadata — never a separate request
 (`enrichment/fulltext.py:66-67`).
 

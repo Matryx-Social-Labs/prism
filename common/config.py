@@ -213,6 +213,10 @@ class Settings(BaseSettings):
     # A feed that prints a 12-hour clock with no AM/PM (T-021-b; ingestion/rss.CLOCK12_SLUGS):
     # off | shadow (logs pubdate_clock12, keeps the printed time) | on (stores the corrected time).
     prism_clock12_fix: Literal["off", "shadow", "on"] = "off"
+    # A fetched page's text (T-029; enrichment/fulltext._fetch_quality): off | shadow (logs
+    # fulltext_fetch_quality, stores today's text) | on (the page's JSON-LD articleBody
+    # before trafilatura's text, a site's measured furniture lines removed).
+    prism_fetch_quality: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.

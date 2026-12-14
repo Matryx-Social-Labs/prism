@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.141] - 2026-12-14
+
+### Added — a fetched page's own structured article body, and two publishers' site furniture removed, behind `PRISM_FETCH_QUALITY` (T-029)
+- **New switch `PRISM_FETCH_QUALITY` (`off` | `shadow` | `on`, default `off`).** Off changes nothing. Shadow stores
+  today's text and logs one line an article (`fulltext_fetch_quality`: url, host, which text would win, both
+  lengths, characters stripped). On stores the new text.
+- **The page's schema.org `articleBody` (NewsArticle, LiveBlogPosting) is read as an article text.** It is tried
+  first on one publisher only (inc42: 12 of 12 saved pages, where the extractor returns about a third of the
+  article). Everywhere else it is used only when the extracted text fails the existing guards, so an article that
+  would have fallen back to the feed snippet can keep its body. It passes the same guards and a 400-character floor.
+- **Prajavani's promo and app lines and Amar Ujala's leading metadata blob and label lines are removed** from the
+  extracted text: exact measured strings, whole lines only. On 12 saved pages each: 19,447 to 18,262 characters
+  and 97,547 to 92,717. No rule for Aaj Tak: nothing recurs in its text.
+- **The check for leaked markup now runs in linear time** (it was quadratic on a crafted page); its result is
+  unchanged on every input.
+- Measured before (production, 7 days to 2026-12-14): snippet-only share Prajavani 32.8% of 4,409, Aaj Tak 17.6%
+  of 1,804, Amar Ujala 0.1% of 714. The after reading needs the switch in shadow, then on.
+
 ## [0.0.141.140] - 2026-12-14
 
 ### Added — notifications, in dry run (T-036)
