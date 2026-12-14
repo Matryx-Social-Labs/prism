@@ -75,7 +75,7 @@ export function RailHead({ id, children }: { id: string; children: React.ReactNo
   );
 }
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Stories developing over days (ReadingB `ArcRow`), for the right rail. The
@@ -108,7 +108,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
                 </span>
                 <span {...textAttrs(headlineLang(s.hero_title ?? s.label))} className="p-headline text-balance underline-offset-4 group-hover:underline" style={{ font: "var(--t-title)" }}>{s.hero_title ?? s.label}</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <span className="p-count whitespace-normal">{plural(s.developments, verified ? "development" : "record")} · {plural(s.source_count, "outlet")}</span>
+                  <span className="p-count whitespace-normal">{plural(s.developments, verified ? "development" : "story", verified ? undefined : "stories")} · {plural(s.source_count, "outlet")}</span>
                 </span>
               </Link>
             </li>

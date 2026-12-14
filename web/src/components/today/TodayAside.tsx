@@ -12,7 +12,7 @@ import { followRel } from "@/lib/seo";
 // One outlet of each origin: the key's colours only. Nothing here prints a count.
 const KEY: OutletRef[] = (["national", "intl", "regional"] as const).map((origin, i) => ({ slug: origin, publisher: origin, name: "", code: "", origin, language: i === 2 ? "hi" : "en" }));
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The desk's right column (Pages v3 · Today, from xl): stories developing over
@@ -32,7 +32,7 @@ export function TodayAside({ developing }: { developing: TrendingStory[] }) {
                     <span {...textAttrs(headlineLang(s.label))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{s.label}</span>
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="p-count">
-                        {plural(s.developments, s.boundary_status === "verified" ? "development" : "record")} · {plural(s.source_count, "outlet")}
+                        {plural(s.developments, s.boundary_status === "verified" ? "development" : "story", s.boundary_status === "verified" ? undefined : "stories")} · {plural(s.source_count, "outlet")}
                         {s.last_updated_at && <> · <Ago iso={s.last_updated_at} /></>}
                       </span>
                     </span>
