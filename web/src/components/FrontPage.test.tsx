@@ -309,7 +309,7 @@ describe("FrontPage — has a professional read", () => {
     await user.click(screen.getByRole("button", { name: "Has a closer reading" }));
     expect(screen.queryByRole("heading", { name: "Plain story" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ticker story" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 2 stories · most-reported first")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 stories · latest first")).toBeInTheDocument();
 
     fetchFeed.mockResolvedValue([item({ id: "p", title: "Plain story", source_count: 1 })]);
     await user.click(screen.getByRole("button", { name: "World" }));
@@ -342,7 +342,7 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
     cleanup();
     localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "u1", email: "r@example.com" }));
     render(<FrontPage />);
-    await screen.findByText("That’s all of today’s stories.");
+    await screen.findByText("That’s the end of today’s list.");
     expect(screen.queryByText(/Back tomorrow/)).toBeNull();
   });
 });

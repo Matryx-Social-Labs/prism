@@ -249,7 +249,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
               id="chart-title"
               as="h1"
               title={group ? group.name : tab === "foryou" ? "For you" : "Today"}
-              sub={tally ? `${tally} · most-reported first` : undefined}
+              sub={tally ? `${tally} · latest first` : undefined}
               right={
                 hasInterests && !group ? (
                   <div role="tablist" aria-label="Which stories" className="p-seg">
@@ -301,7 +301,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
           </section>
           {tally && !error && shown.length > 0 && (
             <div className="mt-7 flex flex-wrap items-baseline gap-3 py-5" style={{ borderTop: "var(--rule-section) solid var(--ink)" }}>
-              <p style={{ font: "var(--t-title)" }}>That&rsquo;s all of today&rsquo;s stories.</p>
+              <p style={{ font: "var(--t-title)" }}>That&rsquo;s the end of today&rsquo;s list.</p>
               <span className="p-count">{tally}</span>
               {/* Where a reader goes next once today runs out: the day before. */}
               {!group && yesterday && (

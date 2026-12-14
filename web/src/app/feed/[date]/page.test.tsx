@@ -101,7 +101,7 @@ describe("/feed/<date> — a day Prism read", () => {
     expect(doc.querySelector("h1")?.textContent).toBe("27 September 2026");
     const text = doc.body.textContent!;
     expect(text).toContain("315 from two or more outlets");
-    expect(text).toContain("2175 from one outlet, counted, not listed");
+    expect(text).toContain("2175 from one outlet, counted but not listed");
     expect(text).toContain("10 languages");
     expect([...doc.querySelectorAll("section .p-sechead__title")].map((h) => h.childNodes[0].textContent)).toEqual(["Politics", "Civic & Safety"]);
   });
@@ -119,7 +119,7 @@ describe("/feed/<date> — a day Prism read", () => {
   it("says when Prism stopped reading and has not read since, and does not ask to be indexed", async () => {
     fetchArchiveDay.mockResolvedValue(day({ date: "2026-09-28", whole_day: false, settled: false, read_from: "2026-09-27T18:30:59Z", read_to: "2026-09-28T02:11:14Z", indexable: false, next: null }));
     const doc = await page("2026-09-28");
-    expect(doc.body.textContent).toContain("Prism read from 00:00 to 07:41 IST on this day and has not read since, so this record is not complete.");
+    expect(doc.body.textContent).toContain("Prism read from 00:00 to 07:41 IST on this day and has not read since, so this day’s list is not complete.");
     expect((await generateMetadata(params("2026-09-28"))).robots).toEqual(NOINDEX);
   });
 

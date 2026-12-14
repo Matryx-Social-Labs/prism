@@ -57,7 +57,7 @@ function ReadingNote({ day }: { day: ArchiveDay }) {
     return <p style={style}>Prism read from {at(day.read_from)} to {at(day.read_to)} IST on this day, not all of it.</p>;
   }
   const span = day.whole_day ? <>until {at(day.read_to)} IST</> : <>from {at(day.read_from)} to {at(day.read_to)} IST</>;
-  return <p style={style}>Prism read {span} on this day and has not read since, so this record is not complete.</p>;
+  return <p style={style}>Prism read {span} on this day and has not read since, so this day&rsquo;s list is not complete.</p>;
 }
 
 export default async function ArchiveDayPage({ params }: Params) {
@@ -111,7 +111,7 @@ export default async function ArchiveDayPage({ params }: Params) {
                 <MetaLine
                   items={[
                     `${day.multi_outlet ?? 0} from two or more outlets`,
-                    `${day.single_source ?? 0} from one outlet, counted, not listed`,
+                    `${day.single_source ?? 0} from one outlet, counted but not listed`,
                     day.languages ? count(day.languages, "language", "languages") : null,
                   ]}
                 />
@@ -121,7 +121,7 @@ export default async function ArchiveDayPage({ params }: Params) {
             {index && <DayStrip days={dayStrip(index.days, date, index.today)} />}
             {day.read && day.items.length === 0 && (
               <EmptyState title="No story first seen on this day is from two or more outlets">
-                {count(day.single_source ?? 0, "story from one outlet was", "stories from one outlet were")} counted; they are not listed.
+                {count(day.single_source ?? 0, "story from one outlet was", "stories from one outlet were")} counted but not listed.
               </EmptyState>
             )}
             {groups.map((g) => (
