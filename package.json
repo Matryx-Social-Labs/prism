@@ -8,6 +8,9 @@
   "scripts": {
     "test": "npm test --workspaces --if-present"
   },
+  "devDependencies": {
+    "railway": "3.22.0"
+  },
   "overrides": {
     "next": {
       "postcss": "^8.5.23"
