@@ -9,12 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.search import Cursor, _story_groups, label_stories, search_people, search_rows
 from api.queries.stories import _parse_cursor
-from api.routes.entity import _SCHEMA_TYPE, schema_type
+from api.routes.entity import schema_type
 from api.schemas import EntityRef, SearchResponse
 from api.serialization import build_feed_item
 from common import outlets
 from common.db import get_db
-from common.languages import LANGUAGES
 from common.lenses import get_lens
 
 router = APIRouter()
@@ -23,8 +22,10 @@ router = APIRouter()
 SEARCH_MAX_WORDS = 6
 # What the web gets: it sends no limit (also the page tools/search_bench times).
 SEARCH_DEFAULT_LIMIT = 30
-# The entity page's types that name a person or an organisation (its schema.org map).
-PEOPLE_TYPES = sorted(k for k, v in _SCHEMA_TYPE.items() if v == "Person" or v.endswith("Organization"))
+# The entity types the entity page calls a Person or an *Organization (api/routes/entity.schema_type).
+PEOPLE_TYPES = ["company", "government", "news_agency", "organization", "person"]
+# Trigrams need three characters: a shorter phrase would scan every entity and story for the groups.
+GROUPS_MIN_CHARS = 3
 
 
 def search_words(q: str) -> list[str]:
@@ -62,14 +63,17 @@ async def search(
     q: str = Query(..., min_length=2, max_length=100),
     limit: int = SEARCH_DEFAULT_LIMIT,
     before: str | None = Query(default=None, max_length=100, description="`next_before` of the previous page"),
-    # The records first seen in [since, until); with a timezone, so a bare time means one instant.
+    # Records first seen in [since, until), with a timezone.
+    # No `lang` until the languages sit on event_listing: joining events read ~55k projections for a common word.
     since: AwareDatetime | None = None,
     until: AwareDatetime | None = None,
-    lang: str | None = Query(default=None, pattern=f"^({'|'.join(LANGUAGES)})$"),
     db: AsyncSession = Depends(get_db),
 ):
     limit = min(max(limit, 1), 50)
     cursor = search_cursor(before)
+    since, until = _utc(since), _utc(until)
+    if since is not None and until is not None and since >= until:
+        raise HTTPException(status_code=422, detail="since must be before until")
     # Neutral lens for serialization — search spans sectors; results order by
     # where the query matched, then recency, never lens score. No CVE-only filter here: an explicit query is
     # intent, so a searched CVE record should surface.
@@ -78,12 +82,12 @@ async def search(
     if not kept:  # spaces only: nothing was asked
         return SearchResponse(items=[], lens=active_lens.slug, stories=[])
     # One row past the page says whether there is a next one.
-    rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=_utc(since), until=_utc(until), lang=lang)
+    rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=since, until=until)
     more, rows = len(rows) > limit, rows[:limit]
     reg = await outlets.registry(db)
     items = [build_feed_item(row, active_lens, None, registry=reg) for row in rows]
     groups = await _story_groups(db, rows)
-    first = cursor is None  # the two short lists belong to the first page
+    first = cursor is None and len(q.strip()) >= GROUPS_MIN_CHARS  # the short lists: first page only
     people = await search_people(db, q, PEOPLE_TYPES) if first else []
     return SearchResponse(
         items=items, lens=active_lens.slug, stories=groups, next_before=_next_page(rows[-1]) if more else None,

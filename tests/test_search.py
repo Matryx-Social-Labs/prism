@@ -611,18 +611,15 @@ async def test_search_matches_what_was_typed_as_text_not_as_a_like_pattern(typed
 # --- T-037 phase 2: the next page, the filters and the two groups -------------------
 
 
-async def _seed_at(title: str, summary: str, *, updated: dt.datetime, seen: dt.datetime | None = None,
-                   languages: tuple[str, ...] = ("en",)) -> uuid.UUID:
+async def _seed_at(title: str, summary: str, *, updated: dt.datetime, seen: dt.datetime | None = None) -> uuid.UUID:
     eid = uuid.uuid4()
     async with session_scope() as s:
         await s.execute(
             text(
                 "INSERT INTO events (id, title, summary, sector, projection, first_seen_at, last_updated_at) "
-                "VALUES (:i, :t, :s, 'civic', jsonb_build_object('source_slugs', CAST('[\"thehindu\"]' AS jsonb), "
-                "'languages', CAST(:langs AS jsonb)), :w, :u)"
+                "VALUES (:i, :t, :s, 'civic', '{\"source_slugs\": [\"thehindu\"]}', :w, :u)"
             ),
-            {"i": str(eid), "t": title, "s": summary, "langs": json.dumps(list(languages)),
-             "w": seen or updated, "u": updated},
+            {"i": str(eid), "t": title, "s": summary, "w": seen or updated, "u": updated},
         )
     return eid
 
@@ -679,47 +676,116 @@ async def test_search_refuses_a_malformed_cursor(before):
 
 
 @pytest.mark.parametrize("params", [
-    {"lang": "xx"}, {"lang": "en,hi"}, {"since": "yesterday"}, {"until": "2026-12-01T00:00:00"},  # no timezone
+    {"since": "yesterday"}, {"until": "2026-12-01T00:00:00"},  # no timezone
     # past the calendar's edge in UTC: asyncpg raised, a 500
     {"since": "0001-01-01T00:00:00+05:00"}, {"until": "9999-12-31T23:59:59-05:00"},
 ])
-async def test_search_refuses_an_unknown_language_or_a_bad_time(params):
+async def test_search_refuses_a_bad_time(params):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.get("/api/v1/search", params={"q": "anything", **params})
     assert r.status_code == 422, r.text
 
 
-async def test_search_filters_records_by_first_seen_and_language_on_both_paths():
+async def test_search_refuses_an_empty_window():
+    at = "2026-12-01T00:00:00+00:00"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+        for until in (at, "2026-11-30T00:00:00+00:00", "2026-12-01T05:00:00+05:00"):  # equal, before, equal
+            r = await ac.get("/api/v1/search", params={"q": "anything", "since": at, "until": until})
+            assert r.status_code == 422, (until, r.text)
+
+
+async def test_search_filters_records_by_first_seen_on_both_paths_and_across_pages():
     # Title matches only, so the title-only short cut serves a page of one: a filter it
-    # ignored would show there. since is inclusive, until exclusive.
+    # ignored would show there. since is inclusive, until exclusive; the groups stay unfiltered.
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
     t0 = dt.datetime.now(dt.UTC).replace(microsecond=0) - dt.timedelta(days=10)
     d = dt.timedelta(days=1)
-    early_en = await _seed_at(f"Tolvar{tag} one", "x", seen=t0, updated=t0 + 5 * d)
-    mid_hi = await _seed_at(f"Tolvar{tag} two", "x", seen=t0 + d, updated=t0 + 4 * d, languages=("en", "hi"))
-    late_hi = await _seed_at(f"Tolvar{tag} three", "x", seen=t0 + 2 * d, updated=t0 + 3 * d, languages=("hi",))
+    # first seen on day n, the later the older by last_updated_at
+    days = [await _seed_at(f"Tolvar{tag} day {n}", "x", seen=t0 + n * d, updated=t0 + (9 - n) * d) for n in range(5)]
+    ent, ent_record = await _entity(f"Tolvar{tag} Party", "organization")  # its record: first seen now
+    saga = await _story(f"tolvar-{tag}", f"Tolvar{tag} saga", [days[0]], updated=t0)
     iso = lambda t: t.isoformat()  # noqa: E731
+    window = {"since": iso(t0 + d), "until": iso(t0 + 4 * d)}
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
-            async def ids(limit: int, **f) -> list[str]:
+            async def get(limit: int, **f) -> dict:
                 r = await ac.get("/api/v1/search", params={"q": f"Tolvar{tag}", "limit": limit, **f})
                 assert r.status_code == 200, r.text
-                return [i["id"] for i in r.json()["items"]]
+                return r.json()
 
+            ids = lambda body: [i["id"] for i in body["items"]]  # noqa: E731
             for limit in (1, 10):
                 n = None if limit == 10 else 1
-                assert await ids(limit, lang="hi") == [str(mid_hi), str(late_hi)][:n]
-                assert await ids(limit, since=iso(t0 + d)) == [str(mid_hi), str(late_hi)][:n]
-                assert await ids(limit, until=iso(t0 + d)) == [str(early_en)]
-                assert await ids(limit, since=iso(t0 + d), until=iso(t0 + 2 * d), lang="hi") == [str(mid_hi)]
-            assert await ids(10, lang="kn") == []
+                # the party's own record matches by its cast (tier 1) and was first seen now
+                assert ids(await get(limit, since=iso(t0 + 3 * d))) == [str(days[3]), str(days[4]), str(ent_record)][:n]
+                assert ids(await get(limit, until=iso(t0 + d))) == [str(days[0])]
+            first = await get(10, **window)
+            assert ids(first) == [str(days[n]) for n in (1, 2, 3)]
+            assert [p["slug"] for p in first["people"]] != [] and [m["slug"] for m in first["story_matches"]] == [
+                f"tolvar-{tag}"]
+            walked, before = [], None
+            for _ in range(5):
+                body = await get(1, **window, **({"before": before} if before else {}))
+                walked += ids(body)
+                before = body["next_before"]
+                if before is None:
+                    break
+            assert walked == [str(days[n]) for n in (1, 2, 3)]
     finally:
-        await _drop_events([early_en, mid_hi, late_hi])
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM stories WHERE id = :i"), {"i": str(saga)})
+        await _drop_entities([(ent, ent_record)])
+        await _drop_events(days)
 
 
-async def _entity(name: str, entity_type: str, *, listed: bool = True, merged_into: uuid.UUID | None = None) -> uuid.UUID:
+async def test_search_pages_through_rows_that_tie_on_time_by_id():
+    # Rows that share last_updated_at (to the microsecond) are ordered by id: a page of one
+    # must serve each exactly once, the short cut and the full statement alike.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    at = dt.datetime.now(dt.UTC).replace(microsecond=123457) - dt.timedelta(days=2)
+    tied = [await _seed_at(f"Moskel{tag} {n}", "x", updated=at) for n in range(3)]
+    tied += [await _seed_at("Other", f"Moskel{tag} {n}", updated=at) for n in range(3)]  # tier 1
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            walked, before = [], None
+            for _ in range(10):
+                params = {"q": f"Moskel{tag}", "limit": 1, **({"before": before} if before else {})}
+                body = (await ac.get("/api/v1/search", params=params)).json()
+                walked += [i["id"] for i in body["items"]]
+                before = body["next_before"]
+                if before is None:
+                    break
+        titled, mentioned = sorted(map(str, tied[:3])), sorted(map(str, tied[3:]))
+        assert walked == titled + mentioned
+    finally:
+        await _drop_events(tied)
+
+
+async def test_search_skips_the_groups_for_a_phrase_too_short_for_trigrams():
+    # Under three characters no trigram index serves ILIKE: the groups would scan every
+    # entity (518k) and story (149k). The records are still searched.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    pair = await _entity("Qv", "person")
+    saga = await _story(f"qv-{uuid.uuid4().hex[:8]}", "Qv", [pair[1]], updated=dt.datetime.now(dt.UTC))
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            r = await ac.get("/api/v1/search", params={"q": "Qv"})
+        assert r.status_code == 200
+        assert r.json()["people"] == [] and r.json()["story_matches"] == []
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM stories WHERE id = :i"), {"i": str(saga)})
+        await _drop_entities([pair])
+
+
+async def _entity(name: str, entity_type: str, *, listed: bool = True,
+                  merged_into: uuid.UUID | None = None) -> tuple[uuid.UUID, uuid.UUID]:
+    """(entity, the record it is cast in)."""
     ent = uuid.uuid4()
     async with session_scope() as s:
         await s.execute(
@@ -733,29 +799,43 @@ async def _entity(name: str, entity_type: str, *, listed: bool = True, merged_in
             text("INSERT INTO event_entities (id, event_id, entity_id, role) VALUES (:i, :e, :n, 'subject')"),
             {"i": str(uuid.uuid4()), "e": str(eid), "n": str(ent)},
         )
-    return ent
+    return ent, eid
+
+
+async def _drop_entities(pairs) -> None:
+    async with session_scope() as s:
+        await s.execute(text("DELETE FROM event_entities WHERE event_id = ANY(CAST(:e AS uuid[]))"),
+                        {"e": [str(e) for _, e in pairs]})
+        await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"), {"e": [str(e) for _, e in pairs]})
+        # the folded ones first: merged_into points at another of these
+        await s.execute(text("DELETE FROM entities WHERE id = ANY(CAST(:n AS uuid[])) AND merged_into IS NOT NULL"),
+                        {"n": [str(n) for n, _ in pairs]})
+        await s.execute(text("DELETE FROM entities WHERE id = ANY(CAST(:n AS uuid[]))"), {"n": [str(n) for n, _ in pairs]})
 
 
 async def test_search_names_people_and_organisations_exact_then_prefix_then_shortest():
     if not await _db_reachable():
         pytest.skip("no database")
     w = _letters()
-    exact = await _entity(w, "person")
-    await _entity(f"{w} Industries Limited", "company")
-    await _entity(f"The {w} Trust", "organization")
-    await _entity(f"Office of the {w} Commissioner", "government|agency")
-    await _entity(f"Friends of the {w} Wetland Society", "person")
-    await _entity(f"The Very Long Named {w} Wetland Society of the Coast", "person")  # the sixth: past the cap
-    await _entity(f"{w} Nagar", "place")  # not a person or an organisation
-    await _entity(f"{w} Old Name", "person", merged_into=exact)  # folded into another
-    await _entity(f"{w} Bureau", "organization", listed=False)  # in no listed record
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
-        body = (await ac.get("/api/v1/search", params={"q": w.lower()})).json()
-    people = body["people"]
-    assert [p["name"] for p in people] == [w, f"{w} Industries Limited", f"The {w} Trust",
-                                           f"Office of the {w} Commissioner", f"Friends of the {w} Wetland Society"]
-    assert people[0]["schema_type"] == "Person" and people[3]["schema_type"] == "GovernmentOrganization"
-    assert all(p["slug"] for p in people)
+    made = [await _entity(w, "person")]
+    try:
+        for name, kind in ((f"{w} Industries Limited", "company"), (f"The {w} Trust", "organization"),
+                           (f"Office of the {w} Commissioner", "government|agency"),
+                           (f"Friends of the {w} Wetland Society", "person"),
+                           (f"The Very Long Named {w} Wetland Society of the Coast", "person"),  # the sixth: past the cap
+                           (f"{w} Nagar", "place")):  # not a person or an organisation
+            made.append(await _entity(name, kind))
+        made.append(await _entity(f"{w} Old Name", "person", merged_into=made[0][0]))  # folded into another
+        made.append(await _entity(f"{w} Bureau", "organization", listed=False))  # in no listed record
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            body = (await ac.get("/api/v1/search", params={"q": w.lower()})).json()
+        people = body["people"]
+        assert [p["name"] for p in people] == [w, f"{w} Industries Limited", f"The {w} Trust",
+                                               f"Office of the {w} Commissioner", f"Friends of the {w} Wetland Society"]
+        assert people[0]["schema_type"] == "Person" and people[3]["schema_type"] == "GovernmentOrganization"
+        assert all(p["slug"] for p in people)
+    finally:
+        await _drop_entities(made)
 
 
 async def _story(slug: str, label: str, members: list[uuid.UUID], *, status: str = "active",
@@ -804,6 +884,6 @@ async def test_story_labels_have_a_trigram_index():
     if not await _db_reachable():
         pytest.skip("no database")
     async with session_scope() as s:
-        defs = " ".join(r[0] for r in await s.execute(text(
-            "SELECT indexdef FROM pg_indexes WHERE tablename = 'stories' AND indexdef ILIKE '%gin_trgm_ops%'")))
-    assert "label" in defs, "stories.label has no trigram index; the label search full-scans"
+        found = (await s.execute(text(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'stories' AND indexname = 'ix_stories_label_trgm'"))).scalar()
+    assert found and "gin_trgm_ops" in found and "label" in found, "stories.label has no trigram index; it full-scans"

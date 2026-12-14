@@ -116,8 +116,8 @@ class SearchResponse(FeedResponse):
     # list's own order, tier then last_updated_at DESC then id (api/routes/search.py).
     next_before: str | None = None
     # First page only, never filtered: the people and organisations whose name holds the
-    # phrase, and the stories whose own label does (not one already in `stories`; no
-    # `event_ids`, as none of their records need be among the matches).
+    # phrase, and the stories whose own label does (no `event_ids`).
+    # Not one in this page's `stories`; a later page may still group a story listed here.
     people: list["EntityRef"] = []
     story_matches: list[SearchStoryOut] = []
 

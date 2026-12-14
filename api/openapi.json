@@ -10181,23 +10181,6 @@
               ],
               "title": "Until"
             }
-          },
-          {
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^(en|hi|kn|ta|te|mr|bn|gu|pa|ur|ml|or|as)$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Lang"
-            }
           }
         ],
         "responses": {

@@ -5601,7 +5601,6 @@ export interface operations {
                 before?: string | null;
                 since?: string | null;
                 until?: string | null;
-                lang?: string | null;
             };
             header?: never;
             path?: never;

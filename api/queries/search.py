@@ -28,13 +28,10 @@ def contains(typed: str) -> str:
     return f"%{like_literal(typed)}%"
 
 
-def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | None,
-               lang: str | None) -> tuple[str, str, dict]:
-    """(more ON-clause on the listing `l`, a join, their params) for the cursor and the filters.
-    Each is a constant clause added only when asked, so a plain first page runs the same SQL as
-    before them (T-037 phase 2). `events` is joined for the language alone: its projection is
-    out of line and the listing does not carry the languages."""
-    clauses, join, params = [], "", {}
+def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | None) -> tuple[str, dict]:
+    """(more ON-clause on the listing `l`, its params) for the cursor and the filters: each a
+    constant clause added only when asked, so a plain first page runs the SQL it always did."""
+    clauses, params = [], {}
     if before is not None:
         # The order is tier ASC, last_updated_at DESC, id ASC: mixed directions, no row compare.
         clauses.append("(m.tier > :b_tier OR (m.tier = :b_tier AND (l.last_updated_at < :b_at"
@@ -46,14 +43,11 @@ def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | 
     if until is not None:
         clauses.append("l.first_seen_at < :until")
         params["until"] = until
-    if lang is not None:
-        join = "\n                    JOIN events el ON el.id = m.id AND el.projection -> 'languages' ? :lang"
-        params["lang"] = lang
-    return "".join(f" AND {c}" for c in clauses), join, params
+    return "".join(f" AND {c}" for c in clauses), params
 
 
 async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, before: Cursor | None = None,
-                      since: datetime | None = None, until: datetime | None = None, lang: str | None = None):
+                      since: datetime | None = None, until: datetime | None = None):
     # Served by the GIN trigram indexes on events.title/summary (migration
     # c8a3f5d21b74) and entities.name (d4b7e2a9c1f3). Substring matching is kept
     # deliberately — switching to tsvector would change what a query MEANS
@@ -97,7 +91,7 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
     tier = f"""CASE WHEN bit_or(h.in_title) & {phrase} <> 0 THEN 0
                     WHEN bit_or(h.found) & {phrase} <> 0 THEN 1
                     WHEN bit_or(h.in_title) & {every_word} = {every_word} THEN 2 ELSE 3 END"""
-    narrow, lang_join, narrowed = _narrowing(before, since, until, lang)
+    narrow, narrowed = _narrowing(before, since, until)
     params = {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db)), **narrowed}
 
     async def page(hits: list[str], needed: int):
@@ -120,7 +114,7 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
                         GROUP BY h.id
                         HAVING bit_or(h.found) & {needed} = {needed}
                     ) m
-                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}{lang_join}
+                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}
                     -- The record the query NAMES leads: a title match outranks a
                     -- fresher record that only mentions it in its summary or cast
                     -- ("Sun Pharma" sank below the day's market wraps, audit
@@ -216,8 +210,7 @@ def _story_out(o, event_ids: list[str]) -> SearchStoryOut:
 
 async def label_stories(db: AsyncSession, q: str, shown: list[str]) -> list[SearchStoryOut]:
     """The stories whose own label holds the phrase (ix_stories_label_trgm), newest first, none
-    already shown as a group. Served as a followed story is (api/routes/me._SERVED_STORY):
-    never merged, never shadow. Only these few are counted, after the cut."""
+    in `shown`; served as api/routes/me._SERVED_STORY: never merged, never shadow."""
     rows = (
         await db.execute(
             text(
@@ -240,14 +233,10 @@ async def label_stories(db: AsyncSession, q: str, shown: list[str]) -> list[Sear
 
 
 async def search_people(db: AsyncSession, q: str, types: list[str]):
-    """The people and organisations (`types`, the entity page's own vocabulary) whose name holds
-    the phrase, through ix_entities_name_trgm. "india" names thousands in production (518k
-    entities), so nothing is counted per candidate: the name typed exactly, then names that
-    start with it, then the shortest (the most specific of the rest) — all read from the row.
-    Only those with a listed record are kept, so a name never leads to an empty page; a folded
-    entity (merged_into) never does either."""
-    # ponytail: the listed-record check runs on the best SEARCH_PEOPLE_WINDOW names only; if
-    # all of those lead nowhere the list comes back short. Widen the window if that is seen.
+    """The people and organisations (`types`) whose name holds the phrase (ix_entities_name_trgm),
+    unfolded and in a listed record, so a name never leads to an empty page. "india" names
+    thousands of 518k entities, so nothing is counted: exact name, then prefix, then shortest."""
+    # ponytail: only the best SEARCH_PEOPLE_WINDOW names are checked for a listed record.
     typed = like_literal(q.strip())
     return (
         await db.execute(
