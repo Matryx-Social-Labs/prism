@@ -147,7 +147,7 @@ async def test_a_failing_summary_writer_is_logged_and_the_tick_goes_on(monkeypat
     from api.queries import stories as trending
     from common import db
     from common.config import get_settings
-    from correlation import heat, stories
+    from correlation import stories
     from worker import __main__ as worker_main
 
     calls: list[str] = []
@@ -163,23 +163,19 @@ async def test_a_failing_summary_writer_is_logged_and_the_tick_goes_on(monkeypat
         if calls.count("refresh_stories") == 2:
             raise asyncio.CancelledError
 
-    async def breaking(session):
-        calls.append("breaking")
-
     async def summaries(session):
         calls.append("summaries")
         raise RuntimeError("boom")
 
     monkeypatch.setattr(db, "session_scope", scope)
     monkeypatch.setattr(stories, "refresh_stories", refresh)
-    monkeypatch.setattr(heat, "mark_breaking", breaking)
     monkeypatch.setattr(trending, "refresh_summaries", summaries)
     monkeypatch.setattr(get_settings(), "prism_stories", "live")
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
     with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
         await worker_main._trending_reconciler()
-    assert calls == ["refresh_stories", "breaking", "summaries", "refresh_stories"]
-    assert timeouts[2] == "30s"
+    assert calls == ["refresh_stories", "summaries", "refresh_stories"]
+    assert timeouts[1] == "30s"
     said = [x for x in logs if x["event"] == "story_summaries_error"]
     assert [(x["log_level"], x.get("exc_info")) for x in said] == [("error", True)]
 
@@ -236,7 +232,7 @@ async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(
     from api.queries import stories as queries
     from common import db
     from common.config import get_settings
-    from correlation import heat, stories
+    from correlation import stories
     from worker import __main__ as worker_main
 
     calls: list[str] = []
@@ -248,10 +244,11 @@ async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(
     async def refresh(session, **kwargs):
         calls.append("refresh_stories")
 
-    async def breaking(session):  # runs in every mode: the second tick's ends the loop
-        calls.append("breaking")
-        if calls.count("breaking") == 2:
+    async def sweep(session, *, apply):  # runs in every mode: the second tick's ends the loop
+        calls.append("sweep")
+        if calls.count("sweep") == 2:
             raise asyncio.CancelledError
+        return {"entity": 0, "story": 0}
 
     async def summaries(session):
         calls.append("summaries")
@@ -264,7 +261,7 @@ async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(
 
     monkeypatch.setattr(db, "session_scope", scope)
     monkeypatch.setattr(stories, "refresh_stories", refresh)
-    monkeypatch.setattr(heat, "mark_breaking", breaking)
+    monkeypatch.setattr(stories, "sweep_follows", sweep)
     monkeypatch.setattr(queries, "refresh_summaries", summaries)
     monkeypatch.setattr(queries, "membership_drift", drift)
     monkeypatch.setattr(get_settings(), "prism_stories", mode)
@@ -274,9 +271,9 @@ async def test_the_tick_logs_membership_drift_and_a_failing_count_stops_nothing(
     said = [(x["event"], x["log_level"], x.get("drifted"), x.get("compared"), x.get("exc_info"))
             for x in logs if x["event"].startswith("story_membership_drift")]
     if mode != "live":
-        assert calls == ["breaking", "breaking"]
+        assert calls == ["sweep", "sweep"]
         assert said == []
         return
-    assert calls == ["refresh_stories", "breaking", "summaries", "drift", "refresh_stories", "breaking"]
+    assert calls == ["refresh_stories", "summaries", "drift", "sweep"] * 2
     assert said == ([("story_membership_drift_error", "error", None, None, True)] if fails
-                    else [("story_membership_drift", "info", 3, 10, None)])
+                    else [("story_membership_drift", "info", 3, 10, None)]) * 2

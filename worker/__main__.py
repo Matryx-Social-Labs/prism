@@ -169,7 +169,6 @@ async def _trending_reconciler() -> None:
     from api.queries.stories import membership_drift, refresh_summaries
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
-    from correlation.heat import mark_breaking
     from correlation.stories import refresh_stories, sweep_follows
 
     if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
@@ -182,11 +181,6 @@ async def _trending_reconciler() -> None:
                     await refresh_stories(session)
         except Exception:
             logger.exception("trending_reconciler_error")
-        try:  # what is breaking, on the same 10-minute clock (PRISM_BREAKING)
-            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
-                await mark_breaking(session)
-        except Exception:
-            logger.exception("breaking_marker_error")
         # Its own transaction, after refresh_stories committed: seconds of reads must not
         # hold the row locks refresh_stories took (assign_story's _join waits on them).
         try:

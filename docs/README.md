@@ -36,7 +36,7 @@ If two documents answer the same question, the one in this table wins and the ot
 | Document | Covers | Last checked |
 |---|---|---|
 | [ARCHITECTURE](./ARCHITECTURE.md) | processes and hosting, module map, one article's path, serving, auth and security, flags, delivery, observability; what is retired but still in the database; the target architecture and which task builds each part | 2026-12-04 |
-| [STORIES](./STORIES.md) | how a record joins a story, running stories, refresh, the merge pass, breaking, storage, serving, flags and tools | 2026-12-04 |
+| [STORIES](./STORIES.md) | how a record joins a story, running stories, refresh, the merge pass, storage, serving, flags and tools | 2026-12-04 |
 | [PIPELINE](./PIPELINE.md) | worker loops and Redis Streams; ingestion, classification, enrichment, the record match cascade, analysis, podcasts, X posts, Ask; production configuration as of its date | 2026-09-25; §7 (stories) rewritten for the live layer in T-004 |
 | [API](./API.md) | every route: method, params, auth tier, response, caching; error conventions; how to add a route | 2026-09-25, with later routes added as they shipped |
 | [FRONTEND](./FRONTEND.md) | every route in `web/`, the API client, state and cookies, key components, tests and the jsdom traps | 2026-09-25, with later changes added as they shipped |
