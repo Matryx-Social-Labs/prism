@@ -5,8 +5,8 @@ import { BackBar, StepIndicator, SystemPage, TextField } from "@/components/ui";
 describe("SystemPage", () => {
   it("404 names what is missing and offers only today's record", () => {
     render(<SystemPage kind={404} />);
-    expect(screen.getByRole("heading", { name: "Not in the record" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Today’s record" })).toHaveAttribute("href", "/feed");
+    expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/feed");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 

@@ -46,25 +46,15 @@ const nextOf = (r: Request) => (r as unknown as { next?: { revalidate: number } 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("fetchEvent", () => {
-  it("a signed-in read is never cached and carries the token", async () => {
-    const f = serve({ id: ID });
-    await fetchEvent(ID, "tok");
-    const r = sent(f);
-    expect(new URL(r.url).pathname).toBe(`/api/v1/events/${ID}`);
-    expect(r.cache).toBe("no-store");
-    expect(r.headers.get("Authorization")).toBe("Bearer tok");
-    expect(r.credentials).toBe("include");
-    expect(nextOf(r)).toBeUndefined();
-  });
-
-  it("an anonymous read keeps the shared 60-second cache and sends no token", async () => {
+  it("fetchEvent sends no Authorization and no credentials", async () => {
     const f = serve({ id: ID });
     await fetchEvent(ID);
     const r = sent(f);
+    expect(new URL(r.url).pathname).toBe(`/api/v1/events/${ID}`);
     expect(nextOf(r)?.revalidate).toBe(60);
-    expect(r.cache).not.toBe("no-store");
+    expect(r.cache).toBe("default");
     expect(r.headers.get("Authorization")).toBeNull();
-    expect(r.credentials).toBe("include");
+    expect(r.credentials).not.toBe("include");
   });
 
   it("a 404 is NotFound", async () => {

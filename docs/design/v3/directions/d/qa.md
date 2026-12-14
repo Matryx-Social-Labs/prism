@@ -205,3 +205,49 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 - L11: closed by DESIGN.md §Type (nothing under step 1).
 - §2's missed aims (text, type styles, sizes; the first headline at 360 × 640): recorded in DESIGN.md §Density,
   deferred to phase 3.
+
+## Disposition in phase 2a (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§5 to §7, "After" and "Fix round").
+
+- M10: closed by decision. The lens bar follows the masthead in the DOM and in focus order on every page, though on
+  a phone it is drawn at the foot, because the lens changes how everything below it reads (DESIGN.md §Lens
+  behaviour). Before: the bar was stop 32 of 38 on Today, 26 of 32 on search, 30 of 36 on a story, 35 of 41 on a
+  record at 390. After: on Today and search the bar follows the skip link, the wordmark and the five; on a record,
+  a story and the sequence it follows the skip link, the wordmark, Menu, Back and Share. The critic's H14 (move the
+  bar after `main`, or call it an exception to "visual order follows the DOM") is not taken.
+- L1: closed by DESIGN.md §Size classes and the shell. The row no longer wraps (24 of 24 cases one row of 52 px);
+  it scrolled instead in Kannada (1 hidden at 320 and 390, 2 at 320 with stress). Now destinations that do not fit
+  move behind Menu and any that fits is shown: Kannada 4 and Menu at 320 to 390 (Following behind it), 1 and Menu
+  at 195 css px; English with stress 3 and Menu at 320, Following's count on Menu; Hindi and Urdu all five; 0 cut,
+  page scroll 0.
+- L2: closed by DESIGN.md §Material (the compact form, by fit). For three lenses the finding was refuted: the bar is
+  the viewport less 24 px (296, 310, 348 px at 320, 360, 390) and every label shows whole. With five lenses the
+  track scrolled (Health 55%, Policy 0% at 320). Now that set takes the compact form (one control the bar's full width, 284 × 46 at 320,
+  page scroll 0), and three lenses fit at 320 (track 277 of 277).
+- L4: closed by DESIGN.md §Lines and §Material. At rest the floating bar covered 57 of the first row's 140 px at
+  390 (14 of its link's 92 px) and 38 of a link's 44 px at 768; docked at 1440 it covers nothing. Ruled: the bar
+  floats over content at rest; the page's end padding clears the last row (at the end of every page at least 64 px
+  lie between the bar and the last row, and 0 px of any link is covered); focus is never under the bar
+  (`scroll-padding-block-end`). The critic found focus on rows 9 and 10 at 390 under the bar before D set the
+  scroll padding; D's `tokens.css` now sets it from the bar's tokens.
+- L8: closed in D. Before: 12 `a[href="#"]` in the DOM of Today, search and a record, 23 on the story, and activating
+  one jumped from scroll 600 to 0. After: activating one keeps the scroll (400 stays 400).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
+
+- M1: closed in D and by DESIGN.md §Numbers (one count column per list). Before: the column was a fixed 64 px per
+  row; on `today.html?stress=1` at 320 and 390 "128" left 7.9 px to the headline and "1,284" overlapped it by
+  16.9 px (-33.9 at 200% text). Now the rows of a list share one column, as wide as the widest figure plus
+  `primitive.space.3` and never under `component.row.figure-column`: "41" 64 px, gap 27 (unchanged); "128" 68.1 px,
+  gap 12; "1,284" 92.9 px, gap 12, every headline of the list moved to the same start; at 200% text 128 px, 128 px
+  and 173.9 px, gaps 54.1, 15.8, 12; English and Hindi alike; no sideways scroll. In the chart's two columns from
+  1280 each row sizes its own column the same way.
+- M5: closed by spec 01 (Empty, Error, rule 16) and DESIGN.md §Numbers; no change in D. Nothing from the failed or
+  empty edition load is drawn: error draws the heading, one sentence and Try again (0 rows); empty draws "No
+  edition today." and no edition list (0 edition rows). The chart under empty is its own request, which succeeded in
+  that frame, so it stands (14 chart rows, 7 chips); D's error frame is the case where both requests failed.
+- M8: closed with review L7 (the same finding): the clause comes first on screen, in the DOM and in the accessible
+  name in Hindi, Kannada and Urdu.

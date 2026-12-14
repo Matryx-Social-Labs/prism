@@ -77,7 +77,7 @@ describe("/state/<slug> — counts, denominator and line form", () => {
   it("prints the count, the languages and the outlets with a desk there as the denominator", async () => {
     const doc = await page("karnataka");
     expect(doc.querySelector("h1")?.textContent).toBe("Karnataka");
-    expect(doc.body.textContent).toContain("327 records from two or more outlets");
+    expect(doc.body.textContent).toContain("327 stories from two or more outlets");
     expect(doc.body.textContent).toContain("Reports in Kannada, English, Malayalam and 1 more language.");
     const desks = [...doc.querySelectorAll('a[href="/sources"]')].find((a) => a.textContent?.includes("desk"));
     expect(desks?.textContent).toBe("2 outlets with a desk in Karnataka");
@@ -93,7 +93,7 @@ describe("/state/<slug> — counts, denominator and line form", () => {
     fetchStateHub.mockResolvedValue(null);
     const text = (await page("karnataka")).body.textContent!;
     expect(text).toContain("Not counted yet");
-    expect(text).not.toMatch(/\b0 records/);
+    expect(text).not.toMatch(/\b0 stories/);
   });
 
   it("links subjects to their pages with counts, not to a topic × state page", async () => {

@@ -136,6 +136,15 @@ describe("requestMagicLink", () => {
     expect(await bodyOf(req)).toBe('{"email":"a@b.c"}');
   });
 
+  it("records that this browser asked to sign in, only once the link is sent", async () => {
+    serve({ detail: "x" }, 400);
+    await expect(requestMagicLink("a@b.c")).rejects.toThrow();
+    expect(localStorage.getItem("prism.signin.asked.v1")).toBeNull();
+    serve({ ok: true });
+    await requestMagicLink("a@b.c");
+    expect(Date.now() - parseInt(localStorage.getItem("prism.signin.asked.v1") ?? "", 10)).toBeLessThan(5_000);
+  });
+
   it("carries next and link", async () => {
     serve({ ok: true });
     await requestMagicLink("a@b.c", "/x", "L1");
@@ -166,6 +175,22 @@ describe("verifyMagicLink and signInWithGoogle", () => {
     await expect(verifyMagicLink("t")).rejects.toThrow(/^This sign-in link is invalid or expired$/);
   });
 
+  it("verify restarts the asked-here clock, and never starts one in a browser that did not ask", async () => {
+    serve({ user_id: "u1", email: "a@b.c", needs_profile: false });
+    await verifyMagicLink("t");
+    expect(localStorage.getItem("prism.signin.asked.v1")).toBeNull();
+    // Someone else's link, clicked here: the clock is left alone.
+    const old = `${Date.now() - 14 * 60_000} a@b.c`;
+    localStorage.setItem("prism.signin.asked.v1", old);
+    serve({ user_id: "u9", email: "other@b.c", needs_profile: false });
+    await verifyMagicLink("t");
+    expect(localStorage.getItem("prism.signin.asked.v1")).toBe(old);
+    serve({ user_id: "u1", email: "A@b.c", needs_profile: false });
+    await verifyMagicLink("t");
+    expect(localStorage.getItem("prism.signin.asked.v1")).toMatch(/ a@b\.c$/);
+    expect(Date.now() - parseInt(localStorage.getItem("prism.signin.asked.v1") ?? "", 10)).toBeLessThan(5_000);
+  });
+
   it("google posts the access token with credentials and saves nothing itself", async () => {
     serve({ user_id: "u2", email: "g@b.c", needs_profile: true });
     const r = await signInWithGoogle("g-tok", "L1");
@@ -176,6 +201,8 @@ describe("verifyMagicLink and signInWithGoogle", () => {
     expect(await bodyOf(req)).toBe('{"access_token":"g-tok","link":"L1"}');
     expect(r).toEqual({ session: { userId: "u2", email: "g@b.c" }, needsProfile: true });
     expect(localStorage.getItem(KEY)).toBeNull();
+    // It did ask to sign in, here: the profile sync may fill the account's blanks from this browser.
+    expect(Date.now() - parseInt(localStorage.getItem("prism.signin.asked.v1") ?? "", 10)).toBeLessThan(5_000);
     serve("<html></html>", 502);
     await expect(signInWithGoogle("g-tok")).rejects.toThrow(/^Google sign-in failed$/);
   });

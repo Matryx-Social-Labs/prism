@@ -65,7 +65,7 @@ function Desks({ hub, counts }: { hub: StateHub; counts: StateHubPage }) {
   if (counts.desks.length === 0) {
     return (
       <p style={style}>
-        <Link href="/sources" className="p-link">No outlet Prism reads has a desk in {hub.name} yet</Link>; its records come from national and other outlets.
+        <Link href="/sources" className="p-link">No outlet Prism reads has a desk in {hub.name} yet</Link>; its stories come from national and other outlets.
       </p>
     );
   }
@@ -121,21 +121,21 @@ export default async function StateHubRoute({ params }: { params: Promise<{ slug
         <BackBar label="States" href="/state" />
       </div>
       <ReadingColumns
-        railLabel={`Quoted in ${hub.name} records`}
+        railLabel={`Quoted in ${hub.name} stories`}
         rail={
           counts && counts.speakers.length > 0 ? (
             <section aria-labelledby="quoted-here">
-              <RailHead id="quoted-here">Quoted in {hub.name} records</RailHead>
+              <RailHead id="quoted-here">Quoted in {hub.name} stories</RailHead>
               <ul className="grid">
                 {counts.speakers.map((s) => (
                   <li key={s.slug} className="flex items-baseline justify-between gap-3 border-b py-2.5" style={{ borderColor: "var(--line)" }}>
                     <Link href={`/entity/${s.slug}`} rel={entityRel(s)} className="p-link">{s.name}</Link>
-                    <span className="p-meta__prov">{count(s.records, "record", "records")}</span>
+                    <span className="p-meta__prov">{count(s.records, "story", "stories")}</span>
                   </li>
                 ))}
               </ul>
               <p className="mt-2" style={{ font: "400 13px/1.5 var(--font-read)", color: "var(--ink-3)" }}>
-                Word for word, in the newest {counts.speakers_window} records from two or more outlets.
+                Word for word, in the newest {counts.speakers_window} stories from two or more outlets.
               </p>
             </section>
           ) : undefined
@@ -153,14 +153,14 @@ export default async function StateHubRoute({ params }: { params: Promise<{ slug
               <PageTitle>{hub.name}</PageTitle>
               {counts ? (
                 <>
-                  <MetaLine items={[`${count(counts.multi_outlet, "record", "records")} from two or more outlets`, `last ${counts.window_days} days`, `${counts.records} placed here in all`]} />
+                  <MetaLine items={[`${count(counts.multi_outlet, "story", "stories")} from two or more outlets`, `last ${counts.window_days} days`, `${counts.records} placed here in all`]} />
                   {counts.languages.length > 0 && (
                     <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Reports in {languageList(counts.languages)}.</p>
                   )}
                   <Desks hub={hub} counts={counts} />
                 </>
               ) : (
-                <MetaLine items={["— records from two or more outlets", "Not counted yet"]} />
+                <MetaLine items={["— stories from two or more outlets", "Not counted yet"]} />
               )}
             </header>
             {counts && counts.subjects.length > 0 && (
@@ -183,9 +183,9 @@ export default async function StateHubRoute({ params }: { params: Promise<{ slug
                 sub={counts && counts.multi_outlet > multi.length ? `the newest ${multi.length} of ${counts.multi_outlet} · most outlets first` : multi.length > 1 ? "most outlets first" : undefined}
               />
               {!counts ? (
-                <EmptyState title={`${hub.name}'s records could not load`}>Not counted yet. Try again in a minute.</EmptyState>
+                <EmptyState title={`${hub.name}'s stories could not load`}>Not counted yet. Try again in a minute.</EmptyState>
               ) : multi.length === 0 ? (
-                <EmptyState title={`No record placed in ${hub.name} is from two or more outlets in the last ${counts.window_days} days`} />
+                <EmptyState title={`No story placed in ${hub.name} is from two or more outlets in the last ${counts.window_days} days`} />
               ) : (
                 <ol className="p-print grid grid-cols-[minmax(0,1fr)] gap-3">
                   {multi.map((item) => (

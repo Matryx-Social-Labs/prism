@@ -28,17 +28,24 @@ sends a returning reader to `/feed`. The explanation of spec 03 is opened from t
    - Beside that line, once the reader has read at least one item: reading progress, `{k} of {n} read`. It is
      always available as text.
 4. **The items, 1 to n**, an ordered list. Each item shows its position, 1 to n. Each item, top to bottom:
+   *Amended 2026-12-11 (D-24, T-082 phase 2b): the lead stands first, outside the list, then an ordered list of
+   items 2 to n (`ol start="2"`, named `Today's edition, stories 2 to {n}`). The position is printed on the lead
+   (`1 of {n}`) and in the sequence (`{k} of {n}`), not on the rows. The noun the list counts its items by is
+   T-046's.*
    1. **The headline.** It wraps; it is never truncated. It is the link to the record, and the whole item is
       its target. Items the reader has read are marked as read (in words or a mark with a text equivalent,
       never by colour alone).
    2. **Whose headline it is** — one of the five states in "Headline states" below.
    3. **The count, as a sentence**: `Reported by {k} outlets in {l} languages`, then ` · ` and the time of the
       latest report. One language prints `in 1 language`.
+      *Amended 2026-12-11 (D-24, T-082 phase 2b): see Decided here #1.*
    4. **One exact quote**, when the document carries one — only direct speech in the language it was printed
       in; never reported speech and never an outlet's translation: the words inside quotation marks, in the
       language they were printed in; then one provenance line — speaker · role · the language's own name when
       it is not the interface language · outlet · time. No quote in the document: nothing is shown.
       *Superseded for the lead on a phone, 2026-12-10 (D-24): see Decided here #2.*
+      *Amended 2026-12-11 (D-24, T-082 phase 2b): rows 2 to n carry no quote. An item's quote is printed on the
+      lead (subject to Decided here #2) and on that item's step in the sequence, nowhere else on Today.*
    5. **The story it belongs to**, when it belongs to one: `Part of` · the story's name as a link ·
       `{d} developments`, and the Follow control (spec 02). No story: nothing is shown.
 5. **The end block:**
@@ -81,7 +88,7 @@ is live the edition shows only the second and third states and that last fallbac
 
 | State | What the reader is given |
 |---|---|
-| Loading | The head with a loading state with no text for the provenance line, and five items' worth of loading state with no text. It is announced as loading to assistive technology. |
+| Loading | The head with a loading state with no text for the provenance line, and three items' worth of loading state with no text. It is announced as loading to assistive technology. *Amended 2026-12-11 (D-24, T-082 phase 2b): three rows' worth, not five, because D draws three and the founder chose D's screens. The region carries `aria-busy="true"`, its blocks are hidden from assistive technology, and "Loading" is said once by the area's one status element, never by a status nested inside another.* |
 | Ready | As above. |
 | Empty — today's edition has no items (nothing qualified) | The head, then `No edition today.` then everything reported today, directly below. Yesterday's edition is not shown in its place. |
 | A quiet day (fewer than five qualified) | The edition prints what there is: `3 stories`, three items, `3 of 3`. Never padded. |
@@ -141,14 +148,16 @@ Every string is given where it appears above. The rest:
 15. Sharing uses the system share sheet where there is one; otherwise it copies the link to `/feed` and says
     so in a brief confirmation message.
 16. The chart below keeps its own loading, empty and error states.
-17. A lens, once chosen, stays chosen for the day's visit. It marks the items it reads (`Markets read` on an
-    item; `Markets reads {k} of {n}` for the edition, printed as counts). It never reorders, filters or hides
+17. A lens, once chosen, stays chosen for the day's visit. It marks the items it reads (`{Lens} reading` on an
+    item, renamed on 2026-12-11 so that "read" keeps one meaning on a row; `{Lens} reads {k} of {n}` for the edition, printed as counts). It never reorders, filters or hides
     an item: the edition's order is identical with or without a lens. (D-24, 2026-12-10.)
 
 ## Accessibility behaviour
 
 - The items are an ordered list with an explicit list role (so the list is announced where the marker is
   hidden); each is an `<article>` whose h2 is the headline link. The position is conveyed by the list.
+  *Amended 2026-12-11 (D-24, T-082 phase 2b): see Content item 4. The lead is an `article` before the list; rows
+  2 to n are `li` items of `ol start="2"`, each with its headline as an `h2` link.*
 - `See the original` is a `<button aria-pressed>`; the headline it swaps in carries its `lang` (and `dir`).
 - When the reader presses `Show`, focus moves to the first new item's headline.
 - `{k} of {n} read` is plain text, not a live region: it must not announce while the reader scrolls.
@@ -163,6 +172,7 @@ Every string is given where it appears above. The rest:
 | Needs | From |
 |---|---|
 | Per item: headline and whose it is, outlet and language counts, latest report time, one quote with speaker / role / outlet / time / language, the story's name, slug and development count | T-038's document |
+| N, the number of outlets Prism reads (the whole a count is a share of: `{k} of the {N} outlets Prism reads`) | T-038's document |
 | Reading time, version time, the hour the edition is written | T-038's document (each optional; the line that prints it is omitted without it) |
 | Read marks, the followed-stories line | T-035 |
 | The Follow control and the limit panel | spec 02, T-050 |
@@ -180,6 +190,13 @@ Every string is given where it appears above. The rest:
    one with the headline first and the count as a plain sentence, one with an index of the n headlines before
    the items. The headline-first order read best: what happened, then who reported it in words. An index
    above the items made a phone reader meet every headline twice and pushed the first quote a screen down.
+   **Superseded for rows, 2026-12-11 (D-24):** a row of the edition and of the chart shows its count first, with
+   "outlets" under it; its reading order stays headline, whose headline, facts, count (the DOM is in that order
+   and the grid draws the count in the leading column). **The count's words, amended 2026-12-11 (D-24):** where a
+   figure leads (the lead item, a row), the count is the share `{k} of the {N} outlets Prism reads`, with the
+   languages on their own line; where no figure leads (a timeline entry), it is the sentence `Reported by {k}
+   outlets in {l} languages`. Both are DESIGN.md §Numbers' two forms; N comes from T-038's document (Needs from
+   the API); the final strings in every language are T-046's.
 2. **No photographs in the edition.** The chart below keeps its thumbnails. The edition is read to be
    finished, its document has a 150KB ceiling, and the reference phone is a low-end Android. This departs from
    the 2026-09-20 decision (a thumbnail on every story row) for this one list; if the lead should carry its

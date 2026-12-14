@@ -14,7 +14,7 @@ import httpx
 import lxml.html
 import trafilatura
 
-from common.imagehash import refuse_non_public
+from common.imagehash import public_transport, refuse_non_public
 from common.llm import pg_safe
 from common.logging import get_logger
 from common.text import title_share
@@ -254,7 +254,7 @@ async def retrieve_fulltext(
                 timeout=30,
                 follow_redirects=True,
                 headers={"User-Agent": USER_AGENT},
-                event_hooks={"request": [refuse_non_public]},
+                event_hooks={"request": [refuse_non_public]}, transport=public_transport(),
             ) as client:
                 response = await client.get(url)
                 response.raise_for_status()
@@ -291,6 +291,10 @@ async def retrieve_fulltext(
                 # canonical belong to the page that was actually served.
                 page_url = str(getattr(response, "url", None) or url)
                 return extracted, "direct", image, await _page_meta_or_none(response.text, page_url, doc)
+        except httpx.HTTPStatusError as exc:
+            # The publisher's answer, not our fault: one line, no traceback.
+            logger.warning("fulltext_fetch_failed", url=url, status=exc.response.status_code,
+                           host=exc.request.url.host)
         except Exception:
             logger.warning("fulltext_fetch_failed", url=url, exc_info=True)
 

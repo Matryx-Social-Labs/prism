@@ -390,6 +390,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Config
+         * @description Public, the same for everyone, cached five minutes (api/cache_headers.py).
+         */
+        get: operations["meta_get_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/corrections": {
         parameters: {
             query?: never;
@@ -690,6 +710,135 @@ export interface paths {
         /** Put Digest */
         put: operations["weekly_digest_put_digest"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Entitlements
+         * @description The account's plan and what is left of its lens reads and questions: the one place
+         *     the web and the app read them. The gates (402, 429) still decide; this only reports.
+         */
+        get: operations["me_profile_get_entitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Follows
+         * @description Everything this reader follows (at most 500, so one page), newest first.
+         */
+        get: operations["me_list_follows"];
+        put?: never;
+        /**
+         * Follow
+         * @description Follow one thing, or change an existing follow's alerts. Signed out with no
+         *     reader yet, this issues one (the `prism_reader` cookie).
+         */
+        post: operations["me_follow"];
+        /**
+         * Unfollow
+         * @description Stop following one thing. Creates no reader; unfollowing what is not followed is a no-op.
+         *     The value is matched as stored, never re-validated: a ticker saved through /watchlist's
+         *     looser rule, or a follow of an entity or story whose row is gone, can always be removed.
+         */
+        delete: operations["me_unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/follows/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Device Follows
+         * @description Move this browser's signed-out follows into the account, once, after sign-in.
+         *
+         *     The device row is locked first, so two merges with one cookie cannot both copy;
+         *     the second (or any replay) finds no device and changes nothing. A follow both
+         *     sides have keeps alerts on if either had them on. Past the 500 cap the whole
+         *     merge is refused (422) and nothing changes: the device keeps its follows and its
+         *     cookie, so nothing is lost without the client being told.
+         */
+        post: operations["me_merge_device_follows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description The account's profile, and how long its read marks are kept.
+         */
+        get: operations["me_profile_get_profile"];
+        /**
+         * Put Profile
+         * @description Change the fields sent, nothing else. The name and the terms consent are POST /auth/profile's.
+         *     `reads_consent: false` withdraws consent and deletes every read mark, in this transaction.
+         */
+        put: operations["me_profile_put_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read State
+         * @description When this reader last read the story, and the live records that joined it since.
+         *     `story` in the answer is the story the id resolves to, which differs for a merged story.
+         */
+        get: operations["me_profile_read_state"];
+        put?: never;
+        /**
+         * Record Read
+         * @description Mark the story read now, at its newest live record. 403 unless the account has
+         *     consented to read marks (PUT /me/profile `reads_consent`).
+         */
+        post: operations["me_profile_record_read"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1556,6 +1705,21 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * ConfigResponse
+         * @description What a client reads at start.
+         */
+        ConfigResponse: {
+            /** Default Lens */
+            default_lens: string;
+            features: components["schemas"]["Features"];
+            /** Kill Switch Message */
+            kill_switch_message: string | null;
+            /** Lenses */
+            lenses: components["schemas"]["LensOut"][];
+            /** Min App Version */
+            min_app_version: string | null;
+        };
         /** CorrectionOut */
         CorrectionOut: {
             /** Created At */
@@ -1718,6 +1882,16 @@ export interface components {
         DigestState: {
             /** On */
             on: boolean;
+        };
+        /** EntitlementsResponse */
+        EntitlementsResponse: {
+            ask: components["schemas"]["Meter"];
+            lens_reads: components["schemas"]["Meter"] | null;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "plus";
         };
         /** EntityOut */
         EntityOut: {
@@ -1919,8 +2093,6 @@ export interface components {
             lens_points: {
                 [key: string]: string[];
             };
-            /** Monitored Checked At */
-            monitored_checked_at?: string | null;
             /** Monitored Outlets */
             monitored_outlets?: number | null;
             /** Occurred At */
@@ -2002,6 +2174,18 @@ export interface components {
             facet: string;
             /** N */
             n: number;
+        };
+        /**
+         * Features
+         * @description Only switches that change what a reader is shown; named, never the settings object.
+         */
+        Features: {
+            /** Podcasts */
+            podcasts: boolean;
+            /** Weekly Digest */
+            weekly_digest: boolean;
+            /** X Posts */
+            x_posts: boolean;
         };
         /** FeedItem */
         FeedItem: {
@@ -2136,6 +2320,35 @@ export interface components {
             /** Magnitude */
             magnitude?: string | null;
         };
+        /** FollowBody */
+        FollowBody: {
+            /** Alerts */
+            alerts?: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "story" | "entity" | "subject" | "state" | "ticker";
+            /** Value */
+            value: string;
+        };
+        /** FollowItem */
+        FollowItem: {
+            /** Alerts */
+            alerts: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "story" | "entity" | "subject" | "state" | "ticker" | "sector";
+            /** Value */
+            value: string;
+        };
         /** FollowRequest */
         FollowRequest: {
             /** Kind */
@@ -2174,6 +2387,11 @@ export interface components {
              * @default []
              */
             later: components["schemas"]["FollowUpRef"][];
+        };
+        /** FollowsResponse */
+        FollowsResponse: {
+            /** Items */
+            items: components["schemas"]["FollowItem"][];
         };
         /** GoogleSignIn */
         GoogleSignIn: {
@@ -2368,6 +2586,25 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /**
+         * Meter
+         * @description One allowance, counted over a rolling day (not a calendar one).
+         */
+        Meter: {
+            /** Limit */
+            limit: number;
+            /** Remaining */
+            remaining: number;
+            /** Used */
+            used: number;
+        };
+        /** NewSince */
+        NewSince: {
+            /** Count */
+            count: number;
+            /** First Id */
+            first_id: string | null;
+        };
         /** NewsRecord */
         NewsRecord: {
             /** Id */
@@ -2512,6 +2749,75 @@ export interface components {
             /** State */
             state?: string | null;
         };
+        /** ProfileResponse */
+        ProfileResponse: {
+            /** Edition Time */
+            edition_time: string | null;
+            /** Interests */
+            interests: string[];
+            /** Languages */
+            languages: string[];
+            /** Lens */
+            lens: string | null;
+            /** Muted Subjects */
+            muted_subjects: string[];
+            /** Name */
+            name: string | null;
+            /** Profession */
+            profession: string | null;
+            /** Reads Consent */
+            reads_consent: boolean;
+            /** Reads Consented At */
+            reads_consented_at: string | null;
+            /** Reads Retention Days */
+            reads_retention_days: number;
+            /** Scope */
+            scope: ("all" | "region" | "national" | "world") | null;
+            /** State */
+            state: string | null;
+        };
+        /**
+         * ProfileUpdate
+         * @description Every field optional; only the fields sent change. state, lens, scope and edition_time
+         *     are cleared by null; the others refuse it. `adult` matters only beside `reads_consent: true`.
+         */
+        ProfileUpdate: {
+            /** Adult */
+            adult?: boolean | null;
+            /**
+             * Edition Time
+             * @description "HH:MM", wall clock
+             */
+            edition_time?: string | null;
+            /**
+             * Interests
+             * @description null is refused: this field cannot be cleared; send []
+             */
+            interests?: string[] | null;
+            /**
+             * Languages
+             * @description null is refused: this field cannot be cleared
+             */
+            languages?: string[] | null;
+            /** Lens */
+            lens?: string | null;
+            /**
+             * Muted Subjects
+             * @description null is refused: this field cannot be cleared; send []
+             */
+            muted_subjects?: string[] | null;
+            /**
+             * Profession
+             * @description null is refused: this field cannot be cleared
+             */
+            profession?: string | null;
+            /** Reads Consent */
+            reads_consent?: boolean | null;
+            /** Scope */
+            scope?: ("all" | "region" | "national" | "world") | null;
+            /** State */
+            state?: string | null;
+        };
         /** ProjectionCoverage */
         ProjectionCoverage: {
             /** Origins */
@@ -2611,6 +2917,19 @@ export interface components {
             source_name: string;
             /** Url */
             url: string | null;
+        };
+        /** ReadMark */
+        ReadMark: {
+            /** Story */
+            story: string;
+        };
+        /** ReadState */
+        ReadState: {
+            /** Last Seen At */
+            last_seen_at: string | null;
+            new_since: components["schemas"]["NewSince"] | null;
+            /** Story */
+            story: string;
         };
         /** RecordVersion */
         RecordVersion: {
@@ -3169,6 +3488,8 @@ export interface components {
              */
             facets: components["schemas"]["FacetCountOut"][];
             first?: components["schemas"]["StoryEndOut"] | null;
+            /** Id */
+            id: string;
             /**
              * Indexable
              * @default false
@@ -3981,6 +4302,35 @@ export interface operations {
             };
         };
     };
+    meta_get_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     corrections_corrections: {
         parameters: {
             query?: {
@@ -4170,9 +4520,7 @@ export interface operations {
     events_get_event: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string;
-            };
+            header?: never;
             path: {
                 event_id: string;
             };
@@ -4584,6 +4932,302 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DigestState"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_get_entitlements: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_list_follows: {
+        parameters: {
+            query?: {
+                kind?: ("story" | "entity" | "subject" | "state" | "ticker" | "sector") | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_follow: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_unfollow: {
+        parameters: {
+            query: {
+                kind: "story" | "entity" | "subject" | "state" | "ticker";
+                value: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_merge_device_follows: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_get_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_put_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_read_state: {
+        parameters: {
+            query: {
+                story: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadState"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_record_read: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadMark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {

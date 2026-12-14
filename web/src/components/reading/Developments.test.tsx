@@ -80,7 +80,7 @@ describe("Facet chips", () => {
   it("count the whole story from facets, not the rows on the page", () => {
     setup();
     expect(screen.getByRole("button", { name: "All 5" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "The event 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "What happened 3" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Response 2" })).toBeInTheDocument();
   });
 

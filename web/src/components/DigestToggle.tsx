@@ -57,11 +57,11 @@ export function DigestToggle({ session }: { session: Session }) {
           onChange={change}
           hint={
             <>
-              The week&rsquo;s records that two or more outlets reported, each with its count, and the week&rsquo;s corrections, to {session.email}. Off until you tick it; untick it here or use the one-click link in any copy to stop. See the <Link href="/privacy" className="underline underline-offset-[3px]">privacy policy</Link>.
+              The week&rsquo;s stories that two or more outlets reported, each with its count, and the week&rsquo;s corrections, to {session.email}. Off until you tick it; untick it here or use the one-click link in any copy to stop. See the <Link href="/privacy" className="underline underline-offset-[3px]">privacy policy</Link>.
             </>
           }
         >
-          The week&rsquo;s record by email, Sunday morning (IST)
+          The week&rsquo;s stories by email, Sunday morning (IST)
         </Checkbox>
       )}
       <p role="status" style={{ font: "400 13px/1.5 var(--font-read)", color: "var(--ink-3)" }}>

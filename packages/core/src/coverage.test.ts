@@ -3,8 +3,8 @@ import { coverageCounts, coverageText, languagesOf, monitoredText, publishers } 
 
 describe("monitoredText — the denominator on every count", () => {
   it("prints the count out of the monitored set", () => {
-    expect(monitoredText(2, 27)).toBe("2 of 27 monitored outlets");
-    expect(monitoredText(1, 27)).toBe("1 of 27 monitored outlets");
+    expect(monitoredText(2, 27)).toBe("2 of the 27 outlets Prism reads");
+    expect(monitoredText(1, 27)).toBe("1 of the 27 outlets Prism reads");
   });
 
   it("falls back to the bare count without a set size, or when the set is smaller than the count", () => {

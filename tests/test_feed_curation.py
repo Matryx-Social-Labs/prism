@@ -411,3 +411,30 @@ async def test_an_event_with_no_sector_is_still_on_the_default_feed():
     finally:
         await _drop_seeded(region, [])
     assert [i["id"] for i in items] == [str(unsorted)]
+
+
+async def test_a_feed_photo_stored_as_http_is_served_as_https():
+    """with_photos replaces the row's photo with the page's pick: that pick is lifted too."""
+    row = _row("Poll result", "politics")
+
+    class _WithPhoto(_FakeSession):
+        async def execute(self, stmt, params=None):
+            if "event_memberships" in str(stmt):
+                return _Rows([{"id": row["id"], "image_url": "http://p.imgci.com/a.jpg", "slug": None}])
+            return await super().execute(stmt, params)
+
+    app.dependency_overrides[get_db] = lambda: _WithPhoto([row])
+    try:
+        items = await _feed(limit=30)
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert [i["image_url"] for i in items] == ["https://p.imgci.com/a.jpg"]
+
+
+def test_a_row_photo_stored_as_http_is_served_as_https():
+    """build_feed_item serves the state hubs, entity pages, subjects and search."""
+    from api.serialization import build_feed_item
+    from common.lenses import get_lens
+
+    row = {**_row("Poll result", "politics"), "image_url": "http://cms.therecord.media/a.png"}
+    assert build_feed_item(row, get_lens("reader"), None).image_url == "https://cms.therecord.media/a.png"

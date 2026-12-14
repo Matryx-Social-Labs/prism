@@ -17,7 +17,22 @@ _BBC = re.compile(r"(https?://ichef\.bbci\.co\.uk/(?:ace|news)/ws/)(\d+)(/)")
 _ASSETTYPE_W = re.compile(r"([?&]w=)(\d+)")
 
 
+def https_only(url: str | None) -> str | None:
+    """A photo address the reader's browser will load: the web's CSP img-src refuses
+    plain http (181 photos blocked in 19 h, T-096-b), and every host stored as http
+    answered on https with a valid certificate (2026-12-12). So http and
+    protocol-relative are lifted to https; anything else (data:, relative, other
+    schemes) is absent. An https address that still fails is hidden by the web."""
+    if not url:
+        return None
+    head, sep, rest = url.partition("//")
+    if sep and rest and head.lower() in ("http:", "https:", ""):
+        return f"https://{rest}"
+    return None
+
+
 def hi_res(url: str | None) -> str | None:
+    url = https_only(url)
     if not url:
         return url
     if "ichef.bbci.co.uk" in url:

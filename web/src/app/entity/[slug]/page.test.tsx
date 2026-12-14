@@ -82,7 +82,7 @@ describe("/entity/[slug] — what they said", () => {
     expect(screen.getAllByRole("link", { name: "How it was checked" })[0]).toHaveAttribute("href", "/story/e-q1/quote/q1");
     expect(screen.getByRole("link", { name: "Record q1" })).toHaveAttribute("href", "/story/e-q1");
     // Who they are as the articles put it, and the counts, quotes apart from reports.
-    expect(screen.getByText("As the articles put it: Deputy Chief Minister")).toBeInTheDocument();
+    expect(screen.getByText("As the reports put it: Deputy Chief Minister")).toBeInTheDocument();
     expect(screen.getByText("2 quotes")).toBeInTheDocument();
     expect(screen.getByText("1 reported")).toBeInTheDocument();
   });
@@ -178,26 +178,26 @@ describe("older records", () => {
     fetchEntity.mockResolvedValue(page([], { record_count: 75, records: [rec("a")], next_before: CURSOR }));
     render(await EntityHubPage(at()));
     expect(fetchEntity).toHaveBeenCalledWith("dk-shivakumar", undefined);
-    const older = screen.getByRole("link", { name: /Older records/ });
+    const older = screen.getByRole("link", { name: /Older stories/ });
     expect(older).toHaveAttribute("href", "/entity/dk-shivakumar?before=2026-10-27T10%3A00%3A00%2B00%3A00~e1");
     expect(older).not.toHaveAttribute("rel");
     expect(older.className).toMatch(/\bmin-h-11\b/); // a 44 px tap target
-    expect(screen.queryByRole("link", { name: /Newest records/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Newest stories/ })).toBeNull();
     expect(screen.queryByText(/page \d+ of/)).toBeNull();
   });
 
   it("has no older link when the API has no cursor", async () => {
     fetchEntity.mockResolvedValue(page([], { record_count: 1, records: [rec("a")], next_before: null }));
     render(await EntityHubPage(at()));
-    expect(screen.queryByRole("link", { name: /Older records/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Older stories/ })).toBeNull();
   });
 
   it("reads a cursor page, links back to the newest, and lists only the breadcrumb", async () => {
     fetchEntity.mockResolvedValue(page(THREE, { record_count: 75, records: [rec("b")], next_before: null }));
     const { container } = render(await EntityHubPage(at({ before: CURSOR })));
     expect(fetchEntity).toHaveBeenCalledWith("dk-shivakumar", CURSOR);
-    expect(screen.getByRole("link", { name: /Newest records/ })).toHaveAttribute("href", "/entity/dk-shivakumar");
-    expect(screen.getByRole("link", { name: /Newest records/ }).className).toMatch(/\bmin-h-11\b/);
+    expect(screen.getByRole("link", { name: /Newest stories/ })).toHaveAttribute("href", "/entity/dk-shivakumar");
+    expect(screen.getByRole("link", { name: /Newest stories/ }).className).toMatch(/\bmin-h-11\b/);
     expect(screen.queryByRole("heading", { name: /said/ })).toBeNull();
     expect(blocks(container).map((b) => b["@type"])).toEqual(["BreadcrumbList"]);
   });

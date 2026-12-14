@@ -1,6 +1,7 @@
 """Audit H29: the actor pages the cast chips point at. A page exists for every
 entity on a record; only one with enough records asks to be indexed."""
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
@@ -74,7 +75,9 @@ async def _remove_seeded_records():
 
 # Two outlets: a record of one outlet is not indexed (common/outlets.record_indexable),
 # so it does not count toward its actors' pages either.
-CORROBORATED = ["the_hindu", "ndtv"]
+# Fake slugs, never rows of sources (the migration seeds the real ones): one
+# registered slug beside an unregistered one counts as one publisher (outlets.publishers_of).
+CORROBORATED = ["t_a", "t_b"]
 
 
 async def _seed(n_records: int, sources: list[str] = CORROBORATED, times: list[datetime] | None = None) -> str:
@@ -136,6 +139,17 @@ async def test_an_actor_in_three_records_is_still_a_stub():
     slug = await _seed(3)
     body = (await _get(f"/api/v1/entity/{slug}")).json()
     assert body["record_count"] == 3 and body["indexable"] is False
+
+
+async def test_a_record_from_a_raw_record_feed_alone_is_still_on_its_actors_page():
+    """Kept out of the feed (SERVED), never off an actor's page (LISTED)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.records import CVE_ONLY_SOURCES
+
+    slug = await _seed(2, sources=sorted(CVE_ONLY_SOURCES)[:1])
+    body = (await _get(f"/api/v1/entity/{slug}")).json()
+    assert body["record_count"] == 2 and len(body["records"]) == 2
 
 
 async def test_an_actor_whose_records_are_all_one_outlet_is_a_stub_everywhere():
@@ -367,3 +381,93 @@ async def test_a_storys_cast_says_which_actors_are_stubs():
     assert [(r["name"], r["slug"] is not None, r["indexable"]) for r in refs] == [
         (f"Fat {tag}", True, True), (f"Thin {tag}", True, False), (f"Nobody {tag}", False, False),
     ]
+
+
+async def _actor_and_records(slug: str) -> tuple[uuid.UUID, list[str]]:
+    async with session_scope() as s:
+        eid = (await s.execute(text("SELECT id FROM entities WHERE slug = :s"), {"s": slug})).scalar_one()
+        ids = (await s.execute(text(
+            "SELECT e.id::text FROM events e JOIN event_entities ee ON ee.event_id = e.id "
+            "WHERE ee.entity_id = :e ORDER BY e.last_updated_at DESC, e.id"
+        ), {"e": eid})).scalars().all()
+    return eid, list(ids)
+
+
+async def test_a_record_merged_away_is_not_counted_listed_or_in_the_sitemap():
+    """T-096-b phase 2: the actor page reads the listing, which holds no record merged
+    away, so a cast row the merge left behind no longer lifts the actor over the floor."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    slug = await _seed(INDEXABLE_MIN_RECORDS, times=[_LONG_AGO + timedelta(hours=h) for h in range(4)])
+    _, ids = await _actor_and_records(slug)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE events SET merged_into = :s WHERE id = :a"), {"s": ids[1], "a": ids[0]})
+
+    body = (await _get(f"/api/v1/entity/{slug}")).json()
+    listed = {e["slug"] for e in (await _get("/api/v1/sitemap/entities")).json()["entities"]}
+
+    assert body["record_count"] == INDEXABLE_MIN_RECORDS - 1 and body["indexable"] is False
+    assert [r["id"] for r in body["records"]] == ids[1:]
+    assert slug not in listed
+
+
+async def test_the_sitemap_dates_an_actor_by_its_newest_record():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.entities import sitemap_entity_rows
+
+    times = [_LONG_AGO + timedelta(hours=h) for h in (3, 0, 7, 1)]
+    slug = await _seed(INDEXABLE_MIN_RECORDS, times=times)
+
+    async with session_scope() as s:
+        rows = {r.slug: r for r in await sitemap_entity_rows(s)}
+
+    assert (rows[slug].last_updated_at, rows[slug].n) == (max(times), INDEXABLE_MIN_RECORDS)
+
+
+def _nodes(node: dict, depth: int = 0) -> list[str]:
+    """The plan as one line a node, to read a failure by."""
+    line = (f"{'  ' * depth}{node['Node Type']} {node.get('Relation Name', '')} {node.get('Index Name', '')} "
+            f"rows={node['Actual Rows']} loops={node['Actual Loops']} {node.get('Index Cond', '')}")
+    return [line] + [ln for child in node.get("Plans", []) for ln in _nodes(child, depth + 1)]
+
+
+def _events_reads(node: dict) -> list[dict]:
+    own = [node] if node.get("Relation Name") == "events" else []
+    return own + [r for child in node.get("Plans", []) for r in _events_reads(child)]
+
+
+async def test_an_actor_page_opens_only_its_page_rows_of_events():
+    """T-096-b phase 2: the page is sorted and cut on the listing, then events is entered
+    once a row it returns, not once a record of the actor (a magnet has 15k)."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.entities import entity_records
+
+    slug = await _seed(10, times=[_LONG_AGO + timedelta(hours=h) for h in range(10)])
+    eid, ids = await _actor_and_records(slug)
+
+    class Last:
+        def __init__(self, s):
+            self.s, self.last = s, None
+
+        async def execute(self, stmt, params=None):
+            self.last = (stmt, params or {})
+            return await self.s.execute(stmt, params or {})
+
+    async with session_scope() as s:
+        db = Last(s)
+        rows = await entity_records(db, eid, 3, 0)
+        stmt, params = db.last
+        # A test database's few events make one scan of the table the cheapest plan whatever
+        # the statement; priced out, events is entered per row the statement hands it (on a
+        # near-empty table the planner may still read its whole index each time: so loops).
+        for knob in ("enable_seqscan", "enable_hashjoin", "enable_mergejoin", "enable_material"):
+            await s.execute(text(f"SET LOCAL {knob} = off"))
+        plan = (await s.execute(text(f"EXPLAIN (ANALYZE, FORMAT JSON) {stmt.text}"), params)).scalar_one()
+
+    assert [str(r["id"]) for r in rows] == ids[:3]
+    plan = json.loads(plan) if isinstance(plan, str) else plan
+    reads, why = _events_reads(plan[0]["Plan"]), "\n".join(_nodes(plan[0]["Plan"]))
+    assert reads and all(r["Parent Relationship"] == "Inner" for r in reads), why
+    assert sum(r["Actual Loops"] for r in reads) <= 3 + 1, why

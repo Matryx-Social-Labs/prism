@@ -246,3 +246,42 @@ The findings above are unchanged; D's pages are not changed in phase 1.
 - L9: deferred to phase 2b.
 - scores.md misses (Today's pieces of text, type styles on Today and the story, sizes on Today and the record,
   the first headline at 360 × 640): recorded in DESIGN.md §Density, deferred to phase 3.
+
+## Disposition in phase 2a (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§4, §7, "After" and "Fix round").
+
+- M4: closed by DESIGN.md §Material (the compact form, by fit) and §Size classes and the shell (destinations behind
+  Menu). At 320 with three lenses the finding was refuted (bar 296 px, Markets 100% visible; the five on one row,
+  You not hidden). It held for Kannada (1 to 2 destinations hidden) and for five lenses (Health 55%, Policy 0%).
+  After: five lenses take the compact form at 320 (page scroll 0); Kannada shows 4 destinations and Menu at 320 to
+  390; at 195 css px and at root 200% nothing scrolls sideways and nothing is cut.
+- L2: deferred to phase 4b. Confirmed in dark, refuted in light: the specular is 6 × 2 px at opacity 0.7, 5.33:1
+  against the bar in dark (half-maximum area 1.5 css px²), 1.05:1 in light. DESIGN.md has no rule for its size or
+  strength beyond "one specular, top left" (Open items).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
+
+- L7: closed in D and by DESIGN.md §Voice (where the sentence ends on the figure, the clause comes first). On
+  screen and to assistive technology it was already true: a CSS class (since removed) drew the clause first in Hindi, Kannada
+  and Urdu, and the count's accessible name is the whole sentence ("Prism जिन 41 … उनमें से 21"). The measurement
+  still read "21 / Prism जिन 41 …" because the DOM kept the figure first and only CSS moved it; the DOM now follows
+  the sentence too (copying the text, or reading without CSS, gives the clause first). Checked on Today and a
+  record in en, hi, kn and ur at 390. The Indian-language words stay drafts for T-046.
+- L9: closed by DESIGN.md §Numbers ("the way to those reports follows it"), which D meets: at 1440 the note is
+  followed by "Who reported it · 21 outlets", a link to the record's list. One residue goes to T-046 (DESIGN.md Open
+  items): "below" names a link, not a list printed under the note.
+
+## Disposition in phase 2c (T-082, 2026-12-12)
+
+Numbers from `.context/t082-2c/for-docs-3.md` (headless Chromium, one photograph).
+
+- M13: half closed. On a phone and in search's detail pane the mask now ends where the credit's line starts
+  (`component.cover.dissolve`, `dissolve-pane`), so the credit and "1 of n" stand on flat ground in both themes
+  (light, phone: credit min 5.39 → 6.85, "1 of n" 5.37 → 6.85; pane 5.60 / 5.59 → 6.85; dark 6.68 / 8.16 → 8.37)
+  and the milky tail under the phone's picture is shorter. The desktop bleach stays open, assigned to phase 3
+  (layouts) in DESIGN.md Open items: a fourth light-only form, the record band's shorter side ramp, to be measured on
+  five or more photographs, a bright one among them. The comparison board's three forms did not fix it (their
+  screenshots: `.context/t082-2c/boards/photo-form*`).

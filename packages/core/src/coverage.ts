@@ -60,5 +60,5 @@ export function coverageText(outlets: readonly Masthead[], fallbackCount?: numbe
  */
 export function monitoredText(count: number, monitored: number | null | undefined): string {
   if (!monitored || monitored < count) return `${count} ${count === 1 ? "outlet" : "outlets"}`;
-  return `${count} of ${monitored} monitored outlets`;
+  return `${count} of the ${monitored} outlets Prism reads`;
 }

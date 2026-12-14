@@ -90,22 +90,50 @@ def _local_url() -> str:
     return re.sub(r"^postgresql\+asyncpg://", "postgresql://", url)
 
 
-async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, targets: list) -> None:
+VECTOR_COLUMNS = {"embedding", "gist_embedding"}
+JSONB_COLUMNS = {"projection", "raw", "shared_fields", "lens_fields", "classification"}
+COPY_ATTEMPTS = 3
+
+
+async def build_scratch(prod: asyncpg.Connection, local: asyncpg.Connection, targets: list, *,
+                        columns: dict = COLUMNS, where: dict | None = None, arg=None) -> None:
+    """`columns` per table; `where` a per-table filter whose one parameter, $1, is `arg`
+    (tools/replay_attach copies one window, not the whole of production)."""
     print(f"building {SCRATCH} from production ...")
     await local.execute(f"DROP SCHEMA IF EXISTS {SCRATCH} CASCADE")
     await local.execute(f"CREATE SCHEMA {SCRATCH}")
-    for t, cols in COLUMNS.items():
+    where = where or {}
+    for t, cols in columns.items():
         await local.execute(f"CREATE TABLE {SCRATCH}.{t} (LIKE public.{t} INCLUDING DEFAULTS)")
-        rows = await prod.fetch(f"SELECT {cols} FROM {t}")
+        # A declared cursor, so each FETCH is its own statement: a read-only role's
+        # statement timeout (30 s) then caps a batch, not a whole table, which took 22 s.
+        # Named per table: asyncpg caches a statement, result shape included, by its text.
+        names = [c.strip() for c in cols.split(",")]
+        # Vectors travel as binary real[], a third of their text form.
+        select = ", ".join(f"{n}::real[] AS {n}" if n in VECTOR_COLUMNS else n for n in names)
+        for attempt in range(1, COPY_ATTEMPTS + 1):
+            try:
+                rows: list = []
+                async with prod.transaction(readonly=True):
+                    # Plan for every row, as a plain SELECT does; no JIT compile for a copy.
+                    await prod.execute("SET LOCAL cursor_tuple_fraction = 1; SET LOCAL jit = off")
+                    await prod.execute(f"DECLARE copy_{t} NO SCROLL CURSOR FOR SELECT {select} FROM {t} "
+                                       f"{where.get(t, '')}", *([arg] if t in where else []))
+                    while batch := await prod.fetch(f"FETCH 1000 FROM copy_{t}"):
+                        rows += batch
+                break
+            except (asyncpg.QueryCanceledError, TimeoutError):  # production under load: once more, then raise
+                if attempt == COPY_ATTEMPTS:
+                    raise
+                print(f"  {t}: timed out, attempt {attempt + 1} of {COPY_ATTEMPTS}")
         if not rows:
             continue
-        names = [c.strip() for c in cols.split(",")]
-        # asyncpg surfaces vector/jsonb as text; cast them back on the way in.
+        # asyncpg surfaces jsonb as text; cast it and the vectors back on the way in.
         casts = []
         for n in names:
-            if n == "embedding":
-                casts.append(f"${len(casts)+1}::vector")
-            elif n in ("projection", "raw"):
+            if n in VECTOR_COLUMNS:
+                casts.append(f"${len(casts)+1}::real[]::vector")
+            elif n in JSONB_COLUMNS:
                 casts.append(f"${len(casts)+1}::jsonb")
             else:
                 casts.append(f"${len(casts)+1}")

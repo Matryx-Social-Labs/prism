@@ -488,6 +488,37 @@
 }
 /* ── tokens:end ── */
 
+/* The Latin faces' metric fallbacks, by hand: next/font's had no unicode-range, so local Times/Arial drew Urdu
+   before Nastaliq and Naskh (T-008-c). The range leaves out only the Arabic blocks (0600-06FF, 0750-077F,
+   0870-08FF, FB50-FDFF, FE70-FEFF). Metric numbers are next/font 15.5's own, verbatim. */
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Times New Roman");
+  ascent-override: 69.68%;
+  descent-override: 25.12%;
+  line-gap-override: 0.00%;
+  size-adjust: 105.48%;
+  unicode-range: U+0000-05FF, U+0700-074F, U+0780-086F, U+0900-FB4F, U+FE00-FE6F, U+FF00-10FFFF;
+}
+@font-face {
+  font-family: "Anek Latin Fallback";
+  src: local("Arial");
+  ascent-override: 95.76%;
+  descent-override: 21.28%;
+  line-gap-override: 0.00%;
+  size-adjust: 93.99%;
+  unicode-range: U+0000-05FF, U+0700-074F, U+0780-086F, U+0900-FB4F, U+FE00-FE6F, U+FF00-10FFFF;
+}
+@font-face {
+  font-family: "Geist Mono Fallback";
+  src: local("Arial");
+  ascent-override: 74.67%;
+  descent-override: 21.92%;
+  line-gap-override: 0.00%;
+  size-adjust: 134.59%;
+  unicode-range: U+0000-05FF, U+0700-074F, U+0780-086F, U+0900-FB4F, U+FE00-FE6F, U+FF00-10FFFF;
+}
+
 /* Indic and Urdu text, by its `lang`. The Noto Serif Indic and Urdu faces have no
    italic (the browser would slant them synthetically) and their matras and Nastaliq
    need taller lines than the Latin tokens give. The quote and heading tokens are

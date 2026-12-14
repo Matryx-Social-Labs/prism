@@ -19,27 +19,17 @@ app running locally ([TUTORIAL.md](./TUTORIAL.md)) and know the layout
 Add a news feed so its articles flow through ingest → classify → enrich → cluster.
 
 ### Steps
-1. Add a `FeedSpec` to `FEEDS` in `ingestion/rss.py`:
-   ```python
-   FeedSpec("deccanherald_karnataka",
-            "https://www.deccanherald.com/rss/karnataka.xml",
-            sector=None, region="IN-KA"),
+1. Insert its row into `sources` (the registry, docs/DATA-SOURCES.md):
+   ```sql
+   INSERT INTO sources (id, slug, name, source_type, country, language, url, state, enabled)
+   VALUES (gen_random_uuid(), 'deccanherald_karnataka', 'Deccan Herald — Karnataka', 'rss',
+           'IN', 'kn', 'https://www.deccanherald.com/rss/karnataka.xml', 'IN-KA', true);
    ```
-   `slug` must be unique. Set `region` to an ISO 3166-2 code for a state edition;
-   leave `sector`/`subsector` unset unless the feed is single-topic.
-
-2. Register the outlet in `SOURCES` in `ingestion/seed.py` (this is the row the
-   provenance/transparency chips read):
-   ```python
-   {"slug": "deccanherald_karnataka", "name": "Deccan Herald — Karnataka",
-    "source_type": "rss", "country": "IN", "language": "kn"},
-   ```
-   Add `"reliability": {"funding": "public"}` for public broadcasters.
-
-3. Seed the new source row:
-   ```bash
-   uv run python -c "import asyncio; from ingestion.seed import seed_sources; asyncio.run(seed_sources())"
-   ```
+   `slug` must be unique. Set `state` to an ISO 3166-2 code for a state edition, and
+   `publisher` when it is an edition of a masthead already here; leave
+   `sector`/`subsector` NULL unless the feed is single-topic. Add
+   `reliability = '{"funding": "public"}'` for public broadcasters. The next
+   collector cycle fetches it; no deploy.
 
 ### Verification
 Trigger a run (below) and confirm rows appear:
@@ -53,7 +43,7 @@ the new slug.
 - **No items** — the feed URL may be wrong or return < `MIN_USEFUL_CHARS` bodies;
   the fetcher falls back to trafilatura on the article URL. Verify the URL in a
   browser first.
-- **Slug collision** — `seed_sources` is `ON CONFLICT DO NOTHING`; rename the slug.
+- **Slug collision** — the INSERT fails on `sources_slug_key`; pick another slug.
 
 ---
 

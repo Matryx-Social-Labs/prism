@@ -1,0 +1,313 @@
+# Component specifications, Design System v3
+
+Direction D, "Night edition with glass lenses" (D-24). Task T-082. [`DESIGN.md`](../../../../DESIGN.md) is the law:
+a spec here may add detail and may not contradict it. Where D's pages (`../directions/d/`) and DESIGN.md disagree,
+DESIGN.md wins and the spec lists the difference under **Open**. Values are named by their path in
+[`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
+names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
+contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a, 2b and 2c measurements in the repo,
+[`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md),
+[`../measurements/phase-2c.md`](../measurements/phase-2c.md) and [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md), cited by file and section (phase 2b's fix round is
+phase-2b §9; phase 2c's sections are cited by name, its fix round is "Fix round").
+The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
+
+## Index
+
+| file | what it covers | phase | state |
+|---|---|---|---|
+| [`text-styles.md`](text-styles.md) | the three voices and every type role, per script | 2a | written |
+| [`button.md`](button.md) | the main action, the outlined action, the quiet text control | 2a | written |
+| [`chip.md`](chip.md) | the filter chip row and its "{n} more" control | 2a | written |
+| [`navigation.md`](navigation.md) | the masthead, the five destinations, Menu, the top bar, the rail, the skip link | 2a | written |
+| [`lens-switch.md`](lens-switch.md) | the lens bar, its panes, the drop, its compact form, and the lens reading | 2a | written |
+| [`sheet.md`](sheet.md) | the sheet (Menu, Who reported it, the lens choice, a chip row's rest) | 2a | written |
+| [`toast.md`](toast.md) | the toast | 2a | written |
+| [`story-row.md`](story-row.md) | a row of a list: the count column, the headline, whose it is, the facts, the marks | 2b | written |
+| [`lead-item.md`](lead-item.md) | the edition's lead: the photograph, the headline, the count and its languages, the quote | 2b | written |
+| [`edition-item.md`](edition-item.md) | the edition's list after the lead, and its end block | 2b | written |
+| [`coverage-indicator.md`](coverage-indicator.md) | coverage as a count and a sentence, and "Who reported it" | 2b | written |
+| [`count-and-meta.md`](count-and-meta.md) | the count's two forms and the line of facts | 2b | written |
+| [`quote.md`](quote.md) | a quote and reported speech, with their one attribution form | 2b | written |
+| [`timeline.md`](timeline.md) | the timeline item and the day header | 2b | written |
+| [`search.md`](search.md) | the search field and the result groups | 2b | written |
+| [`skeleton.md`](skeleton.md) | the loading blocks | 2b | written |
+| [`empty-and-error.md`](empty-and-error.md) | the empty and error states | 2b | written |
+| [`state-marker.md`](state-marker.md) | the state line: one source and its ring, provisional, quiet, Read, corrected and the record's Corrections section; moving is a fact | 2c | written |
+| [`report-list-item.md`](report-list-item.md) | the report row in a record's "Who reported it": time, outlet, the outlet's headline, same tab | 2c | written |
+| [`follow-control.md`](follow-control.md) | Follow on every surface, its states, the panel it opens, the limit panel, the first-follow ask, after the press | 2c | written |
+| [`form-inputs.md`](form-inputs.md) | the text field, the select, the switch, choice rows (single and multiple); the search field stays in search.md | 2c | written |
+| [`photograph.md`](photograph.md) | the publisher's photograph: cover, record band, search's pane; the masks, the credit said once, the failed load | 2c | written |
+| [`dialog.md`](dialog.md) | not a component of its own: the sheet's task variant and spec 02's anchored panel; the close rule | 2c | written |
+| [`link.md`](link.md) | the five link forms, the one underline set, what underline means, no visited style | 2c | written |
+| [`icon-button.md`](icon-button.md) | not in this system: where each need goes, the quiet control with icon | 2c | written |
+| [`tabs.md`](tabs.md) | not in this system: no tabs, no segmented control but the lens bar; where each need goes | 2c | written |
+| [`settings-row.md`](settings-row.md) | the row of `/you` and its ledger: onward, switch, select at once, Change, fact, state line, choice rows at once, Sign out | 2d-i | written |
+| [`language-picker.md`](language-picker.md) | spec 04's two questions: the onboarding step, the `/you` rows, the `Read the news in` sheet | 2d-i | written |
+| [`notification-explanation.md`](notification-explanation.md) | spec 03's offer, the explanation sheet and its blocked and email forms, the state on `/you` | 2d-i | written |
+
+Phase 2c's nine partly built components and phase 2d-i's three new ones are written; their measurements are in
+[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and the `/you` page's behaviour in
+[`../pages/settings.md`](../pages/settings.md). Later batches add rows here and follow the template below.
+
+## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c and 2d-i, and their fix rounds)
+
+These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
+
+1. **Lens bar compact form, by fit.** When the lens names do not fit, the bar becomes one full-width control (the
+   chosen lens's shape and name, a disclosure icon, no drop) that opens a sheet of plain rows: the same radio
+   group. Fit decides, never a breakpoint; the bar never scrolls.
+2. **Navigation never scrolls or clips.** Destinations that do not fit move behind Menu; any that fits is shown.
+   When Following is behind Menu, its count moves onto Menu.
+3. **Names on glass hold 4.5:1** over pure black and pure white in both themes, enforced by the token check. The
+   glass fill (72%) over a tone-mapped backdrop is the treatment (`semantic.{theme}.glass.fill`,
+   `semantic.{theme}.glass-tone`); measured worst pixel 5.31 dark, 5.05 light.
+4. **Focus is the ring plus a ground-coloured halo** (`primitive.stroke.ring-halo`). The halo is a hard band of
+   ground, not a shadow. On a row the ring is drawn on the row. Focus never lands under the floating bar
+   (`scroll-padding-block-end`); the bar floats over content at rest, and the page's end padding clears the last
+   row.
+5. **The lens bar follows the masthead** in the DOM and in focus order on every page, though on a phone it is drawn
+   at the foot, because the lens changes how everything below it reads.
+6. **Slot shapes:** slot 5 a portrait rectangle, slot 6 a landscape rectangle, 1.5 px corners (`rect-portrait`,
+   `rect-landscape`); both open for the founder. A lens without a shape does not ship.
+7. **Lens names are translated strings.** D prints English only because the product has no translated strings
+   yet: an Open item for T-046, not a rule.
+8. **A locked lens shows a word**, not only an icon. Following's count is a number in the text voice; a chip row
+   stays on one line and "{n} more" opens the rest in a sheet (DESIGN.md Density).
+9. **The current or chosen item** (a destination, a rail item, a sheet's row, a chip) carries a 2 px ink edge in
+   every language, never tone alone.
+10. **A toast** is `role="status"`, 5 s, holds no control and never takes focus, and is allowed only when the same
+    news also shows in place. Share does not toast: it confirms with a status line in place and reports a failure
+    with a `role="alert"` line. Follow toasts "Following" and an unfollow "Unfollowed.", neither with a control (R3 3C; the control in place is
+    the undo). A failed save is
+    never a toast: the control returns to its earlier word and "That did not save. Try again." stands beside or under it as a
+    `role="alert"` state line, the control the retry (ruling C1).
+11. **Separate controls keep at least `primitive.space.2` (8 px) apart** (a house rule, stricter than WCAG 2.5.8).
+    Segments of one control may abut when each is at least 44 px.
+12. **A control's leading is a token** (the control leading in Latin; the script's own under `:lang()`), never a
+    fixed 1 or 1.2. Sizes that hold text are rem; bars use `min-height`. A chip's press under reduced motion
+    shows by colour.
+13. **Motion is DESIGN.md's table.** No scan line; "{Lens} reading" appears on `primitive.duration.lens-read`; the
+    sheet slides in from the foot and leaves the same way under 1024; from 1024 a modal sheet fades in, with no
+    slide (decision 40).
+14. **Accessibility sections name** 1.4.10 (reflow at 320 css px), 1.4.12 (text spacing) and 2.4.11 (focus not
+    obscured) where they apply. Under 1.4.12's values nothing overlaps: a line wraps or its gap grows (a report's
+    time column on a record grows with its time and keeps `primitive.space.2` before the outlet's name, so its
+    25 overlaps in Hindi and Urdu are 0, [phase-2b.md](../measurements/phase-2b.md) §9).
+    Chip filtering announces its result count in a polite status. Follow says its state by its changing word, with
+    no `aria-pressed` ([`button.md`](button.md)); busy is `aria-busy` and `aria-disabled`; it keeps its longest
+    word's width (M5); following, it carries `aria-haspopup="dialog"` and `aria-expanded`.
+15. **A chosen chip** is marked by its 2 px edge, weight 600 and `aria-pressed="true"`, never by its fill alone
+    (the fill is 1.25 dark, 1.16 light against the ground, [phase-2a.md](../measurements/phase-2a.md) §3).
+16. **Focus order is DOM order.** No `tabindex` above 0.
+17. **The count has two forms** (phase 2b). Where a figure leads (the lead, a record, a row), `{k} of the {N}
+    outlets Prism reads`, with the languages on their own line (`{l} languages`, then each name in its own script);
+    a row prints the figure with "outlets" under it and that sentence as its label. Where none leads (a timeline
+    entry), `Reported by {k} outlets in {l} languages`. At k = 1 the count gives way to the words: a row, the cover (Today
+    and search's pane), a record's head and a story's Latest block print "One source so far" once, with its ring mark, and
+    no figure, "outlet" or second label repeating it; the accessible name says it once. The final strings are
+    T-046's.
+18. **The lens mark reads `{Lens} reading`**, so "Read" keeps one meaning on a row (the visited mark). The scope
+    strings (`{Lens} reads {k} of {n}`) and the token `primitive.duration.lens-read` are unchanged.
+19. **Rows look count-first; the headline is first in the DOM.** The grid draws the count in the leading column;
+    reading order is headline, whose headline, facts, count. The rows of a list abut (each at least 44 px, one
+    target per row) and share one count column, as wide as the widest figure plus `primitive.space.3` and never
+    narrower than `component.row.figure-column` (one exception: from 1280 Today's chart, in two columns, sizes a
+    count column per row by the same formula). No hairline between rows where a count column leads (search's
+    report rows included); rows without one (search's stories) keep theirs.
+20. **No reading component is ever disabled.** What is unavailable is left out or said in words; a control inside
+    one (Follow, Tell me, Share, Try again, Clear) uses [`button.md`](button.md)'s `aria-disabled` form.
+21. **No photograph fade.** A photograph appears when it has loaded; nothing in D fades it ([phase-2b.md](../measurements/phase-2b.md) §7).
+22. **Today's empty state** is "No edition today." with the chart beneath when the chart's own request succeeds;
+    the edition's own list is not printed. Every empty sentence, search's too, takes one typography: the text voice
+    at `semantic.role.body` in ink.
+23. **Headline leading per script, and right to left.** Indian scripts 1.42 on a cover or record (1.35 from 1024)
+    and 1.55 on a row; Urdu raised to 2.2 on a phone and on every row, 2 from 1024 on a cover or record, an Urdu
+    quote `primitive.lineHeight.urdu-quote` and a record's Urdu report headline `primitive.lineHeight.urdu-report`
+    (`primitive.lineHeight.*`; least clear gaps in DESIGN.md, Type, and [phase-2b.md](../measurements/phase-2b.md) §9). No `:lang(ur)` rule sets a
+    literal leading; the token check fails on one. The reading components set every side with logical properties;
+    a physical pair stands only beside its `:dir(rtl)` or `[dir="rtl"]` twin.
+24. **A quote is verbatim or absent,** with its speaker and the outlet that printed it, in one attribution form. No
+    reference shows an outlet or a time on a quote: those are this product's rules. It is printed in the language
+    the article printed it; there is no translated quote. It appears on the edition's lead, each sequence happening
+    and a record's "Exact words", never on rows 2 to n ([`quote.md`](quote.md)).
+25. **A skeleton never loops.** D animates nothing there: no shimmer, no pulse.
+26. **The search field scrolls its own text** when the query is longer than the field (measured: it clips at 200%
+    text at 320); the hidden tail stays Open (a11y M4). Its edge is `ink-3`, a control's boundary at 3:1; its input
+    takes the interface `lang` and `dir="auto"`. The selected result in search's pane takes the 2 px ink edge at its
+    inline start beside the flood (decision 9), with `aria-current="true"` on its link.
+27. **Other-direction text** (a headline, quote or name that runs the other way from the page) keeps its own `dir`
+    but aligns to the page's start edge (`text-align: match-parent`), so it stays with its row ([phase-2b.md](../measurements/phase-2b.md) §9).
+28. **Counts inside a sentence are in the text voice,** never mono, `{k} of {n}` included; mono is for times
+    only (no `[n]` is printed, R2 2B).
+29. **States are announced from elements that were already there.** Each area has one persistent, visually hidden
+    `role="status"` from first paint: loading writes "Loading" into it, the outcome's words replace it. The visible
+    empty sentence is a separate plain element whose words are also written to that status. A loading
+    region is `aria-busy="true"` with `aria-hidden` blocks, three rows, and holds no status of its own; never a status
+    inside a status. An error writes its line into a pre-existing `role="alert"`. Try again stays in the DOM, busy in
+    place; on success focus goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown; on
+    Today the lead's headline, never the hidden `h1`).
+30. **"Not counted yet" is printed alone,** in the figure's place, with no dash beside it.
+31. **One state line everywhere** (R1). The text voice at `semantic.role.small`, 600, `ink` (Urdu 400), the timeline
+    entry included; the one-source ring is `component.state.ring`, hidden on the timeline where the node is the ring.
+    Moving is the fact `Latest {time}`, not a state line. Quiet is `Last development` and `Nothing new in {d} days.`
+    as a line apart from the facts, never one of its items (search included). Corrected is a record's head line,
+    `Corrected {day}`, linking to a Corrections section at the record's end (the day in mono, the reason in words,
+    the note verbatim); never on a row. A state is words; a mark repeats a word and never replaces it.
+32. **A report row** (R2, M3) names the outlet in ink before its headline, prints no `[n]`, and opens the publisher
+    in the same tab with no icon; the list says once, in a visually hidden sentence before it, that its headlines
+    open the publishers' sites. Ring and halo on the row; hover underlines the headline; press is 6% ink over the row.
+33. **Follow** (R3, M5) is outlined on every surface, as wide as its longest word in every language, and busy in
+    place (`Following…`, `Unfollowing…`, `aria-busy` and `aria-disabled`). `Following` carries
+    `aria-haspopup="dialog"` and `aria-expanded` and opens the panel: a modal sheet named by the story at compact, a
+    non-modal panel anchored under the control from medium (`component.sheet.anchor-width`). Its name is
+    `Follow {story}` / `Following {story}`. A second press on `Following` closes the anchored panel, and
+    `aria-expanded` always says whether it is open. A follow toasts "Following"; an unfollow toasts "Unfollowed."
+    and keeps the story's alert setting, so a re-follow restores it (C2); a failed save is a state line in place,
+    `role="alert"`, never a toast (C1, decision 10). Unfollow is the outlined button in every panel: it is an action,
+    not a choice (X10). The differences from spec 02 are follow-control.md Open 1 to 6.
+34. **One underline** (R7, M4): pressable words in a line, whether they go or open (`aria-haspopup` says which);
+    `primitive.stroke.underline`, `primitive.stroke.underline-offset`, `ink-3` at rest, `currentColor` on hover, every
+    hover gated to a fine pointer. A headline link underlines on hover only; a link in prose is underlined at rest.
+    No `:visited` style. `.linkish` is a button.
+35. **No icon-only control** (R6). Every icon sits beside its word; the top bar's Back, Share and Menu are
+    button.md's quiet control with icon. Icons are `primitive.size.icon` / `icon-small`, stroke `primitive.stroke.icon`.
+36. **No tabs, and no segmented control but the lens bar** (R8). Places are navigation, filters are chips, a two- to
+    four-way setting is choice rows.
+37. **A switch** (B1, F1) is the ink capsule with its state word beside it ("On", "Off"; the word says the state,
+    the knob and the fill repeat it), the whole row its target, `role="switch"` with `aria-checked`, its sentence its
+    description. It is used only where the press takes effect at once (the alerts in what opens from Following,
+    `/you`); a choice that waits for Turn on or Save is choice rows. Under forced colours an on track is Highlight
+    with a HighlightText knob ([`form-inputs.md`](form-inputs.md)).
+38. **Choice rows** (B2, B3): the real input visually hidden, the row its label; never a native radio or checkbox.
+    A chosen row in a single choice is the 2 px ink edge, ink and 600 (Urdu 400: the edge alone); in a multiple
+    choice the check icon too, and a run of adjacent chosen rows draws one edge round the run. A multiple choice
+    says in words that several may be chosen (the explanation's is `Choose any that apply.`, PRODUCT.md V-40: decision 49).
+    A group with no legend is named by its sheet's title (`aria-labelledby`). Under forced colours a chosen row is
+    Highlight with HighlightText on both its lines.
+39. **A field's error is words** (R4 4A, M9): a sentence at weight 400 under the field's help (which stays), written
+    into a `role="alert"` already in the page and empty before, with `aria-invalid="true"` on the input and
+    `aria-describedby` naming the alert always. "Saving…" is written into a polite status, also there from the start. The edge stays the `ink-3` hairline: the 2 px ink
+    edge means chosen or current and is never an error. A select is the native `<select>` styled as the small field.
+40. **The dialog is the sheet** (R9, B4, B6, M8). A task sheet holds one short job (a few inputs, at most one main
+    action); the body is never a long form or a reading. Under 1024 a modal sheet rises from the foot and slides, with
+    no opacity fade; from 1024 it is centred, all corners `primitive.radius.sheet`, at most `component.sheet.width`
+    and `min(85vh, component.sheet.max-height-centred)`, and fades in (a media query, not the page's container). One
+    close: a sheet whose actions dismiss it (Not now, Cancel) has no Close and focus starts on its title (its ring
+    shown only when focus came from the keyboard); a press that begins and ends on the scrim closes a modal sheet.
+    Under 600 the foot sheet is the full width, its bottom corners square. In light the sheet's white face holds
+    3:1 against the scrimmed page (the scrim ink at 43%); in dark no scrim can do that, so its `ink-3` hairline does
+    (6.07:1). The body is a Tab stop only while it scrolls, and the dialog never scrolls round it. A task sheet's actions stand
+    outside the scrolling body, at the sheet's foot, always in view; only the body scrolls between the title and them
+    (final review H2: "Read the news in" showed neither Save nor Cancel at any width before). Spec 02's panel
+    from Following is the one non-modal form, anchored from 600 ([`dialog.md`](dialog.md)). A busy button keeps its
+    fill.
+41. **A photograph is said once** (R5, M6, A1, B5): the `alt` carries the caption or "Photograph: {outlet}" (the
+    API has no caption yet, so D's `alt` is the credit alone: photograph.md Open, T-084), the printed credit is
+    `aria-hidden`. The credit (and on the cover "{k} of {n}") stands on flat ground: on a phone and in the pane the
+    mask (`component.cover.dissolve`, `component.cover.dissolve-pane`) is gone where its line starts; a page's CSS
+    names a mask by its token's custom property, never a literal (the token check fails otherwise). A failed load
+    is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
+    phase 3's ([`photograph.md`](photograph.md)).
+
+Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
+
+42. **The settings row** (hybrid rows 2 to 5): a row shows its current value in words at its end; a list value and
+    a `Change` row's value sit on the line under the name, and under 375 px every value does. One control per row:
+    the row is a link, a switch, a select at once, or plain text with a visible quiet `Change` named
+    `Change {setting}`. Rows abut in a ledger, a hairline between them meeting the column's edges; a group is a
+    section rule and its name, `component.settings.group` above it; `Sign out` is quiet words, last and apart
+    ([`settings-row.md`](settings-row.md)).
+43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
+44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
+    (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
+    status line there from the start (a switch's `Saving…` is drawn on the board only; on the page only `Time` shows it) (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
+    ([`form-inputs.md`](form-inputs.md)).
+45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
+    form) and turns on only when permission is granted. From Following's panel the panel closes first, then the
+    sheet opens (not yet built: phase 3). How a gated switch is exposed: decision 55.
+46. **Chosen times and policy hours are in the text voice** (R6): `07:30`, `22:00`, `IST` in a setting or a
+    sentence. Mono stays for provenance times; this narrows decision 28's "mono is for times only".
+47. **A confirmation is said in place** (R7): `Alerts are on.` as a `role="status"` line where the offer stood or at
+    the top of `/you` · Notifications; never a toast with an action (decision 10).
+48. **Language names come from the API's list** (R8): the own name in its script with its `lang`, the interface
+    language's name as a second line; never a code such as `EN` and never a flag.
+49. **The explanation's kinds are multiple choice rows** (R1), not switches, and wait for `Turn on`; the group says
+    `Choose any that apply.` (PRODUCT.md V-40). Spec 03's "two switches" stays a founder question.
+50. **Stored per-story values are never overwritten** (critic's fix 1): blocked, never asked or `Stories you follow`
+    off, the `Per story` switches show what the reader stored, under `Alerts are off on this device.` (spec 03
+    States and rule 8). After a grant too, which differs from spec 03 rule 7: put to the founder
+    ([`notification-explanation.md`](notification-explanation.md), "Differs from spec 03").
+51. **Desktop `/you` is one `component.shell.column` column without a rail** (R11). The rail is the one question
+    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it. Where the column stands:
+    decision 56.
+52. **The language step's actions stay in reach** (hybrid row 6, fixes 7 and 8): on a phone pinned at the foot,
+    opaque and the screen's full width; past 128 px, decision 57; nothing pinned under 480 px high; from 1024 the
+    step splits, question 1 and the actions beside the list. No search.
+53. **Two tokens** (R13): `component.settings.row` (12, `primitive.space.3`) and `component.settings.group` (40,
+    `primitive.space.7`). Urdu names in a run reuse `primitive.lineHeight.urdu` (1.9); no second Urdu leading.
+54. **The profile group is not redesigned** (R2, R14): `State`, `Profession`, `Subjects` are plain rows with their
+    value in words (`Not set`), no lens and no hue; the live label `State` stays, PRODUCT.md V-37 (`Where`) is
+    recorded in [`settings-row.md`](settings-row.md) Open for T-083, which specifies the group. Amended by the fix
+    round (F5): the selects hold the product's own lists, and `Subjects` goes onward to where subjects are chosen
+    today, so no control on the page does nothing.
+
+Phase 2d-i, fix round after the reviews (rulings F1 to F15, 2026-12-12):
+
+55. **A gated switch is a button that opens a dialog** (F4, amends 45). While the device is off or blocked, every
+    switch whose On needs the permission (`The daily edition`, `Stories you follow`, and each story's switch stored
+    Off) is exposed as a button, not `role="switch"`: `aria-haspopup="dialog"`, its stored `On` or `Off` the end of
+    its description, drawn in the switch's form with that value. A press opens the explanation (blocked: the blocked
+    sheet); it does not move. A story's switch stored On stays a live switch (turning it off is free, decision 50).
+    Turning a story On while `Stories you follow` is off turns `Stories you follow` on and says so in the status
+    line (spec 03 rule 8). ([`settings-row.md`](settings-row.md).)
+56. **The `/you` column starts at the page's start edge** (F6, amends 51 and R11's "centred"): where D's other pages
+    start theirs, x 72 at 1440, 680 wide, not centred. Still no rail.
+57. **Past 128 px the step's foot holds the main action alone** (F8, amends 52): when the full foot would pass
+    128 px (200% text), it stays pinned with only the main action and `Skip for now` ends the list; the main action's
+    label may wrap (two lines in a 105 px foot at 320 × 640). Only if the main action alone passes 128 px does the
+    foot unpin. ([`language-picker.md`](language-picker.md).)
+58. **A page heading is the record voice** (F15): the `h1` of a page (`You`, `Your languages`) is Newsreader, as on
+    every D page; nothing else on these pages is serif. Amends the ruling "only the `You` heading" to "only page
+    headings". The same ruling has Theme's change announced in a status line (Open: string for T-046).
+
+## Size classes
+
+DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them. Every spec uses these
+five names:
+
+| class | width | what DESIGN.md fixes |
+|---|---|---|
+| compact-narrow | under 375 | the five sit closer, the bar's segments narrow (`component.lens-key.width` narrow override) |
+| compact | 375 to 599 | the phone form |
+| medium | 600 to 1023 | **phase 3** designs it; until then D uses the phone form, which spec 05 rule 8 does not allow |
+| expanded | 1024 to 1279 | the 88 px masthead, the bar docked, the rail |
+| expanded-wide | from 1280 | the detail pane; the scope on one line |
+
+## The template
+
+Every spec has exactly these sections, in this order. Aim for 120 to 200 lines.
+
+1. **Purpose.** One paragraph: the job the component does, in words a first-time reader understands.
+2. **References.** Link the design-refs file (`~/prism-program/design-refs/components/<name>.md`). Name three or
+   more mobile and three or more desktop references by app, each with what is taken and what is left. State how
+   the component differs between phone and desktop.
+3. **Anatomy.** Each part, mapped to token names (not raw values). Where no token exists, say so here and list it
+   under Open.
+4. **Variants.** Each variant, when it is used, what differs.
+5. **States.** A table with a row for each of: default, hover, pressed, focus, disabled, busy, selected, empty,
+   error. Every row is filled, or reads "does not apply" with the reason.
+6. **Sizes per size class.** The five classes above. Medium may say "phase 3" only where DESIGN.md defers it.
+7. **Content rules and limits.** Maximum lengths (only those DESIGN.md or D fix; never an invented number),
+   truncation or wrap, Devanagari, Kannada, Urdu and right to left, the worst cases.
+8. **Accessibility.** Role, accessible name, keyboard, focus ring, target size and gap, contrast pairs by token
+   with the measured ratio and its source, reduced motion.
+9. **Right and wrong uses.** Three to five of each, concrete.
+10. **Native note.** What differs in the mobile app: the native equivalent of each web technique, platform limits,
+    what must be re-measured on a device.
+11. **Open.** Anything undecided, with the phase that settles it. A state not drawn in D reads "not yet drawn in
+    D: gallery, phase 4a". A difference between D and DESIGN.md is listed here.
+
+## Rules of writing
+
+Plain declarative sentences. No marketing voice. No invented numbers, sample counts or example headlines beyond what
+D's pages already show. Lens names are never listed as a fixed set: write `{Lens}`. No prism imagery language.

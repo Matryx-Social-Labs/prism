@@ -17,7 +17,9 @@ replicas): give each replica a unique PRISM_CONSUMER_NAME.
 
 import argparse
 import asyncio
+import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -28,7 +30,13 @@ from common import stream
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
 from common.sentry import init as init_sentry
-from correlation.consumer import handle_enriched_item, run_due_analyses
+from correlation.consumer import (
+    handle_enriched_item,
+    queue_unplaced,
+    run_due_analyses,
+    run_due_stories,
+    run_story_retries,
+)
 from enrichment.consumer import handle_classified_item
 from ingestion.runner import requeue_stalled, run_all
 
@@ -62,6 +70,38 @@ def parse_stages() -> list[str]:
 
 SWEEP_INTERVAL_S = 5
 
+# The API migrates at boot (Dockerfile CMD) while the worker deploys from the same
+# commit, so a worker that starts first would name a column that does not exist
+# yet. It waits for the newest column it names; move this with the next migration
+# that adds one the worker writes. Past the ceiling it exits for a platform restart.
+SCHEMA_COLUMN = ("sources", "enabled")  # T-015: the collector and classification read the registry
+SCHEMA_WAIT_S = 600
+SCHEMA_POLL_S = 5
+
+
+async def wait_for_schema(table: str, column: str, *, wait_s: float = SCHEMA_WAIT_S,
+                          poll_s: float = SCHEMA_POLL_S) -> None:
+    """Return once `table.column` exists; exit non-zero after `wait_s`."""
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    deadline = time.monotonic() + wait_s
+    waiting = False
+    while True:
+        async with session_scope() as s:
+            if (await s.execute(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns "
+                                     "WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c)"),
+                                {"t": table, "c": column})).scalar():
+                return
+        if time.monotonic() >= deadline:
+            logger.error("worker_schema_missing", table=table, column=column, waited_s=wait_s)
+            raise SystemExit(1)
+        if not waiting:
+            logger.info("worker_waiting_for_schema", table=table, column=column)
+            waiting = True
+        await asyncio.sleep(poll_s)
+
 
 BUDGET_INTERVAL_S = int(os.environ.get("PRISM_BUDGET_INTERVAL_S", "900"))
 # LLM calls in flight for enrichment. OpenRouter reserves each call's ceiling
@@ -92,6 +132,31 @@ async def _analysis_sweeper() -> None:
         await asyncio.sleep(SWEEP_INTERVAL_S)
 
 
+async def _story_sweeper() -> None:
+    """Place new records in their stories as they are founded (PRISM_STORY_LOOP),
+    and retry the placements that raised (every mode)."""
+    while True:
+        try:
+            await run_due_stories()
+            await run_story_retries()
+        except Exception:
+            logger.exception("story_sweeper_error")
+        await asyncio.sleep(SWEEP_INTERVAL_S)
+
+
+UNPLACED_INTERVAL_S = 3600  # also the alert's rate: one stories_unplaced error an hour per process
+
+
+async def _unplaced_watch() -> None:
+    """Queue records left without a story for a retry, and alert on them (T-096-d)."""
+    while True:
+        try:
+            await queue_unplaced()
+        except Exception:
+            logger.exception("unplaced_watch_error")
+        await asyncio.sleep(UNPLACED_INTERVAL_S)
+
+
 TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
 # refresh_summaries' slowest statement measured on production is 0.8 s: not the tick's 600 s.
 SUMMARIES_STATEMENT_TIMEOUT = "30s"
@@ -105,7 +170,7 @@ async def _trending_reconciler() -> None:
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
     from correlation.heat import mark_breaking
-    from correlation.stories import refresh_stories
+    from correlation.stories import refresh_stories, sweep_follows
 
     if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
         logger.warning("trending_not_live", mode=mode)
@@ -138,6 +203,13 @@ async def _trending_reconciler() -> None:
                 logger.info("story_membership_drift", drifted=drifted, compared=compared)
         except Exception:
             logger.exception("story_membership_drift_error")
+        # Follows left on a folded entity or an absorbed story: the follow-against-fold race (T-035-d).
+        try:
+            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
+                moved = await sweep_follows(session, apply=True)
+            logger.info("follows_swept", **moved)
+        except Exception:
+            logger.exception("follows_sweep_error")
 
 
 STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))
@@ -223,12 +295,37 @@ async def _lens_brief_sweeper() -> None:
             logger.exception("lens_brief_sweeper_error")
 
 
+def resident_bytes() -> int | None:
+    """This process's resident memory (T-090), from /proc on Linux; None elsewhere."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _health_reply() -> bytes:
+    """200 {"status": "ok", "rss_bytes"}, or 503 {"status": "error", "stale", "rss_bytes"} naming
+    each consumer silent past 2 x HEARTBEAT_S with its age. No network I/O: a paused Redis must
+    not hang the answer."""
+    stale = stream.stale_consumers()
+    if stale:
+        logger.warning("worker_consumers_stale", stale=stale)
+        head, answer = b"503 Service Unavailable", {"status": "error", "stale": stale}
+    else:
+        head, answer = b"200 OK", {"status": "ok"}
+    body = json.dumps({**answer, "rss_bytes": resident_bytes()}).encode()
+    return (b"HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+            b"Connection: close\r\n\r\n%s" % (head, len(body), body))
+
+
 async def _health_server() -> None:
-    """Minimal HTTP 200 responder on $PORT.
+    """Minimal HTTP responder on $PORT: 200 while every consumer heartbeats.
 
     Railway applies railway.json's healthcheckPath to every service built
     from it; without this the worker (no HTTP surface) is killed as FAILED
-    even while processing fine. Serves any path, so /healthz passes.
+    even while processing fine. Serves any path, so /healthz passes. Railway
+    calls it only while a new deployment starts: a 503 fails that deploy.
     """
     port = int(os.environ.get("PORT", "0"))
     if not port:
@@ -237,7 +334,7 @@ async def _health_server() -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             await reader.read(2048)
-            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+            writer.write(_health_reply())
             await writer.drain()
         finally:
             writer.close()
@@ -254,6 +351,7 @@ async def main(stages: list[str]) -> None:
     logger.info("worker_starting", stages=stages, consumer=CONSUMER_NAME, statement_timeout=statement_timeout)
 
     tasks = [asyncio.create_task(_health_server())]
+    await wait_for_schema(*SCHEMA_COLUMN)
 
     if "ingestion" in stages:
         scheduler = AsyncIOScheduler()
@@ -317,6 +415,20 @@ async def main(stages: list[str]) -> None:
             async with _scope() as s:
                 await ping_changed(s)
 
+        # Reader state is kept only so long (common/readers, T-035): expired read marks and
+        # idle signed-out readers, daily.
+        async def _purge_reader_state() -> None:
+            from common.readers import purge
+
+            async with _scope() as s:
+                reads, devices = await purge(s)
+            if reads or devices:
+                logger.info("reader_state_purged", reads=reads, devices=devices)
+
+        scheduler.add_job(
+            _purge_reader_state, IntervalTrigger(hours=24), id="reader_state_purge", max_instances=1, coalesce=True,
+            next_run_time=datetime.now(UTC) + timedelta(minutes=10),
+        )
         scheduler.add_job(
             _reconcile_billing, IntervalTrigger(minutes=60), id="billing_reconcile", max_instances=1, coalesce=True,
             next_run_time=datetime.now(UTC) + timedelta(seconds=120),
@@ -429,6 +541,8 @@ async def main(stages: list[str]) -> None:
         # Debounced analysis sweeper: attach is real-time (above); the expensive
         # per-story LLM analysis runs here, coalesced, off the ingest hot path.
         tasks.append(asyncio.create_task(_analysis_sweeper()))
+        tasks.append(asyncio.create_task(_story_sweeper()))
+        tasks.append(asyncio.create_task(_unplaced_watch()))
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))

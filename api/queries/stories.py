@@ -13,7 +13,7 @@ from api.queries.entities import indexable_sql
 from api.serialization import outlet_refs
 from common import outlets
 from common.db import wait_for_xact_lock
-from common.images import REAL_PHOTO_SQL, hi_res, placeholders
+from common.images import REAL_PHOTO_SQL, hi_res, https_only, placeholders
 from common.stories import boundary_status, listed_sql, story_indexable
 
 # Chains observed in production are 1-2 hops; this is a corruption guard, not a limit.
@@ -256,11 +256,12 @@ async def _photo_rows(db: AsyncSession, member_ids_per_story: list[list], limit:
 def _photos_out(rows: list[dict], reg: dict) -> list[dict]:
     return [
         {
-            "url": hi_res(r["image_url"]),
+            "url": url,
             "article_url": r["url"],
             "outlet": next(iter(outlet_refs([r["source_slug"]], reg)), None),
         }
         for r in rows
+        if (url := hi_res(r["image_url"])) is not None
     ]
 
 
@@ -475,34 +476,33 @@ async def _story_counts_and_ends(db: AsyncSession, members: list[str], ends: lis
 
 
 async def _blank_placeholders(db: AsyncSession, devs: list[dict]) -> None:
-    """A development's own picture, never a placeholder (the timeline shows it).
+    """A development's own picture, never a placeholder (the timeline shows it), and on https or absent.
 
     The hash check reads only these records' own reports: raw_items has no index on
     image_url or image_phash, and this runs on every page of a story."""
     furniture = await placeholders(db)
     urls = [d["image_url"] for d in devs if d.get("image_url")]
-    if not urls or not furniture:
-        return
-    bad = {u for u in urls if u in furniture} | set(
-        (
-            await db.execute(
-                text(
-                    """
-                    SELECT DISTINCT ri.image_url
-                    FROM event_memberships m
-                    JOIN articles a ON a.id = m.article_id
-                    JOIN raw_items ri ON ri.id = a.raw_item_id
-                    WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
-                      AND ri.image_phash = ANY(CAST(:h AS text[])) AND ri.image_url = ANY(CAST(:u AS text[]))
-                    """
-                ),
-                {"ids": [d["id"] for d in devs], "h": list(furniture), "u": urls},
-            )
-        ).scalars().all()
-    )
+    bad: set = set()
+    if urls and furniture:
+        bad = {u for u in urls if u in furniture} | set(
+            (
+                await db.execute(
+                    text(
+                        """
+                        SELECT DISTINCT ri.image_url
+                        FROM event_memberships m
+                        JOIN articles a ON a.id = m.article_id
+                        JOIN raw_items ri ON ri.id = a.raw_item_id
+                        WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
+                          AND ri.image_phash = ANY(CAST(:h AS text[])) AND ri.image_url = ANY(CAST(:u AS text[]))
+                        """
+                    ),
+                    {"ids": [d["id"] for d in devs], "h": list(furniture), "u": urls},
+                )
+            ).scalars().all()
+        )
     for d in devs:
-        if d.get("image_url") in bad:
-            d["image_url"] = None
+        d["image_url"] = None if d.get("image_url") in bad else https_only(d.get("image_url"))
 
 
 def _next_before(devs: list[dict], more: bool, key: str = "first_published_at") -> str | None:
@@ -547,6 +547,16 @@ async def _resolve_story(db: AsyncSession, slug: str):
     return story
 
 
+# What the reader typed is text: in a LIKE pattern % is any run, _ any character and a
+# backslash the escape, so "100%" found "1000 crore" and "abc\\" found nothing (T-096-f).
+_LIKE_ESCAPES = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
+
+
+def like_literal(typed: str) -> str:
+    """`typed` as a LIKE pattern that matches only itself (Postgres LIKE's default escape is backslash)."""
+    return typed.translate(_LIKE_ESCAPES)
+
+
 async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str] | None, subject: str | None,
                          limit: int) -> list:
     """The listed stories (common/stories.listed_sql) in scope, in the /trending list's order."""
@@ -575,8 +585,9 @@ async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str]
                 LIMIT :lim
                 """
             ),
-            {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit,
-             "summary_keys": list(SUMMARY_KEYS)},
+            # subject None: the SQL's IS NULL guard skips the LIKE, so subject_under is never read.
+            {"state": state, "sectors": sectors, "subject": subject,
+             "subject_under": f"{like_literal(subject or '')}.%", "lim": limit, "summary_keys": list(SUMMARY_KEYS)},
         )
     ).mappings().all()
 

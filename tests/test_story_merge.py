@@ -177,6 +177,64 @@ async def test_a_big_story_takes_every_splinter_in_one_pass(jev):  # noqa: F811
         await s.rollback()
 
 
+async def test_a_storys_follows_move_with_it_when_it_is_absorbed():
+    """T-035: a reader who followed the absorbed story now follows the survivor; one who
+    followed both keeps one follow, alerts on if either had them on."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    g, tag = _direction(), uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        into = await _story_of_records(s, [await _event_with_member(s, f"Survivor {tag}", g)])
+        gone = await _story_of_records(s, [await _event_with_member(s, f"Absorbed {tag}", _at(g, 0.05))])
+        one, both = [await s.scalar(text("INSERT INTO readers (token_hash) VALUES (:h) RETURNING id"),
+                                    {"h": uuid.uuid4().hex}) for _ in range(2)]
+        for reader, story, alerts in ((one, gone, False), (both, gone, True), (both, into, False)):
+            await s.execute(text("INSERT INTO follows (reader_id, kind, value, alerts) VALUES (:r, 'story', :v, :a)"),
+                            {"r": str(reader), "v": str(story), "a": alerts})
+        await stories.absorb(s, into, gone)
+        rows = (await s.execute(text("SELECT reader_id, value, alerts FROM follows WHERE reader_id IN (:a, :b) "
+                                     "ORDER BY reader_id = :a DESC"), {"a": str(one), "b": str(both)})).all()
+        assert [tuple(r) for r in rows] == [(one, str(into), False), (both, str(into), True)]
+        await s.rollback()
+
+
+async def test_a_storys_read_marks_move_with_it_and_the_earlier_mark_wins():
+    """T-035: read marks follow the absorbed story; a reader of both keeps the earlier
+    mark (time and development together), so no development is ever hidden."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    # Arrange
+    g, tag = _direction(), uuid.uuid4().hex[:6]
+    async with session_scope() as s:
+        into = await _story_of_records(s, [await _event_with_member(s, f"Survivor {tag}", g)])
+        gone = await _story_of_records(s, [await _event_with_member(s, f"Absorbed {tag}", _at(g, 0.05))])
+        only, gone_earlier, into_earlier = (uuid.uuid4() for _ in range(3))
+        for u in (only, gone_earlier, into_earlier):
+            await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"),
+                            {"i": str(u), "e": f"r-{u.hex[:10]}@example.com"})
+        d1, d2, d3, d4, d5 = (uuid.uuid4() for _ in range(5))
+        marks = (
+            (only, gone, 5, d1),
+            (gone_earlier, gone, 9, d2), (gone_earlier, into, 2, d3),
+            (into_earlier, gone, 1, d4), (into_earlier, into, 7, d5),
+        )
+        for user, story, days_ago, dev in marks:
+            await s.execute(text("INSERT INTO reads (user_id, story_id, last_seen_at, last_seen_development_id) "
+                                 "VALUES (:u, :s, now() - make_interval(days => :d), :dev)"),
+                            {"u": str(user), "s": str(story), "d": days_ago, "dev": str(dev)})
+        # Act
+        await stories.absorb(s, into, gone)
+        # Assert
+        rows = (await s.execute(text(
+            "SELECT user_id, story_id, round(extract(epoch FROM now() - last_seen_at) / 86400)::int, "
+            "last_seen_development_id FROM reads WHERE user_id IN (:a, :b, :c)"),
+            {"a": str(only), "b": str(gone_earlier), "c": str(into_earlier)})).all()
+        assert sorted(tuple(r) for r in rows) == sorted([
+            (only, into, 5, d1), (gone_earlier, into, 9, d2), (into_earlier, into, 7, d5),
+        ])
+        await s.rollback()
+
+
 def test_a_pass_admits_star_merges_and_never_a_chain():
     a, b, c, d = (uuid.uuid4() for _ in range(4))
     # B was absorbed into C: nothing more for B, either way round.

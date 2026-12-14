@@ -1,7 +1,7 @@
 """sessions: the device a session was issued to, and when it was last seen
 
 Revision ID: a5467f2955ed
-Revises: b25acba8cf37
+Revises: b2e71930734c
 Create Date: 2026-12-11 00:00:00.000000
 
 A native app signs in once per device and keeps its session alive by use (a
@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "a5467f2955ed"
-down_revision: str | None = "b25acba8cf37"
+down_revision: str | None = "b2e71930734c"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

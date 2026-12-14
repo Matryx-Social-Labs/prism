@@ -10,7 +10,7 @@ import asyncio
 import json
 import os
 from collections.abc import Awaitable, Callable
-from time import time
+from time import monotonic, time
 
 import redis.asyncio as aioredis
 from asyncpg.exceptions import (
@@ -225,6 +225,21 @@ REDELIVERY_S = STALE_CLAIM_IDLE_MS // 1000
 OUTAGE_MAX_S = 6 * 3600
 _RECOVERED = "recovered"  # the canary slot's value for one window after a canary succeeds
 
+# The worker's /healthz reads these: when each consumer last showed it is alive (monotonic s),
+# keyed "topic/group/consumer". In-process only; a consumer never started is never stale.
+_beats: dict[str, float] = {}
+
+
+def beat(topic: str, group: str, consumer_name: str) -> None:
+    _beats[f"{topic}/{group}/{consumer_name}"] = monotonic()
+
+
+def stale_consumers() -> dict[str, float]:
+    """Consumers silent for over 2 x HEARTBEAT_S, with their age in seconds. A live one beats
+    on every reclaim (every HEARTBEAT_S), every message and every claim renewal of a long handler."""
+    now, limit = monotonic(), 2 * HEARTBEAT_S  # at call time: tests shrink HEARTBEAT_S
+    return {k: round(now - t, 1) for k, t in _beats.items() if now - t > limit}
+
 
 async def consume(
     topic: str,
@@ -258,6 +273,7 @@ async def consume(
             raise
 
     logger.info("consumer_started", topic=topic, group=group, consumer=consumer_name)
+    beat(topic, group, consumer_name)  # registered: one that never proves life goes stale
 
     # A POOL OF PERSISTENT WORKERS, not a batch drained under gather().
     #
@@ -284,6 +300,7 @@ async def consume(
             message = await queue.get()
             try:
                 await _handle_one(r, topic, group, handler, message, consumer_name)
+                beat(topic, group, consumer_name)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -302,7 +319,8 @@ async def consume(
     try:
         while True:
             if asyncio.get_event_loop().time() >= next_reclaim_at:
-                next_reclaim_at = asyncio.get_event_loop().time() + 60
+                # HEARTBEAT_S (60 s): the reclaim is also the idle consumer's beat (below).
+                next_reclaim_at = asyncio.get_event_loop().time() + HEARTBEAT_S
                 try:
                     start_id = "0-0"
                     while True:
@@ -325,6 +343,9 @@ async def consume(
                         if not messages or str(next_id) in ("0-0", "b'0-0'"):
                             break
                         start_id = next_id
+                    # Redis answered. The idle consumer's only proof of life: its empty reads
+                    # end in a client-side TimeoutError, exactly as they do under CLIENT PAUSE.
+                    beat(topic, group, consumer_name)
                 except asyncio.CancelledError:
                     raise
                 except Exception:
@@ -347,6 +368,7 @@ async def consume(
 
             if not entries:
                 continue
+            beat(topic, group, consumer_name)  # Redis handed us work: alive (an idle read times out)
 
             for _stream, messages in entries:
                 for message in messages:
@@ -376,6 +398,7 @@ async def _heartbeat(r, topic: str, group: str, consumer_name: str, entry_id) ->
         await asyncio.sleep(HEARTBEAT_S)
         try:
             await r.xclaim(topic, group, consumer_name, min_idle_time=0, message_ids=[entry_id], justid=True)
+            beat(topic, group, consumer_name)  # Redis took the renewal: busy, not dead
         except Exception:  # noqa: BLE001 — a missed heartbeat is the old behaviour, not a failure
             pass
 
@@ -476,7 +499,7 @@ async def _alert_dead_letter(r, topic: str, error: str) -> None:
 
 async def _handle_one(r, topic: str, group: str, handler, message, consumer_name: str = "") -> None:
     entry_id, fields = message
-    beat = asyncio.create_task(_heartbeat(r, topic, group, consumer_name, entry_id)) if consumer_name else None
+    renewal = asyncio.create_task(_heartbeat(r, topic, group, consumer_name, entry_id)) if consumer_name else None
     try:
         turn = await _outage_turn(r, topic, entry_id)
         if turn == "hold":
@@ -509,8 +532,8 @@ async def _handle_one(r, topic: str, group: str, handler, message, consumer_name
         )
         await _dead_letter(r, topic, group, entry_id, fields, exc)
     finally:
-        if beat:
-            beat.cancel()
+        if renewal:
+            renewal.cancel()
     # Acked, so out of the outage set: a dead letter or a success must not hold a topic in an outage.
     pipe = r.pipeline(transaction=False)
     pipe.zrem(f"transient_ids:{topic}", str(entry_id))

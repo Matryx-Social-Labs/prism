@@ -67,26 +67,17 @@ Bengali, Gujarati and Punjabi candidates failed with 403/Cloudflare from a datac
 
 ### How a source reaches production
 
-- `ingestion/runner.py::run_all()` calls `await seed_sources()` as the FIRST step of
-  every ingestion cycle — the worker's scheduled tick, an admin-triggered run, and
-  the worker's own startup (`worker/__main__.py::_initial_ingest` /
-  `_handle_admin_trigger`, both go through `run_all()`).
-- `seed_sources()` (`ingestion/seed.py`) does `INSERT ... ON CONFLICT (slug) DO
-  NOTHING` for every row in `SOURCES`. It is fully idempotent and requires no
-  migration or manual seed command — a new row is picked up on the very next
-  ingestion cycle after a normal deploy.
-- **`seed.py` alone is not enough.** `SOURCES` in `seed.py` only carries outlet
-  *metadata* (name, country, language, publisher, reliability) — no feed URL. The
-  actual crawl target lives in `ingestion/rss.py`'s `FEEDS: list[FeedSpec]`
-  (url, sector/subsector/state, enabled). A slug seeded without a matching
-  `FeedSpec` is inert — it appears in `sources` but nothing ever fetches it, and a
-  slug in `FEEDS` without a seed row raises at fetch time
-  (`ingestion/base.py::get_source`: `"source '{slug}' not seeded"`). I verified
-  programmatically that every new slug added here has an entry in **both** files
-  (`uv run python3` importing `ingestion.rss.FEEDS`/`ingestion.seed.SOURCES` and
-  diffing the slug sets — zero mismatches, zero duplicate slugs).
-- `make seed` in the Makefile is unrelated — it loads a dev fixture corpus, not
-  this `SOURCES` list.
+Since T-015 the registry is the `sources` table: one row per feed carries the
+outlet (name, country, language, publisher, reliability) and the feed (`url`,
+`sector`/`subsector`, `state`, `enabled`, `paused_reason`). Adding a source is
+inserting a row with `enabled = true`; pausing one is `enabled = false` with a
+`paused_reason`. The collector reads `WHERE enabled AND source_type = 'rss'` every
+cycle, so either takes effect on the next poll with no deploy (phase 2 adds the
+form at `/admin/sources`). The 62 feeds of 2026-12-12 were seeded by migration
+`d9fa96a99d12`; nothing in code lists feeds any more. A row cannot be enabled
+without a url (`ck_sources_enabled_has_url`). Leave `sector` unset unless the feed
+is genuinely single-topic: a set sector skips the gate and the classifier.
+`make seed` is unrelated (a dev fixture corpus).
 - `common/outlets.py`'s `CODES`/`DOMAINS` dicts are optional (both have fallbacks:
   mechanical initials for the monogram, the feed's own host for the favicon) but
   the file curates every existing publisher explicitly, so the same was done here
@@ -140,7 +131,7 @@ outlets are read from their feeds' summaries.
 | Sakshi | sakshi | te | sakshi.com/rss.xml | ~405 | 0.1 h | OK (1463 chars) | n=10 sample, lower confidence on rate |
 | Dinamani | dinamani | ta | dinamani.com/stories.rss | ~60* | 0.15 h | OK (1734 chars) | *rate estimate unreliable; URL from `<link rel=alternate>` |
 | Mathrubhumi | mathrubhumi | ml | mathrubhumi.com/sitemaps/mathrubhumi/rss | ~306 | 0.3 h | OK (1326 chars on non-video article) | `state="IN-KL"`; URL discovered via homepage link tag |
-| Madhyamam | madhyamam | ml | madhyamam.com/feeds.xml | ~267 | 0.03 h | OK (1357 chars on non-video article) | `state="IN-KL"`; URL discovered via homepage link tag |
+| Madhyamam | madhyamam | ml | madhyamam.com/feeds.xml | ~267 | 0.03 h | **Paused since 2026-12-08** (was OK, 1357 chars on non-video article) | the publisher serves a browser challenge to every automated client; not passed, `enabled=False` until the legal question (PRISM-104) is answered. `state="IN-KL"` |
 | Malayala Manorama | manoramaonline | ml | manoramaonline.com/news/latest-news.feeds.rss.xml | ~91 | 0.4 h | OK (2230 chars) | `state="IN-KL"`; n=10 sample |
 | Dharitri | dharitri | or | dharitri.com/feed | ~98 | 0.05 h | OK (1376 chars on 2nd article) | `state="IN-OD"`; first item was borderline (380 chars), 2nd confirmed fine |
 | Sambad | sambad | or | sambad.in/rss | ~198 | 0.07 h | OK (6160 chars) | `state="IN-OD"`; URL from homepage link tag |
@@ -157,7 +148,8 @@ figure or fabricating false precision.
 Malayalam went from **0 → 3 sources** (task's hard requirement of ≥2 met with
 margin — three added together on purpose, since Malayalam's own memory notes
 mention no prior clustering measurement, so a single source would sit at real
-risk of never corroborating). Odia and Assamese are also brand-new (0 → 2 and
+risk of never corroborating). Since 2026-12-08 Madhyamam is paused (above), so
+**2** Malayalam feeds are enabled: Mathrubhumi and Malayala Manorama. Odia and Assamese are also brand-new (0 → 2 and
 0 → 1).
 
 ### Rejected (recorded so they are not retried blind)

@@ -83,7 +83,10 @@ slug. Columns: `id` UUID PK, `slug` unique, `name`, `source_type` (news_api\|cve
 (per-source incremental cursor). Baseline `db/versions/c0bcace5aca1_baseline_schema.py:53-66`;
 `publisher` added by `b7c2e91a4d33`; a data-only fix-up folds `toi_delhi`/`toi_mumbai` →
 `timesofindia` in `db/versions/d4e7b1a90c62_toi_publisher.py`. Read/written: `ingestion/base.py`
-(`get_source`, dedup joins), `ingestion/seed.py`.
+(`get_source`, dedup joins), `ingestion/rss.py` (the enabled rss rows, every cycle),
+`common/outlets.py`, `classification/consumer.py` (a row's `sector` skips the gate). Since T-015
+(`d9fa96a99d12`) the table is the feed registry: `url`, `sector`, `subsector`, `state`, `enabled`,
+`paused_reason`, and `ck_sources_enabled_has_url`.
 
 ### `raw_items`
 ORM `common/models.py:69-95`. The untouched per-item ingestion envelope. Columns: `id` PK,
