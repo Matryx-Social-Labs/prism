@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.129] - 2026-12-14
+
+### Added — a founder can preview a day's edition and pin or remove a record (T-038 phase 3)
+Nothing a reader sees changes: `PRISM_EDITION` is still off by default.
+- **A pin or a remove for a day** (`edition_overrides`, one row per day and record, the same in every
+  language). A removed record is left out; pinned ones lead, in the rule's order. A pin never lets in a
+  record with one outlet; a pinned record passes the two-per-subject cap but counts toward it.
+- **`GET /api/v1/admin/edition/{date}?lang=`** shows a founder what the next write would store, whatever
+  the switch says, with the next ten eligible records and the day's pins and removes.
+- **`PUT` and `DELETE /api/v1/admin/edition/{date}/overrides/{event_id}`** set and clear one. Only a record
+  that day's edition can hold is accepted. Each change is in the audit log and rewrites that day's stored
+  edition at once, when one is stored.
+- A pin or a remove follows its record when the record is merged into another.
+
 ## [0.0.141.127] - 2026-12-14
 
 ### Added — the day's edition is written on a schedule and can be served (T-038 phase 2)
