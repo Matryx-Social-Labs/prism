@@ -202,6 +202,10 @@ class Settings(BaseSettings):
     # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
     # GET /api/v1/edition 404s) | live (served).
     prism_edition: Literal["off", "shadow", "live"] = "off"
+    # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
+    # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
+    # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).
+    prism_runaway_guard: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.

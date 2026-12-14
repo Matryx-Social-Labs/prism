@@ -599,6 +599,13 @@ nothing (`enrichment/consumer.py:124-127`). **`claims` is deliberately kept** de
 "nothing reads it" reasoning once applying to it too — pruning claims *was* the reason the
 perspectives layer didn't exist, per the comment (`enrichment/consumer.py:129-132`).
 
+**Runaway outputs, flag `PRISM_RUNAWAY_GUARD`** (off | shadow | on, T-012-b): about 1 in 167 extraction
+attempts fills one string with whitespace escapes until the 6,000-token cap and fails to parse. Shadow logs
+`structured_output_length_cut` (output tokens, whitespace escapes and the trailing run of them, the characters
+the retry quotes back); on retries the call's first length cut with the same messages, nothing fed back, a
+second one with today's fed-back retry, and gives extraction 4,000 tokens and a third attempt. Only extraction
+opts in (`structured_chat(runaway_guard=...)`); every other stage keeps the fed-back retry.
+
 **Model choice, measured 2026-09-04** (`common/config.py:41-64`), on 10 production articles, same
 prompt, claims enabled:
 
