@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.178] - 2026-12-15
+
+### Removed — the old `watchlist` table (T-035-b)
+T-035 copied every ticker and sector a reader watched into `follows` and moved `/api/v1/watchlist` onto it; the
+table has been a frozen snapshot since, read and written by nothing. Migration `3a7538dd9a80` drops it and the
+`Watchlist` model goes. Its `user_id` had no `ON DELETE CASCADE`, so a leftover row blocked deleting that
+account. The migration first counts the rows whose account has no reader (such a watch never reached
+`follows`); if there is one, it stops with an error and drops nothing. The downgrade recreates the table empty.
+Merged only after the nightly backup, which holds the table, was confirmed.
+
 ## [0.0.141.177] - 2026-12-15
 
 ### Changed — the 3.7 GB vector index on article chunks that nothing read is dropped (T-096-a)

@@ -93,7 +93,6 @@ async def test_watchlist_crud_and_matching_events():
             assert (await ac.get("/api/v1/watchlist")).status_code == 401
     finally:
         async with session_scope() as s:
-            await s.execute(text("DELETE FROM watchlist WHERE user_id = :u"), {"u": str(uid)})
             await s.execute(text("DELETE FROM sessions WHERE user_id = :u"), {"u": str(uid)})
             await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": str(uid)})
             await s.execute(
@@ -128,7 +127,7 @@ async def test_the_watchlist_and_me_follows_are_one_list():
         assert watched == {("ticker", "INFY"), ("ticker", "TCS")}
         await ac.delete("/api/v1/watchlist", params={"kind": "subject", "value": "politics"})
         assert ("subject", "politics") in {(i["kind"], i["value"]) for i in (await ac.get("/api/v1/me/follows")).json()["items"]}
-        assert await _scalar("SELECT count(*) FROM watchlist WHERE user_id = :u", u=str(uid)) == 0, "the old table is frozen"
+        assert await _scalar("SELECT to_regclass('public.watchlist')") is None, "T-035-b dropped the old table"
     await _drop_user(uid)
 
 
