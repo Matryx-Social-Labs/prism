@@ -97,8 +97,13 @@ _HTML_TAG = re.compile(
 
 
 def _markup_leaked(text: str) -> bool:
-    """Two or more real HTML tags. One could be a stray literal; two is a document."""
-    return len(_HTML_TAG.findall(text)) >= 2
+    """Two or more real HTML tags. One could be a stray literal; two is a document.
+
+    Searched only up to the last ">", which no tag can end after: past it, the
+    pattern scanned to the end of the text from every "<" ("<a <a <a …", 60,000
+    characters, took 8 s).
+    """
+    return len(_HTML_TAG.findall(text, 0, text.rfind(">") + 1)) >= 2
 
 
 def _demarkup(text: str, url: str | None) -> str:
@@ -164,8 +169,8 @@ def _ld_objects(root) -> list[dict]:
     for script in root.xpath('//script[contains(@type, "ld+json")]'):
         try:
             data = json.loads(script.text or "")
-        except ValueError:
-            continue  # publishers ship broken JSON-LD
+        except (ValueError, RecursionError):
+            continue  # publishers ship broken JSON-LD; very deep nesting exhausts the parser
         items = [i for i in (data if isinstance(data, list) else [data]) if isinstance(i, dict)]
         objects += items + [g for i in items if isinstance(i.get("@graph"), list) for g in i["@graph"] if isinstance(g, dict)]
     return objects
@@ -240,7 +245,18 @@ async def _page_meta_or_none(page: str, url: str, doc) -> dict | None:
 # text between the paragraphs; NDTV's is escaped twice over.
 _LD_ARTICLE = {"NewsArticle", "Article", "ReportageNewsArticle"}
 _LD_LIVE = "LiveBlogPosting"
-_UNESCAPE_PASSES = 3
+# An article is a few thousand characters; a body this long is not one, and
+# parsing it is all cost.
+_LD_MAX_CHARS = 200_000
+# Entities are resolved only when written in full (&name; &#123; &#x1F;):
+# html.unescape alone also reads "a&notation" as "a¬ation". Repeated, up to a
+# few times, for a CMS that escaped the body more than once.
+_ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);")
+_UNESCAPE_PASSES = 5
+_BLOCK_TAGS = frozenset({
+    "p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table", "tr",
+    "section", "article", "header", "footer", "figure", "figcaption", "pre",
+})
 # Hosts whose JSON-LD was measured cleaner or fuller than trafilatura's text
 # (.context/t029/offline.md, 12 pages each): it is tried first. Everywhere else
 # trafilatura's text is kept as today, and the JSON-LD is used only where that
@@ -255,6 +271,9 @@ _LD_PREFERRED = frozenset({
 # Where an articleBody ends: Aaj Tak's "---- End ----" then "ये भी देखें" (see also),
 # on 8 of its 9 bodies. The marker and everything after it are cut.
 _LD_TAIL = {"aajtak.in": "---- समाप्त ----"}
+# Prajavani's articleBody writes related-story headlines as bare text between
+# its top-level paragraphs (12 of 12 pages); there, and only there, it is dropped.
+_LD_LOOSE_TEXT_DROPPED = frozenset({"prajavani.net"})
 
 # Whole lines that are a site's furniture, never its reporting, counted on 200
 # stored direct-tier texts an outlet (2026-12-14): Prajavani's promo 83 and app
@@ -277,6 +296,14 @@ _FURNITURE_LINES = {
 # Amar Ujala's page metadata as trafilatura can return it, at the head of 108 of
 # 200 texts: {"_id":…,"slug":…,"title_hn":…}, then the headline and its time.
 _BLOB_STAMP = re.compile(r"[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} \d{4} \d{1,2}:\d{2} [AP]M IST")
+_BLOB_SITES = frozenset({"amarujala.com"})
+_RULE_SITES = _LD_PREFERRED | _LD_TAIL.keys() | _LD_LOOSE_TEXT_DROPPED | _FURNITURE_LINES.keys() | _BLOB_SITES
+
+
+def _site(host: str) -> str:
+    """The rule site `host` is, or is a subdomain of (m.amarujala.com is
+    amarujala.com, notprajavani.net is not prajavani.net); else the host."""
+    return next((s for s in _RULE_SITES if host == s or host.endswith("." + s)), host)
 
 
 def _ld_types(obj: dict) -> set[str]:
@@ -284,33 +311,47 @@ def _ld_types(obj: dict) -> set[str]:
     return {k for k in (kind if isinstance(kind, list) else [kind]) if isinstance(k, str)}
 
 
-def _ld_clean(value: object) -> str:
+def _element_text(el) -> str:
+    """All the text in `el`, in order, a line break around each block element
+    and <br>; comments, scripts and styles add nothing."""
+    parts = [el.text or ""] if el.tag not in ("script", "style") else []
+    for child in el:
+        if isinstance(child.tag, str):
+            brk = "\n" if child.tag in _BLOCK_TAGS else ""
+            parts += [brk, _element_text(child), brk]
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def _ld_clean(value: object, site: str) -> str:
     """Prose from one JSON-LD text value, "" for anything else.
 
     Entities are resolved as many times as the CMS escaped them. An HTML body
-    keeps only what sits inside its elements: the bare text between them is
-    Prajavani's related-story headlines (12 of 12 pages). trafilatura's own line
-    clean-up then shapes it like the text it returns (no zero-width marks, one
-    space), since the quote check matches the model's copy against it exactly.
+    keeps all its text (Prajavani's loose text between paragraphs excepted).
+    trafilatura's own line clean-up then shapes it like the text it returns (no
+    zero-width marks, one space), since the quote check matches the model's
+    copy against it exactly.
     """
-    if not isinstance(value, str):
+    if not isinstance(value, str) or len(value) > _LD_MAX_CHARS:
         return ""
     text = value
     for _ in range(_UNESCAPE_PASSES):
-        if (unescaped := html.unescape(text)) == text:
+        if (unescaped := _ENTITY.sub(lambda m: html.unescape(m.group()), text)) == text:
             break
         text = unescaped
     if _markup_leaked(text):
         fragment = lxml.html.fragment_fromstring(text, create_parent="div")
-        text = "\n".join(el.text_content() for el in fragment)
+        loose_dropped = site in _LD_LOOSE_TEXT_DROPPED
+        text = "\n".join(map(_element_text, fragment)) if loose_dropped else _element_text(fragment)
     text = sanitize(text) or ""
     return "" if _markup_leaked(text) else text
 
 
-def _ld_body(page: str) -> str:
+def _ld_body(page: str, site: str) -> str:
     """The article's text from the page's schema.org JSON-LD, or "": an
     article's articleBody, or a live blog's body then each update's headline and
-    body in order. The first object that yields text wins."""
+    body in order. The first object that yields text wins; one that fails to
+    clean is skipped."""
     try:
         root = lxml.html.fromstring(page.encode("utf-8", "replace"), parser=_UTF8_HTML)
     except lxml.etree.ParserError:  # an empty page
@@ -326,7 +367,11 @@ def _ld_body(page: str) -> str:
             parts = [obj.get("articleBody")]
         else:
             continue
-        if text := "\n".join(filter(None, map(_ld_clean, parts))):
+        try:
+            text = "\n".join(filter(None, (_ld_clean(part, site) for part in parts)))
+        except (ValueError, RecursionError, lxml.etree.LxmlError):
+            continue
+        if text:
             return text
     return ""
 
@@ -351,16 +396,19 @@ def _strip_head_blob(text: str) -> str:
         drop.add(first)
         if second is not None and _BLOB_STAMP.fullmatch(lines[second].strip()):
             drop.add(second)
-    return "\n".join(ln for i, ln in enumerate(lines) if i not in drop)
+    return "\n".join(ln for i, ln in enumerate(lines) if i not in drop).lstrip()
 
 
-def _strip_furniture(text: str, host: str) -> str:
-    furniture = _FURNITURE_LINES.get(host, frozenset())
-    return "\n".join(ln for ln in _strip_head_blob(text).split("\n") if ln.strip() not in furniture)
+def _strip_furniture(text: str, site: str) -> str:
+    text = _strip_head_blob(text) if site in _BLOB_SITES else text
+    furniture = _FURNITURE_LINES.get(site, frozenset())
+    return "\n".join(ln for ln in text.split("\n") if ln.strip() not in furniture)
 
 
 def _fits(text: str, title: str | None, body: str | None) -> bool:
-    """The guards trafilatura's text passes in retrieve_fulltext, without their
+    """Keep in step with the guards in retrieve_fulltext, which log each refusal.
+
+    The guards trafilatura's text passes in retrieve_fulltext, without their
     log lines, and the 400-character floor even with no feed summary: a short
     articleBody is a teaser, and today's text is still there to fall back to."""
     return (len(text) >= max(MIN_USEFUL_CHARS, len(body or "")) and off_title(title, text) is None
@@ -368,28 +416,31 @@ def _fits(text: str, title: str | None, body: str | None) -> bool:
 
 
 def _fetch_quality(
-    page: str, url: str, title: str | None, body: str | None, extracted: str | None, today: str | None,
+    mode: str, page: str, url: str, title: str | None, body: str | None, extracted: str | None, today: str | None,
 ) -> tuple[str | None, dict]:
     """The text PRISM_FETCH_QUALITY stores, and what the log line reports.
 
     On a preferred host: the JSON-LD body, else trafilatura's text, each without
     its site's furniture and only if it passes the guards; else today's text, so
     removing furniture never costs an article the text it has today. Elsewhere:
-    today's text, else the JSON-LD body under the same guards. Pure, CPU: the
-    caller runs it in a thread.
+    today's text, else the JSON-LD body under the same guards; on does not parse
+    a JSON-LD it cannot use (ld_chars 0), shadow does, for the log. Pure, CPU:
+    the caller runs it in a thread.
     """
-    host = _host(url)
-    preferred = host in _LD_PREFERRED
-    ld = _ld_body(page) if len(page) <= MAX_META_HTML_CHARS else ""
+    site = _site(_host(url))
+    preferred = site in _LD_PREFERRED
+    keep_today = bool(today) and not preferred
+    parse = len(page) <= MAX_META_HTML_CHARS and not (keep_today and mode == "on")
+    ld = _ld_body(page, site) if parse else ""
     seen = {"preferred": preferred, "ld_chars": len(ld), "trafilatura_chars": len(extracted or "")}
-    if today and not preferred:
+    if keep_today:
         return today, {**seen, "would_win": "trafilatura", "stripped_chars": 0}
-    tail = _LD_TAIL.get(host)
+    tail = _LD_TAIL.get(site)
     tried = [("jsonld", ld, ld.partition(tail)[0].rstrip() if tail else ld)]
     if preferred:
         tried.append(("trafilatura", extracted or "", extracted or ""))
     for name, text, cut in tried:
-        kept = _strip_furniture(cut, host) if cut else ""
+        kept = _strip_furniture(cut, site) if cut else ""
         if _fits(kept, title, body):
             return kept, {**seen, "would_win": name, "stripped_chars": len(text) - len(kept)}
     return today, {**seen, "would_win": "trafilatura" if today else "none", "stripped_chars": 0}
@@ -401,7 +452,7 @@ async def _with_fetch_quality(
     """shadow: today's text and one info line an article; on: the new text, the
     line at debug. Any failure here is today's text, never a lost article."""
     try:
-        text, seen = await asyncio.to_thread(_fetch_quality, page, url, title, body, extracted, today)
+        text, seen = await asyncio.to_thread(_fetch_quality, mode, page, url, title, body, extracted, today)
     except Exception as exc:
         logger.warning("fulltext_fetch_quality_failed", url=url, error=repr(exc)[:200])
         return today

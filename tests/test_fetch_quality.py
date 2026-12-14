@@ -10,6 +10,7 @@ ones.
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -155,8 +156,9 @@ async def test_amarujala_without_json_ld_loses_its_metadata_blob_and_labels(serv
     inner = [ln for ln in AMARUJALA_TRAFILATURA.split("\n") if "सार" in ln and ln.strip() != "सार"]
     assert inner and all(ln in text.split("\n") for ln in inner)
     # Whole lines removed, never a line edited.
-    kept = AMARUJALA_TRAFILATURA.split("\n")
-    assert all(ln in kept for ln in text.split("\n") if ln.strip())
+    kept = {ln.strip() for ln in AMARUJALA_TRAFILATURA.split("\n")}
+    assert all(ln.strip() in kept for ln in text.split("\n"))
+    assert text == text.lstrip()  # nothing left of the blob's line breaks
 
 
 @pytest.mark.asyncio
@@ -208,7 +210,7 @@ async def test_an_article_body_shorter_than_the_feed_summary_falls_to_trafilatur
 async def test_malformed_json_ld_never_raises_and_trafilatura_wins(serve, page):
     serve(page, "on", STORY)
     with capture_logs() as logs:
-        assert await _fetch("https://news.test/a", STORY_TITLE) == (STORY, "direct")
+        assert await _fetch(LISTED, STORY_TITLE) == (STORY, "direct")
     # Read as "no article", not caught as a failure.
     assert not [e for e in logs if e["event"] == "fulltext_fetch_quality_failed"]
 
@@ -358,3 +360,120 @@ async def test_aaj_taks_article_body_loses_its_end_marker_and_what_follows(serve
     assert tier == "direct"
     assert text.endswith(AAJTAK_LAST)
     assert "समाप्त" not in text and "ये भी देखें" not in text
+
+
+# ── review fixes ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_an_unclosed_tag_run_in_an_article_body_is_read_in_linear_time(serve):
+    """`<a <a <a …` with no `>`: the tag pattern scanned to the end from every `<`."""
+    serve(_ld_page({"@type": "NewsArticle", "articleBody": "<a " * 20000}), "on", STORY)
+    started = time.monotonic()
+    assert await _fetch(LISTED, STORY_TITLE) == (STORY, "direct")
+    assert time.monotonic() - started < 2
+
+
+@pytest.mark.asyncio
+async def test_an_article_body_over_the_cap_is_ignored(serve):
+    huge = STORY * (fulltext._LD_MAX_CHARS // len(STORY) + 1)
+    serve(_ld_page({"@type": "NewsArticle", "articleBody": huge}), "on", STORY)
+    assert await _fetch(LISTED, STORY_TITLE) == (STORY, "direct")
+
+
+@pytest.mark.parametrize(("body", "want"), [
+    ("Intro <b>bold</b> tail<br>more<br>", "Intro bold tail\nmore"),
+    ("He said<br>hello<br>world", "He said\nhello\nworld"),
+    ("<p>One <i>two</i></p>loose three<p>four</p><!-- a comment --><style>p { color: red }</style>",
+     "One two\nloose three\nfour"),
+])
+def test_an_html_body_keeps_every_word_in_order(body, want):
+    assert fulltext._ld_body(_ld_page({"@type": "NewsArticle", "articleBody": body}), "news.test") == want
+
+
+def test_only_prajavani_drops_the_loose_text_between_its_paragraphs():
+    page = _ld_page({"@type": "NewsArticle", "articleBody": "<p>One</p>.Related headline.<p>Two</p>"})
+    assert fulltext._ld_body(page, "prajavani.net") == "One\nTwo"
+    assert fulltext._ld_body(page, "news.test") == "One\n.Related headline.\nTwo"
+
+
+@pytest.mark.asyncio
+async def test_a_deeply_nested_block_does_not_hide_the_article_after_it(serve):
+    page = ('<html><head><script type="application/ld+json">' + "[" * 100000 + "</script>"
+            + _ld_page({"@type": "NewsArticle", "articleBody": STORY + "LD."})[12:])
+    serve(page, "on", "")
+    assert await _fetch(LISTED, STORY_TITLE) == ((STORY + "LD.").strip(), "direct")
+
+
+@pytest.mark.asyncio
+async def test_an_object_whose_cleaning_fails_is_skipped_for_the_next(serve, monkeypatch):
+    clean = fulltext._ld_clean
+
+    def flaky(value, site):
+        if value == "BAD":
+            raise lxml_error("broken fragment")
+        return clean(value, site)
+
+    from lxml.etree import ParserError as lxml_error
+    monkeypatch.setattr(fulltext, "_ld_clean", flaky)
+    objs = [{"@type": "NewsArticle", "articleBody": "BAD"}, {"@type": "NewsArticle", "articleBody": STORY + "LD."}]
+    serve(_ld_page(objs), "on", "")
+    with capture_logs() as logs:
+        assert await _fetch(LISTED, STORY_TITLE) == ((STORY + "LD.").strip(), "direct")
+    assert not [e for e in logs if e["event"] == "fulltext_fetch_quality_failed"]
+
+
+@pytest.mark.asyncio
+async def test_on_skips_the_json_ld_parse_where_todays_text_is_kept(serve, monkeypatch):
+    def boom(*a, **kw):
+        raise AssertionError("parsed JSON-LD it cannot use")
+
+    monkeypatch.setattr(fulltext, "_ld_body", boom)
+    serve(_ld_page({"@type": "NewsArticle", "articleBody": STORY * 2}), "on", STORY)
+    with capture_logs() as logs:
+        assert await _fetch("https://www.ndtv.com/a", STORY_TITLE) == (STORY, "direct")
+    assert not [e for e in logs if e["event"] == "fulltext_fetch_quality_failed"]
+
+
+@pytest.mark.parametrize("plain", ["a&notation", "?x=1&copy=2", "R&D", "AT&T &amp"])
+def test_only_semicolon_terminated_entities_are_resolved(plain):
+    assert fulltext._ld_clean(plain, "news.test") == plain
+
+
+def test_a_body_escaped_four_times_comes_out_clean():
+    body = "<p>One &amp; two</p><p>three</p>"
+    for _ in range(4):
+        body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    assert fulltext._ld_clean(body, "news.test") == "One & two\nthree"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["on", "shadow"])
+async def test_the_repair_tools_call_without_title_or_summary_works(serve, mode):
+    """tools/repair.py calls retrieve_fulltext(url, None)."""
+    serve(PRAJAVANI_PAGE, mode)
+    text, tier, _, _ = await fulltext.retrieve_fulltext(PRAJAVANI_URL, None)
+    assert tier == "direct" and PRAJAVANI_QUOTE in text.split("\n") and "&lt;" not in text
+
+
+@pytest.mark.parametrize(("host", "site"), [
+    ("m.amarujala.com", "amarujala.com"),
+    ("kannada.prajavani.net", "prajavani.net"),
+    ("hindi.aajtak.in", "aajtak.in"),
+    ("notprajavani.net", "notprajavani.net"),
+    ("amarujala.com.evil.test", "amarujala.com.evil.test"),
+])
+def test_a_rule_host_matches_itself_and_its_subdomains_only(host, site):
+    assert fulltext._site(host) == site
+
+
+def test_a_subdomain_gets_its_sites_furniture_rule_and_a_lookalike_does_not():
+    text = "विज्ञापन\nThe article."
+    assert fulltext._strip_furniture(text, fulltext._site("m.amarujala.com")) == "The article."
+    assert fulltext._strip_furniture(text, fulltext._site("notamarujala.com")) == text
+
+
+def test_another_hosts_text_opening_with_a_json_line_is_untouched():
+    text = '{"_id":"x","slug":"y","title_hn":"T"}\nT\nThe article.'
+    assert fulltext._strip_furniture(text, fulltext._site("news.test")) == text
+    assert fulltext._strip_furniture(text, "amarujala.com") == "The article."
