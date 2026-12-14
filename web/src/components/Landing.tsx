@@ -304,7 +304,7 @@ function Signature({ event }: { event: EventDetail | null }) {
             {story ? "A closer reading reads the story for one kind of work. Tap one: the facts stay where they are, only the reading changes." : "Every story can get a closer reading for your work. The story underneath never changes; only the reading does."}
           </p>
           <p className="mt-2.5" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            The general reading is free on every story. Professional readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every reading is open on Plus.
+            The general reading is free on every story. Closer readings are free {LENS_READS.anon} times a visit without an account, {LENS_READS.free} a day with one, and every reading is open on Plus.
           </p>
           {story && (
             <p className="mt-4" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>

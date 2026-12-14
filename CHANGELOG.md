@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.126] - 2026-12-14
+
+### Changed — Today and the day pages use the reader's words (T-046 phase 2b)
+Words only.
+- **Today** counts `stories`, not records (`60+ stories · 24 outlets`), and its empty, loading and error lines
+  say "stories". The filter is `Has a closer reading`; a row's mark reads `Markets reading`, `Cyber reading`.
+- **Today's order is named as it is:** `latest first`. The line said "most-reported first", but the list has
+  always been newest-updated first.
+- **The end of the list** reads `That's the end of today's list.` (the list stops at 60, so it never claimed
+  to be everything) with `Yesterday's stories →`; the free-account line says "closer readings".
+- **A past day** is headed `Stories first seen on` its date, counts `{n} from one outlet, counted but not
+  listed`, and says `this day's list is not complete` where Prism stopped reading part-way.
+- The landing says `Closer readings are free…`.
+- Kept: page titles and descriptions; `1 outlet · one source so far` on a row.
+
 ## [0.0.141.125] - 2026-12-14
 
 ### Removed — the Breaking loop, which failed its shadow read (T-021)
