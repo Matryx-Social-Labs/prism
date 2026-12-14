@@ -1,7 +1,7 @@
 """editions: the day's few happenings, one stored document per language
 
 Revision ID: 4a8095046378
-Revises: b2e71930734c
+Revises: a5467f2955ed
 Create Date: 2026-12-12 00:00:00.000000
 
 T-038 phase 1. correlation/edition.py selects a day's 5-7 most corroborated records
@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "4a8095046378"
-down_revision: str | None = "b2e71930734c"
+down_revision: str | None = "a5467f2955ed"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
