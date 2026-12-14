@@ -105,6 +105,22 @@ describe("admin edition", () => {
     expect(await screen.findByText("Not a record this day's edition can hold")).toBeInTheDocument();
   });
 
+  it("drops a slower answer for a day no longer picked, so a Pin lands on the day shown", async () => {
+    let first!: (d: unknown) => void;
+    fetchAdminEdition
+      .mockReset()
+      .mockReturnValueOnce(new Promise((r) => { first = r; }))
+      .mockResolvedValue(doc({ date: "2026-12-11", items: [item("eleven")] }));
+    render(<EditionAdminPage />);
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-11" } });
+    const eleven = (await screen.findByRole("link", { name: "Headline eleven" })).closest("li")!;
+    first(doc()); // today's answer arrives last
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole("link", { name: "Headline a" })).toBeNull();
+    await userEvent.click(within(eleven).getByRole("button", { name: "Pin" }));
+    expect(setEditionOverride).toHaveBeenCalledWith(ADMIN.session, "2026-12-11", "eleven", "pin");
+  });
+
   it("reads another day and another language when they are picked", async () => {
     render(<EditionAdminPage />);
     await screen.findByRole("link", { name: "Headline a" });

@@ -10,7 +10,7 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AdminHead, AdminSection, Quiet, useAdmin } from "@/components/admin/AdminShell";
 import { istClock } from "@/components/admin/AuditItem";
@@ -36,7 +36,7 @@ const hour = (h: number) => `${String(h).padStart(2, "0")}:00 IST`;
 
 function headLine(d: AdminEdition): string {
   const stored = d.stored ? `STORED VERSION ${d.stored.version}, ${at(d.stored.updated_at).toUpperCase()}` : "NOT WRITTEN YET";
-  return `${d.items.length} ${d.items.length === 1 ? "RECORD" : "RECORDS"} · SWITCH ${d.switch.toUpperCase()} · WRITTEN FROM ${hour(d.edition_hour)} · ${stored}`;
+  return `${d.date} · ${langName(d.lang).toUpperCase()} · ${d.items.length} ${d.items.length === 1 ? "RECORD" : "RECORDS"} · SWITCH ${d.switch.toUpperCase()} · WRITTEN FROM ${hour(d.edition_hour)} · ${stored}`;
 }
 
 function EditionItem({ item, busy, onSet, onClear }: {
@@ -85,47 +85,55 @@ export default function EditionAdminPage() {
   const [doc, setDoc] = useState<AdminEdition | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [reads, setReads] = useState(0); // bumped after a change, to read the day again
 
-  const load = useCallback(
-    () =>
-      fetchAdminEdition(session, date, lang)
-        .then(setDoc)
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not load the edition")),
-    [session, date, lang],
-  );
-
+  // `live`: a slower answer for a day or language no longer picked is dropped, so the list
+  // shown (and the day a Pin is made on) is always the picker's.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let live = true;
+    fetchAdminEdition(session, date, lang)
+      .then((d) => live && setDoc(d))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Could not load the edition"))
+      .finally(() => live && setBusy(""));
+    return () => {
+      live = false;
+    };
+  }, [session, date, lang, reads]);
 
-  // An override is per day (the same records in every language): made on the day shown.
-  // `goneIsDone`: DELETE answers 404 when the override is already gone, which is what Clear wanted.
-  const act = async (id: string, call: (day: string) => Promise<unknown>, goneIsDone = false) => {
-    if (!doc) return;
+  const pick = (next: { date?: string; lang?: string }) => {
+    setDoc(null);
+    setError("");
+    if (next.date) setDate(next.date);
+    if (next.lang) setLang(next.lang);
+  };
+
+  // An override is per day (the same records in every language): made on the day shown, which
+  // is always the picker's. `goneIsDone`: DELETE answers 404 when the override is already gone,
+  // which is what Clear wanted.
+  const act = async (id: string, call: () => Promise<unknown>, goneIsDone = false) => {
     setBusy(id);
     setError("");
     try {
-      await call(doc.date);
+      await call();
     } catch (e) {
       if (!(goneIsDone && e instanceof AdminError && e.status === 404)) {
         setError(e instanceof Error ? e.message : "The change was refused");
       }
     } finally {
-      await load();
-      setBusy("");
+      setReads((n) => n + 1); // the read clears `busy`
     }
   };
-  const set = (id: string, action: EditionAction) => void act(id, (day) => setEditionOverride(session, day, id, action));
-  const clear = (id: string) => void act(id, (day) => clearEditionOverride(session, day, id), true);
+  const set = (id: string, action: EditionAction) => void act(id, () => setEditionOverride(session, date, id, action));
+  const clear = (id: string) => void act(id, () => clearEditionOverride(session, date, id), true);
 
   return (
     <>
       <AdminHead title="Edition" line={doc ? headLine(doc) : null}>
         <div className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="edition-day">Day</label>
-          <input id="edition-day" type="date" className="p-input w-auto" value={date} required onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <input id="edition-day" type="date" className="p-input w-auto" value={date} required onChange={(e) => e.target.value && pick({ date: e.target.value })} />
           <label className="sr-only" htmlFor="edition-lang">Language</label>
-          <select id="edition-lang" className="p-input w-auto" value={lang} onChange={(e) => setLang(e.target.value)}>
+          <select id="edition-lang" className="p-input w-auto" value={lang} onChange={(e) => pick({ lang: e.target.value })}>
             {Object.keys(LANG_NATIVE).map((code) => (
               <option key={code} value={code}>{langName(code)}</option>
             ))}
