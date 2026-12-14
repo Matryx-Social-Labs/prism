@@ -819,7 +819,7 @@
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
     var st = el.nextElementSibling;
-    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert">' + esc(dt('copyFailed')) + '</span>'; };
+    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert" data-open-string="T-046">' + esc(dt('copyFailed')) + '</span>'; };
   }
   function share(el) {
     var say = shared(el);
