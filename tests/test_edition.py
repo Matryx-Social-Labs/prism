@@ -45,7 +45,8 @@ REG = {
 def _row(n: int, slugs: list[str], subject: str | None = "own", at: dt.datetime = T) -> dict:
     """`subject` "own" gives the record a subject no other row has."""
     return {"id": str(uuid.UUID(int=n)), "source_slugs": slugs,
-            "subject_path": f"s{n}.x" if subject == "own" else subject, "first_seen_at": at}
+            "subject_path": f"s{n}.x" if subject == "own" else subject, "first_seen_at": at,
+            "last_updated_at": T}  # the same for all: a rank on it falls through to id
 
 
 def _ids(rows: list[dict]) -> list[str]:
@@ -185,14 +186,16 @@ def _line(lang: str, slug: str) -> dict:
 
 def test_with_no_lead_and_no_line_in_the_language_english_comes_first_then_the_first_code():
     # Arrange
-    with_english = _record("Prism line", "prism", [_line("hi", "c_hi"), _line("as", "d_kn"), _line("en", "b_en")])
+    with_english = _record("Prism line", "prism", [_line("hi", "c_hi"), _line("kn", "d_kn"), _line("en", "b_en")])
+    english_not_first_code = _record("Prism line", "prism", [_line("bn", "c_hi"), _line("en", "b_en")])
     without = _record("Prism line", "prism", [_line("ta", "d_kn"), _line("hi", "c_hi")])
 
     # Act
     ta, kn = headline("ta", with_english, None, REG), headline("kn", without, None, REG)
 
     # Assert
-    assert ta == {"text": "en line", "lang": "en", "outlet": "Outlet b"}
+    assert ta == headline("ta", english_not_first_code, None, REG) == {"text": "en line", "lang": "en",
+                                                                         "outlet": "Outlet b"}
     assert kn == {"text": "hi line", "lang": "hi", "outlet": "Outlet c"}, "no English: the first language code"
 
 
@@ -358,8 +361,6 @@ async def world():
 DAY = dt.date(2018, 3, 14)  # before any other test's records
 START, END = window(DAY)
 EPS = dt.timedelta(microseconds=1)
-
-
 
 
 async def _pair(world: World, s) -> list[str]:
