@@ -51,6 +51,13 @@ _RECORDS = text(
     FROM events WHERE id = ANY(CAST(:ids AS uuid[])) AND merged_into IS NULL
     """
 )
+_OVERRIDES = text(
+    """
+    SELECT o.event_id::text AS event_id, o.action, o.actor, o.created_at, e.title
+    FROM edition_overrides o JOIN events e ON e.id = o.event_id
+    WHERE o.date = :d AND e.merged_into IS NULL ORDER BY o.created_at, o.event_id
+    """
+)
 _PHOTO = text(f"SELECT img.image_url, img.slug FROM events e {report_photo_join('e')} WHERE e.id = CAST(:id AS uuid)")
 _UPSERT = text(
     """
@@ -82,18 +89,26 @@ def _counted(row, reg: dict[str, Outlet]) -> dict:
             "subject": row["subject_path"].split(".")[0] if row["subject_path"] else None}
 
 
-def select(rows, reg: dict[str, Outlet]) -> list[dict]:
-    """Most outlets first, then most languages, then the latest first seen, then id; from two
-    outlets up, at most SUBJECT_CAP a subject, at most EDITION_MAX. A quiet day prints fewer.
-    first_seen_at, not last_updated_at: Prism rewrites that on every rebuild, which reshuffled ties."""
+def ranked(rows, reg: dict[str, Outlet]) -> list[dict]:
+    """The records an edition may hold (two outlets up), most outlets first, then most languages, then
+    the latest first seen, then id. first_seen_at, not last_updated_at: Prism rewrites that on every
+    rebuild, which reshuffled ties."""
     counted = [r for r in (_counted(r, reg) for r in rows) if r["outlets"] >= RECORD_MIN_OUTLETS]
-    counted.sort(key=lambda r: (-r["outlets"], -r["languages"], -r["first_seen_at"].timestamp(), r["id"]))
-    chosen: list[dict] = []
-    per_subject: Counter[str] = Counter()
-    for r in counted:
+    return sorted(counted, key=lambda r: (-r["outlets"], -r["languages"], -r["first_seen_at"].timestamp(), r["id"]))
+
+
+def select(rows, reg: dict[str, Outlet], overrides: dict[str, str] | None = None) -> list[dict]:
+    """The ranking, at most SUBJECT_CAP a subject, at most EDITION_MAX. A quiet day prints fewer.
+    A founder's `overrides` (id -> pin | remove): a removed record is dropped; pinned ones lead, in the
+    rule's order, never held by the subject cap but counted toward it. A pin never makes a record eligible."""
+    overrides = overrides or {}
+    order = [r for r in ranked(rows, reg) if overrides.get(r["id"]) != "remove"]
+    chosen = [r for r in order if overrides.get(r["id"]) == "pin"][:EDITION_MAX]
+    per_subject: Counter[str | None] = Counter(r["subject"] for r in chosen)
+    for r in order:
         if len(chosen) == EDITION_MAX:
             break
-        if r["subject"] is None or per_subject[r["subject"]] < SUBJECT_CAP:
+        if overrides.get(r["id"]) != "pin" and (r["subject"] is None or per_subject[r["subject"]] < SUBJECT_CAP):
             per_subject[r["subject"]] += 1
             chosen.append(r)
     return chosen
@@ -188,9 +203,15 @@ async def build(db: AsyncSession, day: date, chosen: list[dict], reg: dict[str, 
     }
 
 
+async def overrides(db: AsyncSession, day: date) -> list:
+    """The day's pins and removes, oldest first, with the record's title."""
+    return (await db.execute(_OVERRIDES, {"d": day})).mappings().all()
+
+
 async def edition(db: AsyncSession, day: date) -> dict[str, dict]:
     reg = await outlets.registry(db)
-    return await build(db, day, select(await candidates(db, day), reg), reg)
+    pins = {o["event_id"]: o["action"] for o in await overrides(db, day)}
+    return await build(db, day, select(await candidates(db, day), reg, pins), reg)
 
 
 async def write_editions(db: AsyncSession, day: date, now: datetime) -> int:

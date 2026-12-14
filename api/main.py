@@ -101,7 +101,7 @@ ROUTERS = {
     "metered": [events.metered],
     "internal": [
         label.router, labeller.router, admin.router, admin_labellers.router, admin_controls.router,
-        admin_metrics.router, admin_marketing.router, admin_stories.router, grievances.admin,
+        admin_metrics.router, admin_marketing.router, admin_stories.router, grievances.admin, edition.admin,
     ],
 }
 # Internal routes are served but left out of the schema; the rest document the error envelope
