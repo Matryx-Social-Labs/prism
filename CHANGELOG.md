@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.135] - 2026-12-14
+
+### Fixed — a feed that prints a 12-hour clock with no AM or PM is read against the time we saw it, behind `PRISM_CLOCK12_FIX` (T-021-b)
+- **One publisher's feed (Amar Ujala) prints a 12-hour clock with no AM/PM**, hours 01 to 12 only. About a third of
+  its items (592 of 1,690 in 14 days) were stored about 12 hours early and dragged a record's "first reported" time
+  back; items printed in the midnight hour were stored 12 hours in the future.
+- **With the switch on, the collector reads such a time against the moment it saw the item.** An hour of 1 to 11
+  that is 12 or more hours old (and under 24) is read as PM; a "12:xx" in the future is read as midnight.
+- **`PRISM_CLOCK12_FIX` is `off`, `shadow` or `on`, default `off`.** Shadow logs one `pubdate_clock12` line a poll
+  and changes nothing. Stored rows are not repaired here (T-021-c). No migration, no API change.
+
 ## [0.0.141.133] - 2026-12-14
 
 ### Added — /admin/edition: a founder previews the day's edition, pins, removes and clears (T-038 phase 4)
