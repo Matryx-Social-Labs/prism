@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.175] - 2026-12-14
+
+### Changed — the search bench has its baseline, and reads the encrypted read-only address (T-037)
+Tools only; nothing served changes.
+- `tools/search_bench.py` accepts a read-only address carrying `sslmode=require` (asyncpg spells it
+  `ssl=`; passed through it failed at connect).
+- `tools/gold_search.jsonl`: an independent judge marked all 208 unjudged top-10 results (103 relevant,
+  105 not); no result is left unjudged.
+- Baseline on production, 236,455 live records, 100 queries: **MRR@10 0.288** — English 0.577 (n=50),
+  Hindi, Kannada, Malayalam, Odia and Tamil 0.000 (n=10 each); known-item 0.376 (n=30), entity 0.531
+  (n=33), cross-language 0.000 (n=37). **p95 1,383 ms**, p50 408 ms, over the public proxy (44 ms a round
+  trip). Both are under the task's bar (0.6, 200 ms), so phase 3 is needed.
+
 ## [0.0.141.174] - 2026-12-14
 
 ### Changed — no model call asks for perspectives or stance (T-004-b phase 2)

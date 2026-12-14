@@ -98,7 +98,8 @@ def apply_judgements(gold: list[dict], judgements: list[dict]) -> list[dict]:
 
 def _engine(url: str):
     # postgres://, postgresql:// and postgresql+asyncpg:// all name the same database.
-    url = "postgresql+asyncpg://" + url.split("://", 1)[1]
+    # asyncpg spells libpq's sslmode as ssl; passed through unchanged it is a TypeError at connect.
+    url = "postgresql+asyncpg://" + url.split("://", 1)[1].replace("sslmode=", "ssl=")
     # Startup settings, not SET: a rollback after a failed run would undo a SET.
     settings = {
         "statement_timeout": str(STATEMENT_TIMEOUT_MS),
