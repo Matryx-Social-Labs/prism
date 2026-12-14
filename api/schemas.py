@@ -123,10 +123,9 @@ class SearchResponse(FeedResponse):
 
 
 class CheckResponse(BaseModel):
-    # The record a pasted forward points at, or None: "no outlet we read has reported this". Never a verdict.
+    # The record a pasted forward points at, or None: this exact link, or these words, are in no report we hold
+    # (an AMP, mobile or shortened copy of a link is not matched). Never a verdict.
     item: FeedItem | None = None
-    # "url": the link IS one of the record's reports; "text": the closest record by the message's words.
-    matched: Literal["url", "text"] | None = None
 
 
 class LensOut(BaseModel):

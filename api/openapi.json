@@ -839,21 +839,6 @@
                 "type": "null"
               }
             ]
-          },
-          "matched": {
-            "anyOf": [
-              {
-                "enum": [
-                  "url",
-                  "text"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Matched"
           }
         },
         "title": "CheckResponse",

@@ -6,15 +6,16 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ## [0.0.141.147] - 2026-12-14
 
 ### Added — check a forward: a pasted link or message → the record that reported it (T-037 phase 4)
-`POST /api/v1/check` takes `{"url": …}` or `{"text": …}` (one of the two) and answers `{item, matched}`: the record
-as search serves it, with its outlet and language counts, or `item: null` — no outlet we read has reported it.
-Never a verdict of true or false. The page that uses it is T-060's.
+`POST /api/v1/check` takes `{"url": …}` or `{"text": …}` (exactly one) and answers `{item}`: the record as search
+serves it, with its outlet and language counts, or `item: null` — this link, or these words, are in no report we
+hold. Never a verdict of true or false. The page that uses it is T-060's.
 - **A link** is matched against the addresses of the reports we hold, after the same clean-up ingestion applies
-  (tracking parameters, `http`/`https`, host case, the fragment); `matched: "url"` says the link IS one of the
-  record's reports. It is never fetched. An AMP or mobile-host copy of a link does not match.
-- **A message** is matched by its six longest words (links dropped, punctuation stripped, words under three
-  characters ignored, Indian scripts kept whole) through the search, every word required; `matched: "text"` is
-  the closest record, not an identity. A message whose words are paraphrased returns nothing.
+  (tracking parameters, `http`/`https`, host case, the fragment); the newest record holding it wins. It is never
+  fetched. An AMP, mobile-host or shortened copy of a link does not match.
+- **A message** is matched by its six longest words (links, emoji and punctuation dropped, words under three or
+  over thirty characters ignored, Indian scripts kept whole) through the search, every word required, top row.
+  A message whose words are paraphrased returns nothing; one that takes over 3 seconds returns nothing too.
+  A NUL character is a 422.
 - One address may check 300 times a day (429 past it); a counting outage lets checks through.
 
 ## [0.0.141.145] - 2026-12-14

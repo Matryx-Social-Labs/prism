@@ -1617,8 +1617,6 @@ export interface components {
         /** CheckResponse */
         CheckResponse: {
             item?: components["schemas"]["FeedItem"] | null;
-            /** Matched */
-            matched?: ("url" | "text") | null;
         };
         /** CheckoutIn */
         CheckoutIn: {
