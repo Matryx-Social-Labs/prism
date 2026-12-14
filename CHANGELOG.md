@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.155] - 2026-12-14
+
+### Added — Design System v3: the layout system (T-082 phase 3a)
+Documents and reference pages only; nothing a reader sees changes until the screens are built.
+- **Five size classes and the shell** in `docs/design/v3/layouts/shell.md`: compact, medium, expanded, large and
+  xlarge; fixed tracks (margin, the 680 column, rail, detail); a 1600 cap that only photographs cross.
+- **The tablet tier (600 to 1023 wide) designed in its own right**: one masthead row with the five as words, a
+  40 px margin, the lens bar floating at the foot; a record shows who reported it beside the reading and a story
+  shows now beside then from 760 wide; under 480 px high nothing pins.
+- **Templates** in `docs/design/v3/layouts/templates.md` for the edition, the reading page, the list, settings and
+  the form. Hub, marketing and sign-in follow in phase 3b.
+- `DESIGN.md` rewritten for the five classes; README decisions 85 to 98; `measurements/phase-3a.md`
+  (1,224 page loads: no console error, no sideways scroll, no target under 44 px).
+
+### Fixed — in the v3 reference pages
+- On Today from 1024 to 1535 wide the five destinations over the photograph measured 1.19:1 at worst; the
+  photograph now fades under the masthead and they measure 4.6 or more.
+- In light, Today's desktop photograph no longer bleaches (from 1280); the story header's list no longer runs
+  12 px past a 320 px screen at 200% text; the share status line is on the record, the story and Today, and
+  moves the headline 0 px; Share can be clicked on Today's single-story view; one banner landmark a page.
+
 ## [0.0.141.150] - 2026-12-14
 
 ### Added — an embedding bench on the human gold sets, and its result: keep e5-base (T-020)

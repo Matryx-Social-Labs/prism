@@ -401,10 +401,10 @@ forced colours use no backdrop filter at all.
   it (phase 2a: worst 5.31 dark, 5.05 light). That margin holds only for the rim it was measured with
   (`component.seat.rim-width`, the lens rims, `clear.rim`): when one changes, the check prints a reminder and the
   pixels are measured again.
-- **Where it sits.** On a phone it floats at the foot over the content, at most the screen less 12 px a side; the
-  page's end padding clears the last row, and focus is never under it (Lines). On a screen under 480 px high it is
-  not pinned at all. From 1024 it docks at the end of the masthead, at most `component.bar.max-width-desktop`
-  (404) wide.
+- **Where it sits.** On a phone and at medium it floats at the foot over the content, at most the screen less 12 px a
+  side; the page's end padding clears the last row, and focus is never under it (Lines). On a screen under 480 px
+  high it is not pinned at all: under 1024 it takes its compact form on the masthead's first line. From 1024 it docks at the end of the masthead, at most
+  `component.bar.max-width-desktop` (404) wide.
 - **The compact form, by fit.** When the lens names do not fit the bar (a set too long for the width, a long
   translated name, 200% text), the bar becomes one full-width control in the same capsule: the chosen lens's shape
   and name, and a disclosure icon at the end, with no drop. It opens a sheet of plain rows that is the same radio
@@ -512,41 +512,68 @@ untokened duration.
 
 ## Size classes and the shell
 
-The size classes are spec 05's: compact under 600, medium 600 to 1023, expanded from 1024; width alone decides.
-**The full layout system is specified later in `docs/design/v3/layouts/` (phase 3).** Here is only what D has
-built and measured from 320 to 1920, in English, Hindi, Kannada and Urdu, with normal and worst-case data:
-nothing scrolls sideways.
+Five size classes, on `@container page`; width alone decides (spec 05). The whole system, with the tracks, margins,
+the phone on its side, right to left and 200% text, is [`docs/design/v3/layouts/shell.md`](docs/design/v3/layouts/shell.md);
+what each kind of page does with it is [`docs/design/v3/layouts/templates.md`](docs/design/v3/layouts/templates.md).
+Measured in [`docs/design/v3/measurements/phase-3a.md`](docs/design/v3/measurements/phase-3a.md): from 320 to 1920 no
+page scrolls sideways, the components sheet included (sweep after3: 1,224 loads, 0 sideways, 0 targets under 44).
 
-- **Under 375 px wide:** the five destinations sit closer and the bar's segments narrow, so both fit at 320.
-- **Up to 1023:** a masthead row of at least 48 px (`min-height`, never a fixed height). On a page that lists the
-  day: the wordmark, the day or the lens's scope (it may wrap to two lines; "reads {k} of {n}" never splits), and
-  the five, which never wrap and never scroll: destinations that do not fit at their target and gap move behind
-  **Menu**, and any that fits is shown. When Following is behind Menu, its count moves onto Menu. On a record page (a record, a story, one happening of the
-  edition, the End): the wordmark and **Menu**, which opens the five in a sheet, then the top bar
-  (back · `{k} of {n}` · Share).
-- **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day
-  or the scope, the five and the bar. A rail of `component.shell.rail` (264) where a page has one.
+| class | width | margin | the shell |
+|---|---|---|---|
+| compact | under 600 | `component.shell.gutter` (20) | the phone; under 375 the five sit closer and the bar's segments narrow |
+| medium | 600 to 1023 | `component.shell.margin-medium` (40) | one masthead row, the bar floating at the foot; every column at the masthead's start edge |
+| expanded | 1024 to 1279 | `component.shell.page-x` (72) | the 88 masthead with the bar docked; the rail |
+| large | 1280 to 1535 | 72 | as expanded; the detail pane; the scope on one line |
+| xlarge | from 1536 | `max(72, (w − 1600) / 2 + 72)` | as large inside `component.shell.max-width` (1600) |
+
+The edges are `component.shell.breakpoint.*` (600, 1024, 1280, 1536, and `two-track` 47.5rem), held in the JSON only:
+a custom property cannot sit in a query.
+
+- **Compact.** A masthead row of at least `component.shell.masthead-height` (48; `min-height`, never a fixed height).
+  On a page that lists the day: the wordmark, the day or the lens's scope (it may wrap to two lines; "reads {k} of
+  {n}" never splits), and the five, which never break inside the group and never scroll: destinations that do not fit at their target and gap move
+  behind **Menu**, and any that fits is shown; when Following is behind Menu, its count moves onto Menu. On a page
+  that shows one thing (a record, a story, one happening of the edition, the End): the wordmark and **Menu**, which
+  opens the five in a sheet, then the top bar (back · `{k} of {n}` · Share).
+- **Medium.** One masthead row on every page, at least `component.shell.masthead-height-medium` (3.5rem): the
+  wordmark, the day or the scope, and the five as words; no Menu, no navigation rail, no bottom tab bar. The five
+  never break inside the group; the whole group may move to a second line (fit decides; at 600 wide with 200% text in Kannada the group takes two rows on today, record, search and you: Open: phase 4b). A record or a story carries
+  the five and keeps the top bar (a `div`: the masthead is the page's one banner). The lens bar floats at the foot;
+  its Tab stop is the phone's, after the five, by design. Prose at most `component.shell.column`, lists and grids
+  across the margins, and every column at the masthead's start edge, never centred; from two-track (47.5rem) a record's
+  reading stands beside "Who reported it" at 1.6 : 1, a story's now beside then, and Today's photograph beside the
+  lead (Today keeps one track). Under two-track a record carries a plain "Who reported it" link with no number, and
+  Today's photograph is a 16:9 strip at most 360 high above the lead. 1023 to 1024 changes the composition on purpose.
+- **Under 480 px high, at any width under 1024,** nothing pins: the dock is gone, the compact bar sits on the masthead's
+  first line (the five take the second line before it does) and Today's headline comes before its photograph.
+- **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day or the
+  scope, the five and the bar docked at the end. A rail of `component.shell.rail` (264) where a page has a list of its
+  own; "rail" alone always means that list rail. To 1535 Today's photograph fades to a quarter under the masthead
+  (`component.photo.dissolve-under-masthead`), so the five over it hold 4.5:1; on Today's single-story view the
+  photograph starts below the top bar, so Share is never under it.
 - **From 1024, a modal sheet is centred** over the dimmed page (a task sheet, or any other sheet that opens there), all
   corners `primitive.radius.sheet`, at most `component.sheet.width` wide and `min(85vh,
   component.sheet.max-height-centred)` (720) tall; under 1024 it rises from the foot. The size class is a media
   query, not the page's container: a modal is in the top layer. A task sheet whose actions dismiss it (Not now,
   Cancel) has no Close of its own; focus starts on its title. Spec 02's panel from Following stays anchored and
-  non-modal from 600. Phase 3 places the centred sheet in the layouts.
+  non-modal from 600.
 - **From 1280:** a detail pane of `component.shell.detail` (400) where a screen puts something in it; the scope
   takes one line.
+- **From 1536:** the shell holds 1600, centred, and only the margins grow; nothing new fills the sides. A photograph
+  may still reach the screen's edge; its credit and every line of text stay inside the cap.
 - **Right to left by logical properties.** Every padding, margin and inset that has a side is set as
-  `inline-start` or `inline-end` (or `block-`), so an Urdu page mirrors; the rail, the detail pane and a bleeding
-  photograph keep the page margin at the screen's edge in both directions. A physical pair is allowed only with
-  its `[dir="rtl"]` or `:dir(rtl)` twin beside it (the languages' gaps, the timeline node, the masks).
+  `inline-start` or `inline-end` (or `block-`), so an Urdu page mirrors; the rail, the detail pane, a record's ledger
+  and a bleeding photograph keep the page margin at the screen's edge in both directions. A physical pair is allowed
+  only with its `[dir="rtl"]` or `:dir(rtl)` twin beside it (the languages' gaps, the timeline node, the masks).
 - **Every page** has one `h1`, which is its first heading (a rail's title is a label, not a heading); one
   `main`; a skip link first; and an accessible name on every `nav`. A field's placeholder text is never its label.
-- D designs no form of its own for medium: it uses the phone form up to 1023, which spec 05 rule 8 does not
-  allow. Phase 3 designs it.
 
 ## Reading measure
 
-Prose never runs wider than `component.shell.column` (680): body copy, the brief and its points. On a cover
-from 1024 the text column is `component.cover.text-width` (620). The count's sentence holds at most 15 characters
+Prose never runs wider than `component.shell.column` (680) at any size class: body copy, the brief and its points
+(phase 3a kept 680; an earlier plan's 640 / 68ch is superseded). Width never buys longer lines: at medium prose is
+`min(680, w − 80)` while lists, rows and grids span the margins (`w − 80`), and from two-track a record's reading is narrower still (396 px at 768, 563 at 1023, beside a
+ledger of at least `component.shell.rail`). On a cover from 1024 the text column is `component.cover.text-width` (620). The count's sentence holds at most 15 characters
 a line beside its figure (22 in another script or right to left).
 
 ## Density
@@ -560,7 +587,8 @@ The audit's limits (§6.1) bind every screen:
 - at most one chip row on a screen, on one line (it may wrap only at 200% text or 320 px wide);
 - no control covers another, and no separator is stranded at the end or start of a wrapped line;
 - at most two pinned bars at once, together at most 128 px of a 360 × 640 screen, and nothing pinned under
-  480 px high. A pinned bar that would pass 128 px sheds what it can: the language step's actions at 200% text keep
+  480 px high at any width (under 1024 the compact lens bar sits on the masthead's first line there). A side track that stays
+  sticky in its own track and covers nothing (the story's rail) is not a pinned bar. A pinned bar that would pass 128 px sheds what it can: the language step's actions at 200% text keep
   only the main action pinned and `Skip for now` ends the list; a bar still past 128 px is unpinned and ends its
   list. While audio plays on a phone's story page, Now playing takes the action bar's place (Ask returns when it
   stops), so it is never a third bar (`components/audio-player.md`). The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
@@ -571,7 +599,8 @@ The aims (audit §6.2) and the orchestrator's ruling 7 (at most 6 sizes and 9 st
 pieces of text (aim 24: missed; ruling 7: met), 12 controls (aim 12: met), 9 type styles (aim 8: missed on Today
 and the story), 6 sizes (aim 5: missed on Today and the record), one pinned bar of 58 px (met); the first
 headline at 35.4% (met), but at 46.7% on Today at 360 × 640 (missed). The whole scale has twelve steps against
-the audit's aim of eight. The misses are phase 3's.
+the audit's aim of eight. The misses were given to phase 3; 3a left the phone unchanged, so each is carried to 4b
+with its number (Open items).
 
 ## Numbers, coverage and state
 
@@ -635,9 +664,8 @@ the audit's aim of eight. The misses are phase 3's.
   keeps the width of its longest word in every language, and is busy in place with its word, `aria-busy` and
   `aria-disabled`. **Share does not toast:** it confirms with a status line in place, beside the
   control (`role="status"`), and reports a failure with one `role="alert"` line. Share is on a page once, in the
-  top bar; its line hangs under the bar and moves nothing (`components/share-card.md`). This is the v3 share
-  control as drawn on `record.html?f=1` and the phase 2d-ii pages; `record.html`, `story.html` and `today.html` keep
-  the earlier row, which moves the page, until phases 3 and 4a (Open items 4).
+  top bar; its line hangs under the bar and moves nothing (`components/share-card.md`). Since phase 3a every
+  top bar in D draws it (the record, the story, Today's single-story view and End).
 - **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
   hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
   then the language's own name when it is not the interface language, the outlet and the time. Reported speech
@@ -699,7 +727,8 @@ T-046's words.
 1. **The founder's phone test of the droplet** on a mid-range Android: its cost there is unmeasured (system.md
    §7). If a phone needs it, the cheaper form crossfades two pre-painted rim layers by opacity.
 2. **Still to come, by phase** (T-082): 2c partly built components; 2d new components; 3 layouts and templates
-   (`docs/design/v3/layouts/`); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews and the reshoot. Phase
+   (`docs/design/v3/layouts/`: 3a wrote the shell and the templates for the kinds D draws; 3b adds the hub, marketing
+   and sign-in templates); 4a the gallery (`docs/design/v3/gallery/`); 4b the reviews and the reshoot. Phase
    2a's frame components and phase 2b's reading components are in `docs/design/v3/components/`; their measurements
    are in `docs/design/v3/measurements/` (`phase-2a.md`, `phase-2b.md`).
 3. **For the founder:**
@@ -716,18 +745,22 @@ T-046's words.
      `Today's edition, stories 2 to {n}`), while a story is what runs over days (Voice);
    - (T-038) an outlet name's language (Type: every outlet name carries `lang`): the data does not carry it, so
      D marks a name in Latin letters `lang="en"` and leaves whose lines unmarked (a11y M3);
-   - (3) the medium size class;
-   - (3) the wordmark overflows at 200% text on a 320 px screen on every page (`.wm` does not wrap: 335 px wide in
-     320; in Urdu it is clipped at the start). It was so before phase 2c (a11y M5); the masthead's layout is phase
-     3's;
+   - (3) ~~the medium size class~~: closed in 3a ([`layouts/shell.md`](docs/design/v3/layouts/shell.md));
+   - (3) ~~the wordmark overflows at 200% text on a 320 px screen~~ (a11y M5): closed; measured in 3a's baseline at 0 px
+     in English and Urdu on Today, the record, the story and search (`measurements/phase-3a.md`);
    - (T-084) a photograph's `alt` is its credit alone ("Photograph: {outlet}"), because the API carries no caption:
      it says who, not what, so 1.1.1 is not met until the caption arrives (photograph.md Open 3; a11y M7);
-   - (3) the light photograph at desktop still bleaches (review M13): the side and foot ramps turn the picture's
-     reading side and lower third to milk. A fourth form (the record band's shorter side ramp, light only) is to be
-     drawn and measured on five photographs or more, a bright one among them, before it is ruled; the phone and
-     pane masks are fixed (the credit on the ground);
-   - (3) a lens set wider than `component.bar.max-width-desktop` takes the compact form on desktop too, and the
-     full lens set already is; whether desktop gives the bar more room is phase 3;
+   - (3) ~~review M9 and L8~~: closed as built in 3a, no change (`directions/d/review.md`). M9: 176 px is the chosen
+     comp's and §Type's `hero-d`, and the day already sits 28 px after the wordmark. L8: the edition line stays after
+     the rows (`pages/today.md`); above the cover it would push the headline and row 2 down on every phone;
+   - (3) ~~the light photograph at desktop bleaches (review M13)~~: closed in 3a. From 1280, in light, Today's cover
+     takes the record band's shorter ramps: over the 21 photographs at 1440 the share shown at its own tone went 0.26 →
+     0.41 and the headline stays at least 5.14. From 1024 the same ramps put the headline at p5 2.04, so 1024 to 1279
+     keeps the cover's mask: with the masthead fade it reads at least p5 4.78 (least 3.55: large type, 3:1 holds);
+   - (3) ~~H2, six lenses break the desktop masthead~~ (QA): holds as built. At 1024, 1280 and 1440 the five stay one
+     312 × 44 row in the 88 masthead, nothing scrolls sideways, and six lenses take the compact form, 139 wide;
+   - (3) ~~whether desktop gives the bar more room~~: closed in 3a, it does not (R6). A lens set wider than
+     `component.bar.max-width-desktop` takes the compact form on desktop, by fit; six lenses do at 1024, 1280 and 1440;
    - (4a) values in D's CSS with no token yet: the timeline node, the in-bar ring's inset and
      corners, the sheet's maximum height, the toast's offset above the bar;
    - (4a) every state a component spec marks "not yet drawn in D" (in `docs/design/v3/components/`): the gallery
@@ -737,6 +770,21 @@ T-046's words.
    - (T-046) spec 01's Copy line says "Record, lens and coverage do not appear" in reader copy, while the bar is
      named "Lens": the reader vocabulary is T-046's to settle;
    - (T-084) the live API's lens ranking must not reorder anything once a lens is chosen: a T-084 blocker.
-   - (3, 4a) Share's hanging status line is drawn only on `record.html?f=1` and the 2d-ii pages; on `record.html`,
-     `story.html` and `today.html` the earlier row still moves the `h1` (132 → 156 px at 390) and Share (at 1440)
-     when the failure line shows (`components/share-card.md` Open 7).
+   - (3) ~~Share's status line on the story page only~~: closed in 3a. It hangs under the top bar on the record, the
+     story and Today's views; pressing Share moved the `h1` 0 px in 50 of 50 loads, and the line clears the heading
+     by at least 5 px at every width measured (320 at 200% text, 390, 768) (`components/share-card.md`; its Open 8, the alert inside the status,
+     stays open for the 4a screen-reader pass);
+   - (4b) the scores' misses that phase 3 was given, each unchanged by 3a (the phone is untouched): Today's pieces of
+     text 37 (aim 24); type styles 9 on Today and the story (aim 8); sizes 6 on Today and the record (aim 5); the first
+     headline on Today at 360 × 640 at 46.7% (limit 40%). Open: carried to 4b;
+   - (4b) the phone on its side: the first headline in Hindi and Urdu at 41 to 42% (a story, 667 × 375; Urdu 41% at
+     844 × 390) and in Kannada at 50 to 52% (a record and a story, 667 × 375, the five on a second line), and 640 × 360 a record and a story at 52 to 53%, 568 × 320
+     a record 44%, a story 46%, Today 42%; limit 40%.
+     Open: carried to 4b (`layouts/shell.md`);
+   - (4b) Today's first headline at 600 to 759: 43% at 600 × 900 and 42% at 759 × 900 (limit 40%), the cost of the
+     16:9 photograph strip that keeps heads in frame. Open: carried to 4b;
+   - (T-083) spec 05 still allows `9+` on Following; v3 forbids it (`components/navigation.md`; ruling P9), and its
+     "height is not consulted" meets F2's under-480-high form (spec 05 is not edited);
+   - (4b) an Urdu headline inside an English page aligns to the page's start edge, as the tokens.css rule builds it
+     (critic L2); the empty band beside Today's hero figure at 1440 (critic L6);
+   - (T-040) margin tokens per class: only `margin-medium` exists (`layouts/shell.md`).

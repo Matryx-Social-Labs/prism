@@ -116,7 +116,7 @@
   // ---- The own shell (spec 05): the wordmark and Menu, the way back, one column; no lens bar, no Share ----
   function own(main, sheets) {
     return '<div class="shell" data-kind="record"><a class="skip" href="#main">' + esc(t('skip')) + '</a>' + UI.mast({ current: null }, '') +
-      '<header class="tbar">' + UI.back('backToday') + '</header><div class="shell-grid no-detail"><div class="col"><main id="main" class="page" tabindex="-1">' + main + BUSY_ST + '</main>' +
+      '<div class="tbar">' + UI.back('backToday') + '</div><div class="shell-grid no-detail"><div class="col"><main id="main" class="page" tabindex="-1">' + main + BUSY_ST + '</main>' +
       UI.footer() + '</div></div>' + UI.menu({}) + (sheets || '') + '</div>';
   }
   function checks(items, no) { return '<ul class="gl' + (no ? ' gl--no' : '') + '">' + items.map(function (g) { return '<li' + lx(g) + '>' + (no ? '' : icon('check', 'i--s')) + '<span>' + U.figs(g) + '</span></li>'; }).join('') + '</ul>'; }

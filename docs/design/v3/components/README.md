@@ -213,8 +213,8 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
     `aria-hidden`. The credit (and on the cover "{k} of {n}") stands on flat ground: on a phone and in the pane the
     mask (`component.cover.dissolve`, `component.cover.dissolve-pane`) is gone where its line starts; a page's CSS
     names a mask by its token's custom property, never a literal (the token check fails otherwise). A failed load
-    is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) is
-    phase 3's ([`photograph.md`](photograph.md)).
+    is the no-photograph form; the credit goes, "{k} of {n}" stays. The light photograph at desktop (review M13) was
+    closed in 3a from 1280 only (F1; [`photograph.md`](photograph.md)).
 
 Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
 
@@ -224,14 +224,14 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
     `Change {setting}`. Rows abut in a ledger, a hairline between them meeting the column's edges; a group is a
     section rule and its name, `component.settings.group` above it; `Sign out` is quiet words, last and apart
     ([`settings-row.md`](settings-row.md)).
-43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Phase 3 confirms it.
+43. **No lens bar on `/you` or onboarding** (R3): nothing there is read by a lens. Open: phase 3b (sign-in and onboarding) confirms it.
 44. **A choice in a settings row applies at once and is announced; a choice in a task sheet waits for its action**
     (R4). On `/you` a switch, a select and single choice rows (`Email`, `Theme`) save on the press, `Saving…` in a
     status line there from the start (a switch's `Saving…` is drawn on the board only; on the page only `Time` shows it) (Theme, which is local, says its chosen option's name: decision 58); `Read the news in` and the explanation's kinds wait for `Save` or `Turn on`
     ([`form-inputs.md`](form-inputs.md)).
 45. **A switch pressed with no permission does not move** (R5): it opens the explanation (blocked: its blocked
     form) and turns on only when permission is granted. From Following's panel the panel closes first, then the
-    sheet opens (not yet built: phase 3). How a gated switch is exposed: decision 55.
+    sheet opens (not yet built: Open: T-083). How a gated switch is exposed: decision 55.
 46. **Chosen times and policy hours are in the text voice** (R6): `07:30`, `22:00`, `IST` in a setting or a
     sentence. Mono stays for provenance times; this narrows decision 28's "mono is for times only".
 47. **A confirmation is said in place** (R7): `Alerts are on.` as a `role="status"` line where the offer stood or at
@@ -245,7 +245,7 @@ Phase 2d-i (orchestrator rulings R1 to R14 and the critic's hybrid, 2026-12-12):
     States and rule 8). After a grant too, which differs from spec 03 rule 7: put to the founder
     ([`notification-explanation.md`](notification-explanation.md), "Differs from spec 03").
 51. **Desktop `/you` is one `component.shell.column` column without a rail** (R11). The rail is the one question
-    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3 adds it. Where the column stands:
+    put to the founder (request 20261212-150156-T-082); if he wants it, phase 3b adds it (Open: phase 3b). Where the column stands:
     decision 56.
 52. **The language step's actions stay in reach** (hybrid row 6, fixes 7 and 8): on a phone pinned at the foot,
     opaque and the screen's full width; past 128 px, decision 57; nothing pinned under 480 px high; from 1024 the
@@ -324,8 +324,8 @@ Phase 2d-ii (orchestrator rulings R1 to R21 and the critic's hybrid, 2026-12-12;
     stay left to right.
 70. **Share is on a page once, in the top bar; its status line hangs under the bar and moves nothing** (R11, hybrid
     row 12): `Link copied` in a `role="status"`, a failure in a `role="alert"`; the phone's action bar holds Ask alone.
-    In D the hanging line is scoped to the story page (`record.html?f=1`); `record.html` without `f`, story and today
-    stay as on origin/dev until phase 3 (amended by the fix round, F7).
+    Since phase 3a the hanging line is on every top bar in D: the record, the story, Today's single-story view and End
+    (`share-card.md` Open 7, closed).
 71. **Share cards are dark, in v3 words, with no photograph** (R4, R5, R9, R17; request 20261212-182324 answered
     `dark`): the headline fitted from `component.card.head` (88) down to `.head-min` (40), its label tight under it,
     one foot row of `Reported by {k} outlets in {l} languages` (or `One source so far` with its ring) and the wordmark;
@@ -382,18 +382,63 @@ Phase 2d-ii, fix round after the reviews (rulings F1 to F25, 2026-12-14):
     `Try again` to the row's play control; the bar going to the clip's play control; paid on `/plus` to `Your plan`;
     `Keep listening` keeps it.
 
+Phase 3a, the layout system (rulings P1 to P12 and R1 to R9, 2026-12-14; [`../layouts/shell.md`](../layouts/shell.md),
+[`../layouts/templates.md`](../layouts/templates.md)):
+
+85. **Medium is one masthead row on every page** (R1): the wordmark, the day, the five as words, no Menu, on a 40
+    margin; the five never break inside the group, and the whole group may move to a second line when it does not
+    fit (fix round, a11y M3: at 600 it does on Today, search and `/you`, not on a record or a story). Why: it keeps the phone's own row; a navigation
+    rail costs the column and adds icons, and a two-row desktop masthead squeezed into 600 is spec 05 rule 8's
+    "expanded form squeezed".
+86. **At medium the lens bar floats at the foot; under 480 px high nothing pins** (R2, amended by 95). Why: one
+    placement learned on the phone, with content behind the glass; nothing is pinned on a short screen. Its Tab stop
+    is the phone's (after the five, before `main`), not its seat at the foot: kept by design (a11y M2).
+87. **Today keeps one track at every medium width** (R3). Why: rows beside the lead at 1023 would jump back under it
+    at 1024; from two-track only the photograph moves beside the lead.
+88. **A record's reading stands beside "Who reported it" (1.6 : 1), and a story's now beside then, from 47.5rem**
+    (R4). Why: the evidence is the product, and the rem edge keeps one column at 200% text. The default built; put to
+    the founder as the one question.
+89. **Under 47.5rem a record carries a plain "Who reported it" link with no number** (R5). Why: the count is never a
+    link, and a link that repeats the count prints one number twice in a screenful.
+90. **From 1024 up the layout keeps d/'s, with the 1600 cap at xlarge; six lenses take the compact form by fit** (R6).
+    Why: the desktop is the founder's chosen direction; the day stays beside the wordmark and the bar's 404 cap stays.
+    Amended by the fix round: Today's photograph changes from 1024 (94, 97, 98), and R8 moves Today's five 24 px at
+    1279 → 1280 (429 → 453). The change of composition at 1023 → 1024 is deliberate: medium is its own tier.
+91. **At xlarge only a photograph crosses the cap, to the screen's edge; text stays inside** (R7). Why: a photograph
+    cut at the cap ends in a hard edge on the black and reads as a card.
+92. **The masthead's date and lens line keep their lines** (R8): `UI.fit` no longer flattens the scope. Why: the fit
+    had overwritten them as plain text after 150 ms, so the layout depended on timing.
+93. **Margins and tracks are the critic's table with a 40 medium margin** (R9): `component.shell.margin-medium` (40),
+    `masthead-height-medium` (3.5rem), `max-width` (1600) and the `breakpoint` group (600, 1024, 1280, 1536,
+    `two-track` 47.5rem, held in the JSON only). Why: rem edges move with text size, and one fixed medium value sits
+    between the phone's 20 and the desktop's 72.
+94. **The light record-band ramps on Today's photograph apply from 1280 only** (fix F1, amends M13's "from 1024").
+    Why: from 1024 they put Today's headline at p5 2.04 over the worst of 21 photographs; 1024-1279 keeps the cover's
+    mask and reads at least p5 4.78.
+95. **Under 480 px high, at any width under 1024, nothing pins** (F2): the compact bar sits on the masthead's first
+    line, the five take the second line before it does, and Today puts the headline before the photograph. Why: on a
+    phone on its side the first headline sat at 86% of the screen (Today, 667 × 375) and the bar at the page's foot.
+96. **At medium every column starts at the masthead's start edge; none is centred** (F3, R9). Why: a centred column
+    at 1023 (x 172 under a masthead at 40) jumped to the start edge at 1024, so the page had two alignments.
+97. **On Today's single-story view from 1024 the photograph starts below the top bar** (F4). Why: raised over the
+    bar it covered Share; raised above the picture the bar's "1 of 6" fell to 3.79, so the picture moved, not the text.
+98. **From 1024 to 1535 Today's photograph fades to a quarter under the masthead** (F5, `--mask-mast-d`,
+    `component.photo.dissolve-under-masthead`). Why: AA is a fixed rule; the five over the photograph were at p5 1.19
+    (worst of 21, 1024 dark). This changes the chosen desktop by the least that passes (worst now 4.87); filed as a request to the founder (see the task file's Result — phase 3a).
+
 ## Size classes
 
-DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them. Every spec uses these
-five names:
+DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them; the whole system is
+[`../layouts/shell.md`](../layouts/shell.md). Every spec uses these five names (phase 3a, ruling P1). Specs written
+before 3a say "compact-narrow" for the compact class under 375 and "expanded-wide" for large and xlarge; read them so.
 
 | class | width | what DESIGN.md fixes |
 |---|---|---|
-| compact-narrow | under 375 | the five sit closer, the bar's segments narrow (`component.lens-key.width` narrow override) |
-| compact | 375 to 599 | the phone form |
-| medium | 600 to 1023 | **phase 3** designs it; until then D uses the phone form, which spec 05 rule 8 does not allow |
+| compact | under 600 | the phone form; under 375 the five sit closer, the bar's segments narrow (`component.lens-key.width` narrow override) |
+| medium | 600 to 1023 | one masthead row with the five, no Menu; the 40 margin; the bar floating at the foot (under 480 px high, compact in the masthead and nothing pinned); two tracks on a record and a story from 47.5rem |
 | expanded | 1024 to 1279 | the 88 px masthead, the bar docked, the rail |
-| expanded-wide | from 1280 | the detail pane; the scope on one line |
+| large | 1280 to 1535 | the detail pane; the scope on one line |
+| xlarge | from 1536 | as large inside the 1600 cap |
 
 ## The template
 
@@ -408,7 +453,7 @@ Every spec has exactly these sections, in this order. Aim for 120 to 200 lines.
 4. **Variants.** Each variant, when it is used, what differs.
 5. **States.** A table with a row for each of: default, hover, pressed, focus, disabled, busy, selected, empty,
    error. Every row is filled, or reads "does not apply" with the reason.
-6. **Sizes per size class.** The five classes above. Medium may say "phase 3" only where DESIGN.md defers it.
+6. **Sizes per size class.** The five classes above. Medium says what phase 3a decided ([`../layouts/shell.md`](../layouts/shell.md)); where 3a did not, it says "Open:" with an owner.
 7. **Content rules and limits.** Maximum lengths (only those DESIGN.md or D fix; never an invented number),
    truncation or wrap, Devanagari, Kannada, Urdu and right to left, the worst cases.
 8. **Accessibility.** Role, accessible name, keyboard, focus ring, target size and gap, contrast pairs by token

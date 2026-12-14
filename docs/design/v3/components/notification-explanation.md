@@ -97,7 +97,7 @@ DOM (`d/ui-2d.js` `explSheet`, `kinds`, `explActs`, `blockedSheet`, `emailSheet`
 |---|---|
 | compact-narrow | the foot sheet at the full width; the offer's two buttons stack when they cannot share a line |
 | compact | the foot sheet at the full width; the title, the kinds, the fact line and both actions without scrolling at 390 × 844 (brief §1) |
-| medium | the foot sheet until phase 3 |
+| medium | the foot sheet (phase 3a kept it; the centred sheet is from 1024) |
 | expanded | centred, at most `component.sheet.width` and `min(85vh, component.sheet.max-height-centred)` |
 | expanded-wide | as expanded; the offer under the story's header in the story's column |
 
@@ -178,7 +178,7 @@ with no second screen.
    edited.
 2. **Blocked's actions**: see "Differs from spec 03" below.
 3. **R5 from Following's panel** (the panel closes, then the sheet opens) is not built here: the story page's
-   panel is phase 2c's; phase 3 wires it, the gallery (phase 4a) draws it.
+   panel is phase 2c's; T-083 wires it (Open: T-083), the gallery (phase 4a) draws it.
 4. **Not drawn**: `Alerts are on for this story.` (permission already granted), the save error above the actions,
    the end block's opener (spec 01): gallery, phase 4a.
 5. **Open: string for T-046**: `/you`'s cannot-notify lines (`… by email`; spec 03 gives fragments only), `{zone}`

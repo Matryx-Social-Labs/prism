@@ -90,7 +90,7 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, no figcapti
 |---|---|
 | compact-narrow | as compact; the bare figure shrinks below its step (measured target 280 × 151 at 320, phase-2b §2) |
 | compact | one column; photograph at `component.cover.photo-height`; no quote with a photograph; target 350 × 113 at 390 |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact (728 × 76 at 768) |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) (728 × 76 at 768) |
 | expanded | the photograph top right at `photo-height-desktop`, dissolving left and down; text column `component.cover.text-width`; the quote shows |
 | expanded-wide | the cover's two parts: text left, the photograph and the rows right; the lead brief shows (target 620 × 179 at 1440) |
 
@@ -170,4 +170,4 @@ Wrong:
 - The lead's story line (`Part of · {story} · {d} developments`) is on spec 01's items; the cover prints it only
   in the sequence (T-051).
 - Hover and pressed: not yet drawn in D: gallery, phase 4a.
-- The light photograph at desktop still bleaches (review M13): [`photograph.md`](photograph.md) Open, phase 3.
+- The light photograph at desktop still bleaches (review M13): closed in 3a from 1280 (F1), see [`photograph.md`](photograph.md).

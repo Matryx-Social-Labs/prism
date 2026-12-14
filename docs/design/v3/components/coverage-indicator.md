@@ -80,7 +80,7 @@ words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
 |---|---|
 | compact-narrow | as compact; the span line wraps by item, each a 44 px line box |
 | compact | Who reported it on a story opens in a sheet from the foot; on a record it is a section after the brief and the photograph band (pages/record.md) |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | the record's two columns: who reported it as the right-hand ledger |
 | expanded-wide | as expanded; the cover's lead brief adds "Who reported it · {k} outlets" |
 

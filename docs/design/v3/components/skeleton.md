@@ -79,7 +79,7 @@ its table is not used).
 |---|---|
 | compact-narrow | the blocks' widths are shares of the column, so they fit at 320 ([phase-2b.md](../measurements/phase-2b.md) §4: Today loading, 0 px sideways scroll) |
 | compact | as compact-narrow |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | in the column the content takes (`component.shell.search-column` on search) |
 | expanded-wide | as expanded; no pane skeleton |
 

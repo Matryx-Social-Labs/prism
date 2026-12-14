@@ -122,7 +122,7 @@ switch `button.sw` and choice group `fieldset.chs` placed in the ledger. Inside 
 |---|---|
 | compact-narrow | under 375 (`@container page`) a row's value, select or `Change` goes under its name (`.lr` but an onward row); a switch keeps its capsule at the row's end, the native form, so a long story name wraps beside it (critic M6); at 320 with 200% text nothing scrolls sideways ([phase-2d-i.md](../measurements/phase-2d-i.md)) |
 | compact | the value or control at the row's end; a list value and a `Change` row's value under the name |
-| medium | phase 3 (R10): measured at 768, not designed; until then as compact |
+| medium | as compact, on the 40 px margin; `/you`'s one 680 column starts at the masthead's start edge (phase 3a: [`../layouts/shell.md`](../layouts/shell.md), [`../layouts/templates.md`](../layouts/templates.md)) |
 | expanded | one `component.shell.column` column at the page's start edge (x 72 at 1440), no rail, no lens bar (R3, R11, decision 56) |
 | expanded-wide | as expanded |
 
@@ -226,8 +226,8 @@ Urdu names in a value at 3x; that VoiceOver reads `Change Read the news in` as o
    for it); a name for `Time` that says it is the daily edition's (a11y L4; no string). Row strings in the Hindi,
    Kannada and Urdu frames stay English (R9). Answered: `On` / `Off` (V-40).
 3. **The rail on desktop** (critique §3 row 1): put to the founder in request 20261212-150156-T-082. If he wants it,
-   phase 3 adds it. Until then the column starts at the page's start edge with nothing beside it (decision 56).
-4. **Medium and the column's width**: phase 3 (R10).
+   phase 3b adds it (Open: phase 3b). Until then the column starts at the page's start edge with nothing beside it (decision 56).
+4. **Closed in 3a: medium and the column's width.** One 680 column at the masthead's start edge on the 40 margin (F3; templates.md).
 5. **`Get Plus`** on the Free plan row is not drawn (Plus checkout is hidden today, spec 02); deletion in the product
    is T-057's.
 6. **`Saving…` and the failure for a switch, an onward row and Email in the page** are drawn on the board only (the

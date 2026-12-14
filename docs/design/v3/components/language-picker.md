@@ -93,7 +93,7 @@ choice rows (`UI.choices`): question 1 single, question 2 multiple.
 |---|---|
 | compact-narrow | one column; the foot pinned at 121 px tall at 320; at 320 × 640 with 200% text the full foot would be 157 px, so the foot holds `Continue …` alone, pinned, 105 px (its label on two lines, the action at y 548 to 628 of 640) and `Skip for now` ends the list; the heading hyphenates (`lan-` / `guages`) |
 | compact | one column; the foot 69 px at 390; at 390 with 200% text the main action alone, 105 px |
-| medium | phase 3 (R10); until then as compact |
+| medium | as compact, on the 40 px margin; the split is not drawn at medium. Open: phase 3b (sign-in and onboarding) |
 | expanded | the split; the foot 44 px; the sheet centred at most `component.sheet.width` |
 | expanded-wide | the split; `Continue` ends 459 px from the top at 1440 × 900 |
 
@@ -188,6 +188,6 @@ Other open items:
    value" on `/you`; the board says Save reads `Saving…` in the sheet: the gallery settles which (phase 4a).
 4. **Closed: focus back on the select** after `Read Prism in` changes on `/you` (spec 04): D reloads with `#ui` and
    focuses the select on load (ruling F10).
-5. **The one-time offer** on an English page (spec 04 "The offer") is not in this batch: phase 3.
-6. **Medium**: phase 3 (R10).
+5. **The one-time offer** on an English page (spec 04 "The offer") is not in this batch (Open: phase 3b).
+6. **Medium**: Open: phase 3b (onboarding's own layout).
 7. **Open: string for T-046**: Hindi strings beyond D's drafts stay English (R9); none invented.

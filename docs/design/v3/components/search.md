@@ -85,7 +85,7 @@ named "Selected result".
 |---|---|
 | compact-narrow | the input 144.7 × 56 at 320 ([phase-2b.md](../measurements/phase-2b.md) §2); the query scrolls inside it when longer |
 | compact | the input 214.7 × 56 at 390; no pane; a result opens its page |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact (592.7 × 56 at 768) |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) (592.7 × 56 at 768) |
 | expanded | the field at 76 px in the `component.shell.search-column` column; no pane |
 | expanded-wide | as expanded (616.7 × 56 at 1440), and the pane |
 
@@ -175,7 +175,7 @@ Wrong:
 4. **D differs from this spec:** D names Clear "Clear", not "Clear search"; the pane stays after the footer in the
    DOM. Phase 4a.
 5. **How a query runs** (on Enter or as typed), and what the results do after Clear (D leaves them), are not decided
-   in D. Phase 3.
+   in D. Open: T-083.
 6. **Closed: the field's error.** The edge stays the `ink-3` hairline; the error is words in a pre-existing
    `role="alert"` under the field, with `aria-invalid` and `aria-describedby` on the input (ruling R4 4A; the 2 px
    edge means chosen only). Its rules are [`form-inputs.md`](form-inputs.md)'s; no page uses it on search.
