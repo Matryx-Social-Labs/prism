@@ -52,7 +52,7 @@ function EditionItem({ item, busy, onSet, onClear }: {
         ) : (
           <Quiet>No outlet headline in this language</Quiet>
         )}
-        <span className="p-count">
+        <span className="p-count whitespace-normal">
           {item.pinned && <strong>Pinned</strong>}
           {item.pinned && " · "}
           {counts(item.outlets, item.languages)}
@@ -156,9 +156,9 @@ export default function EditionAdminPage() {
                     <Link href={`/story/${r.id}`} className="underline-offset-4 hover:underline" style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>
                       {r.title ?? r.id}
                     </Link>
-                    <span className="p-count">{counts(r.outlets, r.languages)}{r.subject && ` · ${r.subject}`}</span>
+                    <span className="p-count whitespace-normal">{counts(r.outlets, r.languages)}{r.subject && ` · ${r.subject}`}</span>
                   </div>
-                  <button type="button" className="p-btn p-btn--secondary p-btn--sm" disabled={busy === r.id} onClick={() => set(r.id, "pin")}>Pin</button>
+                  <button type="button" className="p-btn p-btn--secondary p-btn--sm justify-self-start" disabled={busy === r.id} onClick={() => set(r.id, "pin")}>Pin</button>
                 </li>
               ))}
             </ul>
@@ -170,9 +170,9 @@ export default function EditionAdminPage() {
                 <li key={o.event_id} className="grid gap-2 border-b py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" style={{ borderColor: "var(--line)" }}>
                   <div className="grid min-w-0 gap-1">
                     <span style={{ font: "var(--t-title-s)", color: "var(--ink)" }}>{o.title ?? o.event_id}</span>
-                    <span className="p-count">{o.action === "pin" ? "Pinned" : "Removed"} by {o.actor} · {at(o.created_at)}</span>
+                    <span className="p-count whitespace-normal">{o.action === "pin" ? "Pinned" : "Removed"} by {o.actor} · {at(o.created_at)}</span>
                   </div>
-                  <button type="button" className="p-btn p-btn--secondary p-btn--sm" disabled={busy === o.event_id} onClick={() => clear(o.event_id)}>Clear</button>
+                  <button type="button" className="p-btn p-btn--secondary p-btn--sm justify-self-start" disabled={busy === o.event_id} onClick={() => clear(o.event_id)}>Clear</button>
                 </li>
               ))}
             </ul>
