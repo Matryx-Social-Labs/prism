@@ -56,8 +56,9 @@ no translated quote.
 **The story it belongs to (`#f-story`).** "Part of" as the section head, the story's name (a 44 px link to the
 story), its developments in words and counts, and Follow (outlined; its word says the state, Follow or Following).
 
-**Actions.** Ask (the filled control) and Share. Share confirms with a status line in place, beside it, and a
-failed copy is one `role="alert"` line; it never toasts.
+**Actions.** Ask (the filled control) alone; Share is on the page once, in the top bar (phase 3a). Share confirms
+with a status line hanging under the top bar, which moves the page 0 px, and a failed copy is one `role="alert"` line
+in it; it never toasts.
 
 ## Motion
 
@@ -104,7 +105,11 @@ no quotes, no section; one outlet, "One source so far"; no photograph, no band.
   47.5rem two tracks at 1.6 : 1 (R4): the reading beside the ledger (at least `component.shell.rail`, 264); the
   photograph heads the ledger beside the headline and bleeds to the screen's edge, and Who reported it runs under
   it, level with the brief's rule; with no photograph the header spans both tracks. The reading is 396 px at 768 and
-  563 at 1023. Open for the founder: beside, or one column with the link ([`../layouts/shell.md`](../layouts/shell.md)).
+  563 at 1023 (arithmetic on `layout.css`). Each count is printed once on the first screen: from 47.5rem the ledger's
+  "{k} of the {n} outlets" line and the brief note's figure are hidden, so the hero keeps "{k} of {n}" and the list's
+  heading keeps "{n} reports" (fix F6; at 768 × 1024 each count once). Under 480 px high (a phone on its side) nothing
+  pins and the first headline starts at 38% at 667 × 375 and 36% at 844 × 390 in English; in Kannada at 667 × 375 at
+  50 to 52% (Open, carried to 4b). Open for the founder: beside, or one column with the link ([`../layouts/shell.md`](../layouts/shell.md)).
 - Xlarge web (from 1536): as from 1024 inside the 1600 cap; the photograph runs to the screen's edge, its credit
   inside the cap.
 - Native app: one column on a phone, the two-column split on a tablet in landscape.
@@ -145,8 +150,8 @@ default; `at` is held to the clip's own length; `play` wins over `clip=ended`; n
 
 - **Share is on the page once, in the top bar** (spec 06 rule 10). The actions row loses its Share; the status line
   hangs under the top bar at its end, so `Link copied` or the failure moves the page 0 px (it used to push the
-  headline down). The rule is scoped to this page: `record.html` without `f`, `story.html` and `today.html` are as on
-  origin/dev. On a phone the foot bar holds `Ask · {n} reports` alone, filled.
+  headline down). Since phase 3a the same line hangs on `record.html`, `story.html` and Today's single-story view and
+  End (`components/share-card.md`, Open 7 closed). On a phone the foot bar holds `Ask · {n} reports` alone, filled.
 - **The wall** (`wall=1`): a closer reading chosen and its free allowance spent. In the reading's place, under its
   label: `You have read 10 of 10 free closer readings today` (a state line), `Plus opens every reading on every story.
   The reader view of this story stays open, with its reports and quotes.`, then `Get Plus` and `Back to the reader

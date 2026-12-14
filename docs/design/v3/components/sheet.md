@@ -102,7 +102,7 @@ inside and ends on the scrim. Focus returns to the control that opened it.
 |---|---|
 | compact-narrow | the full width, top corners `primitive.radius.sheet`, bottom corners square on the screen's edge, from the foot; the body scrolls past the maximum height. Measured 320 wide at 320 |
 | compact | as compact-narrow up to `component.sheet.width` (390 wide at 390), then centred at that width at the foot ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews) |
-| medium | the foot sheet until phase 3 designs medium; spec 02's anchored panel from 600 |
+| medium | the foot sheet (phase 3a kept it); spec 02's anchored panel from 600 |
 | expanded | a modal sheet centred over the dimmed page, all corners `primitive.radius.sheet`, at most `component.sheet.width` and `min(85vh, component.sheet.max-height-centred)`; measured a 520 × 416 box at x 460, y 242 in a 1440 × 900 window and at x 252, y 176 in 1024 × 768, exactly centred ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal) |
 | expanded-wide | as expanded |
 

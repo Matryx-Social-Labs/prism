@@ -125,7 +125,10 @@ of four digits (`5,695 developments`) wraps whole in the span line.
   let Who reported it be drawn open; the width earns more as now-beside-then and the date gutter.
 - **Medium (600 to 1023, phase 3a).** The five in the masthead row, the top bar under it, the 40 margin. Under
   47.5rem one column as the phone. From 47.5rem now | then at 7 : 5 and the days in their gutter
-  (`component.timeline.day-gutter`, 136) beside the line. No list rail under 1024.
+  (`component.timeline.day-gutter`, 136) beside the line. No list rail under 1024. Under 480 px high nothing pins;
+  the first headline starts at 39% at 667 × 375 and 38% at 844 × 390 in English (Hindi and Urdu 41 to 42% at 667 × 375, Urdu
+  41% at 844 × 390, Kannada 50 to 52% at 667 × 375: Open, carried to 4b; `layouts/shell.md`). Share's status line hangs under the top bar and
+  moves the page 0 px (`components/share-card.md`).
 - **Xlarge (from 1536).** As 1440, inside the 1600 cap; nothing fills the sides.
 - **App.** As the phone, with the native top bar and the bar as the native control below.
 

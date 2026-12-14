@@ -96,7 +96,8 @@ Urdu mirrors the block, the refund line (`Refund` at the left end), the choice r
 - Phone web: one column; the cancel sheet from the foot, its foot pinned.
 - Desktop web: one `component.shell.column` column at the page's start edge (as `/you`, decision 56); the cancel sheet
   centred.
-- Medium (600 to 1023, phase 3a): one 680 column centred inside the 40 margins; the cancel sheet from the foot.
+- Medium (600 to 1023, phase 3a): one 680 column at the masthead's start edge on the 40 margin, not centred (fix F3);
+  the cancel sheet from the foot.
 - Xlarge (from 1536): as 1440 inside the 1600 cap.
 - The app: read-only (below).
 

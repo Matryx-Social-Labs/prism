@@ -80,7 +80,7 @@ after the final review). From 1024: all corners `primitive.radius.sheet`, at mos
 |---|---|---|
 | compact-narrow | the foot sheet, the full width (320 at 320), top corners `primitive.radius.sheet`, bottom corners square ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews) | none: the modal sheet with Close |
 | compact | the foot sheet, the full width (390 at 390) | none: the modal sheet |
-| medium | the foot sheet until phase 3 | anchored, from 600 |
+| medium | the foot sheet (phase 3a kept it) | anchored, from 600 |
 | expanded | centred: a 520 × 416 box at x 252, y 176 in 1024 × 768 ([phase-2c.md](../measurements/phase-2c.md), Task sheet and centred modal) | anchored |
 | expanded-wide | centred: at x 460, y 242 in 1440 × 900 | anchored |
 

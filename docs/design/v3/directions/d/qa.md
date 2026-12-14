@@ -254,8 +254,9 @@ Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (befor
 
 ## Disposition in phase 3 (T-082, 2026-12-14)
 
-Numbers from `.context/t082-p3/findings-before.md` and `findings-after.json` (six lenses: Health, Policy and Energy
-appended to `DATA_READINGS.lenses` by a route patch, `lens=energy`; no shipped file names a sixth lens).
+Numbers from `.context/t082-p3/findings-before.md` and `findings-after.json` (six lenses: three entries appended to
+`DATA_READINGS.lenses` by a route patch, the last a stand-in sixth lens in scratch files only; no shipped file names a
+sixth lens).
 
 - H2: closed in D by DESIGN.md §Material (the compact form, by fit); refuted as built, no change in phase 3. Today
   at 1024, 1280 and 1440 with six lenses: the five (`nav.dests-nav`) are one row, 312 × 44 at y 22 to 66, inside the

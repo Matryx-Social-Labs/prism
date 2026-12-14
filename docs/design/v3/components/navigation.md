@@ -84,7 +84,8 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | class | rule |
 |---|---|
 | compact (under 600) | masthead row (wordmark, the day) and the five's row; or wordmark and Menu, then the top bar; the lens bar floats at the foot. Under 375 the five set closer; a destination that does not fit at its target and gap moves behind Menu, and any that fits is shown |
-| medium (600 to 1023) | one row on every page, at least `component.shell.masthead-height-medium` (3.5rem), on `component.shell.margin-medium` (40): the wordmark, the day or scope beside it, the five as words at the end; no Menu. The five move whole to a line of their own when they do not fit (measured: English and Kannada at 600; 768 at 200% text, masthead 146 high). A record or a story keeps the top bar under it. The lens bar floats at the foot; under 480 px high it takes its compact form at the row's end and nothing is pinned (measured at 844 × 390: masthead 58, 0 px pinned) |
+| medium (600 to 1023) | one row on every page, at least `component.shell.masthead-height-medium` (3.5rem), on `component.shell.margin-medium` (40): the wordmark, the day or scope beside it, the five as words at the end; no Menu. The five never break inside the group; the whole group may move to a second line when it does not fit (measured: at 600 on Today, search and `/you`, not on a record or a story, which keep them in row one; 768 at 200% text, masthead 146 high). A record or a story keeps the top bar under it. The lens bar floats at the foot |
+| under 480 px high (any width under 1024) | nothing pins: the dock is gone, the compact lens bar sits on the masthead's first line and the five take the second line before it does (under 600 the five always keep their own line). Measured: 0 px pinned at 844 × 390, 667 × 375 and 568 × 320; the bar on the first line at 568 × 320 |
 | expanded (1024 to 1279) | one row of `component.shell.masthead-height-desktop`: wordmark, the day or scope (may take two lines), the five, the lens bar docked at the end (at most `component.bar.max-width-desktop`); the rail where a page has one |
 | large (1280 to 1535) | as expanded; the scope on one line; the detail pane (`component.shell.detail`) where a screen fills it |
 | xlarge (from 1536) | as large, inside `component.shell.max-width` (1600) |
@@ -93,9 +94,10 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
 
 ## Content rules and limits
 
-- **Never clip, never wrap, never scroll.** The five keep one line. Under 600, destinations that do not fit move
-  behind Menu; at medium the five move whole to a line of their own (open: whether they can wrap inside that line at
-  600 with 200% text is not measured; `layout.css` allows it). Any that fits is shown, so a short word later in the row is not hidden behind a long one. None is scrolled out of
+- **Never clip, never break inside the group, never scroll.** The five keep one line; the whole group may move to a
+  second line. Under 600, destinations that do not fit move behind Menu; at medium the group moves whole to a line of
+  its own (open: whether it breaks inside that line at 600 with 200% text is not measured; `layout.css`'s wrap allows
+  it as a last resort). Any that fits is shown, so a short word later in the row is not hidden behind a long one. None is scrolled out of
   sight. Menu's sheet always holds all five. When Following is behind Menu, its count moves onto Menu.
 - The wordmark is never cut, never "Prism" alone. The scope may take two lines; "reads {k} of {n}" never splits.
 - The way back names its destination in full; it wraps inside its control rather than shrink below the target.
@@ -109,14 +111,16 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
 ## Accessibility
 
 - **Landmarks.** One `header` for the masthead, the five in a `nav` named "Primary" (translated), the rail a `nav`
-  named by its label, the top bar a `header`; every `nav` named. One `h1` per page, never in the frame.
+  named by its label, the top bar a plain `div` (phase 3a fix F11: the masthead is the page's one banner; measured at
+  768, one banner on each of the seven pages, where the record, story, `/plus` and `/account` had two); every `nav` named. One `h1` per page, never in the frame.
 - **Names.** The wordmark's name is the address. A destination's name is its word; Following with a count is named
   "Following, {k} stories moved", the count hidden; Menu carrying that count says the same words in its name. Menu
   is `aria-haspopup="dialog"`.
 - **Keyboard and order.** Focus order is DOM order: the skip link, the wordmark, Menu or the five (and on a page
   that shows one thing, the top bar), then the lens bar, then `main`. Measured at 768: skip, wordmark, the five,
   (on a record: Back, Share), the lens bar, `main`, the phone's order. The lens bar follows the masthead on every
-  page, though on a phone it is drawn at the foot (README decision 5). Menu opens a modal dialog; Escape closes it
+  page, though on a phone and at medium it is drawn at the foot (README decision 5): its Tab position is the phone's
+  by design, not its seat (a11y M2, kept; decision 86). Menu opens a modal dialog; Escape closes it
   and focus returns to Menu.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
   `primitive.radius.ring`, with its `semantic.{theme}.ground` halo (`primitive.stroke.ring-halo`). Measured

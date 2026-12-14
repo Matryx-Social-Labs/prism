@@ -93,7 +93,8 @@ page's start edge (`match-parent`, decision 27). Shot in Hindi and Urdu at 390.
   hairline, then the questions. At 320 with 200% text nothing scrolls sideways; the heading hyphenates.
 - Desktop web (from 1024): the heading `primitive.fontSize.8`; paid (3) beside Free (2) with a hairline at Free's start
   edge; the action hugs its words. One filled action on the screen.
-- Medium (600 to 1023, phase 3a): the phone's order in one 680 column centred inside the 40 margins; paid and Free
+- Medium (600 to 1023, phase 3a): the phone's order in one 680 column at the masthead's start edge on the 40 margin,
+  not centred (fix F3); paid and Free
   stay stacked; the upgrade sheet rises from the foot.
 - Xlarge (from 1536): as 1440 inside the 1600 cap.
 - The app: no `/plus` in v0.1 (below).

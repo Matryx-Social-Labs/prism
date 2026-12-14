@@ -15,7 +15,8 @@ Extra width buys margin, the evidence beside a record, a page's own list, or not
 
 ## The five size classes
 
-Width alone decides the class (spec 05: height is not consulted, so a phone held sideways is medium).
+Width alone decides the class (spec 05: height is not consulted, so a phone held sideways is medium, or compact
+under 600 wide). Height decides one thing only: under 480 px high nothing pins.
 
 | class | width | what it is |
 |---|---|---|
@@ -61,13 +62,15 @@ There is no 12-column grid. A page is built from these tracks and nothing else.
 
 | class | margin | column and tracks | masthead | lens bar |
 |---|---|---|---|---|
-| compact | `gutter` 20 | one column, `w − 40` | `masthead-height` (48) least; two rows on a page that lists the day; the wordmark and Menu on a page that shows one thing, then the top bar | floats at the foot, at most the screen less 12 a side |
-| medium | `margin-medium` 40 | one column, `min(680, w − 80)`; centred on search, `/you`, `/plus` and `/account`. From 47.5rem: the record's reading beside its ledger at 1.6 : 1 (ledger at least `rail`), a story's now and then at 7 : 5 with the day gutter, Today's photograph beside the lead | one row, `masthead-height-medium` (3.5rem, 56 px) least: the wordmark, the day or scope, the five as words; no Menu. The five take a line of their own when they do not fit | 480 px high or more: floats at the foot. Under 480 high: the compact form at the end of the masthead row, in the flow |
+| compact | `gutter` 20 | one column, `w − 40` | `masthead-height` (48) least; two rows on a page that lists the day; the wordmark and Menu on a page that shows one thing, then the top bar | floats at the foot, at most the screen less 12 a side; under 480 px high compact on the masthead's first line, nothing pinned |
+| medium | `margin-medium` 40 | prose at most 680 (`min(680, w − 80)`); lists, rows and two-track grids span the margins (`w − 80`, 943 at 1023). Every column starts at the masthead's start edge; none is centred (F3). From 47.5rem: the record's reading beside its ledger at 1.6 : 1 (ledger at least `rail`), a story's now and then at 7 : 5 with the day gutter, Today's photograph beside the lead | one row, `masthead-height-medium` (3.5rem, 56 px) least: the wordmark, the day or scope, the five as words; no Menu. The five never break inside the group; the whole group may take a second line | 480 px high or more: floats at the foot. Under 480 high: the compact form on the masthead's first line, in the flow; nothing pinned |
 | expanded | `page-x` 72 | column 680 (cover text 620, search 760); a record 1.6 : 1; the rail 264 where a page has a list of its own | `masthead-height-desktop` (88): the wordmark with the day or scope, the five, the bar | docked at the masthead's end, at most `component.bar.max-width-desktop` (404); the compact form by fit |
 | large | 72 | as expanded; the detail pane 400 where a page fills it; Today in two parts | 88; the scope on one line | as expanded |
 | xlarge | `max(72, (w − 1600) / 2 + 72)` | as large, inside the 1600 cap; a photograph still reaches the screen's edge | 88, inside the cap | as expanded |
 
-Medium's column formula and margin are the critic's table with the 40 margin (R9). At xlarge the margin has no token:
+Medium's column formula and margin are the critic's table with the 40 margin (R9). The column's x is the masthead's
+at every width: 40 at 768 and 1023, then 72 at 1024, which is the margin's own step between medium and expanded, not a
+re-alignment. At xlarge the margin has no token:
 it is the formula on `component.shell.max-width` and `page-x`. From 1536 to 1599 the cap is inert and the page is
 exactly large; the cap bites from 1600.
 
@@ -86,19 +89,34 @@ The lens bar floats at the foot over the content.
 - **Masthead: one row on every page (R1).** The wordmark, the day or the scope beside it as on the phone (it wraps
   before anything else), and the five as words at the row's end. No Menu at medium, on any page: a record or a story
   carries the five as a page that lists the day does (spec 05 rule 4), and keeps the top bar under the masthead.
-- **The five move whole.** When they do not fit beside the wordmark they take a line of their own (English and
-  Kannada at 600; at 768 with 200% text). Fit decides, by flex wrap, never a breakpoint.
+- **The five never break inside the group; the whole group may move to a second line.** When they do not fit beside
+  the wordmark they take a line of their own (at 600 on Today, search and `/you`, where the scope takes the room; not on
+  a record or a story; at 768 with 200% text). Fit decides, by flex wrap, never a breakpoint. The masthead's height
+  therefore differs between pages at 600 (56 or 92): accepted (a11y M3), the order of the five never changes.
 - **No navigation rail** (R1): it costs the column and adds icons. **No two-row desktop masthead squeezed into
   600** (R1). **No bottom tab bar** on the web (P11).
 - **The lens bar (R2).** On a screen 480 px high or more it floats at the foot, as on the phone (at 768 × 1024 the
-  dock is 348 wide). Under 480 px high it leaves the foot and sits in its compact form at the end of the masthead row,
-  in the flow; nothing is pinned.
+  dock is 348 wide). Under 480 px high see "The phone on its side". Its Tab stop stays the phone's (after the five,
+  before `main`), not its seat at the foot: kept by design (a11y M2), so the order is the same at every width.
+- **Columns start at the masthead's edge.** Search, `/you`, `/plus` and `/account` put their 680 column on the 40
+  margin at the start, as Today, the record and the story do (F3, R9); none is centred.
 - **Margin:** 40 on every page, and the top bar's controls stand on it.
 - Nothing in the masthead is pinned at any height; it scrolls with the page.
 
 ### Expanded, large and xlarge (from 1024)
 
-From 1024 up nothing in d/ changed in phase 3a except the 1600 cap (R6). One 88 px masthead holds the wordmark with
+From 1024 up d/'s layout stands (R6), with four changes. The 1600 cap at xlarge. R8 keeps the masthead's date and
+lens line on their lines, so Today's five sit after the widest lens line and move 24 px at 1279 → 1280 (429 → 453).
+Today's photograph fades to a quarter under the masthead from 1024 to 1535 (`component.photo.dissolve-under-masthead`,
+`--mask-mast-d`, F5): AA for the five is a fixed rule. Over the 21 photographs in the data the worst of the five, p5,
+was 1.19 at 1024 and is 4.87 at 1024 (the least of every width and theme); this is the least change to the chosen desktop that passes; from 1536 the
+five clear the photograph as built (4.69 light). The light record-band ramps on Today's photograph apply from 1280
+only (F1), and on Today's single-story view the photograph starts below the top bar (F4), so Share is never under it.
+
+The step from 1023 to 1024 is a deliberate change of composition, not a stretch: the 88 masthead with the bar docked,
+the 72 margin, and the lead gaining its quote and brief. Medium is its own tier (critic M4, ruled).
+
+One 88 px masthead holds the wordmark with
 the day or scope beside it, the five, and the bar docked at the end, at most 404 wide. A lens set that does not fit
 the docked bar takes the compact form by fit; six lenses take it at 1024, 1280 and 1440 (R6, P6). The masthead does
 not give the bar more room. The list rail (264) appears where a page has a list of its own; from 1280 the detail pane
@@ -107,12 +125,14 @@ not give the bar more room. The list rail (264) appears where a page has a list 
 ### What pins, and the limits
 
 - At most two pinned bars, together at most 128 px of a 360 × 640 screen (DESIGN.md Density).
-- **Nothing is pinned on a screen under 480 px high** (R2), at any width. At medium the bar moves into the masthead
-  row; on a phone under 480 high it sits in the flow at the page's foot.
+- **Nothing is pinned on a screen under 480 px high** (R2, P4), at any width: under 1024 the dock is gone and the
+  compact bar sits on the masthead's first line; from 1024 the bar is docked in the masthead, which scrolls.
 - **A sticky side track is not "pinned"** unless it covers content (P4): the story's rail at 264 sits in its own track
   and may stay sticky.
-- Measured after the build: the largest pinned sum on any page at any width was 104 px; at medium 58 (the floating
-  bar); at 844 × 390, 0.
+- Measured after the fix round (sweep after3, 1,224 loads): the largest pinned sum was 104 px (320 × 640 at 200%
+  text); at medium 58 (the floating bar); 0 at 844 × 390, 667 × 375, 568 × 320 and from 1024.
+- **One banner.** The masthead is the page's one `header`; the top bar is a plain `div` (F11). Measured at 768: one
+  banner on each of the seven pages.
 
 ## The xlarge cap
 
@@ -126,29 +146,43 @@ not give the bar more room. The list rail (264) appears where a page has a list 
 
 ## The phone on its side
 
-A phone held sideways (844 × 390 in the measurements) is medium by width and short by height:
+A phone held sideways is short by height and compact or medium by width (568 × 320, 667 × 375, 844 × 390 in the
+measurements). Under 480 px high, at any width under 1024 (F2):
 
-- the masthead is one row with the compact lens bar at its end (measured 58 high), and nothing is pinned;
-- Today's photograph sits beside the lead, never above it (the width is past 47.5rem);
-- a record and a story take their two tracks (past 47.5rem);
+- nothing pins: the dock is gone;
+- the compact lens bar sits on the masthead's first line, after the wordmark and the day; the five move to a second
+  line before the bar does (under 600 they always keep their own line). At 568 × 320 the bar is on the first line (it
+  was at the page's foot, y 3,162). When everything fits, the bar is drawn before the five but Tab reaches the five
+  first (visual order wordmark, day, bar, five);
+- Today puts the headline before the photograph; past 47.5rem the photograph sits beside the lead;
+- a record and a story take their two tracks past 47.5rem;
 - a sheet rises from the foot (the centred sheet is from 1024 wide).
+
+The first headline against the 40% rule, English, before → after F2: Today 86% → 34% at 667 × 375, 29% at 844 × 390;
+a record 51% → 38%, 36%; a story 58% → 39%, 44% → 38%. **Open, carried to 4b:** a story in Hindi and Urdu at
+667 × 375 at 41 to 42%, Urdu at 844 × 390 at 41%; a record and a story in Kannada at 667 × 375 at 50 to 52% (the
+five take the second line: masthead 102 plus the top bar 56 leave no room). Outside the done-when and also over 40%:
+640 × 360 a record and a story 52 to 53%; 568 × 320 a record 44%, a story 46%, Today 42%.
 
 ## Right to left
 
 Every side is a logical property (`inline-start`, `inline-end`), so an Urdu page mirrors whole: the five sit at the
 row's left end, a photograph bleeds to the left edge, a record's ledger is on the left, the rail on the right. Every
 side track keeps the page margin at the screen's edge in both directions. A mask that is a physical gradient has its
-right-to-left twin beside it: `component.cover.dissolve-desktop-rtl` is new in 3a for the medium cover. Measured at
-768: Urdu mirrors, Hindi is unchanged.
+right-to-left twin beside it: `component.cover.dissolve-desktop-rtl` is new in 3a for the medium cover, and the
+record's photograph at medium uses the same pair (`--mask-cover-d` and `--mask-cover-d-rtl`, F8). The masthead fade
+(`--mask-mast-d`) runs top to bottom, so one token serves both directions. Measured at 768: Urdu mirrors, Hindi is
+unchanged.
 
 ## 200% text
 
 - Rows use `min-height` and sizes are rem, so 200% text grows the masthead and rows; at 768 the medium masthead grows
   to 146 high and the five take their own line.
-- The two-track edge is in rem, so at 200% text every medium page keeps one column, and Today keeps the phone cover.
+- The two-track edge is in rem, so at 200% text every medium page keeps one column, and Today keeps the phone cover
+  with its photograph (at 768 with 200% text the headline starts at 36%: kept, critique fix 9 not taken).
 - The px breakpoints do not move with text: a 768 window at 200% text is still medium.
-- At 320 with 200% text: no page scrolls sideways (the components sheet does, 42 px, in the baseline too), and two
-  targets under 44 remain on search in Urdu, both in the baseline.
+- At 320 with 200% text: nothing scrolls sideways, the components sheet included (42 px before the second coder,
+  0 after), and no target is under 44 (the search field in Urdu was 39 wide, now 220).
 
 ## References
 
@@ -167,13 +201,13 @@ for 600 to 1023; ruling R1 rejected it after the comps.
 | desktop | Threads | https://mobbin.com/screens/870f7eae-bc5b-47e4-8aa1-c24e3764fbd4 | content capped to one width, the rest empty | the floating plus |
 | desktop | Uxcel (article) | https://mobbin.com/screens/14786aaf-e5c6-4706-bf93-28951c72718f | the side card is the first thing to drop when narrow | the upgrade and badges |
 | desktop | Matter | https://mobbin.com/screens/ec7d4ed6-bee0-474b-8efa-0391295af579 | a quiet labelled rail beside the reading | the excerpts |
-| desktop | Substack (article) | https://mobbin.com/screens/748e369a-1f0e-444f-a010-dd66dafd23bb | the column centred on the page | the icon-only rail |
+| desktop | Substack (article) | https://mobbin.com/screens/748e369a-1f0e-444f-a010-dd66dafd23bb | one reading column on a wide page | the icon-only rail; its centring (F3: Prism starts the column at the margin) |
 
 ## Right and wrong uses
 
 Right:
 - A 768 window: the wordmark, the day and the five in one 56 px row on a 40 margin, the bar floating at the foot.
-- A phone on its side: the same row with the compact bar at its end, nothing pinned.
+- A phone on its side: the compact bar on the masthead's first line, the five after it, nothing pinned.
 - A 1920 screen: the page laid out as at 1600, centred, the cover photograph running to the screen's edge.
 - An Urdu page at medium: the five at the left end of the row, the photograph bleeding left.
 
@@ -182,6 +216,7 @@ Wrong:
 - A second column of prose, a related-reading rail or anything new added past 1600 to fill the sides.
 - Text, a credit or a control crossing the cap.
 - A sticky masthead or a floating bar on a screen under 480 px high.
+- A column centred at medium while the masthead starts at the margin.
 - A breakpoint that changes the five or the bar where fit should decide.
 
 ## For the mobile app
@@ -210,9 +245,10 @@ Wrong:
   the brief at about 45 characters a line at 768), or keep one column at the full measure with a link?
 - Margin tokens per class: the plan named `component.shell.margin-{compact..xlarge}`; the build added only
   `margin-medium`. Compact uses `gutter`, expanded and large `page-x`, xlarge a formula.
-- Whether the five can wrap inside their own line at 600 with 200% text: layout.css allows it; not measured.
-- The first headline's position at 768 × 1024 and 844 × 390 against the 40% rule: not in the 3a sweep.
-- The record's photograph at medium dissolves through `--mask-cover-d` left to right but `--mask-band-d-rtl` right to
-  left (`layout.css`): not a mirrored pair. Intended or not is not recorded.
-- Today's photograph at 200% text keeps the phone cover with the band on top; the critic asked for it to be removed
-  (critique fix 9). Not built, not ruled.
+- Whether the five break inside their own line at 600 with 200% text: `layout.css`'s wrap allows it as a last
+  resort; not measured.
+- **Carried to 4b: the phone on its side** in Hindi, Urdu and Kannada (41 to 52%, above).
+- **Carried to 4b: Today's first headline at 600 to 759** is at 43% at 600 × 900 and 42% at 759 × 900 (limit 40%),
+  the cost of the photograph's 16:9 strip that keeps heads in the frame (F7).
+- Closed: the first headline at medium, 768 × 1024: Today 10.8%, a record 13.7% (critic L9). The record's photograph
+  mask is now a mirrored pair (F8). Today keeps its photograph at 200% text (ruled in the fix round).

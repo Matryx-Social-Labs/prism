@@ -309,5 +309,6 @@ Chromium, every photograph in `shared/data.js` on Today's cover, 21 of them).
   0.05 luminance) went from 0.26 to 0.41 on average and the box's mean luminance from 0.643 to 0.531 (the pictures'
   own: 0.316); the brightest (own 0.55) 0.781 → 0.703, the cover's own Amarinder Singh 0.677 → 0.534 (kept 0.19 →
   0.34). The headline over the photograph is at least 5.14 (was 8.21) on all 21. Dark is unchanged by M13 (F5's masthead fade, 1024-1535, is both themes'). Medium keeps the
-  desktop cover's mask: with these ramps the headline fell to 1.73 at 1023, as built it is at least 3.9 at 1023
-  and 4.82 at 768 over the 21 (large type, 3:1).
+  desktop cover's mask: with these ramps the headline fell to 1.73 at 1023, as built, measured over the headline's box, it is at
+  least 3.9 at 1023 and 4.82 at 768 over the 21; measured over its glyph lines (the phase 3a critic, L3) the least at
+  1023 is 9.41. Large type either way (3:1).

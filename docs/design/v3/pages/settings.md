@@ -147,8 +147,8 @@ in Hindi, Kannada and Urdu at 390 and on the board.
   search start theirs (x 72 to 752 at 1440; Urdu 688 to 1368), not centred, no rail (the rail is put to the
   founder, request 20261212-150156-T-082); sheets centred. The step splits from 1024: question 1 and the actions at
   the start, the list beside them, `Continue` ending 459 px from the top at 1440 × 900. Medium (600 to 1023, phase
-  3a): one 680 column centred inside the 40 margins (before 3a it stood at the start with up to 323 px empty at the
-  end), the five in the masthead row; sheets still rise from the foot under 1024. Xlarge (from 1536): as 1440 inside
+  3a): one 680 column at the masthead's start edge on the 40 margin, not centred (fix F3; x 40 at 768 and 1023, then
+  72 from 1024, the margin's step), the five in the masthead row; sheets still rise from the foot under 1024. Xlarge (from 1536): as 1440 inside
   the 1600 cap.
 - iOS Safari outside the Home Screen and in-app browsers cannot notify: the offer opens `Get told by email`.
 - The app: the same rows and sheets; the system's prompt and settings in place of the browser's (below).
@@ -174,7 +174,7 @@ in Hindi, Kannada and Urdu at 390 and on the board.
 - **Native parts.** The ledger as an iOS `List` (plain) or a Compose `LazyColumn` with dividers; switches, selects and
   choice rows as form-inputs.md's native note; sheets as `.sheet` / `ModalBottomSheet`; the step's foot in the
   bottom safe-area bar.
-- **Tablet.** One centred column, as the web's medium; no rail.
+- **Tablet.** One column at the start edge, as the web's medium; no rail.
 - **Re-measure on a device**: the step's foot against 128 px at the largest Dynamic Type and font scale; rows and the
   sheet with both actions in view at that size; Urdu and Malayalam names at 3x; that the OS prompt follows `Turn on`
   with nothing between; VoiceOver and TalkBack names (`Change Read the news in`, `Alerts for {story}`).

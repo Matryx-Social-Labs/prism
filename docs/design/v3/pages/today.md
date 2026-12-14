@@ -58,7 +58,7 @@ its attribution is one form: the speaker, their role, then the outlet and time.
 last, Next becomes End. Next and End are the only filled controls.
 
 **The End (`.td-end`).** "You're up to date" (35 px phone, 58 desktop; 28 / 44 in another script), then the date, "6 of 6", "updated 14:21";
-the follow prompt and its two buttons; then a recap of all six rows (counts, Read marks, lens marks), then the
+the follow prompt and its two buttons (no "Share edition": Share is in the top bar, its status line hanging under it); then a recap of all six rows (counts, Read marks, lens marks), then the
 chart. Desktop: the closing words stay left, held in view, the six sit right.
 
 **States.** One status element per area, present from first paint; the product writes each state's words into
@@ -123,13 +123,21 @@ a photograph (phase-2b §9).
   the day's rows sit under it, then the edition line. The sequence keeps the photograph right and puts the brief
   under it, the way to the record and the story on the left. 1024 to 1279 keeps one column with the bar in the mast.
 - Medium web (600 to 1023, phase 3a): one masthead row (the wordmark, the day or scope, the five; no Menu) on the
-  40 margin; the bar floats at the foot, and under 480 px high sits compact at the row's end, nothing pinned. One
-  track at every medium width (R3). Under 47.5rem the phone's cover, the photograph above. From 47.5rem the lead's
+  40 margin; the bar floats at the foot. Under 480 px high, at any width under 1024, nothing pins: the compact bar
+  sits on the masthead's first line and the headline comes before the photograph (first headline at 34% at 667 ×
+  375, 29% at 844 × 390). One track at every medium width (R3). Under 47.5rem the phone's cover, the photograph
+  above it at its own 16:9 up to 360 high (fix F7: heads kept on all 21 photographs at 759, cut on 6 before; the
+  cost, the first headline at 43% at 600 × 900 and 42% at 759 × 900, is Open, carried to 4b). From 47.5rem the lead's
   text at the start (58% of the column, the whose line at 72%), the photograph beside it at the end, 62% wide and
   `component.cover.photo-height-medium` (360) tall, dissolving through `component.cover.dissolve-desktop` and bleeding
   to the screen's edge; the rows under the lead, as at 1024; the count at the phone's size. A cover with no
-  photograph and the sequence keep the phone form. Least contrast over the photograph at medium: the headline 8.7
-  light, 5.2 dark; the whose line no longer meets it ([phase-3a.md](../measurements/phase-3a.md)).
+  photograph and the sequence keep the phone form. Over the photograph at medium the headline is large type (35
+  px): least 9.41 at 1023 over the 21 photographs, measured on its glyph lines (the phase 3a critic, L3). The whose
+  line ends on the ground 5 to 14 px before the photograph's box (760 to 1023; en, hi, ur, kn), at 5.27 light and
+  5.83 dark ([phase-3a.md](../measurements/phase-3a.md)). From 1024 to 1535 the photograph fades to a quarter
+  under the masthead, so the five over it hold 4.5:1 (least p5 4.87 over the 21); the light record-band ramps apply
+  from 1280 only. On the single-story view from 1024 the photograph starts below the top bar, so Share is never
+  under it. The change of composition at 1023 → 1024 is deliberate: medium is its own tier.
 - Xlarge web (from 1536): as from 1280, inside the 1600 cap; the photograph runs past the cap to the screen's edge,
   the text and the credit stay inside.
 - Native app: the same three views as one stack with a paged sequence (below).

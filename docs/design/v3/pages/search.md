@@ -102,8 +102,9 @@ Noto Nastaliq Urdu. Tested in Hindi, Kannada and Urdu at 390 dark.
   line, and the first four stories; the reports follow, announced by their chip. No pane; a result opens its page.
 - **Desktop (1440).** The field at 35 px over a 760 px column, the chips, the stories, then the reports; the pane
   at right with the first story printed in, its row pressed. No rail: search has no list of its own to hop between.
-- **Medium (600 to 1023, phase 3a).** The five in the masthead row, the bar floating at the foot (compact in the row
-  under 480 px high); the field and results in one column of at most 680, centred inside the 40 margins. No pane.
+- **Medium (600 to 1023, phase 3a).** The five in the masthead row, the bar floating at the foot (under 480 px high
+  compact in the masthead, nothing pinned); the field and results start at the masthead's start edge on the 40
+  margin, not centred (fix F3), and widen with the window (943 at 1023). No pane.
 - **Xlarge (from 1536).** As 1440 inside the 1600 cap; the pane's photograph runs to the screen's edge.
 - **Why the pane earns its place.** Search is a choosing page: reading a result's shape before leaving the
   list saves a round trip, and the width is otherwise empty beside a 760 px column.

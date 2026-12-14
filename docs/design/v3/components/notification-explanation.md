@@ -97,7 +97,7 @@ DOM (`d/ui-2d.js` `explSheet`, `kinds`, `explActs`, `blockedSheet`, `emailSheet`
 |---|---|
 | compact-narrow | the foot sheet at the full width; the offer's two buttons stack when they cannot share a line |
 | compact | the foot sheet at the full width; the title, the kinds, the fact line and both actions without scrolling at 390 × 844 (brief §1) |
-| medium | the foot sheet until phase 3 |
+| medium | the foot sheet (phase 3a kept it; the centred sheet is from 1024) |
 | expanded | centred, at most `component.sheet.width` and `min(85vh, component.sheet.max-height-centred)` |
 | expanded-wide | as expanded; the offer under the story's header in the story's column |
 

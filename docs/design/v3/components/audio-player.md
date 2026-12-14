@@ -103,7 +103,7 @@ DOM: `d/ui-2d2-audio.js` (`pods`, `clipRow`, `transcript`, `failed`, `npBar`, `r
 |---|---|
 | compact-narrow | as compact; at 320 the bar is 280 × 62 and stays pinned (128 px with the lens bar). Under 300 px of bar width (a container query) `Next clip` is not drawn in the bar (it stays on the clip rows) and `Pause` keeps its word, 78 × 44: no control is ever icon-only (decision 80) |
 | compact | the bar pinned above the lens bar: bar 62 + gap 8 + lens bar 58 = 128 px (re-measured, [phase-2d-ii.md](../measurements/phase-2d-ii.md)); at 200% text or under 480 px high the bar is unpinned and sits at the reading column's end (R6) |
-| medium | phase 3 (R16); D uses the phone form |
+| medium | the phone form (phase 3a kept it); on a record from 47.5rem it sits in the reading track |
 | expanded | Ask in the page; Now playing docked at the reading column's foot, at the column's width (753 at x 72 at 1440), only while audio plays |
 | expanded-wide | as expanded |
 
@@ -212,4 +212,4 @@ VoiceOver reads `Play the clip from {show}` once.
 5. **Not built**: real audio and real speech (timers stand in, so the speech language and the no-voice rule are not
    drawn); a clip's loading and failure on a real network; playback after leaving the page; reduced motion, forced
    colours and a screen reader in a real browser (tokens and source only). Gallery, phase 4a.
-6. **Medium widths**: phase 3 (R16).
+6. ~~Medium widths~~: closed in phase 3a, the phone form.

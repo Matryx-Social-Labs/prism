@@ -125,7 +125,7 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 |---|---|
 | compact-narrow | as compact; at 320 × 640 with 200% text the upgrade sheet's foot would take more than half the sheet, so the sheet scrolls as one (`panel--flow`) and `Not now` follows `Get Plus` 8 px below it: never the accept pinned alone (R19) |
 | compact | `/plus` one column (paid, then Free under a hairline); the sheets from the foot; the price sentence, `Get Plus` and `Not now` in view at 390 × 844 (dialog 506, the sentence from y 658, `Not now` ending at 827: [phase-2d-ii.md](../measurements/phase-2d-ii.md)) |
-| medium | phase 3 (R16); D uses the phone form |
+| medium | the phone form (phase 3a kept it; `/plus` stays stacked under 1024) |
 | expanded | `/plus` paid and Free in two columns (3 : 2, a hairline at Free's start edge), the action hugging its words; sheets centred |
 | expanded-wide | as expanded |
 
@@ -252,4 +252,4 @@ Re-measure on a device: the wall's two buttons at the largest Dynamic Type; that
    time limit on `Opening…` (the declined line covers a checkout that fails; no limit is drawn).
 7. **Reduced motion, forced colours and a screen reader** rely on the tokens and the source and were not run in a real
    browser in this phase: phase 4a.
-8. **Medium widths**: phase 3 (R16).
+8. ~~Medium widths~~: closed in phase 3a, the phone form.

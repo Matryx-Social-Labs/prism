@@ -83,7 +83,7 @@ Measured boxes ([phase-2c.md](../measurements/phase-2c.md), Photograph and masks
 |---|---|---|---|
 | compact-narrow | 320 × 248 | 320 × 240 | none |
 | compact | 390 × 248 | 390 × 240 | none |
-| medium | 768 × 248; phase 3 designs medium | 768 × 240 | none |
+| medium (phase 3a) | under 47.5rem the photograph's own 16:9, at most `component.cover.photo-height-medium` (337 at 600, 360 from 640); from 47.5rem beside the lead, 62% wide × 360 (`../layouts/templates.md`) | under 47.5rem as compact; from 47.5rem it heads the ledger beside the headline, `--mask-cover-d` and its right-to-left twin | none |
 | expanded | top right, at most 880 px or 68% wide, `photo-height-desktop` tall | the right column, at least `band-min-height-desktop` | none |
 | expanded-wide | 880 × 540 at 1440 | 542.8 × 482.1 at 1440 (Urdu 542.8 × 576.8) | `photo-height-pane`, the pane's width |
 

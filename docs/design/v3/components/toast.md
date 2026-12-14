@@ -87,7 +87,7 @@ A second message while one shows replaces its words and starts its time again; t
 |---|---|
 | compact-narrow | centred above the bar, at most the screen less `primitive.space.3` a side |
 | compact | centred above the bar, at most `component.toast.width` |
-| medium | the phone form until phase 3 designs medium |
+| medium | the phone form (phase 3a kept it) |
 | expanded | D: the same place, centred, though the bar is docked in the masthead (Open 2) |
 | expanded-wide | as expanded |
 

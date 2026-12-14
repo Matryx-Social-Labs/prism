@@ -39,15 +39,15 @@ page once, in the top bar, on a phone and on desktop (spec 06 rule 10); the phon
 
 ## Anatomy
 
-DOM: the control is `ui.js` `share()` with `UI.shareSt` (the hanging line: `components-2d2.css`, scoped to
-`.shell:has(.pbar)`, which only `record.html?f=1` has); the cards are
+DOM: the control is `ui.js` `share()` with `UI.shareSt` (the hanging line: `tokens.css` `.tbar .share-st`, on every
+top bar since phase 3a: the record, the story and Today's single-story view and End); the cards are
 `d/ui-2d2-board.js` `UI.card`, `UI.fitCards` and `.cd` in `d/components-2d2.css`, drawn as HTML at their pixel size on
 `components-2d2.html` (the product renders them as PNG in `lib/ogCard.tsx`).
 
 | part | token |
 |---|---|
 | Share | button.md's quiet control with icon in the top bar (`.tb`): the share icon (never mirrored) and `Share` |
-| status line | `span.share-st` `role="status"`, in the bar from load, empty; on the story page (`record.html?f=1`) it hangs under the bar at its inline end (`position: absolute; top: 100%`), so it moves the page 0 px; `semantic.role.small`, `ink-2`; `Link copied`. `record.html` without `f`, `story.html` and `today.html` keep origin/dev's line in the row unchanged (Open 7) |
+| status line | `span.share-st` `role="status"`, in the bar from load, empty; on every page with a top bar (record, story, Today's single-story view and End) it hangs under the bar at its inline end (`position: absolute; top: 100%`), so it moves the page 0 px; `semantic.role.small`, `ink-2`; `Link copied` in the page's language. It clears the first heading: at 320 with 200% text by 20 / 16 / 9 px (en / hi / ur; `.rc-top`'s top padding is at least 1.75rem), at 390 and 768 by 11 / 8 / 5 |
 | failure | a `role="alert"` span inside the line, `ink`, weight 600: `Could not copy the link` (Open: string for T-046) |
 | card | `.cd`: `component.card.pad` (64) margin, the theme's `ground`, `ink`; no rule, no frame, no photograph |
 | headline | the record voice, `component.card.head` (88) at 1200 × 630, fitted down by 2 px to `component.card.head-min` (40); leading 1.06 in Latin, the script's headline leading otherwise (`--lh-head-in`, `--lh-head-ur`), `text-wrap: balance`; Urdu 400, aligned by `match-parent` |
@@ -95,7 +95,7 @@ Cards in this phase (R9): record, quote, story and brand. Entity, state and day 
 |---|---|
 | compact-narrow | Share keeps its word in the top bar; the line hangs under it, 0 px moved at 320 (also at 200% text) |
 | compact | as compact-narrow, at 390 |
-| medium | phase 3 (R16) |
+| medium | as compact: Share in the top bar under the masthead, the line hanging under it; 0 px moved at 768 |
 | expanded | Share in the top bar; the line under it at the bar's end, 0 px moved at 1440 |
 | expanded-wide | as expanded |
 
@@ -122,7 +122,7 @@ tall shapes 17.1 px (61.6).
 ## Accessibility
 
 - **The control.** Share is a button named `Share`; the status line is present from load (decision 29), and a failure
-  is a `role="alert"` span written into it (Open 8). On the story page the line hangs outside the flow, so it never
+  is a `role="alert"` span written into it (Open 8). On every page the line hangs outside the flow, so it never
   moves the page or the focus.
 - **The card.** In the product it is an image whose `og:image:alt` is its words, in the card's language: the headline
   (or the quote in marks), its label, `readPrism.news`. In D the card element takes the headline's `lang` and is
@@ -176,11 +176,14 @@ right-to-left chat.
    cut, while PRISM-98 is unanswered; every headline labelled, while PRISM-103 is unanswered.
 6. **The quote fallback** is a whole-or-nothing fit at 40 px; LEGAL-17's eventual answer may change it (brief §7
    item 10).
-7. **The hanging line is on the story page only.** The rule is scoped to `record.html?f=1`; `record.html` without
-   `f`, `story.html` and `today.html` render as on origin/dev, where `Link copied` sits in the row and pushes Share
-   89 px toward the start. Bringing them to the hanging line is phase 3's, with those pages.
-8. **The failure is an alert inside the status** (a11y L18: a live region inside a live region may be read twice or
-   not at all). Not changed here, because `ui.js`'s share is also record's and story's, which stay as on dev; the fix
-   (two persistent lines, status and alert) goes with item 7. Checked in the phase 4a screen-reader pass.
-9. **The status line's language**: its words are English but the line carries no `lang="en"` on a Hindi or Urdu page
-   (a11y review). With item 8, in phase 3.
+7. ~~The hanging line is on the story page only~~: closed in phase 3a. The line hangs under the top bar on the record,
+   `record.html?f=1`, the story and Today's single-story view and End; the row's second Share is gone (the record's
+   actions row holds Ask alone; the End's "Share edition" is removed). Pressing Share (copied and failed) at 320 with
+   200% text, 390, 768, 1440 and Urdu at 390 moved the `h1` and the document 0 px in 50 of 50 loads
+   (`measurements/phase-3a.md`).
+8. **Open: the failure is still an alert inside the status** (a11y L18: a live region inside a live region may be read
+   twice or not at all). Phase 3a moved the line but kept one line with the alert written into it; the fix (two
+   persistent lines, status and alert) is not built. Checked in the phase 4a screen-reader pass.
+9. ~~The status line's language~~: closed by the build. The line's words are translated (`shared/lib.js`
+   `linkCopied`, `ui.js` `copyFailed`, in English, Hindi, Kannada and Urdu), so the line is in the page's own language
+   and needs no `lang` of its own.
