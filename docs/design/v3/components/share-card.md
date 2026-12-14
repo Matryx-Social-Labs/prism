@@ -32,7 +32,7 @@ from 8; `~/prism-program/design-refs/coverage.md` row `share-card`, 16/9). Reuse
 
 Not from Mobbin: counts on a card, thirteen scripts and Urdu on a card, the wordmark's place.
 
-**Phone and desktop.** Every mobile reference opens a sheet that previews the card before sending; the product keeps
+**Phone and desktop.** Most mobile references open a sheet that previews the card before sending; the product keeps
 the system share sheet with no preview (R8). On desktop the references copy first and confirm in place; so does Share
 here. The card is the same image on both: the receiver's device, not the sharer's, decides its size. Share is on a
 page once, in the top bar, on a phone and on desktop (spec 06 rule 10); the phone's action bar holds Ask alone.

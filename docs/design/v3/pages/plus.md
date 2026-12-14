@@ -107,6 +107,15 @@ page's start edge (`match-parent`, decision 27). Shot in Hindi and Urdu at 390.
   expandable rows; the trust links open in the in-app browser.
 - **Re-measure on a device**: nothing until the app sells.
 
+## Evaluation (phase 2d-ii)
+
+- **Run.** The independent critic's review of three comps (`impeccable`, `design-taste-frontend`), an accessibility
+  review, a code review and a final review; every high fixed.
+- **Comps chosen without the advisor.** The choice between comps was made by the orchestrator on the critic's ranking;
+  the Fable advisor (page process step 6) was not used (rulings R21: the order was clear, the close calls were detail).
+- **Not run in this phase.** The cold read by fresh readers from screenshots, `plan-design-review` and a `break-ui`
+  pass of this page (page process step 9): owner T-082 phase 4b, as for phase 2d-i's pages.
+
 ## Open
 
 - The choice's own name (`Choose a plan`): no product string, so the plans stay named by `Plus` (Open: string for

@@ -26,7 +26,7 @@
 <script src="ui-2d2-audio.js"></script>
 <script>
 P.apply();
-(P.params.f || new URLSearchParams(location.search).has('f') ? UI.story2 : UI.record)(document.getElementById('app')); // ?f=1: phase 2d-ii's parts on the record (ui-2d2-audio.js)
+(P.params.f || new URLSearchParams(location.search).get('f') === '1' ? UI.story2 : UI.record)(document.getElementById('app')); // ?f=1: phase 2d-ii's parts on the record (ui-2d2-audio.js)
 P.ready(UI.faces()).then(UI.done);
 </script>
 </body>

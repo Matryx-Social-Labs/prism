@@ -170,6 +170,7 @@
       AU.bufT = 0; AU.buf = false;
       if (AU.failOnce) { AU.failOnce = false; AU.fail = true; AU.on = false; drawClip(i); drawNp(); UI.say(root0.querySelector('.au-al'), s('failed')); return; }
       if (CLIP_Q === 'buffer') { AU.buf = true; return; } // drawn buffering: it stays so
+      root0.querySelector('.au-al').textContent = ''; // a later failure is said again (L4)
       drawClip(i); drawNp(); announce('nowOn', { what: SHOWS[CLIPS[i].show].name });
       if (!Q.has('still')) AU.timer = setInterval(tickClip, TICK_MS);
     }, UI.BUSY_MS);
@@ -288,7 +289,7 @@
     var b = root.querySelector('.tbar [data-share]');
     b.click(); if (Q.has('still')) b.blur();
   }
-  function whole(k, n) { var x = Math.floor(+Q.get(k)); return x >= 0 && x < n ? x : 0; } // an address index in range, else the first
+  function whole(k, n) { var x = +Q.get(k); return Number.isInteger(x) && x >= 0 && x < n ? x : 0; } // a whole address index in range, else the first
   UI.story2 = function (root) {
     var wallQ = Q.get('wall'), lens = lensOf('markets'), o = { wall: wallQ === '1' || wallQ === 'out', out: wallQ === 'out' || Q.get('signed') === 'out', lens: lens };
     var orig = UI.page, now = UI.lensNow; // the wall: Markets chosen and locked (the address's lens otherwise)
@@ -301,7 +302,9 @@
     new ResizeObserver(fitBar).observe(document.documentElement);
     addEventListener('pagehide', function () { clearClip(); clearTimeout(RA.timer); });
     UI.fit(root);
-    if (Q.has('play')) { AU.k = whole('play', CLIPS.length); clipPlay(AU.k); } else drawClip(AU.k);
+    if (Q.has('play')) { AU.k = whole('play', CLIPS.length); drawClip(0); } // clip 0's open part closed when another plays (L3)
+    AU.t = Math.min(AU.t, CLIPS[AU.k].len); // ?at= never past the clip's own length (L2)
+    if (Q.has('play')) clipPlay(AU.k); else drawClip(AU.k); // ?play= wins over ?clip=ended: ended is drawn without play
     if (Q.get('read') === '1' && SENT.length) readStart(whole('ri', SENT.length + 1) || 1); else drawRead();
     if (Q.get('sheet') === 'up') p2.openSheet(root, 'up', root.querySelector('[data-open="up"]'));
     shareState(root);

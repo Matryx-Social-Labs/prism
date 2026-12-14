@@ -56,11 +56,11 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 | plan row | a single choice row (`.ch.pl-r`, decision 38): name (`.ch-l`) and price on one line (`.pl-rt`), the plan's own lines under it (`.ch-s`), each line its own element so one can go without re-layout. The first line of every row states the total with GST and the renewal (decision 75): founding `₹999 a year, including ₹152.39 GST (18%). Renews at ₹999 a year until you cancel. 7-day full refund.`, yearly `₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.`, monthly `₹149 a month, including ₹22.73 GST (18%). Renews until you cancel.` The chosen row's edge is a 2 px inset ink line; the radio itself is visually hidden |
 | price | the text voice at `primitive.fontSize.5`, `ink`, weight 400; 600 on the chosen row and in Free; `a year` / `a month` / `forever` beside it at `semantic.role.meta`, `ink-2`; the figure and its unit are one left-to-right isolate (`span.pr dir="ltr"`), so Urdu reads `₹999 a year` (R3, hybrid row 1). No token names "price": it is `fontSize.5` |
 | sold out | `.pl-sold`: the plan's name and a state line `All seats are taken. Thank you.` (DESIGN.md's one form), under a hairline; not a row, not faded |
-| price sentence | `.pl-pl` / `.up-pl`: `semantic.role.small`, `ink-2`, directly above the main action, drawn in every state (decision 75); every buy action is `aria-describedby` it |
+| price sentence | `.pl-pl` / `.up-pl`: `semantic.role.small`, `ink-2`, directly above the main action, drawn in every state (decision 75); every buy action is `aria-describedby` it. The cancel sheet's switch has its own: `#cx-pl` (below) |
 | main action | button.md's filled ink, full width on a phone, hug from 1024; its label follows the chosen row |
 | payment line | `.pl-al` / `.up-al`, a `role="alert"` in the page from load, empty and out of the layout (`position: absolute`, never `display: none`) until it speaks; a declined payment lays out in one column, its title, then the sentence |
 | paid line | `/plus`: `p.state.pl-ok`, a `role="status"` drawn empty at load (decision 83) |
-| busy line | `p.vh.busy-st`, a visually hidden `role="status"` drawn empty in each page's `main` and each 2d-ii sheet's actions; `Opening…`, `Cancelling…` or `Refunding…` is written once on the press and cleared on the answer |
+| busy line | `p.vh.busy-st`, a visually hidden `role="status"` drawn empty in each page's `main` and each 2d-ii sheet's actions; `Opening…`, `Cancelling…` or `Refunding…` is written once on the press and cleared on the answer, or when `Keep Plus` drops the request |
 | trust line | `.pl-trust`: four items joined by the facts dot, then `Refund policy` and `Terms` as links of the one underline set, each at least `primitive.size.target` tall and wide (the text centred) |
 | gains | `.gl`: the check icon (`primitive.size.icon-small`) beside each line in `ink`; what Free leaves out (`.gl--no`) in `ink-2` with no mark, aligned with the checked words |
 | questions | `Before you pay`: a section (2 px ink rule) of `details`, each `summary` 600 at `semantic.role.ui`, at least 44 px, a hairline between, the chevron turning |
@@ -74,7 +74,7 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 | in-place confirm | `.ac-cf`: the sentence (focused, `tabindex="-1"`), then the destructive verb and `Keep Plus`, both outlined |
 | past-due line | `p.ac-al`, plain text under the state line (not an alert: it is the plan's state at load, not news): its title `b.ac-alt` on its own line, 600 in `ink`, then the sentence in `ink-2`, which wraps as prose with its figures inline |
 | payments row | `.ac-pay li`: the plan, the amount (600, `dir="ltr"`), the date · `paid` as facts, `Invoice` with the leave-site arrow (new tab) |
-| cancel sheet | task sheet with Close (its action does not dismiss it): the keep-until sentence; `Why are you leaving? (optional)` as single choice rows; what the reason earns in `.cx-off` (`aria-live="polite"`, in the sheet from load and never `display: none`); foot: `One click, any time · no calls, no forms` and `Cancel anyway`, outlined, full width |
+| cancel sheet | task sheet with Close (its action does not dismiss it): the keep-until sentence; `Why are you leaving? (optional)` as single choice rows; what the reason earns in `.cx-off` (`aria-live="polite"`, in the sheet from load and never `display: none`); for `Too expensive`: `Switch to yearly · ₹1,199`, its sentence (`#cx-sw`), then the yearly row's own line `#cx-pl` (`₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.`, the line `/plus` prints) directly above `Switch to yearly`; foot: `One click, any time · no calls, no forms` and `Cancel anyway`, outlined, full width |
 | done sheet | the same dialog swapped: the end date as its title, `No further charges. You keep Plus until then.`, the email line, `Close` (main) |
 
 ## Variants
@@ -96,8 +96,8 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
   place); `plan=monthly` (`Cancel` opens the cancel sheet); `plan=ending` (`Ends {date} · no further charges`, no
   action; an ending plan keeps its own name, so a yearly plan cancelled in place reads `Plus · yearly`); `plan=pastdue` (the state line, the alert, `Check your email` as the main action); `plan=lapsed` (`Free`,
   `Your Plus ended on {date}.`, the free line, `Get Plus`); refunded (reached after a refund).
-- **The cancel sheet** (monthly): no reason; `Too expensive` (`Switch to yearly · ₹1,199`, its sentence and an
-  outlined hug-width `Switch to yearly`); every other reason earns the pause block, here its sentence `Pausing is not
+- **The cancel sheet** (monthly): no reason; `Too expensive` (`Switch to yearly · ₹1,199`, its sentence, the yearly
+  row's own line with its GST and renewal, and an outlined hug-width `Switch to yearly`); every other reason earns the pause block, here its sentence `Pausing is not
   available on this plan yet. You can still cancel below.` (CancelSheet.tsx); `Missing something` adds a text field
   (`What's missing? One line is enough`, 140 characters, optional) above that sentence; done.
 
@@ -139,7 +139,9 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
 - **The total, GST and renewal stated for every plan in every state** (decision 75): in each row's own line, and in one
   sentence above the main action. Checkout ready: `{price} today, then {price} every {month|year} until you cancel, each
   including {gst} GST (18%). Cancel in one click from your account; paid time is kept.` Checkout not ready, on `/plus`
-  and in the sheet: the chosen row's own line, so only "today" goes. Once paid, the sentence is hidden.
+  and in the sheet: the chosen row's own line, so only "today" goes. Once paid, the sentence is hidden. The cancel
+  sheet's `Switch to yearly` (a new yearly plan, renewing) prints the yearly row's own line above it: the live
+  CancelSheet.tsx states neither renewal nor GST beside that offer, so the row's line is reused, not a new string.
 - **The removable lines stand alone**: `save ₹589` and `Founding membership is ₹200 a year less while seats last.` are
   each their own line, so either can go without re-layout (PRISM-88 default).
 - **No comparison table** (hybrid row 3): each plan's gains list is the comparison. **No eyebrow, badge, dashed box,
@@ -162,7 +164,10 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
   disabled action keeps its tab stop with `aria-disabled` and its reason as `aria-describedby`.
 - **The renewal is tied to the action** (decision 75; 3.3.4). Every buy action is `aria-describedby` the sentence
   above it: on `/plus` `pl-pl` (ready, and `Sign in to continue`), `pl-pl pl-why` on `Opens soon`; in the sheet
-  `up-pl` on `Get Plus · ₹149 a month`, `Opening…` and `Sign in to get Plus`, `up-pl up-why` on `Plus opens soon`.
+  `up-pl` on `Get Plus · ₹149 a month`, `Opening…` and `Sign in to get Plus`, `up-pl up-why` on `Plus opens soon`;
+  in the cancel sheet `cx-pl cx-sw` on `Switch to yearly`. Every one is drawn by one function (`payBtn` in
+  `ui-2d2.js`), which takes the terms' ids and throws without them; the board's main action is drawn under its terms
+  the same way.
   Choosing a row rewrites that sentence in place, so the description follows the chosen plan. The wall's `Get Plus` and `Every reading with Plus →` carry `aria-haspopup="dialog"`. A sheet is
   `showModal()`, labelled by its title. The cancel reasons are a radio group named by `Why are you leaving?
   (optional)`; the `Missing something` field is named by its words (the live placeholder text, here a label).
@@ -177,7 +182,7 @@ sheets are `UI.panel(…, {cls: 'panel--task'})`.
   falls to the page's body, decision 84). In place on `/account`, `Refund` or the yearly `Cancel` focuses the
   confirm sentence; `Keep Plus` returns focus to the verb it confirmed; a done cancel or refund focuses the plan's name.
 - **Targets.** 0 under 44 × 44 on `/plus`, `/account`, the wall and both sheets, at 320, 390 and 1440 and at 200% text,
-  counting inline links too: `Terms` 44 × 44, `Refund policy` 74 to 91 × 44 (critique fix 3;
+  counting inline links too: `Terms` 44 × 44, `Refund policy` 74 × 44 (148 × 44 at 200% text) (critique fix 3;
   [phase-2d-ii.md](../measurements/phase-2d-ii.md)).
 - **Reflow (1.4.10, 1.4.12).** 0 px sideways at 320 to 1440 and at 320 with 200% text.
 - **Reduced motion.** The sheets' slide and fade and the questions' chevron use `primitive.duration.sheet` and

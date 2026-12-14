@@ -42,8 +42,10 @@ ending). While one is busy the other ask (`Cancel` under the refund window) is `
 **The cancel sheet** (monthly). Title `Before you go`; `You keep Plus until {date}. Paid time is never taken back.`;
 `Why are you leaving? (optional)` as four single choice rows. The choice writes, in a polite live region under the
 rows (in the sheet from load, never `display: none`), what CancelSheet.tsx gives: `Too expensive` → `Switch to yearly ·
-₹1,199`, `Save ₹589 a year against monthly. Starts {date}, nothing charged twice; 7-day full refund.` and `Switch to
-yearly` (outlined, hug width); every other reason → the pause block, here `Pausing is not available on this plan yet.
+₹1,199`, `Save ₹589 a year against monthly. Starts {date}, nothing charged twice; 7-day full refund.`, the yearly
+row's own line `₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.` and `Switch to
+yearly` (outlined, hug width, `aria-describedby` that line and the sentence: a new plan is bought, so its renewal and
+GST are stated at the button, decision 75); every other reason → the pause block, here `Pausing is not available on this plan yet.
 You can still cancel below.`; `Missing something` → the field `What's missing? One line is enough` (140 characters)
 first, then that sentence. The foot, always in view: `One click, any time · no calls, no forms` and `Cancel anyway`
 (outlined, full width). `Cancel anyway` → `Cancelling…` → the done sheet: `Plus will end on {date}`, `No further
@@ -106,6 +108,15 @@ Urdu mirrors the block, the refund line (`Refund` at the left end), the choice r
 - **Native parts.** The block as a `List` section; the confirm in place as an inline confirmation, not an alert
   dialog; the cancel sheet as `.sheet` / `ModalBottomSheet` with its foot in the bottom safe area.
 - **Re-measure on a device**: the cancel sheet's foot with `Cancel anyway` in view at the largest Dynamic Type.
+
+## Evaluation (phase 2d-ii)
+
+- **Run.** The independent critic's review of three comps (`impeccable`, `design-taste-frontend`), an accessibility
+  review, a code review and a final review; every high fixed.
+- **Comps chosen without the advisor.** The choice between comps was made by the orchestrator on the critic's ranking;
+  the Fable advisor (page process step 6) was not used (rulings R21: the order was clear, the close calls were detail).
+- **Not run in this phase.** The cold read by fresh readers from screenshots, `plan-design-review` and a `break-ui`
+  pass of this page (page process step 9): owner T-082 phase 4b, as for phase 2d-i's pages.
 
 ## Open
 

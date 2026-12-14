@@ -635,7 +635,9 @@ the audit's aim of eight. The misses are phase 3's.
   keeps the width of its longest word in every language, and is busy in place with its word, `aria-busy` and
   `aria-disabled`. **Share does not toast:** it confirms with a status line in place, beside the
   control (`role="status"`), and reports a failure with one `role="alert"` line. Share is on a page once, in the
-  top bar; its line hangs under the bar and moves nothing (`components/share-card.md`).
+  top bar; its line hangs under the bar and moves nothing (`components/share-card.md`). This is the v3 share
+  control as drawn on `record.html?f=1` and the phase 2d-ii pages; `record.html`, `story.html` and `today.html` keep
+  the earlier row, which moves the page, until phases 3 and 4a (Open items 4).
 - **Quotes** are verbatim or absent: Latin in the record's italic, every other script upright; the opening mark
   hung in the margin. One attribution form for a quote and for reported speech: the speaker in ink, the role,
   then the language's own name when it is not the interface language, the outlet and the time. Reported speech
@@ -735,3 +737,6 @@ T-046's words.
    - (T-046) spec 01's Copy line says "Record, lens and coverage do not appear" in reader copy, while the bar is
      named "Lens": the reader vocabulary is T-046's to settle;
    - (T-084) the live API's lens ranking must not reorder anything once a lens is chosen: a T-084 blocker.
+   - (3, 4a) Share's hanging status line is drawn only on `record.html?f=1` and the 2d-ii pages; on `record.html`,
+     `story.html` and `today.html` the earlier row still moves the `h1` (132 → 156 px at 390) and Share (at 1440)
+     when the failure line shows (`components/share-card.md` Open 7).

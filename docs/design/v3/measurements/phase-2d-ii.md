@@ -22,7 +22,7 @@ used `file://`. DESIGN.md's contrast table was not regenerated.
 |---|---|---|
 | 1 | sweep: plus, account, record?f=1 playing, record?f=1 wall × 320/390/768/1024/1440 × dark/light × en/hi/ur (120 loads) | console errors 0; sideways scroll 0; targets under 44 px 0; close pairs 92, all the lens bar's abutting segments (as before this phase) |
 | 2 | 200% text: plus, account, the cancel sheet, record playing, the wall, the upgrade sheet × 320/390 × en/hi/ur (36 loads) | errors 0; sideways 0; targets under 44 px 0 |
-| 3 | targets, counting inline links (every visible link, button, summary and input, no exemption) on plus, account, record?f=1 playing, the upgrade sheet and the cancel sheet at 320/390/1440 | 0 under 44. `Terms` 44 × 44 (34, 39 and 41 wide before the fix, in en, hi and ur), `Refund policy` 74 to 91 × 44 |
+| 3 | targets, counting inline links (every visible link, button, summary and input, no exemption) on plus, account, record?f=1 playing, the upgrade sheet and the cancel sheet at 320/390/1440 | 0 under 44. `Terms` 44 × 44 (34, 39 and 41 wide before the fix, in en, hi and ur), `Refund policy` 74 × 44 (148 × 44 at 200% text; re-measured in the last fix round at 320/en, 390/hi, 1440/ur) |
 | 4 | least text contrast | 4.94: the closer reading's label `Markets` (`.bl`, `lens.markets.hue` #007A19) on the light ground #F3F2EF, `record.html?f=1&wall=1&theme=light`; it predates this phase (2c). Per page: plus 5.27, account 5.27, record playing 5.27, the wall 4.94; at 200% text 5.83, the cancel sheet 5.01 (`ink-3` on `raised-2`), the upgrade sheet 7.19 |
 | 5 | the upgrade sheet at 320 × 640, 200% text | the sheet flows (dialog 542 tall, scrolls 1,306): `Get Plus` 1,255–1,335 then `Not now` 1,343–1,387; soon 1,047–1,091 / 1,320–1,364; Urdu 1,614–1,737 / 1,745–1,808. Never the accept pinned alone |
 | 5b | the upgrade sheet at 390 × 844 | **docs fixer**: dialog 506 tall (y 338–844); the sentence 658–723, `Get Plus` 731–775, `Not now` 783–827: all in view; focus on the title |
@@ -41,6 +41,10 @@ used `file://`. DESIGN.md's contrast table was not regenerated.
 | 18 | parameters | `plan=constructor`, `plan=__proto__&founding=soldout`, `plan=toString&why=constructor`, `ri=99`, `ri=-3`, `play=99&at=abc`, `play=-1&clip=bogus&up=nope`: each renders, 0 console errors |
 | 19 | outside requests on `record.html?f=1` | 0 to spotifycdn (10 a session before the fix) |
 | 20 | read-aloud sentences | Hindi `…। …।` 2, Urdu `…۔ …۔` 2, `Rates rose 6.00% today. Then fell.` 2, no end mark 1 |
+| 21 | last fix round (browse, `file://`, 2026-12-14): the cancel sheet's `Switch to yearly` (`account.html?plan=monthly&sheet=cancel&why=price`) | the yearly row's line `₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.` drawn above the button; `aria-describedby="cx-pl cx-sw"`, both ids resolve. The board: 13 described buttons, 0 with a missing id, the main action under its terms |
+| 22 | last fix round: address values | `play=0&at=99999`: `1:42 of 1:42` (was `1666:39 of 1:42`); `at=99999` alone the same, paused; `play=1.5`: clip 0 plays (`0:00 of 1:42`); `play=1`: The Morning Brief, clip 0's open part closed (rows open `[0, 1]`); 0 console errors |
+| 23 | last fix round: `Keep Plus` during `Refunding…` | the hidden busy line read `Refunding…`, then `` after `Keep Plus`; the block `Plus · yearly` |
+| 24 | last fix round sweep: plus, account, the cancel sheet (Too expensive), record?f=1, components-2d2 × 390/1440 × dark/light (20 loads) | 0 px sideways, 0 targets under 44 (inline links counted). Console errors 0 on the pages; the board logs Chromium's `Blocked autofocusing on a <h2> element in a cross-origin subframe` (its `file://` frames with a sheet open), the same on HEAD before this round |
 | 21 | earlier pages after the shared helpers moved to `ui.js` | you.html (4 states), components-2c.html, components-2d.html: viewport screenshots identical at 390 and 1440; you.html's Turn on flows unchanged; 0 errors |
 | 22 | file size | ui.js 1,011 lines and tokens.css 808 (both over 800 before this phase; split in phase 4a); ui-2d.js 564; ui-2d2.js 390; ui-2d2-audio.js 310; ui-2d2-board.js 228; components-2d2.css 204 |
 
@@ -79,6 +83,10 @@ By the builder, before the fix round:
 - M1: `fitBar`'s unpinning removed. At 320 × 640 with 200% text the bars pinned 247 px (over 128); restored, unpinned.
 - M2: `.tbar .share-st` set to `static`. The failure line moved the `h1` 23.5 px (390), 34.4 px (390, Urdu) and 23.5
   px (320); restored, 0. (The rule has since moved out of tokens.css, scoped to the story page.)
+
+In the last fix round:
+- H1: the yearly row's line removed from the cancel sheet's switch: the check (the switch's `aria-describedby` text holds
+  `GST` and `Renews until you cancel`) FAILS, its description only `Save ₹589 …`; restored by the inverse edit, PASS.
 
 By the code fixer:
 - F6: `clearTimeout(AC.t)` removed from `drawPlan`: `Keep Plus` during `Refunding…` ends `Free / Refunded ₹1,199…`

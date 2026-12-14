@@ -144,10 +144,13 @@
   // the sentence above the action, in every state (F1, PRISM-94): ready, the price today and the renewal; not ready, the
   // chosen row's own line (renewal and GST) without "today". Every buy action is described by it (a11y H1)
   function planSay(k) { return PL.soon ? s(PLANS[k].lines[0]) : renewOf(k); }
+  // the one way to draw an action that buys or commits to a plan (H1): described by the terms printed above it, the
+  // price with its renewal and GST (ids: the terms' id first, then any reason); a paying button with no terms throws
+  function payBtn(label, ids, o) { if (!ids) throw new Error('a paying action needs its terms'); o = o || {}; return UI.button(label, Object.assign({}, o, { attrs: ' aria-describedby="' + ids + '"' + (o.attrs || '') })); }
   function plusAct() { // the one action, its state in order: checkout not ready, signed out, the chosen row's own words
-    if (PL.soon) return UI.button(s('opensSoon'), { main: true, disabled: true, attrs: ' aria-describedby="pl-pl pl-why" data-buy' }) + w('soonWhy', null, 'sec-l', 'p', ' id="pl-why"');
-    if (PL.out) return UI.button(s('signInCont'), { main: true, href: '#', attrs: ' aria-describedby="pl-pl"' });
-    return UI.button(s(PLANS[PL.plan].act), { main: true, attrs: ' aria-describedby="pl-pl" data-buy' });
+    if (PL.soon) return payBtn(s('opensSoon'), 'pl-pl pl-why', { main: true, disabled: true, attrs: ' data-buy' }) + w('soonWhy', null, 'sec-l', 'p', ' id="pl-why"');
+    if (PL.out) return payBtn(s('signInCont'), 'pl-pl', { main: true, href: '#' });
+    return payBtn(s(PLANS[PL.plan].act), 'pl-pl', { main: true, attrs: ' data-buy' });
   }
   function trust() {
     return '<div class="pl-trust">' + dots(list('trust').map(function (x) { return '<span' + lx(x) + '>' + esc(x) + '</span>'; })) +
@@ -246,9 +249,9 @@
   function upActs(st) { // every action is described by the sentence above it (a11y H1); not ready: the row's own line (C)
     var al = '<p class="state up-al" role="alert">' + (st === 'declined' ? declinedSay() : '') + '</p>';
     var no = UI.button(s('notNow'), { attrs: ' data-close' });
-    if (st === 'soon') return al + w('mLine', null, 'up-pl', 'p', ' id="up-pl"') + UI.button(s('plusSoon'), { main: true, disabled: true, attrs: ' aria-describedby="up-pl up-why"' }) + w('soonWhySheet', null, 'sec-l up-why', 'p', ' id="up-why"') + no;
-    var main = st === 'out' ? UI.button(s('signInGet'), { main: true, href: '#', attrs: ' aria-describedby="up-pl"' }) :
-      UI.button(st === 'busy' ? s('opening') : s('getPlusM'), { main: true, busy: st === 'busy', disabled: st === 'busy', attrs: ' aria-describedby="up-pl" data-buy' });
+    if (st === 'soon') return al + w('mLine', null, 'up-pl', 'p', ' id="up-pl"') + payBtn(s('plusSoon'), 'up-pl up-why', { main: true, disabled: true }) + w('soonWhySheet', null, 'sec-l up-why', 'p', ' id="up-why"') + no;
+    var main = st === 'out' ? payBtn(s('signInGet'), 'up-pl', { main: true, href: '#' }) :
+      payBtn(st === 'busy' ? s('opening') : s('getPlusM'), 'up-pl', { main: true, busy: st === 'busy', disabled: st === 'busy', attrs: ' data-buy' });
     return al + '<p class="up-pl" id="up-pl"' + lx(renewOf('monthly')) + '>' + U.figs(renewOf('monthly')) + '</p>' + main + no;
   }
   function upSheet(st) {
@@ -330,7 +333,8 @@
   function offerFor(why) { // CancelSheet.tsx: Too expensive earns the switch; every other reason the pause block (not enabled
     // here: its sentence); Missing something adds the field before it (F17)
     if (!why) return '';
-    if (why === 'price') return '<h3 class="label"' + lx(s('switchH')) + '>' + U.figs(s('switchH')) + '</h3>' + w('switchS', { date: DATES.month }, 'sec-l', 'p') + UI.button(s('switchB'), { attrs: ' data-switch' });
+    if (why === 'price') return '<h3 class="label"' + lx(s('switchH')) + '>' + U.figs(s('switchH')) + '</h3>' + w('switchS', { date: DATES.month }, 'sec-l', 'p', ' id="cx-sw"') +
+      w('yLine', null, 'sec-l', 'p', ' id="cx-pl"') + payBtn(s('switchB'), 'cx-pl cx-sw', { attrs: ' data-switch' }); // the yearly row's own line (H1)
     return (why === 'missing' ? UI.textField(s('missingQ'), {}).replace('<input ', '<input maxlength="140" ') : '') + w('pauseNo', null, 'sec-l', 'p');
   }
   function cancelSheet() { return task('cancel', s('beforeGo'), cancelBody(), w('oneClick', null, 'facts', 'p') + UI.button(s('cancelAnyway'), { attrs: ' data-cancel-anyway' })); }
@@ -348,7 +352,7 @@
   function acClick(root, e) {
     var ask = e.target.closest('[data-ask]'), keep = e.target.closest('[data-stay]'), yes = e.target.closest('[data-yes]');
     if (ask && ask.getAttribute('aria-disabled') !== 'true') { AC.confirm = ask.dataset.ask; drawPlan(root, '.ac-cf .body'); }
-    if (keep) { AC.confirm = null; drawPlan(root, '[data-ask="' + keep.dataset.stay + '"]'); }
+    if (keep) { AC.confirm = null; say(root.querySelector('main .busy-st'), ''); drawPlan(root, '[data-ask="' + keep.dataset.stay + '"]'); }
     if (yes && yes.getAttribute('aria-busy') !== 'true') { // busy: the other action waits; Keep Plus still answers and drops it
       var kind = yes.dataset.yes, from = AC.plan;
       busyOn(yes, kind === 'refund' ? s('refunding') : s('cancelling'));
@@ -386,5 +390,5 @@
   };
 
   UI.p2 = { s: s, w: w, openSheet: openSheet, wireSheets: wireSheets, wall: wall, upSheet: upSheet, paidSheet: paidSheet, wireUp: wireUp, planRow: planRow, soldRow: soldRow,
-    planBlock: planBlock, cancelSheet: cancelSheet, doneSheet: doneSheet, AC: AC }; // what ui-2d2-audio.js and the board read
+    planBlock: planBlock, payBtn: payBtn, renewOf: renewOf, cancelSheet: cancelSheet, doneSheet: doneSheet, AC: AC }; // what ui-2d2-audio.js and the board read
 })();

@@ -96,11 +96,12 @@
       if (st === 'limit reached') return '<div class="ch-list">' + p2.soldRow() + '</div>';
       return na({ disabled: 'Not disabled: a plan that cannot be bought is a state line, never a faded row (R2): see limit reached.', busy: 'Busy is the action\'s, not the row\'s.', empty: 'Does not exist: one row is always chosen.', error: 'The action says it (the main action\'s error).' }[st]);
     }],
-    ['The main action (/plus, the upgrade sheet): filled ink, one per screen; its label follows the chosen row', ['paid'], function (st) {
-      if (st === 'default' || st === 'focus' || st === 'pressed') return cls(UI.button(s('mAct'), { main: true }), FROZEN[st]);
-      if (st === 'disabled') return UI.button(s('opensSoon'), { main: true, disabled: true }) + p2.w('soonWhy', null, 'sec-l', 'p');
-      if (st === 'busy') return UI.button(s('opening'), { main: true, busy: true, disabled: true });
-      if (st === 'error') return '<p class="state pl-al" role="alert">' + '<span' + U.la('en') + '>' + esc(s('failT')) + '</span><span class="pl-alb">' + esc(s('declined')) + '</span></p>' + UI.button(s('mAct'), { main: true });
+    ['The main action (/plus, the upgrade sheet): filled ink, one per screen; its label follows the chosen row; always under its terms, described by them (H1)', ['paid'], function (st) {
+      var id = U.id('bt'), buy = function (x, label, o) { return '<p class="pl-pl" id="' + id + '"' + la('en') + '>' + esc(x) + '</p>' + p2.payBtn(label, id, o); };
+      if (st === 'default' || st === 'focus' || st === 'pressed') return cls(buy(p2.renewOf('monthly'), s('mAct'), { main: true }), FROZEN[st]);
+      if (st === 'disabled') return buy(s('mLine'), s('opensSoon'), { main: true, disabled: true }) + p2.w('soonWhy', null, 'sec-l', 'p');
+      if (st === 'busy') return buy(p2.renewOf('monthly'), s('opening'), { main: true, busy: true, disabled: true });
+      if (st === 'error') return '<p class="state pl-al" role="alert">' + '<span' + U.la('en') + '>' + esc(s('failT')) + '</span><span class="pl-alb">' + esc(s('declined')) + '</span></p>' + buy(p2.renewOf('monthly'), s('mAct'), { main: true });
       if (st === 'paid') return UI.state(s('onPlus')) + UI.button(s('yourPlan'));
       return na({ hover: NO_HOVER, selected: 'Does not exist.', empty: 'Does not exist: an action always has its words.' }[st]);
     }],

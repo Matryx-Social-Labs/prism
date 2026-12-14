@@ -125,7 +125,8 @@ Comp: `record.html?f=1` (`UI.story2` in `ui-2d2-audio.js`, with `ui-2d2.js` and 
 live `/story/{id}` is this record page; `record.html` without `f` is unchanged. Address parameters: `wall=1|out`,
 `sheet=up`, `up=busy|declined|soon`, `checkout=soon`, `pay=declined|paid`, `play=<i>`, `at=<seconds>`, `still`,
 `clip=buffer|fail|ended`, `read=1`, `ri=<n>`, `share=copied|fail`, with `lang`, `theme`, `text=200`. A value out of
-its list or range (`ri=99`, `play=-1`, `at=abc`) falls back to the first or the default; nothing throws. Components:
+its list or range, or not a whole number (`ri=99`, `play=-1`, `play=1.5`, `at=abc`), falls back to the first or the
+default; `at` is held to the clip's own length; `play` wins over `clip=ended`; nothing throws. Components:
 [`plan-card-and-paywall.md`](../components/plan-card-and-paywall.md),
 [`audio-player.md`](../components/audio-player.md), [`share-card.md`](../components/share-card.md). Figures:
 [`phase-2d-ii.md`](../measurements/phase-2d-ii.md).
@@ -151,8 +152,9 @@ its list or range (`ri=99`, `play=-1`, `at=abc`) falls back to the first or the 
 - **From podcasts**, first-class (the founder's answer to request 20261212-175152): at every width right after the
   brief, before the exact words, the story, Follow and Ask (from 1024 in the reading column, beside `Who reported it`):
   `{n} shows`, the hint, the clip list. The head line carries ` · Heard on {n} shows` after `Latest {time}`, with the
-  headphones icon, a link down to the section (on the first screen at 390, 1024 and 1440). Play opens the clip's
-  transcript in place and lights the words; Now playing replaces Ask in the foot bar until the audio stops; its first
+  headphones icon, a link down to the section (on the first screen at 390, 1024 and 1440). At rest the first clip
+  is open in place with its transcript (none lit) and `Full episode`; Play opens the played clip's transcript in place
+  (the open part moves to it) and lights the words; Now playing replaces Ask in the foot bar until the audio stops; its first
   line is the show's name alone.
 - **Read-aloud** on the brief's `Written by software from {k} reports.` line: `Listen` and `{n} sentences · read
   aloud`; speaking, `Pause`, `Stop`, `{i} / {n}` on that line. Once the line scrolls off screen, Now playing carries
@@ -222,6 +224,15 @@ with `lang="en"` in Hindi, Kannada and Urdu (R9); the Hindi wall is drawn.
 - Desktop web (from 1024): Ask in the actions row; Now playing docked at the reading column's foot (x 72, 753 wide at
   1440) only while audio plays; the sheet centred.
 - The app: below.
+
+### Evaluation (phase 2d-ii)
+
+- **Run.** The independent critic's review of three comps (`impeccable`, `design-taste-frontend`), an accessibility
+  review, a code review and a final review; every high fixed.
+- **Comps chosen without the advisor.** The choice between comps was made by the orchestrator on the critic's ranking;
+  the Fable advisor (page process step 6) was not used (rulings R21: the order was clear, the close calls were detail).
+- **Not run in this phase.** The cold read by fresh readers from screenshots, `plan-design-review` and a `break-ui`
+  pass of the story page (`record.html?f=1`) (page process step 9): owner T-082 phase 4b, as for phase 2d-i's pages.
 
 ### For the mobile app
 

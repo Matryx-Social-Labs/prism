@@ -345,7 +345,9 @@ Phase 2d-ii, fix round after the reviews (rulings F1 to F25, 2026-12-14):
     refund.`, yearly's and monthly's `Renews until you cancel.`). The sentence above the main action is drawn in every
     state: ready, `{price} today, then …`; checkout not ready, the chosen row's own line (only "today" goes); hidden
     once paid. Every buy action, enabled, busy, signed out or disabled, is `aria-describedby` that sentence, so a
-    keyboard or screen-reader user hears the renewal at the button (3.3.4)
+    keyboard or screen-reader user hears the renewal at the button (3.3.4). The cancel sheet's `Switch to yearly`
+    (a new yearly plan) prints the yearly row's own line above it and is described by it and its sentence. Every
+    paying action is drawn by one function (`payBtn`, `ui-2d2.js`) that will not draw it without its terms
     ([`plan-card-and-paywall.md`](plan-card-and-paywall.md)).
 76. **Clips come right after the brief, and the story's top lines say so** (F4; the founder's answer to request
     20261212-175152, clips live and first-class). At every width `From podcasts` follows the brief, before the exact

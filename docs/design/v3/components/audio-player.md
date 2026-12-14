@@ -68,7 +68,9 @@ DOM: `d/ui-2d2-audio.js` (`pods`, `clipRow`, `transcript`, `failed`, `npBar`, `r
 
 ## Variants
 
-- **Clip, idle**: the row alone; play reads `Play`.
+- **Clip, idle**: at rest the first clip is open in place with its transcript (no word lit) and `Full episode`; the
+  other rows are closed; play reads `Play`. Playing another clip moves the open part to it (critique row 8: the hosts'
+  words on the first screen).
 - **Clip, playing**: the row plus its transcript; play reads `Pause`; Now playing shows. At the clip's end it pauses,
   400 ms, the next clip plays; after the last it stops and the ended line speaks (the live behaviour).
 - **Clip, buffering** (`clip=buffer`): the play control reads `Loading…`, with the word in its name (`Loading… Pause
@@ -84,7 +86,7 @@ DOM: `d/ui-2d2-audio.js` (`pods`, `clipRow`, `transcript`, `failed`, `npBar`, `r
 
 | state | rule | in D |
 |---|---|---|
-| default | the row, play reads `Play`; no bar; Ask in the action bar on a phone | drawn |
+| default | the first clip open in place with its transcript (none lit) and `Full episode`, the other rows closed; play reads `Play`; no bar; Ask in the action bar on a phone | drawn |
 | hover | play and the bar's controls answer on the press only; `Full episode` and `Keep listening` take the underline set's `currentColor`, gated to a fine pointer | in CSS; frozen on the board |
 | pressed | `component.press.scale` on a button; the quiet controls by colour | drawn |
 | focus | the ring and halo on the control | drawn |
@@ -93,7 +95,7 @@ DOM: `d/ui-2d2-audio.js` (`pods`, `clipRow`, `transcript`, `failed`, `npBar`, `r
 | selected | playing: the name and word `Pause`, the transcript open with the word lit | drawn (`play=0&at=41`) |
 | empty | no clips: the section is left out (live StoryView); no brief: no `Listen` | stated |
 | error | `This clip did not load.` in the row and in the section's alert, `Try again`, `Full episode` (Open: string for T-046); speech that stops returns to `Listen` | drawn (`clip=fail`) |
-| ended | the last clip played: the row closes, the bar goes and Ask returns, `The last clip has ended.` in the ended line and the status (Open: string for T-046); focus moves to the clip's play control | drawn (`clip=ended`) |
+| ended | the last clip played: the row closes, the bar goes and Ask returns, `The last clip has ended.` in the ended line and the status (Open: string for T-046); focus moves to the clip's play control | drawn (`clip=ended`, without `play`: `play` wins and plays) |
 
 ## Sizes per size class
 
