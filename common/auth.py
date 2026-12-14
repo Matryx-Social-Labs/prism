@@ -10,14 +10,18 @@ Discipline (eng-review N3):
   cookie (cookie writes are origin-checked in api/deps.py), revocable by row delete.
 """
 
+import asyncio
 import hashlib
 import hmac
 import secrets
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import jwt
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.config import get_settings
@@ -259,6 +263,116 @@ async def verify_google_access_token(access_token: str) -> str:
     if int(info.get("expires_in") or 0) <= 0:
         raise GoogleTokenInvalid("token expired")
     return str(info["email"])
+
+
+APPLE_ISS = "https://appleid.apple.com"
+APPLE_JWKS = "https://appleid.apple.com/auth/keys"
+APPLE_TOKEN_MAX_AGE_S = 600
+APPLE_LEEWAY_S = 60
+# Apple's keys, cached per kid; an unknown kid refetches the set. The route's
+# per-connection limit (api/routes/auth.py) caps how often one caller can force that.
+_apple_jwks = jwt.PyJWKClient(APPLE_JWKS, cache_keys=True, timeout=5)
+
+
+class AppleTokenInvalid(ValueError):
+    pass
+
+
+class AppleUnavailable(Exception):
+    """Apple's key set could not be fetched: a retry may work, the token may be fine."""
+
+
+async def verify_apple_id_token(id_token: str, nonce: str) -> dict:
+    """Sign in with Apple hands the app a signed ID token; the app hands it to us
+    with the raw nonce it hashed into the request. We check the RS256 signature
+    against Apple's published key, OUR audience, Apple's issuer, expiry, a fresh
+    iat, and that the token carries sha256(nonce) (replay). Returns the claims."""
+    audiences = get_settings().apple_audiences
+    if not audiences:
+        raise AppleTokenInvalid("apple sign-in is not configured")
+    try:
+        key = await asyncio.to_thread(_apple_jwks.get_signing_key_from_jwt, id_token)
+        claims = jwt.decode(
+            id_token,
+            key.key,
+            algorithms=["RS256"],
+            audience=list(audiences),
+            issuer=APPLE_ISS,
+            leeway=APPLE_LEEWAY_S,
+            options={"require": ["exp", "iat", "sub", "nonce"]},
+        )
+    except jwt.PyJWKClientConnectionError as e:
+        raise AppleUnavailable("apple keys unreachable") from e
+    except jwt.PyJWTError as e:
+        raise AppleTokenInvalid("token rejected") from e
+    if time.time() - int(claims["iat"]) > APPLE_TOKEN_MAX_AGE_S + APPLE_LEEWAY_S:
+        raise AppleTokenInvalid("token too old")
+    if not isinstance(claims.get("aud"), str):  # PyJWT passes a list holding ours beside another app's
+        raise AppleTokenInvalid("audience is not one string")
+    if not isinstance(claims["sub"], str) or not claims["sub"]:
+        raise AppleTokenInvalid("no subject")
+    expected = hashlib.sha256(nonce.encode()).hexdigest()
+    if not hmac.compare_digest(str(claims["nonce"]).encode(), expected.encode()):
+        raise AppleTokenInvalid("nonce mismatch")
+    return claims
+
+
+APPLE_RELAY_DOMAIN = "@privaterelay.appleid.com"
+
+
+class AppleRefused(Exception):
+    """No account this Apple id may sign in to: no verified address in the token, or
+    the address belongs to an account it must not join (relay, or another Apple id)."""
+
+
+def _apple_true(value: object) -> bool:
+    # Apple sends these claims as a boolean or as the string "true"/"false".
+    return value is True or value == "true"
+
+
+def _apple_relay(value: object) -> bool:
+    # Fails closed: anything but absent, False or "false" counts as a relay address.
+    return not (value is None or value is False or str(value).lower() == "false")
+
+
+async def _user_by_apple_sub(session: AsyncSession, sub: str) -> UUID | None:
+    return (await session.execute(text("SELECT id FROM users WHERE apple_sub = :s"), {"s": sub})).scalar_one_or_none()
+
+
+async def account_for_apple(session: AsyncSession, claims: dict) -> tuple[UUID, bool]:
+    """The account for verified Apple claims, and whether this call created it.
+    Apple's `sub` first (a later sign-in may carry no email); then a first sign-in
+    joins the account holding its VERIFIED, non-relay address if that account has no
+    Apple id yet; else it makes its own account. Never re-points an Apple id, never
+    merges a relay address, never reads the name. Raises AppleRefused."""
+    sub = claims["sub"]
+    if (user_id := await _user_by_apple_sub(session, sub)) is not None:
+        return user_id, False
+    email = str(claims.get("email") or "").strip().lower()
+    if not email or not _apple_true(claims.get("email_verified")):
+        raise AppleRefused
+    relay = _apple_relay(claims.get("is_private_email")) or email.endswith(APPLE_RELAY_DOMAIN)
+    if not relay:
+        try:
+            async with session.begin_nested():  # another account took this sub meanwhile: no 500
+                user_id = (await session.execute(
+                    text("UPDATE users SET apple_sub = :s WHERE email = :e AND apple_sub IS NULL RETURNING id"),
+                    {"s": sub, "e": email},
+                )).scalar_one_or_none()
+        except IntegrityError:
+            user_id = None
+        if user_id is not None:
+            return user_id, False
+    user_id = (await session.execute(
+        text("INSERT INTO users (id, email, apple_sub) VALUES (gen_random_uuid(), :e, :s) "
+             "ON CONFLICT DO NOTHING RETURNING id"),
+        {"e": email, "s": sub},
+    )).scalar_one_or_none()
+    if user_id is not None:
+        return user_id, True
+    if (user_id := await _user_by_apple_sub(session, sub)) is not None:  # two first sign-ins at once
+        return user_id, False
+    raise AppleRefused
 
 
 async def profile_complete(session: AsyncSession, user_id: UUID) -> bool:
