@@ -34,7 +34,7 @@ describe("/sources — the monitored set, in public", () => {
     expect(heads).not.toContain("Wire / agency");
     expect(screen.queryByText("None read yet.")).toBeNull();
     // The denominator the story pages print is this page's own count.
-    expect(document.body.textContent).toMatch(/2 of 3 monitored outlets/);
+    expect(document.body.textContent).toMatch(/2 of the 3 outlets Prism reads/);
     // The age is its own <time> (components/Ago), so match the whole line.
     expect(document.body.textContent).toMatch(/3 outlets · 4 feeds · 3 languages · checked 3m ago/);
     expect(screen.getByText("Kerala desk")).toBeInTheDocument();

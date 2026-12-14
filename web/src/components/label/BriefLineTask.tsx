@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 
 import { ArrowUpRight } from "@/components/icons";
 import { AnswerButtons, TaskFrame, type Answer } from "@/components/label/parts";
-import type { LabelBriefLine } from "@/lib/api";
+import type { LabelBriefLine } from "@/lib/label-api";
 import { KIND_QUESTION } from "@/lib/labeller";
 
 export function BriefLineTask({

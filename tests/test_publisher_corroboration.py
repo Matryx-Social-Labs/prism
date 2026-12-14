@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from common.db import session_scope
-from correlation.stories import _community_facts
+from correlation.stories import _facts_by_story, refresh_stories
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -59,8 +59,19 @@ async def _article_from(s, event_id, slug, publisher, tag):
 
 
 async def _facts(event_id):
+    """The listing's outlet count (refresh_stories' source_count) for a story of this one record."""
+    sid = uuid.uuid4()
     async with session_scope() as s:
-        return await _community_facts(s, [str(event_id)])
+        await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, anchor_event_id, "
+                             "source_count, velocity, status, first_seen_at, last_updated_at) VALUES (:i, :sl, 'x', "
+                             "'[]'::jsonb, CAST(:m AS jsonb), :e, 0, 0, 'dormant', now(), now())"),
+                        {"i": str(sid), "sl": f"fx-{sid.hex[:12]}", "m": f'["{event_id}"]', "e": str(event_id)})
+        await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :i, 'event')"),
+                        {"e": str(event_id), "i": str(sid)})
+        await refresh_stories(s, everything=True)
+        n = (await s.execute(text("SELECT source_count FROM stories WHERE id = :i"), {"i": str(sid)})).scalar_one()
+        await s.rollback()
+    return {"total_sources": n}
 
 
 async def test_one_masthead_across_six_feeds_counts_once():
@@ -143,7 +154,7 @@ async def test_a_storys_cast_hero_and_regions():
                 made[covered].append(await _article_from(s, covered, outlet, outlet, tag))
 
         async with session_scope() as s:
-            facts = await _community_facts(s, [str(newer), str(covered)])
+            facts = (await _facts_by_story(s, {"k": [str(newer), str(covered)]}))["k"]
         assert facts["cast"] == [person]
         assert facts["hero_event_id"] == str(covered), "two memberships outrank the newer one"
         assert facts["regions"] == ["IN-KA", "IN-TN"]

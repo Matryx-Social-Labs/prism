@@ -24,6 +24,7 @@ from api.routes import hubs
 from common import auth, outlets, share_links
 from common.config import get_settings
 from common.db import session_scope
+from correlation import edition
 
 LONG_AGO = dt.datetime.now(dt.UTC) - dt.timedelta(days=60)  # out of the feed's way (test_geo)
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -55,6 +56,7 @@ PATHS = {
     "/api/v1/trending/{slug}": "/api/v1/trending/{story}",
     "/api/v1/trending/{slug}/developments": "/api/v1/trending/{story}/developments",
     "/api/v1/links/{code}": "/api/v1/links/{link}",
+    "/api/v1/edition/{date}": "/api/v1/edition/{edition_day}",
 }
 # Lists served with at least one item from the rows `world` writes, so their item models are checked
 # on a real item. Not here, and why: the market digest (Redis board or an LLM read), a hub's speakers
@@ -77,6 +79,7 @@ NON_EMPTY = {
     "meta_sitemap_news": ("records",),
     "meta_sitemap_atom": ("records",),
     "entity_sitemap_entities": ("entities",),
+    "edition_get_edition": ("items",),
 }
 QUOTE = "We will open the new bridge before the monsoon."
 BODY = f"The minister spoke on Monday. \u201c{QUOTE}\u201d"
@@ -87,6 +90,8 @@ QUERIES = {
     "/api/v1/events/{event_id}/brief": {"lens": "reader", "generate": "false"},
     # Two of the world's four records, so the typed check sees a non-null `next_before`.
     "/api/v1/entity/{slug}": {"limit": "2"},
+    # A reader's read state needs a story id; this account never marked it, so it reads as unread.
+    "/api/v1/me/reads": {"story": "{story_id}"},
 }
 
 
@@ -100,6 +105,9 @@ async def world(monkeypatch):
     # Clips and official posts are served only where these are on.
     monkeypatch.setattr(get_settings(), "prism_podcasts_enabled", True)
     monkeypatch.setattr(get_settings(), "prism_x_enabled", True)
+    monkeypatch.setattr(get_settings(), "prism_podcasts_serve", True)
+    monkeypatch.setattr(get_settings(), "prism_x_serve", True)
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
     event, sibling, entity, story, related, uid = (uuid.uuid4() for _ in range(6))
     source, raw, article, window = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     # A second outlet's report on the sibling makes the story two mastheads (the stories sitemap).
@@ -107,8 +115,9 @@ async def world(monkeypatch):
     extra = [uuid.uuid4() for _ in range(3)]  # with `event`, the four indexed records the entity sitemap needs
     record_ids = [str(e) for e in (event, sibling, *extra)]
     person, tag = f"Contract Person {entity.hex[:8]}", f"cr-{event.hex[:10]}"
-    names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}",
-             "subject": "politics", "day": YESTERDAY_NOON.date().isoformat(), "link": share_links.new_code()}
+    names = {"event": event, "entity": f"cr-{entity.hex[:12]}", "story": f"cr-{story.hex[:12]}", "story_id": story,
+             "subject": "politics", "day": YESTERDAY_NOON.date().isoformat(), "link": share_links.new_code(),
+             "edition_day": dt.datetime.now(IST).date().isoformat()}  # its window holds yesterday noon
     try:
         async with session_scope() as s:
             # Two unregistered outlets make the record indexable: it is listed on its state's hub and its day,
@@ -176,14 +185,17 @@ async def world(monkeypatch):
             await s.execute(text("INSERT INTO event_x_posts (event_id, post_id, method, score) VALUES (:e, :t, 'url', 0.9)"),
                             {"e": str(event), "t": tag})
             await s.execute(text("INSERT INTO users (id, email) VALUES (:i, :e)"), {"i": uid, "e": f"cr-{uid.hex[:8]}@t.test"})
-            await s.execute(text("INSERT INTO watchlist (id, user_id, kind, value) VALUES (gen_random_uuid(), :u, 'sector', 'technology')"),
-                            {"u": uid})
+            await s.execute(text("WITH r AS (INSERT INTO readers (user_id) VALUES (:u) RETURNING id) "
+                                 "INSERT INTO follows (reader_id, kind, value) SELECT id, 'sector', 'technology' FROM r"),
+                            {"u": uid})  # the watchlist reads follows since T-035; both cascade from users
             token = await auth.create_session(s, uid)
             await s.execute(text("INSERT INTO share_links (code, path, kind, platform, medium, campaign, created_by) "
                                  "VALUES (:c, :p, 'story', 'whatsapp', 'message', 'contract', 'cr')"),
                             {"c": names["link"], "p": f"/story/{event}"})
         outlets.reset_cache()  # the registry and the hubs keep what they read for minutes
         hubs._memo.clear()
+        async with session_scope() as s:  # today's edition, written as the worker writes it
+            await edition.write_editions(s, dt.date.fromisoformat(names["edition_day"]), dt.datetime.now(dt.UTC))
         yield names, token
     finally:
         async with session_scope() as s:
@@ -191,6 +203,7 @@ async def world(monkeypatch):
                 await s.execute(text(f"DELETE FROM {table} WHERE user_id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM share_links WHERE code = :c"), {"c": names["link"]})
+            await s.execute(text("DELETE FROM editions WHERE date = :d"), {"d": dt.date.fromisoformat(names["edition_day"])})
             await s.execute(text("DELETE FROM podcast_shows WHERE slug = :t"), {"t": tag})  # cascades to the clip
             await s.execute(text("DELETE FROM x_accounts WHERE handle = :t"), {"t": tag})  # and to the post
             await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(story)})
@@ -229,7 +242,7 @@ async def test_the_served_body_is_the_declared_model(route, world):
     names, token = world
     path = PATHS.get(route.path_format, route.path_format).format(**names)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        r = await c.get(path, params=QUERIES.get(route.path_format), headers={"Authorization": f"Bearer {token}"})
+        r = await c.get(path, params={k: v.format(**names) for k, v in QUERIES.get(route.path_format, {}).items()}, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200, r.text
     body = r.json()
     _served_as(route.response_model, body)

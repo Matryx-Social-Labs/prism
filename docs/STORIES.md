@@ -1,6 +1,6 @@
 # Stories
 
-How a record joins a persistent story, how stories are refreshed, merged and served, and what is breaking. Checked against the code at v0.0.138.0 (2026-12-04).
+How a record joins a persistent story, how stories are refreshed, merged and served. Checked against the code at v0.0.138.0 (2026-12-04).
 
 ## 1. What a story is
 
@@ -74,21 +74,17 @@ A story can still split: a splinter founded before the main story was a candidat
 
 **Backlog.** `tools/merge_stories.py` (`--hours` default 240, `--centroid`, `--max-pairs` default 5000) prints the merges it would make; `--apply` absorbs them.
 
-## 6. Breaking
+## 6. Breaking (deleted)
 
-`correlation/heat.py::mark_breaking` runs on the same 10-minute loop as the refresh. It writes four columns on `events`: `breaking_at`, `breaking_outlets`, `breaking_languages`, `breaking_sudden`.
+The Breaking marker (`correlation/heat.py`, flag `PRISM_BREAKING`) ran in shadow from 2026-10-05 and was deleted on 2026-12-14 (T-021, founder decision D-10). Its shadow read failed both bars: 49 false alarms in 8 full weeks against a bar of one a week, and 29 of 49 must-hit happenings caught against a bar of 0.8 ([the read](./evals/breaking-shadow-read-2026-12-12.md)). Nothing ever read its output.
 
-A record first reported in the last 3 hours is a candidate when at least `prism_breaking_min_outlets` = 6 outlets, in at least `prism_breaking_min_languages` = 2 languages, reported it within 120 minutes of its first report; each outlet counts once, at its first article's own publication time. It is dropped when anticipated: its story had three or more outlets on records first reported 1 to 72 hours earlier. Calibration 2026-10-01 on 16 days of production arrivals: 0 to 8 firings a day on counts alone, about 1.6 a day with the anticipated rule.
-
-Each remaining candidate is judged once (`_sudden`) on whether it reports a sudden happening rather than a statement, pledge or launch, and breaks at 0.6 or more. On 2026-10-05, in three days of shadow, 4 of 11 firings had been speeches, pledges, launches and a candidate list. On 18 labelled candidates every happening read 0.83 or more and five of six statements 0.31 or less. The reading is stored, so a candidate is not judged twice; one the judge could not read is asked again next pass.
-
-`PRISM_BREAKING` is `off | shadow | live`. **Nothing reads the columns.** A search of `api/`, `web/src`, `common/` and `correlation/` finds the `breaking_*` columns only in `common/models.py` and `correlation/heat.py` (`common/config.py` holds the settings), so even `live` shows nothing to a reader today. The programme's backend audit (2026-11-24) says the same.
+The four columns it wrote on `events` (`breaking_at`, `breaking_outlets`, `breaking_languages`, `breaking_sudden`) are no longer written. They stay until T-028 drops them after a confirmed backup.
 
 ## 7. Storage
 
 | Table.column | Written by | Read by |
 |---|---|---|
-| `story_events (event_id PK, story_id, noul, facet, created_at)` | `_found`, `_join`, `absorb`; `correlation/merge.py` hands a merged record's place to the survivor | `_candidates`, `_story_block`, `story_merge.py`, `tools/stories_live.py`, record page (`api/routes/events.py`), the story page's facets (`api/routes/trending.py`, `correlation/threads.py`), story-wide Ask (`agent/rag.py`), `breaking` (`heat.py`) |
+| `story_events (event_id PK, story_id, noul, facet, created_at)` | `_found`, `_join`, `absorb`; `correlation/merge.py` hands a merged record's place to the survivor | `_candidates`, `_story_block`, `story_merge.py`, `tools/stories_live.py`, record page (`api/routes/events.py`), the story page's facets (`api/routes/trending.py`, `correlation/threads.py`), story-wide Ask (`agent/rag.py`) |
 | `story_verdicts (event_id, story_id, noul, facet, distance, model, created_at)` | `assign_story` | merge pass (`_PAIRS`); replay evidence |
 | `stories.anchor_event_id` | `_found`, `create_running_story` | refresh, merge pass, `common/stories.py::boundary_status` |
 | `stories.scope` | `create_running_story` | `join_floor`, listing order, merge pass |
@@ -97,7 +93,7 @@ Each remaining candidate is judged once (`_sudden`) on whether it reports a sudd
 | `stories.label`, `cast`, `hero_event_id`, `sector`, `regions` | `_found`, `refresh_stories` | `/trending` |
 | `stories.merged_into` | `absorb` | slug redirect |
 | `stories.pinned_until` | `/api/v1/admin/stories/{slug}/pin` | `/trending` order |
-| `events.breaking_*` | `mark_breaking` | nothing |
+| `events.breaking_*` | nothing since T-021 (section 6) | nothing |
 
 **Membership is kept in two places.** The `story_events` table and the JSONB `stories.member_event_ids` are both written (`_found`, `_join`, `absorb`). Serving reads the member list from the JSONB column (`/trending`, `/trending/{slug}` and its `/developments` pages, search, related stories, podcast and X matching). `story_events` is read by the record page, the merge pass, the assignment code, story-wide Ask and, since v0.0.138.0, the story page for each development's facet: the facet counts (`api/queries/stories.py::_facet_counts`) and the facet filter on `/developments` (`correlation/threads.py::_timeline_page`). So a story whose two stores disagree can show facet counts that do not match its list. In production the JSONB probe caused the 2026-10-16 outage (0.0.133.1). In `shadow`, the JSONB list is kept empty by design so that a shadow story is not found by search or the record page.
 
@@ -119,13 +115,12 @@ Web (`web/src/app/`): `/trending` (list), `/trending/[slug]` (the story page), `
 
 ## 9. Flags and operations
 
-All default to `off` in `common/config.py`. The programme's backend audit (2026-11-24) records production as `PRISM_STORIES` live since 2026-10-02, `PRISM_STORY_MERGE` live and `PRISM_BREAKING` shadow. The values themselves are set per environment in Railway; no checked-in record of them exists until T-003.
+All default to `off` in `common/config.py`. The programme's backend audit (2026-11-24) records production as `PRISM_STORIES` live since 2026-10-02, `PRISM_STORY_MERGE` live. The values themselves are set per environment in Railway; no checked-in record of them exists until T-003.
 
 | Flag | Modes | Effect |
 |---|---|---|
 | `PRISM_STORIES` | off, shadow, live | off: no assignment. shadow: assigns, stories unserved. live: stories served and refreshed by `refresh_stories`. |
 | `PRISM_STORY_MERGE` | off, shadow, live | shadow logs planned merges; live applies them. |
-| `PRISM_BREAKING` | off, shadow, live | Computes and stores; nothing reads it (section 6). |
 | `PRISM_STORY_MIN`, `PRISM_STORY_RUNNING_MIN` | float | Attach floors 0.70 and 0.60. |
 | `PRISM_TRENDING_INTERVAL_S`, `PRISM_STORY_MERGE_INTERVAL_S` | seconds | 600 and 3,600. |
 
@@ -147,7 +142,6 @@ Planned work is not built.
 - **The assignment lock is held across the judge call** (audit row 8). T-010 moves judges outside the lock; T-011 gives stories their own loop, stored centroids (today the centre is averaged from every member's gist per call) and a cheaper projection.
 - **Refresh relabels one story at a time** (audit row 11); covered by T-011.
 - **Story page**: since v0.0.138.0 (T-007) it opens on where the story stands and its latest development, one page of developments at a time. Search and related stories still count from the stored member list (T-008, T-031). T-052 is story page v2: catch up in 30 seconds, then the timeline.
-- **Breaking has no reader.** T-021 reads the shadow log and then either ships the strip or deletes the loop.
 - **IndexNow announces a story when its page asks to be indexed** (T-009-b): judge-built, two or more developments, two or more outlets (`common/stories.py::story_indexable`, the rule the page's robots and the sitemap apply), counted as the page counts them, in the run after the story gains a record or absorbs another story (since T-009-c: the same candidates as the stories sitemap, listed or not, since a story is stamped before the refresh pass lists it; and the absorbed story's old address once). The module constant `STORY_BOUNDARY_STATUS` is now only what `boundary_status` returns for an anchorless story; the API serves `route` and `branches` as null.
 - **Splits remain possible.** The merge pass folds splinters after the fact, and a record the judge cannot read founds its own story first.
 

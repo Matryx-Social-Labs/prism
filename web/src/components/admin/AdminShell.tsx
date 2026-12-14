@@ -44,10 +44,12 @@ export function useAdmin(): Admin {
 export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/stories", label: "Stories" },
+  { href: "/admin/edition", label: "Edition" },
   { href: "/admin/marketing", label: "Marketing" },
   { href: "/admin/coverage", label: "Coverage" },
   { href: "/admin/spend", label: "Spend" },
   { href: "/admin/pipeline", label: "Pipeline" },
+  { href: "/admin/sources", label: "Sources" },
   { href: "/admin/labellers", label: "Labellers" },
   { href: "/admin/batches", label: "Batches" },
   { href: "/admin/people", label: "People" },

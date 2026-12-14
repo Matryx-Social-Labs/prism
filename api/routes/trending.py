@@ -31,6 +31,7 @@ from api.queries.stories import (
 )
 from api.schemas import StoryDevelopmentsPage, TrendingResponse, TrendingStoryDetail
 from common.db import get_db
+from common.images import https_only
 from common.stories import boundary_status, story_indexable
 from common.taxonomy import TAXONOMY
 from correlation.verify import FACETS
@@ -76,7 +77,7 @@ async def trending(
                 "days": c["days"],
                 "sector": r["sector"],
                 "hero_title": r["hero_title"],
-                "hero_image": r["hero_image"],
+                "hero_image": https_only(r["hero_image"]),
                 # The chart of arcs prints LAST MOVED and SPAN, and a row opens
                 # the ticket of the story's hero event with the route in view.
                 "hero_event_id": str(r["hero_event_id"]) if r["hero_event_id"] else None,
@@ -150,6 +151,7 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
         "indexable": story_indexable(boundary_status(story["anchor_event_id"]), counts["developments"],
                                      served_source_count(counts, story["source_count"])),
         "related": related,
+        "id": str(story["id"]),
         "slug": story["slug"],
         "canonical_slug": story["slug"],  # if != the requested slug, the client should redirect
         "label": story["label"],

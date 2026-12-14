@@ -21,6 +21,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from common.config import get_settings
 from common.db import session_scope
+from correlation import entity_fold
+from scripts.backfill_entity_slugs import MOVE_FOLLOWS
 from tools.link_entities import fold, unfold
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -128,6 +130,71 @@ async def test_fold_then_unfold_restores_both_repointed_and_deleted_rows(tmp_pat
         ) is None, "redirect survived the unfold; ingest would still merge"
     finally:
         await c.close()
+
+
+async def _follow(c, reader: uuid.UUID, entity: uuid.UUID, alerts: bool) -> None:
+    await c.execute("INSERT INTO follows (reader_id, kind, value, alerts) VALUES ($1, 'entity', $2, $3)",
+                    reader, str(entity), alerts)
+
+
+async def _reader(c) -> uuid.UUID:
+    return await c.fetchval("INSERT INTO readers (token_hash) VALUES ($1) RETURNING id", uuid.uuid4().hex)
+
+
+class _Undo(Exception):
+    """Raised to roll the test's transaction back: follows and readers are not swept."""
+
+
+async def test_a_follow_of_the_folded_entity_moves_to_the_survivor():
+    """T-035-c: a reader who followed the variant follows the survivor; one who followed
+    both keeps one follow, alerts on if either had them on. Nobody is left following an
+    id no page shows."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    c = await _conn()
+    try:
+        with pytest.raises(_Undo):
+            async with c.transaction():
+                ids = await _setup(c)
+                canon, variant = ids["canon"], ids["variant"]
+                one, both, other = [await _reader(c) for _ in range(3)]
+                await _follow(c, one, variant, False)
+                await _follow(c, both, variant, True)
+                await _follow(c, both, canon, False)
+                await _follow(c, other, canon, False)
+
+                await entity_fold.fold_into(c, variant, canon)
+
+                rows = await c.fetch(
+                    "SELECT reader_id, value, alerts FROM follows WHERE reader_id = ANY($1::uuid[])",
+                    [one, both, other])
+                assert sorted(tuple(r) for r in rows) == sorted(
+                    [(one, str(canon), False), (both, str(canon), True), (other, str(canon), False)])
+                raise _Undo
+    finally:
+        await c.close()
+
+
+async def test_the_slug_backfill_moves_follows_before_it_deletes_the_losers():
+    """T-035-c: the backfill deletes entity rows outright, and follows.value has no
+    foreign key, so the follows are moved first. A reader of two losers ends with one."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    async with session_scope() as s:
+        survivor, lost_a, lost_b = (str(uuid.uuid4()) for _ in range(3))
+        one, two = [await s.scalar(text("INSERT INTO readers (token_hash) VALUES (:h) RETURNING id"),
+                                   {"h": uuid.uuid4().hex}) for _ in range(2)]
+        for reader, entity, alerts in ((one, lost_a, False), (one, lost_b, True),
+                                       (two, lost_a, True), (two, survivor, False)):
+            await s.execute(text("INSERT INTO follows (reader_id, kind, value, alerts) VALUES (:r, 'entity', :v, :a)"),
+                            {"r": str(reader), "v": entity, "a": alerts})
+
+        await s.execute(MOVE_FOLLOWS, {"sv": survivor, "losers": [lost_a, lost_b]})
+
+        rows = (await s.execute(text("SELECT reader_id, value, alerts FROM follows WHERE reader_id IN (:a, :b)"),
+                                {"a": str(one), "b": str(two)})).all()
+        assert sorted(tuple(r) for r in rows) == sorted([(one, survivor, True), (two, survivor, True)])
+        await s.rollback()
 
 
 async def test_unfold_refuses_a_journal_it_cannot_fully_restore(tmp_path: Path):

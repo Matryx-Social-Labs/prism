@@ -272,7 +272,7 @@ export function InfoCard({ title, rows }: { title: string; rows: readonly (reado
 }
 
 const SYSTEM = {
-  404: { code: "404", title: "Not in the record", body: "There is no page at this address. It may have moved, or the link may be wrong." },
+  404: { code: "404", title: "Page not found", body: "There is no page at this address. It may have moved, or the link may be wrong." },
   error: { code: "500", title: "Something broke on our side", body: "Prism couldn't build this page. Nothing you did caused it. Try again in a minute." },
 } as const;
 
@@ -288,10 +288,10 @@ export function SystemPage({ kind, reference, onRetry }: { kind: keyof typeof SY
         {kind === "error" && onRetry ? (
           <>
             <button type="button" className="p-btn p-btn--primary" onClick={onRetry}>Try again</button>
-            <Link href="/feed" className="p-btn p-btn--secondary">Today&rsquo;s record</Link>
+            <Link href="/feed" className="p-btn p-btn--secondary">Today</Link>
           </>
         ) : (
-          <Link href="/feed" className="p-btn p-btn--primary">Today&rsquo;s record</Link>
+          <Link href="/feed" className="p-btn p-btn--primary">Today</Link>
         )}
       </div>
     </div>

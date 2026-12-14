@@ -6,7 +6,8 @@
 // the task page already looks for one — so from Start onward the task page is
 // unchanged.
 
-import { API_URL, type LabelGuide } from "@/lib/api";
+import { API_URL } from "@/lib/api";
+import type { LabelGuide } from "@/lib/label-api";
 import { authHeader, type Session } from "@/lib/session";
 
 export type LabellerStatus = "none" | "applied" | "active" | "paused" | "removed";

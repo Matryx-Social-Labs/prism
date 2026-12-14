@@ -3,7 +3,7 @@
 Language is NOT a lens — it never carries color in the UI (DESIGN.md: color only
 means a lens is speaking). This registry is the single source of truth for which
 languages onboarding offers and how they're labelled. Adding a language later is a
-data change here + a source in ingestion/seed.py, not a code change.
+data change here + a row in the sources table, not a code change.
 """
 
 from dataclasses import dataclass
@@ -50,8 +50,8 @@ def display_name(code: str | None) -> str:
     """The language's English name, for a label a reader reads once.
 
     An unknown code prints as itself uppercased rather than raising: this
-    labels quotes on the most-read route, and a source added to
-    ingestion/seed.py before its entry here must degrade to "UR", never to a
+    labels quotes on the most-read route, and a sources row added
+    before its entry here must degrade to "UR", never to a
     500."""
     if not code:
         return ""

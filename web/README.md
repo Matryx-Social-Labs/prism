@@ -16,4 +16,4 @@ npm run build    # typecheck + build, same as Vercel (CI gate)
 ```
 
 See [../PRODUCT.md](../PRODUCT.md), [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md),
-and [../DESIGN.md](../DESIGN.md).
+and [../docs/archive/DESIGN-v2.md](../docs/archive/DESIGN-v2.md).

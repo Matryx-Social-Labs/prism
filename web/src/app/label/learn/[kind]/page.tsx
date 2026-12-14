@@ -20,7 +20,7 @@ import { use, useEffect, useState } from "react";
 
 import { GuideFailed, GuideLoading, GuidePrimer } from "@/components/label/GuideView";
 import { Column, LabelStrip, Lede, Title } from "@/components/label/parts";
-import type { LabelGuide } from "@/lib/api";
+import type { LabelGuide } from "@/lib/label-api";
 import { LEARNABLE, fetchGuide } from "@/lib/labeller";
 import { useSession } from "@/lib/session";
 

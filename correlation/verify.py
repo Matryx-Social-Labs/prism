@@ -289,9 +289,11 @@ async def lede_blocks(session: AsyncSession, block: str, article_id: uuid.UUID,
 
 
 # Which of three the two reports are, asked once in each order (ComEM, COLING'25:
-# the answer depends on which text the judge reads first). On the 147 decided
-# band pairs (2026-10-01), p(same) >= 0.80 in both orders took 62% of the
-# duplicates at precision 0.97; two yes/no questions in one order, 49% at 0.98.
+# the answer depends on which text the judge reads first). On 160 band pairs
+# labelled by a model session (2026-10-01; SILVER, 147 decided), p(same) >= 0.80
+# in both orders took 62% of the duplicates at 65/67; two yes/no questions in one
+# order, 49% at 0.98. Silver labels, so not a measured precision: the band row of
+# `make eval` replays it.
 RELATION = {
     "same": "both report the same real-world happening: the same incident, death, match, ruling, announcement, deal, "
             "statement, protest or release, even with different details, figures, wording, language or a later write-up",

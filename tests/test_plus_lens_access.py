@@ -4,7 +4,8 @@
 saw "You've used your free Markets reads, 0 left". None of the three lens
 gates asked for the plan: the brief spent a free sample from every signed-in
 reader, the record served paid lens fields only for per-story unlocks, and the
-Cyber question did the same. Plus never spends a read; a free account keeps
+Cyber question did the same. Since T-033 the record carries no paid lens for
+anyone; Plus reads them through /brief. Plus never spends a read; a free account keeps
 its meter and the upgrade prompt; a lapsed Plus is a free account again.
 """
 
@@ -98,11 +99,18 @@ async def test_a_plus_reader_with_no_reads_left_reads_the_lens(world, no_reads_l
         assert await lens_reads_today(s, uid) == 0, "Plus never spends a read"
 
 
-async def test_a_plus_reader_gets_the_paid_fields_on_the_record(world):
+async def test_a_plus_reader_gets_the_public_record_and_the_paid_lenses_from_brief(world):
+    """T-033: the record is the same for everyone, so an edge may cache it; Plus reads
+    its paid lenses through /brief, gated on the server."""
     event_id, users = world
-    body = (await _get(f"/api/v1/events/{event_id}", users["plus"][1])).json()
-    assert set(body["lens_briefs"]) >= {"markets", "cyber"}
-    assert body["projection"]["finance"] and body["projection"]["cyber"]
+    token = users["plus"][1]
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        anonymous = await c.get(f"/api/v1/events/{event_id}")
+    assert (await _get(f"/api/v1/events/{event_id}", token)).content == anonymous.content
+    assert set(anonymous.json()["lens_briefs"]) == {"reader"}
+    for lens in ("markets", "cyber"):
+        r = await _get(f"/api/v1/events/{event_id}/brief?lens={lens}", token)
+        assert r.json()["brief"] == PROJECTION["lens_briefs"][lens]
 
 
 async def test_a_plus_reader_gets_the_cyber_question_the_record_earns(world):

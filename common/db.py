@@ -1,4 +1,3 @@
-import os
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -32,6 +31,10 @@ MIGRATION_LOCK_TIMEOUT = "5s"
 # cancel every statement after 120 ms. Only `0` (off) stands alone.
 _DURATION = re.compile(r"\d+(ms|s|min|h)|0")
 QUERY_CANCELED = "57014"  # SQLSTATE: statement_timeout (or a cancel) fired
+# The database itself cannot serve: class 08 (connection) and 53100 disk full (/dev/shm, the
+# 2026-10 outages). Not the rest of 53. 53300 (too many connections) is raised while connecting,
+# so /healthz is 503 on it anyway, through the session/ping path, not this set.
+DB_DOWN_SQLSTATES = {"08000", "08001", "08003", "08004", "08006", "08007", "08P01", "53100"}
 
 _engine = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -76,7 +79,7 @@ def server_settings() -> dict[str, str]:
 
 def migration_connect_args() -> dict:
     """connect_args for alembic's engine (db/env.py)."""
-    timeout = os.environ.get("PRISM_MIGRATION_LOCK_TIMEOUT") or MIGRATION_LOCK_TIMEOUT
+    timeout = get_settings().prism_migration_lock_timeout or MIGRATION_LOCK_TIMEOUT
     return {"server_settings": {"lock_timeout": _duration(timeout)}}
 
 

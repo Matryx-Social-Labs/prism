@@ -5,9 +5,9 @@ const src = (source_name: string) => ({ article_id: "a", source_slug: "s", sourc
 
 describe("headlineByline — whose words the title is", () => {
   it("says Prism wrote it, from how many reports, when the record says so", () => {
-    expect(headlineByline({ headline_by: "prism", sources: [src("A"), src("B")] })).toBe("Headline by Prism · from 2 reports");
+    expect(headlineByline({ headline_by: "prism", sources: [src("A"), src("B")] })).toBe("Prism's headline, from 2 reports");
   });
   it("names the outlet whose headline it is otherwise", () => {
-    expect(headlineByline({ headline_by: null, sources: [src("The Hindu")] })).toBe("Headline as filed by The Hindu · 1 report");
+    expect(headlineByline({ headline_by: null, sources: [src("The Hindu")] })).toBe("The Hindu's headline · 1 report");
   });
 });

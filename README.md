@@ -9,7 +9,7 @@ reader or a cyber/GRC reader. The evidence is free; Plus sells depth and conveni
 
 - **Live:** [readprism.news](https://www.readprism.news) · API [`api.readprism.news`](https://api.readprism.news/healthz)
 - **Reads:** 32 monitored outlets over 46 feeds in 13 languages (`GET /api/v1/sources`, 2026-09-25)
-- **Product truth:** [`PRODUCT.md`](./PRODUCT.md) · **design system:** [`DESIGN.md`](./DESIGN.md) · **changes:** [`CHANGELOG.md`](./CHANGELOG.md)
+- **Product truth:** [`PRODUCT.md`](./PRODUCT.md) · **design system:** [`DESIGN.md`](./DESIGN.md) (v3, new work) · live site until T-084: [`DESIGN-v2`](./docs/archive/DESIGN-v2.md) · **changes:** [`CHANGELOG.md`](./CHANGELOG.md)
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ The whole system on one page: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 | You are | Read, in order |
 |---|---|
 | **New to the repo** | [TUTORIAL](./docs/TUTORIAL.md) → [ARCHITECTURE](./docs/ARCHITECTURE.md) → [PIPELINE](./docs/PIPELINE.md) → [HOWTO](./docs/HOWTO.md) |
-| **Full-stack developer** | [ARCHITECTURE](./docs/ARCHITECTURE.md) → [API](./docs/API.md) → [FRONTEND](./docs/FRONTEND.md) → [DB-SCHEMA](./docs/DB-SCHEMA.md) → [`DESIGN.md`](./DESIGN.md) |
+| **Full-stack developer** | [ARCHITECTURE](./docs/ARCHITECTURE.md) → [API](./docs/API.md) → [FRONTEND](./docs/FRONTEND.md) → [DB-SCHEMA](./docs/DB-SCHEMA.md) → [`DESIGN.md`](./DESIGN.md) (v3; the live site keeps [v2](./docs/archive/DESIGN-v2.md) until T-084) |
 | **AI / ML engineer** | [PIPELINE](./docs/PIPELINE.md) → [ML-EVALUATION](./docs/ML-EVALUATION.md) → [CANONICALIZATION](./docs/CANONICALIZATION.md) → the `tools/score_*` and `tools/gold_*` harnesses |
 | **Operator / on-call** | [DEPLOYMENT](./docs/DEPLOYMENT.md) → [HOWTO](./docs/HOWTO.md) → [PIPELINE §11 production configuration](./docs/PIPELINE.md#11-production-configuration-worker-2026-09-25) |
 | **Product** | [`PRODUCT.md`](./PRODUCT.md) → [STORIES](./docs/STORIES.md) → [docs/README.md](./docs/README.md) for the source of truth on each topic |

@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 
 // Google News sitemap: every record first reported in the last two days (Google
@@ -16,11 +16,11 @@ export const dynamic = "force-dynamic";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export async function GET(): Promise<Response> {
-  let records: { id: string; title: string; published_at: string }[];
+  let records;
   try {
-    const res = await fetch(`${API_URL}/api/v1/sitemap/news`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`api ${res.status}`);
-    records = (await res.json()).records ?? [];
+    const { data, response } = await api.GET("/api/v1/sitemap/news", { cache: "no-store" });
+    if (!response.ok || !data) throw new Error(`api ${response.status}`);
+    records = data.records ?? [];
   } catch {
     return new Response("records unavailable", { status: 503, headers: { "Retry-After": "300" } });
   }

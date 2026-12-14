@@ -17,11 +17,11 @@ from api.main import ROUTERS, app, unique_id
 from api.routes import meta
 from api.routes.weekly_digest import HTML_ERROR
 from common.config import get_settings
-from common.db import get_db
 
 EXPECTED = {
     ("GET", "/healthz"),
     ("GET", "/api/v1/lenses"),
+    ("GET", "/api/v1/config"),
     ("GET", "/api/v1/taxonomy"),
     ("GET", "/api/v1/sitemap/records"),
     ("GET", "/api/v1/sitemap/records/months"),
@@ -30,6 +30,7 @@ EXPECTED = {
     ("GET", "/api/v1/sitemap/atom"),
     ("GET", "/api/v1/sitemap/entities"),
     ("GET", "/api/v1/entity/{slug}"),
+    ("GET", "/api/v1/edition/{date}"),
     ("GET", "/api/v1/subjects"),
     ("GET", "/api/v1/subject/{path}"),
     ("GET", "/api/v1/regions"),
@@ -57,7 +58,9 @@ EXPECTED = {
     ("POST", "/api/v1/auth/request"),
     ("POST", "/api/v1/auth/cookie"),
     ("POST", "/api/v1/auth/verify"),
+    ("POST", "/api/v1/auth/verify-code"),
     ("POST", "/api/v1/auth/google"),
+    ("POST", "/api/v1/auth/apple"),
     ("GET", "/api/v1/billing/plans"),
     ("POST", "/api/v1/billing/razorpay/webhook"),
     ("POST", "/api/v1/billing/checkout"),
@@ -71,8 +74,13 @@ EXPECTED = {
     ("POST", "/api/v1/auth/profile"),
     ("GET", "/api/v1/auth/me"),
     ("DELETE", "/api/v1/auth/session"),
+    # The reader's signed-in devices and browsers: list, revoke one, revoke the rest (T-034).
+    ("GET", "/api/v1/me/sessions"),
+    ("DELETE", "/api/v1/me/sessions/{session_id}"),
+    ("DELETE", "/api/v1/me/sessions"),
     ("GET", "/api/v1/feed"),
     ("GET", "/api/v1/search"),
+    ("POST", "/api/v1/check"),
     ("GET", "/api/v1/digest/markets"),
     ("GET", "/api/v1/trending"),
     ("GET", "/api/v1/trending/{slug}"),
@@ -82,6 +90,17 @@ EXPECTED = {
     ("GET", "/api/v1/events/{event_id}/brief"),
     ("GET", "/api/v1/events/{event_id}/questions"),
     ("POST", "/api/v1/events/{event_id}/ask"),
+    ("GET", "/api/v1/me/follows"),
+    ("POST", "/api/v1/me/follows"),
+    ("DELETE", "/api/v1/me/follows"),
+    ("POST", "/api/v1/me/follows/merge"),
+    ("POST", "/api/v1/me/devices"),
+    ("DELETE", "/api/v1/me/devices"),
+    ("GET", "/api/v1/me/profile"),
+    ("PUT", "/api/v1/me/profile"),
+    ("GET", "/api/v1/me/reads"),
+    ("POST", "/api/v1/me/reads"),
+    ("GET", "/api/v1/me/entitlements"),
     ("GET", "/api/v1/watchlist"),
     ("POST", "/api/v1/watchlist"),
     ("DELETE", "/api/v1/watchlist"),
@@ -105,6 +124,7 @@ EXPECTED = {
     # The product's numbers for founders and investors (api/routes/admin_metrics.py).
     ("GET", "/api/v1/admin/metrics"),
     ("GET", "/api/v1/admin/metrics/weekly.csv"),
+    ("GET", "/api/v1/admin/notifications"),
     ("GET", "/api/v1/admin/coverage"),
     ("GET", "/api/v1/admin/spend"),
     ("GET", "/api/v1/admin/pipeline"),
@@ -112,6 +132,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/people"),
     ("GET", "/api/v1/admin/flags"),
     ("POST", "/api/v1/admin/pipeline/trigger"),
+    ("GET", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources"),
+    ("POST", "/api/v1/admin/sources/{slug}/enabled"),
     # Cookieless usage counts from the web (api/routes/beacon.py).
     ("POST", "/api/v1/beacon"),
     # Labelling — how the gold set grows without a checkout (api/routes/label.py).
@@ -138,6 +161,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/stories"),
     ("POST", "/api/v1/admin/stories/{slug}/pin"),
     ("DELETE", "/api/v1/admin/stories/{slug}/pin"),
+    ("GET", "/api/v1/admin/edition/{date}"),
+    ("PUT", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
+    ("DELETE", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
     ("GET", "/api/v1/links/{code}"),
 }
 
@@ -177,7 +203,7 @@ def test_healthz_exposes_a_bounded_freshness_window(monkeypatch):
     assert window.field_info.metadata == [Ge(1), Le(168)]
     assert window.field_info.description == "Recent observation window used for stage-latency telemetry."
     # And the bounds hold on the wire: one hour below and one above are refused before any query.
-    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: None)
+    monkeypatch.setitem(app.dependency_overrides, meta._db_or_none, lambda: None)
     with TestClient(app) as c:
         assert [c.get(f"/healthz?freshness_window_hours={h}").status_code for h in (0, 169)] == [422, 422]
 

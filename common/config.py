@@ -2,7 +2,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -165,8 +165,9 @@ class Settings(BaseSettings):
     # confirm: the best refused candidate at or above the escalate floor is read
     # again on both reports' opening text — same / later development / different,
     # once in each order — and attaches ("escalated") when the lower p(same) is
-    # >= prism_event_escalate_min. Measured 2026-10-01 on 147 blind labels: 62% of
-    # the band's duplicate records at precision 0.97 (tests/test_band_escalation.py).
+    # >= prism_event_escalate_min. Read 2026-10-01 against 160 band pairs labelled by a
+    # model session (SILVER, 147 decided): 62% of the band's duplicates at 65/67; see
+    # the band row of `make eval` (evals/quality.py), a replay, not a measured precision.
     # off | shadow (ask, record, never attach) | live.
     prism_event_escalate: str = "off"
     prism_event_escalate_floor: float = 0.65
@@ -181,6 +182,14 @@ class Settings(BaseSettings):
     # A running story's floor (correlation/stories.join_floor): 101 of 105 running-
     # story judgements at 0.45-0.90 belonged, none at 0.55-0.70 wrongly (2026-10-02).
     prism_story_running_min: float = 0.60
+    # The story loop (correlation/consumer.run_due_stories): a new record is placed
+    # as soon as its founding commits, not inside the debounced analysis.
+    # off | shadow (decide early, write nothing, log agreement with the late assign) | on.
+    prism_story_loop: Literal["off", "shadow", "on"] = "off"
+    # The judge's two members of a story nearest the record: exact (every member
+    # sorted) or ann (the HNSW index for a big story; 124 of 136 index-served
+    # pairs had the same top 2 on production, 2026-12-11; the founder rules).
+    prism_story_near: Literal["exact", "ann"] = "exact"
     # The story merge pass (correlation/story_merge.py): a smaller story is absorbed
     # into a bigger one when its founding and latest reports each read as part of it
     # at the join floor + 0.15. off | shadow (log only) | live.
@@ -190,19 +199,31 @@ class Settings(BaseSettings):
     # off | shadow (verdicts kept, merges logged, none folded) | live.
     prism_record_merge: Literal["off", "shadow", "live"] = "off"
     prism_record_merge_interval_s: int = Field(3600, ge=60)
+    # The edition (correlation/edition.py, T-038): the worker writes the day's documents
+    # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
+    # GET /api/v1/edition 404s) | live (served).
+    prism_edition: Literal["off", "shadow", "live"] = "off"
+    # Notifications (notify/, T-036), on the worker's 5-minute tick: off | dry_run (what each reader
+    # would be told is written to notification_log, read at /api/v1/admin/notifications; nothing
+    # is sent). `live` comes with the senders (T-036-b).
+    prism_notify: Literal["off", "dry_run"] = "off"
+    # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
+    # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
+    # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).
+    prism_runaway_guard: Literal["off", "shadow", "on"] = "off"
+    # A feed that prints a 12-hour clock with no AM/PM (T-021-b; ingestion/rss.CLOCK12_SLUGS):
+    # off | shadow (logs pubdate_clock12, keeps the printed time) | on (stores the corrected time).
+    prism_clock12_fix: Literal["off", "shadow", "on"] = "off"
+    # A fetched page's text (T-029; enrichment/fulltext._fetch_quality): off | shadow (logs
+    # fulltext_fetch_quality, stores today's text) | on (the page's JSON-LD articleBody
+    # before trafilatura's text, a site's measured furniture lines removed).
+    prism_fetch_quality: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.
     prism_match: Literal["legacy", "optimistic"] = "legacy"
     # Correlation stream workers (worker/__main__); above 1 only pays with optimistic.
     prism_correlate_concurrency: int = Field(1, ge=1)
-    # Breaking (correlation/heat.py): a record first reported in the last 3 h
-    # reaching >= min_outlets outlets within 2 h of its first report, in >= min_languages
-    # languages, unless its story was already covered. off | shadow (computed and
-    # stored, never shown) | live. Calibrated 2026-10-01: ~1.6 a day.
-    prism_breaking: str = "off"
-    prism_breaking_min_outlets: int = 6
-    prism_breaking_min_languages: int = 2
     # One name, one entity (correlation/variants.py): an article joining a record
     # whose cast already holds another spelling of one of its names (same type,
     # same consonant skeleton) asks Jev whether both name one entity. off |
@@ -243,6 +264,32 @@ class Settings(BaseSettings):
     # tuned on 100–150-word windows; a post is 30–60 words — re-measure with
     # tools/gold_xposts before trusting it.
     prism_x_min_cos: float = 0.84
+    # What the API SERVES, apart from what the pipeline RUNS (T-003): read by
+    # api/routes/events.py and feed.py in place of the three flags above. Unset
+    # means that flag's value in this service, so nothing changes until one is set.
+    prism_quote_verdicts_serve: bool | None = None
+    prism_x_serve: bool | None = None
+    prism_podcasts_serve: bool | None = None
+
+    # The worker's schedule and process knobs (worker/__main__.py unless noted).
+    # Empty timeouts mean common/db.py's constants (WORKER_STATEMENT_TIMEOUT,
+    # MIGRATION_LOCK_TIMEOUT).
+    prism_stages: str = "all"
+    prism_consumer_name: str = "worker-1"
+    prism_ingest_interval_minutes: int = 5
+    prism_requeue_interval_minutes: int = 10
+    prism_budget_interval_s: int = 900
+    prism_enrich_concurrency: int = 12
+    prism_trending_interval_s: int = 600
+    prism_story_merge_interval_s: int = 3600
+    prism_quotes_interval_s: int = 900
+    prism_lens_sweep_interval_s: int = 300
+    prism_x_poll_minutes: int = 10
+    prism_worker_statement_timeout: str = ""
+    prism_migration_lock_timeout: str = ""  # common/db.py, alembic's connection
+    prism_embed_threads: int = 4  # common/embeddings.py
+    prism_stream_maxlen: int = 100_000  # common/stream.py
+    prism_model_transcribe: str = "openai/whisper-large-v3"  # podcasts/transcribe.py
 
     # Typed decisions on TypeSafe Jev through OpenRouter's Decisions API
     # (common/decisions.py). `off`: the LLM gate and classifier as before.
@@ -313,6 +360,14 @@ class Settings(BaseSettings):
     # at most this many a run (Resend's free tier is 100 a day), the rest next run.
     prism_digest_enabled: bool = False
     prism_digest_max_per_run: int = 90
+    # Nightly database backup (common/backup.py) to Cloudflare R2 (S3 API). These four
+    # ARE the destination (LEGAL-04: moving provider or region is a variable change);
+    # nothing runs until all four are set. PRISM_BACKUP_ENABLED=false is the kill switch.
+    backup_s3_endpoint: str = ""
+    backup_s3_bucket: str = ""
+    backup_s3_access_key_id: str = Field("", repr=False)
+    backup_s3_secret_access_key: str = Field("", repr=False)
+    prism_backup_enabled: bool = True
     # The API's public address, for the digest's one-click unsubscribe link and
     # its List-Unsubscribe header (the worker writes them; the API answers them).
     prism_api_url: str = "http://localhost:8000"
@@ -328,8 +383,12 @@ class Settings(BaseSettings):
     prism_cookie_secure: bool = True
     prism_magic_request_cooldown_s: int = 30  # per-email rate limit on link requests
     # Google sign-in (Google Identity Services, ID-token mode). The client id is
-    # public; the API only uses it to check a token's audience. Empty = off.
+    # public; the API only uses it to check a token's audience. A comma list
+    # (web, iOS, Android ids) accepts a token for any of them. Empty = off.
     google_client_id: str = ""
+    # Sign in with Apple: the audiences an Apple ID token may carry, a comma
+    # list (the bundle id for iOS, the Services ID for web/Android). Empty = off.
+    apple_client_ids: str = ""
     # Billing (common/billing.py). The paid launch date starts the 90-day offer
     # clock; empty = not launched, offer prices shown. Razorpay keys are read
     # only by the webhook route and the (future) checkout; empty = 503 there.
@@ -342,12 +401,38 @@ class Settings(BaseSettings):
     # local or staging deployment drive Razorpay's test sheet end to end.
     prism_allow_test_checkout: bool = False
 
+    # GET /api/v1/config (api/routes/meta.py): the oldest app version still served
+    # ("1.4.0"), and a message every client shows in place of the product. Empty = unset.
+    # A mistyped version fails at startup, not in every installed app's comparison.
+    prism_min_app_version: str = Field("", pattern=r"^(\d+(\.\d+){0,2})?$")
+    prism_kill_switch_message: str = Field("", max_length=280)  # plain text; clients never render markup
+
     # Sources
     x_bearer_token: str = Field("", repr=False)  # X API app-only bearer (console.x.com), pay-per-use
+
+    @model_validator(mode="after")
+    def _serve_follows_pipeline(self) -> "Settings":
+        if self.prism_quote_verdicts_serve is None:
+            self.prism_quote_verdicts_serve = self.prism_quote_verdicts
+        if self.prism_x_serve is None:
+            self.prism_x_serve = self.prism_x_enabled
+        if self.prism_podcasts_serve is None:
+            self.prism_podcasts_serve = self.prism_podcasts_enabled
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def google_audiences(self) -> frozenset[str]:
+        """The client ids a Google token may be minted for (web, iOS, Android)."""
+        return frozenset(c.strip() for c in self.google_client_id.split(",") if c.strip())
+
+    @property
+    def apple_audiences(self) -> frozenset[str]:
+        """The client ids an Apple token may be minted for (bundle id, Services ID)."""
+        return frozenset(c.strip() for c in self.apple_client_ids.split(",") if c.strip())
 
     @property
     def langfuse_enabled(self) -> bool:

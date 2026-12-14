@@ -2,10 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_URL,
+  fetchArchive,
+  fetchArchiveDay,
+  fetchBrief,
   fetchCorrections,
+  fetchDigest,
+  fetchEntity,
   fetchEvent,
   fetchFeed,
+  fetchLenses,
+  fetchProfessions,
   fetchQuestions,
+  fetchRegions,
+  fetchSources,
+  fetchStateHub,
+  fetchStateHubs,
+  fetchStorySitemap,
+  fetchTaxonomy,
   fetchStoryDevelopments,
   fetchSubject,
   fetchSubjects,
@@ -33,25 +46,15 @@ const nextOf = (r: Request) => (r as unknown as { next?: { revalidate: number } 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("fetchEvent", () => {
-  it("a signed-in read is never cached and carries the token", async () => {
-    const f = serve({ id: ID });
-    await fetchEvent(ID, "tok");
-    const r = sent(f);
-    expect(new URL(r.url).pathname).toBe(`/api/v1/events/${ID}`);
-    expect(r.cache).toBe("no-store");
-    expect(r.headers.get("Authorization")).toBe("Bearer tok");
-    expect(r.credentials).toBe("include");
-    expect(nextOf(r)).toBeUndefined();
-  });
-
-  it("an anonymous read keeps the shared 60-second cache and sends no token", async () => {
+  it("fetchEvent sends no Authorization and no credentials", async () => {
     const f = serve({ id: ID });
     await fetchEvent(ID);
     const r = sent(f);
+    expect(new URL(r.url).pathname).toBe(`/api/v1/events/${ID}`);
     expect(nextOf(r)?.revalidate).toBe(60);
-    expect(r.cache).not.toBe("no-store");
+    expect(r.cache).toBe("default");
     expect(r.headers.get("Authorization")).toBeNull();
-    expect(r.credentials).toBe("include");
+    expect(r.credentials).not.toBe("include");
   });
 
   it("a 404 is NotFound", async () => {
@@ -262,11 +265,198 @@ describe("searchEvents", () => {
 
   it("answers nothing on a 5xx", async () => {
     serve("x", 500);
-    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [] });
+  });
+
+  it("asks for the page after a cursor, and passes the next one, the people and the stories by name on", async () => {
+    const f = serve({ items: [], stories: [], next_before: "1~t~x", people: [{ slug: "p" }], story_matches: [{ slug: "s" }] });
+    await expect(searchEvents("q", "0~t~a")).resolves.toEqual({ items: [], stories: [], nextBefore: "1~t~x", people: [{ slug: "p" }], storyMatches: [{ slug: "s" }] });
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~t~a`);
+  });
+
+  // A real cursor carries the time's "+": sent raw, the API would read a space.
+  it("sends a real cursor with its + and : escaped", async () => {
+    const f = serve({ items: [], stories: [] });
+    await searchEvents("q", "0~2026-12-10T00:00:00+00:00~r1");
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~2026-12-10T00%3A00%3A00%2B00%3A00~r1`);
+  });
+
+  // A later page that fails is an error the reader can retry, never "no more results".
+  it("throws when a later page fails", async () => {
+    serve("x", 429);
+    await expect(searchEvents("q", "0~t~a")).rejects.toThrow();
   });
 
   it("an older payload without stories answers an empty list", async () => {
     serve({ items: [{ id: "a" }] });
-    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [], nextBefore: null, people: [], storyMatches: [] });
+  });
+});
+
+// T-032 phase 4: the hub, archive, entity and meta reads. Same URLs byte for byte, same clocks.
+describe("phase 4 URLs and clocks", () => {
+  it.each([
+    ["fetchStateHubs", () => fetchStateHubs(), "/api/v1/regions/hubs", 600],
+    ["fetchStateHub", () => fetchStateHub("KA"), "/api/v1/regions/KA", 600],
+    ["fetchArchive", () => fetchArchive(), "/api/v1/archive", 3600],
+    ["fetchArchiveDay", () => fetchArchiveDay("2026-10-01", 77), "/api/v1/archive/2026-10-01", 77],
+    ["fetchStorySitemap", () => fetchStorySitemap(1800), "/api/v1/sitemap/stories", 1800],
+    ["fetchEntity page 1", () => fetchEntity("dk-shivakumar"), "/api/v1/entity/dk-shivakumar", 300],
+    // The cursor's "+" (its UTC offset) must reach the API as %2B, never read back as a space.
+    ["fetchEntity older", () => fetchEntity("x", "2026-10-27T10:00:00+00:00~e1"), "/api/v1/entity/x?before=2026-10-27T10%3A00%3A00%2B00%3A00~e1", 300],
+    ["fetchEntity encoded slug", () => fetchEntity("a b"), "/api/v1/entity/a%20b", 300],
+    ["fetchSources", () => fetchSources(), "/api/v1/sources", 300],
+    ["fetchRegions", () => fetchRegions(), "/api/v1/regions", 3600],
+    ["fetchDigest", () => fetchDigest(), "/api/v1/digest/markets", 900],
+    ["fetchTaxonomy", () => fetchTaxonomy(), "/api/v1/taxonomy", 3600],
+    ["fetchProfessions", () => fetchProfessions(), "/api/v1/professions", 3600],
+    ["fetchLenses", () => fetchLenses(), "/api/v1/lenses", 3600],
+  ])("%s", async (_name, call, path, revalidate) => {
+    const f = serve({ states: [], sectors: [], groups: [], lenses: [] });
+    await call();
+    expect(sent(f).url).toBe(`${API_URL}${path}`);
+    expect(nextOf(sent(f))?.revalidate).toBe(revalidate);
+  });
+});
+
+describe("the settled reads (hubs, archive, sitemap)", () => {
+  it("a 404 is null", async () => {
+    serve({ detail: "nope" }, 404);
+    await expect(fetchStateHub("XX")).resolves.toBeNull();
+    serve({ detail: "nope" }, 404);
+    await expect(fetchArchiveDay("1999-01-01", 60)).resolves.toBeNull();
+  });
+
+  it("a 500 throws with the path in the message", async () => {
+    serve("<html>oops</html>", 500);
+    await expect(fetchStateHubs()).rejects.toThrow(/^\/api\/v1\/regions\/hubs failed: 500$/);
+  });
+
+  it("an empty 200 throws, never a null that reads as missing", async () => {
+    empty200();
+    await expect(fetchArchive()).rejects.toThrow("/api/v1/archive failed: 200");
+  });
+});
+
+describe("fetchEntity errors", () => {
+  it("a 404 is null; a 500 and an empty 200 throw", async () => {
+    serve({ detail: "nope" }, 404);
+    await expect(fetchEntity("x")).resolves.toBeNull();
+    serve("x", 500);
+    await expect(fetchEntity("x")).rejects.toThrow("entity failed: 500");
+    empty200();
+    await expect(fetchEntity("x")).rejects.toThrow("entity failed: 200");
+  });
+
+  it("a malformed cursor's 422 is null (the page's 404); without a cursor a 422 still throws", async () => {
+    serve({ detail: "malformed cursor" }, 422);
+    await expect(fetchEntity("x", "junk")).resolves.toBeNull();
+    serve({ detail: "nope" }, 422);
+    await expect(fetchEntity("x")).rejects.toThrow("entity failed: 422");
+  });
+});
+
+describe("the soft reads", () => {
+  it.each([
+    ["fetchSources", fetchSources],
+    ["fetchDigest", fetchDigest],
+  ])("%s is null on a 500 and on a thrown fetch", async (_name, call) => {
+    serve("x", 500);
+    await expect(call()).resolves.toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(call()).resolves.toBeNull();
+  });
+
+  it.each([
+    ["fetchRegions", fetchRegions],
+    ["fetchTaxonomy", fetchTaxonomy],
+    ["fetchProfessions", fetchProfessions],
+    ["fetchLenses", fetchLenses],
+  ])("%s answers [] on a 500 and on an empty 200, and throws on a thrown fetch", async (_name, call) => {
+    serve("x", 500);
+    await expect(call()).resolves.toEqual([]);
+    empty200();
+    await expect(call()).resolves.toEqual([]);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(call()).rejects.toThrow("fetch failed");
+  });
+
+  it("fetchProfessions fills lens and interests from the table, keeping the API's own", async () => {
+    serve({
+      groups: [
+        {
+          group: "Money",
+          options: [
+            { slug: "trader", label: "Trader" },
+            { slug: "nobody", label: "Nobody" },
+            { slug: "ciso", label: "CISO", lens: "markets", interests: ["x"] },
+          ],
+        },
+      ],
+    });
+    await expect(fetchProfessions()).resolves.toEqual([
+      {
+        group: "Money",
+        options: [
+          { slug: "trader", label: "Trader", lens: "markets", interests: ["finance"] },
+          { slug: "nobody", label: "Nobody", lens: "reader", interests: [] },
+          { slug: "ciso", label: "CISO", lens: "markets", interests: ["x"] },
+        ],
+      },
+    ]);
+  });
+});
+
+// T-032 phase 5a: the metered brief. The 401/402 are the paywall, so each mapping is pinned.
+describe("fetchBrief", () => {
+  const SESSION = "11111111-2222-4333-8444-555555555555";
+  const brief = { lens: "markets", brief: "b", points: [], cached: true, pending: false };
+  const withSession = () =>
+    vi.stubGlobal("sessionStorage", { getItem: () => SESSION, setItem: () => {} });
+
+  it("anonymous: lens, generate, then this session's id, never cached, with the cookie", async () => {
+    withSession();
+    const f = serve(brief);
+    await expect(fetchBrief("e1", "markets")).resolves.toEqual({ state: "ok", ...brief });
+    const r = sent(f);
+    expect(r.url).toBe(`${API_URL}/api/v1/events/e1/brief?lens=markets&generate=true&anon_session=${SESSION}`);
+    expect(r.cache).toBe("no-store");
+    expect(r.credentials).toBe("include");
+    expect(r.headers.get("Authorization")).toBeNull();
+  });
+
+  it("with a token: the bearer and no anonymous id", async () => {
+    withSession();
+    const f = serve(brief);
+    await fetchBrief("e1", "markets", "tok", false);
+    const r = sent(f);
+    expect(r.url).toBe(`${API_URL}/api/v1/events/e1/brief?lens=markets&generate=false`);
+    expect(r.headers.get("Authorization")).toBe("Bearer tok");
+    expect(r.cache).toBe("no-store");
+    expect(r.credentials).toBe("include");
+  });
+
+  it("a 401 asks the reader to sign in, with no meter", async () => {
+    serve({ detail: "Sign in" }, 401);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "signin_required", used: null, limit: null });
+  });
+
+  it("a 402 reads the meter from detail: sign in when that helps, otherwise the limit", async () => {
+    withSession();
+    serve({ detail: { used: 3, limit: 3, signin_helps: true } }, 402);
+    await expect(fetchBrief("e1", "markets")).resolves.toEqual({ state: "signin_required", used: 3, limit: 3 });
+    serve({ detail: { used: 3, limit: 3, signin_helps: false } }, 402);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "limit", used: 3, limit: 3 });
+    serve("<html>Payment Required</html>", 402);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "limit", used: null, limit: null });
+  });
+
+  it("a 500, an empty 200 and a thrown fetch are all unavailable", async () => {
+    serve("<html>oops</html>", 500);
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    empty200();
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
   });
 });

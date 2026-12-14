@@ -4,7 +4,7 @@
   --td-side: 556px;     /* the right part of the desktop page: the rest of the day, or the open happening's brief */
   --td-side-top: 312px; /* where that part starts under the lead's photograph: where the photograph has gone dark */
   --td-tbar: 48px;      /* the edition's top bar (tokens.css .tbar) */
-  --td-photo-h: 540px;  /* the desktop cover photograph (tokens.css .cv-img) */
+  --td-photo-h: var(--cv-h-d);  /* the desktop cover photograph (tokens.css .cv-img) */
 }
 .shell[data-kind="app"] .tbar { display: none; }
 .td-h { font: var(--w-mid) var(--fs-head)/1.08 var(--f-record); margin: var(--s-6) 0 var(--s-5); }
@@ -46,6 +46,7 @@
 .td-end .end { border-top: 0; padding-top: var(--s-8); }
 .td-end .end h2 { font: var(--w-mid) var(--fs-head-bare)/1.06 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.016em; text-wrap: balance; }
 .td-end .end h2:not(:lang(en)) { font-size: var(--fs-6); line-height: 1.45; letter-spacing: 0; }
+.td-end .end h2:lang(ur) { line-height: var(--lh-head-ur); }
 .td-end .end .body { color: var(--ink-2); }
 .td-end .btn-row { margin-top: var(--s-5); }
 .td-recap { margin-top: var(--s-7); }
@@ -59,13 +60,16 @@ main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap o
 @container page (min-width: 1024px) {
   .td-front .cv:not(.cv--bare) .qt { display: block; }
   .td-end .end { position: sticky; top: 0; }
-  .td-seq .cv-img { top: calc(-1 * (var(--mast-h-d) + var(--td-tbar))); }
+  /* the open happening's photograph starts at the top bar's foot and ends where it did, so Back, "1 of 6" and Share sit
+     on the ground (raised over the picture, "1 of 6" fell to 3.79:1 in light) and nothing covers Share (review H4) */
+  .td-seq .cv-img { top: 0; height: calc(var(--td-photo-h) - var(--mast-h-d) - var(--td-tbar)); }
   .td-lb { display: block; margin-top: var(--s-6); max-width: 58ch; }
   .td-lbt { margin-top: var(--s-2); font: var(--w-text) var(--fs-3)/1.6 var(--f-record); color: var(--ink-2); } /* its first sentence, whole */
   .td-lb .more-link { margin-top: var(--s-2); }
   .td-side .rest { margin-top: var(--s-7); }
   .td-end .end h2 { font-size: var(--fs-head-d); }
   .td-end .end h2:not(:lang(en)) { font-size: var(--fs-8); }
+  .td-end .end h2:lang(ur) { line-height: var(--lh-head-ur-d); }
 }
 /* From 1280: two parts. The lead (or the open happening) on the left, its photograph top right, and under the
    photograph the rest of the day (or the open happening's brief, its record and its story). The End: the closing
@@ -90,4 +94,5 @@ main.td-in { animation: td-step var(--t-step) var(--ease-out) both; } /* a tap o
   .td-side .rest { margin-top: 0; }
   .td-recap { margin-top: 0; padding-top: var(--s-8); }
   .td-all .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-9); }
+  .td-all .rows > .ri { grid-column: auto; grid-template-columns: minmax(var(--ri-col), max-content) minmax(0, 1fr); } /* two columns: each row sizes its own count column */
 }

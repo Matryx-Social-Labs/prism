@@ -2,6 +2,7 @@
 founds its own record at the time it first arrived, and is linked back as a later
 development — and the record it left is put back as it was without it."""
 
+import csv
 import datetime as dt
 import uuid
 
@@ -12,7 +13,7 @@ from sqlalchemy import text
 import correlation.verify as verify
 from common.config import get_settings
 from common.db import session_scope
-from common.decisions import Decisions, NoulAnswer
+from common.decisions import Decisions, NoulAnswer, Usage
 from tests.test_verified_tier import _db_reachable
 from tools import repair_attaches
 
@@ -183,3 +184,172 @@ async def test_a_copy_pulled_back_by_url_is_loaded_again(swept):
         await s.execute(text("INSERT INTO event_match_verdicts (article_id, event_id, noul, model, mode) "
                              "VALUES (:a, :e, 0.05, 'm', 'repair')"), {"a": str(row["article_id"]), "e": str(row["event_id"])})
     assert row["membership"] in {r["membership"] for r in await repair_attaches.load(61)}
+
+
+def _counting(calls: list, same: float = 0.1, follows: float = 0.2, cost: float = 0.0):
+    async def jev(state, questions, **_):
+        calls.append(state["ARTICLE"])
+        return Decisions(answers={k: NoulAnswer(noul=same if k.startswith("same") else follows) for k in questions},
+                         model="typesafe/jev-test", usage=Usage(cost=cost))
+    return jev
+
+
+def _row() -> dict:
+    return {"membership": uuid.uuid4(), "article_id": uuid.uuid4(), "event_id": uuid.uuid4(), "source": "t_a",
+            "published_at": WHEN, "headline": FOLLOW_UP, "raw_title": FOLLOW_UP, "article_summary": "",
+            "event_title": FOUNDER, "event_summary": FOUNDER, "first_seen_at": WHEN}
+
+
+async def _loaded(row) -> list[dict]:
+    return [r for r in await repair_attaches.load(61) if r["membership"] == row["membership"]]
+
+
+async def _home(row):
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT event_id FROM event_memberships WHERE id = :m"),
+                                {"m": str(row["membership"])})).scalar()
+
+
+async def test_a_dry_run_keeps_its_answers_in_a_file_and_never_pays_twice(monkeypatch, tmp_path, swept):
+    row, _, _ = swept
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    calls: list = []
+    monkeypatch.setattr(verify, "decide", _counting(calls))
+    rows = await _loaded(row)
+    await repair_attaches.judge_all(rows, {}, budget=1.0)
+    assert len(calls) == 1
+    async with session_scope() as s:
+        kept = (await s.execute(text("SELECT count(*) FROM event_match_verdicts WHERE article_id = :a"),
+                                {"a": str(row["article_id"])})).scalar_one()
+    assert kept == 0, "a dry run writes nothing: production's read-only role refuses it"
+    with (tmp_path / "verdicts.jsonl").open("a") as f:
+        f.write('{"article_id": "torn')  # a crash mid-line
+    cache = repair_attaches.filed()
+    assert cache[f"{row['article_id']}|{row['event_id']}"] == [0.1, 0.2, "repair"]
+    await repair_attaches.judge_all(rows, cache, budget=1.0)
+    assert len(calls) == 1, "the file's answer is reused, not paid for again"
+
+
+async def test_a_verdict_on_record_in_any_mode_is_reused_and_says_which(swept):
+    row, _, _ = swept
+    async with session_scope() as s:
+        await s.execute(text("INSERT INTO event_match_verdicts (article_id, event_id, noul, story_noul, model, mode) "
+                             "VALUES (:a, :e, 0.7, 0.1, 'm', 'confirm')"),
+                        {"a": str(row["article_id"]), "e": str(row["event_id"])})
+    got = await repair_attaches.answered([row])
+    assert got[f"{row['article_id']}|{row['event_id']}"] == [0.7, 0.1, "confirm"]
+
+
+async def test_the_judge_is_not_asked_past_the_budget(monkeypatch, tmp_path):
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    monkeypatch.setattr(repair_attaches, "CONCURRENCY", 1)  # one call at a time: the stop lands exactly
+    calls: list = []
+    monkeypatch.setattr(verify, "decide", _counting(calls, cost=0.001))
+    spent, unasked, failed = await repair_attaches.judge_all([_row() for _ in range(5)], {}, budget=0.0025)
+    assert (len(calls), unasked, failed) == (3, 2, 0) and spent == pytest.approx(0.003)
+
+
+async def test_a_judge_that_fails_makes_the_run_fail(monkeypatch, tmp_path, capsys, swept):
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+
+    async def dead_key(state, questions, **_):
+        raise PermissionError("401: no key")
+
+    monkeypatch.setattr(verify, "decide", dead_key)
+    assert await repair_attaches.main(["--days", "61"]) == 1, "a dead key must not look like a clean run"
+    assert " failed" in capsys.readouterr().out
+
+
+async def test_a_torn_last_line_is_dropped_before_the_next_append(tmp_path):
+    path = tmp_path / "v.jsonl"
+    path.write_text('{"n": 1}\n{"n": 2, "tor')  # a crash mid-line
+    assert repair_attaches._lines(path) == [{"n": 1}]
+    repair_attaches.append_line(path, {"n": 3})
+    assert repair_attaches._lines(path) == [{"n": 1}, {"n": 3}]
+    path.write_text('{"n": 1}\n{"n": 2, "tor\n{"n": 3}\n')
+    with pytest.raises(ValueError):
+        repair_attaches._lines(path)  # a torn line in the middle is not a crash: stop
+
+
+async def test_an_apply_with_a_failed_move_fails(monkeypatch, tmp_path, capsys, swept):
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    monkeypatch.setattr(verify, "decide", _counting([]))
+
+    async def broken(*_a, **_k):
+        raise RuntimeError("journal write failed")
+
+    monkeypatch.setattr(repair_attaches, "move", broken)
+    argv = ["--days", "61", "--apply", "--limit", "1", "--journal", str(tmp_path / "j.jsonl")]
+    assert await repair_attaches.main(argv) == 1, "a move that failed must not look like a clean run"
+    assert " failed" in capsys.readouterr().out
+
+
+async def test_apply_refuses_when_the_journal_cannot_be_opened(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    (tmp_path / "a-file").write_text("")
+    assert await repair_attaches.main(["--apply", "--journal", str(tmp_path / "a-file" / "j.jsonl")]) == 1
+    assert "refusing" in capsys.readouterr().out
+
+
+async def test_count_only_asks_no_one_and_writes_nothing(monkeypatch, tmp_path, capsys, swept):
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    calls: list = []
+    monkeypatch.setattr(verify, "decide", _counting(calls))
+    assert await repair_attaches.main(["--days", "61", "--count-only"]) == 0
+    assert calls == [] and list(tmp_path.iterdir()) == []
+    assert "would ask Jev" in capsys.readouterr().out
+
+
+async def test_the_sample_shows_every_stratum_and_is_the_same_each_run(tmp_path):
+    rows = [{"tier": t, "i": i} for t, n in (("embedding", 100), ("title_time", 5), ("entity_overlap", 1))
+            for i in range(n)]
+    a = repair_attaches.sample(rows, lambda r: r["tier"], tmp_path / "a.csv")
+    b = repair_attaches.sample(rows, lambda r: r["tier"], tmp_path / "b.csv")
+    assert a.read_text() == b.read_text(), "a fixed seed: the founder reads the same sample twice"
+    with a.open() as f:
+        tiers = [r["tier"] for r in csv.DictReader(f)]
+    assert len(tiers) == 60 and tiers.count("title_time") == 5 and tiers.count("entity_overlap") == 1
+
+
+async def test_a_move_whose_journal_line_cannot_be_written_does_not_happen(monkeypatch, swept):
+    row, _, _ = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
+
+    def full_disk(entry: dict) -> None:
+        raise OSError("no space left on device")
+
+    with pytest.raises(OSError):
+        await repair_attaches.move(row, 0.1, 0.92, note=full_disk)
+    assert await _home(row) == row["event_id"], "the line is written before the move commits"
+
+
+async def test_a_journalled_move_is_reverted(monkeypatch, tmp_path, swept):
+    row, _, actor = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
+    path = tmp_path / "journal.jsonl"
+    assert await repair_attaches._revert(path) == 1, "no journal: nothing to revert is a failure"
+    landed, founded = await repair_attaches.move(row, 0.1, 0.92, note=lambda e: repair_attaches.journal(path, e))
+    assert founded and await _home(row) is None
+    try:
+        assert await repair_attaches._revert(path) == 0
+        assert await _home(row) == row["event_id"]
+        async with session_scope() as s:
+            back = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), {"e": str(row["event_id"])})).scalar()
+            assert back == "https://img.test/follow-up.jpg"
+            assert (await s.execute(text("SELECT count(*) FROM event_entities WHERE event_id = :e AND entity_id = :n"),
+                                    {"e": str(row["event_id"]), "n": str(actor)})).scalar_one() == 1
+            emptied = (await s.execute(text("SELECT merged_into FROM events WHERE id = :e"), {"e": str(landed)})).scalar()
+            assert emptied == row["event_id"], "the record the move founded is empty: it redirects home"
+        assert await repair_attaches._revert(path) == 1, "a revert runs once; a skipped entry fails the run"
+    finally:
+        async with session_scope() as s:
+            # Emptied by the revert; the fixture's cleanup finds it otherwise (through its members).
+            await s.execute(text("DELETE FROM event_links WHERE :e IN (from_event_id, to_event_id)"), {"e": str(landed)})
+            await s.execute(text("DELETE FROM events e WHERE e.id = :e AND NOT EXISTS "
+                                 "(SELECT 1 FROM event_memberships m WHERE m.event_id = e.id)"), {"e": str(landed)})

@@ -391,6 +391,39 @@ async def test_trusted_scripts_keep_the_embedding_path(title):
         await _cleanup([eid], [])
 
 
+@pytest.mark.parametrize("factor, hit", [(1.2, False), (0.5, True)], ids=["beyond", "within"])
+async def test_the_embedding_tier_matches_only_within_its_threshold(factor, hit):
+    """The SQL orders by distance and takes the nearest row; the threshold is
+    compared in Python (a WHERE on the distance made the HNSW scan run to
+    max_scan_tuples whenever nothing matched). A nearest row just beyond the
+    threshold must still be no match."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    eid = uuid.uuid4()
+    try:
+        async with session_scope() as s:
+            await _seed_event(s, eid, "the same story")
+        async with session_scope() as s:
+            m = await clustering._match_by_embedding(s, _at(_S["embedding"] * factor), None)
+        assert (m is not None and m.event_id == eid) is hit
+    finally:
+        await _cleanup([eid], [])
+
+
+async def test_a_nan_distance_is_no_embedding_match():
+    """pgvector answers NaN for a zero vector; the old SQL predicate rejected it."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    eid = uuid.uuid4()
+    try:
+        async with session_scope() as s:
+            await _seed_event(s, eid, "the same story")
+        async with session_scope() as s:
+            assert await clustering._match_by_embedding(s, [0.0] * 768, None) is None
+    finally:
+        await _cleanup([eid], [])
+
+
 async def test_a_pile_of_half_magnets_is_not_a_match():
     """sum(1/df) can clear MIN_IDF from several middling actors none of which is
     actually specific — three actors at df 15 sum to 0.20, past the 0.15 floor.

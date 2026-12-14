@@ -216,3 +216,99 @@ ratified (M11).
 - **The four `pages/*.md`.** Each gives the hero's rationale, component states, motion with its reduced-motion form,
   focus order, RTL, and a "For the mobile app" section with real native equivalents and a list to re-measure on
   a device. They are the model for every page that follows.
+
+## Disposition in Design System v3 (T-082, 2026-12-10)
+
+Each finding is closed by a rule in the root `DESIGN.md` (the section named) or deferred to a phase of T-082.
+The findings above are unchanged; D's pages are not changed in phase 1.
+
+- M1: closed by DESIGN.md §Lens behaviour ("{Lens} read" under the count, never inside its sentence).
+- M2: closed by DESIGN.md §Lens behaviour (a scope only where a list is on screen; one status message).
+- M3: closed by DESIGN.md §Lens behaviour (lens names translated with the interface; D's pages differ until phase 2a).
+- M4: deferred to phase 2a.
+- M5: closed by DESIGN.md §Numbers, coverage and state (founder's ruling, D-24: the phone cover drops the quote).
+- M6: closed by DESIGN.md §Lines (never a heading with nothing under it).
+- M7: closed by DESIGN.md §Lines (no side stripe; the current item by ink and weight).
+- M8: closed by DESIGN.md §Lines (the timeline only under one story; unrelated items are rows).
+- M9: deferred to phase 3.
+- M10: closed by DESIGN.md §Material (content behind the bar is the material; no fade added).
+- M11: closed by DESIGN.md §Colour (a hue never reaches a timeline node).
+- M12: closed by DESIGN.md §Numbers, coverage and state (one attribution form) and §Spacing (quotes 40 apart).
+- M13: deferred to phase 2c (the photograph).
+- L1: closed by DESIGN.md §Type (nothing under step 1, mono included).
+- L2: deferred to phase 2a.
+- L3: closed by DESIGN.md §Type (mono for provenance only; counts in the record's figures).
+- L4: closed by DESIGN.md §Size classes and the shell (one `h1`, the first heading).
+- L5: half closed: the sequence slide (240 ms) is in DESIGN.md §Motion; the uncommitted working note system.md §13 cites is deferred to phase 4b.
+- L6: deferred to phase 4b.
+- L7: deferred to phase 2b.
+- L8: deferred to phase 3.
+- L9: deferred to phase 2b.
+- scores.md misses (Today's pieces of text, type styles on Today and the story, sizes on Today and the record,
+  the first headline at 360 × 640): recorded in DESIGN.md §Density, deferred to phase 3.
+
+## Disposition in phase 2a (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§4, §7, "After" and "Fix round").
+
+- M4: closed by DESIGN.md §Material (the compact form, by fit) and §Size classes and the shell (destinations behind
+  Menu). At 320 with three lenses the finding was refuted (bar 296 px, Markets 100% visible; the five on one row,
+  You not hidden). It held for Kannada (1 to 2 destinations hidden) and for five lenses (Health 55%, Policy 0%).
+  After: five lenses take the compact form at 320 (page scroll 0); Kannada shows 4 destinations and Menu at 320 to
+  390; at 195 css px and at root 200% nothing scrolls sideways and nothing is cut.
+- L2: deferred to phase 4b. Confirmed in dark, refuted in light: the specular is 6 × 2 px at opacity 0.7, 5.33:1
+  against the bar in dark (half-maximum area 1.5 css px²), 1.05:1 in light. DESIGN.md has no rule for its size or
+  strength beyond "one specular, top left" (Open items).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
+
+- L7: closed in D and by DESIGN.md §Voice (where the sentence ends on the figure, the clause comes first). On
+  screen and to assistive technology it was already true: a CSS class (since removed) drew the clause first in Hindi, Kannada
+  and Urdu, and the count's accessible name is the whole sentence ("Prism जिन 41 … उनमें से 21"). The measurement
+  still read "21 / Prism जिन 41 …" because the DOM kept the figure first and only CSS moved it; the DOM now follows
+  the sentence too (copying the text, or reading without CSS, gives the clause first). Checked on Today and a
+  record in en, hi, kn and ur at 390. The Indian-language words stay drafts for T-046.
+- L9: closed by DESIGN.md §Numbers ("the way to those reports follows it"), which D meets: at 1440 the note is
+  followed by "Who reported it · 21 outlets", a link to the record's list. One residue goes to T-046 (DESIGN.md Open
+  items): "below" names a link, not a list printed under the note.
+
+## Disposition in phase 2c (T-082, 2026-12-12)
+
+Numbers from `.context/t082-2c/for-docs-3.md` (headless Chromium, one photograph).
+
+- M13: half closed. On a phone and in search's detail pane the mask now ends where the credit's line starts
+  (`component.cover.dissolve`, `dissolve-pane`), so the credit and "1 of n" stand on flat ground in both themes
+  (light, phone: credit min 5.39 → 6.85, "1 of n" 5.37 → 6.85; pane 5.60 / 5.59 → 6.85; dark 6.68 / 8.16 → 8.37)
+  and the milky tail under the phone's picture is shorter. The desktop bleach stays open, assigned to phase 3
+  (layouts) in DESIGN.md Open items: a fourth light-only form, the record band's shorter side ramp, to be measured on
+  five or more photographs, a bright one among them. The comparison board's three forms did not fix it (their
+  screenshots: `.context/t082-2c/boards/photo-form*`).
+
+## Disposition in phase 3 (T-082, 2026-12-14)
+
+Numbers from `.context/t082-p3/findings-before.md` and `findings-after.json`, and `m13*.json` (`m13.mjs`: headless
+Chromium, every photograph in `shared/data.js` on Today's cover, 21 of them).
+
+- M9: closed as built; no change. The count is 176 px at 1440 because the chosen comp sets it there
+  (`concepts/v2/4-night-glass.html`, `.dk .fig-n { font-size: 176px }`) and DESIGN.md §Type names it (`hero-d`, 11 =
+  176); the "about 250" was read off `v2/4-desktop.png`, which is not in the repo and is not the chosen comp. The
+  date already sits beside the wordmark, as DESIGN.md §Size classes says ("the wordmark with the day"): `Fri 4 Dec`
+  starts 28 px (`primitive.space.6`) after the wordmark's end (224 → 252) at 1440, the five after it. (The comp puts
+  the day after the five; DESIGN.md is the later rule.)
+- L8: closed as built; no change. `pages/today.md` places the edition line after the rows ("Then the edition line"),
+  and the chosen comp's cover has no edition line at all; README §2's "edition head" was the brief for the three
+  directions. Moving the line above the cover would push the headline and the first row down a line on every phone
+  (D-24 keeps row 2 on the first screen). It stays where it is: at 390 × 844 at y 1334, at 1440 under the rows'
+  column at y 951 of 900; the masthead carries the day.
+- M13: closed in D. In light, from 1280, Today's cover takes the record band's shorter ramps
+  (`component.photo.dissolve-band-desktop`; `tokens.css`, the `[data-theme="light"] .cv-img img` rule in its own
+  `min-width: 1280px` block; fix round F1: from 1024 it put the headline at p5 2.04 over the worst photograph, so
+  1024-1279 keeps the cover's mask, and with the masthead fade of F5 the headline there is at least p5 4.78). Over the 21 photographs at 1440 the share of the photograph's box shown at its own tone (within
+  0.05 luminance) went from 0.26 to 0.41 on average and the box's mean luminance from 0.643 to 0.531 (the pictures'
+  own: 0.316); the brightest (own 0.55) 0.781 → 0.703, the cover's own Amarinder Singh 0.677 → 0.534 (kept 0.19 →
+  0.34). The headline over the photograph is at least 5.14 (was 8.21) on all 21. Dark is unchanged by M13 (F5's masthead fade, 1024-1535, is both themes'). Medium keeps the
+  desktop cover's mask: with these ramps the headline fell to 1.73 at 1023, as built, measured over the headline's box, it is at
+  least 3.9 at 1023 and 4.82 at 768 over the 21; measured over its glyph lines (the phase 3a critic, L3) the least at
+  1023 is 9.41. Large type either way (3:1).

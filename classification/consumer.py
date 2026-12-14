@@ -33,8 +33,7 @@ from common.logging import get_logger
 from common.models import RawItem, Source
 from common.observability import fetch_prompt, observe
 from common.schemas import ClassifiedItemMessage
-from common.taxonomy import prompt_menu, valid_subsector
-from ingestion.rss import SPEC_BY_SLUG
+from common.taxonomy import TAXONOMY, prompt_menu, valid_subsector
 
 logger = get_logger(__name__)
 
@@ -54,27 +53,30 @@ async def handle_raw_item(payload: dict) -> None:
         source = await session.get(Source, item.source_id)
         source_slug = source.slug if source else "unknown"
         source_country = source.country if source else None
+        # Set on a single-topic feed's row (espncricinfo, rbi): the registry is the table.
+        sector, subsector = (source.sector, source.subsector) if source else (None, None)
         title, body = item.title, item.body
 
     meta = {"stage": "classification", "source_slug": source_slug, "raw_item_id": str(raw_item_id)}
 
-    feed_spec = SPEC_BY_SLUG.get(source_slug)
-    if feed_spec is not None and feed_spec.sector is not None:
+    if sector and sector not in TAXONOMY:
+        logger.warning("source_sector_invalid", slug=source_slug, sector=sector)
+    if sector in TAXONOMY:
         # Single-topic feed: sector known by construction — no LLM spend.
         classification = ClassificationResult(
-            sector=feed_spec.sector,
-            subsector=feed_spec.subsector,
+            sector=sector,
+            subsector=subsector,
             # A single-topic feed knows its subject by construction; the tree
             # learns it from the same declaration rather than from a model.
-            subject_path=subjects.path_for_legacy(feed_spec.sector, feed_spec.subsector),
+            subject_path=subjects.path_for_legacy(sector, subsector),
             subject_confidence=1.0,
             regions=[source_country] if source_country else [],
             language="en",
-            role_interests=["markets"] if feed_spec.sector in ("finance", "business") else [],
+            role_interests=["markets"] if sector in ("finance", "business") else [],
             route="standard",
             confidence=0.8,
         )
-        gate = GateResult(is_relevant=True, reason=f"Single-topic {feed_spec.sector} feed")
+        gate = GateResult(is_relevant=True, reason=f"Single-topic {sector} feed")
     else:
         gate, classification = await _gate_and_classify(title, body, source_country, meta)
 

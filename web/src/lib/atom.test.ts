@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/feed.xml/route";
+import { API_URL } from "@/lib/api";
 import { atomFeed, type AtomRecord } from "@/lib/atom";
 import { SITE_URL } from "@/lib/site";
 
@@ -61,10 +62,12 @@ describe("GET /feed.xml", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("serves the API's records as Atom, cached at the edge", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ records: [rec("r1")] }), { status: 200 }));
+    const fetchMock = vi.fn<(input: string | Request) => Promise<Response>>(async () => Response.json({ records: [rec("r1")] }));
     vi.stubGlobal("fetch", fetchMock);
     const res = await GET();
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/v1/sitemap/atom"), expect.anything());
+    const req = fetchMock.mock.calls[0][0];
+    expect(typeof req === "string" ? req : req.url).toBe(`${API_URL}/api/v1/sitemap/atom`);
+    expect((req as Request).cache).toBe("no-store");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("application/atom+xml; charset=utf-8");
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=");

@@ -68,7 +68,7 @@ PAGES = frozenset({
     "search", "plus", "account", "signin", "label", "legal", "other",
 })
 SHARE_SURFACES = frozenset({"story", "quote", "trending", "other"})
-SIGNIN_METHODS = frozenset({"link", "google"})
+SIGNIN_METHODS = frozenset({"link", "google", "apple"})
 # Every word below is a closed list, never a pattern: a pattern let a script
 # write a new row per request ("lens:<random>:open") into a table investors
 # read (review, 2026-09-23). The web's own vocabularies, mirrored.
@@ -84,7 +84,7 @@ SUBSCRIBE_DETAIL = frozenset({
     "plus_monthly", "plus_yearly", "founding",  # common/billing plan ids
 })
 # The funnel before paying (monetisation audit 2026-09-29, §2.5): a link asked
-# for (sign-in completes as "link"/"google"), the onboarding step reached,
+# for (sign-in completes as "link"/"google"/"apple"), the onboarding step reached,
 # finished or skipped (web/src/app/onboarding), a landing button, the For you
 # tab, and the 2nd and 5th story read in a tab (web/src/components/UsageBeacon).
 SIGNIN = SIGNIN_METHODS | {"sent:link"}

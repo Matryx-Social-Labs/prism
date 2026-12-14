@@ -26,7 +26,7 @@ export function DayStrip({ days }: { days: StripDay[] }) {
             href={d.href}
             prefetch={false}
             aria-current={d.current ? "page" : undefined}
-            aria-label={d.count != null ? `${d.label}, ${d.count} ${d.count === 1 ? "record" : "records"} from two or more outlets` : d.label}
+            aria-label={d.count != null ? `${d.label}, ${d.count} ${d.count === 1 ? "story" : "stories"} from two or more outlets` : d.label}
           >
             <span>{d.label}</span>
             {d.count != null && <span className="p-count">{d.count}</span>}

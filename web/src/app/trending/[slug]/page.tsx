@@ -20,10 +20,10 @@ function blurb(s: TrendingStoryDetail): string {
   // behind it, where counts.outlets is 0 when no masthead resolved.
   const lead = s.latest ?? s.developments[0];
   const base = lead?.title ?? s.label;
-  // The page's own words: developments of a verified story, reports of a provisional grouping.
+  // The page's own words: developments of a verified story, stories of a provisional grouping.
   const n = s.counts.developments;
-  const member = s.boundary_status === "verified" ? "development" : "report";
-  return `${s.source_count} ${s.source_count === 1 ? "outlet" : "outlets"} · ${n} ${n === 1 ? member : `${member}s`} — ${base}`.slice(0, 200);
+  const [one, many] = s.boundary_status === "verified" ? ["development", "developments"] : ["story", "stories"];
+  return `${s.source_count} ${s.source_count === 1 ? "outlet" : "outlets"} · ${n} ${n === 1 ? one : many} — ${base}`.slice(0, 200);
 }
 
 // The OG image comes from opengraph-image.tsx in this route (branded card) — we

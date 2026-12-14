@@ -6,8 +6,10 @@ the audit log."""
 import uuid
 
 import pytest
+from fastapi import Response
 from sqlalchemy import text
 
+from api.routes.admin_stories import list_stories
 from common.db import session_scope
 from tests.test_share_links import _cleanup, _client, _founder
 from tests.test_verified_tier import _db_reachable
@@ -66,3 +68,34 @@ async def test_a_founder_pins_a_quiet_story_to_the_head_of_the_list_and_unpins_i
             await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [str(i) for i in ids]})
             await s.execute(text("DELETE FROM events WHERE title = ANY(:t)"), {"t": [quiet, war, hot]})
         await _cleanup(tag, users)
+
+
+@pytest.mark.parametrize(
+    ("typed", "hit", "miss"),
+    [
+        ("%", "Tariff of 100% on {w}", "Fine of 1000 crore on {w}"),  # % alone matched every story
+        ("_", "Unit a_b{w} opens", "Unit axb{w} opens"),  # and so did _ alone
+        ("100% on {w}", "Tariff of 100% on {w}", "Tariff of 1000% on {w}"),  # % is not "any run"
+        ("a_b{w}", "Unit a_b{w} opens", "Unit axb{w} opens"),  # _ is not "any character"
+        ("{w}\\", "Folder {w}\\ shared", "Folder {w} shared"),  # a backslash is a backslash
+    ],
+)
+async def test_the_admin_story_filter_matches_what_was_typed_as_text_not_as_a_like_pattern(typed, hit, miss):
+    # The founder's filter went into ILIKE unescaped: "%" or "_" listed every served story (T-096-g).
+    if not await _db_reachable():
+        pytest.skip("no database")
+    w = "Zq" + uuid.uuid4().hex[:8].translate(str.maketrans("0123456789", "ghijklmnop"))
+    hit_slug, miss_slug = f"hit-{w}", f"miss-{w}"
+    async with session_scope() as s:
+        ids = [await _story(s, hit_slug, status="active"), await _story(s, miss_slug, status="active")]
+        for slug, label in ((hit_slug, hit), (miss_slug, miss)):
+            await s.execute(text("UPDATE stories SET label = :l WHERE slug = :s"), {"l": label.format(w=w), "s": slug})
+    try:
+        async with session_scope() as s:
+            got = {r["slug"] for r in (await list_stories(Response(), q=typed.format(w=w), _="founder", db=s))["stories"]}
+        assert hit_slug in got
+        assert miss_slug not in got
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [str(i) for i in ids]})
+            await s.execute(text("DELETE FROM events WHERE title = ANY(:t)"), {"t": [hit_slug, miss_slug]})

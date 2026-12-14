@@ -94,3 +94,8 @@ async def test_the_rows_carry_the_ticket_id_and_both_timestamps_as_iso():
     assert by["Poll"]["first_seen_at"] == T0.isoformat()
     assert by["Poll"]["last_updated_at"] == T1.isoformat()
     assert by["Orphan"]["hero_event_id"] is None
+
+
+async def test_a_hero_photo_stored_as_http_is_served_as_https():
+    with _corpus([{**_row("Poll", "politics"), "hero_image": "http://p.imgci.com/a.jpg"}]):
+        assert [s["hero_image"] for s in await _trending()] == ["https://p.imgci.com/a.jpg"]

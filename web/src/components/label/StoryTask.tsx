@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 
 import { AnswerButtons, CandidateRow, TaskFrame, type Answer } from "@/components/label/parts";
 import { HowToDecide } from "@/components/label/GuideView";
-import type { LabelEvent, LabelGuide, LabelTask } from "@/lib/api";
+import type { LabelEvent, LabelGuide, LabelTask } from "@/lib/label-api";
 import { langName, langNative } from "@/lib/languages";
 import { KIND_QUESTION } from "@/lib/labeller";
 

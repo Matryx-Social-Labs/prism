@@ -11,56 +11,22 @@ export const API_URL =
 
 import { createApiClient, type Schema } from "@prism/api-client";
 
+import { lensSession } from "./lensSession";
+
 // The arrow looks fetch up per call, so Next's patched fetch and a test's stub both apply.
-const api = createApiClient(API_URL, (r) => fetch(r));
+// Exported so the route handlers read through the same client (T-032 phase 4).
+export const api = createApiClient(API_URL, (r) => fetch(r));
 
-export interface OutletRef {
-  slug: string;
-  publisher: string;
-  name: string;
-  code: string; // monogram, from the source registry
-  origin: "national" | "intl" | "regional" | "wire" | string;
-  language: string | null;
-  domain?: string | null; // the outlet's site, for its favicon
-}
+/** One registered source behind a story: `code` is the monogram; `domain` the outlet's site, for its favicon. */
+export type OutletRef = Schema<"OutletRef">;
 
-export interface FeedItem {
-  id: string;
-  /** False for a one-outlet record: readable and linked, but it asks not to be indexed. */
-  indexable?: boolean;
-  title: string;
-  headline_lang: string | null; // language of `title`; UI tags it when not the reader's primary
-  available_languages: string[];
-  summary: string | null;
-  sector: string | null;
-  subsector: string | null;
-  /** The subject node (`education.exams`); only search sends it, for its Education and Civic chips. */
-  subject_path?: string | null;
-  regions: string[];
-  image_url: string | null;
-  /** Whose photograph `image_url` is — the outlet is credited on the thumbnail. */
-  image_outlet?: OutletRef | null;
-  is_regional: boolean;
-  /** Podcast shows with a clip on this story (slugs), at most three. */
-  clip_shows?: string[];
-  coverage: CoverageOut | null;
-  event_type: string | null;
-  source_count: number;
-  cvss_score: number | null;
-  cvss_severity: string | null;
-  kev_listed: boolean;
-  cve_ids: string[];
-  tickers: string[];
-  catalyst: string | null;
-  price_impact_direction: string | null;
-  last_updated_at: string;
-  latest_published_at?: string | null;
-  /** When the record was first reported; only search sends it, for its story groups. */
-  first_published_at?: string | null;
-  score: number;
-  /** Every registered source behind the story; the coverage bar and monograms are drawn from it. */
-  outlets?: OutletRef[];
-}
+/** - `indexable`: false for a one-outlet record, readable and linked, but it asks not to be indexed.
+ *  - `headline_lang`: the language of `title`; the UI tags it when not the reader's primary.
+ *  - `subject_path`, `first_published_at`: only search sends them (its Education and Civic chips, its story groups).
+ *  - `image_outlet`: whose photograph `image_url` is, credited on the thumbnail.
+ *  - `clip_shows`: podcast shows with a clip on this story (slugs), at most three.
+ *  - `outlets`: every registered source behind the story; the coverage bar and monograms are drawn from it. */
+export type FeedItem = Schema<"FeedItem">;
 
 // These types are the API's contract as of the committed schema (packages/api-client,
 // generated from api/openapi.json). The web can be deployed before the API, so a field
@@ -68,24 +34,9 @@ export interface FeedItem {
 // `??` and optional guards on such fields stay.
 export type LensInfo = Schema<"LensOut">;
 
-export interface SourceRef {
-  article_id: string;
-  source_name: string;
-  source_slug: string;
-  code?: string | null;
-  origin?: string | null;
-  language?: string | null;
-  publisher?: string | null;
-  domain?: string | null;
-  /** The report's own lead image; shown only as a credited link preview to that article. */
-  image_url?: string | null;
-  /** 64-bit perceptual hash of the photo (hex); two uploads of one picture sit a few bits apart. */
-  image_phash?: string | null;
-  url: string | null;
-  title: string;
-  published_at: string | null;
-  funding: string | null;
-}
+/** `image_url`: the report's own lead image, shown only as a credited link preview to that article.
+ *  `image_phash`: 64-bit perceptual hash of the photo (hex); two uploads of one picture sit a few bits apart. */
+export type SourceRef = Schema<"SourceRef">;
 
 export type CoverageOut = Schema<"CoverageOut">;
 
@@ -120,22 +71,11 @@ export type SpeakerClaims = Schema<"SpeakerClaims">;
 
 export type ImpactOut = Schema<"ImpactOut">;
 
-export interface CyberLens {
-  cve_ids?: string[];
-  cvss?: { score?: number; vector?: string; severity?: string };
-  affected?: { vendor?: string; product?: string; versions?: string }[];
-  exploitation?: { known_exploited?: boolean; kev_listed?: boolean; poc_public?: boolean };
-  weakness?: string[];
-  remediation?: { fix_available?: boolean; action?: string; workaround?: string };
-  control_mapping?: { framework: string; control: string; relevance: string }[];
-}
+/** projection.cyber and the cyber brief's facts. A key is absent or a value, never null; the leaves a model wrote can be null. */
+export type CyberLens = Schema<"CyberFacts">;
 
-export interface FinanceLens {
-  tickers?: string[];
-  sector?: string;
-  catalyst?: string;
-  price_impact?: { direction?: string; magnitude?: string; confidence?: number };
-}
+/** projection.finance and the markets brief's facts: as CyberLens, absent or a value; price_impact's leaves can be null. */
+export type FinanceLens = Schema<"FinanceFacts">;
 
 /** `first_published_at`: when it was first reported; developments come in this order. `source_count`: how many
  *  outlets filed it. `facet`: what kind of development it is in its story (event, investigation, …); null until
@@ -146,106 +86,31 @@ export interface StoryTimelineData {
   cast: string[];
 }
 
-export interface EventDetail {
-  id: string;
-  /** False for a one-outlet record: readable and linked, but it asks not to be indexed. */
-  indexable?: boolean;
-  title: string;
-  /** "prism" when the headline was written from the reports; null when it is the first report's own. */
-  headline_by?: string | null;
-  summary: string | null;
-  sector: string | null;
-  subsector: string | null;
-  /** The subject node (`politics.elections`) the record links and its trail follows. Optional: an older payload has none. */
-  subject_path?: string | null;
-  image_url: string | null;
-  regions: string[];
-  occurred_at: string | null;
-  /** When it was first reported (its earliest report's own time). Optional: an older payload has none. */
-  first_published_at?: string | null;
-  last_updated_at: string;
-  lens_briefs: Record<string, string>;
-  lens_points: Record<string, string[]>;
-  available_lenses: string[];
-  coverage: CoverageOut | null;
-  entities: EntityOut[];
-  // Reader-tier: evidence, not lens depth. Optional at the type level because
-  // the web and the API deploy from two pipelines and /events is cached 60s —
-  // a new page can meet an old payload for a window.
-  claims?: SpeakerClaims[];
-  /** Quote links shared before 27 Sep 2026 addressed a position,
-   *  `<speaker>-<quote>`; each maps to the id of the quote now holding its
-   *  words. Absent on an older payload; a withdrawn quote has no entry. */
-  quote_aliases?: Record<string, string>;
-  // No `story` here: /trending/[slug] owns the timeline. See api/schemas.py.
-  // What the ticket carries is the way to that owner. Optional: an older
-  // payload (two deploy pipelines, 60s cache) simply has no route.
-  story_slug?: string | null;
-  /** The denominator: outlets Prism monitors, and the collector's last poll.
-   *  Optional for the same two-pipeline reason as story_slug. */
-  monitored_outlets?: number | null;
-  monitored_checked_at?: string | null;
-  /** Editorial corrections, newest first. Optional: an older payload has none. */
-  corrections?: RecordCorrection[];
-  /** Records a verifier judged to be earlier or later developments of this
-   *  one, oldest first, at most 5 a side. Optional: an older payload has none. */
-  follow_ups?: { earlier: FollowUpRef[]; later: FollowUpRef[] };
-  projection: {
-    event_type?: string | null;
-    source_count?: number;
-    source_slugs?: string[];
-    cyber?: CyberLens | null;
-    finance?: FinanceLens | null;
-  } | null;
-  sources: SourceRef[];
-  perspectives: PerspectiveOut[];
-  impacts: ImpactOut[];
-  // Reader-tier evidence: what the news podcasts said about this story. Optional
-  // for the same two-pipeline reason as claims; empty until the gate is passed.
-  clips?: ClipOut[];
-  // Reader-tier signal: what the official accounts said on X, as written. Never
-  // in `sources`, never counted. Empty until PRISM_X_ENABLED on the API.
-  x_posts?: XPostOut[];
-}
+/** - `indexable`: false for a one-outlet record, readable and linked, but it asks not to be indexed.
+ *  - `headline_by`: "prism" when the headline was written from the reports; null when it is the first report's own.
+ *  - `quote_aliases`: quote links shared before 27 Sep 2026 addressed a position, `<speaker>-<quote>`; each maps to
+ *    the id of the quote now holding its words. A withdrawn quote has no entry.
+ *  - No `story` here: /trending/[slug] owns the timeline; `story_slug` is the way to that owner.
+ *  - `monitored_outlets`: the denominator, outlets Prism monitors. The collector's last poll is `checked_at` on
+ *    /sources (fetchSources), kept off the record so its ETag holds between polls (T-033-b).
+ *  - `follow_ups`: records a verifier judged earlier or later developments of this one, oldest first, at most 5 a side.
+ *  - `claims`, `clips`, `x_posts`: reader-tier evidence (x_posts never in `sources`, never counted).
+ *  The web and the API deploy from two pipelines and /events is cached 60s, so the guards on keys an older
+ *  payload lacked (claims, quote_aliases, story_slug, corrections, follow_ups, clips, x_posts) stay. */
+export type EventDetail = Schema<"EventDetail">;
 
-/** Another record linked to this one as an earlier or later development (api/schemas.FollowUpRef). */
-export interface FollowUpRef {
-  id: string;
-  title: string;
-  first_seen_at: string;
-  /** When it was first reported; the order the lists use. Optional: an older payload has none. */
-  first_published_at?: string | null;
-  source_count: number | null;
-}
+/** Another record linked to this one as an earlier or later development; `source_count` null when not counted. */
+export type FollowUpRef = Schema<"FollowUpRef">;
 
 /** A post from an official account on X about this story, as written. */
 /** `url` is the permalink on X. `method`: "url" (the post links a report we hold) or "judge" (a model read both). */
 export type XPostOut = Schema<"XPostOut">;
 
-export interface ClipShow {
-  slug: string;
-  name: string;
-  publisher: string;
-  art_url: string | null;
-  site_url: string | null;
-}
+export type ClipShow = Schema<"ClipShow">;
 
-/** A stretch of a podcast episode about this story; the audio is the publisher's own file. */
-export interface ClipOut {
-  show: ClipShow;
-  episode_title: string;
-  episode_url: string | null;
-  audio_url: string;
-  /** The duration WE transcribed; the player reconciles the file it loads against it. */
-  audio_duration_s: number | null;
-  published_at: string;
-  start_s: number;
-  end_s: number;
-  text: string;
-  /** [word, start_s, end_s] for read-along. */
-  words: [string, number, number][];
-  score: number;
-}
+/** A stretch of a podcast episode about this story; the audio is the publisher's own file.
+ *  `audio_duration_s`: the duration WE transcribed. `words`: [word, start_s, end_s] for read-along. */
+export type ClipOut = Schema<"ClipOut">;
 
 export interface FeedQuery {
   lens?: string;
@@ -269,13 +134,7 @@ export type MonitoredFeed = Schema<"FeedOut">;
 export type MonitoredSet = Schema<"SourcesResponse">;
 
 /** A correction a founder recorded on a record (tools/correct_record.py). */
-export interface RecordCorrection {
-  created_at: string;
-  reason: "source_correction" | "prism_error";
-  note: string;
-  event_id?: string | null;
-  title?: string | null;
-}
+export type RecordCorrection = Schema<"CorrectionOut">;
 
 /** One replaced version of a record: its headline, summary and free brief. */
 export type RecordVersion = Schema<"RecordVersion">;
@@ -283,15 +142,13 @@ export type RecordVersion = Schema<"RecordVersion">;
 export async function fetchVersions(eventId: string): Promise<{ versions: RecordVersion[]; corrections: RecordCorrection[] }> {
   const { data, response } = await api.GET("/api/v1/events/{event_id}/versions", { params: { path: { event_id: eventId } } });
   if (!response.ok || !data) throw new Error(`versions ${response.status}`);
-  // T-032-c: the schema marks RecordCorrection's always-present fields optional.
-  return data as { versions: RecordVersion[]; corrections: RecordCorrection[] };
+  return data;
 }
 
 export async function fetchCorrections(): Promise<RecordCorrection[] | null> {
   try {
     const { data, response } = await api.GET("/api/v1/corrections", { next: { revalidate: 300 } });
-    // T-032-c: the schema marks RecordCorrection's always-present fields optional.
-    return response.ok ? (data as { corrections: RecordCorrection[] }).corrections : null;
+    return response.ok && data ? data.corrections : null;
   } catch {
     return null;
   }
@@ -299,34 +156,22 @@ export async function fetchCorrections(): Promise<RecordCorrection[] | null> {
 
 export async function fetchSources(): Promise<MonitoredSet | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/sources`, { next: { revalidate: 300 } });
-    return res.ok ? ((await res.json()) as MonitoredSet) : null;
+    const { data, response } = await api.GET("/api/v1/sources", { next: { revalidate: 300 } });
+    return (response.ok && data) || null;
   } catch {
     return null;
   }
 }
 
 export async function fetchRegions(): Promise<RegionState[]> {
-  const res = await fetch(`${API_URL}/api/v1/regions`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  return ((await res.json()) as { states: RegionState[] }).states;
+  const { data, response } = await api.GET("/api/v1/regions", { next: { revalidate: 3600 } });
+  return (response.ok && data?.states) || [];
 }
 
-/** Every state hub with its records from two or more outlets in the window (GET /api/v1/regions/hubs). */
-export interface StateHubCount {
-  code: string;
-  name: string;
-  slug: string;
-  multi_outlet: number;
-  /** At or over `floor`: the hub asks to be indexed. */
-  indexable: boolean;
-}
-
-export interface StateHubs {
-  floor: number;
-  window_days: number;
-  states: StateHubCount[];
-}
+/** Every state hub with its records from two or more outlets in the window (GET /api/v1/regions/hubs).
+ *  `indexable`: at or over `floor`, the hub asks to be indexed. */
+export type StateHubCount = Schema<"StateHubCount">;
+export type StateHubs = Schema<"StateHubs">;
 
 /** One state hub's counts (GET /api/v1/regions/{code}); its rows come from the feed's region scope. */
 export interface StateHubPage extends StateHubCount {
@@ -363,39 +208,28 @@ export async function unlessMissing<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-/** A settled answer or null; a failure throws, so a page never prints a guess as a count. */
-async function getJson<T>(path: string, revalidate: number): Promise<T | null> {
-  const res = await fetch(`${API_URL}${path}`, { next: { revalidate } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
-  return (await res.json()) as T;
+/** A settled answer or null; a failure throws, so a page never prints a guess as a count.
+ *  404 is null; any other failure, an empty 2xx included, throws `${label} failed: <status>`. */
+function orMissing<T>({ data, response }: { data?: T; response: Response }, label: string): T | null {
+  if (response.status === 404) return null;
+  if (!response.ok || !data) throw new Error(`${label} failed: ${response.status}`);
+  return data;
 }
 
-export const fetchStateHubs = (revalidate = 600) => getJson<StateHubs>("/api/v1/regions/hubs", revalidate);
-export const fetchStateHub = (code: string, revalidate = 600) => getJson<StateHubPage>(`/api/v1/regions/${encodeURIComponent(code)}`, revalidate);
+export const fetchStateHubs = async (revalidate = 600) =>
+  orMissing(await api.GET("/api/v1/regions/hubs", { next: { revalidate } }), "/api/v1/regions/hubs");
+export const fetchStateHub = async (code: string, revalidate = 600) =>
+  orMissing(
+    await api.GET("/api/v1/regions/{code}", { params: { path: { code } }, next: { revalidate } }),
+    `/api/v1/regions/${encodeURIComponent(code)}`,
+  );
 
-/** What Prism read on one IST day (GET /api/v1/archive): nothing, a window, or all of it. */
-export interface ArchiveReading {
-  date: string;
-  read: boolean;
-  whole_day: boolean;
-  read_from: string | null;
-  read_to: string | null;
-  /** Prism has read since the day ended; an unsettled day can still gain records. */
-  settled: boolean;
-  /** Null when the day was not read: not counted, never 0. */
-  records: number | null;
-  multi_outlet: number | null;
-  indexable: boolean;
-}
-
-export interface ArchiveIndex {
-  first_day: string | null;
-  today: string;
-  floor: number;
-  /** Yesterday back to the first day read, newest first. */
-  days: ArchiveReading[];
-}
+/** What Prism read on one IST day (GET /api/v1/archive): nothing, a window, or all of it.
+ *  `settled`: Prism has read since the day ended; an unsettled day can still gain records.
+ *  `records`: null when the day was not read (not counted, never 0). */
+export type ArchiveReading = Schema<"ArchiveReading">;
+/** `days`: yesterday back to the first day read, newest first. */
+export type ArchiveIndex = Schema<"ArchiveIndex">;
 
 export interface ArchiveDay extends ArchiveReading {
   floor: number;
@@ -410,12 +244,17 @@ export interface ArchiveDay extends ArchiveReading {
 }
 
 /** Every story whose page asks to be indexed, newest first (the API applies the rule). */
-export const fetchStorySitemap = (revalidate: number) =>
-  getJson<{ stories: { slug: string; lastmod: string | null }[] }>("/api/v1/sitemap/stories", revalidate);
+export const fetchStorySitemap = async (revalidate: number) =>
+  orMissing(await api.GET("/api/v1/sitemap/stories", { next: { revalidate } }), "/api/v1/sitemap/stories");
 
-export const fetchArchive = (revalidate = 3600) => getJson<ArchiveIndex>("/api/v1/archive", revalidate);
+export const fetchArchive = async (revalidate = 3600) =>
+  orMissing(await api.GET("/api/v1/archive", { next: { revalidate } }), "/api/v1/archive");
 /** Null for a date outside the archive (404); throws when the API cannot answer. */
-export const fetchArchiveDay = (date: string, revalidate: number) => getJson<ArchiveDay>(`/api/v1/archive/${encodeURIComponent(date)}`, revalidate);
+export const fetchArchiveDay = async (date: string, revalidate: number) =>
+  orMissing(
+    await api.GET("/api/v1/archive/{day}", { params: { path: { day: date } }, next: { revalidate } }),
+    `/api/v1/archive/${encodeURIComponent(date)}`,
+  );
 
 /** `revalidate` is the caller's clock: a route re-renders at its shortest fetch (scripts/check-cache-windows.mjs). */
 export async function fetchFeed(query: FeedQuery = {}, revalidate = 60): Promise<FeedItem[]> {
@@ -436,9 +275,8 @@ export async function fetchFeed(query: FeedQuery = {}, revalidate = 60): Promise
     },
     next: { revalidate },
   });
-  if (!response.ok) throw new Error(`feed failed: ${response.status}`);
-  // T-032-c: the schema marks FeedItem's always-present fields optional.
-  return (data as { items: FeedItem[] }).items;
+  if (!response.ok || !data) throw new Error(`feed failed: ${response.status}`);
+  return data.items;
 }
 
 export interface StoryPhoto {
@@ -490,7 +328,7 @@ export async function fetchTrending(
     next: { revalidate },
   });
   if (!response.ok || !data) return [];
-  // T-032-c: TrendingStory carries OutletRef, which drifts from the schema.
+  // The schema marks StoryPhoto's article_url/outlet and other always-sent trending keys optional (not T-032-c's types).
   return (data as { stories?: TrendingStory[] }).stories ?? [];
 }
 
@@ -511,6 +349,8 @@ export type StoryFacetCount = Schema<"FacetCountOut">;
 export type StoryEdge = Schema<"StoryEndOut">;
 
 export interface TrendingStoryDetail {
+  /** The served story's id (a merged slug gives the survivor's); read marks take it. */
+  id: string;
   slug: string;
   /** The story's photographs (up to eight, credited) and who reported it, most reports first: one entry per masthead and language (a publisher's English and Hindi editions are two), so count outlets from `counts.outlets`, never from this list's length. */
   photos: StoryPhoto[];
@@ -551,7 +391,7 @@ export async function fetchTrendingStory(slug: string): Promise<TrendingStoryDet
   });
   if (response.status === 404) return null;
   if (!response.ok || !data) throw new Error(`trending story failed: ${response.status}`);
-  // T-032-c: TrendingStoryDetail carries OutletRef, which drifts from the schema.
+  // The schema marks StoryPhoto's article_url/outlet and other always-sent trending keys optional (not T-032-c's types).
   return data as TrendingStoryDetail;
 }
 
@@ -597,8 +437,7 @@ export async function fetchSubject(path: string): Promise<SubjectPage | null> {
   });
   if (response.status === 404) return null;
   if (!response.ok || !data) throw new Error(`subject failed: ${response.status}`);
-  // T-032-c: SubjectPage carries FeedItem, which drifts from the schema.
-  return data as SubjectPage;
+  return data;
 }
 
 export type SubjectTree = Schema<"SubjectTree">;
@@ -608,15 +447,8 @@ export async function fetchSubjects(revalidate = 900): Promise<SubjectTree | nul
   return response.ok && data ? data : null;
 }
 
-export interface EntityRef {
-  slug: string;
-  name: string;
-  entity_type: string;
-  /** The schema.org type the extractor's loose vocabulary maps to; "Thing" when unrecognised. */
-  schema_type: string;
-  qid: string | null;
-  aliases: string[];
-}
+/** `schema_type`: the schema.org type the extractor's loose vocabulary maps to; "Thing" when unrecognised. */
+export type EntityRef = Schema<"EntityRef">;
 
 export interface EntityPage {
   entity: EntityRef;
@@ -624,6 +456,8 @@ export interface EntityPage {
   /** False for a stub: the page renders, but asks not to be indexed. */
   indexable: boolean;
   records: FeedItem[];
+  /** Cursor for the next (older) page, `?before=`; null or absent at the end. */
+  next_before?: Schema<"EntityPage">["next_before"];
   /** Who they are, as the articles put it: the role their quoted records repeat most; null when none. */
   role?: string | null;
   /** "What <name> said": every quote (direct) and report (reported) that passed the
@@ -637,61 +471,32 @@ export interface EntityPage {
 }
 
 /** A quote on an actor's page: the story page's row for it, the record it is on, and its [n] there. */
-export interface EntityQuote extends ClaimOut {
-  event_id: string;
-  event_title: string;
-  source_index: number | null;
-}
+export type EntityQuote = Schema<"EntityQuote">;
 
-/** Records per page of an actor's list (api/routes/entity: limit, offset). */
-export const ENTITY_PAGE = 30;
-
-export async function fetchEntity(slug: string, page = 1): Promise<EntityPage | null> {
-  const older = page > 1 ? `?limit=${ENTITY_PAGE}&offset=${(page - 1) * ENTITY_PAGE}` : "";
-  const res = await fetch(`${API_URL}/api/v1/entity/${encodeURIComponent(slug)}${older}`, {
+/** An actor's page; `before` (a `next_before`) reads the older records after it.
+ *  A malformed cursor is the API's 422: null, as a page that does not exist. */
+export async function fetchEntity(slug: string, before?: string): Promise<EntityPage | null> {
+  const reply = await api.GET("/api/v1/entity/{slug}", {
+    params: { path: { slug }, query: before ? { before } : undefined },
     next: { revalidate: 300 },
   });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`entity failed: ${res.status}`);
-  return (await res.json()) as EntityPage;
+  if (before && reply.response.status === 422) return null;
+  return orMissing(reply, "entity");
 }
 
-/** A record on Market Pulse. `reading` is Prism's reading of it (a word and
- *  the model's confidence), never a price; `outlets` counts mastheads. */
-export interface PulseRow {
-  id: string;
-  headline: string;
-  catalyst: string | null;
-  reading: "positive" | "negative" | "mixed" | null;
-  confidence: number | null;
-  why: string | null;
-  outlets: number;
-  single_source: boolean;
-  published_at: string | null;
-}
-
-export interface PulseCompany extends PulseRow {
-  symbol: string;
-  exchange: string;
-  company: string;
-}
+/** A record on Market Pulse. `reading` is Prism's reading of it (a word, positive · negative · mixed,
+ *  and the model's confidence), never a price; `outlets` counts mastheads. */
+export type PulseRow = Schema<"PulseRow">;
+export type PulseCompany = Schema<"PulseCompany">;
 
 /** Market Pulse: the last 24 hours of business and finance reporting as a
  *  ticker board, most-corroborated first, and at most three lines read from it. */
-export interface MarketDigest {
-  window: { start: string; end: string };
-  counts: { companies: number; stories: number; outlets: number };
-  companies: PulseCompany[];
-  market_wide: PulseRow[];
-  read: string[];
-  generated_at: string | null;
-}
+export type MarketDigest = Schema<"DigestResponse">;
 
 export async function fetchDigest(): Promise<MarketDigest | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/digest/markets`, { next: { revalidate: 900 } });
-    if (!res.ok) return null;
-    return (await res.json()) as MarketDigest;
+    const { data, response } = await api.GET("/api/v1/digest/markets", { next: { revalidate: 900 } });
+    return (response.ok && data) || null;
   } catch {
     // A cross-origin 5xx is blocked as a CORS error and rejects the fetch. Return
     // null instead of throwing so /pulse says it could not load rather than
@@ -707,27 +512,33 @@ export interface SearchResult {
   /** Every match, in the search's own order; the ungrouped ones are those no story names. */
   items: FeedItem[];
   stories: SearchStory[];
+  /** The cursor for the page after this one; null on the last. */
+  nextBefore: string | null;
+  /** First page only: the people and organisations, and the stories, whose own name holds the phrase. */
+  people: EntityRef[];
+  storyMatches: SearchStory[];
 }
 
-export async function searchEvents(q: string): Promise<SearchResult> {
-  const { data, response } = await api.GET("/api/v1/search", { params: { query: { q } }, cache: "no-store" });
-  if (!response.ok || !data) return { items: [], stories: [] };
-  // T-032-c: FeedItem drifts from the schema. An older payload may have no stories.
-  const body = data as { items: FeedItem[]; stories?: SearchStory[] };
-  return { items: body.items, stories: body.stories ?? [] };
+/** One page of matches; `before` is the previous page's `nextBefore`. */
+export async function searchEvents(q: string, before?: string): Promise<SearchResult> {
+  const { data, response } = await api.GET("/api/v1/search", { params: { query: { q, before } }, cache: "no-store" });
+  if (!response.ok || !data) {
+    // A later page that fails is an error the reader can retry, never "no more results".
+    if (before) throw new Error(`search page: HTTP ${response.status}`);
+    return { items: [], stories: [], nextBefore: null, people: [], storyMatches: [] };
+  }
+  // An older payload may have none of the lists.
+  return {
+    items: data.items, stories: data.stories ?? [], nextBefore: data.next_before ?? null,
+    people: data.people ?? [], storyMatches: data.story_matches ?? [],
+  };
 }
 
-export interface TaxonomySector {
-  slug: string;
-  name: string;
-  subsectors: { slug: string; name: string }[];
-}
+export type TaxonomySector = Schema<"SectorOut">;
 
 export async function fetchTaxonomy(): Promise<TaxonomySector[]> {
-  const res = await fetch(`${API_URL}/api/v1/taxonomy`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { sectors: TaxonomySector[] };
-  return data.sectors;
+  const { data, response } = await api.GET("/api/v1/taxonomy", { next: { revalidate: 3600 } });
+  return (response.ok && data?.sectors) || [];
 }
 
 export interface ProfessionOption {
@@ -784,12 +595,13 @@ const PROFESSION_META: Record<string, { lens: string; interests: string[] }> = {
 
 /** Grouped profession vocabulary for onboarding, enriched with lens + interests. */
 export async function fetchProfessions(): Promise<ProfessionGroup[]> {
-  const res = await fetch(`${API_URL}/api/v1/professions`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
+  const { data, response } = await api.GET("/api/v1/professions", { next: { revalidate: 3600 } });
+  if (!response.ok || !data) return [];
+  // T-032-c: the schema has no lens or interests yet; an API that sends them wins over PROFESSION_META.
+  const body = data as {
     groups: { group: string; options: { slug: string; label: string; lens?: string; interests?: string[] }[] }[];
   };
-  return data.groups.map((g) => ({
+  return body.groups.map((g) => ({
     group: g.group,
     options: g.options.map((o) => ({
       slug: o.slug,
@@ -801,10 +613,8 @@ export async function fetchProfessions(): Promise<ProfessionGroup[]> {
 }
 
 export async function fetchLenses(): Promise<LensInfo[]> {
-  const res = await fetch(`${API_URL}/api/v1/lenses`, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { lenses: LensInfo[] };
-  return data.lenses;
+  const { data, response } = await api.GET("/api/v1/lenses", { next: { revalidate: 3600 } });
+  return (response.ok && data?.lenses) || [];
 }
 
 /** What a brief request can come back as.
@@ -816,41 +626,11 @@ export async function fetchLenses(): Promise<LensInfo[]> {
  *  are the meter the server counted (common/quota.py), null when it gave none.
  */
 export type BriefResult =
-  | {
-      state: "ok";
-      lens: string;
-      brief: string | null;
-      points?: string[];
-      cached: boolean;
-      /** The lens's facts (projection.finance / .cyber), which the record strips. */
-      facts?: CyberLens | FinanceLens | null;
-      /** Asked with generate=false and nothing written yet: ask again to write it. */
-      pending?: boolean;
-    }
+  /** `facts`: the lens's facts (projection.finance / .cyber), which the record strips. */
+  | ({ state: "ok" } & Schema<"BriefResponse">)
   | { state: "signin_required"; used: number | null; limit: number | null }
   | { state: "limit"; used: number | null; limit: number | null }
   | { state: "unavailable" };
-
-const LENS_SESSION = "prism.lensSession";
-let lensSessionFallback: string | null = null;
-
-/** This browser session's anonymous id for the lens meter (common/quota.py): a
- *  few lens reads a session without an account. sessionStorage, so it ends with
- *  the session; a fresh id is no fresh allowance past the server's per-address
- *  ceiling. Where storage is refused, one id for the life of the page. */
-function lensSession(): string {
-  try {
-    let id = sessionStorage.getItem(LENS_SESSION);
-    if (!id) {
-      id = crypto.randomUUID();
-      sessionStorage.setItem(LENS_SESSION, id);
-    }
-    return id;
-  } catch {
-    lensSessionFallback ??= crypto.randomUUID();
-    return lensSessionFallback;
-  }
-}
 
 /** Bearer header, or nothing. Kept in one place so no caller invents its own. */
 export function authHeaders(token?: string | null): Record<string, string> {
@@ -860,26 +640,20 @@ export function authHeaders(token?: string | null): Record<string, string> {
 /** A record's id as the API types it (uuid.UUID): anything else it answers 422. */
 export const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function fetchEvent(id: string, token?: string | null): Promise<EventDetail> {
+export async function fetchEvent(id: string): Promise<EventDetail> {
   // Not a uuid is no such record (a 404), not an outage: the API's 422 made /story/<slug> a 500.
   if (!EVENT_ID.test(id)) throw new NotFound(`event ${id}`);
   const { data, response } = await api.GET("/api/v1/events/{event_id}", {
     params: { path: { event_id: id } },
-    // CACHING IS CONDITIONAL ON IDENTITY. The payload now carries only the
-    // lenses this reader has unlocked, so a shared 60-second cache would serve
-    // one reader's paid lens to everyone behind the same cache entry — the
-    // paywall leaking through the CDN instead of through the route. Signed-in
-    // requests are never shared; anonymous ones are identical for everyone and
-    // keep the cache.
-    ...(token ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
-    headers: authHeaders(token),
-    credentials: "include",
+    // The record is public and the same for every reader (T-033); paid lenses come from fetchBrief.
+    next: { revalidate: 60 },
   });
   if (response.status === 404) throw new NotFound(`event ${id}`);
   // An empty 2xx is an outage too: never hand a page `undefined` as a record.
   if (!response.ok || !data) throw new Error(`event failed: ${response.status}`);
-  // T-032-c: the schema marks EventDetail's always-present fields optional.
-  return data as EventDetail;
+  // openapi-fetch's reply type (Readable<T>) maps every array, so it widens a clip's `words`
+  // tuple to (string | number)[][]; the schema's own type is the true one. Only clips is cast.
+  return { ...data, clips: data.clips as EventDetail["clips"] };
 }
 
 export async function fetchQuestions(
@@ -910,9 +684,11 @@ export async function fetchBrief(
   generate = true,
 ): Promise<BriefResult> {
   try {
-    const params = new URLSearchParams({ lens, generate: String(generate) });
-    if (!token) params.set("anon_session", lensSession());
-    const res = await fetch(`${API_URL}/api/v1/events/${encodeURIComponent(eventId)}/brief?${params}`, {
+    const { data, error, response } = await api.GET("/api/v1/events/{event_id}/brief", {
+      params: {
+        path: { event_id: eventId },
+        query: { lens, generate, anon_session: token ? undefined : lensSession() },
+      },
       cache: "no-store",
       headers: authHeaders(token),
       credentials: "include",
@@ -921,16 +697,16 @@ export async function fetchBrief(
     // return null` collapsed them into "no brief", so a reader who needed to
     // sign in, and one who had run out of reads, both saw an empty panel with
     // no way forward. The paywall would have been invisible.
-    if (res.status === 401) return { state: "signin_required", used: null, limit: null };
-    if (res.status === 402) {
-      const body = await res.json().catch(() => ({}));
-      const d = body?.detail ?? {};
+    if (response.status === 401) return { state: "signin_required", used: null, limit: null };
+    if (response.status === 402) {
+      // The client already read the body: `error` is it, parsed (raw text when not JSON).
+      const d = (error as { detail?: { used?: unknown; limit?: unknown; signin_helps?: unknown } } | undefined)?.detail ?? {};
       const used = typeof d.used === "number" ? d.used : null;
       const limit = typeof d.limit === "number" ? d.limit : null;
       return d.signin_helps ? { state: "signin_required", used, limit } : { state: "limit", used, limit };
     }
-    if (!res.ok) return { state: "unavailable" };
-    return { state: "ok", ...(await res.json()) };
+    if (!response.ok || !data) return { state: "unavailable" };
+    return { state: "ok", ...data };
   } catch {
     return { state: "unavailable" };
   }
@@ -993,7 +769,7 @@ export async function askQuestion(
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
-    body: JSON.stringify({ question, session_id: sessionId }),
+    body: JSON.stringify({ question, session_id: sessionId } satisfies Schema<"AskRequest">),
     signal,
   });
   if (!res.ok || !res.body) {
@@ -1046,257 +822,4 @@ export async function askQuestion(
       }
     }
   }
-}
-
-// ── Labelling (gold-set collection) ─────────────────────────────────────────
-// Mirrors api/routes/label.py. The gold set is what every story-layer decision
-// is measured against; these types are the contract that lets non-developers
-// grow it.
-
-export interface LabelEvent {
-  id: string;
-  title: string;
-  at: string | null; // ISO-8601; the client decides how to show it
-  source_count: number;
-  actors: string[];
-  signals: string[]; // which proposer suggested it — provenance, not a verdict
-  native_title?: string; // the founding outlet's own headline, in its language
-  language?: string;
-}
-
-/** A quote and the speaker the extractor attributed it to. The judgement is
- *  whether the ARTICLE really attributes it that way — the one thing the
- *  verbatim check cannot decide, since a real sentence can be put in the wrong
- *  mouth and still match the source text exactly. */
-export interface LabelClaim {
-  article_id: string;
-  title: string;
-  source: string;
-  speaker: string;
-  quote_text: string;
-  context_before: string;
-  context_after: string;
-  target: string | null;
-  stance: string | null;
-  /** The article's opening sentences. Indian news names an official ONCE, in the
-   *  first line, then calls them by role for the rest of the piece — so without
-   *  this "the Collector said" cannot be tied to the claimed speaker. Empty when
-   *  the quote is near the top and the context already covers it. */
-  lead?: string;
-  /** The whole article. Measured on a uniform sample: at ANY window width the
-   *  speaker is named near the quote only ~75% of the time, because Indian news
-   *  names an official once and then uses their role. Behind a disclosure, so the
-   *  common case stays a ten-second read and the hard case is still answerable. */
-  article_text?: string;
-}
-
-/** One quote as a quote_rendering task shows it. */
-export interface LabelRenderedQuote {
-  speaker: string;
-  quote: string;
-  /** The language's English name ("Kannada"), and its code for the lang attribute. */
-  language: string;
-  code: string;
-  outlet: string;
-}
-
-/** "Same statement in two languages?" or "spoken in the language printed?"
- *  (tools/gold_renderings --push; labeller workspace phase 4). */
-export interface LabelRendering {
-  kind: "quote_rendering";
-  question: "same" | "spoken";
-  speaker: string;
-  story: string;
-  a: LabelRenderedQuote;
-  b: LabelRenderedQuote | null;
-}
-
-/** "Does the report say this?" — one line of Prism's brief and the report it
- *  was written from (tools/gold_brief_cites; the Phase 2 gate). */
-export interface LabelBriefLine {
-  kind: "brief_support";
-  line: string;
-  story: string;
-  report: {
-    title: string;
-    outlet: string;
-    /** The language's English name, and its code for the lang attribute. */
-    language: string;
-    code: string;
-    url: string | null;
-    /** The passage closest to the line; the whole report sits behind a disclosure. */
-    excerpt: string;
-    text: string;
-  };
-}
-
-/** "Is this report about the record's happening?" — one report against the
- *  record Prism put it in (tools/gold_attaches --push). Times are "YYYY-MM-DD HH:MM". */
-export interface LabelAttachPair {
-  record: { headline: string; summary: string; first_reported: string };
-  article: {
-    outlet: string;
-    published: string;
-    /** A code ("hi", "kn", "en"), for the lang attribute of the title as printed. */
-    language: string;
-    /** The report's own headline, as printed. */
-    title: string;
-    /** Prism's English rendering. */
-    headline_english: string;
-    summary_english: string;
-  };
-}
-
-/** The attach check's three definite answers. No other kind sends one. */
-export type AttachChoice = "same" | "follow_up" | "different";
-
-export interface LabelTask {
-  id: string;
-  position: number;
-  sector?: string | null;
-  /** Absent on story tasks, which predate the second kind. */
-  kind?: "claim_attribution" | "quote_rendering" | "brief_support" | "attach_identity";
-  seed?: LabelEvent;
-  candidates?: LabelEvent[];
-  claim?: LabelClaim;
-  rendering?: LabelRendering;
-  line?: LabelBriefLine;
-  pair?: LabelAttachPair;
-}
-
-export interface LabelBatch {
-  name: string;
-  notes: string | null;
-  open: boolean;
-  self_join: boolean;
-  labeller: string; // display name on the invite; may be shared with someone else
-  /** Which task shape this batch serves; the page renders one or the other. */
-  kind?: string;
-  total: number;
-  done: number; // THIS invite's count, not everyone's
-  /** work, or a practice round / a qualification test (labeller workspace, phase 3). */
-  purpose?: "work" | "practice" | "qualify";
-}
-
-/** A PRACTICE answer's feedback. A test never returns one until it is over. */
-export interface LabelFeedback {
-  correct: boolean;
-  /** The ids that should have been selected: candidates, or the task's own id for "yes". */
-  expected: string[];
-  explanation: string;
-}
-
-/** A practice round's or a test's result, once every question in it is answered. */
-export interface LabelResult {
-  right: number;
-  total: number;
-  score: number;
-  passed: boolean;
-  pass_mark: number;
-  purpose: "practice" | "qualify";
-  /** Only the ones missed, and only now that nothing can be changed. */
-  missed: { position: number; about: string; explanation: string }[];
-}
-
-/**
- * Mint this visitor their own write credential.
- *
- * Called once on first visit, which is what lets a single link be shared with a
- * group while every person still gets a distinct identity. The token is kept in
- * localStorage and sent in the X-Label-Token header (or a POST body) — never in a
- * URL, path or query string alike, since both are recorded in browser history,
- * Referer headers and server access logs.
- */
-export async function joinLabelBatch(key: string, name: string): Promise<string> {
-  const r = await fetch(`${API_URL}/api/v1/label/${encodeURIComponent(key)}/join`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
-  });
-  if (!r.ok) throw new Error(String(r.status));
-  return (await r.json()).token as string;
-}
-
-/** A task's guide (common/label_guides.py). Served by the API only — to an
- *  applicant's account or to a batch's own invite — so none of it ships in the
- *  site's JavaScript (founder, 2026-09-23). Text carries **strong**, *em* and
- *  ==highlight== markup; see components/label/GuideView.Rich. */
-export interface GuideExample {
-  mark?: "yes" | "no";
-  head: string;
-  body: string;
-  illustration?: boolean;
-}
-export interface GuideBlock {
-  mark?: "yes" | "no";
-  label: string;
-  lines: string[];
-  body: string;
-}
-export interface LabelGuide {
-  kind: string;
-  question: string;
-  minutes: number;
-  in_short: string;
-  lede: string[];
-  do: string[];
-  dont: string[];
-  examples_label: string | null;
-  examples: GuideExample[];
-  decide?: { blocks: GuideBlock[]; closing: string };
-  start: string;
-  after: string | null;
-}
-
-export async function fetchLabelGuide(key: string, token: string): Promise<LabelGuide> {
-  const r = await fetch(`${API_URL}/api/v1/label/${encodeURIComponent(key)}/guide`, {
-    cache: "no-store",
-    headers: { "X-Label-Token": token },
-  });
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json();
-}
-
-export async function fetchLabelBatch(key: string, token: string): Promise<LabelBatch> {
-  const r = await fetch(`${API_URL}/api/v1/label/${encodeURIComponent(key)}`, {
-    cache: "no-store",
-    headers: { "X-Label-Token": token },
-  });
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json();
-}
-
-export async function fetchLabelTask(
-  key: string,
-  token: string
-): Promise<{ task: LabelTask | null; closed: boolean; result?: LabelResult }> {
-  const r = await fetch(`${API_URL}/api/v1/label/${encodeURIComponent(key)}/next`, {
-    cache: "no-store",
-    headers: { "X-Label-Token": token },
-  });
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json();
-}
-
-export async function postLabelAnswer(
-  key: string,
-  body: {
-    task_id: string;
-    token: string;
-    selected: string[];
-    unsure: boolean;
-    /** "I cannot read this language" — about the labeller, not about the story. */
-    skipped?: boolean;
-    ms_spent: number;
-    /** The attach check's definite answer — required there, refused (422) on every other kind. */
-    choice?: AttachChoice;
-  }
-): Promise<{ feedback?: LabelFeedback; requalify?: boolean }> {
-  const r = await fetch(`${API_URL}/api/v1/label/${encodeURIComponent(key)}/answer`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json();
 }

@@ -42,7 +42,8 @@ Split when you see one of these signals:
 ### How to split (already supported — no code changes)
 
 The worker takes a `--stages` flag (or `PRISM_STAGES` env var), so each pipeline stage
-can be its own Railway service from the same repo/image:
+can be its own Railway service from the same repo/image. These start commands are for split
+services only; today's `api` and `worker` set none (§2.3):
 
 | Railway service | Start command |
 |---|---|
@@ -91,6 +92,25 @@ After you've created the project and linked it, validation is:
 `railway status` → both services green; `railway logs --service worker` → shows
 `prism worker starting` + ingestion runs; `curl https://<api-domain>/healthz` → ok.
 
+### Log levels in Railway's view (T-094)
+
+Railway colours a line by its JSON `level`, and a line that is not JSON by its stream: stderr is `error`.
+
+- **api and worker:** every line is JSON on stdout with a true `level` (`common/logging.py`). uvicorn's
+  and alembic's own loggers go through the same handler (alembic's `db/env.py` no longer uses
+  `alembic.ini`'s logging), and an exception is one line with its traceback in `exception`. A publisher
+  answering 4xx/5xx is a `warning` with `status` and `host` (`rss_fetch_failed`, `fulltext_fetch_failed`);
+  a parse crash or a database fault stays `error` with its traceback. `trafilatura`, `httpx` and their kin
+  print at most `warning` unless the record carries an exception. A red api or worker line is a failure.
+  A refused feed is now a warning, so Sentry no longer raises an event for it; until T-096-c (feeds
+  refused without anyone being told) lands, see refused feeds in the worker's `rss_fetch_failed`
+  warnings in `railway_logs.py`. One red line per process start is expected: onnxruntime's own C++
+  logger warns on stderr that it found no GPU (`[W:onnxruntime:… GetGpuDevices]`). It is not ours and
+  does not go through Python logging.
+- **Postgres:** it writes everything to stderr, so Railway shows all of it red. Nothing to change there:
+  ~99.9% of it is one collation-mismatch WARNING on every new connection, which T-095's collation repair
+  removes (the volume drops by more than 99%). Do not "fix" it a second time in the service's logging.
+
 ---
 
 ## Part 1 — Langfuse (self-hosted on Railway)
@@ -126,10 +146,101 @@ Local dev can point at this same instance (put the three values in `.env`).
    image just needs the extension available, which pgvector images are.)
 3. **Add Redis**: `⌘K → Database → Redis`.
 
+### 2.1a After any Postgres restart: the collation version
+
+A restart can pull a newer Postgres image, and a newer image can bring a newer glibc. Text indexes
+are sorted by glibc's collation, so when it moves the database's recorded collation version no
+longer matches the library's. Postgres then logs `WARNING: database "railway" has a collation
+version mismatch` on every new connection, and an index built under the old order can miss a row
+on lookup or let a unique key in twice. This happened on 2026-12-10: Debian 12 → 13, glibc 2.36 →
+2.41, 44 indexes (536 MB) in `public` on the default collation (T-095).
+
+**After every Postgres restart**, read its first log lines (`python3 ~/prism-program/ops/railway_logs.py
+Postgres`, from a checkout linked to the Railway project) and run the dry run below. Both versions
+equal, and no WARNING: nothing to do.
+
+`tools/collation_repair.py` reads its URL from `REPAIR_DATABASE_URL` only (never `DATABASE_URL`) and
+never prints it. The dry run (the default) opens a read-only session, so give it the read-only role.
+Apply needs the admin URL. Type it at a hidden prompt, never on the command line (it would land in
+the shell history), and unset it at the end. Never print a service's variables to find a URL.
+
+**The repair (founder's run).** Before you start:
+- A backup you have confirmed (T-026, bucket `prism-db-backups`): note its time.
+- Outside 20:00–23:45 UTC (the nightly backup). `--apply` refuses inside that window, and stops
+  between indexes if the window begins during the run.
+- A quiet hour. The duplicate check and amcheck read whole tables one after another. With Postgres
+  capped at 6 GB, a burst of full scans makes readers' queries hit their statement timeout (see the
+  troubleshooting row on statement timeouts).
+- Free disk for a second copy of the largest index plus the WAL the rebuild writes. The dry run
+  prints every index's size, smallest first, so the largest is its last row.
+
+In order:
+
+```bash
+# 1. What is mismatched, and which indexes depend on it (read-only, cheap)
+REPAIR_DATABASE_URL="$PROD_RO_DATABASE_URL" uv run python -m tools.collation_repair
+# 2. Duplicate keys in every unique index, with index scans off (quiet hour). The read-only role
+#    reports people, session and billing tables as "not readable by this role" on the final
+#    NOT CHECKED line; --apply re-checks them as admin.
+REPAIR_DATABASE_URL="$PROD_RO_DATABASE_URL" uv run python -m tools.collation_repair --check-duplicates
+# The admin URL, for 3 and 4: typed at a hidden prompt.
+read -s REPAIR_DATABASE_URL && export REPAIR_DATABASE_URL
+# 3. Optional: amcheck on every B-tree (quiet hour). Needs the extension installed; a dry run never
+#    creates it. A FAIL here, before the rebuild, is the expected symptom of the mismatch.
+uv run python -m tools.collation_repair --amcheck
+# 4. The repair: re-checks duplicates as admin, rebuilds each index smallest first, then refreshes
+#    the recorded versions. Without --yes it prints the plan and stops. Add --amcheck to verify
+#    the rebuilt indexes afterwards: it creates the extension if missing and leaves it installed,
+#    and a FAIL after the rebuild exits 1.
+uv run python -m tools.collation_repair --apply --yes
+unset REPAIR_DATABASE_URL
+```
+
+Each check statement has a `--timeout` (default 600 s). A unique index whose check times out counts
+as not checked, and `--apply` refuses on it. The check on `raw_items` (the article de-duplication key)
+reads the biggest table, so if the dry run reports it timed out, re-run with a larger `--timeout`.
+
+Expected duration: 536 MB of indexes is minutes of rebuild, plus the duplicate scans. Only
+`--apply --yes` writes a journal: `.context/collation_repair-<time>.jsonl`, one line per step with
+its duration.
+
+What `REINDEX INDEX CONCURRENTLY` locks: a SHARE UPDATE EXCLUSIVE lock on the table and the index
+while it builds a second copy beside the first. Reads and writes carry on. Vacuum (autovacuum too),
+schema changes and another index build on that table wait. On the way it waits for every older
+transaction in the database to finish, not only those touching the table. The tool's 10 s
+`lock_timeout` bounds each of those waits. When one runs out (any transaction open longer, even
+idle), it drops the invalid copy the attempt left and retries that index after a pause, up to four
+attempts.
+
+**If it stops** (four timeouts on one index, a lost connection, the backup window), the version is
+NOT refreshed and the warning stays until a full run. Run the dry run. It lists any INVALID
+`…_ccnew` / `…_ccold` leftover index with the `DROP INDEX CONCURRENTLY IF EXISTS …;` to run as admin.
+`_ccnew` is an unfinished copy, and the original index is intact. `_ccold` is the old index after a
+rebuild that succeeded. Drop them, then run `--apply --yes` again. The tool keeps no state, so a
+re-run rebuilds every index again. It refuses while leftovers remain.
+
+**If duplicates are listed**, stop. The tool prints counts per index, never key values, and never
+deletes a row. Which row survives is a data decision: file it with the index names and counts.
+`--apply` refuses until every unique index checks clean.
+
+**Verify:** the tool's `AFTER` table shows every database `ok` (re-run the dry run to see it again).
+A fresh connection prints no WARNING (`psql "$PROD_RO_DATABASE_URL" -c 'select 1'`).
+`railway_logs.py Postgres` shows checkpoint lines and no "collation version mismatch". From the same
+connection the tool also refreshes `postgres`, `template1` and `template0` if they mismatch. They
+hold no user indexes, and `template0` cannot be connected to at all. It refreshes any libc/ICU
+collation in `pg_collation` whose own version moved. It lists any other mismatched database for a
+run connected to that database.
+
+What it rebuilds: every index whose key collation is versioned, whose key type compares text
+without one (jsonb, a range over text, a composite with a text field, a domain or array over those),
+or whose expression or predicate compares text. It does not catch deeper nesting, such as a
+composite inside a composite.
+
 ### 2.2 The `api` service
 
 1. `⌘K → New Service → GitHub Repo` → select **Matryx-Social-Labs/prism** (grant repo access
-   if asked). Railway detects the `Dockerfile` + `railway.json` automatically.
+   if asked). Railway detects the `Dockerfile` + `railway.json` automatically; after the cutover
+   the settings come from `.railway/railway.ts` (§2.3a).
 2. Rename the service to `api`.
 3. Service → **Settings**:
    - **Networking → Generate Domain** (note it — the web app needs it).
@@ -157,13 +268,108 @@ Local dev can point at this same instance (put the three values in `.env`).
 
 1. `⌘K → New Service → GitHub Repo` → the **same repo** again. Rename to `worker`.
 2. Service → **Settings**:
-   - **Start command**: `python -m worker`
+   - **Start command**: leave empty. The Dockerfile `CMD` runs `python -m worker` when the service
+     has `PRISM_SERVICE_ROLE=worker`, and the API otherwise. Set that variable on the worker.
    - No public domain needed.
 3. **Variables**: same set as `api` (Railway shared variables help here), plus optionally
    `PRISM_INGEST_INTERVAL_MINUTES` (default `5`). The worker needs `PRISM_ADMIN_EMAILS` and a
    real `PRISM_EMAIL_PROVIDER` too: it emails the founders when collection stops under the
    LLM budget floor, when less than two days of credit remain, and when items are given up
    after repeated permanent failures (`common/alerts.py`, 0.0.117.0).
+   With `console` (the default) off localhost, the API and the worker refuse to start (0.0.141.88).
+
+### Worker memory (T-090)
+
+The worker held 13.9 GB (Railway, December 2026; `anon` memory, not cache). The cause is the
+embedding model's working memory, not a leak: each ONNX run needs memory in proportion to
+batch × sequence length, fastembed's default batch of 256 put every chunk of a long article (and
+every window of a podcast episode) into one run, and the twelve enrichment slots ran the model at
+the same time. The process kept the high-water mark.
+
+Measured with `tools/worker_memory_replay.py` (12 slots as in production, 500 production article
+bodies, every 25th replaced by a 50,000-character one, three 120-window podcast calls; LLM calls
+stubbed), inside Linux (`python:3.12-slim`, the lockfile's packages, a 7 GB container cap):
+
+| Variant | Peak RSS | End RSS | Articles/s |
+|---|---|---|---|
+| Before (batch 256, no lock) | killed at 7 GB before article 100 | — | 0.26 (first 50) |
+| `MALLOC_ARENA_MAX=2` alone | killed at 7 GB before article 100 | — | — |
+| ONNX `enable_cpu_mem_arena=False` alone | killed at 7 GB near article 275 | — | — |
+| One embedding run at a time (lock) alone, 100 articles | 6.4 GB | 5.9 GB | 0.11 |
+| Batches of 16 alone, 100 articles | 3.4 GB | 3.4 GB | 0.21 |
+| Lock + batches of 16, 100 articles | 2.4 GB | 2.4 GB | 0.12 |
+| Lock + batches of 16 + `MALLOC_ARENA_MAX=2`, 100 articles | 2.1 GB | 2.1 GB | 0.11 |
+| The same, all 500 articles | 2.2 GB | 2.2 GB | 0.12 |
+| **Shipped** (batches take turns on the event loop), 100 articles | 2.2 GB | 2.1 GB | 0.12 |
+
+The loaded model alone is 1.5 GB. Shipped: `common/embeddings.py` embeds in batches of 16
+(`EMBED_BATCH`), one batch at a time (async callers take turns per batch on the event loop), and the image sets `MALLOC_ARENA_MAX=2`. The arena switch is not
+shipped: with the lock it used more memory and ran slower. The lock caps embedding at one ONNX
+session's `PRISM_EMBED_THREADS` (default 4) cores, so the replay, which does nothing but embed, is
+slower; production averages 0.19 vCPU, so the extract call, not the embedding, sets its pace.
+If a backlog ever waits on embedding, raise `PRISM_EMBED_THREADS` (a redeploy, no code).
+
+**The figure.** The worker's `/healthz` answers `{"status": "ok", "rss_bytes": N}`: resident bytes
+of the worker process from `/proc/self/statm` (null off Linux). It is total resident memory (anonymous plus file-backed pages, the model included); in the replay
+it read about 45 MB above `anon`, because onnxruntime holds the model in anonymous memory. Read it with
+`railway ssh --service worker -- sh -c 'curl -s localhost:$PORT/healthz'`. `/admin/pipeline` does not
+show it yet: that needs the worker to publish it to Redis and the API and the page to read it.
+
+**Founder follow-up (FOUNDER-TODO S-20).** A week after the promote, read the worker's memory on
+Railway; then set a memory limit on the worker at twice that steady state, so a regression
+restarts the worker instead of growing the bill.
+
+### 2.3a Deploy settings: `railway.json` and `.railway/railway.ts`
+
+Railway stops reading `railway.json` on 2027-01-01 (https://docs.railway.com/infrastructure-as-code,
+read 2026-12-11). `.railway/railway.ts` holds the same settings for `api` and `worker`: builder
+`DOCKERFILE`, `/Dockerfile`, the 16 watch patterns, `/healthz`, restart `ON_FAILURE` x5, no start
+command. Variables are unmanaged: the file never reads or writes them. `railway config plan` needs
+the `railway` npm package (root `devDependencies`).
+
+The file is a named partial (`prism-app`). It owns only `api` and `worker` (with `api`'s domain).
+Postgres, Redis and their volumes are owned by no partial, and the docs say apply leaves them alone.
+**Nobody may ever add Postgres, Redis or a volume to this file.**
+
+**Until the cutover, production still reads `railway.json`.** The plan has never been run on the
+real file: before the cutover it refuses (`api is already managed by /railway.json`). Run on
+2026-12-11 against a copy: with no services declared, "already up to date"; with only `worker`,
+the changes in step 2 below and nothing else.
+
+The founder's steps, from a checkout linked to project `prism`, environment `production` (cutover
+and undo act on the linked environment only):
+
+0. Freeze promotes: write a file in `~/prism-program/holds/`. The ops release session reads that
+   directory before every promote; `make promote` itself does not, so do not run `make promote` by
+   hand until step 4 is done. Do steps 1–3 in one sitting, outside 20:00–23:45 UTC. Run `npm ci`.
+1. `railway config migrate cutover`, then `railway config migrate status`. On 2026-12-11 only `api`
+   had a Config File path; the worker still reads `/railway.json` by some other route, not
+   confirmed which. The docs say cutover starts no deployment; the CLI prints a redeploy warning.
+   Which is right is not confirmed, nor what a deploy uses between cutover and apply.
+   If the plan in step 2 then refuses on `worker` (`already managed by /railway.json`), run
+   `railway config migrate undo` and stop.
+2. `railway config plan --environment production --verbose --detailed-exit-code --out /tmp/t027b.plan`.
+   Exit 0 means no change; exit 2 means changes are pending. Expected changes, from the worker-only
+   run: on `worker` (and, not confirmed, on `api`) `build.watchPatterns` null → the 15 patterns,
+   `deploy.healthcheckPath` null → `/healthz`, `deploy.restartPolicyType` null → `ON_FAILURE`,
+   `deploy.restartPolicyMaxRetries` null → 5. Any `Delete` line, any other service, or any other
+   change: run `railway config migrate undo` and stop. On exit 0, still run step 3: a partial's first
+   apply "runs even when the plan shows no configuration changes, so that the claim is recorded"
+   (Railway docs, read 2026-12-11).
+3. `railway config apply --plan /tmp/t027b.plan`. Never `--confirm-destructive`.
+4. The first deploy of each service comes with the next promote that touches a watch pattern, or a
+   manual redeploy in the dashboard. Check: `https://api.readprism.news/healthz` returns 200, the
+   worker logs `prism worker starting`, and each deployment's details show the settings above.
+   Whether `railway config migrate undo` still works after apply: the docs do not say, not
+   confirmed. Fallback: roll back the deployment in the dashboard, or fix forward in the file
+   (plan, then apply).
+5. Only then delete `railway.json`, update this section, and remove the hold.
+
+The cutover writes `.railway/.cac-migration.json` (gitignored); undo needs it, so run undo on the
+machine that ran the cutover.
+
+A later change to a deploy setting (T-026 phase 3 adds a pre-deploy command) goes in the file
+production reads at that time, and in both files while both exist.
 
 ### 2.4 Verify
 
@@ -173,127 +379,84 @@ Local dev can point at this same instance (put the three values in `.env`).
 - Auto-deploy: push any commit to `main` → both services rebuild (watch paths in
   `railway.json` skip rebuilds for `web/`-only changes).
 
-### 2.5 Encrypting the database's public address (TLS)
+**What the health checks mean (T-026).** Railway calls `/healthz` only while a new deployment
+starts; a red answer fails that deploy and never restarts a running service. The API's is 503 when
+it cannot get a session or `SELECT 1` fails, or when the freshness query fails with SQLSTATE class 08
+or 53100 (disk full); a statement timeout stays 200. The worker's is 503
+`{"status": "error", "stale": {consumer: age_s}, "rss_bytes": N}` when a consumer has not beaten for
+2 × `HEARTBEAT_S` (120 s).
+- A backlog threshold is deferred until a week of `streams.*.waiting` readings exists.
+- A handler that outlives `HEARTBEAT_MAX_S` (1800 s, the code's own "hung") reads stale.
+- After Redis returns, green takes up to one reclaim interval (`HEARTBEAT_S`, 60 s).
+- A database-down freshness answer is cached 10 s (`DB_DOWN_CACHE_S`), any other 60 s.
+- False green: the worker stays 200 while Postgres is down (its messages are held, it keeps beating).
+- False green: the worker is 200 before any consumer has started.
+- False green: a connection drop with no SQLSTATE during the freshness query stays 200 (the ping
+  catches a database that is fully down).
 
-**Why.** Laptops and workspaces reach production Postgres over Railway's public TCP proxy, and
-until this is done that proxy offers no TLS: a connection asking for `sslmode=require` is
-refused and `pg_stat_ssl` reports `ssl = false`. Queries and their results (account and billing
-rows included) cross the internet in clear text; only the password is protected, by the SCRAM
-login. The API and the worker use Railway's private network and are not affected.
+### 2.5 The database's public address is encrypted (TLS)
 
-**What this does and does not do.** It makes the server *offer* TLS. It does not make the server
-*demand* it: the new image never adds `hostssl` rules (`wrapper.sh` lines 349–384 only re-add a
-`host all all all` rule to a `pg_hba.conf` reset to initdb's defaults), and the rules on a stock
-install are `host` (TLS optional), not `hostssl` (check with
-`SELECT type, address, auth_method FROM pg_hba_file_rules;`). So a client that does not ask for
-TLS still gets a plaintext session. Encryption is enforced by the clients: the
-tools, once the T-026-b pull request is merged (see the end of this section). Done means both:
-`ssl` is true for a proxy session, and the tools refuse a plaintext one.
+**State.** Since 2026-12-14 13:54 UTC the production Postgres offers TLS on Railway's public TCP
+proxy, the address laptops and workspaces use. Before that a connection asking for
+`sslmode=require` was refused and `pg_stat_ssl` read `ssl = false`: queries and their results
+crossed the internet in clear text, with only the password protected (by the SCRAM login). The
+API and the worker use Railway's private network and were never affected.
 
-**Sources, read 2026-12-10:** <https://github.com/railwayapp-templates/postgres-ssl> (`wrapper.sh`,
-`init-ssl.sh`, `Dockerfile.18`, `README.md`) and <https://docs.railway.com/databases/postgresql>.
-Railway does not document this as a procedure; **the steps below are inferred from the image's
-code**, read but not tested. Line numbers are those files on 2026-12-10.
-
-**Before you start.** The checks below read settings only. Run them over the proxy as today.
-1. Pick a quiet hour. The change restarts the production database once.
-2. **Take a Railway volume backup of the Postgres service. This is the required backup and the
-   real way back for data.** Do not `pg_dump` the database over the proxy now: that would carry
-   the whole database across the internet in clear text, which is the leak being fixed.
-   Restoring from a dump would also mean rebuilding the vector (HNSW) indexes, which takes
-   hours. If you want a dump as well, take it after TLS is on, with `sslmode=require` added to the
-   URL, and delete the file when you are done.
-3. Write down the image and tag the service runs today. The way back needs it.
-4. Write down the answers to these:
-   ```sql
-   SHOW server_version;
-   SHOW data_directory;
-   SHOW shared_preload_libraries;
-   SHOW max_connections;
-   SELECT extname, extversion FROM pg_extension;
-   SELECT default_version FROM pg_available_extensions WHERE name = 'vector';
-   SELECT datname, datcollversion, pg_database_collation_actual_version(oid) FROM pg_database;
-   ```
-5. **Version.** `server_version` must be 18.x. Use the image's per-minor tag at or above it, not
-   the floating `:18`. The README's "Available image tags" lists major tags (`:17`, "Always points
-   to the latest minor version") and minor tags (`:17.6`, "Pins to specific minor version for
-   stability"; its example marks the minor tag "recommended for production"), so for a server on 18.N the image is
-   `ghcr.io/railwayapp-templates/postgres-ssl:18.N` (or a later 18 minor). Check the tag exists
-   first, e.g. `docker manifest inspect ghcr.io/railwayapp-templates/postgres-ssl:18.N`.
-6. **Where the data lives.** The volume's mount path must be exactly `/var/lib/postgresql/data`,
-   and `data_directory` must start with `/var/lib/postgresql/data` and be the same path as the
-   service's `PGDATA` variable. `wrapper.sh` exits on a different mount path (lines 12–16) or a
-   `PGDATA` outside it (lines 29–33). If `data_directory` and `PGDATA` differ, stop: the image
-   would start on an empty `PGDATA`, and the stock Postgres entrypoint creates a new, empty
-   database there.
-7. **pgvector.** The image pins pgvector to 0.8.x (`Dockerfile.18` line 50,
-   `PGVECTOR_PKG_VERSION=0.8.*`). If the installed `vector` `extversion` is newer than 0.8.x,
-   **stop** and ask for help: an extension library older than the installed extension is the
-   dangerous direction. If it is 0.8.x or older, carry on.
-8. **Every other extension.** Each row of `pg_extension` must ship with the image: Postgres's own
-   contrib modules (Prism's migrations create `pg_trgm` and `vector`; `plpgsql` is built in),
-   pgvector, PostGIS, pgaudit, pg_cron and pgmq (`Dockerfile.18`, README "Extensions"). Stop if
-   one is not.
-9. **Pin `max_connections`.** On boot the wrapper writes `max_connections = 500` into
-   `postgresql.auto.conf` unless that file already sets it (`wrapper.sh` lines 486–494). This
-   database has had `/dev/shm` outages from per-session shared memory, so keep today's value:
-   `ALTER SYSTEM SET max_connections = <the value you wrote down>;` (it takes effect at the
-   restart). Leave the service's `RAILWAY_SHM_SIZE_BYTES` variable as it is.
-
-**The change.** Set the Postgres service's source image to
-`ghcr.io/railwayapp-templates/postgres-ssl:18.N` (step 5) and redeploy. That is one restart; the
-API and the worker reconnect on their own. What the image does on this first boot, from the
-image's code:
-- `wrapper.sh` (line 322) finds `postgresql.conf` but no certificate and runs `init-ssl.sh`. It
-  creates a certificate authority and a server certificate in `/var/lib/postgresql/data/certs` on
-  the volume and appends to `postgresql.conf` (lines 482–491): `ssl = on`, the three certificate
-  paths, and `shared_preload_libraries = 'pg_stat_statements,pgaudit,pg_cron'`.
-- It sets `max_connections = 500` unless you pinned it (step 9).
-- In the background it compares each database's recorded collation version with the image's C
-  library. If they differ, it rebuilds every index that depends on the collation with
-  `REINDEX INDEX CONCURRENTLY`, then refreshes the stamps (`fork_collation_refresh`, line 2629;
-  README "Collation drift at boot"). Expect load for a while if that happens.
-
-**The check.** Add `sslmode=require` to the proxy URL's query string (with `?`, or with `&` if it
-already has one), then run:
+**How it was switched on.** Three settings and a reload, as the database's admin. No restart, no
+image change:
 ```sql
-SHOW ssl;                                                 -- on
-SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid(); -- t
-SHOW max_connections;                                     -- the value you wrote down
-SELECT extversion FROM pg_extension WHERE extname = 'vector';
-SELECT default_version FROM pg_available_extensions WHERE name = 'vector';
-SELECT datname, datcollversion, pg_database_collation_actual_version(oid) FROM pg_database;
+ALTER SYSTEM SET ssl_cert_file = '/etc/ssl/certs/ssl-cert-snakeoil.pem';
+ALTER SYSTEM SET ssl_key_file  = '/etc/ssl/private/ssl-cert-snakeoil.key';
+ALTER SYSTEM SET ssl = on;
+SELECT pg_reload_conf();
 ```
-`https://<api-domain>/healthz` returns 200. If pgvector's `default_version` is newer than its
-`extversion`, run `ALTER EXTENSION vector UPDATE;` once; if they match, do nothing. If the
-collation versions differ in the last query, the background rebuild is still running (or
-failed): read the Postgres logs for `collation-refresh` lines and check again later.
+The two files are the self-signed pair that Debian's `ssl-cert` package puts in the image; the
+`postgres` user can read the key through the `ssl-cert` group. `ALTER SYSTEM` writes to
+`postgresql.auto.conf` in the data directory, which is on the volume, so the settings outlive a
+redeploy.
 
-**The way back.** The new image changed two settings the old image cannot start with:
-`ssl = on` (the old image has no certificates) and a preload list naming pgaudit and pg_cron,
-which the old image does not ship. While the new image is still running, put both back:
+**The check.** Over the proxy, with `sslmode=require` in the URL's query string:
 ```sql
-ALTER SYSTEM SET shared_preload_libraries = '<the value you wrote down>';
-ALTER SYSTEM SET ssl = off;
+SHOW ssl;                                                          -- on
+SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid(); -- t, TLSv1.3
 ```
-`postgresql.auto.conf`, where `ALTER SYSTEM` writes, is read after `postgresql.conf`, so these win
-over the appended lines. **Then** set the old image back and redeploy. Do not restart on the new
-image in between: on every boot its wrapper adds its libraries back to an `ALTER SYSTEM` preload
-list (`wrapper.sh` lines 462–482). For data, the volume backup is the way back.
+Read 2026-12-14 through the read-only role: `on`, `t`, `TLSv1.3`.
 
-**Afterwards.**
-1. Merge the pull request that makes the tools require TLS (T-026-b). Not before: they refuse a
-   production connection without it.
-2. Have the read-only role script (`~/prism-program/ops/create_ro_role.py`) changed to require
-   TLS, then re-run it so the stored URL in `secrets/prod-ro.env` carries `sslmode=require`.
-3. The certificates are made by the image, not by a public authority: a CA created on the volume
-   (3650 days) signs a server certificate for localhost, the private domain and the proxy domain
-   (`init-ssl.sh` lines 120–131). `sslmode=require` encrypts but does not check who the server is;
-   `verify-full` would need the CA's `root.crt` on each machine. The server certificate lasts 820
-   days (`SSL_CERT_DAYS`, line 71) and is renewed on a boot within 30 days of its expiry.
+**The way back.** `ALTER SYSTEM RESET ssl; ALTER SYSTEM RESET ssl_cert_file; ALTER SYSTEM RESET
+ssl_key_file; SELECT pg_reload_conf();`. The tools then refuse production (below) until it is on
+again.
 
-**How the tools behave after the merge.** Every tool in `tools/` that builds or takes a database
-URL (`--db`, `--index-url`, `REPAIR_DATABASE_URL`, the Railway lookup) passes it through
+**Three limits to know.**
+1. **A later image without those two files stops the server at start.** With `ssl = on`,
+   Postgres does not start when it cannot load the certificate or the key. The service runs
+   `pgvector/pgvector:pg18`, a floating tag on Debian, and a restart can pull a newer build
+   (§2.1a). The Debian builds carry the pair (checked in a pull of that tag on 2026-12-14); an
+   Alpine build, or another image, may not. **Before changing the service's image, run the way
+   back first**, change the image, then switch TLS on again against files the new image has. If
+   the server is already down for this reason, set the previous image back.
+2. **The server offers TLS; it does not demand it.** Its `pg_hba.conf` rules are `host`, not
+   `hostssl`, so a client that does not ask still gets a plaintext session (read 2026-12-14: a
+   connection with `sslmode=disable` is accepted and `pg_stat_ssl.ssl` is `f`). Encryption is
+   enforced by the clients: the tools, as described below.
+3. **`require` encrypts; it does not prove who the server is.** The pair is made when the image
+   is built, not for this server, and the image is public, so `verify-ca` / `verify-full`
+   against it would prove nothing. A session cannot be read by someone listening on the path;
+   it is not protected from someone able to stand in for the server. A redeploy that pulls a
+   newer build also changes the certificate, which `require` does not notice. Closing limits 2
+   and 3 takes a certificate of our own on the volume and `hostssl` rules (T-026-c).
+
+**Why not Railway's TLS image.** The first plan was to switch the service to
+`ghcr.io/railwayapp-templates/postgres-ssl` (source read 2026-12-10:
+<https://github.com/railwayapp-templates/postgres-ssl>), whose wrapper creates certificates on
+the volume at first boot. Two of its prechecks fail on this database, so it was not used: the
+wrapper exits unless the volume is mounted at exactly `/var/lib/postgresql/data` (it is mounted
+at `/var/lib/postgresql`, with `data_directory` `/var/lib/postgresql/data/pgdata`), and that
+image pins pgvector to 0.8.x where the running image ships library 1.0.0 (extension 0.8.5
+installed), a step backwards for the library. As read on 2026-12-14 before the change: server
+18.7, `max_connections` 100, `shared_preload_libraries` empty.
+
+**How the tools behave.** Every tool in `tools/` that builds or takes a database URL (`--db`,
+`--index-url`, `REPAIR_DATABASE_URL`, `PROD_RO_DATABASE_URL`, the Railway lookup) passes it through
 `tools/_tls.py`: a non-local host gets `sslmode=require`, replacing a weaker `disable`, `allow`
 or `prefer`, and a stricter `verify-ca`/`verify-full` is kept. The tools on the app's own engine
 (`common/db.py`: `repair_attaches`, the `backfill_*` and `merge_*` tools and others) get the same
@@ -302,6 +465,11 @@ environment or `.env`) before any engine is built. asyncpg treats `require` as m
 server that does not offer TLS is an error ("rejected SSL upgrade"), never a plaintext
 fallback. `localhost`, `127.0.0.1`, `::1`, the docker compose names `db` and `postgres`, unix sockets
 and `*.railway.internal` are left as they were; a list of hosts counts as local only when every host in it is.
+
+**A new tool** that opens its own connection passes its URL through `require_tls` (asyncpg) or
+`engine_tls` (SQLAlchemy: its asyncpg dialect rejects `sslmode=` in the URL, so the mode moves to
+`connect_args`), and gets a row in `tests/test_prod_url_tls.py`. The stored read-only URL
+(`secrets/prod-ro.env`) carries `sslmode=require`.
 
 ---
 
@@ -472,11 +640,212 @@ Off until a DSN is set: with no `SENTRY_DSN` the API, the worker and the web do 
   SENTRY_ENVIRONMENT=local railway run --service worker uv run python -c "from common.sentry import init; init('worker'); import logging; logging.getLogger('check').error('sentry_check')"
   ```
 
+## Part 6 — Cloudflare in front of the API (FA-14)
+
+**The founder follows this runbook after the release that carries it (0.0.141.65, T-033) is promoted, not before.**
+Before that release the record at `GET /api/v1/events/{id}` varied by reader: a signed-in reader with a paid lens
+got that lens's brief inside it. A cache at the edge could have handed a paid brief to an anonymous reader. From
+this release the record is identical for every caller and carries only the free Reader brief; paid lenses come
+from `GET /api/v1/events/{id}/brief?lens=`, which is never cached. Verify the promote is live (step 7) before you
+switch the proxy on. The settings below are described, not click-by-click; Cloudflare's menus move.
+
+1. **Proxy the host.** Proxy `api.readprism.news` through Cloudflare. SSL mode: Full (strict).
+2. **Two cache rules.** One cache rule has one cache key, so the record needs its own rule. Both rules share the
+   same eligibility conditions. All of these must hold:
+   - method is `GET`;
+   - there is no `Authorization` header;
+   - the `Cookie` header does not contain the session cookie's name followed by `=`. The name is the API's
+     `PRISM_SESSION_COOKIE` setting (`prism_session` when unset). Check production's value on the API service
+     before you write `prism_session=` into the rule;
+   - the path does not contain `%`. An encoded slash would let `/api/v1/events/<id>%2Fbrief` look like a record to
+     the edge while the origin serves the paid brief;
+   - there is no `Origin` header. The API echoes the caller's origin in its CORS header and Cloudflare ignores
+     `Vary: Origin`, so a cached copy would carry the wrong origin. Server-side fetches (Vercel, crawlers) send
+     none;
+   - the path matches the rule's own list below.
+
+   Settings on both rules:
+   - Eligible for cache.
+   - Edge TTL: use the origin's `Cache-Control`; bypass the cache when the header is absent.
+   - Browser TTL: respect the origin.
+   - Serve stale while revalidating.
+   - Respect strong ETags. The API sends one on a listed route that does not set its own `Cache-Control`, and
+     answers a matching `If-None-Match` with `304`. The entity page and the routes in `api/routes/hubs.py` set
+     their own `Cache-Control` and get no ETag; neither does a body over 2 MB (`MAX_TAGGED_BYTES`).
+
+   **Rule A, "API record" (the record path only).** Cache key: ignore the query string. The record takes no
+   query, and every unknown query string would otherwise be a separate miss sent to the origin. Place it above
+   rule B so it applies to the record. The path, as a regular expression:
+
+   ```
+   ^/api/v1/events/[0-9a-f-]{36}$
+   ```
+
+   **Rule B, "API public reads" (the other public paths).** Cache key: the default, which includes the query
+   string. Paths (from `api/cache_headers.py`, plus the routes in `api/routes/hubs.py` that set their own
+   `s-maxage`):
+
+   ```
+   ^/api/v1/(feed|search|trending|corrections|sources|digest/markets|billing/plans|lenses|regions|taxonomy|professions|languages|archive)$
+   ^/api/v1/trending/[^/]+(/developments)?$
+   ^/api/v1/entity/[^/]+$
+   ^/api/v1/events/[0-9a-f-]{36}/versions$
+   ^/api/v1/regions/[^/]+$
+   ^/api/v1/archive/[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   ```
+
+   `/api/v1/regions/hubs` is covered by the `regions/[^/]+` line. A record id is a UUID, written as the API
+   writes it (36 characters, lower case), so the record lines match that shape and nothing else.
+   `/api/v1/events/{id}/brief`, `/questions` and `/ask` are not in either list and must never be added. If
+   `api/cache_headers.py` gains a row, add it here too.
+
+   There is no separate bypass rule. Anything that does not match a rule is not cached, so a signed-in request
+   (a Bearer token or the `prism_session` cookie) always reaches the origin.
+3. **Close the origin to direct traffic.** Removing the `*.up.railway.app` domain does not prove the origin is
+   closed: the custom domain may still answer at Railway's edge when called with that Host header. The proof is a
+   request for `api.readprism.news` sent straight to Railway's edge, skipping Cloudflare, and it must fail:
+   ```bash
+   curl --resolve api.readprism.news:443:<Railway edge address> https://api.readprism.news/healthz
+   ```
+   To check: whether Railway can restrict inbound traffic to Cloudflare's published address ranges, and whether
+   Railway's proxy appends to `X-Forwarded-For`. Until the direct request fails, anyone who learns the Railway
+   address can skip the edge.
+4. **Trusted proxy hops, only after the direct request in step 3 fails.** `client_ip` in `api/deps.py` reads
+   `X-Forwarded-For` from the right, stepping back over `PRISM_TRUSTED_PROXY_HOPS` proxy hops. Raise it by one on
+   the API service only once that request fails. With the extra hop trusted and the origin still reachable, a
+   caller who skips Cloudflare can forge `X-Forwarded-For` and pick their own address, which defeats the Ask caps
+   and the anonymous lens meter. If the direct request cannot be made to fail, leave the hops as they are and
+   accept the trade-off: the anonymous caps then key on Cloudflare's address, not the reader's, so readers who
+   arrive through the same Cloudflare address share one allowance.
+
+   Do steps 1, 3 and 4 in one sitting. Between the proxy going on and the hops change, the anonymous Ask and
+   lens-meter caps key on Cloudflare's address, so all anonymous readers share one cap.
+5. **Crawler rules** on this host:
+   - Block AI bots: on.
+   - Verified search bots: allowed (a page render may call the API).
+   - Never challenge or block Vercel's server-side fetches (they carry no browser and cannot solve a
+     challenge), or the Razorpay webhook, `POST /api/v1/billing/razorpay/webhook`. Cover both with a skip rule
+     placed above any bot or challenge rule.
+   - Candidate, not applied: a block on the scraper networks named in the Vercel cost notes (Tencent, Alibaba).
+     Decide whether to enable it after reading a week of edge analytics.
+6. **Purge by URL** after a takedown or a record merge. Purge both forms, with and without the trailing query the
+   web uses, for the record and the pages that list it:
+   - `https://api.readprism.news/api/v1/events/{id}` (its cache key ignores the query, so this one URL covers it;
+     a merged record answers with a 308 to its survivor, so purge the old id and the survivor);
+   - `https://api.readprism.news/api/v1/events/{id}/versions`;
+   - the feed, entity and region URLs that showed it, if a takedown must disappear at once. They expire on their
+     own within their `Cache-Control` window otherwise.
+   **Browsers.** An edge purge does not reach a browser that already holds the record. With
+   `max-age=30, stale-while-revalidate=600`, a browser may show a taken-down or merged record once more, for up
+   to ten minutes after its copy went stale, before it revalidates. This is a known limit, not a fixed one.
+7. **Verify.**
+   ```bash
+   curl -s -D - -o /dev/null https://api.readprism.news/api/v1/events/<id>           # run twice: the second shows cf-cache-status: HIT
+   curl -s -D - -o /dev/null -H 'Authorization: Bearer x' https://api.readprism.news/api/v1/events/<id>   # not HIT (BYPASS or DYNAMIC)
+   curl -s -D - -o /dev/null -H 'If-None-Match: <etag from the first reply>' https://api.readprism.news/api/v1/events/<id>   # 304
+   ```
+   Each command is a GET that prints the headers only (`curl -sI` sends HEAD, which the API refuses with 405).
+   Also confirm the reply has an `ETag` header before the first step; if it does not, the release is not live.
+8. **To verify later (T-033):** after a week, the edge hit ratio on anonymous record reads should be at least 90%.
+   Only then may the per-process memo in `api/routes/hubs.py` be deleted and a second API worker be added: until
+   then the memo is the only cache those routes have.
+
+## Part 7 — Backups (T-026)
+
+Each night the worker dumps the database to Cloudflare R2 bucket `prism-db-backups` (`common/backup.py`):
+`prism-<UTC time>.dump` (`pg_dump -Fc`, zstd) and beside it `prism-<UTC time>.counts.json`, the exact row
+count of every table taken in the dump's own snapshot. **A `.dump` without its `.counts.json` is not a
+backup** (the upload completes even when pg_dump dies; the counts are written only when both succeed).
+
+- **When.** Every 15 minutes 20:00–23:45 UTC (01:30–05:15 IST); the first tick that claims the night in Redis
+  (`backup:<date>`) dumps, the rest return. A failed or cancelled run frees the claim at once, so the next
+  tick retries. A worker killed hard (SIGKILL, an out-of-memory kill) leaves the claim held until it expires
+  (about 3 h 20 min, longer than any run), so a kill late in the window can cost that night's backup: the
+  `backup_overdue` email is what tells you. It runs in every worker process whatever `--stages` or
+  `PRISM_INGESTION_ENABLED` say (its own scheduler in `worker/__main__.py`).
+- **No migrations or `DROP`s between 20:00 and 23:45 UTC.** pg_dump holds ACCESS SHARE on every table while
+  it runs; DDL queued behind it blocks every reader of that table until the dump ends.
+- **Variables, worker only:** `BACKUP_S3_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`),
+  `BACKUP_S3_BUCKET` (`prism-db-backups`), `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` (an R2
+  "Object Read & Write" token scoped to that bucket). Unset = no backup and one `backup_not_configured` log
+  line. `PRISM_BACKUP_ENABLED=false` is the kill switch (one `backup_disabled` line; the 30-hour check
+  still runs). These four are the destination (LEGAL-04).
+- **Tokens.** The worker's token is scoped to this one bucket and nothing else; the drill uses a separate
+  "Object Read" token. R2 has no write-without-delete scope, so if the plan allows, add a **bucket lock
+  rule of 14 days**: then a leaked worker token cannot delete or overwrite a backup. The dump holds the
+  account, session and payment rows in full; at rest it is protected only by R2's own encryption, so
+  treat both tokens and any downloaded `.dump` as production data.
+- **Retention** is the bucket's own 14-day lifecycle rule; the job never deletes an object.
+- **Emails** (`common/alerts.py`, at most one per key per twelve hours): `backup_failed` with the error
+  (credentials masked) — later failures the same night are in the worker log only. `backup_overdue` comes
+  from a separate check at minute 5 of every hour (UTC), kill switch or not: it emails within about an
+  hour of the newest `.counts.json` turning 30 hours old, or of there being none — so **within an hour of
+  the first deploy with the variables set, one arrives, expected** (no backup yet), and it repeats every
+  12 hours until a backup completes. `backup_overdue_check_failed` when the bucket cannot be listed (the
+  dump does not depend on the listing). None of them can see unset variables or a worker that never
+  started: before any table is dropped, run a drill from R2 that same day.
+- **Logs:** `backup_done` (stem, bytes, seconds, tables), `backup_failed`, `backup_overdue`,
+  `backup_overdue_check_failed`, `backup_claim_release_failed`, `backup_done_mark_failed`.
+- **Size bound** (heap + TOAST; the 19 GB on disk includes indexes, which a dump does not carry):
+
+  ```sql
+  SELECT pg_size_pretty(sum(pg_table_size(c.oid))) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema');
+  ```
+- **Every image build now reaches apt.postgresql.org** (for `postgresql-client-18`) and checks the PGDG
+  signing key file against a sha256 pinned in the `Dockerfile`. If PGDG re-signs or re-issues that file,
+  builds fail at that step; running services stay up on the image they have. To update the pin: download
+  `https://www.postgresql.org/media/keys/ACCC4CF8.asc`, confirm `gpg --show-keys` prints fingerprint
+  `B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8` (or the new one PGDG announces on postgresql.org), then put
+  its `sha256sum` in the `Dockerfile` line and in `tests/test_backup.py`.
+
+**Restore drill** — into a LOCAL Postgres 18 only, and only the disposable Docker server below:
+pg_restore executes whatever the dump holds. `scripts/restore_drill.py` refuses any other host before
+connecting. It takes the newest `.counts.json`, creates `prism_drill_<time>`, streams the dump into it,
+and prints `table | dump | restored | ok`; exit 0 = every count matches and pg_restore exited 0, 1 = any
+difference, an empty counts file or a pg_restore error, 2 = a non-local target or a counts file naming a
+dump other than its own. `--allow-restore-errors` is legitimate only when the target lacks an extension
+the source has (pg_cron, pgaudit): the errors are printed and the counts decide.
+
+Laptop set-up for the commands below: Docker, and this repo's image. On Linux add
+`--add-host=host.docker.internal:host-gateway` to every `docker run` that names `host.docker.internal`.
+
+```bash
+docker build -t prism-backend .
+docker run -d --name prism-drill -p 55432:5432 -e POSTGRES_PASSWORD=drill pgvector/pgvector:pg18 \
+  -c maintenance_work_mem=1GB
+# the drill's read-only R2 token ("Object Read" on prism-db-backups); placeholders:
+export BACKUP_S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com BACKUP_S3_BUCKET=prism-db-backups \
+  BACKUP_S3_ACCESS_KEY_ID=<read-only key id> BACKUP_S3_SECRET_ACCESS_KEY=<read-only secret>
+docker run --rm -e BACKUP_S3_ENDPOINT -e BACKUP_S3_BUCKET -e BACKUP_S3_ACCESS_KEY_ID -e BACKUP_S3_SECRET_ACCESS_KEY \
+  prism-backend python scripts/restore_drill.py --target postgresql://postgres:drill@host.docker.internal:55432/postgres
+# done: docker exec prism-drill psql -U postgres -c 'DROP DATABASE "<the name it printed>"'; docker rm -f prism-drill
+```
+
+A local dump without R2 (no credentials): `python -m common.backup --dest /some/folder`, then the drill
+with `--source /some/folder`. `--scratch <name>` re-compares an already-restored database.
+
+**To verify after a promote (three nights):** the worker logged three `backup_done`, one drill from R2 (above)
+prints every table ok, and the bucket lists three nightly stems. The image carries rclone; the `r2` remote
+exists only through these variables (same read-only token):
+
+```bash
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_REGION=auto \
+  RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_ENDPOINT=https://<account>.r2.cloudflarestorage.com \
+  RCLONE_CONFIG_R2_ACCESS_KEY_ID=<read-only key id> RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<read-only secret>
+docker run --rm -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_REGION \
+  -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+  -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY prism-backend rclone lsf r2:prism-db-backups --include '*.counts.json'
+```
+
+Never run rclone against R2 with `-vv` or `--dump`: they print the request headers.
+
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | API 500s with `InvalidPasswordError` / connection refused | Check `DATABASE_URL` reference points at the pgvector service and includes `+asyncpg` |
+| A burst of 500s with `QueryCanceledError: canceling statement due to statement timeout` on several unrelated routes at once (and `statement_timeout_hit` / `story_assign_failed` on the worker in the same minutes) | **The database's file cache is too small for what is being read, not one bad query.** Postgres here runs with `shared_buffers` = 128 MB (the template default) on a 19 GB database, so nearly every read is served by the operating system's file cache inside the container's memory limit. Measured 2026-12-11 (T-096): Postgres logged 2 statement timeouts in the 18 days before its memory was capped at 6 GB and 286 in the 31 hours after; the `/hubs` scan took 21 s on a cold cache and 2 s warm, with the same plan. Count them per hour: `railway logs --service Postgres --lines 5000 --json --filter "statement timeout"` (add a deployment id from `railway deployment list --service Postgres` for the period before a restart; the filter reaches across the whole deployment, the unfiltered read only the last 5,000 lines). Which queries: `railway logs <api deployment id> --service api --lines 5000 --json --filter "/app/api/queries"`. Then either give Postgres more memory (the service's memory limit in Railway) or shrink what must stay warm (T-091, T-096-b). `pg_stat_database.blks_read` does not answer this: with 128 MB of shared buffers a "read" is usually a copy from the file cache, and `track_io_timing` is off. Run a suspect query twice with `EXPLAIN (ANALYZE, BUFFERS)` through the read-only role — the gap between the first and second run is the cache |
 | `extension "vector" is not available` | The Postgres service isn't a pgvector image — redeploy using a pgvector template |
 | Feed is empty | Check worker logs for collector errors; trigger manually: `curl -X POST -H "X-Admin-Token: $PRISM_ADMIN_TOKEN" https://<api-domain>/api/v1/admin/pipeline/run` |
 | No traces in Langfuse | Verify the three `LANGFUSE_*` vars on **both** services; keys are project-scoped |

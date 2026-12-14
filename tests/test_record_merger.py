@@ -164,7 +164,7 @@ async def test_a_pair_whose_judge_call_failed_twice_is_not_asked_a_third_time(mo
     async def session_scope():
         yield _Session()
 
-    async def served(_s, _days):
+    async def served(_s, _days, _end=None):
         return {a.id: a, b.id: b}, np.zeros((2, 1), dtype="float32")
 
     async def known(_s, _records):

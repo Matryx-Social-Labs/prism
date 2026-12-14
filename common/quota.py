@@ -9,6 +9,7 @@ and giving a read back is deleting the row. It replaced a lifetime counter of
 three samples (usage_quota), which is no longer read or written.
 """
 
+import ipaddress
 from uuid import UUID
 
 from sqlalchemy import text
@@ -248,6 +249,23 @@ async def ask_allowance(
     return used < cap, used, cap
 
 
+async def entitlements(session: AsyncSession, user_id: UUID, plan: str) -> dict:
+    """What an account has spent of its rolling day and what is left, in the figures the
+    gates above count, each over a rolling day (GET /me/entitlements). Plus opens every
+    lens without an unlock row, so its lens meter has nothing to count: None, never a made-up 0."""
+    # The session id is read only for a signed-out reader; an account is counted by its id.
+    _, asked, ask_cap = await ask_allowance(session, str(user_id), user_id, plan)
+    lens = None
+    if plan != "plus":
+        opened = await lens_reads_today(session, user_id)
+        lens = {"used": opened, "limit": USER_LENS_PER_DAY, "remaining": max(0, USER_LENS_PER_DAY - opened)}
+    return {
+        "plan": plan,
+        "lens_reads": lens,
+        "ask": {"used": asked, "limit": ask_cap, "remaining": max(0, ask_cap - asked)},
+    }
+
+
 def _ip_key(ip: str, salt: str) -> str:
     """The address, hashed with a salt that changes daily and is deleted within
     two days (common/usage.day_salt). Unsalted, sha256 of an IPv4 address is
@@ -311,3 +329,43 @@ async def ask_record_spend(plan: str) -> None:
     except Exception as exc:  # noqa: BLE001 — spend goes unrecorded, not Ask undelivered; but say so
         logger.warning("ask_spend_record_failed", error_type=type(exc).__name__, error=str(exc)[:200])
         return None
+
+
+# Signed-out readers (T-035). A reader token costs nothing to mint and each one is a
+# row, so new readers are capped per address per day. Unlike Ask and the lens meter
+# this fails CLOSED: with Redis away nothing else bounds how many rows a script makes.
+# ponytail: a per-address cap, coarse under carrier NAT (thousands of Indian mobile
+# readers share one address, so 20 locked real readers out); revisit with real issuance counts.
+READER_ISSUE_PER_IP_PER_DAY = 300
+MAX_FOLLOWS_PER_READER = 500
+
+
+def _issue_address(ip: str | None) -> str:
+    """The address as this counter counts it: an IPv6 one by its /64, which a carrier
+    hands one subscriber whole. Only this counter: Ask and the lens meter key the address."""
+    try:
+        addr = ipaddress.ip_address(ip or "")
+    except ValueError:
+        return ip or "unknown"
+    return str(ipaddress.ip_network(f"{addr}/64", strict=False)) if addr.version == 6 else str(addr)
+
+
+async def reader_issue_refused(ip: str | None) -> str | None:
+    """None when this address may be issued a new signed-out reader; 'ip' past
+    today's cap; 'down' when Redis cannot say."""
+    from datetime import UTC, datetime
+
+    from common.stream import get_redis
+    from common.usage import day_salt
+
+    try:
+        r = get_redis()
+        day = datetime.now(UTC).strftime("%Y%m%d")
+        key = f"prism:reader:ip:{_ip_key(_issue_address(ip), await day_salt(r, f'ask-{day}'))}:{day}"
+        issued = await r.incr(key)
+        if issued == 1:
+            await r.expire(key, 60 * 60 * 26)
+    except Exception as exc:  # noqa: BLE001 — fail closed, and say so
+        logger.warning("reader_issue_check_failed", error_type=type(exc).__name__, error=str(exc)[:200])
+        return "down"
+    return "ip" if issued > READER_ISSUE_PER_IP_PER_DAY else None

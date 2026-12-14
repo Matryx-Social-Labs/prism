@@ -69,8 +69,8 @@ and hi headlines, and the sequence view `view=seq&i=1&stress=1`). At 390 it fits
 (clause pushed off the right edge). With the longest real Urdu headline in the lead (`patch:'ur'`, 320): `span.fig-n` spans -65..241 px,
 the leading "1" of 128 is cut at the left edge (`shot-today-stress_1-320-ur.png`).
 
-**H2. Six lenses break the desktop masthead.** Repro: Today at 1024, 1280 and 1440 with lenses = Reader, Cyber, Markets, Health, Policy, Energy
-(`lenses6:true`, `lens=energy`). The five destinations (`nav.dests-nav`) stack vertically, 220 px tall in an 88 px masthead, and run over the
+**H2. Six lenses break the desktop masthead.** Repro: Today at 1024, 1280 and 1440 with six lenses, the sixth an unnamed test lens
+(`lenses6:true`). The five destinations (`nav.dests-nav`) stack vertically, 220 px tall in an 88 px masthead, and run over the
 cover ("1 of 6"): nav rect top -66 / bottom 154 at 1280, -22 / 110 at 1440. At 1024 the bar is 592..1276 px, wider than the screen: page
 scrolls sideways (`scrollWidth` > 1024) and Health is cut. Three lenses are fine at every width. Screenshot: `md.png`
 (`desk-1024-six.png`, `desk-1280-six.png`, `desk-1440-six.png`). The phone bar with six lenses holds (section 4).
@@ -173,3 +173,94 @@ the 12 Tab walks (`underBar` 0). Not a failure of a criterion; recorded because 
 2. Ring-contrast sampling is noisy where the band touches the element's own text; only M2 is claimed (spot-checked by eye).
 3. Findings from `stress=1` use test content as labelled in the kit; H2 and the 6-lens runs use a lens set the API does not yet return.
 4. Not tested: real devices, screen readers, Safari/Firefox, 400% zoom on a phone, the font-load fallback (fonts load from Google at test time).
+
+## Disposition in Design System v3 (T-082, 2026-12-10)
+
+Each finding is closed by a rule in the root `DESIGN.md` (the section named) or deferred to a phase of T-082.
+The findings above are unchanged; D's pages are not changed in phase 1.
+
+- H1: closed by DESIGN.md §Type (the count never passes the screen's edge).
+- H2: deferred to phase 3 (six lenses on desktop).
+- H3: closed by DESIGN.md §Colour (the credit sits on the ground, never on the photograph).
+- M1: deferred to phase 2b.
+- M2: closed by DESIGN.md §Lines (focus at 3:1 at its worst pixel; inside the bar, clear of the drop's rim).
+- M3: closed by DESIGN.md §Type (floors per script).
+- M4: closed by DESIGN.md §Spacing (44 × 44 at every width).
+- M5: deferred to phase 2b.
+- M6: closed by DESIGN.md §Motion (every duration a token, 0 under reduced motion).
+- M7: closed by DESIGN.md §Iconography (Reader has no shape; D's pages differ until phase 2a).
+- M8: deferred to phase 2b.
+- M9: closed by DESIGN.md §Type (sizes in rem; D's CSS differs until phase 2a).
+- M10: deferred to phase 2a.
+- L1: deferred to phase 2a.
+- L2: deferred to phase 2a.
+- L3: closed by DESIGN.md §Material (sticky, never covering the last thing on the page).
+- L4: deferred to phase 2a (the bar covering row tap targets is an open item in DESIGN.md; §Material keeps the focused control clear of it).
+- L5: closed by DESIGN.md §Size classes and the shell (one `h1`, the first heading).
+- L6: closed by DESIGN.md §Type (`lang` on every run not in the interface language).
+- L7: closed by DESIGN.md §Size classes and the shell (every `nav` named).
+- L8: deferred to phase 2a.
+- L9: closed by DESIGN.md §Colour (a photograph's `alt` is never empty; D's pages differ until phase 2a).
+- L10: closed by DESIGN.md §Colour (`ink-3` steps up to `ink-2` under more contrast).
+- L11: closed by DESIGN.md §Type (nothing under step 1).
+- §2's missed aims (text, type styles, sizes; the first headline at 360 × 640): recorded in DESIGN.md §Density,
+  deferred to phase 3.
+
+## Disposition in phase 2a (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2a.md`](../../measurements/phase-2a.md) (§5 to §7, "After" and "Fix round").
+
+- M10: closed by decision. The lens bar follows the masthead in the DOM and in focus order on every page, though on
+  a phone it is drawn at the foot, because the lens changes how everything below it reads (DESIGN.md §Lens
+  behaviour). Before: the bar was stop 32 of 38 on Today, 26 of 32 on search, 30 of 36 on a story, 35 of 41 on a
+  record at 390. After: on Today and search the bar follows the skip link, the wordmark and the five; on a record,
+  a story and the sequence it follows the skip link, the wordmark, Menu, Back and Share. The critic's H14 (move the
+  bar after `main`, or call it an exception to "visual order follows the DOM") is not taken.
+- L1: closed by DESIGN.md §Size classes and the shell. The row no longer wraps (24 of 24 cases one row of 52 px);
+  it scrolled instead in Kannada (1 hidden at 320 and 390, 2 at 320 with stress). Now destinations that do not fit
+  move behind Menu and any that fits is shown: Kannada 4 and Menu at 320 to 390 (Following behind it), 1 and Menu
+  at 195 css px; English with stress 3 and Menu at 320, Following's count on Menu; Hindi and Urdu all five; 0 cut,
+  page scroll 0.
+- L2: closed by DESIGN.md §Material (the compact form, by fit). For three lenses the finding was refuted: the bar is
+  the viewport less 24 px (296, 310, 348 px at 320, 360, 390) and every label shows whole. With five lenses the
+  track scrolled (Health 55%, Policy 0% at 320). Now that set takes the compact form (one control the bar's full width, 284 × 46 at 320,
+  page scroll 0), and three lenses fit at 320 (track 277 of 277).
+- L4: closed by DESIGN.md §Lines and §Material. At rest the floating bar covered 57 of the first row's 140 px at
+  390 (14 of its link's 92 px) and 38 of a link's 44 px at 768; docked at 1440 it covers nothing. Ruled: the bar
+  floats over content at rest; the page's end padding clears the last row (at the end of every page at least 64 px
+  lie between the bar and the last row, and 0 px of any link is covered); focus is never under the bar
+  (`scroll-padding-block-end`). The critic found focus on rows 9 and 10 at 390 under the bar before D set the
+  scroll padding; D's `tokens.css` now sets it from the bar's tokens.
+- L8: closed in D. Before: 12 `a[href="#"]` in the DOM of Today, search and a record, 23 on the story, and activating
+  one jumped from scroll 600 to 0. After: activating one keeps the scroll (400 stays 400).
+
+## Disposition in phase 2b (T-082, 2026-12-11)
+
+Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (before; §9 for after).
+
+- M1: closed in D and by DESIGN.md §Numbers (one count column per list). Before: the column was a fixed 64 px per
+  row; on `today.html?stress=1` at 320 and 390 "128" left 7.9 px to the headline and "1,284" overlapped it by
+  16.9 px (-33.9 at 200% text). Now the rows of a list share one column, as wide as the widest figure plus
+  `primitive.space.3` and never under `component.row.figure-column`: "41" 64 px, gap 27 (unchanged); "128" 68.1 px,
+  gap 12; "1,284" 92.9 px, gap 12, every headline of the list moved to the same start; at 200% text 128 px, 128 px
+  and 173.9 px, gaps 54.1, 15.8, 12; English and Hindi alike; no sideways scroll. In the chart's two columns from
+  1280 each row sizes its own column the same way.
+- M5: closed by spec 01 (Empty, Error, rule 16) and DESIGN.md §Numbers; no change in D. Nothing from the failed or
+  empty edition load is drawn: error draws the heading, one sentence and Try again (0 rows); empty draws "No
+  edition today." and no edition list (0 edition rows). The chart under empty is its own request, which succeeded in
+  that frame, so it stands (14 chart rows, 7 chips); D's error frame is the case where both requests failed.
+- M8: closed with review L7 (the same finding): the clause comes first on screen, in the DOM and in the accessible
+  name in Hindi, Kannada and Urdu.
+
+## Disposition in phase 3 (T-082, 2026-12-14)
+
+Numbers from `.context/t082-p3/findings-before.md` and `findings-after.json` (six lenses: three entries appended to
+`DATA_READINGS.lenses` by a route patch, the last a stand-in sixth lens in scratch files only; no shipped file names a
+sixth lens).
+
+- H2: closed in D by DESIGN.md §Material (the compact form, by fit); refuted as built, no change in phase 3. Today
+  at 1024, 1280 and 1440 with six lenses: the five (`nav.dests-nav`) are one row, 312 × 44 at y 22 to 66, inside the
+  88 px masthead (it stacked to 220 px and ran over the cover in this finding); `scrollWidth` equals the width at
+  each (1024, 1280, 1440; it was wider at 1024); the bar takes its compact form, 139 px wide (813, 1069 and 1229 to
+  its end at 952, 1208, 1368), against 107 at 1024 and 348 at 1280 and 1440 for three lenses. The six-lens
+  shots: `.context/t082-p3/shots-after2/h2-six-1024.png`, `h2-six-1440.png`.

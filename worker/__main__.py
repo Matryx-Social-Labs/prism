@@ -17,7 +17,9 @@ replicas): give each replica a unique PRISM_CONSUMER_NAME.
 
 import argparse
 import asyncio
+import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -25,10 +27,17 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from classification.consumer import handle_raw_item
 from common import stream
+from common.config import get_settings
 from common.db import WORKER_STATEMENT_TIMEOUT, set_default_statement_timeout
 from common.logging import get_logger, setup_logging
 from common.sentry import init as init_sentry
-from correlation.consumer import handle_enriched_item, run_due_analyses
+from correlation.consumer import (
+    handle_enriched_item,
+    queue_unplaced,
+    run_due_analyses,
+    run_due_stories,
+    run_story_retries,
+)
 from enrichment.consumer import handle_classified_item
 from ingestion.runner import requeue_stalled, run_all
 
@@ -36,9 +45,9 @@ setup_logging()
 init_sentry("worker")
 logger = get_logger("worker")
 
-INGEST_INTERVAL_MINUTES = int(os.environ.get("PRISM_INGEST_INTERVAL_MINUTES", "5"))
-REQUEUE_INTERVAL_MINUTES = int(os.environ.get("PRISM_REQUEUE_INTERVAL_MINUTES", "10"))
-CONSUMER_NAME = os.environ.get("PRISM_CONSUMER_NAME", "worker-1")
+INGEST_INTERVAL_MINUTES = get_settings().prism_ingest_interval_minutes
+REQUEUE_INTERVAL_MINUTES = get_settings().prism_requeue_interval_minutes
+CONSUMER_NAME = get_settings().prism_consumer_name
 
 ALL_STAGES = ["ingestion", "classification", "enrichment", "correlation"]
 
@@ -47,7 +56,7 @@ def parse_stages() -> list[str]:
     parser = argparse.ArgumentParser(prog="python -m worker")
     parser.add_argument(
         "--stages",
-        default=os.environ.get("PRISM_STAGES", "all"),
+        default=get_settings().prism_stages,
         help="Comma-separated subset of: ingestion,classification,enrichment,correlation (default: all)",
     )
     args = parser.parse_args()
@@ -62,12 +71,44 @@ def parse_stages() -> list[str]:
 
 SWEEP_INTERVAL_S = 5
 
+# The API migrates at boot (Dockerfile CMD) while the worker deploys from the same
+# commit, so a worker that starts first would name a column that does not exist
+# yet. It waits for the newest column it names; move this with the next migration
+# that adds one the worker writes. Past the ceiling it exits for a platform restart.
+SCHEMA_COLUMN = ("notification_log", "dedupe")  # T-036: the notify tick writes the log
+SCHEMA_WAIT_S = 600
+SCHEMA_POLL_S = 5
 
-BUDGET_INTERVAL_S = int(os.environ.get("PRISM_BUDGET_INTERVAL_S", "900"))
+
+async def wait_for_schema(table: str, column: str, *, wait_s: float = SCHEMA_WAIT_S,
+                          poll_s: float = SCHEMA_POLL_S) -> None:
+    """Return once `table.column` exists; exit non-zero after `wait_s`."""
+    from sqlalchemy import text
+
+    from common.db import session_scope
+
+    deadline = time.monotonic() + wait_s
+    waiting = False
+    while True:
+        async with session_scope() as s:
+            if (await s.execute(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns "
+                                     "WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c)"),
+                                {"t": table, "c": column})).scalar():
+                return
+        if time.monotonic() >= deadline:
+            logger.error("worker_schema_missing", table=table, column=column, waited_s=wait_s)
+            raise SystemExit(1)
+        if not waiting:
+            logger.info("worker_waiting_for_schema", table=table, column=column)
+            waiting = True
+        await asyncio.sleep(poll_s)
+
+
+BUDGET_INTERVAL_S = get_settings().prism_budget_interval_s
 # LLM calls in flight for enrichment. OpenRouter reserves each call's ceiling
 # against the balance, so this is also how hard the pipeline leans on it;
 # lower it (a redeploy) when the balance is thin.
-ENRICH_CONCURRENCY = int(os.environ.get("PRISM_ENRICH_CONCURRENCY", "12"))
+ENRICH_CONCURRENCY = get_settings().prism_enrich_concurrency
 
 
 async def _budget_watch() -> None:
@@ -92,9 +133,38 @@ async def _analysis_sweeper() -> None:
         await asyncio.sleep(SWEEP_INTERVAL_S)
 
 
-TRENDING_INTERVAL_S = int(os.environ.get("PRISM_TRENDING_INTERVAL_S", "600"))
+async def _story_sweeper() -> None:
+    """Place new records in their stories as they are founded (PRISM_STORY_LOOP),
+    and retry the placements that raised (every mode)."""
+    while True:
+        try:
+            await run_due_stories()
+            await run_story_retries()
+        except Exception:
+            logger.exception("story_sweeper_error")
+        await asyncio.sleep(SWEEP_INTERVAL_S)
+
+
+UNPLACED_INTERVAL_S = 3600  # also the alert's rate: one stories_unplaced error an hour per process
+
+
+async def _unplaced_watch() -> None:
+    """Queue records left without a story for a retry, and alert on them (T-096-d)."""
+    while True:
+        try:
+            await queue_unplaced()
+        except Exception:
+            logger.exception("unplaced_watch_error")
+        await asyncio.sleep(UNPLACED_INTERVAL_S)
+
+
+TRENDING_INTERVAL_S = get_settings().prism_trending_interval_s
 # refresh_summaries' slowest statement measured on production is 0.8 s: not the tick's 600 s.
 SUMMARIES_STATEMENT_TIMEOUT = "30s"
+EDITION_STATEMENT_TIMEOUT = "30s"  # a write that hangs gives up and is retried on the next tick
+# The whole write, the day's lock wait included (it runs with no statement timeout): a CLI
+# --write holding the lock must not stall the next tick's stories, summaries and follows.
+EDITION_WRITE_TIMEOUT_S = 120
 
 
 async def _trending_reconciler() -> None:
@@ -104,8 +174,7 @@ async def _trending_reconciler() -> None:
     from api.queries.stories import membership_drift, refresh_summaries
     from common.config import get_settings
     from common.db import RECONCILER_STATEMENT_TIMEOUT, session_scope
-    from correlation.heat import mark_breaking
-    from correlation.stories import refresh_stories
+    from correlation.stories import refresh_stories, sweep_follows
 
     if (mode := get_settings().prism_stories) != "live":  # once, not per tick: /trending stays frozen
         logger.warning("trending_not_live", mode=mode)
@@ -117,11 +186,6 @@ async def _trending_reconciler() -> None:
                     await refresh_stories(session)
         except Exception:
             logger.exception("trending_reconciler_error")
-        try:  # what is breaking, on the same 10-minute clock (PRISM_BREAKING)
-            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
-                await mark_breaking(session)
-        except Exception:
-            logger.exception("breaking_marker_error")
         # Its own transaction, after refresh_stories committed: seconds of reads must not
         # hold the row locks refresh_stories took (assign_story's _join waits on them).
         try:
@@ -138,9 +202,40 @@ async def _trending_reconciler() -> None:
                 logger.info("story_membership_drift", drifted=drifted, compared=compared)
         except Exception:
             logger.exception("story_membership_drift_error")
+        # Follows left on a folded entity or an absorbed story: the follow-against-fold race (T-035-d).
+        try:
+            async with session_scope(RECONCILER_STATEMENT_TIMEOUT) as session:
+                moved = await sweep_follows(session, apply=True)
+            logger.info("follows_swept", **moved)
+        except Exception:
+            logger.exception("follows_sweep_error")
+        await _write_edition(datetime.now(UTC))
 
 
-STORY_MERGE_INTERVAL_S = int(os.environ.get("PRISM_STORY_MERGE_INTERVAL_S", "3600"))
+async def _write_edition(now: datetime) -> None:
+    """The day's edition (T-038), once the IST hour has passed EDITION_HOUR: every tick after
+    it rewrites today's, and a language's version bumps only when its body changed. Written
+    when PRISM_EDITION is shadow or live (the route serves it only when live). An error is
+    logged, never raised: the tick's other work goes on."""
+    from common.config import get_settings
+    from common.db import session_scope
+    from correlation.edition import EDITION_HOUR, IST, write_editions
+
+    local = now.astimezone(IST)
+    if get_settings().prism_edition == "off" or local.hour < EDITION_HOUR:
+        return
+    async def write() -> int:
+        async with session_scope(EDITION_STATEMENT_TIMEOUT) as session:
+            return await write_editions(session, local.date(), now)
+
+    try:  # TimeoutError is an Exception; the loop's own CancelledError is not, and propagates
+        if written := await asyncio.wait_for(write(), EDITION_WRITE_TIMEOUT_S):
+            logger.info("edition_written", day=local.date().isoformat(), written=written)
+    except Exception:
+        logger.exception("edition_write_error", day=local.date().isoformat())
+
+
+STORY_MERGE_INTERVAL_S = get_settings().prism_story_merge_interval_s
 
 
 async def _story_merger() -> None:
@@ -185,7 +280,7 @@ async def _record_merger() -> None:
             logger.exception("record_merge_error", mode=mode)
 
 
-QUOTES_INTERVAL_S = int(os.environ.get("PRISM_QUOTES_INTERVAL_S", "900"))
+QUOTES_INTERVAL_S = get_settings().prism_quotes_interval_s
 
 
 async def _quote_reconciler() -> None:
@@ -207,7 +302,7 @@ async def _quote_reconciler() -> None:
             logger.exception("quote_reconciler_error")
 
 
-LENS_SWEEP_INTERVAL_S = int(os.environ.get("PRISM_LENS_SWEEP_INTERVAL_S", "300"))
+LENS_SWEEP_INTERVAL_S = get_settings().prism_lens_sweep_interval_s
 
 
 async def _lens_brief_sweeper() -> None:
@@ -223,12 +318,37 @@ async def _lens_brief_sweeper() -> None:
             logger.exception("lens_brief_sweeper_error")
 
 
+def resident_bytes() -> int | None:
+    """This process's resident memory (T-090), from /proc on Linux; None elsewhere."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _health_reply() -> bytes:
+    """200 {"status": "ok", "rss_bytes"}, or 503 {"status": "error", "stale", "rss_bytes"} naming
+    each consumer silent past 2 x HEARTBEAT_S with its age. No network I/O: a paused Redis must
+    not hang the answer."""
+    stale = stream.stale_consumers()
+    if stale:
+        logger.warning("worker_consumers_stale", stale=stale)
+        head, answer = b"503 Service Unavailable", {"status": "error", "stale": stale}
+    else:
+        head, answer = b"200 OK", {"status": "ok"}
+    body = json.dumps({**answer, "rss_bytes": resident_bytes()}).encode()
+    return (b"HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+            b"Connection: close\r\n\r\n%s" % (head, len(body), body))
+
+
 async def _health_server() -> None:
-    """Minimal HTTP 200 responder on $PORT.
+    """Minimal HTTP responder on $PORT: 200 while every consumer heartbeats.
 
     Railway applies railway.json's healthcheckPath to every service built
     from it; without this the worker (no HTTP surface) is killed as FAILED
-    even while processing fine. Serves any path, so /healthz passes.
+    even while processing fine. Serves any path, so /healthz passes. Railway
+    calls it only while a new deployment starts: a 503 fails that deploy.
     """
     port = int(os.environ.get("PORT", "0"))
     if not port:
@@ -237,7 +357,7 @@ async def _health_server() -> None:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             await reader.read(2048)
-            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+            writer.write(_health_reply())
             await writer.drain()
         finally:
             writer.close()
@@ -249,11 +369,24 @@ async def _health_server() -> None:
 
 
 async def main(stages: list[str]) -> None:
-    statement_timeout = os.environ.get("PRISM_WORKER_STATEMENT_TIMEOUT") or WORKER_STATEMENT_TIMEOUT
+    from api.deps import assert_email_provider_configured
+    from common.config import get_settings
+
+    assert_email_provider_configured(get_settings())  # the founder alerts and the digest send from here
+    statement_timeout = get_settings().prism_worker_statement_timeout or WORKER_STATEMENT_TIMEOUT
     set_default_statement_timeout(statement_timeout)
     logger.info("worker_starting", stages=stages, consumer=CONSUMER_NAME, statement_timeout=statement_timeout)
 
     tasks = [asyncio.create_task(_health_server())]
+    await wait_for_schema(*SCHEMA_COLUMN)
+
+    # The nightly database backup has its own scheduler, outside every stage block: the
+    # ingestion one below goes with `--stages`, and backups must not stop when collecting
+    # does (PRISM_INGESTION_ENABLED has been off for weeks). Every worker process ticks;
+    # a Redis claim lets one dump a night (common/backup.py).
+    from common import backup
+
+    backup.start_scheduler()
 
     if "ingestion" in stages:
         scheduler = AsyncIOScheduler()
@@ -292,7 +425,7 @@ async def main(stages: list[str]) -> None:
         from xposts.runner import run_xposts
 
         scheduler.add_job(
-            run_xposts, IntervalTrigger(minutes=int(os.environ.get("PRISM_X_POLL_MINUTES", "10"))),
+            run_xposts, IntervalTrigger(minutes=get_settings().prism_x_poll_minutes),
             id="xposts", max_instances=1, coalesce=True,
             next_run_time=datetime.now(UTC) + timedelta(seconds=120),
         )
@@ -317,6 +450,31 @@ async def main(stages: list[str]) -> None:
             async with _scope() as s:
                 await ping_changed(s)
 
+        # Reader state is kept only so long (common/readers, T-035): expired read marks and
+        # idle signed-out readers, daily.
+        async def _purge_reader_state() -> None:
+            from common.readers import purge
+            from notify.run import purge as purge_notifications
+
+            async with _scope() as s:
+                reads, devices = await purge(s)
+            async with _scope() as s:  # its own transaction: a failure here keeps the purge above
+                told = await purge_notifications(s)
+            if reads or devices or told:
+                logger.info("reader_state_purged", reads=reads, devices=devices, notifications=told)
+
+        scheduler.add_job(
+            _purge_reader_state, IntervalTrigger(hours=24), id="reader_state_purge", max_instances=1, coalesce=True,
+            next_run_time=datetime.now(UTC) + timedelta(minutes=10),
+        )
+        # Notifications (notify/, T-036): what each reader would be told, every 5 minutes.
+        # A no-op unless PRISM_NOTIFY=dry_run; nothing is sent until T-036-b.
+        from notify.run import tick as notify_tick
+
+        scheduler.add_job(
+            notify_tick, IntervalTrigger(minutes=5), id="notify", max_instances=1, coalesce=True,
+            next_run_time=datetime.now(UTC) + timedelta(seconds=180),
+        )
         scheduler.add_job(
             _reconcile_billing, IntervalTrigger(minutes=60), id="billing_reconcile", max_instances=1, coalesce=True,
             next_run_time=datetime.now(UTC) + timedelta(seconds=120),
@@ -429,6 +587,8 @@ async def main(stages: list[str]) -> None:
         # Debounced analysis sweeper: attach is real-time (above); the expensive
         # per-story LLM analysis runs here, coalesced, off the ingest hot path.
         tasks.append(asyncio.create_task(_analysis_sweeper()))
+        tasks.append(asyncio.create_task(_story_sweeper()))
+        tasks.append(asyncio.create_task(_unplaced_watch()))
         tasks.append(asyncio.create_task(_budget_watch()))
         tasks.append(asyncio.create_task(_trending_reconciler()))
         tasks.append(asyncio.create_task(_story_merger()))

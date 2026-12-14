@@ -316,3 +316,32 @@ def test_builders_after_import_tools_give_asyncpg_a_clean_dsn():
         assert "sslmode=require" in query
         assert not any(kv.startswith("ssl=") for kv in query)
         assert not _asyncpg_params(dsn).server_settings
+
+
+# The tools that landed on dev while this waited for TLS to be switched on.
+@pytest.mark.parametrize(
+    ("module", "builder", "env"),
+    [
+        ("collation_repair", "_url", "REPAIR_DATABASE_URL"),
+        ("replay_attach", "_prod_ro_url", "PROD_RO_DATABASE_URL"),
+        ("bench_embeddings", "_prod_ro_url", "PROD_RO_DATABASE_URL"),
+    ],
+)
+@pytest.mark.parametrize("suffix", ["", "?sslmode=disable", "?ssl=require"])
+def test_read_only_url_builders_require_tls(monkeypatch, module, builder, env, suffix):
+    import importlib
+
+    monkeypatch.setenv(env, PROXY.replace("postgresql://", "postgresql+asyncpg://") + suffix)
+    assert getattr(importlib.import_module(f"tools.{module}"), builder)() == PROXY + "?sslmode=require"
+
+
+@pytest.mark.parametrize("suffix", ["", "?sslmode=require", "?sslmode=disable", "?ssl=require"])
+def test_search_bench_engine_requires_tls(monkeypatch, suffix):
+    import tools.search_bench as bench
+
+    seen = {}
+    monkeypatch.setattr(bench, "create_async_engine", lambda url, **kw: seen.update(url=url, **kw))
+    bench._engine(PROXY + suffix)
+    assert "ssl" not in seen["url"]  # asyncpg.connect has no sslmode keyword
+    assert seen["connect_args"]["ssl"] == "require"
+    assert seen["connect_args"]["server_settings"]["default_transaction_read_only"] == "on"

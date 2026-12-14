@@ -123,8 +123,8 @@ describe("ChartRow — a lens dot says a professional reading exists", () => {
 
   it("names the read in words, never colour alone", () => {
     row(item({ tickers: ["TCS"], cve_ids: ["CVE-2026-2"] }));
-    expect(screen.getByText("Markets read")).toBeInTheDocument();
-    expect(screen.getByText("Cyber read")).toBeInTheDocument();
+    expect(screen.getByText("Markets reading")).toBeInTheDocument();
+    expect(screen.getByText("Cyber reading")).toBeInTheDocument();
     expect(lensMarkers(item())).toEqual([]);
   });
 });

@@ -17,9 +17,11 @@ from common.db import session_scope
 from common.models import RawItem, Source
 from ingestion import runner
 from tests.test_pipeline_recovery import (  # noqa: F401
+    SEEDED_SOURCES,
     _db_reachable,
     _redis_reachable,
     _seed_enriched,
+    drop_seeded,
     fresh_redis,
 )
 
@@ -95,6 +97,7 @@ async def test_more_entries_than_one_page_are_all_read(topic, monkeypatch):
 async def _seed_pending(minutes_old: int = 30) -> str:
     async with session_scope() as s:
         src = Source(id=uuid.uuid4(), slug=f"t-{uuid.uuid4().hex[:8]}", name="t", source_type="rss")
+        SEEDED_SOURCES.append(src.id)
         s.add(src)
         await s.flush()
         raw = RawItem(id=uuid.uuid4(), source_id=src.id, external_id=uuid.uuid4().hex, title="t",

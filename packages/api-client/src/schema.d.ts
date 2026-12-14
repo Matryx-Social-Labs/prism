@@ -49,6 +49,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/apple": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apple Sign In
+         * @description An Apple ID token from the app → the session a magic link gets (native: the
+         *     token, no cookie; a browser: the cookie, no token). Shipped dark: with
+         *     APPLE_CLIENT_IDS unset every token is refused (401).
+         */
+        post: operations["auth_apple_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/cookie": {
         parameters: {
             query?: never;
@@ -180,6 +202,28 @@ export interface paths {
         put?: never;
         /** Verify */
         post: operations["auth_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Code
+         * @description The emailed 6-digit code → the session the link gives (native: the token, no
+         *     cookie; a browser: the cookie, no token). One 401 for every failure, so a reply
+         *     never tells whether an address has an account or a live code.
+         */
+        post: operations["auth_verify_code"];
         delete?: never;
         options?: never;
         head?: never;
@@ -390,6 +434,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description A pasted forward → the record that reported it, or nothing. A link is matched against the reports'
+         *     stored addresses, never fetched; a message by its longest words through the search (top row).
+         */
+        post: operations["search_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Config
+         * @description Public, the same for everyone, cached five minutes (api/cache_headers.py).
+         */
+        get: operations["meta_get_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/corrections": {
         parameters: {
             query?: never;
@@ -453,6 +538,27 @@ export interface paths {
         put?: never;
         /** Unsubscribe One Click */
         post: operations["weekly_digest_unsubscribe_one_click"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/edition/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition
+         * @description 404 until that day's edition is written in `lang`, and while PRISM_EDITION is not live; the
+         *     detail names the hour it is written (EDITION_HOUR, IST). A day written with no items is a 200.
+         */
+        get: operations["edition_get_edition"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -678,6 +784,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Device
+         * @description Register this browser's push subscription to the caller's reader (issued if signed out).
+         *     An endpoint is one row and belongs to whoever registered it last with its keys: a shared
+         *     browser that signs out re-registers, and the account stops being told on it. The same
+         *     endpoint with other keys is the caller's to change only if the row is already its own (409).
+         */
+        post: operations["me_register_device"];
+        /**
+         * Unregister Device
+         * @description Forget this browser's subscription, if it is the caller's: the account's, or this browser's
+         *     own reader's (signed in but not merged). Creates no reader. The endpoint is a capability, so
+         *     it travels in the body, never the URL (which request logs keep).
+         */
+        delete: operations["me_unregister_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/digest": {
         parameters: {
             query?: never;
@@ -691,6 +826,180 @@ export interface paths {
         put: operations["weekly_digest_put_digest"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Entitlements
+         * @description The account's plan and what is left of its lens reads and questions: the one place
+         *     the web and the app read them. The gates (402, 429) still decide; this only reports.
+         */
+        get: operations["me_profile_get_entitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Follows
+         * @description Everything this reader follows (at most 500, so one page), newest first.
+         */
+        get: operations["me_list_follows"];
+        put?: never;
+        /**
+         * Follow
+         * @description Follow one thing, or change an existing follow's alerts. Signed out with no
+         *     reader yet, this issues one (the `prism_reader` cookie).
+         */
+        post: operations["me_follow"];
+        /**
+         * Unfollow
+         * @description Stop following one thing. Creates no reader; unfollowing what is not followed is a no-op.
+         *     The value is matched as stored, never re-validated: a ticker saved through /watchlist's
+         *     looser rule, or a follow of an entity or story whose row is gone, can always be removed.
+         */
+        delete: operations["me_unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/follows/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Device Follows
+         * @description Move this browser's signed-out follows into the account, once, after sign-in.
+         *
+         *     The device row is locked first, so two merges with one cookie cannot both copy;
+         *     the second (or any replay) finds no device and changes nothing. A follow both
+         *     sides have keeps alerts on if either had them on. Past the 500 cap the whole
+         *     merge is refused (422) and nothing changes: the device keeps its follows and its
+         *     cookie, so nothing is lost without the client being told.
+         */
+        post: operations["me_merge_device_follows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description The account's profile, and how long its read marks are kept.
+         */
+        get: operations["me_profile_get_profile"];
+        /**
+         * Put Profile
+         * @description Change the fields sent, nothing else. The name and the terms consent are POST /auth/profile's.
+         *     `reads_consent: false` withdraws consent and deletes every read mark, in this transaction.
+         */
+        put: operations["me_profile_put_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read State
+         * @description When this reader last read the story, and the live records that joined it since.
+         *     `story` in the answer is the story the id resolves to, which differs for a merged story.
+         */
+        get: operations["me_profile_read_state"];
+        put?: never;
+        /**
+         * Record Read
+         * @description Mark the story read now, at its newest live record. 403 unless the account has
+         *     consented to read marks (PUT /me/profile `reads_consent`).
+         */
+        post: operations["me_profile_record_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description The reader's signed-in devices and browsers, newest first.
+         */
+        get: operations["auth_list_sessions"];
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Other Sessions
+         * @description Sign out everywhere but here: every other session of the reader's is revoked.
+         */
+        delete: operations["auth_revoke_other_sessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Session
+         * @description Sign one of the reader's sessions out. 404 alike for another reader's
+         *     session and for none, so an id never reveals whether it exists.
+         */
+        delete: operations["auth_revoke_session"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1138,6 +1447,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AppleSignIn */
+        AppleSignIn: {
+            device?: components["schemas"]["DeviceIn"] | null;
+            /** Id Token */
+            id_token: string;
+            /** Link */
+            link?: string | null;
+            /** Nonce */
+            nonce: string;
+        };
         /** ArchiveDay */
         ArchiveDay: {
             /** Date */
@@ -1371,6 +1690,17 @@ export interface components {
             /** Slug */
             slug?: string | null;
         };
+        /** CheckIn */
+        CheckIn: {
+            /** Text */
+            text?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** CheckResponse */
+        CheckResponse: {
+            item?: components["schemas"]["FeedItem"] | null;
+        };
         /** CheckoutIn */
         CheckoutIn: {
             /** Plan */
@@ -1501,15 +1831,30 @@ export interface components {
         /** ClipShow */
         ClipShow: {
             /** Art Url */
-            art_url?: string | null;
+            art_url: string | null;
             /** Name */
             name: string;
             /** Publisher */
             publisher: string;
             /** Site Url */
-            site_url?: string | null;
+            site_url: string | null;
             /** Slug */
             slug: string;
+        };
+        /**
+         * ConfigResponse
+         * @description What a client reads at start.
+         */
+        ConfigResponse: {
+            /** Default Lens */
+            default_lens: string;
+            features: components["schemas"]["Features"];
+            /** Kill Switch Message */
+            kill_switch_message: string | null;
+            /** Lenses */
+            lenses: components["schemas"]["LensOut"][];
+            /** Min App Version */
+            min_app_version: string | null;
         };
         /** CorrectionOut */
         CorrectionOut: {
@@ -1519,8 +1864,11 @@ export interface components {
             event_id?: string | null;
             /** Note */
             note: string;
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "source_correction" | "prism_error";
             /** Title */
             title?: string | null;
         };
@@ -1555,14 +1903,27 @@ export interface components {
             /** Versions */
             versions?: string | null;
         };
-        /** CyberControl */
+        /**
+         * CyberControl
+         * @description Not `Stored`: every reply carries all three keys (a stored item missing one, never
+         *     seen in production, reads as "" instead of failing the record), so the schema says required.
+         */
         CyberControl: {
-            /** Control */
-            control?: string | null;
-            /** Framework */
-            framework?: string | null;
-            /** Relevance */
-            relevance?: string | null;
+            /**
+             * Control
+             * @default
+             */
+            control: string;
+            /**
+             * Framework
+             * @default
+             */
+            framework: string;
+            /**
+             * Relevance
+             * @default
+             */
+            relevance: string;
         };
         /** CyberCvss */
         CyberCvss: {
@@ -1589,16 +1950,19 @@ export interface components {
          */
         CyberFacts: {
             /** Affected */
-            affected?: components["schemas"]["CyberAffected"][] | null;
+            affected?: components["schemas"]["CyberAffected"][];
             /** Control Mapping */
-            control_mapping?: components["schemas"]["CyberControl"][] | null;
+            control_mapping?: components["schemas"]["CyberControl"][];
             /** Cve Ids */
-            cve_ids?: string[] | null;
-            cvss?: components["schemas"]["CyberCvss"] | null;
-            exploitation?: components["schemas"]["CyberExploitation"] | null;
-            remediation?: components["schemas"]["CyberRemediation"] | null;
+            cve_ids?: string[];
+            /** Cvss */
+            cvss?: components["schemas"]["CyberCvss"];
+            /** Exploitation */
+            exploitation?: components["schemas"]["CyberExploitation"];
+            /** Remediation */
+            remediation?: components["schemas"]["CyberRemediation"];
             /** Weakness */
-            weakness?: string[] | null;
+            weakness?: string[];
         };
         /** CyberRemediation */
         CyberRemediation: {
@@ -1608,6 +1972,34 @@ export interface components {
             fix_available?: boolean | null;
             /** Workaround */
             workaround?: string | null;
+        };
+        /**
+         * DeviceBody
+         * @description A PushSubscription's JSON, plus the browser's zone and language when it knows them.
+         */
+        DeviceBody: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["PushKeys"];
+            /** Lang */
+            lang?: string | null;
+            /** Tz */
+            tz?: string | null;
+        };
+        /**
+         * DeviceIn
+         * @description The native app install signing in (common/auth.Device).
+         */
+        DeviceIn: {
+            /** App Version */
+            app_version?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "ios" | "android";
         };
         /**
          * DigestResponse
@@ -1639,6 +2031,91 @@ export interface components {
         DigestState: {
             /** On */
             on: boolean;
+        };
+        /** EditionHeadline */
+        EditionHeadline: {
+            /** Lang */
+            lang: string | null;
+            /** Outlet */
+            outlet: string;
+            /** Text */
+            text: string;
+        };
+        /** EditionItem */
+        EditionItem: {
+            headline: components["schemas"]["EditionHeadline"] | null;
+            /** Id */
+            id: string;
+            /** Languages */
+            languages: number;
+            /** Latest Published At */
+            latest_published_at: string | null;
+            /** Outlets */
+            outlets: number;
+            photo?: components["schemas"]["EditionPhoto"] | null;
+            quote: components["schemas"]["EditionQuote"] | null;
+            story: components["schemas"]["EditionStory"] | null;
+            /** Subject */
+            subject: string | null;
+        };
+        /**
+         * EditionOut
+         * @description The day's edition in one language (correlation/edition.py, T-038), as stored.
+         */
+        EditionOut: {
+            /** Date */
+            date: string;
+            /** Items */
+            items: components["schemas"]["EditionItem"][];
+            /** Lang */
+            lang: string;
+            /** Outlets Read */
+            outlets_read: number;
+            /** Updated At */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** EditionPhoto */
+        EditionPhoto: {
+            /** Credit */
+            credit: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionQuote */
+        EditionQuote: {
+            /** Lang */
+            lang: string | null;
+            /** Outlet */
+            outlet: string;
+            /** Published At */
+            published_at: string | null;
+            /** Role */
+            role: string | null;
+            /** Speaker */
+            speaker: string;
+            /** Text */
+            text: string;
+        };
+        /** EditionStory */
+        EditionStory: {
+            /** Developments */
+            developments: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** EntitlementsResponse */
+        EntitlementsResponse: {
+            ask: components["schemas"]["Meter"];
+            lens_reads: components["schemas"]["Meter"] | null;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "plus";
         };
         /** EntityOut */
         EntityOut: {
@@ -1840,8 +2317,6 @@ export interface components {
             lens_points: {
                 [key: string]: string[];
             };
-            /** Monitored Checked At */
-            monitored_checked_at?: string | null;
             /** Monitored Outlets */
             monitored_outlets?: number | null;
             /** Occurred At */
@@ -1913,7 +2388,7 @@ export interface components {
             /** Role Interests */
             role_interests?: string[] | null;
             /** Source Count */
-            source_count?: number | null;
+            source_count?: number;
             /** Source Slugs */
             source_slugs?: string[] | null;
         };
@@ -1923,6 +2398,18 @@ export interface components {
             facet: string;
             /** N */
             n: number;
+        };
+        /**
+         * Features
+         * @description Only switches that change what a reader is shown; named, never the settings object.
+         */
+        Features: {
+            /** Podcasts */
+            podcasts: boolean;
+            /** Weekly Digest */
+            weekly_digest: boolean;
+            /** X Posts */
+            x_posts: boolean;
         };
         /** FeedItem */
         FeedItem: {
@@ -2040,12 +2527,13 @@ export interface components {
          */
         FinanceFacts: {
             /** Catalyst */
-            catalyst?: string | null;
-            price_impact?: components["schemas"]["FinancePriceImpact"] | null;
+            catalyst?: string;
+            /** Price Impact */
+            price_impact?: components["schemas"]["FinancePriceImpact"];
             /** Sector */
-            sector?: string | null;
+            sector?: string;
             /** Tickers */
-            tickers?: string[] | null;
+            tickers?: string[];
         };
         /** FinancePriceImpact */
         FinancePriceImpact: {
@@ -2055,6 +2543,35 @@ export interface components {
             direction?: string | null;
             /** Magnitude */
             magnitude?: string | null;
+        };
+        /** FollowBody */
+        FollowBody: {
+            /** Alerts */
+            alerts?: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "story" | "entity" | "subject" | "state" | "ticker";
+            /** Value */
+            value: string;
+        };
+        /** FollowItem */
+        FollowItem: {
+            /** Alerts */
+            alerts: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "story" | "entity" | "subject" | "state" | "ticker" | "sector";
+            /** Value */
+            value: string;
         };
         /** FollowRequest */
         FollowRequest: {
@@ -2072,7 +2589,7 @@ export interface components {
             /** Id */
             id: string;
             /** Source Count */
-            source_count?: number | null;
+            source_count: number | null;
             /** Title */
             title: string;
         };
@@ -2095,12 +2612,23 @@ export interface components {
              */
             later: components["schemas"]["FollowUpRef"][];
         };
+        /** FollowsResponse */
+        FollowsResponse: {
+            /** Items */
+            items: components["schemas"]["FollowItem"][];
+        };
+        /** ForgetDevice */
+        ForgetDevice: {
+            /** Endpoint */
+            endpoint: string;
+        };
         /** GoogleSignIn */
         GoogleSignIn: {
             /** Access Token */
             access_token?: string | null;
             /** Credential */
             credential?: string | null;
+            device?: components["schemas"]["DeviceIn"] | null;
             /** Link */
             link?: string | null;
         };
@@ -2287,6 +2815,25 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /**
+         * Meter
+         * @description One allowance, counted over a rolling day (not a calendar one).
+         */
+        Meter: {
+            /** Limit */
+            limit: number;
+            /** Remaining */
+            remaining: number;
+            /** Used */
+            used: number;
+        };
+        /** NewSince */
+        NewSince: {
+            /** Count */
+            count: number;
+            /** First Id */
+            first_id: string | null;
+        };
         /** NewsRecord */
         NewsRecord: {
             /** Id */
@@ -2326,7 +2873,7 @@ export interface components {
             /** Domain */
             domain?: string | null;
             /** Language */
-            language?: string | null;
+            language: string | null;
             /** Name */
             name: string;
             /** Origin */
@@ -2431,6 +2978,75 @@ export interface components {
             /** State */
             state?: string | null;
         };
+        /** ProfileResponse */
+        ProfileResponse: {
+            /** Edition Time */
+            edition_time: string | null;
+            /** Interests */
+            interests: string[];
+            /** Languages */
+            languages: string[];
+            /** Lens */
+            lens: string | null;
+            /** Muted Subjects */
+            muted_subjects: string[];
+            /** Name */
+            name: string | null;
+            /** Profession */
+            profession: string | null;
+            /** Reads Consent */
+            reads_consent: boolean;
+            /** Reads Consented At */
+            reads_consented_at: string | null;
+            /** Reads Retention Days */
+            reads_retention_days: number;
+            /** Scope */
+            scope: ("all" | "region" | "national" | "world") | null;
+            /** State */
+            state: string | null;
+        };
+        /**
+         * ProfileUpdate
+         * @description Every field optional; only the fields sent change. state, lens, scope and edition_time
+         *     are cleared by null; the others refuse it. `adult` matters only beside `reads_consent: true`.
+         */
+        ProfileUpdate: {
+            /** Adult */
+            adult?: boolean | null;
+            /**
+             * Edition Time
+             * @description "HH:MM", wall clock
+             */
+            edition_time?: string | null;
+            /**
+             * Interests
+             * @description null is refused: this field cannot be cleared; send []
+             */
+            interests?: string[] | null;
+            /**
+             * Languages
+             * @description null is refused: this field cannot be cleared
+             */
+            languages?: string[] | null;
+            /** Lens */
+            lens?: string | null;
+            /**
+             * Muted Subjects
+             * @description null is refused: this field cannot be cleared; send []
+             */
+            muted_subjects?: string[] | null;
+            /**
+             * Profession
+             * @description null is refused: this field cannot be cleared
+             */
+            profession?: string | null;
+            /** Reads Consent */
+            reads_consent?: boolean | null;
+            /** Scope */
+            scope?: ("all" | "region" | "national" | "world") | null;
+            /** State */
+            state?: string | null;
+        };
         /** ProjectionCoverage */
         ProjectionCoverage: {
             /** Origins */
@@ -2510,6 +3126,13 @@ export interface components {
             /** Start */
             start: string;
         };
+        /** PushKeys */
+        PushKeys: {
+            /** Auth */
+            auth: string;
+            /** P256Dh */
+            p256dh: string;
+        };
         /** QuestionsResponse */
         QuestionsResponse: {
             /** Questions */
@@ -2530,6 +3153,19 @@ export interface components {
             source_name: string;
             /** Url */
             url: string | null;
+        };
+        /** ReadMark */
+        ReadMark: {
+            /** Story */
+            story: string;
+        };
+        /** ReadState */
+        ReadState: {
+            /** Last Seen At */
+            last_seen_at: string | null;
+            new_since: components["schemas"]["NewSince"] | null;
+            /** Story */
+            story: string;
         };
         /** RecordVersion */
         RecordVersion: {
@@ -2606,6 +3242,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** RevokedResponse */
+        RevokedResponse: {
+            /** Revoked */
+            revoked: number;
+        };
         /**
          * RouteNodeOut
          * @description One member of a story's route, enough to draw its glyph: the branch tree's
@@ -2635,11 +3276,23 @@ export interface components {
             items: components["schemas"]["FeedItem"][];
             /** Lens */
             lens: string;
+            /** Next Before */
+            next_before?: string | null;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["EntityRef"][];
             /**
              * Stories
              * @default []
              */
             stories: components["schemas"]["SearchStoryOut"][];
+            /**
+             * Story Matches
+             * @default []
+             */
+            story_matches: components["schemas"]["SearchStoryOut"][];
         };
         /**
          * SearchStoryOut
@@ -2673,14 +3326,42 @@ export interface components {
             /** Subsectors */
             subsectors: components["schemas"]["SubsectorOut"][];
         };
+        /** SessionOut */
+        SessionOut: {
+            /** App Version */
+            app_version: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Platform */
+            platform: string | null;
+        };
         /** SessionResponse */
         SessionResponse: {
             /** Email */
             email: string;
             /** Needs Profile */
             needs_profile: boolean;
+            /** Token */
+            token?: string;
             /** User Id */
             user_id: string;
+        };
+        /** SessionsResponse */
+        SessionsResponse: {
+            /** Sessions */
+            sessions: components["schemas"]["SessionOut"][];
         };
         /**
          * ShortLink
@@ -2755,7 +3436,7 @@ export interface components {
             /** Domain */
             domain?: string | null;
             /** Funding */
-            funding?: string | null;
+            funding: string | null;
             /** Image Phash */
             image_phash?: string | null;
             /** Image Url */
@@ -3055,6 +3736,8 @@ export interface components {
              */
             facets: components["schemas"]["FacetCountOut"][];
             first?: components["schemas"]["StoryEndOut"] | null;
+            /** Id */
+            id: string;
             /**
              * Indexable
              * @default false
@@ -3149,6 +3832,16 @@ export interface components {
             /** Velocity */
             velocity: number;
         };
+        /** VerifyCodeRequest */
+        VerifyCodeRequest: {
+            /** Code */
+            code: string;
+            device?: components["schemas"]["DeviceIn"] | null;
+            /** Email */
+            email: string;
+            /** Link */
+            link?: string | null;
+        };
         /** VerifyIn */
         VerifyIn: {
             /** Razorpay Payment Id */
@@ -3171,6 +3864,7 @@ export interface components {
         };
         /** VerifyRequest */
         VerifyRequest: {
+            device?: components["schemas"]["DeviceIn"] | null;
             /** Link */
             link?: string | null;
             /** Token */
@@ -3305,6 +3999,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ArchiveDay"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_apple_sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppleSignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description invalid Apple sign-in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description We could not sign you in with Apple. Sign in with your email address instead. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too many tries */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Apple unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {
@@ -3528,6 +4283,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_verify_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description invalid or expired code */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too many tries */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {
@@ -3866,6 +4668,68 @@ export interface operations {
             };
         };
     };
+    search_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    meta_get_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     corrections_corrections: {
         parameters: {
             query?: {
@@ -4015,6 +4879,39 @@ export interface operations {
             };
         };
     };
+    edition_get_edition: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionOut"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     entity_get_entity: {
         parameters: {
             query?: {
@@ -4055,9 +4952,7 @@ export interface operations {
     events_get_event: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string;
-            };
+            header?: never;
             path: {
                 event_id: string;
             };
@@ -4415,6 +5310,72 @@ export interface operations {
             };
         };
     };
+    me_register_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_unregister_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgetDevice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     weekly_digest_get_digest: {
         parameters: {
             query?: never;
@@ -4469,6 +5430,395 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DigestState"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_get_entitlements: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_list_follows: {
+        parameters: {
+            query?: {
+                kind?: ("story" | "entity" | "subject" | "state" | "ticker" | "sector") | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_follow: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_unfollow: {
+        parameters: {
+            query: {
+                kind: "story" | "entity" | "subject" | "state" | "ticker";
+                value: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_merge_device_follows: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_get_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_put_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_read_state: {
+        parameters: {
+            query: {
+                story: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadState"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_profile_record_read: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadMark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_list_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_other_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {
@@ -4604,6 +5954,10 @@ export interface operations {
             query: {
                 q: string;
                 limit?: number;
+                /** @description `next_before` of the previous page */
+                before?: string | null;
+                since?: string | null;
+                until?: string | null;
             };
             header?: never;
             path?: never;

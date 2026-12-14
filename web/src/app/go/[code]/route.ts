@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 
 // A founder link's short address (/admin/marketing): readprism.news/go/<code>
 // opens the page the link was made for, with its tags, and the page counts the
@@ -10,13 +10,11 @@ import { API_URL } from "@/lib/api";
 // lookup, and a link made a minute ago must work at once.
 const CODE = /^[2-9a-hjkmnp-z]{6}$/; // common/share_links.CODE
 
-type Link = { path: string; tags: Record<string, string> };
-
-async function lookup(code: string): Promise<Link | null> {
+async function lookup(code: string) {
   if (!CODE.test(code)) return null;
   try {
-    const res = await fetch(`${API_URL}/api/v1/links/${code}`, { cache: "no-store" });
-    return res.ok ? ((await res.json()) as Link) : null;
+    const { data, response } = await api.GET("/api/v1/links/{code}", { params: { path: { code } }, cache: "no-store" });
+    return response.ok && data ? data : null;
   } catch {
     return null; // the API is away: the front page, not an error page
   }

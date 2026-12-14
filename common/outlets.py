@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
@@ -161,29 +162,55 @@ def classify(country: str | None, language: str | None) -> str:
     return "intl"
 
 
+# packages/core/src/graphemes.ts's rule, for the API's codes: the viramas that
+# tie the next letter into a conjunct (not Tamil's pulli), and what else joins
+# the character before it (marks, ZWNJ, ZWJ, a skin tone).
+_VIRAMAS = frozenset("\u094d\u09cd\u0a4d\u0acd\u0b4d\u0c4d\u0ccd\u0d4d")
+
+
+def _joins(prev: str, ch: str) -> bool:
+    if unicodedata.category(ch).startswith("M"):
+        return True
+    if unicodedata.category(prev[0]).startswith("M"):
+        return False  # a run of marks with no base takes only marks, as in core
+    if ch in "\u200c\u200d" or "\U0001f3fb" <= ch <= "\U0001f3ff":
+        return True
+    tied = prev[-1:] in _VIRAMAS or prev[-2:-1] in _VIRAMAS and prev[-1] == "\u200d"
+    return tied and unicodedata.category(ch).startswith("L")
+
+
+def _clusters(text: str) -> list[str]:
+    """The text as whole characters, the way a reader counts them."""
+    out: list[str] = []
+    for ch in text:
+        if out and _joins(out[-1], ch):
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
+
+
 def _initials(name: str) -> str:
     stop = {"the", "of", "news", "&", "—", "-", "and"}
     words = [w for w in name.replace("—", " ").split() if w.lower() not in stop] or name.split()
     if len(words) == 1:
-        return words[0][:3].upper()
-    return "".join(w[0] for w in words[:3]).upper()
+        return "".join(_clusters(words[0])[:3]).upper()
+    return "".join(_clusters(w)[0] for w in words[:3]).upper()
 
 
 def code_for(publisher: str, name: str) -> str:
     return CODES.get(publisher) or _initials(name)
 
 
-def domain_for(publisher: str, slug: str) -> str | None:
+def domain_for(publisher: str, url: str | None) -> str | None:
+    """The publisher's site for its icon: the list above, else the feed url's host."""
     if publisher in DOMAINS:
         return DOMAINS[publisher]
-    try:  # the feed registry knows the host; import lazily to keep this module light
-        from ingestion.rss import SPEC_BY_SLUG
-
-        spec = SPEC_BY_SLUG.get(slug)
-        host = urlparse(spec.url).hostname if spec else None
-        return host.removeprefix("www.").removeprefix("feeds.") if host else None
-    except Exception:  # noqa: BLE001 — an icon is a courtesy, never a failure
+    try:
+        host = urlparse(url).hostname if url else None
+    except ValueError:  # a malformed url on one row must not break every page; an icon is a courtesy
         return None
+    return host.removeprefix("www.").removeprefix("feeds.") if host else None
 
 
 # A record asks to be indexed from its second outlet (publisher) on. Search
@@ -247,7 +274,7 @@ async def registry(db: AsyncSession) -> dict[str, Outlet]:
     if _cache and now - _cache[0] < TTL_S:
         return _cache[1]
     rows = (
-        await db.execute(text("SELECT slug, name, source_type, publisher, country, language FROM sources"))
+        await db.execute(text("SELECT slug, name, source_type, publisher, country, language, url FROM sources"))
     ).mappings().all()
     reg = {}
     for r in rows:
@@ -260,7 +287,7 @@ async def registry(db: AsyncSession) -> dict[str, Outlet]:
             origin=classify(r["country"], r["language"]),
             language=r["language"],
             country=r["country"],
-            domain=domain_for(publisher, r["slug"]),
+            domain=domain_for(publisher, r["url"]),
         )
     _cache = (now, reg)
     return reg
@@ -273,7 +300,7 @@ def reset_cache() -> None:
 
 # ── The monitored set: the denominator every story's count is out of ─────────
 # A story with 2 outlets means "2 of the outlets Prism reads", never "2 on the
-# internet". The set is every ENABLED feed in ingestion/rss.py, counted by
+# internet". The set is every ENABLED rss row of sources, counted by
 # publisher (The Hindu's state feeds are one masthead), and its freshness is the
 # feed watermark the collector writes on every poll.
 MONITORED_TTL_S = 300  # the collector polls every 5 minutes; this is its cadence
@@ -322,25 +349,21 @@ async def monitored(db: AsyncSession) -> Monitored:
     t = time.monotonic()
     if _monitored_cache and t - _monitored_cache[0] < MONITORED_TTL_S:
         return _monitored_cache[1]
-    from ingestion.rss import FEEDS  # lazily, as domain_for does
-
-    specs = {f.slug: f for f in FEEDS if f.enabled}
     rows = (
         await db.execute(
             text(
                 """
-                SELECT slug, name, source_type, publisher, country, language,
+                SELECT slug, name, source_type, publisher, country, language, url, state, sector,
                        reliability ->> 'funding' AS funding, watermark
-                FROM sources WHERE slug = ANY(:slugs) ORDER BY slug
+                FROM sources WHERE enabled AND source_type = 'rss' ORDER BY slug
                 """
-            ),
-            {"slugs": list(specs)},
+            )
         )
     ).mappings().all()
     now = datetime.now(UTC)
     feeds = []
     for r in rows:
-        spec, wm = specs[r["slug"]], r["watermark"] or {}
+        wm = r["watermark"] or {}
         publisher = r["publisher"] or r["slug"]
         feeds.append(
             Feed(
@@ -350,9 +373,9 @@ async def monitored(db: AsyncSession) -> Monitored:
                 code=code_for(publisher, r["name"]),
                 origin=classify(r["country"], r["language"]),
                 language=r["language"],
-                state=spec.state,
-                sector=spec.sector,
-                domain=domain_for(publisher, r["slug"]),
+                state=r["state"],
+                sector=r["sector"],
+                domain=domain_for(publisher, r["url"]),
                 official=r["funding"] == "state",
                 checked_at=wm.get("rss_last_checked_at"),
                 ok_at=wm.get("rss_last_success_at"),

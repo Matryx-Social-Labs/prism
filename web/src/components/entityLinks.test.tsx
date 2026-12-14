@@ -56,7 +56,7 @@ describe("links to actor pages", () => {
       ],
     } as unknown as TrendingStoryDetail;
     render(<StoryArc s={s} />);
-    const cast = within(screen.getByRole("region", { name: /Who is in it/ }));
+    const cast = within(screen.getByRole("region", { name: /People and organisations named/ }));
     expect(cast.getByRole("link", { name: "Asha Rao" })).toHaveAttribute("rel", "nofollow");
     expect(cast.getByRole("link", { name: "Mumbai Police" })).not.toHaveAttribute("rel");
     expect(cast.queryByRole("link", { name: "Nobody" })).toBeNull();

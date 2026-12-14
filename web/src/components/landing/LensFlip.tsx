@@ -53,8 +53,8 @@ export function LensFlip({ story }: { story: LensStory }) {
   return (
     <div className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className="whitespace-nowrap text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>Read it as</span>
-        <div className="p-seg max-w-full overflow-x-auto p-hide-scroll" role="tablist" aria-label="Lens">
+        <span className="whitespace-nowrap text-[13px] font-semibold" style={{ color: "var(--ink-3)" }}>Reading</span>
+        <div className="p-seg max-w-full overflow-x-auto p-hide-scroll" role="tablist" aria-label="Reading">
           {offered.map((l) => {
             const on = l.slug === meta.slug;
             return (
@@ -85,16 +85,16 @@ export function LensFlip({ story }: { story: LensStory }) {
         <span className="p-flip__scan" />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {pro && <i aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: meta.color }} />}
-          <span className="whitespace-nowrap text-[13px] font-semibold" style={{ color: pro ? meta.color : "var(--ink)" }}>{pro ? `${label} read` : "The brief"}</span>
+          <span className="whitespace-nowrap text-[13px] font-semibold" style={{ color: pro ? meta.color : "var(--ink)" }}>{pro ? `${label} reading` : "Summary"}</span>
           <span className="ml-auto text-[13px] leading-[1.35]" style={{ color: "var(--ink-3)" }}>
-            {pro ? `The same reports, read for ${label.toLowerCase()}.` : `Written by software from the ${story.reports} ${story.reports === 1 ? "report" : "reports"} on this story.`}
+            {pro ? `The same reports, read for ${label.toLowerCase()}.` : `Written by software from ${story.reports} ${story.reports === 1 ? "report" : "reports"}.`}
           </span>
         </div>
         {!pro ? (
           <div className="grid gap-3">
             <p style={{ font: "var(--t-body-l)" }}>
               {opening}
-              {all.length > BRIEF_SENTENCES && <> <Link href={`/story/${story.id}`} className="p-link whitespace-nowrap" style={{ font: "600 15px/1 var(--font-read)", color: "var(--accent)" }}>The whole brief</Link></>}
+              {all.length > BRIEF_SENTENCES && <> <Link href={`/story/${story.id}`} className="p-link whitespace-nowrap" style={{ font: "600 15px/1 var(--font-read)", color: "var(--accent)" }}>The whole summary</Link></>}
             </p>
             {story.points.length > 0 && (
               <div>

@@ -12,7 +12,7 @@ import { SectionHead as Head } from "@/components/SectionHead";
  * story unfolded", and only once its boundary is verified. Absent, never
  * empty, when there are none (and on an older payload with no field).
  */
-export function FollowUps({ followUps, className }: { followUps: EventDetail["follow_ups"]; className?: string }) {
+export function FollowUps({ followUps, className }: { followUps?: EventDetail["follow_ups"]; className?: string }) {
   const { earlier, later } = followUps ?? { earlier: [], later: [] };
   if (!earlier.length && !later.length) return null;
   return (
@@ -20,7 +20,7 @@ export function FollowUps({ followUps, className }: { followUps: EventDetail["fo
       <Head
         id="follow-ups-title"
         title="Earlier and later"
-        hint="Other records that software judged to be earlier or later developments of this one, oldest first. Links between records, not the story's full timeline."
+        hint="Other developments that software judged to be earlier or later than this one, oldest first. Links between developments, not the story's full timeline."
       />
       <div className="mt-3 grid gap-5">
         <Side label="Earlier in this story" refs={earlier} />

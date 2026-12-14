@@ -21,8 +21,8 @@ If two documents answer the same question, the one in this table wins and the ot
 | The web app | [FRONTEND](./FRONTEND.md) | |
 | Models, thresholds and how each was measured | [ML-EVALUATION](./ML-EVALUATION.md) | model-call cost: [OPTIMIZATION-LEDGER](./OPTIMIZATION-LEDGER.md) |
 | The product | [`../PRODUCT.md`](../PRODUCT.md) | |
-| Design of the live site | [`../DESIGN.md`](../DESIGN.md) and `design/tokens.json` | |
-| Design of anything new | [`design/v3/`](./design/v3/) and the behaviour specs in [`design/specs/`](./design/specs/README.md) | the design system is being redrawn; until it goes live the live site keeps `DESIGN.md` |
+| Design of the live site | [`archive/DESIGN-v2.md`](./archive/DESIGN-v2.md) and `design/tokens.json` | Design System v2, live until T-084 |
+| Design of anything new | [`../DESIGN.md`](../DESIGN.md) (Design System v3, direction D) with `design/tokens.v3.json`, [`design/v3/`](./design/v3/) and the behaviour specs in [`design/specs/`](./design/specs/README.md) | until T-084 switches the live site, live-site fixes keep v2 |
 | What shipped, and when | [`../CHANGELOG.md`](../CHANGELOG.md) | |
 | Open work and its order | the programme: `~/prism-program/` (`STATE.md`, `PLAN.md`, `prog board`) | outside the repository; task ids in these documents (T-nnn) are its tasks |
 | Prices and plans | `common/billing.py` | go-to-market: [marketing/MARKETING-PLAN](./marketing/MARKETING-PLAN.md); [BUSINESS-MODEL](./BUSINESS-MODEL.md) is the reasoning, not the price list |
@@ -36,7 +36,7 @@ If two documents answer the same question, the one in this table wins and the ot
 | Document | Covers | Last checked |
 |---|---|---|
 | [ARCHITECTURE](./ARCHITECTURE.md) | processes and hosting, module map, one article's path, serving, auth and security, flags, delivery, observability; what is retired but still in the database; the target architecture and which task builds each part | 2026-12-04 |
-| [STORIES](./STORIES.md) | how a record joins a story, running stories, refresh, the merge pass, breaking, storage, serving, flags and tools | 2026-12-04 |
+| [STORIES](./STORIES.md) | how a record joins a story, running stories, refresh, the merge pass, storage, serving, flags and tools | 2026-12-04 |
 | [PIPELINE](./PIPELINE.md) | worker loops and Redis Streams; ingestion, classification, enrichment, the record match cascade, analysis, podcasts, X posts, Ask; production configuration as of its date | 2026-09-25; §7 (stories) rewritten for the live layer in T-004 |
 | [API](./API.md) | every route: method, params, auth tier, response, caching; error conventions; how to add a route | 2026-09-25, with later routes added as they shipped |
 | [FRONTEND](./FRONTEND.md) | every route in `web/`, the API client, state and cookies, key components, tests and the jsdom traps | 2026-09-25, with later changes added as they shipped |

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { AttachTask } from "@/components/label/AttachTask";
-import type { LabelAttachPair } from "@/lib/api";
+import type { LabelAttachPair } from "@/lib/label-api";
 
 // The attach check's answers become the gold the attach thresholds are scored
 // against, so what is pinned is what a labeller must SEE to judge (both the
