@@ -105,13 +105,13 @@ export default async function ArchiveDayPage({ params }: Params) {
           <>
             <SubjectTrail steps={[{ name: "Archive", href: "/archive" }]} />
             <header className="grid gap-2.5">
-              <p className="p-eyebrow">The record for</p>
+              <p className="p-eyebrow">Stories first seen on</p>
               <PageTitle>{long}</PageTitle>
               {day.read && (
                 <MetaLine
                   items={[
                     `${day.multi_outlet ?? 0} from two or more outlets`,
-                    `${day.single_source ?? 0} single-source, counted, not listed`,
+                    `${day.single_source ?? 0} from one outlet, counted, not listed`,
                     day.languages ? count(day.languages, "language", "languages") : null,
                   ]}
                 />
@@ -120,8 +120,8 @@ export default async function ArchiveDayPage({ params }: Params) {
             </header>
             {index && <DayStrip days={dayStrip(index.days, date, index.today)} />}
             {day.read && day.items.length === 0 && (
-              <EmptyState title="No record first seen on this day is from two or more outlets">
-                {count(day.single_source ?? 0, "record from one outlet was", "records from one outlet were")} counted; they are not listed.
+              <EmptyState title="No story first seen on this day is from two or more outlets">
+                {count(day.single_source ?? 0, "story from one outlet was", "stories from one outlet were")} counted; they are not listed.
               </EmptyState>
             )}
             {groups.map((g) => (
@@ -146,7 +146,7 @@ export default async function ArchiveDayPage({ params }: Params) {
               {day.next ? (
                 <Link href={`/feed/${day.next}`} className="p-link">{longDay(day.next)} →</Link>
               ) : day.next_is_today ? (
-                <Link href="/feed" className="p-link">Today&rsquo;s record →</Link>
+                <Link href="/feed" className="p-link">Today&rsquo;s stories →</Link>
               ) : (
                 <span />
               )}

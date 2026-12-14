@@ -20,7 +20,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  */
 export function TodayAside({ developing }: { developing: TrendingStory[] }) {
   return (
-    <aside aria-label="Alongside today's record" className="hidden xl:sticky xl:top-[calc(var(--topbar)+24px)] xl:grid xl:content-start xl:gap-7 xl:self-start">
+    <aside aria-label="Alongside today's stories" className="hidden xl:sticky xl:top-[calc(var(--topbar)+24px)] xl:grid xl:content-start xl:gap-7 xl:self-start">
       {developing.length > 0 && (
         <section aria-labelledby="developing">
           <h2 id="developing" className="p-eyebrow pb-2" style={{ borderBottom: "var(--rule-section) solid var(--ink)" }}>Developing over days</h2>
@@ -45,7 +45,7 @@ export function TodayAside({ developing }: { developing: TrendingStory[] }) {
         </section>
       )}
       <section aria-labelledby="how-to-read" className="grid gap-2.5 p-4" style={{ background: "var(--sunken)" }}>
-        <h2 id="how-to-read" className="p-eyebrow">How to read a record</h2>
+        <h2 id="how-to-read" className="p-eyebrow">How to read a story</h2>
         <CoverageBar outlets={KEY} size="lg" width={220} />
         <CoverageLegend outlets={KEY} withCounts={false} />
         <div className="flex flex-wrap gap-1.5">

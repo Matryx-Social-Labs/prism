@@ -101,7 +101,7 @@ describe("/feed/<date> — a day Prism read", () => {
     expect(doc.querySelector("h1")?.textContent).toBe("27 September 2026");
     const text = doc.body.textContent!;
     expect(text).toContain("315 from two or more outlets");
-    expect(text).toContain("2175 single-source, counted, not listed");
+    expect(text).toContain("2175 from one outlet, counted, not listed");
     expect(text).toContain("10 languages");
     expect([...doc.querySelectorAll("section .p-sechead__title")].map((h) => h.childNodes[0].textContent)).toEqual(["Politics", "Civic & Safety"]);
   });
