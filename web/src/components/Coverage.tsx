@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { OutletRef } from "@/lib/api";
 import { ORIGINS, ORIGIN_LABEL, coverageCounts, coverageText, languageNames, languagesOf, publishers, type Origin } from "@/lib/coverage";
+import { clusters } from "@/lib/graphemes";
 
 export { ORIGINS, ORIGIN_LABEL, coverageCounts, coverageText, languageNames, languagesOf, publishers, type Origin };
 
@@ -79,7 +80,7 @@ export function MonogramStack({ outlets, limit = 3, size = 26 }: { outlets: Outl
 
 export function Monogram({ code, name, size = 26 }: { code: string; name: string; size?: number }) {
   return (
-    <span className={`monogram ${code.length >= 4 ? "n4" : ""}`} style={{ width: size, height: size }} title={name} aria-hidden>
+    <span className={`monogram ${clusters(code).length >= 4 ? "n4" : ""}`} style={{ width: size, height: size }} title={name} aria-hidden>
       {code}
     </span>
   );

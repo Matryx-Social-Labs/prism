@@ -6,6 +6,7 @@
 import { fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
 import { dayRevalidate, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
+import { clusters } from "@/lib/graphemes";
 import { findQuote } from "@/lib/quotes";
 import { stateBySlug } from "@/lib/regions";
 
@@ -165,7 +166,16 @@ export function draft(f: Facts, platform: Platform, link: string): string {
   const text = body(f);
   if (platform === "x") {
     const room = X_LIMIT - 1 - X_LINK;
-    return [...text].length <= room ? text : `${[...text].slice(0, room - 1).join("").trimEnd()}…`;
+    if ([...text].length <= room) return text;
+    // X's budget is code points; the cut lands between whole characters, never before a vowel sign or after a virama.
+    let points = 0;
+    let end = 0;
+    for (const c of clusters(text)) {
+      points += [...c].length;
+      if (points > room - 1) break;
+      end += c.length;
+    }
+    return `${text.slice(0, end).trimEnd()}…`;
   }
   // No link in an Instagram caption: it is not clickable there (the bio, or a Story's link sticker).
   if (platform === "instagram") return text;
