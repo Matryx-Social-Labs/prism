@@ -23,7 +23,7 @@ const QUIET_AFTER_DAYS = 7;
 function shareText(s: TrendingStoryDetail, verified: boolean): string {
   const c = s.counts;
   const parts = [
-    counted(c.developments) && (verified ? plural(c.developments, "development", "developments") : plural(c.developments, "report", "reports")),
+    counted(c.developments) && (verified ? plural(c.developments, "development", "developments") : plural(c.developments, "story", "stories")),
     counted(c.outlets) && plural(c.outlets, "outlet", "outlets"),
     counted(c.languages) && plural(c.languages, "language", "languages"),
   ].filter(Boolean);
@@ -55,7 +55,7 @@ function Latest({ d, quiet, storyOutlets }: { d: StoryEdge; quiet: boolean; stor
 
 function Figures({ s, verified }: { s: TrendingStoryDetail; verified: boolean }) {
   const c = s.counts;
-  const [one, many] = verified ? ["development", "developments"] : ["report", "reports"];
+  const [one, many] = verified ? ["development", "developments"] : ["story", "stories"];
   return (
     // role="list": VoiceOver drops list semantics under list-style: none.
     <ul role="list" aria-labelledby="stands-title" className="flex justify-between gap-x-3">

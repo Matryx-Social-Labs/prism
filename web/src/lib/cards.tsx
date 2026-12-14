@@ -68,7 +68,7 @@ export async function trendingCard(slug: string, format: CardFormat): Promise<Bu
   const dated = s.developments.map((d) => d.occurred_at).filter((x): x is string => !!x);
   const route = verified && dated.length === devs ? dated.sort() : null;
   const meta = [sectorGroup(s.sector)?.name ?? "", days ? `${days} ${days === 1 ? "day" : "days"}` : ""];
-  const unit = verified ? (devs === 1 ? "development" : "developments") : devs === 1 ? "record" : "records";
+  const unit = verified ? (devs === 1 ? "development" : "developments") : devs === 1 ? "story" : "stories";
   const counted = `${devs} ${unit} · ${monitoredText(t.outlets, set?.outlets)}`;
   const path = `/trending/${slug}`;
   return {

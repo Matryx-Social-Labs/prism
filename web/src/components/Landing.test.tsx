@@ -196,7 +196,7 @@ describe("Landing", () => {
     fetchSources.mockResolvedValue({ outlets: 27, checked_at: null, feeds: [{ language: "en" }, { language: "hi" }] });
     render(await Landing());
     expect(screen.queryByText("record per story")).toBeNull();
-    expect(screen.getByText("of 2 monitored languages in the latest story")).toBeInTheDocument();
+    expect(screen.getByText("of the 2 languages Prism reads in the latest story")).toBeInTheDocument();
   });
 
   it("falls back to the live lens registry when no record carries a brief", async () => {
