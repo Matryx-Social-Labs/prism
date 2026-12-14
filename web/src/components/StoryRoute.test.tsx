@@ -41,7 +41,7 @@ describe("StoryRoute", () => {
   it("keeps a provisional group as related coverage, no order claimed", async () => {
     fetchTrendingStory.mockResolvedValue(story({ boundary_status: "provisional" }));
     render(<StoryRoute slug="flydubai-1" currentId="b" />);
-    expect(await screen.findByRole("link", { name: /Open this coverage group/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Open this grouping/ })).toBeInTheDocument();
   });
 
   // The API pages a story's developments, so the page can hold one row of a

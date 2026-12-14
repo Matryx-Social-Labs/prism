@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction D · concept 5 · The chosen lens as a drop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..600&amp;family=Anek+Latin:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+<!-- LIFT 1 of 4 · ld-tokens: the lens hues as d/tokens.css has them (copied, not loaded: the base is being edited), plus the drop's own light -->
+<style id="ld-tokens">
+:root { --f-rec: "Newsreader", Georgia, serif; --f-ui: "Anek Latin", "Noto Nastaliq Urdu", sans-serif; --f-mono: "Geist Mono", ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+:root, [data-theme="dark"] {
+  --ground: #0B0A09; --ink: #EEEBE5; --ink-2: #ADA8A0; --ink-3: #8F8B84;
+  --lens-health: #FFC7DA; --lens-health-rim: #FFE2EB; --on-lens-health: #FFE2EB;
+  --lens-policy: #DF8A3B; --lens-policy-rim: #F3BB8E; --on-lens-policy: #F3BB8E;
+  --lens-markets: #67D98C; --lens-markets-rim: #B4F3C8; --on-lens-markets: #B4F3C8;
+  --lens-slot-5: #36EDF7; --lens-slot-5-rim: #9DF9FF; --on-lens-slot-5: #9DF9FF;
+  --lens-slot-6: #389EE3; --lens-slot-6-rim: #8FC9F6; --on-lens-slot-6: #8FC9F6;
+  --lens-cyber: #C7B1FA; --lens-cyber-rim: #E0D4FF; --on-lens-cyber: #E0D4FF;
+  --clear-rim: rgb(255 255 255 / 0.62); --pane-a: 0.38; --clear-a: 0.10; --hi-a: 0.6;
+  --glass: rgb(24 22 20 / 0.72); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
+  --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
+  /* the drop's light (top-left key): the shaded flank, the contact line, the body's own darkening, the specular, the cast shadow */
+  --ld-shade: rgb(0 0 0 / 0.42); --ld-contact: rgb(0 0 0 / 0.6); --ld-base: rgb(255 255 255 / 0.03); --ld-spec: #FFFFFF; --ld-cast: rgb(0 0 0 / 0.55);
+  --ld-caus-mix: 0%; color-scheme: dark; }
+[data-theme="light"] {
+  --ground: #F3F2EF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
+  --lens-health: #BA2B71; --lens-health-rim: #D63D85; --on-lens-health: #BA2B71;
+  --lens-policy: #6F3B00; --lens-policy-rim: #914F01; --on-lens-policy: #6F3B00;
+  --lens-markets: #007A19; --lens-markets-rim: #00921C; --on-lens-markets: #007A19;
+  --lens-slot-5: #00565A; --lens-slot-5-rim: #006F75; --on-lens-slot-5: #00565A;
+  --lens-slot-6: #016BA4; --lens-slot-6-rim: #0181C6; --on-lens-slot-6: #016BA4;
+  --lens-cyber: #7444B8; --lens-cyber-rim: #7D4DBE; --on-lens-cyber: #7444B8;
+  --clear-rim: rgb(22 21 19 / 0.5); --pane-a: 0.20; --clear-a: 0.05; --hi-a: 0.85;
+  --glass: rgb(251 250 248 / 0.72); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
+  --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
+  --ld-shade: rgb(40 34 28 / 0.09); --ld-contact: rgb(22 21 19 / 0.3); --ld-base: rgb(255 255 255 / 0); --ld-spec: #FFFFFF; --ld-cast: rgb(22 21 19 / 0.20);
+  --ld-caus-mix: 60%; color-scheme: light; }
+[data-lens] { --lh: var(--ink); --lr: var(--clear-rim); --lo: var(--on-glass); }
+[data-lens="health"] { --lh: var(--lens-health); --lr: var(--lens-health-rim); --lo: var(--on-lens-health); }
+[data-lens="policy"] { --lh: var(--lens-policy); --lr: var(--lens-policy-rim); --lo: var(--on-lens-policy); }
+[data-lens="markets"] { --lh: var(--lens-markets); --lr: var(--lens-markets-rim); --lo: var(--on-lens-markets); }
+[data-lens="slot-5"] { --lh: var(--lens-slot-5); --lr: var(--lens-slot-5-rim); --lo: var(--on-lens-slot-5); }
+[data-lens="slot-6"] { --lh: var(--lens-slot-6); --lr: var(--lens-slot-6-rim); --lo: var(--on-lens-slot-6); }
+[data-lens="cyber"] { --lh: var(--lens-cyber); --lr: var(--lens-cyber-rim); --lo: var(--on-lens-cyber); }
+[data-lens="reader"] { --lo: var(--on-glass); }
+</style>
+<!-- LIFT 2 of 4 · ld-css: the bar, the pane, the drop (A, B), the travelling drop (C), states, motion, fallbacks -->
+<style id="ld-css">
+@property --ld-h { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ld-hr { syntax: "<color>"; inherits: true; initial-value: transparent; }
+/* springs are written into these by LD.springs() as linear(); the fallbacks are the nearest beziers */
+:root { --ld-form: cubic-bezier(0.34, 1.3, 0.5, 1); --ld-form-ms: 300ms; --ld-move: cubic-bezier(0.3, 1.1, 0.4, 1); --ld-move-ms: 380ms;
+  --ld-press-ms: 90ms; --ld-drain-ms: 140ms; --ld-rim-ms: 240ms; --ld-rim-delay: 60ms; --ld-hue-ms: 200ms; --ld-col: 112px; }
+@media (prefers-reduced-motion: reduce) { :root { --ld-form-ms: 0ms; --ld-move-ms: 0ms; --ld-press-ms: 0ms; --ld-drain-ms: 0ms; --ld-rim-ms: 0ms; --ld-rim-delay: 0ms; --ld-hue-ms: 0ms; } }
+
+/* ---- The bar: the one glass object (as comp 4) ---- */
+.ld-bar { position: relative; display: block; max-width: 100%; padding: 5px; border-radius: 28px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.045), transparent 50%), var(--ld-glass, var(--glass));
+  -webkit-backdrop-filter: var(--ld-blur, blur(18px) saturate(1.5)); backdrop-filter: var(--ld-blur, blur(18px) saturate(1.5));
+  border: 1px solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); font: 500 15px/1 var(--f-ui); }
+.ld-track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: var(--ld-col); border-radius: 23px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+.ld-track::-webkit-scrollbar { display: none; }
+/* six lenses at 390: the row scrolls; a 20 px fade at the edge that hides more says there is more */
+.ld-bar.ld-scroll .ld-track { --fs: 0px; --fe: 20px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent); }
+.ld-bar.ld-scroll[data-end] .ld-track { --fs: 20px; --fe: 0px; }
+.ld-k { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; padding: 0 12px 0 8px;
+  border: 0; border-radius: 23px; background: none; color: var(--on-glass-2); font: inherit; cursor: pointer; scroll-snap-align: center;
+  -webkit-tap-highlight-color: transparent; transition: color 200ms ease; }
+.ld-k[aria-checked="true"] { color: var(--lo); font-weight: 600; }
+.ld-k:focus-visible, .ld-k.is-focus { outline: 2px solid var(--ink); outline-offset: -3px; }
+.ld-ic { position: relative; width: 28px; height: 28px; flex: none; }
+.ld-ic svg { position: absolute; overflow: visible; shape-rendering: geometricPrecision; }
+
+/* ---- The pane at rest: a flat cut of coloured glass, lit (comp 4, unchanged) ---- */
+.ld-p { inset: 3px; width: 22px; height: 22px; transition: opacity var(--ld-drain-ms) ease-out, transform var(--ld-press-ms) var(--ease-out); }
+.ld-p .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: 0.85; transition: fill-opacity 160ms ease, stroke-opacity 160ms ease; }
+.ld-p .ph { fill: url(#ld-hi); opacity: var(--hi-a); }
+[data-lens="reader"] > .ld-ic .pb { fill: #fff; fill-opacity: var(--clear-a); }
+[data-theme="light"] [data-lens="reader"] > .ld-ic .pb { fill: #000; }
+@media (hover: hover) and (pointer: fine) { .ld-k:hover { color: var(--on-glass); } .ld-k:hover .pb { fill-opacity: calc(var(--pane-a) + 0.1); stroke-opacity: 1; } }
+.ld-k.is-hover { color: var(--on-glass); } .ld-k.is-hover .pb { fill-opacity: calc(var(--pane-a) + 0.1); stroke-opacity: 1; }
+.ld-k:is(:active, .is-press):not([aria-checked="true"]) .ld-p { transform: scale(0.9); }
+
+/* ---- The drop (A, B): an SVG lens in the pane's own shape, 28 px, lit from the top left ---- */
+.ld-d { inset: -4px; width: 36px; height: 36px; opacity: 0; transform: scale(0.78); transform-origin: 50% 70%;
+  transition: opacity var(--ld-drain-ms) ease-out, transform var(--ld-drain-ms) var(--ease-out); }
+.ld-d .rim, .ld-d .glow, .ld-d .cl { opacity: 0; transition: opacity 120ms ease-out; }
+[data-c="a"] .ld-k[aria-checked="true"] .ld-p, [data-c="b"] .ld-k[aria-checked="true"] .ld-p { opacity: 0; transform: scale(1.14); }
+[data-c="a"] .ld-k[aria-checked="true"] .ld-d, [data-c="b"] .ld-k[aria-checked="true"] .ld-d { opacity: 1; transform: none;
+  transition: opacity 90ms ease-out, transform var(--ld-form-ms) var(--ld-form); }
+.ld-k[aria-checked="true"] .ld-d :is(.rim, .glow, .cl) { opacity: 1; transition: opacity var(--ld-rim-ms) ease-out var(--ld-rim-delay); }
+/* pressed: the drop squashes against the glass it sits on, and springs back on release */
+.ld-k[aria-checked="true"]:is(:active, .is-press) .ld-d { transform: scale(1.1, 0.86); transition: transform var(--ld-press-ms) var(--ease-out); }
+/* A · the founder's words: a clear drop, its outline lit in the hue */
+[data-c="a"] .ld-k { --ld-body-c: var(--lr); }
+[data-c="b"] .ld-k { --ld-body-c: var(--lh); }
+[data-c="a"] { --ld-body-a: 0.2; --ld-caus-a: 1; --ld-rim-a: 1; --ld-glow-a: 0.45; --ld-cl-a: 0.32; --ld-rim-w: 1.4; }
+/* B · the hue is inside: a tinted drop lit from within; the rim is quiet */
+[data-c="b"] { --ld-body-a: 0.62; --ld-caus-a: 1; --ld-rim-a: 0.45; --ld-glow-a: 0.16; --ld-cl-a: 0.6; --ld-rim-w: 0.9; }
+[data-c="b"] .ld-d .ca stop { stop-color: color-mix(in oklab, var(--lh), #fff calc(25% + var(--ld-caus-mix) * 0.5)); }
+.ld-d .bd stop { stop-color: var(--ld-body-c); } .ld-d .bd stop:first-child { stop-opacity: var(--ld-body-a); }
+.ld-d .ca stop { stop-color: color-mix(in oklab, var(--lr), #fff var(--ld-caus-mix)); } .ld-d .ca stop:nth-child(2) { stop-opacity: var(--ld-caus-a); }
+.ld-d .rg stop { stop-color: var(--lh); } .ld-d .rg stop:nth-child(3) { stop-color: var(--lr); }
+.ld-d .sh stop { stop-color: var(--ld-shade); }
+.ld-d .rim { stroke-width: var(--ld-rim-w); }
+.ld-k[aria-checked="true"] .ld-d .rim { opacity: var(--ld-rim-a); }
+.ld-k[aria-checked="true"] .ld-d .glow { opacity: var(--ld-glow-a); }
+.ld-k[aria-checked="true"] .ld-d .cl { opacity: var(--ld-cl-a); }
+.ld-d .cl { fill: var(--lh); } .ld-d .cs { fill: var(--ld-cast); } .ld-d .ct { stroke: var(--ld-contact); } .ld-d .base { fill: var(--ld-base); }
+[data-c="c"] .ld-d { display: none; }
+
+/* ---- C · the selection is the drop: it travels along the bar, stretches, and settles over the lens ---- */
+.ld-seat { position: absolute; left: 0; top: 0; height: 46px; width: var(--ld-col); pointer-events: none; z-index: 0;
+  --ld-h: var(--lh); --ld-hr: var(--lr);
+  transition: transform var(--ld-move-ms) var(--ld-move), --ld-h var(--ld-hue-ms) ease-out calc(var(--ld-move-ms) * 0.3), --ld-hr var(--ld-hue-ms) ease-out calc(var(--ld-move-ms) * 0.3); }
+.ld-blob { position: absolute; inset: 0; border-radius: 23px; transform-origin: 50% 60%; transition: transform var(--ld-form-ms) var(--ld-form);
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--ld-hr) 16%, transparent), transparent 72%), var(--ld-base);
+  box-shadow: inset 5px 6px 9px -5px var(--ld-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--ld-hr) 75%, transparent),
+    0 0 0 0.6px var(--ld-contact), 0 4px 6px -4px color-mix(in oklab, var(--ld-h) 45%, transparent), 0 0 2px color-mix(in oklab, var(--ld-h) 22%, transparent); }
+/* the rim: lit by the light it gathers, so hot at the lower-right cap and dim along the lit top-left (conic, not a uniform stroke) */
+.ld-blob::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px;
+  background: conic-gradient(from 0deg at 50% 50%, color-mix(in oklab, var(--ld-h) 18%, transparent) 0deg, color-mix(in oklab, var(--ld-h) 50%, transparent) 70deg,
+    var(--ld-hr) 118deg, color-mix(in oklab, var(--ld-h) 70%, transparent) 160deg, color-mix(in oklab, var(--ld-h) 26%, transparent) 230deg,
+    color-mix(in oklab, var(--ld-h) 10%, transparent) 300deg, color-mix(in oklab, var(--ld-h) 18%, transparent) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.ld-blob::before { content: ""; position: absolute; left: 14px; top: 6.5px; width: 9px; height: 3px; border-radius: 50%; transform: rotate(-16deg);
+  background: radial-gradient(closest-side, var(--ld-spec), rgb(255 255 255 / 0.55) 45%, transparent); }
+.ld-bar:has(.ld-k[aria-checked="true"]:active) .ld-blob, .ld-blob.is-press { transform: scale(1.04, 0.9); transition: transform var(--ld-press-ms) var(--ease-out); }
+[data-c="c"] .ld-k[aria-checked="true"] .ld-p { transform: scale(1.12); transition: transform var(--ld-form-ms) var(--ld-form) calc(var(--ld-move-ms) * 0.35); }
+/* the name lights as the drop lands, not when the finger lifts (Anek is variable, so the weight eases too) */
+[data-c="c"] .ld-k { transition: color 160ms ease, font-weight 160ms ease; }
+[data-c="c"] .ld-k[aria-checked="true"] { transition: color var(--ld-hue-ms) ease-out calc(var(--ld-move-ms) * 0.35), font-weight var(--ld-hue-ms) ease-out calc(var(--ld-move-ms) * 0.35); }
+[data-c="c"] .ld-k[aria-checked="true"]:not([data-lens="reader"]) .pb { fill-opacity: calc(var(--pane-a) + 0.12); stroke-opacity: 1; }
+.ld-seat[data-lens="none"] { display: none; }
+.ld-snap, .ld-snap * { transition: none !important; }
+
+/* ---- Fallbacks. No backdrop-filter, and reduced transparency: a solid raised bar; the drop keeps its light (it is drawn, not sampled) ---- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ld-bar { --ld-glass: var(--glass-solid); } }
+@media (prefers-reduced-transparency: reduce) { .ld-bar { --ld-glass: var(--glass-solid); --ld-blur: none; } }
+.fb-solid .ld-bar { --ld-glass: var(--glass-solid); --ld-blur: none; }
+/* More contrast: ground-solid bar, ink border, ink names; the drop loses its bloom, its rim goes full and the chosen segment gets an ink ring */
+@media (prefers-contrast: more) { .ld-bar { --ld-glass: var(--ground); --ld-blur: none; border-color: var(--ink); } .ld-k { color: var(--ink); }
+  .ld-bar [data-c], .ld-bar[data-c] { --ld-glow-a: 0; --ld-rim-a: 1; --ld-rim-w: 1.6; } .ld-k[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); } }
+.fb-hc .ld-bar { --ld-glass: var(--ground); --ld-blur: none; border-color: var(--ink); } .fb-hc .ld-k { color: var(--ink); }
+.fb-hc .ld-bar[data-c] { --ld-glow-a: 0; --ld-rim-a: 1; --ld-rim-w: 1.6; } .fb-hc .ld-k[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+/* Forced colours: system colours only; the drop is not drawn; the chosen segment is Highlight, as a native radio would be */
+@media (forced-colors: active) { .ld-bar { border: 1px solid CanvasText; } .ld-d, .ld-seat { display: none; } .ld-p .pb { stroke: CanvasText; fill: none; }
+  .ld-k[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .ld-k[aria-checked="true"] .pb { stroke: HighlightText; } }
+.fb-fc .ld-bar { background: Canvas; border: 1px solid CanvasText; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.fb-fc .ld-k { color: CanvasText; } .fb-fc .ld-d, .fb-fc .ld-seat { display: none; } .fb-fc .ld-p .pb { stroke: CanvasText; fill: none; } .fb-fc .ld-p .ph { display: none; }
+.fb-fc .ld-k[aria-checked="true"] { background: Highlight; color: HighlightText; } .fb-fc .ld-k[aria-checked="true"] .ld-p { opacity: 1; transform: none; } .fb-fc .ld-k[aria-checked="true"] .pb { stroke: HighlightText; }
+</style>
+<style>
+/* ---- The presentation sheet (not the product) ---- */
+* { box-sizing: border-box; }
+html { background: #050404; }
+body { margin: 0; padding: 56px 48px 96px; color: #B9B4AC; font: 400 15px/1.5 var(--f-ui); }
+h1, h2, h3, p, ol, li, figure { margin: 0; padding: 0; } ol { list-style: none; }
+.sheet-h { margin-bottom: 40px; max-width: 76ch; }
+.sheet-h b { display: block; margin-bottom: 6px; font: 500 26px/1.2 var(--f-rec); color: #EEEBE5; }
+.con { padding: 32px 0 56px; border-top: 1px solid rgb(238 235 229 / 0.12); }
+.con > h2 { font: 500 22px/1.25 var(--f-rec); color: #EEEBE5; } .con > h2 + p { margin: 6px 0 24px; max-width: 80ch; }
+.lbl { margin: 26px 0 10px; font: 600 13px/1.3 var(--f-ui); color: #EEEBE5; }
+.row { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-start; }
+.cap { margin-top: 8px; font-size: 13px; line-height: 1.45; max-width: 46ch; } .cap b { color: #EEEBE5; font-weight: 600; }
+.stage { position: relative; display: grid; place-items: center; width: 640px; height: 118px; overflow: hidden; border-radius: 14px; background: var(--ground);
+  outline: 1px solid rgb(255 255 255 / 0.07); }
+.stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; filter: brightness(0.86) saturate(0.92); }
+.stage.sm { width: auto; height: auto; padding: 14px 16px; }
+.phone { position: relative; width: 390px; height: 170px; overflow: hidden; border-radius: 0 0 28px 28px; background: var(--ground); color: var(--ink); outline: 1px solid rgb(255 255 255 / 0.07); }
+.phone .ri { display: grid; grid-template-columns: 54px 1fr; padding: 14px 20px; }
+.phone .ri-n { font: 300 34px/0.9 var(--f-rec); letter-spacing: -0.03em; } .phone .ri-h { font: 500 19px/1.26 var(--f-rec); }
+.phone .ld-bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); }
+.phone .ld-bar.ld-scroll { left: 12px; right: 12px; transform: none; }
+.desk { position: relative; width: 1440px; height: 132px; overflow: hidden; border-radius: 12px; background: var(--ground); color: var(--ink); outline: 1px solid rgb(255 255 255 / 0.07); }
+.desk img { position: absolute; right: 0; top: 0; width: 880px; height: 132px; object-fit: cover; object-position: 50% 22%; filter: brightness(0.86) saturate(0.92);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 56%); mask-image: linear-gradient(to right, transparent, #000 56%); }
+.desk .mast { position: relative; display: flex; align-items: center; gap: 40px; height: 88px; padding: 0 72px; }
+.wm { display: inline-flex; align-items: center; gap: 7px; font: 600 19px/1 var(--f-rec); white-space: nowrap; } .wm .q { font-weight: 400; color: var(--ink-2); }
+.wm svg { width: 20px; height: 20px; }
+.dests { display: flex; gap: 20px; margin-inline-end: auto; font-size: 16px; color: var(--ink-2); } .dests b { color: var(--ink); font-weight: 600; }
+.spec { display: grid; grid-template-columns: 40px repeat(7, max-content); gap: 10px; align-items: center; width: max-content; }
+.spec > b { font: 600 15px/1 var(--f-ui); color: #EEEBE5; }
+.spec .stage.sm { justify-self: start; padding: 10px; }
+.notes { max-width: 1060px; counter-reset: n; } .notes li { counter-increment: n; display: grid; grid-template-columns: 32px 1fr; padding: 6px 0; color: #CFCAC2; }
+.notes li::before { content: counter(n); font: 500 12px/2 var(--f-mono); color: #8F8B84; } .notes b { color: #EEEBE5; font-weight: 600; }
+.notes code { font: 400 12.5px/1.4 var(--f-mono); color: #DDD8CF; }
+</style>
+</head>
+<body>
+<!-- LIFT 3 of 4 · ld-defs: once per document (blurs, and the pane's streak) -->
+<svg id="ld-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="ld-hi" x1="0" y1="0" x2="1" y2="1"><stop offset="0.14" stop-color="#fff" stop-opacity="0"/><stop offset="0.27" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.36" stop-color="#fff" stop-opacity="0.18"/><stop offset="0.48" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="ld-b5" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.5"/></filter>
+  <filter id="ld-b9" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.9"/></filter>
+  <filter id="ld-b14" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
+  <filter id="ld-b20" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2"/></filter>
+</defs></svg>
+<header class="sheet-h"><b>Direction D · concept 5 · The chosen lens as a drop</b>The founder asked for the chosen lens to stop being a colour fill and to read as a drop of water on the glass, its outline lit in the lens's hue. Three constructions, each working: click a lens, or Tab to the bar and use the arrow keys. Every shape the tokens define is drawn as a drop. Light falls from the top left, in every theme and in right-to-left.</header>
+<main id="main"></main>
+<section class="con"><h2>Notes</h2><p>Recommendation, recipe, motion, cost, shapes, and the native app.</p><ol class="notes" id="notes"></ol></section>
+<script src="../../../shared/data.js"></script>
+<script src="../../../shared/lib.js"></script>
+<script>
+window.NOTES = [
+  '<b>Recommendation: C, the selection is the drop, drawn with A’s rim.</b> Seen at 1×, A’s 28 px drop is a small dark bead. In places it is quieter than the lit panes around it, so it carries the choice worse than the flood it replaces. B puts the hue in the body and reads as a coloured bead, closest to the marble failure. C’s drop is the size of the segment (112 × 46), so the physics read at arm’s length: a clear body, a darker flank toward the light, a crescent of gathered light on the far side, a hue rim that runs hot at the lower right, one specular. It travels, so the choice is a physical object you can watch arrive. The pane under it magnifies 12%, as glass does under water. It is also what iOS 26’s own tab-bar lens does, so the app gets the same object natively (below). A’s SVG drop stays as the recipe for any place a single lens is drawn larger than 24 px.',
+  '<b>Recipe for C (block <code>.ld-seat</code> › <code>.ld-blob</code>).</b> 1 · Body: <code>var(--ld-base)</code> (white 3% on dark, clear on light) plus <code>radial-gradient(46% 70% at 80% 92%, hue-rim 16%, transparent 72%)</code>: the drop is the glass under it, faintly lit at the far end. 2 · Flank: <code>inset 5px 6px 9px -5px var(--ld-shade)</code> (black 42%; light theme warm 9%). 3 · Caustic: <code>inset -3px -4px 5px -3px</code> hue-rim at 75%. 4 · Rim: a 1.25 px ring (<code>::after</code>, mask-composite exclude) painted with a conic gradient: hue 18% at 0°, 50% at 70°, the full rim tone at 118° (lower-right cap), 70% at 160°, then 26%, 10% and 18% back round the lit side. Never a uniform stroke. 5 · Contact and cast: <code>0 0 0 .6px var(--ld-contact)</code>, <code>0 5px 6px -4px</code> hue 45% (light landing below the drop), <code>0 0 2px</code> hue 22% (the only bloom: 2 px). 6 · Specular: <code>::before</code>, 9 × 3 px ellipse 14 px in and 6.5 px down from the top-left, rotated −16°, white falling to 55% then clear. The pane under it: <code>scale(1.12)</code>, hue fill +12%, rim full. Reader stays clear.',
+  '<b>Motion.</b> Travel: <code>transform</code> on <code>.ld-seat</code> with a critically damped spring (k 420, c 36, mass 1), written as CSS <code>linear()</code> by <code>LD.springs()</code>: 346 ms, no overshoot. It is a transition, so a second tap retargets from wherever the drop is. Stretch: WAAPI on <code>.ld-blob</code> over the same 346 ms, from its live scale: scaleX 1 + s at 30% (scaleY 1 / (1 + s), volume kept), 1 − 0.18 s at 68%, then rest. s = 0.10 + 0.06 per segment travelled, capped at 0.26. Hue: the rim and caustic colours are registered <code>@property</code> colours, 200 ms ease-out, delayed to 30% of the travel so the hue arrives with the drop. Name and weight: 200 ms, delayed to 35%. Pane magnify: the form spring (k 760, c 36: 408 ms, 5.5% overshoot), delayed to 35%. Press: the drop squashes to scale(1.04, 0.90) in 90 ms ease-out and springs back on release. A and B: the drop forms from scale 0.78 on the form spring; the rim comes up in 240 ms after a 60 ms delay; the old drop drains in 140 ms. Nothing loops; I found no shimmer worth its cost. Keyboard (arrows, Home, End) and <code>prefers-reduced-motion</code>: instant, with no stretch. Stills: <code>5-motion.png</code>.',
+  '<b>Six lenses at 390: the row scrolls.</b> Segments stay 112 px and keep their names (a shape alone is never the cue). The bar spans the screen less 12 px a side; a 20 px fade at the edge that hides more says there is more, and choosing a lens scrolls it to the centre. Shrinking drops the names; wrapping makes two rows, and two rows cover the next story.',
+  '<b>Cost.</b> No SVG filter on anything that scrolls. A and B: the drop is one small SVG per lens with four tiny Gaussian blurs. It is rasterised once, scaled and faded as a composited layer, and repainted only while its rim fades in. C uses no SVG filters, only box-shadows and gradients on one 112 × 46 element. It repaints during the 200 ms hue change and is composited while it travels. Measured on comp 4’s Today frame with the CPU throttled 6× (SwiftShader, so pessimistic): scrolling the page under the bar gave 0 long animation frames for A, B, C and comp 4. Choosing ten times gave 3 long frames for C and 3 to 4 for A and B, against 0 for comp 4 once warm; the multi-second outliers are SwiftShader compiling. To make C compositor-only, crossfade two pre-painted rim layers by opacity instead of transitioning the colour. Trace on a mid-range Android before shipping.',
+  '<b>The shapes.</b> One generator, <code>LD.SH</code>: a unit polygon per lens, its rounded-corner radius, and an optical box. The drop is liquid, so its corners are rounder than the cut pane’s (pane 1.5 px; drop: Cyber square 5.5, Health diamond 4.2, Policy triangle 4.6, the hexagon 3.6, the bar 5.6). Optical sizes in the 28 px field: Markets circle 21, Cyber square 19, Health diamond 24.4 corner to corner, Policy triangle 24 × 22, so all four weigh the same. The specular sits on each shape’s own upper-left edge (circle 30%/25% at −38°, square 28/20 at −30°, diamond on the upper-left facet at −45°, triangle on the left edge at −62°), never at a fixed point. The caustic is the same outline inset 2.1 px, so it hugs every shape. The cast shadow is masked to the outside, because a clear drop casts no shadow through itself. In C the shape is the pane under the drop, so all four work by construction.',
+  '<b>Fallbacks.</b> No <code>backdrop-filter</code>, or <code>prefers-reduced-transparency</code>: the bar is solid <code>#1E1C1A</code> and the drop is unchanged (it is drawn, not sampled). <code>prefers-contrast: more</code>: the bar takes the ground and an ink border; names are ink; there is no bloom; the rim is at full strength; the chosen segment gets a 1.5 px ink ring. <code>forced-colors</code>: no drop and no seat; panes are CanvasText outlines; the chosen segment is Highlight and HighlightText. Labels measured against the worst pixel behind them, in all four settings and all three constructions: 4.70 to 14.3 : 1 (lowest: C, daylight, Markets on its own caustic).',
+  '<b>For the mobile app.</b> iOS 26 and later: a <code>GlassEffectContainer</code> holds the bar. Each lens is an <code>HStack { pane; Text }</code> in plain views (no glass on the panes). The chosen lens is one <code>.glassEffect(.regular.tint(hue.opacity(0.18)).interactive(), in: .capsule)</code> carrying <code>.glassEffectID("seat", in: ns)</code>, re-parented under the chosen lens inside <code>withAnimation(.spring(response: 0.35, dampingFraction: 1))</code>. The system morphs and stretches it, which is C for free. Add the hue rim as a <code>.overlay(Capsule().strokeBorder(AngularGradient(…), lineWidth: 1.25))</code> with the same stops as the conic. Expo: <code>GlassContainer</code> + <code>GlassView</code> (<code>tintColor</code>, <code>isInteractive</code>), gated by <code>isLiquidGlassAvailable()</code> and <code>isGlassEffectAPIAvailable()</code>; never opacity below 1 on it or its parents. Android and iOS before 26: the same drop drawn with Skia (react-native-skia): a rounded rect, a SweepGradient rim, two blurred inner shadows, a radial body, one oval specular. It moves with Reanimated <code>withSpring({ stiffness: 420, damping: 36 })</code> on translateX and <code>withSequence</code> for the stretch. Re-measure on a device: native glass tint is washed by the OS, so re-grade the rim hue per platform; the 2 px bloom at 3×; whether the system’s own morph already stretches (if it does, drop ours); the stretch amount against a real thumb; 120 Hz ProMotion against the spring; the six-lens scroll with the OS edge effect; frame cost on a low-end Android.',
+  '<b>Lift into the base</b> (another coder owns <code>d/ui.js</code> and <code>d/tokens.css</code>; nothing there was touched). Four blocks: <code>#ld-tokens</code> (only the <code>--ld-*</code> light lines are new; the hues duplicate tokens.css), <code>#ld-css</code> (bar, pane, drop, seat, states, motion, fallbacks; for C alone the <code>.ld-seat</code>/<code>.ld-blob</code> rules plus the <code>[data-c=&quot;c&quot;]</code> lines), <code>#ld-defs</code> (once per document), and <code>#ld-js</code> (<code>LD.bar</code>, <code>LD.choose</code>, <code>LD.mount</code>, <code>LD.springs</code>, <code>LD.SH</code>). They replace comp 4’s <code>.bar/.seat/.lk/.pane</code> seam. <code>5-recommended-on-today.png</code> was made by injecting exactly these four blocks into comp 4.'
+];
+</script>
+<!-- LIFT 4 of 4 · ld-js: shapes, the pane and the drop as SVG, the bar, choosing (click, keys, press), the springs -->
+<script id="ld-js">
+(function () {
+  var REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches, uid = 0;
+  var MOVE = { k: 420, c: 36 }, FORM = { k: 760, c: 36 }, MOVE_MS = 346;
+  // A spring as CSS linear(): integrate x'' = -k(x-1) - c x', sample at 60 Hz until it rests. Interruptible because it is used as a
+  // transition easing, and a transition retargets from where it is.
+  function spring(k, c) {
+    var x = 0, v = 0, dt = 1 / 240, t = 0, pts = ['0'], n = 0;
+    while (t < 1.5) { v += (-k * (x - 1) - c * v) * dt; x += v * dt; t += dt; if (++n % 4 === 0) pts.push(x.toFixed(4)); if (Math.abs(x - 1) < 0.001 && Math.abs(v) < 0.01) break; }
+    pts.push('1'); return { e: 'linear(' + pts.join(', ') + ')', ms: Math.round(t * 1000) };
+  }
+  function springs() {
+    var m = spring(MOVE.k, MOVE.c), f = spring(FORM.k, FORM.c), r = document.documentElement.style;
+    MOVE_MS = m.ms;
+    if (!CSS.supports('transition-timing-function', 'linear(0, 1)')) return;
+    r.setProperty('--ld-move', m.e); r.setProperty('--ld-form', f.e);
+    if (!REDUCE) { r.setProperty('--ld-move-ms', m.ms + 'ms'); r.setProperty('--ld-form-ms', f.ms + 'ms'); }
+  }
+  // Shapes (d/ui.js lensMark: Markets circle, Cyber square, Health diamond, Policy triangle, then the two spare slots); Reader a clear
+  // portrait sheet. unit polygon, the drop's box in a 28 px field (optically equal), the pane's box in a 22 px field, the specular
+  // (unit x, y, angle: on the shape's own upper-left edge), the second glint.
+  var SH = {
+    reader: { p: [[0, 0], [1, 0], [1, 1], [0, 1]], d: [6.5, 3.5, 15, 21, 4.5], r: [4.5, 2.5, 13, 17, 1.5], s: [0.3, 0.13, -50], g: [0.72, 0.84] },
+    markets: { c: 1, d: [3.5, 3.5, 21, 21], r: [1.5, 1.5, 19, 19], s: [0.3, 0.25, -38], g: [0.71, 0.73] },
+    cyber: { p: [[0, 0], [1, 0], [1, 1], [0, 1]], d: [4.5, 4.5, 19, 19, 5.5], r: [3.5, 3.5, 15, 15, 1.5], s: [0.28, 0.2, -30], g: [0.74, 0.76] },
+    health: { p: [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]], d: [1.8, 1.8, 24.4, 24.4, 4.2], r: [1.5, 1.5, 19, 19, 1.5], s: [0.33, 0.3, -45], g: [0.62, 0.68] },
+    policy: { p: [[0.5, 0], [1, 1], [0, 1]], d: [2, 3, 24, 22, 4.6], r: [1.5, 2.5, 19, 17, 1.5], s: [0.35, 0.5, -62], g: [0.66, 0.82] },
+    'slot-5': { p: [[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]], d: [2.5, 3.5, 23, 21, 3.6], r: [1.5, 2.5, 19, 17, 1.5], s: [0.3, 0.2, -32], g: [0.72, 0.76] },
+    'slot-6': { p: [[0, 0], [1, 0], [1, 1], [0, 1]], d: [1.5, 8, 25, 12, 5.6], r: [1, 7, 20, 8, 1.2], s: [0.17, 0.3, -18], g: [0.85, 0.7] }
+  };
+  function poly(pts, b) { // a polygon with rounded corners (quadratic at each vertex)
+    var P = pts.map(function (q) { return [b[0] + q[0] * b[2], b[1] + q[1] * b[3]]; }), n = P.length, d = '';
+    function along(a, z, r) { var dx = z[0] - a[0], dy = z[1] - a[1], L = Math.hypot(dx, dy), t = Math.min(0.5, r / L); return [a[0] + dx * t, a[1] + dy * t]; }
+    for (var i = 0; i < n; i++) {
+      var A = P[(i - 1 + n) % n], V = P[i], B = P[(i + 1) % n], p1 = along(V, A, b[4]), p2 = along(V, B, b[4]);
+      d += (i ? 'L' : 'M') + p1.map(f2).join(' ') + 'Q' + V.map(f2).join(' ') + ' ' + p2.map(f2).join(' ');
+    }
+    return d + 'Z';
+  }
+  function f2(v) { return Math.round(v * 100) / 100; }
+  function circ(b, inset) { var r = b[2] / 2 - (inset || 0), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; return 'M' + (cx - r) + ' ' + cy + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0Z'; }
+  function path(s, b, inset) { if (s.c) return circ(b, inset); var i = inset || 0; return poly(s.p, [b[0] + i, b[1] + i, b[2] - 2 * i, b[3] - 2 * i, Math.max(0.5, (b[4] || 0) - i * 0.5)]); }
+  function shapeOf(slug) { return SH[slug] || SH.reader; }
+
+  function pane(slug) {
+    var s = shapeOf(slug);
+    return '<svg class="ld-p" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path class="pb" d="' + path(s, s.r, 0) + '"/><path class="ph" d="' + path(s, s.r, 1.5) + '"/></svg>';
+  }
+  // The drop: a tiny lens. Its body is nearly clear and darker on the side that faces the light; the light it gathers comes out as a
+  // crescent on the far side (the caustic), and lands on the glass beyond it (the cast light). One small sharp specular near the light,
+  // one faint glint in the caustic, a crisp dark contact line, and the hue on the rim: dim where it faces the light, hot where it does not.
+  function drop(slug) {
+    var s = shapeOf(slug), b = s.d, d = path(s, b, 0), u = 'ld' + (uid++), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+    var sx = b[0] + s.s[0] * b[2], sy = b[1] + s.s[1] * b[3], gx = b[0] + s.g[0] * b[2], gy = b[1] + s.g[1] * b[3];
+    return '<svg class="ld-d" viewBox="-4 -4 36 36" aria-hidden="true" focusable="false"><defs>' +
+      '<clipPath id="' + u + 'c"><path d="' + d + '"/></clipPath><mask id="' + u + 'o"><rect x="-4" y="-4" width="36" height="36" fill="#fff"/><path d="' + d + '"/></mask>' +
+      '<radialGradient class="bd" id="' + u + 'b" cx="0.64" cy="0.72" r="0.72"><stop offset="0"/><stop offset="1" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient class="sh" id="' + u + 's" x1="0" y1="0" x2="1" y2="1"><stop offset="0.1"/><stop offset="0.4" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient class="ca" id="' + u + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0.5" stop-opacity="0"/><stop offset="0.8"/><stop offset="0.95" stop-opacity="0.7"/></linearGradient>' +
+      '<linearGradient class="rg" id="' + u + 'r" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0.25" stop-opacity="0.32"/><stop offset="0.55" stop-opacity="0.62"/><stop offset="0.82"/><stop offset="1" stop-opacity="0.85"/></linearGradient>' +
+      '<radialGradient id="' + u + 'p"><stop offset="0" stop-color="var(--ld-spec)" style="stop-color:var(--ld-spec)"/><stop offset="0.45" style="stop-color:var(--ld-spec)" stop-opacity="0.75"/><stop offset="1" style="stop-color:var(--ld-spec)" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      // on the glass: the contact shadow (down-right), then the light the drop focused, landing just past its lower-right edge
+      '<g mask="url(#' + u + 'o)"><path class="cs" d="' + d + '" transform="translate(0.7 1.3)" filter="url(#ld-b9)"/></g>' +
+      '<ellipse class="cl" cx="' + f2(cx + b[2] * 0.2) + '" cy="' + f2(cy + b[3] * 0.36) + '" rx="' + f2(b[2] * 0.3) + '" ry="' + f2(b[3] * 0.13) + '" filter="url(#ld-b20)"/>' +
+      '<g clip-path="url(#' + u + 'c)"><path class="base" d="' + d + '"/><path d="' + d + '" fill="url(#' + u + 'b)"/>' +
+      '<path d="' + d + '" fill="none" stroke="url(#' + u + 's)" stroke-width="4.6" filter="url(#ld-b14)"/>' +
+      '<path d="' + d + '" fill="none" stroke="url(#' + u + 'a)" stroke-width="9" opacity="0.3" filter="url(#ld-b14)"/>' +
+      '<path d="' + path(s, b, 2.1) + '" fill="none" stroke="url(#' + u + 'a)" stroke-width="1.8" filter="url(#ld-b5)"/>' +
+      '<circle cx="' + f2(gx) + '" cy="' + f2(gy) + '" r="0.75" fill="#fff" opacity="0.5" filter="url(#ld-b5)"/></g>' +
+      '<path class="glow" d="' + d + '" fill="none" stroke="url(#' + u + 'r)" stroke-width="2.2" filter="url(#ld-b9)"/>' +
+      '<path class="ct" d="' + d + '" fill="none" stroke-width="2" mask="url(#' + u + 'o)"/>' +
+      '<path class="rim" d="' + d + '" fill="none" stroke="url(#' + u + 'r)"/>' +
+      '<ellipse cx="' + f2(sx) + '" cy="' + f2(sy) + '" rx="2.5" ry="1.05" fill="url(#' + u + 'p)" transform="rotate(' + s.s[2] + ' ' + f2(sx) + ' ' + f2(sy) + ')"/></svg>';
+  }
+  var NAME = { reader: 'Reader', markets: 'Markets', cyber: 'Cyber', health: 'Health', policy: 'Policy', 'slot-5': 'Lens 6', 'slot-6': 'Lens 7' };
+  function esc(v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // o: {lenses: [slug], lens: chosen, c: 'a'|'b'|'c', label, scroll, states: {slug: 'is-hover'}}
+  function bar(o) {
+    var c = o.c || 'a', st = o.states || {};
+    return '<div class="ld-bar' + (o.scroll ? ' ld-scroll' : '') + '" data-c="' + c + '" role="radiogroup" aria-label="' + esc(o.label || 'Read as') + '"><div class="ld-track">' +
+      (c === 'c' ? '<span class="ld-seat" aria-hidden="true" data-lens="' + o.lens + '"><span class="ld-blob' + (st.seat ? ' ' + st.seat : '') + '"></span></span>' : '') +
+      o.lenses.map(function (l) {
+        var on = l === o.lens;
+        return '<button type="button" class="ld-k' + (st[l] ? ' ' + st[l] : '') + '" role="radio" data-lens="' + l + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '">' +
+          '<span class="ld-ic">' + pane(l) + drop(l) + '</span><span class="ld-n" lang="en" dir="ltr">' + esc(NAME[l] || l) + '</span></button>';
+      }).join('') + '</div></div>';
+  }
+  // ---- behaviour ----
+  function seat(b, k, instant) {
+    var s = b.querySelector('.ld-seat'); if (!s) return;
+    var blob = s.firstChild, x = k.offsetLeft, from = s._x;
+    s.dataset.lens = k.dataset.lens; s.style.transform = 'translateX(' + x + 'px)'; s._x = x;
+    if (instant || REDUCE || from == null || from === x) return;
+    // the drop stretches along its travel and relaxes as it lands; volume kept (sx·sy ≈ 1); from wherever it is now
+    var steps = Math.abs(x - from) / k.offsetWidth, st = Math.min(0.26, 0.1 + 0.06 * steps), m = getComputedStyle(blob).transform, sx = 1, sy = 1;
+    if (m && m !== 'none') { var v = m.match(/-?[\d.]+(e-?\d+)?/g).map(Number); sx = v[0]; sy = v[3]; }
+    if (blob._a) blob._a.cancel();
+    blob._a = blob.animate([{ transform: 'scale(' + sx + ',' + sy + ')' }, { transform: 'scale(' + (1 + st) + ',' + (1 / (1 + st)) + ')', offset: 0.3, easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
+      { transform: 'scale(' + (1 - st * 0.18) + ',' + (1 + st * 0.12) + ')', offset: 0.68, easing: 'cubic-bezier(0.3, 0, 0.4, 1)' }, { transform: 'scale(1,1)' }],
+      { duration: MOVE_MS, easing: 'cubic-bezier(0.2, 0, 0.3, 1)' });
+  }
+  function choose(b, slug, instant) {
+    instant = instant || REDUCE;
+    if (instant) b.classList.add('ld-snap');
+    var on;
+    b.querySelectorAll('.ld-k').forEach(function (k) { var c = k.dataset.lens === slug; k.setAttribute('aria-checked', String(c)); k.tabIndex = c ? 0 : -1; if (c) on = k; });
+    seat(b, on, instant);
+    var t = b.querySelector('.ld-track');
+    if (b.classList.contains('ld-scroll')) {
+      var l = on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2;
+      t.scrollTo({ left: l, behavior: instant ? 'auto' : 'smooth' });
+    }
+    b.dispatchEvent(new CustomEvent('ld-change', { bubbles: true, detail: slug }));
+    if (instant) requestAnimationFrame(function () { requestAnimationFrame(function () { b.classList.remove('ld-snap'); }); });
+  }
+  function edges(t) { var b = t.parentNode; b.toggleAttribute('data-end', t.scrollLeft + t.clientWidth >= t.scrollWidth - 4 && t.scrollLeft > 4); }
+  function mount(root) {
+    root.addEventListener('click', function (e) { var k = e.target.closest('.ld-k'); if (k) choose(k.closest('.ld-bar'), k.dataset.lens, e.detail === 0); });
+    root.addEventListener('keydown', function (e) { // a radio group: arrows move and choose, in reading order; keyboard swaps at once (no motion)
+      var k = e.target.closest && e.target.closest('.ld-k'), keys = { ArrowRight: 1, ArrowLeft: -1, Home: 0, End: 0 };
+      if (!k || !(e.key in keys)) return;
+      var ks = [].slice.call(k.parentNode.querySelectorAll('.ld-k')), rtl = getComputedStyle(k).direction === 'rtl' || k.closest('[dir="rtl"]');
+      var i = e.key === 'Home' ? 0 : e.key === 'End' ? ks.length - 1 : (ks.indexOf(k) + (rtl ? -keys[e.key] : keys[e.key]) + ks.length) % ks.length;
+      ks[i].focus(); choose(k.closest('.ld-bar'), ks[i].dataset.lens, true); e.preventDefault();
+    });
+    root.addEventListener('scroll', function (e) { if (e.target.classList && e.target.classList.contains('ld-track')) edges(e.target); }, true);
+  }
+  function place(root) { (root || document).querySelectorAll('.ld-bar').forEach(function (b) { var k = b.querySelector('[aria-checked="true"]'); if (k) choose(b, k.dataset.lens, true); }); }
+  window.LD = { bar: bar, pane: pane, drop: drop, mount: mount, place: place, choose: choose, springs: springs, spring: spring, SH: SH, NAME: NAME };
+})();
+</script>
+<script>
+(function () {
+  var D = DATA, PHOTO = D.edition[0].photo.url, NEXT = D.edition[1];
+  var FIVE = ['reader', 'markets', 'cyber', 'health', 'policy'], THREE = ['reader', 'cyber', 'markets'], SIX = ['reader', 'markets', 'cyber', 'health', 'policy', 'slot-5'];
+  var ALL = ['reader', 'markets', 'cyber', 'health', 'policy', 'slot-5', 'slot-6'];
+  var REC = 'c';
+  var CON = {
+    a: ['A · A clear drop with a luminous hue rim', 'The founder’s words taken literally. The body stays clear and dark; the hue is in the outline, hot on the lower right, dim where it faces the light, with a 2 px bloom. The caustic inside is pale, almost white.'],
+    b: ['B · A tinted drop, lit from within', 'The hue moves inside: it fills the caustic and the light the drop casts on the glass, and pools at the lower right of the body. The rim is a quiet edge.'],
+    c: ['C · The selection is the drop', 'The chosen segment is a liquid lens. It travels along the bar, stretches as it goes and settles over the lens; the pane under it magnifies 12% and its hue arrives as the drop lands.']
+  };
+  function img(pos) { return '<img src="' + PHOTO + '" alt="" ' + (pos ? 'style="object-position:' + pos + '"' : '') + ' onerror="this.remove()">'; }
+  function cell(html, cap) { return '<figure>' + html + (cap ? '<figcaption class="cap">' + cap + '</figcaption>' : '') + '</figure>'; }
+  function stage(c, o) {
+    return '<div class="stage' + (o.cls ? ' ' + o.cls : '') + '" data-theme="' + (o.theme || 'dark') + '"' + (o.rtl ? ' dir="rtl" lang="ur"' : '') + '>' + (o.photo ? img(o.photo) : '') +
+      LD.bar({ c: c, lenses: o.lenses || FIVE, lens: o.lens, label: o.rtl ? 'اس طرح پڑھیں' : 'Read as', states: o.states }) + '</div>';
+  }
+  function phone(c, lenses, lens, scroll) {
+    var h = P.headline(NEXT, 'en');
+    return '<div class="phone" data-theme="dark"><div class="ri"><span class="ri-n">' + NEXT.outlets + '</span><p class="ri-h">' + h.text.replace(/[<&]/g, '') + '</p></div>' +
+      LD.bar({ c: c, lenses: lenses, lens: lens, scroll: scroll }) + '</div>';
+  }
+  function states(c) { // rest · hover · pressed · focus-visible · chosen · chosen and pressed, each a one-lens bar so nothing else is lit
+    var S = [['Rest', 'cyber', ''], ['Hover', 'cyber', 'is-hover'], ['Pressed', 'cyber', 'is-press'], ['Focus-visible', 'cyber', 'is-focus'], ['Chosen', 'markets', 'on'], ['Chosen, pressed', 'markets', 'on is-press']];
+    return '<div class="row">' + S.map(function (s) {
+      var st = {}, on = s[2].indexOf('on') === 0; st[s[1]] = s[2].replace('on', '').trim(); if (on && c === 'c' && s[2].indexOf('press') > 0) st.seat = 'is-press';
+      return cell('<div class="stage sm" data-theme="dark">' + LD.bar({ c: c, lenses: [s[1]], lens: on ? s[1] : 'none', states: st }) + '</div>', '<b>' + s[0] + '</b>');
+    }).join('') + '</div>';
+  }
+  function construction(c) {
+    return '<section class="con" id="con-' + c + '"><h2>' + CON[c][0] + '</h2><p>' + CON[c][1] + '</p>' +
+      '<p class="lbl">States</p>' + states(c) +
+      '<p class="lbl">Four settings (Reader, then every lens the tokens name; Markets chosen)</p><div class="row">' +
+      cell(stage(c, { lens: 'markets' }), '<b>On the near-black ground.</b>') +
+      cell(stage(c, { lens: 'markets', photo: '50% 30%' }), '<b>Over the lead’s photograph</b>, where the bar floats over content.') +
+      cell(stage(c, { lens: 'markets', theme: 'light' }), '<b>Daylight.</b> The rim takes the deeper light-theme tone; the caustic is near white.') +
+      cell(stage(c, { lens: 'markets', rtl: true }), '<b>Urdu, right to left.</b> Order mirrors; the light does not (it still falls from the top left).') + '</div>' +
+      '<p class="lbl">Every shape, chosen in turn</p><div class="row">' + FIVE.slice(1).map(function (l) { return cell(stage(c, { lens: l })); }).join('') + '</div>' +
+      '<p class="lbl">Phone, 390 wide</p><div class="row">' +
+      cell(phone(c, THREE, 'markets'), '<b>Three lenses</b> (today’s API): 112 px segments, centred.') +
+      cell(phone(c, SIX, 'reader', true), '<b>Six: the row scrolls.</b> Names stay; the far edge fades to say there is more.') +
+      cell(phone(c, SIX, 'policy', true), '<b>Six, Policy chosen:</b> the chosen lens is scrolled to the centre; both edges fade.') + '</div></section>';
+  }
+  function closeups() {
+    return '<section class="con" id="closeups"><h2>Close-ups: every shape, chosen, in A, B and C</h2><p>Shot at 4×. Reader, Markets, Cyber, Health, Policy, then the two spare slots (the API has no names for them yet; “Lens 6/7” are placeholders).</p><div class="spec">' +
+      ['a', 'b', 'c'].map(function (c) {
+        return '<b>' + c.toUpperCase() + '</b>' + ALL.map(function (l) { return '<div class="stage sm" data-theme="dark">' + LD.bar({ c: c, lenses: [l], lens: l }) + '</div>'; }).join('');
+      }).join('') + '<b>A</b>' + ALL.map(function (l) { return '<div class="stage sm" data-theme="light">' + LD.bar({ c: 'a', lenses: [l], lens: l }) + '</div>'; }).join('') + '</div></section>';
+  }
+  function fallbacks(c) {
+    return '<section class="con" id="fallbacks"><h2>Fallbacks, drawn (' + c.toUpperCase() + ')</h2><p>Each is also wired to its real media query in the lifted CSS; here a class draws it.</p><div class="row">' +
+      cell(stage(c, { lens: 'markets', photo: '50% 30%', cls: 'fb-solid' }), '<b>No backdrop-filter, or prefers-reduced-transparency:</b> the bar is solid #1E1C1A over the photograph. The drop is unchanged: it is drawn, not sampled.') +
+      cell(stage(c, { lens: 'markets', cls: 'fb-hc' }), '<b>prefers-contrast: more:</b> the ground for a bar, an ink border, ink names; the drop’s bloom goes, its rim goes full, and the chosen segment gets a 1.5 px ink ring so it never rests on hue.') +
+      cell(stage(c, { lens: 'markets', theme: 'light', cls: 'fb-hc' }), '<b>More contrast, daylight.</b>') +
+      cell(stage(c, { lens: 'markets', cls: 'fb-fc' }), '<b>Forced colours:</b> system colours only. No drop is drawn; panes are CanvasText outlines; the chosen segment is Highlight with HighlightText, as a native radio.') + '</div></section>';
+  }
+  function desk(c) {
+    var BAND = ['#ef4444', '#f59e0b', '#06b6d4', '#8b5cf6'];
+    var wm = '<span class="wm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#dkb)"/>' +
+      '<defs><linearGradient id="dkb">' + BAND.map(function (x, i) { return '<stop offset="' + i / 3 + '" stop-color="' + x + '"/>'; }).join('') + '</linearGradient></defs></svg><span><span class="q">read</span>' + P.brand.name + '<span class="q">.news</span></span></span>';
+    return '<section class="con" id="desk"><h2>Desktop placement (' + c.toUpperCase() + ')</h2><p>At 1440 the bar docks at the right end of the 88 px masthead, over the photograph’s light: 58 px tall, 112 px segments, the same 28 px drop. It does not grow with the screen; the drop is a 28 px object everywhere.</p>' +
+      '<div class="desk" data-theme="dark">' + img() + '<div class="mast">' + wm + '<p class="dests"><b>Today</b><span>Stories</span><span>Search</span><span>Following</span><span>You</span></p>' +
+      LD.bar({ c: c, lenses: THREE, lens: 'markets' }) + '</div></div></section>';
+  }
+  document.getElementById('main').innerHTML = ['a', 'b', 'c'].map(construction).join('') + closeups() + fallbacks(REC) + desk(REC);
+  LD.springs(); LD.mount(document);
+  document.getElementById('notes').innerHTML = (window.NOTES || []).map(function (x) { return '<li><span>' + x + '</span></li>'; }).join('');
+  P.ready([{ family: 'Anek Latin', weight: 500, sample: P.samples.latin }, { family: 'Newsreader', weight: 500, sample: 'Today' }, { family: 'Noto Nastaliq Urdu', weight: 400, sample: P.samples.arab }])
+    .then(function () { LD.place(); });
+})();
+</script>
+</body>
+</html>

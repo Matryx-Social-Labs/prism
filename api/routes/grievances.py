@@ -37,6 +37,7 @@ from common.logging import get_logger
 from common.stream import get_redis
 
 router = APIRouter()
+admin = APIRouter()  # the founders' two routes; internal in api/main.ROUTERS
 logger = get_logger(__name__)
 PRIVATE = {"Cache-Control": "no-store"}
 
@@ -97,6 +98,27 @@ class GrievanceIn(BaseModel):
 class Decision(BaseModel):
     status: Literal["resolved", "rejected"]
     outcome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=5000)]
+
+
+class GrievanceFiled(BaseModel):
+    ref: str
+    acknowledged: bool
+    decide_by: str  # isoformat() in IST ("+05:30"), as it was served before it was typed
+
+
+class GrievanceMonth(BaseModel):
+    month: str
+    received: int
+    resolved: int
+    rejected: int
+    open: int
+    median_days: float | None
+
+
+class GrievanceReport(BaseModel):
+    since: str
+    decide_within_days: int
+    months: list[GrievanceMonth]
 
 
 def new_ref(now: datetime) -> str:
@@ -250,7 +272,7 @@ async def _over_limit(ip: str | None) -> bool:
 _COLUMNS = "ref, created_at, name, email, category, subject_url, body, status, acknowledged_at, resolved_at, outcome"
 
 
-@router.post("/api/v1/grievances", status_code=201)
+@router.post("/api/v1/grievances", status_code=201, response_model=GrievanceFiled)
 async def file_grievance(body: GrievanceIn, request: Request, db: AsyncSession = Depends(get_db)):
     refused = f"This complaint could not be sent from here. Write to {GRIEVANCE_EMAIL} instead."
     if body.website:
@@ -296,7 +318,7 @@ def monthly(counted: dict[str, dict], today: date) -> list[dict]:
     return [{"month": m, **counted.get(m, zero)} for m in reversed(months(REPORT_FROM, today))]
 
 
-@router.get("/api/v1/grievances/report")
+@router.get("/api/v1/grievances/report", response_model=GrievanceReport)
 async def report(db: AsyncSession = Depends(get_db)):
     """Counts only, by the IST month a complaint was received: how many, how
     many resolved, rejected and still open, and the median days to a decision
@@ -317,7 +339,7 @@ async def report(db: AsyncSession = Depends(get_db)):
     return {"since": REPORT_FROM.isoformat(), "decide_within_days": DECIDE_WITHIN_DAYS, "months": monthly(counted, usage.today())}
 
 
-@router.get("/api/v1/admin/grievances", include_in_schema=False)
+@admin.get("/api/v1/admin/grievances")
 async def queue(
     response: Response,
     status: Literal["open", "resolved", "rejected"] | None = None,
@@ -335,7 +357,7 @@ async def queue(
         {**r, "decide_by": r["created_at"] + timedelta(days=DECIDE_WITHIN_DAYS)} for r in rows]}
 
 
-@router.patch("/api/v1/admin/grievances/{ref}", include_in_schema=False)
+@admin.patch("/api/v1/admin/grievances/{ref}")
 async def decide(ref: str, body: Decision, actor: str = Depends(require_admin_user), db: AsyncSession = Depends(get_db)):
     """Open → resolved | rejected, once. Recorded against the founder in the
     same transaction, committed, and only then emailed to the complainant."""

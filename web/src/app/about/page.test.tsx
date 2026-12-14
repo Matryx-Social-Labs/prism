@@ -31,7 +31,7 @@ const quoted = () =>
     sources: [src("a1", "Mint"), src("a2", "The Hindu"), src("a3", "Reuters")],
     lens_briefs: { reader: "The council voted to widen the road. Traders said they were not consulted. The decision matters because it reopens a 2019 plan." },
     lens_points: { reader: ["Whether the plan is notified"] },
-    claims: [{ speaker: "Anita Dipke", role: "Karnataka Urban Development Minister", claims: [{ quote_text: "We were receiving proposals from every ward", quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "https://m.example/a1", published_at: null }] }],
+    claims: [{ speaker: "Anita Dipke", role: "Karnataka Urban Development Minister", languages: [], claims: [{ id: "c1", quote_text: "We were receiving proposals from every ward", quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "https://m.example/a1", published_at: null, context_before: "", context_after: "", also_in: [], translated: false, speech: "direct" }] }],
   });
 
 beforeEach(() => {
@@ -68,7 +68,7 @@ describe("/about — how Prism works, on one live story", () => {
     // Eight steps, in order, in the rail.
     const rail = screen.getByRole("navigation", { name: "Steps" });
     expect(within(rail).getAllByRole("link").map((a) => a.textContent?.replace(/^\d+/, ""))).toEqual([
-      "Reports come in", "One record", "Who covered it", "Who said what", "The brief", "Read it through a lens", "Ask the record", "What Prism refuses", "The words it uses", "Who answers for it",
+      "Reports come in", "One story", "Who reported it", "Who said what", "Summary", "A closer reading", "Ask about this story", "What Prism refuses", "The words it uses", "Who answers for it",
     ]);
   });
 
@@ -83,7 +83,7 @@ describe("/about — how Prism works, on one live story", () => {
   it("still explains every step when the record is unreachable, and says so", async () => {
     fetchFeed.mockRejectedValue(new Error("offline"));
     render(await AboutPage());
-    expect(screen.getByText(/The live record is unavailable right now/)).toBeInTheDocument();
+    expect(screen.getByText(/Today’s stories cannot be loaded right now/)).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(8);
     expect(screen.getAllByText(/is not available in the current window/).length).toBeGreaterThan(0);
   });
@@ -110,15 +110,15 @@ describe("/about — how Prism works, on one live story", () => {
     const text = document.body.textContent!;
     expect(text).not.toMatch(/international press|the wires/);
     // The prose names none; the registry beside it renders whatever the lens API returns.
-    expect(screen.getByText(/A lens is a professional reading of the record/).textContent).not.toMatch(/markets|security/i);
+    expect(screen.getByText(/A closer reading says what a story means for one kind of work/).textContent).not.toMatch(/markets|security/i);
     expect(text).not.toMatch(/watchlists|alerts|model/i);
-    expect(text).toMatch(/What can be paid for is depth and convenience: every lens on every story and more questions\./);
+    expect(text).toMatch(/What can be paid for is depth and convenience: every reading on every story and more questions\./);
   });
 
   it("defines the words a record uses, and offers the structured ways to report a problem", async () => {
     fetchFeed.mockResolvedValue([]);
     render(await AboutPage());
-    for (const term of ["Monitored outlets", "Single source", "Prism\u2019s reading"]) expect(screen.getByText(term)).toBeInTheDocument();
+    for (const term of ["Outlets Prism reads", "One source so far", "Prism\u2019s reading"]) expect(within(document.getElementById("words")!).getByText(term)).toBeInTheDocument();
     const report = screen.getByRole("list", { name: "Report a problem" });
     const first = within(report).getAllByRole("link")[0];
     expect(first.getAttribute("href")).toBe("/grievance?kind=A+fact+is+wrong#complain");
@@ -134,7 +134,7 @@ describe("/about — how Prism works, on one live story", () => {
     const anchor = ORGANIZATION.correctionsPolicy.split("#")[1];
     expect(anchor).toBeTruthy();
     expect(document.getElementById(anchor)).not.toBeNull();
-    expect(screen.getByText(/written by machine, and says so/i)).toBeInTheDocument();
+    expect(screen.getByText(/headlines and summaries are written by software, and say so/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /hello@readprism\.news/i })).toBeInTheDocument();
   });
 });

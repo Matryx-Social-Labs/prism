@@ -10,12 +10,13 @@ from pathlib import Path
 
 import pytest
 import sentry_sdk
+import structlog
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sentry_sdk.transport import Transport
 
 from common import sentry
-from common.logging import get_logger, setup_logging
+from common.logging import REROUTED_LOGGERS, get_logger, setup_logging
 
 DSN = "https://k@o0.ingest.sentry.io/1"
 # Up here, not in the tests: an event carries the source lines around each frame
@@ -42,6 +43,9 @@ class _Capture(Transport):
 @pytest.fixture
 def events(monkeypatch):
     """`sentry.init("api")` with a DSN, through the capturing transport; the events it sent."""
+    root = logging.getLogger()
+    handlers, level, config = root.handlers[:], root.level, structlog.get_config()
+    own = [(lg, lg.handlers[:], lg.propagate) for lg in map(logging.getLogger, REROUTED_LOGGERS)]
     setup_logging()
     sent.clear()
     sentry._last_sent.clear()
@@ -51,6 +55,12 @@ def events(monkeypatch):
     yield sent
     sentry_sdk.get_client().close()
     sentry._last_sent.clear()
+    # What setup_logging() changed, back as it was, so no later test inherits this module's logging.
+    root.handlers = handlers
+    root.setLevel(level)
+    structlog.configure(**config)
+    for lg, lg_handlers, propagate in own:
+        lg.handlers, lg.propagate = lg_handlers, propagate
 
 
 def _flushed(events) -> list[dict]:
@@ -213,3 +223,15 @@ def test_two_of_our_call_sites_failing_in_one_library_line_are_two_reports(event
         except ValueError:
             get_logger("t").exception("handler_failed")
     assert len(_flushed(events)) == 2
+
+
+def test_a_uvicorn_error_routed_through_the_json_handler_still_reaches_sentry_whole(events):
+    # setup_logging sends uvicorn's loggers through the root handler (T-094), whose formatter
+    # drops exc_info from the line it prints; Sentry reads the record after it and needs it.
+    try:
+        1 / 0  # noqa: B018
+    except ZeroDivisionError:
+        logging.getLogger("uvicorn.error").exception("Exception in ASGI application")
+    (event,) = _flushed(events)
+    exc = event["exception"]["values"][-1]
+    assert exc["type"] == "ZeroDivisionError" and exc["stacktrace"]["frames"]

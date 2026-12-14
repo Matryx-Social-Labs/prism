@@ -6,19 +6,23 @@ creates a new one. Upserts entities, rebuilds the event projection, then
 runs perspective grouping + impact propagation and emits event.updates.
 """
 
+import asyncio
 import json
 import time
 import uuid
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
+from typing import NamedTuple
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import DBAPIError
 
 from common import subjects, timings
 from common.config import get_settings
 from common.countries import gdelt_country_to_iso
-from common.db import session_scope, wait_for_xact_lock
+from common.db import session_scope, sqlstate_in_chain, wait_for_xact_lock
 from common.entities import drop_source_names, source_name_slugs
 from common.llm import REASONING_OFF, structured_chat
 from common.logging import get_logger
@@ -41,12 +45,12 @@ from common.stream import get_redis
 from common.text import entity_slug, is_latin_text
 from correlation.briefs import available_lenses, persist_briefs, template_briefs
 from correlation.chronology import place_in_time
-from correlation.clustering import find_event
+from correlation.clustering import Match, _attaches, _scale, find_event
 from correlation.schemas import CorrelationResult, EventAnalysis
-from correlation.stories import assign_story
+from correlation.stories import assign_story, decide_in_shadow
 from correlation.threads import link_event_threads
 from correlation.variants import reconcile_on_attach
-from correlation.verify import article_block
+from correlation.verify import Candidate, article_block, event_blocks, judge_story, record
 
 logger = get_logger(__name__)
 
@@ -143,6 +147,7 @@ async def handle_enriched_item(payload: dict) -> None:
     enrichment_id = uuid.UUID(payload["enrichment_id"])
 
     session = None
+    event_id = None
     try:
         async with session_scope() as session:
             enrichment = await session.get(Enrichment, enrichment_id)
@@ -160,16 +165,25 @@ async def handle_enriched_item(payload: dict) -> None:
             ).scalar_one_or_none()
             if attached is not None:
                 event_id, is_new_event = attached, False
-            else:
+                if get_settings().prism_match == "optimistic":
+                    # Idempotent; heals the entities an optimistic attach's T3 left out.
+                    await _upsert_entities(session, attached, shared.get("entities") or [], article_id)
+            elif not await _optimistic_ready(session):
                 event_id, is_new_event = await _attach(session, article, enrichment, shared, article_id,
                                                        cve_ids_of(enrichment))
     finally:
         # The commit or rollback above is what releases the lock.
         await _record_match_lock(session, article_id)
+    if event_id is None:
+        event_id, is_new_event = await _attach_optimistic(article, enrichment, shared, article_id,
+                                                          cve_ids_of(enrichment))
 
     # Real-time path: rebuild the served projection (fast, DB-only) and publish so
     # the feed reflects the new coverage immediately — before any LLM runs.
     await _rebuild_projection(event_id)
+    # The founding has committed on both match paths, so the loop never reads an uncommitted record.
+    if is_new_event and get_settings().prism_story_loop != "off":
+        await mark_story_due(event_id)
     # The extractor wrote the Reader brief; a ticket opens with it rather than
     # paying for a live generation. A new event takes it; an event that has no
     # brief yet (single-source before this shipped, or wiped) takes it too. The
@@ -231,11 +245,22 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
     unique constraint on article_id (migration a7c3e91d4b28) makes the bad
     state unrepresentable even so (audit C3)."""
     await _take_match_lock(session)
+    inputs = await _match_inputs(session, article, enrichment, shared, article_id, cve_ids)
+    match = await find_event(session, **inputs)
+    event, is_new_event = await _write_attach(session, article, enrichment, shared, inputs, match)
+    await _upsert_entities(session, event.id, shared.get("entities") or [], article_id)
+    if is_new_event:
+        await _link_follow_up(session, article_id, event.id)
+    return event.id, is_new_event
+
+
+async def _match_inputs(session, article: Article, enrichment: Enrichment, shared: dict, article_id: uuid.UUID,
+                        cve_ids: list[str]) -> dict:
+    """find_event's keyword arguments for this article (both match paths)."""
     raw_item = await session.get(RawItem, article.raw_item_id)
     title = raw_item.title if raw_item else "(untitled)"
     url = (raw_item.url_canonical or raw_item.url) if raw_item else None
     published_at = raw_item.published_at if raw_item else None
-    classification = (raw_item.classification or {}) if raw_item else {}
 
     embedding = await _first_chunk_embedding(session, article_id)
     # The outlet is not an actor in its own coverage: left in, `prajavani` was
@@ -246,24 +271,31 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
 
     gist = article.gist_embedding
     source = await session.get(Source, raw_item.source_id) if raw_item else None
-    match = await find_event(
-        session,
-        cve_ids=cve_ids,
-        url=url,
-        title=title,
-        published_at=published_at,
-        embedding=embedding,
-        entity_slugs=entity_slugs or None,
-        gist=[float(v) for v in gist] if gist is not None else None,
-        verify_block=article_block(
+    return {
+        "cve_ids": cve_ids,
+        "url": url,
+        "title": title,
+        "published_at": published_at,
+        "embedding": embedding,
+        "entity_slugs": entity_slugs or None,
+        "gist": [float(v) for v in gist] if gist is not None else None,
+        "verify_block": article_block(
             source=source.slug if source else "unknown",
             published_at=published_at,
             headline=english_headline(shared) or title,
             summary=enrichment.summary or "",
         ),
-        article_id=article_id,
-    )
+        "article_id": article_id,
+    }
 
+
+async def _write_attach(session, article: Article, enrichment: Enrichment, shared: dict, inputs: dict,
+                        match: Match | None) -> tuple[Event, bool]:
+    """The membership: into the matched record, or a new record founded on this
+    article. Returns (event, is_new_event); the caller links a follow-up."""
+    raw_item = await session.get(RawItem, article.raw_item_id)  # identity map: no query on the legacy path
+    title, embedding = inputs["title"], inputs["embedding"]
+    classification = (raw_item.classification or {}) if raw_item else {}
     if match is not None:
         event = await session.get(Event, match.event_id)
         is_new_event = False
@@ -290,17 +322,221 @@ async def _attach(session, article: Article, enrichment: Enrichment, shared: dic
     session.add(
         EventMembership(
             event_id=event.id,
-            article_id=article_id,
+            article_id=inputs["article_id"],
             match_type=match.match_type if match else "new_event",
             match_score=match.match_score if match else None,
             is_survivor=is_new_event,
         )
     )
+    return event, is_new_event
 
-    await _upsert_entities(session, event.id, shared.get("entities") or [], article_id)
-    if is_new_event:
-        await _link_follow_up(session, article_id, event.id)
-    return event.id, is_new_event
+
+# ── PRISM_MATCH=optimistic (T-010): the judges run with no lock held ──
+
+MATCH_ATTEMPTS = 2  # the first try and one retry (design point 3)
+ENTITY_ATTEMPTS = 3
+RETRYABLE = {"40P01", "40001"}  # deadlock detected, serialization failure
+EXACT_TIERS = frozenset({"cve_id", "url_exact"})  # legacy attaches on these without asking Jev
+SEQ_PROBE_INTERVAL_S = 60
+_seq_migrated = False
+_seq_probed_at = float("-inf")  # time.monotonic() of the last probe that found no column
+_fallback_warned: set[str] = set()
+
+
+async def _optimistic_ready(session) -> bool:
+    """PRISM_MATCH=optimistic, and it can run: it needs Jev's word on every
+    attach (verify mode `confirm`) and event_memberships.seq (only the API
+    migrates, so a worker can boot first). Otherwise legacy runs, and says so."""
+    settings = get_settings()
+    if settings.prism_match != "optimistic":
+        return False
+    if settings.prism_event_verify != "confirm":
+        return _fall_back("event_verify_not_confirm")
+    global _seq_migrated, _seq_probed_at
+    if not _seq_migrated and time.monotonic() - _seq_probed_at >= SEQ_PROBE_INTERVAL_S:
+        _seq_probed_at = time.monotonic()
+        _seq_migrated = (
+            await session.execute(text("SELECT 1 FROM information_schema.columns "
+                                       "WHERE table_name = 'event_memberships' AND column_name = 'seq'"))
+        ).first() is not None
+    return True if _seq_migrated else _fall_back("no_seq_column")
+
+
+def _fall_back(reason: str) -> bool:
+    """Legacy runs instead; said once per process per reason, not per article."""
+    if reason not in _fallback_warned:
+        _fallback_warned.add(reason)
+        logger.warning("optimistic_match_unavailable_running_legacy", reason=reason)
+    return False
+
+
+async def _max_seq(session) -> int:
+    """The highest membership seq committed. Every seq is taken under the match
+    lock, so anything committed after this read has a higher one — which holds
+    only under READ COMMITTED (a fresh snapshot per statement): asserted."""
+    s0, isolation = (
+        await session.execute(text("SELECT coalesce(max(seq), 0), current_setting('transaction_isolation') "
+                                   "FROM event_memberships"))
+    ).one()
+    if isolation != "read committed":
+        raise RuntimeError(f"optimistic attach needs READ COMMITTED isolation, got {isolation}")
+    return s0
+
+
+async def _attach_optimistic(article: Article, enrichment: Enrichment, shared: dict, article_id: uuid.UUID,
+                             cve_ids: list[str]) -> tuple[uuid.UUID, bool]:
+    """Legacy's decisions with the match lock held for SQL only (T-010).
+    T1, no lock: s0, then find_event (the judge, the band). T2, under the lock:
+    any membership after s0 this attempt did not judge that shares the gist
+    floor, the URL or a CVE is a rival; none → attach or found and commit; some
+    → release, judge only them, retry once. T3, no lock: the entities."""
+    judged: set[uuid.UUID] = set()
+    async with session_scope() as session:
+        s0 = await _max_seq(session)  # first: anything committed after it is judged or a rival
+        inputs = await _match_inputs(session, article, enrichment, shared, article_id, cve_ids)
+        match = await find_event(session, **inputs, judged=judged)
+    if match is not None:
+        judged.add(match.event_id)
+    for attempt in range(1, MATCH_ATTEMPTS + 1):
+        done, rivals, match = await _commit_or_rivals(
+            article, enrichment, shared, inputs, s0, judged, match, last=attempt == MATCH_ATTEMPTS)
+        if done is not None:
+            break
+        match, answered = await _judge_rivals(inputs, rivals, match)
+        judged.update(answered)  # a rival the judge never answered on stays a rival
+    await _upsert_entities_retried(done[0], shared.get("entities") or [], article_id)
+    return done
+
+
+async def _commit_or_rivals(article: Article, enrichment: Enrichment, shared: dict, inputs: dict, s0: int,
+                            judged: set[uuid.UUID], match: Match | None, *, last: bool):
+    """One T2, SQL only, under the match lock. Returns (result, rivals, match):
+    the result when the article is attached, else the rivals to judge and the
+    target still in hand. s0 stays T1's: a rival the judge answered on is out
+    by `judged`, and one it never answered on must still count. On the last
+    attempt it attaches to the verified, unmerged target in hand whatever is
+    still racing, and founds a record only when none is (ruling 2026-12-10)."""
+    article_id = inputs["article_id"]
+    session = None
+    try:
+        async with session_scope() as session:
+            await _take_match_lock(session)
+            attached = (
+                await session.execute(select(EventMembership.event_id).where(EventMembership.article_id == article_id))
+            ).scalar_one_or_none()
+            if attached is not None:  # another delivery of this article got here first
+                return (attached, False), [], match
+            rivals = await _rivals(session, s0, gist=inputs["gist"], url=inputs["url"], cve_ids=inputs["cve_ids"],
+                                   judged=judged)
+            rivals, match = await _target_in_hand(session, match, rivals)
+            if rivals and not last:
+                return None, rivals, match
+            event, is_new_event = await _write_attach(session, article, enrichment, shared, inputs, match)
+            if is_new_event:
+                await _link_follow_up(session, article_id, event.id)
+            if rivals:
+                logger.warning("optimistic_attach_with_unjudged_rivals", article_id=str(article_id),
+                               rivals=len(rivals), target=str(match.event_id) if match else None,
+                               founded=is_new_event)
+            return (event.id, is_new_event), [], match
+    finally:
+        await _record_match_lock(session, article_id)  # held_ms: this T2's SQL only
+
+
+async def _target_in_hand(session, match: Match | None,
+                          rivals: list[uuid.UUID]) -> tuple[list[uuid.UUID], Match | None]:
+    """The rivals that still count and the target after any fold since T1. A
+    folded target is carried to its survivor on the merge's word, never
+    dropped: dropped, a failed rival judge left nothing in hand and the article
+    founded a duplicate. An exact-key target (legacy never asks Jev) outranks
+    every rival, so none is judged."""
+    if match is None:
+        return rivals, None
+    survivor, seen = None, {match.event_id}
+    while (nxt := (await session.execute(text("SELECT merged_into FROM events WHERE id = :e"),
+                                         {"e": str(survivor or match.event_id)})).scalar_one_or_none()) is not None \
+            and nxt not in seen:
+        survivor = nxt
+        seen.add(nxt)
+    if survivor is not None:
+        match = Match(event_id=survivor, match_type=match.match_type, match_score=match.match_score)
+    return ([] if match.match_type in EXACT_TIERS else rivals), match
+
+
+async def _rivals(session, s0: int, *, gist: list[float] | None, url: str | None, cve_ids: list[str],
+                  judged: set[uuid.UUID]) -> list[uuid.UUID]:
+    """Unmerged records that gained a member after s0, not judged in this
+    attempt, whose member ARTICLE is inside the gist floor or shares the
+    canonical URL or a CVE id. The article, not the record's projection: that
+    is rebuilt only after the commit."""
+    keys, params = [], {"s0": s0, "judged": [str(j) for j in judged]}
+    floor = _scale().get("gist_candidate")
+    if gist is not None and floor is not None:
+        keys.append("a.gist_embedding <=> CAST(:vec AS vector) <= :floor")
+        params |= {"vec": "[" + ",".join(f"{v:.6f}" for v in gist) + "]", "floor": floor}
+    if url:
+        keys.append("coalesce(ri.url_canonical, ri.url) = :url")
+        params["url"] = url
+    if cve_ids:
+        keys.append("jsonb_exists_any(en.lens_fields -> 'cyber' -> 'cve_ids', CAST(:cves AS text[]))")
+        params["cves"] = list(cve_ids)
+    if not keys:
+        return []
+    rows = await session.execute(
+        text(
+            f"""
+            SELECT DISTINCT m.event_id
+            FROM event_memberships m
+            JOIN events e ON e.id = m.event_id AND e.merged_into IS NULL
+            JOIN articles a ON a.id = m.article_id
+            JOIN raw_items ri ON ri.id = a.raw_item_id
+            LEFT JOIN enrichments en ON en.article_id = a.id
+            WHERE m.seq > :s0 AND NOT m.event_id = ANY(CAST(:judged AS uuid[]))
+              AND ({" OR ".join(keys)})
+            ORDER BY m.event_id
+            """
+        ),
+        params,
+    )
+    return [r.event_id for r in rows]
+
+
+async def _judge_rivals(inputs: dict, rivals: list[uuid.UUID],
+                        match: Match | None) -> tuple[Match | None, set[uuid.UUID]]:
+    """The retry's one Jev call, outside the lock, on the rivals only: the
+    target (the best that Jev alone would attach, when it is surer) and the
+    rivals Jev answered on."""
+    article_id = inputs["article_id"]
+    async with session_scope() as session:
+        blocks = await event_blocks(session, rivals, near=inputs["gist"])
+        try:
+            verdicts, model, _ = await judge_story(article_id=article_id, block=inputs["verify_block"],
+                                                   candidates=[Candidate(e, None) for e in rivals], blocks=blocks)
+        except Exception as exc:  # noqa: BLE001 — network only, as clustering._verified: an unjudged rival is refused
+            logger.warning("optimistic_rival_judge_failed", article_id=str(article_id), unjudged=len(rivals),
+                           error=str(exc)[:160] or type(exc).__name__)
+            return match, set()
+        await record(session, article_id=article_id, scored=verdicts, model=model, mode="confirm")
+    answered = {v.candidate.event_id for v in verdicts}
+    best = max((v for v in verdicts if _attaches(v, set())), key=lambda v: v.same, default=None)
+    if best is None or (match is not None and best.same <= match.match_score):
+        return match, answered
+    return Match(event_id=best.candidate.event_id, match_type="verified", match_score=best.same), answered
+
+
+async def _upsert_entities_retried(event_id: uuid.UUID, entities: list[dict], article_id: uuid.UUID) -> None:
+    """T3: the entities in their own transaction, a deadlock or serialization
+    failure retried; the last one raises so the stream redelivers, and the
+    redelivery (already attached) upserts them again."""
+    for attempt in range(1, ENTITY_ATTEMPTS + 1):
+        try:
+            async with session_scope() as session:
+                await _upsert_entities(session, event_id, entities, article_id)
+            return
+        except DBAPIError as exc:
+            if attempt == ENTITY_ATTEMPTS or not sqlstate_in_chain(exc, RETRYABLE):
+                raise
+            logger.warning("entity_upsert_retry", article_id=str(article_id), attempt=attempt)
 
 
 async def _link_follow_up(session, article_id: uuid.UUID, event_id: uuid.UUID) -> None:
@@ -341,9 +577,37 @@ async def _link_follow_up(session, article_id: uuid.UUID, event_id: uuid.UUID) -
 # ── Deferred analysis: real-time attach above, debounced LLM analysis here ──
 
 DIRTY_KEY = "dirty:events"
+STORY_KEY = "dirty:stories"  # new records for the story loop (PRISM_STORY_LOOP), due at once
+STORY_RETRY_KEY = "dirty:story_retry"  # placements that raised, retried in every PRISM_STORY_LOOP mode
 ANALYSIS_DEBOUNCE_S = 90  # coalesce a burst of coverage for one story into one pass
-ANALYSIS_RETRY_BACKOFF_S = 300  # re-queue a failed analysis this far out (self-heals credit stalls)
+RETRY_BACKOFF_S = 300  # _requeue: the first retry's delay, doubling
+MAX_RETRIES = 8
 SWEEP_BATCH = 20
+
+
+class _QueueLogs(NamedTuple):
+    """A queue's log and timing names, spelled out so each can be grepped."""
+
+    claimed: str
+    queue_age: str
+    failed: str
+    requeue_failed: str
+    abandoned: str
+
+
+ANALYSIS_LOGS = _QueueLogs("analysis_claimed", "analysis.queue_age", "deferred_analysis_failed",
+                           "analysis_requeue_failed", "analysis_abandoned")
+STORY_LOGS = _QueueLogs("story_claimed", "story.queue_age", "deferred_story_failed",
+                        "story_requeue_failed", "story_abandoned")
+STORY_RETRY_LOGS = _QueueLogs("story_retry_claimed", "story_retry.queue_age", "story_retry_failed",
+                              "story_retry_requeue_failed", "story_retry_abandoned")
+# queue_unplaced: a live record this old with no story_events row lost its placement.
+UNPLACED_AFTER_S = 3600
+UNPLACED_WINDOW_H = 72  # by last_updated_at (ix_events_last_updated); older orphans need tools/assign_stories
+UNPLACED_BATCH = 50
+# Each retry holds the stories lock through a 5-10 s search: spread a pass out, not back to back.
+UNPLACED_STAGGER_S = 30
+UNPLACED_NAMED = 10  # ids on the alert, so a record that ages out of the window was named
 
 
 async def mark_event_dirty(event_id: uuid.UUID) -> None:
@@ -356,35 +620,133 @@ async def mark_event_dirty(event_id: uuid.UUID) -> None:
         logger.exception("mark_event_dirty_failed", event_id=str(event_id))
 
 
+async def mark_story_due(event_id: uuid.UUID) -> None:
+    """Queue a new record for the story loop, due now. A failed mark leaves the
+    record to the analysis' own assign_story, 90 s later."""
+    try:
+        await get_redis().zadd(STORY_KEY, {str(event_id): time.time()}, nx=True)
+    except Exception:  # noqa: BLE001 — never fail ingest on the mark
+        logger.exception("mark_story_due_failed", event_id=str(event_id))
+
+
 async def run_due_analyses() -> int:
     """Drain events whose debounce has elapsed and analyze each once."""
-    redis = get_redis()
+    return await _drain(DIRTY_KEY, ANALYSIS_LOGS, analyze_event_now)
+
+
+async def run_due_stories() -> int:
+    """Place the records the story loop has queued (PRISM_STORY_LOOP)."""
+    return await _drain(STORY_KEY, STORY_LOGS, _place_early)
+
+
+async def run_story_retries() -> int:
+    """Retry the placements that raised (analyze_event_now, queue_unplaced)."""
+    return await _drain(STORY_RETRY_KEY, STORY_RETRY_LOGS, _place_now)
+
+
+async def _place_now(event_id: uuid.UUID) -> None:
+    async with session_scope() as session:
+        await assign_story(session, event_id)  # once per record; a no-op when placed or PRISM_STORIES=off
+
+
+async def queue_unplaced() -> int:
+    """Queue for a retry the live records older than UNPLACED_AFTER_S that have no
+    story, and say so at error level (Sentry): what a failed retry, a lost queue item
+    or a crash left behind. The index range on last_updated_at bounds the scan; each
+    row is one probe of story_events' primary key."""
+    if get_settings().prism_stories not in ("shadow", "live"):
+        return 0
+    async with session_scope() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT e.id, extract(epoch FROM now() - e.first_seen_at) AS age_s, "
+                    "count(*) OVER () AS total FROM events e "
+                    "WHERE e.last_updated_at >= now() - make_interval(hours => :window) "
+                    "AND e.first_seen_at < now() - make_interval(secs => :after) "
+                    "AND e.merged_into IS NULL "
+                    "AND NOT EXISTS (SELECT 1 FROM story_events se WHERE se.event_id = e.id) "
+                    "ORDER BY e.first_seen_at LIMIT :n"
+                ),
+                {"window": UNPLACED_WINDOW_H, "after": UNPLACED_AFTER_S, "n": UNPLACED_BATCH},
+            )
+        ).all()
+    if not rows:
+        return 0
+    # Before the zadd: Redis being down must not lose the alert.
+    logger.error("stories_unplaced", count=rows[0].total, oldest_s=round(rows[0].age_s),
+                 event_ids=[str(r.id) for r in rows[:UNPLACED_NAMED]])
     now = time.time()
-    due = await redis.zrangebyscore(DIRTY_KEY, 0, now, start=0, num=SWEEP_BATCH, withscores=True)
+    # NX: an item already backing off keeps its delay.
+    await get_redis().zadd(STORY_RETRY_KEY, {str(r.id): now + i * UNPLACED_STAGGER_S for i, r in enumerate(rows)},
+                           nx=True)
+    return len(rows)
+
+
+async def _drain(key: str, logs: _QueueLogs, work: Callable[[uuid.UUID], Awaitable[object]]) -> int:
+    """Claim each due item of the `key` queue and run `work` on it, one at a time."""
+    redis = get_redis()
+    due = await redis.zrangebyscore(key, 0, time.time(), start=0, num=SWEEP_BATCH, withscores=True)
     done = 0
     for raw, due_at in due:
         eid = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
-        if not await redis.zrem(DIRTY_KEY, eid):
+        if not await redis.zrem(key, eid):
             continue  # another sweeper claimed it
         queue_age_ms = (time.time() - due_at) * 1000
-        logger.info("analysis_claimed", event_id=eid, queue_age_ms=round(queue_age_ms, 1))
-        await timings.observe("analysis.queue_age", queue_age_ms)
+        logger.info(logs.claimed, event_id=eid, queue_age_ms=round(queue_age_ms, 1))
+        await timings.observe(logs.queue_age, queue_age_ms)
         try:
-            await analyze_event_now(uuid.UUID(eid))
-            done += 1
-        except Exception:
-            logger.exception("deferred_analysis_failed", event_id=eid)
-            # The event was already claimed (zrem above), so a transient failure — LLM
-            # timeout, or credits exhausted mid-run — would otherwise leave it PERMANENTLY
-            # un-analyzed (no perspectives/briefs) unless a new member happens to join.
-            # Re-queue with backoff so it retries and self-heals when the LLM recovers.
-            # ponytail: unbounded retry every ANALYSIS_RETRY_BACKOFF_S; add a cap only if a
-            # poison event ever loops (the deferred_analysis_failed log will show it).
+            await work(uuid.UUID(eid))
+        except asyncio.CancelledError:  # shutdown: the claimed item goes back, due now
             try:
-                await redis.zadd(DIRTY_KEY, {eid: now + ANALYSIS_RETRY_BACKOFF_S}, nx=True)
-            except Exception:
-                logger.exception("analysis_requeue_failed", event_id=eid)
+                await redis.zadd(key, {eid: time.time()}, nx=True)
+            except Exception:  # noqa: BLE001 — the cancel must win, or shutdown hangs
+                logger.exception(logs.requeue_failed, event_id=eid, step="cancel")
+            raise
+        except Exception:
+            logger.exception(logs.failed, event_id=eid)
+            await _requeue(key, logs, eid)
+            continue
+        done += 1
+        try:
+            await redis.hdel(f"{key}:attempts", eid)
+        except Exception:  # noqa: BLE001 — a stale count only shortens a later retry run
+            logger.exception(logs.requeue_failed, event_id=eid, step="clear_attempts")
     return done
+
+
+async def _requeue(key: str, logs: _QueueLogs, eid: str) -> None:
+    """The item was claimed (zrem), so a transient failure (an LLM timeout, credits
+    exhausted mid-run) would leave it undone for good: retry it after
+    RETRY_BACKOFF_S, doubling, and after MAX_RETRIES (~21 h) drop it. A dropped
+    analysis runs again only if another member joins the record (mark_event_dirty);
+    with none, the error line is its only trace. A dropped placement was already
+    made by the analysis' assign_story; a dropped retry is queued again by
+    queue_unplaced's next pass."""
+    attempts_key = f"{key}:attempts"
+    try:
+        redis = get_redis()
+        attempts = await redis.hincrby(attempts_key, eid, 1)
+        if attempts > MAX_RETRIES:
+            await redis.hdel(attempts_key, eid)
+            logger.error(logs.abandoned, event_id=eid, attempts=attempts)
+            return
+        await redis.zadd(key, {eid: time.time() + RETRY_BACKOFF_S * 2 ** (attempts - 1)}, nx=True)
+    except Exception:
+        logger.exception(logs.requeue_failed, event_id=eid)
+
+
+async def _place_early(event_id: uuid.UUID) -> None:
+    """The story loop: on, place the record now (a failed judge is retried, not
+    founded); shadow, only decide and remember."""
+    loop = get_settings().prism_story_loop
+    if loop == "off":
+        return  # queued before the flag went off; the analysis places it
+    async with session_scope() as session:
+        if loop == "on":
+            await assign_story(session, event_id, strict=True)
+        else:
+            await decide_in_shadow(session, event_id)
 
 
 async def analysis_queue() -> dict | None:
@@ -405,11 +767,11 @@ async def analysis_queue() -> dict | None:
 async def analyze_event_now(event_id: uuid.UUID) -> None:
     """The deferred work: the record's story, perspectives/impacts/briefs + thread linking + republish."""
     try:
-        async with session_scope() as session:
-            await assign_story(session, event_id)  # once per record; a no-op when placed or PRISM_STORIES=off
+        await _place_now(event_id)
     except Exception:
-        # Stories are additive; never fail analysis over them. The backfill tool places it later.
+        # Stories are additive; never fail analysis over them. Retried with the queues' back-off.
         logger.exception("story_assign_failed", event_id=str(event_id))
+        await _requeue(STORY_RETRY_KEY, STORY_RETRY_LOGS, str(event_id))
     has_news, ran_llm = await _analyze_event(event_id)
     if has_news and ran_llm:
         try:
@@ -439,15 +801,16 @@ async def _upsert_entities(
     session, event_id: uuid.UUID, entities: list[dict], article_id: uuid.UUID
 ) -> None:
     blocked = await source_name_slugs(session)
+    kept: dict[str, tuple[str, dict]] = {}
     for extracted in entities[:15]:
         name = (extracted.get("name") or "").strip()
-        if not name:
-            continue
         # Filtered here as well as at the gate: an outlet that reaches the graph
         # becomes a cast name, and `tv9kannada` led a live trending story.
-        if entity_slug(name) in blocked:
-            continue
-        slug = entity_slug(name)
+        if name and entity_slug(name) not in blocked:
+            kept.setdefault(entity_slug(name), (name, extracted))
+    # One insert per slug, in slug order: two attaches upserting overlapping
+    # casts at once take the rows' locks in the same order, so never deadlock.
+    for slug, (name, extracted) in sorted(kept.items()):
         stmt = (
             pg_insert(Entity)
             .values(
@@ -509,6 +872,16 @@ async def _upsert_entities(
         await session.execute(link)
 
 
+async def _lock_record(session, event_id: uuid.UUID) -> None:
+    """The record's row, before a rebuild reads its members: two rebuilds of one
+    record interleaved let the stale write win. The row, not an advisory key:
+    merge.apply holds it FOR UPDATE and then rebuilds in the same transaction,
+    so a separate projection lock deadlocked against the rebuild's own UPDATE of
+    the row. NO KEY: a membership insert's foreign-key check is not held up.
+    Lock order is global → record; nothing takes the match lock after a row."""
+    await session.execute(text("SELECT 1 FROM events WHERE id = :e FOR NO KEY UPDATE"), {"e": str(event_id)})
+
+
 async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool = True) -> None:
     """Merge member enrichments into the served projection. `touch=False`
     leaves last_updated_at alone — a backfill re-deriving the record is not news.
@@ -521,6 +894,7 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
     survivor inside the merge so the fold and the counts commit together.
     """
     async with nullcontext(session) if session is not None else session_scope() as session:
+        await _lock_record(session, event_id)
         rows = (
             await session.execute(
                 text(
@@ -817,9 +1191,10 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         event_sector = event.sector if event else None
         event_regions = list(event.regions or []) if event else []
         event_projection = dict(event.projection or {}) if event else {}
-        has_perspectives = (
+        # The marker the analysis writes, or rows an analysis wrote before it existed.
+        analysed = "analysed_members" in event_projection or (
             await session.execute(
-                text("SELECT 1 FROM perspectives WHERE event_id = :eid LIMIT 1"),
+                text("SELECT 1 FROM perspectives WHERE event_id = :eid LIMIT 1"),  # perspectives: dropped in T-028
                 {"eid": str(event_id)},
             )
         ).first() is not None
@@ -834,7 +1209,7 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
     if has_news and len(members) < MIN_SOURCES_FOR_ANALYSIS:
         return has_news, False
 
-    if len(members) not in REGEN_TIERS and has_perspectives:
+    if len(members) not in REGEN_TIERS and analysed:
         return has_news, False  # between tiers: keep the existing analysis
 
     briefs: dict = {}
@@ -932,6 +1307,20 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
     except Exception:
         # Briefs are additive; never fail the correlation stage over them.
         logger.exception("pipeline_briefs_failed", event_id=str(event_id))
+        return has_news, True  # unmarked: the next member retries the analysis
+    # Marked once everything it produced is stored, never when it produced nothing:
+    # an empty analysis retries on the next member. Unlike the old rows check, a
+    # result with impacts or briefs and no perspectives counts as analysed (it was
+    # re-bought on every member before).
+    if result.perspectives or result.impacts or briefs:
+        async with session_scope() as session:
+            await session.execute(
+                text(
+                    "UPDATE events SET projection = COALESCE(projection, '{}'::jsonb) "
+                    "|| jsonb_build_object('analysed_members', CAST(:n AS int)) WHERE id = :eid"
+                ),
+                {"n": len(members), "eid": str(event_id)},
+            )
     return has_news, True
 
 
@@ -971,7 +1360,7 @@ def _deterministic_correlation(members) -> CorrelationResult:
 
 
 # Folds observed are one hop; this is a corruption guard, not a limit. Mirrors the
-# bound `api/routes/trending.py` puts on the story merge chain, and for the same
+# bound `api/queries/stories.py` puts on the story merge chain, and for the same
 # reason: a cycle would hang the caller rather than fail.
 _MAX_ENTITY_MERGE_HOPS = 8
 

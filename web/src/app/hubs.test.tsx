@@ -17,6 +17,8 @@ import { generateMetadata as subjectMetadata } from "@/app/subject/[...path]/pag
 import { metadata as feedLayout } from "@/app/feed/layout";
 import { metadata as trendingLayout } from "@/app/trending/layout";
 
+/** As CI's test build sees the API: nothing listening at localhost:8000. */
+const refusal = () => new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 const HUBS = {
@@ -48,7 +50,8 @@ const ARCHIVE = {
 let entityFetches = 0;
 function stubApi() {
   entityFetches = 0;
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | Request) => {
+    const url = typeof input === "string" ? input : input.url; // fetchFeed's typed client (T-032) sends a Request
     if (url.includes("/api/v1/regions/hubs")) return json(HUBS);
     if (url.includes("/api/v1/archive")) return json(ARCHIVE);
     if (url.includes("/api/v1/subjects")) return json({ roots: [], nodes: [{ path: "civic", slug: "civic", label: "Civic & Safety", depth: 1, story_count: 412 }] });
@@ -67,7 +70,11 @@ beforeEach(() => {
   stubApi();
   permanentRedirect.mockClear();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 const html = async (el: Promise<React.ReactElement>) => new DOMParser().parseFromString(renderToString(await el), "text/html");
 
@@ -81,9 +88,14 @@ describe("the sitemap offers a hub or a day only when it asks to be indexed", ()
     expect(urls).not.toContain("/feed/2026-09-25"); // not read
   });
 
-  it("still serves both indexes when the API cannot answer, and no hub or day it cannot vouch for", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("api down"); }));
+  // At request time the sitemap throws instead, so the last good copy stays (sitemap.test.ts).
+  it("at build, still serves both indexes when the API cannot answer, and no hub or day it cannot vouch for", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    // As CI's test build sees it: nothing listening. An API that answers badly fails the build instead (sitemap.test.ts).
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }); }));
     const urls = (await sitemap()).map((e) => new URL(e.url).pathname);
+    expect(log).toHaveBeenCalledOnce();
     expect(urls).toEqual(expect.arrayContaining(["/state", "/archive"]));
     expect(urls.filter((u) => u.startsWith("/state/") || /^\/feed\/\d/.test(u))).toEqual([]);
   });
@@ -96,8 +108,8 @@ describe("/state — every hub by name, never ranked", () => {
     expect(link("Karnataka").getAttribute("href")).toBe("/state/karnataka");
     expect(link("Karnataka").getAttribute("rel")).toBeNull();
     expect(link("Assam").getAttribute("rel")).toBe("nofollow");
-    expect(link("Assam").parentElement?.textContent).toContain("16 records");
-    expect(link("Assam").parentElement?.textContent).toContain("fewer than 20 records in 30 days");
+    expect(link("Assam").parentElement?.textContent).toContain("16 stories");
+    expect(link("Assam").parentElement?.textContent).toContain("fewer than 20 stories in 30 days");
     expect(link("Karnataka").parentElement?.textContent).not.toContain("fewer than");
     // States alphabetically (Assam before Karnataka whatever the counts), union territories apart.
     const states = [...doc.querySelectorAll('section[aria-labelledby="states"] a')].map((a) => a.textContent);
@@ -107,10 +119,11 @@ describe("/state — every hub by name, never ranked", () => {
   });
 
   it("prints Not counted yet, never 0, when the counts cannot be read", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("api down"); }));
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw refusal(); }));
     const text = (await html(StatesIndex())).body.textContent!;
     expect(text).toContain("Not counted yet");
-    expect(text).not.toMatch(/\b0 records/);
+    expect(text).not.toMatch(/\b0 stories/);
   });
 
   it("lists only the indexable hubs in its structured data", async () => {
@@ -136,6 +149,33 @@ describe("/archive — every day, and the days not read said so", () => {
     expect(day("2026-09-28")?.getAttribute("aria-label")).toMatch(/not complete$/);
     expect(day("2026-09-23")?.getAttribute("aria-label")).toMatch(/read in part$/);
     expect(day("2026-09-27")?.classList.contains("sc-cal__day--part")).toBe(false);
+  });
+});
+
+// The sitemap's rule (lib/build.ts): at build only a refused connection is "no API"
+// (CI's test build) and the page prerenders without counts; an API that answers
+// badly fails the build, so the last deployment's good page stays. At request time
+// an outage throws, so ISR keeps the last good copy instead of caching an empty one.
+describe.each([
+  ["/state", StatesIndex, "Not counted yet", "/api/v1/regions/hubs failed: 500"],
+  ["/archive", ArchiveIndexPage, "The archive could not load.", "/api/v1/archive failed: 500"],
+] as const)("%s when the API cannot answer", (_path, render, uncounted, failure) => {
+  it("fails the build when the API answers with an error", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    await expect(render()).rejects.toThrow(failure);
+  });
+
+  it("prerenders without counts at build when nothing is listening", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw refusal(); }));
+    expect((await html(render())).body.textContent).toContain(uncounted);
+  });
+
+  it("throws at request time, so the last good copy stays", async () => {
+    const down = new Error("api down");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw down; }));
+    await expect(render()).rejects.toBe(down);
   });
 });
 

@@ -24,6 +24,8 @@ pytestmark = pytest.mark.asyncio
 class FakeRedis:
     """Just enough Redis for `consume`: hand out messages once, record acks."""
 
+    broken = False
+
     def __init__(self, messages: list[tuple[str, dict]]):
         self._to_deliver = list(messages)
         self.acked: list[str] = []
@@ -43,6 +45,15 @@ class FakeRedis:
 
     async def xack(self, topic, group, entry_id):
         self.acked.append(entry_id)
+
+    async def zcard(self, k):
+        return 0  # no topic here is in an outage
+
+    async def zrem(self, k, m):
+        return None
+
+    def pipeline(self, transaction=False):
+        return _Pipe(self)
 
 
 async def _run(handler, messages, concurrency, monkeypatch, timeout=2.0):
@@ -302,45 +313,69 @@ class _Pipe:
 
 
 class _Redis(FakeRedis):
-    """Counters, sorted sets and SET NX EX against the test's clock."""
+    """Counters, sorted sets, SET NX EX and key expiry against the test's clock."""
 
     def __init__(self, clock, broken=False):
         super().__init__([])
         self.clock, self.broken = clock, broken
         self.kv, self.z, self.until, self.dead = {}, {}, {}, []
 
-    def pipeline(self, transaction=False):
-        return _Pipe(self)
+    def _live(self, k):
+        if self.until.get(k, float("inf")) <= self.clock[0]:
+            self.kv.pop(k, None)
+            self.z.pop(k, None)
+            self.until.pop(k, None)
 
     async def incr(self, k):
+        self._live(k)
         self.kv[k] = self.kv.get(k, 0) + 1
         return self.kv[k]
 
     async def expire(self, k, s):
+        self._live(k)
+        if k in self.kv or k in self.z:
+            self.until[k] = self.clock[0] + s
         return True
 
     async def delete(self, k):
+        self.until.pop(k, None)
+        self.z.pop(k, None)
         return self.kv.pop(k, None)
 
-    async def zadd(self, k, members):
-        self.z.setdefault(k, {}).update(members)
+    async def zadd(self, k, members, xx=False):
+        self._live(k)
+        z = self.z.setdefault(k, {})
+        z.update({m: t for m, t in members.items() if not xx or m in z})
 
     async def zrem(self, k, m):
+        self._live(k)
         return self.z.get(k, {}).pop(m, None)
 
     async def zremrangebyscore(self, k, lo, hi):
+        self._live(k)
         self.z[k] = {m: t for m, t in self.z.get(k, {}).items() if t > hi}
 
     async def zcard(self, k):
+        self._live(k)
         return len(self.z.get(k, {}))
 
     async def set(self, k, v, nx=False, ex=None, keepttl=False):
-        if nx and self.until.get(k, 0) > self.clock[0]:
+        self._live(k)
+        if nx and k in self.kv:
             return None
         self.kv[k] = v
         if ex:
             self.until[k] = self.clock[0] + ex
+        elif not keepttl:
+            self.until.pop(k, None)
         return True
+
+    async def get(self, k):
+        self._live(k)
+        return self.kv.get(k)
+
+    async def mget(self, keys):
+        return [await self.get(k) for k in keys]
 
     async def xpending_range(self, *a, **kw):
         return [{"times_delivered": 1}]
@@ -381,8 +416,8 @@ async def _fail(payload):
 
 
 async def _deliver(fake, handler, ids, topic="topic"):
-    for entry_id in ids:
-        await stream._handle_one(fake, topic, "g", handler, _m(entry_id))
+    for entry_id in [i for i in ids if i not in fake.acked]:  # an acked entry is never redelivered
+        await stream._handle_one(fake, topic, "g", handler, _m(entry_id, id=entry_id))
 
 
 def _failing_until(exc, times):
@@ -439,32 +474,36 @@ async def test_a_lone_poisoned_message_on_a_quiet_topic_is_dead_lettered(harness
 _MANY = [f"{i}-0" for i in range(12)]
 
 
+_REDELIVERY_S = stream.STALE_CLAIM_IDLE_MS / 1000
+
+
 async def test_an_outage_loses_nothing_and_is_reported_once_per_window(harness):
+    """Reported from ~10 min into the outage (its third redelivery), then once per 600 s."""
     clock, log, fake = harness
-    for delivery in range(1, 11):
+    for delivery in range(1, 5):
         await _deliver(fake, _fail, _MANY)
-        if delivery < 3:
-            assert log.errors == [], "a restart blip is not an outage"
-        clock[0] += 30  # all inside one 600 s throttle window
+        assert log.errors == ([] if delivery < 3 else ["handler_transient_outage"]), delivery
+        clock[0] += _REDELIVERY_S
     assert fake.dead == [] and fake.acked == []
-    assert log.errors == ["handler_transient_outage"]
-    clock[0] += 600
-    await _deliver(fake, _fail, _MANY[:1])
+    await _deliver(fake, _fail, _MANY)  # 1200 s in: the 600 s throttle has run out
     assert log.errors == ["handler_transient_outage"] * 2
 
 
 async def test_a_message_leaves_an_outage_short_of_the_limit(harness):
-    """Ten outage failures must not make its next ordinary blip a dead letter."""
+    """Five failures, four of them as the canary in an outage, must not make its next
+    ordinary blip a dead letter: its count is held three short of the limit."""
     clock, _, fake = harness
-    for _ in range(10):
-        await _deliver(fake, _fail, _MANY)
-        clock[0] += 30
+    four = _MANY[:4]
+    # Four failing is an outage; each is canary once per 4 x 300 s, so 0-0 fails in
+    # rounds 1, 2, 6, 10 and 14.
+    await _rounds(clock, fake, _fail, 14, ids=four)
+    assert fake.kv[f"transient:topic:{four[0]}"] == stream.TRANSIENT_OUTAGE_ALERT_AFTER
     clock[0] += stream.TRANSIENT_WINDOW_S  # the outage is over; the window is quiet
     for lone in range(1, 4):
         assert fake.dead == [], f"dead-lettered after {lone - 1} lone failures"
-        await _deliver(fake, _fail, _MANY[:1])
+        await _deliver(fake, _fail, four[:1])
         clock[0] += 330
-    assert len(fake.dead) == 1 and fake.acked == [_MANY[0]]
+    assert len(fake.dead) == 1 and fake.acked == [four[0]]
 
 
 async def test_a_flapping_outage_dead_letters_nothing(harness):
@@ -482,11 +521,11 @@ async def test_an_outage_across_restarts_loses_nothing(harness, monkeypatch):
     import importlib
 
     clock, log, fake = harness
-    for _ in range(10):
+    for _ in range(4):
         importlib.reload(stream)
         _patch(monkeypatch, clock, log)
         await _deliver(fake, _fail, _MANY)
-        clock[0] += 30
+        clock[0] += _REDELIVERY_S
     assert fake.dead == [] and fake.acked == []
     assert log.errors == ["handler_transient_outage"]
 
@@ -541,9 +580,9 @@ async def test_a_full_disk_across_a_topic_dead_letters_nothing(harness, form):
         raise form(pg.DiskFullError("could not resize shared memory segment: No space left on device"))
 
     clock, log, fake = harness
-    for _ in range(10):
+    for _ in range(4):
         await _deliver(fake, disk_full, _MANY)
-        clock[0] += 30
+        clock[0] += _REDELIVERY_S
     assert fake.dead == [] and fake.acked == []
     assert log.errors == ["handler_transient_outage"]
     assert log.fields[0]["cause"] == "DiskFullError"
@@ -562,3 +601,139 @@ async def test_a_server_that_cannot_serve_is_transient(cls, form):
 @pytest.mark.parametrize("cls", [pg.QueryCanceledError, pg.UniqueViolationError], ids=lambda c: c.__name__)
 async def test_a_statement_timeout_or_a_bad_row_is_not_transient(cls, form):
     assert not stream._is_transient(form(cls("the query's own fault")))
+
+
+# Held messages re-ran their paid work (T-025-d): during an outage every pending message was
+# redelivered every 300 s and re-ran its handler, paying again for an extraction before the
+# failing write. Now one message per redelivery window, the canary, runs; the rest are held.
+# And an outage ends: past OUTAGE_MAX_S a message that still fails is poison, not an outage.
+
+
+def _counting(fails):
+    """A handler that records each call and raises while `fails(payload)` says so."""
+    calls: list[dict] = []
+
+    async def handler(payload):
+        calls.append(payload)
+        if fails(payload):
+            raise pg.DiskFullError("could not resize shared memory segment: No space left on device")
+
+    return handler, calls
+
+
+async def _rounds(clock, fake, handler, n, ids=_MANY, step=_REDELIVERY_S):
+    for _ in range(n):
+        await _deliver(fake, handler, ids)
+        clock[0] += step
+
+
+async def test_an_hour_long_outage_runs_one_canary_per_window(harness):
+    clock, _, fake = harness
+    handler, calls = _counting(lambda p: True)
+    await _rounds(clock, fake, handler, 12)  # one hour, every message redelivered every 300 s
+    # The bound is 12 + 11 (once each, plus a canary per window); 144 before. Here: 4 failures
+    # open the outage, then one canary in each of the 12 windows.
+    assert len(calls) == 16, f"{len(calls)} paid calls"
+    assert fake.dead == [] and fake.acked == []
+
+
+async def test_held_messages_keep_the_outage_alive_past_its_window(harness):
+    """With redeliveries a little over 300 s apart only three canary failures fit in the
+    900 s window: without the holds the outage would lapse and every message re-run."""
+    clock, _, fake = harness
+    handler, calls = _counting(lambda p: True)
+    await _rounds(clock, fake, handler, 5, step=330)  # 1,650 s
+    before = len(calls)
+    await _rounds(clock, fake, handler, 1)
+    assert len(calls) - before == 1, "the outage lapsed while its messages were held"
+    assert fake.dead == [] and fake.acked == []
+
+
+async def test_a_canary_that_succeeds_lets_the_rest_drain(harness):
+    clock, _, fake = harness
+    down = [True]
+    handler, calls = _counting(lambda p: down[0])
+    await _rounds(clock, fake, handler, 2)
+    down[0], before = False, len(calls)
+    # The first comes before any canary has succeeded and is held; the rest drain behind the
+    # canary, and the held one at its next redelivery: two rounds, not one window per message.
+    await _rounds(clock, fake, handler, 2)
+    assert sorted(fake.acked) == sorted(_MANY) and len(calls) - before == 12
+    assert fake.dead == []
+
+
+async def test_a_poisoned_message_cannot_keep_the_canary_after_an_outage(harness):
+    """The oldest pending message is first in every reclaim. A poisoned one must not win
+    the canary every window and hold the healthy messages behind it for six hours."""
+    clock, _, fake = harness
+    down = [True]
+    handler, _ = _counting(lambda p: down[0] or p["id"] == "0-0")
+    ids = [f"{i}-0" for i in range(12)]
+    await _rounds(clock, fake, handler, 1, ids=ids)
+    down[0] = False  # the database is back; message 0 is poisoned
+    for _ in range(2):
+        await _deliver(fake, handler, ids)
+        clock[0] += _REDELIVERY_S
+    assert sorted(fake.acked) == sorted(ids[1:])
+
+
+@_FORMS
+@pytest.mark.parametrize("cls", [pg.ConfigurationLimitExceededError, pg.OutOfMemoryError], ids=["53400", "53200"])
+async def test_per_query_resource_errors_are_dead_lettered_when_the_outage_runs_out(harness, form, cls):
+    """53400 (temp_file_limit) and 53200 (lock memory) can be one query's own fault."""
+
+    async def resource(payload):
+        raise form(cls("temporary file size exceeds temp_file_limit"))
+
+    clock, log, fake = harness
+    start = clock[0]
+    while clock[0] - start < stream.OUTAGE_MAX_S:
+        await _deliver(fake, resource, _MANY)
+        assert fake.dead == [], f"dead-lettered {clock[0] - start:.0f} s in"
+        clock[0] += _REDELIVERY_S
+    for _ in range(2):  # by six hours plus one redelivery
+        await _deliver(fake, resource, _MANY)
+        clock[0] += _REDELIVERY_S
+    assert sorted(f["entry_id"] for _, f in fake.dead) == sorted(_MANY)
+    assert sorted(fake.acked) == sorted(_MANY)
+    assert log.errors.count("handler_failed") == 12
+
+
+async def test_a_second_outage_after_a_recovery_gets_its_own_six_hours(harness):
+    clock, _, fake = harness
+    down = [True]
+    handler, _ = _counting(lambda p: down[0])
+    await _rounds(clock, fake, handler, 60)  # five hours down
+    down[0] = False
+    await _rounds(clock, fake, handler, 2)
+    assert sorted(fake.acked) == sorted(_MANY)
+    clock[0] += stream.TRANSIENT_WINDOW_S  # quiet: the outage's clock lapses
+    down[0], fresh = True, [f"b{i}-0" for i in range(12)]
+    await _rounds(clock, fake, handler, 24, ids=fresh)  # two more hours down
+    assert fake.dead == [], "the second outage inherited the first one's clock"
+
+
+async def test_a_dead_letter_leaves_the_outage_set(harness):
+    """Messages acked for their own fault must not linger in the outage set: four of them
+    held a recovered topic in an outage, and holds kept its clock for a later outage."""
+    clock, _, fake = harness
+    down, bad = [True], {"0-0", "1-0", "2-0", "3-0"}
+    handler, _ = _counting(lambda p: down[0])
+
+    async def mixed(payload):
+        if payload["id"] in bad:
+            raise ValueError("bad payload")
+        await handler(payload)
+
+    await _rounds(clock, fake, handler, 1)  # the outage opens; 4-0 is its canary
+    down[0] = False
+    # 4-0 (already a canary) is held, 5-0 succeeds as canary, the rest drain; 0-0..3-0 dead.
+    await _rounds(clock, fake, mixed, 1, ids=_MANY[4:] + _MANY[:4])
+    assert sorted(f["entry_id"] for _, f in fake.dead) == sorted(bad)
+    await _rounds(clock, fake, mixed, 1, ids=_MANY[4:5])
+    assert "4-0" in fake.acked, "dead letters kept the recovered topic in an outage"
+    # A separate outage 40 min later runs its own six hours.
+    clock[0] += 40 * 60
+    down[0], fresh = True, [f"b{i}-0" for i in range(12)]
+    await _rounds(clock, fake, handler, int((stream.OUTAGE_MAX_S - 1800) // _REDELIVERY_S), ids=fresh)
+    assert len(fake.dead) == 4, "the later outage inherited the old clock"

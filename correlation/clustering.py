@@ -218,7 +218,10 @@ async def find_event(
     gist: list[float] | None = None,
     verify_block: str | None = None,
     article_id: uuid.UUID | None = None,
+    judged: set[uuid.UUID] | None = None,
 ) -> Match | None:
+    """`judged`, when given, gains every record Jev answered on here (the
+    optimistic path's T1: consumer._attach_optimistic)."""
     if cve_ids:
         match = await _match_by_cve(session, cve_ids)
         if match:
@@ -278,7 +281,7 @@ async def find_event(
         proposals += [match] if match else []
 
     if confirm:
-        return await _verified(session, proposals, gist, verify_block, published_at, article_id)
+        return await _verified(session, proposals, gist, verify_block, published_at, article_id, judged)
 
     # Last: the verified tier, for an article every tier above refused. Nearest
     # member articles by gist, then Jev decides (correlation/verify.py).
@@ -624,17 +627,20 @@ async def _boilerplate_body(session: AsyncSession, embedding: list[float], title
                         LIMIT 1) AS founder_title
                 FROM events e
                 WHERE e.embedding IS NOT NULL AND e.merged_into IS NULL
-                  AND (e.embedding <=> CAST(:vec AS vector)) <= :identical
                   AND (CAST(:published_at AS timestamptz) IS NULL
                        OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
                 ORDER BY dist ASC
                 LIMIT 1
                 """
             ),
-            {"vec": vector_literal, "identical": max_dist, "published_at": published_at},
+            {"vec": vector_literal, "published_at": published_at},
         )
     ).first()
-    if row is None or not row.founder_title:
+    # The distance is compared here, not in the WHERE: the HNSW scan returns rows
+    # in distance order and post-filters, so a distance predicate that rejects
+    # every row ran it to hnsw.max_scan_tuples on every no-match (measured
+    # 2026-12-12: 210k buffers and ~1 s warm, against 1.1k and 13 ms). Same result.
+    if row is None or not (row.dist <= max_dist) or not row.founder_title:  # NaN is no match
         return False
     share = title_share(title, row.founder_title)
     if share is None or share >= RELATED_TITLE_SHARE:
@@ -653,21 +659,19 @@ async def _match_by_embedding(
             SELECT e.id, (e.embedding <=> CAST(:vec AS vector)) AS dist
             FROM events e
             WHERE e.embedding IS NOT NULL AND e.merged_into IS NULL
-              AND (e.embedding <=> CAST(:vec AS vector)) <= :threshold
               AND (CAST(:published_at AS timestamptz) IS NULL
                    OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
             ORDER BY dist ASC
             LIMIT 1
             """
         ),
-        {"vec": vector_literal, "threshold": EMBEDDING_DISTANCE_THRESHOLD, "published_at": published_at},
+        {"vec": vector_literal, "published_at": published_at},
     )
     row = result.first()
-    if row:
-        return Match(
-            event_id=row.id, match_type="embedding", match_score=1.0 - float(row.dist)
-        )
-    return None
+    # Compared here rather than in the WHERE, for the reason in _boilerplate_body.
+    if row is None or not (row.dist <= EMBEDDING_DISTANCE_THRESHOLD):  # NaN is no match
+        return None
+    return Match(event_id=row.id, match_type="embedding", match_score=1.0 - float(row.dist))
 
 
 GIST_CANDIDATES = 5
@@ -758,7 +762,7 @@ def _attaches(v: Verdict, proposed: set[uuid.UUID]) -> bool:
 
 async def _verified(
     session: AsyncSession, proposals: list[Match], gist: list[float] | None, block: str | None,
-    published_at, article_id: uuid.UUID | None,
+    published_at, article_id: uuid.UUID | None, judged: set[uuid.UUID] | None = None,
 ) -> Match | None:
     """Mode `confirm`: the fuzzy tiers' proposals and the gist candidates, judged
     in one Jev call on the same happening AND on being a later development
@@ -790,6 +794,8 @@ async def _verified(
         logger.warning("event_confirm_failed article=%s error=%s", article_id, str(exc)[:160])
         return first
     await record(session, article_id=article_id, scored=verdicts, model=model, mode="confirm")
+    if judged is not None:
+        judged.update(v.candidate.event_id for v in verdicts)
     if not verdicts:
         return first
     passing = [v for v in verdicts if _attaches(v, set(proposed))]

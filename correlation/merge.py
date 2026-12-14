@@ -41,8 +41,11 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from collections import Counter
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Literal
 
 import numpy as np
 from sqlalchemy import text
@@ -73,6 +76,7 @@ KEYED = {
     "event_x_posts": ("post_id",),
     "x_post_verdicts": ("post_id",),
     "story_verdicts": ("story_id",),
+    "edition_overrides": ("date",),  # a founder's pin or remove follows the record (T-038)
 }
 # Left on the absorbed row on purpose. The verdicts are the evidence for the
 # merge; a labelling task is history; a veto verdict is a cache keyed on a
@@ -203,11 +207,13 @@ async def plan(session: AsyncSession) -> tuple[list[Merge], list[Skip]]:
     return merges, skips
 
 
-async def apply(m: Merge) -> bool:
+async def apply(m: Merge, note: Callable[[AsyncSession], Awaitable[None]] | None = None) -> bool:
     """Fold one copy into its survivor, in one transaction. False when there is
     nothing to do: already merged, either record gone or itself merged, or (for a
     copy found by its articles' verdicts) the copy has gained an article nobody
-    judged since the plan was made."""
+    judged since the plan was made. `note` (tools/merge_duplicates' journal) is
+    handed the transaction once the fold is certain to be tried, under the lock,
+    before anything moves: if it raises, nothing does."""
     ids = {"a": str(m.absorbed), "s": str(m.survivor)}
     async with session_scope() as s:
         await s.execute(text(MATCH_OR_CREATE_LOCK))
@@ -222,6 +228,8 @@ async def apply(m: Merge) -> bool:
             return False
         if not m.whole and await _uncovered(s, [(m.absorbed, m.via or m.survivor)]):
             return False
+        if note is not None:
+            await note(s)
         # The fold keeps the newest news on the survivor's clock, not the
         # merge's: the rebuild below stamps now(), which would lift every
         # survivor of a backlog run to the top of the latest-first lists.
@@ -382,13 +390,17 @@ class PairPlan:
     calls: int = 0
     pairs: int = 0  # answered this run, extra direct pairs included
     failed: int = 0  # pairs whose call failed or timed out: not merged this run
+    failed_pairs: list[frozenset[uuid.UUID]] = field(default_factory=list)
+    blocks: dict[uuid.UUID, str] = field(default_factory=dict)  # what Jev read of each record
     unasked: int = 0  # pairs left at the budget
     cost: float = 0.0
 
 
-async def _served(s: AsyncSession, days: int) -> tuple[dict[uuid.UUID, Record], np.ndarray]:
-    """Unmerged records with a news source, first seen in the last `days`, and
-    their founders' gists (unit rows, in the dict's order)."""
+async def _served(
+    s: AsyncSession, days: int, end: datetime | None = None
+) -> tuple[dict[uuid.UUID, Record], np.ndarray]:
+    """Unmerged records with a news source, first seen in the `days` before
+    `end` (default now), and their founders' gists (unit rows, in the dict's order)."""
     rows = (
         await s.execute(
             text(
@@ -399,13 +411,15 @@ async def _served(s: AsyncSession, days: int) -> tuple[dict[uuid.UUID, Record], 
                 FROM events e
                 JOIN event_memberships m ON m.event_id = e.id AND m.match_type = 'new_event'
                 JOIN articles a ON a.id = m.article_id AND a.gist_embedding IS NOT NULL
-                WHERE e.merged_into IS NULL AND e.first_seen_at > now() - make_interval(days => :days)
+                WHERE e.merged_into IS NULL
+                  AND e.first_seen_at > COALESCE(CAST(:end AS timestamptz), now()) - make_interval(days => :days)
+                  AND e.first_seen_at <= COALESCE(CAST(:end AS timestamptz), 'infinity')
                   AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
                   AND NOT (e.projection->'source_slugs') <@ CAST(:raw_feeds AS jsonb)
                 ORDER BY e.id, m.article_id
                 """
             ),
-            {"days": days, "raw_feeds": json.dumps(sorted(RAW_RECORD_FEEDS))},
+            {"days": days, "end": end, "raw_feeds": json.dumps(sorted(RAW_RECORD_FEEDS))},
         )
     ).all()
     records = {r.id: Record(r.id, r.founder, int(r.publishers), r.first_seen_at) for r in rows}
@@ -461,7 +475,12 @@ async def _known(s: AsyncSession, records: dict[uuid.UUID, Record]) -> dict[froz
     return out
 
 
-async def _ask(todo, records, blocks, dist, plan: PairPlan, budget: float) -> dict[frozenset[uuid.UUID], float]:
+# (asking record's founder, asking record, [(candidate, noul)], model): each answer as it comes.
+OnJudged = Callable[[uuid.UUID, uuid.UUID, list[tuple[Candidate, float]], str], None]
+
+
+async def _ask(todo, records, blocks, dist, plan: PairPlan, budget: float,
+               on_judged: OnJudged | None = None) -> dict[frozenset[uuid.UUID], float]:
     """Jev on each pair, batched as the live tier batches: the lower-ranked
     record asks, against up to GIST_CANDIDATES higher-ranked records a call."""
     asks: dict[uuid.UUID, list[uuid.UUID]] = {}
@@ -484,11 +503,14 @@ async def _ask(todo, records, blocks, dist, plan: PairPlan, budget: float) -> di
             except Exception as exc:  # noqa: BLE001 — an unjudged pair is simply not merged this run
                 logger.warning("event_pair_judge_failed", record=str(lo), error=str(exc)[:160])
                 plan.failed += len(his)
+                plan.failed_pairs += [frozenset((lo, h)) for h in his]
                 return
         plan.calls += 1
         plan.pairs += len(scored)
         plan.cost += cost
         plan.judged.append((records[lo].founder, scored, model))
+        if on_judged is not None:
+            on_judged(records[lo].founder, lo, scored, model)
         for c, p in scored:
             got[frozenset((lo, c.event_id))] = p
 
@@ -500,31 +522,38 @@ async def _ask(todo, records, blocks, dist, plan: PairPlan, budget: float) -> di
     return got
 
 
-async def plan_events(*, days: int = 7, budget: float = PAIR_BUDGET_USD) -> PairPlan:
-    """Every duplicate record first seen in the last `days`, as star merges, most
-    certain first. Asks Jev about every candidate pair not answered before, then
-    about each pair `stars` wants judged directly, until none is left. Reads in a
-    READ ONLY transaction and writes nothing: this run's answers come back in
-    `judged` for record_pairs() to keep."""
+async def plan_events(
+    *, days: int = 7, budget: float = PAIR_BUDGET_USD, skip: frozenset[frozenset[uuid.UUID]] = frozenset(),
+    end: datetime | None = None, timeout: str = "120s",
+    known: dict[frozenset[uuid.UUID], float] | None = None, on_judged: OnJudged | None = None,
+) -> PairPlan:
+    """Every duplicate record first seen in the `days` before `end` (default
+    now), as star merges, most certain first. Asks Jev about every candidate pair
+    not answered before (on record, or in `known`; on record wins), then about
+    each pair `stars` wants judged directly, until none is left. Reads in a READ
+    ONLY transaction under `timeout` and writes nothing: this run's answers come
+    back in `judged` for record_pairs() to keep, and to `on_judged` as each
+    comes. Pairs in `skip` are never asked."""
     async with session_scope() as s:
         await s.execute(text("SET TRANSACTION READ ONLY"))
-        await s.execute(text("SET LOCAL statement_timeout = '120s'"))
-        records, vecs = await _served(s, days)
-        verdicts = await _known(s, records)
+        await s.execute(text("SELECT set_config('statement_timeout', :t, true)"), {"t": timeout})
+        records, vecs = await _served(s, days, end)
+        verdicts = {**(known or {}), **await _known(s, records)}
         blocks = await event_blocks(s, list(records))
     order = list(records.values())
     row = {r.id: i for i, r in enumerate(order)}
     near = _near(order, vecs)
-    plan = PairPlan(records=len(records), candidates=len(near), reused=len(near.keys() & verdicts.keys()))
+    plan = PairPlan(records=len(records), candidates=len(near), reused=len(near.keys() & verdicts.keys()),
+                    blocks=blocks)
 
     def dist(a: uuid.UUID, b: uuid.UUID) -> float:
         k = frozenset((a, b))
         return near[k] if k in near else 1.0 - float(vecs[row[a]] @ vecs[row[b]])
 
-    todo, asked = set(near) - set(verdicts), set()
+    todo, asked = set(near) - set(verdicts) - skip, set(skip)
     while True:
         if todo:
-            verdicts |= await _ask(todo, records, blocks, dist, plan, budget)
+            verdicts |= await _ask(todo, records, blocks, dist, plan, budget, on_judged)
             asked |= todo
         merges, wanted = stars(records, verdicts)
         todo = wanted - asked
@@ -540,3 +569,48 @@ async def record_pairs(judged: list[tuple[uuid.UUID, list[tuple[Candidate, float
     async with session_scope() as s:
         for founder, scored, model in judged:
             await record(s, article_id=founder, scored=scored, model=model, mode=PAIR_MODE)
+
+
+# ponytail: in-process; a worker restart resets it (and re-asks each failed pair up to twice more)
+_JUDGE_FAILURES: Counter[frozenset[uuid.UUID]] = Counter()
+MAX_JUDGE_FAILURES = 2  # a pair whose call failed this often (timeout, refusal) is not asked again
+
+
+def _headline(plan: PairPlan, i: uuid.UUID) -> str:
+    return plan.blocks.get(i, "").partition("Headline: ")[2].partition("\n")[0][:120]
+
+
+async def run_scheduled(mode: Literal["off", "shadow", "live"], days: int = 2) -> int:
+    """The worker's hourly pass (PRISM_RECORD_MERGE). Shadow and live both keep
+    this run's answers, so the next run asks Jev only about pairs it never
+    answered (_known); shadow logs each would-be merge, live folds each. Returns
+    the merges planned (shadow) or applied (live)."""
+    if mode not in ("shadow", "live"):
+        return 0
+    plan = await plan_events(days=days, skip=frozenset(k for k, n in _JUDGE_FAILURES.items() if n >= MAX_JUDGE_FAILURES))
+    _JUDGE_FAILURES.update(plan.failed_pairs)
+    await record_pairs(plan.judged)
+    logger.info("record_merge_planned", mode=mode, merges=len(plan.merges), records=plan.records,
+                calls=plan.calls, reused=plan.reused, failed=plan.failed, unasked=plan.unasked, cost=plan.cost)
+
+    def said(m: Merge) -> dict:
+        return {"absorbed": str(m.absorbed), "survivor": str(m.survivor), "noul": m.noul,
+                "absorbed_headline": _headline(plan, m.absorbed), "survivor_headline": _headline(plan, m.survivor)}
+
+    if mode == "shadow":
+        for m in plan.merges:
+            logger.info("record_merge_shadow", **said(m))
+        return len(plan.merges)
+    applied = failed = 0
+    for m in plan.merges:
+        try:
+            if not await apply(m):
+                continue
+        except Exception:  # one fold failing must not stop the rest; the next run plans it again
+            logger.exception("record_merge_failed", absorbed=str(m.absorbed), survivor=str(m.survivor))
+            failed += 1
+            continue
+        applied += 1
+        logger.info("record_merge_applied", **said(m))
+    logger.info("record_merge_done", mode=mode, applied=applied, failed=failed)
+    return applied

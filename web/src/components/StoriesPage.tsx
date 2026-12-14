@@ -117,7 +117,7 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
             Developing stories
           </h1>
           <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            Stories that run over days, each with the records that report it, grouped as related coverage.
+            Stories that run over days, each with the reports on it, grouped as related reporting.
           </p>
         </div>
         {state && (
@@ -211,7 +211,7 @@ function ArcRow({ story }: { story: TrendingStory }) {
         </h2>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <span className="p-count">
-            {verified ? plural(story.developments, "development", "developments") : plural(story.developments, "record", "records")} · {plural(story.source_count, "outlet", "outlets")}
+            {verified ? plural(story.developments, "development", "developments") : plural(story.developments, "story", "stories")} · {plural(story.source_count, "outlet", "outlets")}
           </span>
         </span>
       </Link>

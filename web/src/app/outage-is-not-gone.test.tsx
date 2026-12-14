@@ -53,11 +53,23 @@ it("a state page fails when the API is down instead of serving itself as noindex
   await expect(StateHubRoute(p({ slug: "goa" }))).rejects.toBe(down);
 });
 
-it("a state page still prerenders at build when the API is unreachable", async () => {
+// At build only a refused connection is "no API" (CI's test build, lib/build.ts).
+it("a state page still prerenders at build when nothing is listening", async () => {
   vi.stubEnv("NEXT_PHASE", "phase-production-build");
+  api.fetchStateHub.mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
   try {
     await expect(stateMeta(p({ slug: "goa" }))).resolves.toBeTruthy();
     await expect(StateHubRoute(p({ slug: "goa" }))).resolves.toBeTruthy();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("a state page fails the build when the API answers with an error, instead of prerendering itself as noindex", async () => {
+  vi.stubEnv("NEXT_PHASE", "phase-production-build");
+  try {
+    await expect(stateMeta(p({ slug: "goa" }))).rejects.toBe(down);
+    await expect(StateHubRoute(p({ slug: "goa" }))).rejects.toBe(down);
   } finally {
     vi.unstubAllEnvs();
   }

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import LabelPage from "@/app/label/[key]/page";
-import type { LabelGuide, LabelTask } from "@/lib/api";
+import type { LabelGuide, LabelTask } from "@/lib/label-api";
 
 // The gold set this page produces is what every story-layer decision is measured
 // against, so the failures worth pinning are the ones that still LOOK like a
@@ -15,7 +15,7 @@ const fetchLabelTask = vi.hoisted(() => vi.fn());
 const postLabelAnswer = vi.hoisted(() => vi.fn());
 const joinLabelBatch = vi.hoisted(() => vi.fn());
 const fetchLabelGuide = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/label-api", () => ({
   fetchLabelBatch,
   fetchLabelGuide,
   fetchLabelTask,

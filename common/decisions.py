@@ -185,7 +185,8 @@ async def decide(
     )
     elapsed_ms = round((time.perf_counter() - started) * 1000)
     await spend.record(trace_name, decisions.model, input_tokens=decisions.usage.input_tokens,
-                       output_tokens=decisions.usage.output_tokens, cost=decisions.usage.cost)
+                       output_tokens=decisions.usage.output_tokens, cost=decisions.usage.cost,
+                       source=(metadata or {}).get("source_slug"))
     logger.info(
         "decision",
         trace=trace_name,

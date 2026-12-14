@@ -13,7 +13,8 @@ from datetime import UTC, datetime
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from api.routes.events import _speaker_key, dedupe_sources, group_claims, quote_id
+from api.queries.records import _speaker_key, group_claims, quote_id
+from api.routes.events import dedupe_sources
 
 T0 = datetime(2026, 7, 27, 10, 0, tzinfo=UTC)
 T1 = datetime(2026, 7, 28, 10, 0, tzinfo=UTC)
@@ -288,7 +289,7 @@ def test_a_speakers_role_is_the_one_the_articles_repeat_most():
 def test_the_context_is_the_articles_own_words_around_a_re_verified_span():
     """A reader can see the quote in place: the words either side, cut at word
     boundaries, and only when the span still points at the quote."""
-    from api.routes.events import quote_context
+    from api.queries.records import quote_context
 
     text = "Earlier in the day the minister met the delegation. " + "We will not roll back the fee, he said. " + "The traders left without a meeting."
     q = "We will not roll back the fee"
@@ -307,7 +308,7 @@ def test_context_survives_the_newlines_the_verifier_collapsed():
     raw text. Prod 2026-09-18: 534 of 4,444 claims (12%) lost their context this
     way. The context must be cut from the same flattened text the span was
     measured on."""
-    from api.routes.events import quote_context
+    from api.queries.records import quote_context
     from enrichment.claims import flat_ws
 
     raw = "First paragraph ends here.\n\n  Second one:  We will not roll back the fee, he said. Then more."

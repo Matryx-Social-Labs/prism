@@ -136,10 +136,16 @@ jobs:
         working-directory: .
         run: npm test
 
-      - name: Core package (lint + typecheck without DOM types)
+      - name: Packages (lint + typecheck; core without DOM types)
         # packages/core is shared with the app: no React, Next or browser global.
         working-directory: .
-        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core
+        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core && npm run lint -w @prism/api-client && npm run typecheck -w @prism/api-client
+
+      - name: API types match api/openapi.json
+        # src/schema.d.ts is generated and committed (Vercel builds without
+        # Python). A schema change commits both: api.contract --write, then gen.
+        working-directory: .
+        run: npm run gen -w @prism/api-client && git diff --exit-code -- packages/api-client/src/schema.d.ts
 
       - name: Lint (eslint — rules-of-hooks and exhaustive-deps were never enforced before 0.0.86)
         run: npm run lint
@@ -328,7 +334,21 @@ jobs:
       - name: Build with Vercel
         if: steps.web.outputs.changed == 'true'
         # Retries only a next/font Google fetch failure (web/scripts/retry-next-font.sh).
-        run: web/scripts/retry-next-font.sh vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        # The sitemap, the state pages and the archive fail the build when the live API
+        # answers badly (T-009-h, T-009-i), and Railway redeploys that API from this same
+        # push: retry that failure once, a minute later. Failing leaves the previous
+        # deployment and its pages live.
+        run: |
+          set -o pipefail
+          build() { web/scripts/retry-next-font.sh vercel build --prod --token=${{ secrets.VERCEL_TOKEN }} 2>&1 | tee "$RUNNER_TEMP/build.log"; }
+          api_failed() { grep -qE 'Export encountered an error on (/sitemap\.xml|/state|/archive)' "$RUNNER_TEMP/build.log"; }
+          build && exit 0
+          api_failed || exit 1
+          echo "::warning::the API answered badly during the build (sitemap, state or archive page); retrying once in 60 s"
+          sleep 60
+          build && exit 0
+          api_failed && echo "The API answered badly during the build; the previous deployment and its pages are still live; re-run this job when https://api.readprism.news/healthz is healthy." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Deploy prebuilt output
         if: steps.web.outputs.changed == 'true'

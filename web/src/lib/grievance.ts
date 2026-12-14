@@ -1,7 +1,8 @@
 // The grievance mechanism's client (api/routes/grievances.py): the kinds of
 // complaint, the form's address, filing one, and the public monthly report.
 
-import { API_URL } from "@/lib/api";
+import type { Schema } from "@prism/api-client";
+import { api } from "@/lib/api";
 import { GRIEVANCE_OFFICER } from "@/lib/legal";
 
 /** Exactly the API's list (KINDS); tests/test_grievances.py fails if they differ. The first four are a record's. */
@@ -28,24 +29,15 @@ export function grievanceHref(kind: string, record?: string): string {
   return `/grievance?${q.toString()}#complain`;
 }
 
-export interface GrievanceMonth {
-  month: string; // YYYY-MM, IST
-  received: number;
-  resolved: number;
-  rejected: number;
-  open: number;
-  median_days: number | null;
-}
-export interface GrievanceReport {
-  since: string;
-  decide_within_days: number;
-  months: GrievanceMonth[]; // newest first, every month since `since`
-}
+/** month is YYYY-MM, IST. */
+export type GrievanceMonth = Schema<"GrievanceMonth">;
+/** months: newest first, every month since `since`. */
+export type GrievanceReport = Schema<"GrievanceReport">;
 
 export async function fetchGrievanceReport(): Promise<GrievanceReport | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/grievances/report`, { next: { revalidate: 300 } });
-    return res.ok ? ((await res.json()) as GrievanceReport) : null;
+    const { data } = await api.GET("/api/v1/grievances/report", { next: { revalidate: 300 } });
+    return data ?? null;
   } catch {
     return null;
   }
@@ -59,30 +51,24 @@ export interface GrievanceInput {
   subject_url: string;
   website: string; // the honeypot
 }
-export interface FiledGrievance {
-  ref: string;
-  acknowledged: boolean;
-  decide_by: string;
-}
+export type FiledGrievance = Schema<"GrievanceFiled">;
 
 const WRITE_INSTEAD = `Write to ${GRIEVANCE_OFFICER.email} instead.`;
 
 /** File a complaint; throws an Error whose message is what to tell the reader. */
 export async function fileGrievance(input: GrievanceInput): Promise<FiledGrievance> {
-  let res: Response;
+  let reply;
   try {
-    res = await fetch(`${API_URL}/api/v1/grievances`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    // The input is the API's GrievanceIn: the client types the body against it.
+    reply = await api.POST("/api/v1/grievances", { body: input });
   } catch {
     throw new Error(`Prism could not be reached. ${WRITE_INSTEAD}`);
   }
-  if (res.ok) return (await res.json()) as FiledGrievance;
-  const detail = await res.json().then((j: { detail?: unknown }) => j.detail, () => null);
+  if (reply.data) return reply.data;
+  // `error` is the parsed reply (an object, raw text, or nothing).
+  const detail = (reply.error as { detail?: unknown } | undefined)?.detail;
   // A 422's detail is a list of field errors; every other refusal is one sentence.
   if (typeof detail === "string") throw new Error(detail);
-  if (res.status === 422) throw new Error("Check the email address, and the page if you gave one, then send again.");
+  if (reply.response.status === 422) throw new Error("Check the email address, and the page if you gave one, then send again.");
   throw new Error(`Your complaint could not be sent. ${WRITE_INSTEAD}`);
 }

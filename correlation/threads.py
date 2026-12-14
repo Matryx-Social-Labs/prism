@@ -238,6 +238,9 @@ _TIMELINE_PAGE = _TIMELINE_ROWS + """
 async def _timeline_page(session, ids: list[str], limit: int, before: tuple | None = None,
                          facet: str | None = None, *, oldest: bool = False) -> list:
     t, bid = before or (None, None)
+    # asyncpg prepares statements; from a connection's 6th run the generic plan guesses a
+    # handful of members and loops story_events per record (prod, 6,099 records: 1.5-2.5x slower).
+    await session.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
     sql = text(_TIMELINE_PAGE.format(order="ASC" if oldest else "DESC"))
     params = {"ids": ids, "facet": facet, "t": t, "bid": str(bid) if bid else None, "lim": limit}
     return list((await session.execute(sql, params)).mappings().all())
@@ -342,7 +345,7 @@ async def story_timeline_from_members(seed: uuid.UUID, member_ids: list, *, limi
     """Assemble a timeline for a GIVEN frozen member set rather than recomputing the
     boundary — keeps a /trending/<slug> share link pinned to the identity it EARNED
     as coverage and boundaries shift (codex #4). The caller decides the member set
-    (the trending routes: api/routes/trending.story_members, the hero included). The
+    (the trending routes: api/queries/stories.story_members, the hero included). The
     share route asks for its first page (`limit`: see _assemble_timeline) on its own
     request `session`, which is only read; without one, a scope of its own."""
     ids = [str(m) for m in member_ids or []]

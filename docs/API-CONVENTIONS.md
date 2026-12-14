@@ -44,6 +44,9 @@ Every error body carries one envelope beside the old field (`api/errors.py`):
 - The precedent is `GET /api/v1/trending/{slug}/developments?before=`: each page returns `next_before`
   (null on the last page), and the rows are ordered by `(first_published_at, id)` descending
   (`correlation/threads.py`, `_TIMELINE_PAGE`).
+- `GET /api/v1/entity/{slug}?before=` pages an actor's records over the list's own order,
+  `(last_updated_at DESC, id)`, with the same opaque cursor and `next_before`. `offset` stays until the
+  web moves to the cursor (T-032); given both, the cursor applies first, then the offset.
 - The feed is a ranked window, not a paged list. It has no cursor.
 
 ## 4. Timestamps
@@ -63,14 +66,14 @@ Every router carries exactly one tag, set in `api/main.ROUTERS`:
 
 | Tag | Routers |
 |---|---|
-| `public` | meta, feed, search, digest, events (the record), corrections, grievances, entity, hubs, subject, trending, beacon |
+| `public` | meta, feed, search, digest, events (the record), corrections, grievances, entity, hubs, subject, trending, beacon, links |
 | `reader` | auth, billing, watchlist, weekly_digest |
 | `metered` | events' brief, questions and Ask |
-| `internal` | label, labeller, admin, admin_labellers, admin_controls, admin_metrics, admin_marketing, admin_stories |
+| `internal` | label, labeller, admin, admin_labellers, admin_controls, admin_metrics, admin_marketing, admin_stories, grievances' founder routes |
 
-`internal` routes are served but left out of the published schema. An admin route on a public router is
-hidden on its own (`include_in_schema=False`, the grievances queue); no path containing `/admin/` is
-published (`tests/test_api_routes.py`).
+`internal` routes are served but left out of the published schema; an admin route sits on an internal
+router (the grievances queue and decision are `grievances.admin`), never hidden on a public one. No path
+containing `/admin/` is published (`tests/test_api_routes.py`).
 
 `/api/openapi.json` is served everywhere. `/api/docs` and `/redoc` answer only when the app is local
 (its web URL's host is `localhost` or `127.0.0.1`) and are closed everywhere else.
@@ -97,6 +100,12 @@ Only JSON replies are read. A reply that declares no JSON body (a redirect, a 20
 stream) has nothing to type. A route documented as JSON, which is FastAPI's default, is checked as JSON,
 so a route that sends something else declares it (`response_class=`, as Ask does for its event stream).
 
-Until T-031 empties `UNTYPED`, a route without a response model is allowed only if it is listed there.
+`UNTYPED` is empty since T-031 and stays as the mechanism: every published JSON reply has a response
+model. Hiding a route is no way round that: `--check` also fails when a route on a public, reader or
+metered router is left out of the schema (`include_in_schema=False`) without its method and path
+(`"POST /api/v1/billing/razorpay/webhook"`) in `HIDDEN`, or when a `HIDDEN` entry is gone. Keyed by
+path, not by function, so a second path stacked on a named function is caught. Two are named:
+Razorpay's webhook (a payment provider's signed callback) and `GET /healthz` (the deploy's probe), which
+no client of ours calls.
 After changing a route or a model, regenerate and commit the snapshot:
 `uv run python -m api.contract --write`.

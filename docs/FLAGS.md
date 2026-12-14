@@ -1,6 +1,6 @@
 # Flags and settings
 
-This page lists every `PRISM_*` setting the services take: 81 fields in the `Settings` class in
+This page lists every `PRISM_*` setting the services take: 92 fields in the `Settings` class in
 `common/config.py`, one row each (the field name upper-cased is the environment name). Two more names,
 `PRISM_SERVICE_ROLE` and `PRISM_REQUIRE_DB`, are not `Settings` fields and are described after the tables.
 
@@ -29,7 +29,15 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_EVENT_ESCALATE` | `off` | not exported yet | not exported yet | rollout flag | correlation/clustering.py |
 | `PRISM_STORIES` | `off` | not exported yet | not exported yet | rollout flag | correlation/stories.py, worker/__main__.py |
 | `PRISM_STORY_MERGE` | `off` | not exported yet | not exported yet | rollout flag | worker/__main__.py |
-| `PRISM_BREAKING` | `off` | not exported yet | not exported yet | rollout flag | correlation/heat.py |
+| `PRISM_STORY_LOOP` | `off` | not exported yet | not exported yet | rollout flag | correlation/consumer.py, correlation/stories.py |
+| `PRISM_STORY_NEAR` | `exact` | not exported yet | not exported yet | rollout flag | correlation/stories.py |
+| `PRISM_RECORD_MERGE` | `off` | not exported yet | not exported yet | rollout flag | worker/__main__.py |
+| `PRISM_MATCH` | `legacy` | not exported yet | not exported yet | rollout flag | correlation/consumer.py |
+| `PRISM_EDITION` | `off` | not exported yet | not exported yet | rollout flag | api/routes/edition.py, notify/run.py, worker/__main__.py |
+| `PRISM_NOTIFY` | `off` | not exported yet | not exported yet | rollout flag | notify/run.py |
+| `PRISM_RUNAWAY_GUARD` | `off` | not exported yet | not exported yet | rollout flag | enrichment/consumer.py |
+| `PRISM_CLOCK12_FIX` | `off` | not exported yet | not exported yet | rollout flag | ingestion/rss.py |
+| `PRISM_FETCH_QUALITY` | `off` | not exported yet | not exported yet | rollout flag | enrichment/fulltext.py |
 | `PRISM_ENTITY_VARIANTS` | `off` | not exported yet | not exported yet | rollout flag | correlation/variants.py |
 | `PRISM_DECISIONS_MODE` | `off` | not exported yet | not exported yet | rollout flag | classification/consumer.py |
 | `PRISM_JUDGE_BACKEND` | `llm` | not exported yet | not exported yet | rollout flag | common/pair_judge.py |
@@ -38,6 +46,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_X_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | xposts/runner.py, common/config.py (serve gate fallback) |
 | `PRISM_QUOTE_VERDICTS` | `false` | not exported yet | not exported yet | rollout flag | worker/__main__.py, common/config.py (serve gate fallback) |
 | `PRISM_INGESTION_ENABLED` | `true` | not exported yet | not exported yet | permanent switch | ingestion/runner.py |
+| `PRISM_BACKUP_ENABLED` | `true` | not exported yet | not exported yet | permanent switch | common/backup.py |
 | `PRISM_ASK_GUARD_ENABLED` | `true` | not exported yet | not exported yet | permanent switch | common/moderation.py |
 | `PRISM_DIGEST_ENABLED` | `false` | not exported yet | not exported yet | rollout flag | common/weekly_digest.py |
 | `PRISM_LANGFUSE_ENABLED` | `false` | not exported yet | not exported yet | permanent switch | common/config.py (langfuse_enabled) |
@@ -47,9 +56,9 @@ Local runs read these settings from `.env` as well as from the environment.
 
 | Flag | Default | API value | Worker value | Kind | Read by |
 |---|---|---|---|---|---|
-| `PRISM_QUOTE_VERDICTS_SERVE` | unset (follows the pipeline flag) | not exported yet | not exported yet | serving gate | api/routes/events.py |
-| `PRISM_X_SERVE` | unset (follows the pipeline flag) | not exported yet | not exported yet | serving gate | api/routes/events.py |
-| `PRISM_PODCASTS_SERVE` | unset (follows the pipeline flag) | not exported yet | not exported yet | serving gate | api/routes/events.py, api/routes/feed.py |
+| `PRISM_QUOTE_VERDICTS_SERVE` | unset (follows the pipeline flag) | not exported yet | not exported yet | serving gate | api/queries/records.py |
+| `PRISM_X_SERVE` | unset (follows the pipeline flag) | not exported yet | not exported yet | serving gate | api/queries/records.py, api/routes/meta.py |
+| `PRISM_PODCASTS_SERVE` | unset (follows the pipeline flag) | not exported yet | not exported yet | serving gate | api/queries/records.py, api/routes/meta.py |
 
 ## Models and providers
 
@@ -84,8 +93,6 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_EVENT_ESCALATE_MIN` | `0.8` | not exported yet | not exported yet | tuning | correlation/clustering.py |
 | `PRISM_STORY_MIN` | `0.7` | not exported yet | not exported yet | tuning | correlation/stories.py, correlation/story_merge.py |
 | `PRISM_STORY_RUNNING_MIN` | `0.6` | not exported yet | not exported yet | tuning | correlation/stories.py, correlation/story_merge.py |
-| `PRISM_BREAKING_MIN_OUTLETS` | `6` | not exported yet | not exported yet | tuning | correlation/heat.py |
-| `PRISM_BREAKING_MIN_LANGUAGES` | `2` | not exported yet | not exported yet | tuning | correlation/heat.py |
 | `PRISM_ENTITY_VARIANT_MIN` | `0.7` | not exported yet | not exported yet | tuning | correlation/variants.py |
 | `PRISM_DECISIONS_MIN_CONFIDENCE` | `0.0` | not exported yet | not exported yet | tuning | classification/consumer.py |
 | `PRISM_CLIP_MIN_COS` | `0.84` | not exported yet | not exported yet | tuning | podcasts/match.py |
@@ -106,6 +113,8 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_ENRICH_CONCURRENCY` | `12` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_TRENDING_INTERVAL_S` | `600` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_STORY_MERGE_INTERVAL_S` | `3600` | not exported yet | not exported yet | tuning | worker/__main__.py |
+| `PRISM_RECORD_MERGE_INTERVAL_S` | `3600` | not exported yet | not exported yet | tuning | worker/__main__.py |
+| `PRISM_CORRELATE_CONCURRENCY` | `1` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_QUOTES_INTERVAL_S` | `900` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_LENS_SWEEP_INTERVAL_S` | `300` | not exported yet | not exported yet | tuning | worker/__main__.py |
 | `PRISM_X_POLL_MINUTES` | `10` | not exported yet | not exported yet | tuning | worker/__main__.py |
@@ -131,6 +140,8 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_COOKIE_SECURE` | `true` | not exported yet | not exported yet | permanent switch | api/deps.py |
 | `PRISM_MAGIC_REQUEST_COOLDOWN_S` | `30` | not exported yet | not exported yet | tuning | common/auth.py |
 | `PRISM_PAID_LAUNCH_DATE` | (empty) | not exported yet | not exported yet | permanent switch | api/routes/billing.py |
+| `PRISM_MIN_APP_VERSION` | (empty) | not exported yet | not exported yet | permanent switch | api/routes/meta.py |
+| `PRISM_KILL_SWITCH_MESSAGE` | (empty) | not exported yet | not exported yet | permanent switch | api/routes/meta.py |
 
 ## Names that are not Settings fields
 
@@ -142,7 +153,7 @@ Local runs read these settings from `.env` as well as from the environment.
 ## Candidates for deletion — for the founder to decide
 
 Nothing was deleted in T-003. What was checked: for every field, a search of the `.py` files (excluding tests
-and scratch directories) for its name. Every one of the 81 fields has at least one reader, so no setting is
+and scratch directories) for its name. Every one of the 92 fields has at least one reader, so no setting is
 unread. No setting has only a deleted or dead reader that I could find; readers that are only under `tools/`
 or `evals/` were not found either, apart from the secondary readers listed in the table.
 
@@ -152,7 +163,10 @@ recommendations:
 
 - `PRISM_EVENT_VERIFY` (ladder off, shadow, live, confirm; the config comment records `confirm` as the
   2026-09-29 mode) and `PRISM_EVENT_ESCALATE` (off, shadow, live).
-- `PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_BREAKING`, `PRISM_ENTITY_VARIANTS` (each off, shadow, live).
+- `PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_RECORD_MERGE`, `PRISM_EDITION`, `PRISM_ENTITY_VARIANTS` (each off,
+  shadow, live).
+- `PRISM_STORY_LOOP`, `PRISM_RUNAWAY_GUARD`, `PRISM_CLOCK12_FIX`, `PRISM_FETCH_QUALITY` (each off, shadow, on),
+  `PRISM_STORY_NEAR` (exact or ann), `PRISM_MATCH` (legacy or optimistic) and `PRISM_NOTIFY` (off or dry_run).
 - `PRISM_DECISIONS_MODE` (off, shadow, live) and `PRISM_JUDGE_BACKEND` (llm or decide).
 - `PRISM_PODCASTS_ENABLED`, `PRISM_X_ENABLED`, `PRISM_QUOTE_VERDICTS`, with their three `*_SERVE` gates, which
   would go together with them once the shadow pattern is no longer used.
@@ -167,4 +181,5 @@ would be a behaviour decision, not a clean-up.
 ## Keeping this page true
 
 A setting added to `Settings` gets a row here and a line in `.env.example`; `tests/test_env_example.py`
-enforces the `.env.example` line, and the row count above must be updated by hand.
+enforces the `.env.example` line and `tests/test_flags.py` the row (a missing or a left-over row fails); the
+count above is updated by hand.

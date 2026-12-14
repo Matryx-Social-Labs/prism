@@ -87,7 +87,7 @@ async def _stories_to_announce(db, since: datetime) -> list[str]:
     founded dormant and listed only at the next refresh_stories, up to ten minutes after
     its stamp, so a run in that gap would lose a listed-only announcement."""
     # The rule the story page applies; imported here, as common must not import the API at load.
-    from api.routes.trending import indexable_stories
+    from api.queries.stories import indexable_stories
 
     rows = (
         await db.execute(

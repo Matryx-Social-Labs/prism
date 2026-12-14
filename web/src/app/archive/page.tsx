@@ -4,6 +4,7 @@ import { MetaLine, PageTitle } from "@/components/reading/parts";
 import { ArchiveCalendar } from "@/components/ArchiveCalendar";
 import { Alert, BackBar } from "@/components/ui";
 import { fetchArchive } from "@/lib/api";
+import { nullAtBuild } from "@/lib/build";
 import { longDay } from "@/lib/archive";
 import { breadcrumbLd, collectionPageLd, jsonLd, social } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ArchiveIndexPage() {
-  const index = await fetchArchive(revalidate).catch(() => null);
+  // Throws at request time (ISR keeps the last good copy) and at build unless nothing is listening (lib/build.ts).
+  const index = await fetchArchive(revalidate).catch(nullAtBuild);
   const url = `${SITE_URL}/archive`;
   const days = index?.days ?? [];
   const read = days.filter((d) => d.read);
@@ -43,12 +45,12 @@ export default async function ArchiveIndexPage() {
         <header className="grid gap-2">
           <PageTitle>The archive</PageTitle>
           <p className="max-w-[60ch] text-pretty" style={{ font: "var(--t-body)", color: "var(--ink-2)" }}>
-            One page for every day Prism read: the records it first saw that day, from two or more outlets, by subject. A day Prism was not reading says so; nothing on it is counted.
+            One page for every day Prism read: the stories it first saw that day, from two or more outlets, by subject. A day Prism was not reading says so; nothing on it is counted.
           </p>
           {index?.first_day && <MetaLine items={[`${read.length} ${read.length === 1 ? "day" : "days"} read`, `since ${longDay(index.first_day)}`]} />}
         </header>
         {!index ? (
-          <Alert tone="error" title="The archive could not load.">Try again in a minute, or read <Link href="/feed" className="p-link">today&rsquo;s record</Link>.</Alert>
+          <Alert tone="error" title="The archive could not load.">Try again in a minute, or read <Link href="/feed" className="p-link">today&rsquo;s stories</Link>.</Alert>
         ) : (
           <ArchiveCalendar days={days} firstDay={index.first_day ?? index.today} today={index.today} />
         )}

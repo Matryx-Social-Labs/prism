@@ -28,7 +28,7 @@ export function LiveLead({ row, outlets }: { row: FeedItem; outlets: OutletRef[]
         {live && <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: "var(--coverage-regional)", animation: "p-pulse 1.6s ease-in-out infinite" }} />}
         <span className="p-count uppercase">{live ? "Live · updated" : "Updated"} <Ago iso={updated} /></span>
       </p>
-      <ol aria-label={`Open live record: ${row.title}`}>
+      <ol aria-label={`Open live story: ${row.title}`}>
         <ChartRow item={{ ...row, outlets: row.outlets?.length ? row.outlets : outlets }} lead />
       </ol>
     </div>
@@ -39,9 +39,9 @@ export function LiveLead({ row, outlets }: { row: FeedItem; outlets: OutletRef[]
 export function LiveUnavailable() {
   return (
     <div className="p-card" role="status">
-      <p style={{ font: "var(--t-title)" }}>The live record is unavailable right now.</p>
-      <p className="mt-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Prism will show current reporting here when the monitored feed reconnects.</p>
-      <Link href="/feed" className="p-btn p-btn--secondary mt-4">Try today&rsquo;s record</Link>
+      <p style={{ font: "var(--t-title)" }}>Today&rsquo;s stories cannot be loaded right now.</p>
+      <p className="mt-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Prism will show current reporting here when the live feed reconnects.</p>
+      <Link href="/feed" className="p-btn p-btn--secondary mt-4">Try today&rsquo;s stories</Link>
     </div>
   );
 }

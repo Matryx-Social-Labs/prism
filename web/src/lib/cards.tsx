@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { ImageResponse as SatoriResponse } from "next/og";
 import { ImageResponse } from "takumi-js/response";
 
-import { fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
+import { EVENT_ID, fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
 import { dayRevalidate, istToday, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
 import { SCHEMA_KIND } from "@/lib/entities";
@@ -68,7 +68,7 @@ export async function trendingCard(slug: string, format: CardFormat): Promise<Bu
   const dated = s.developments.map((d) => d.occurred_at).filter((x): x is string => !!x);
   const route = verified && dated.length === devs ? dated.sort() : null;
   const meta = [sectorGroup(s.sector)?.name ?? "", days ? `${days} ${days === 1 ? "day" : "days"}` : ""];
-  const unit = verified ? (devs === 1 ? "development" : "developments") : devs === 1 ? "record" : "records";
+  const unit = verified ? (devs === 1 ? "development" : "developments") : devs === 1 ? "story" : "stories";
   const counted = `${devs} ${unit} · ${monitoredText(t.outlets, set?.outlets)}`;
   const path = `/trending/${slug}`;
   return {
@@ -120,7 +120,7 @@ export async function entityCard(slug: string, format: CardFormat): Promise<Buil
   const quotes = page.quote_count ?? 0;
   const reported = page.reported_count ?? 0;
   const figures: Figure[] = [
-    { n: page.record_count, label: page.record_count === 1 ? "Prism record" : "Prism records" },
+    { n: page.record_count, label: page.record_count === 1 ? "story that names them" : "stories that name them" },
     ...(quotes ? [{ n: quotes, label: quotes === 1 ? "quote, word for word" : "quotes, word for word" }] : []),
     ...(reported ? [{ n: reported, label: reported === 1 ? "reported statement" : "reported statements" }] : []),
   ];
@@ -141,7 +141,7 @@ export async function stateCard(slug: string, format: CardFormat): Promise<Built
   if (!s) return null;
   const figures: Figure[] = [
     { n: s.multi_outlet, label: s.multi_outlet === 1 ? "story from two or more outlets" : "stories from two or more outlets" },
-    { n: s.records, label: s.records === 1 ? "record, one outlet or more" : "records, one outlet or more" },
+    { n: s.records, label: s.records === 1 ? "story, one outlet or more" : "stories, one outlet or more" },
     { n: s.desks.length, label: s.desks.length === 1 ? "outlet with a desk here" : "outlets with a desk here" },
   ];
   const meta = [hub.kind, `Last ${s.window_days} days`];
@@ -168,8 +168,8 @@ export async function dayCard(date: string, format: CardFormat): Promise<Built> 
     : [];
   const line = !d.read
     ? "Prism was not reading on this day, so nothing on it was counted."
-    : d.whole_day && d.settled ? null : "Prism read part of this day, so this record is not all of it.";
-  const meta = ["The day's record", "IST"];
+    : d.whole_day && d.settled ? null : "Prism read part of this day, so this count is not all of it.";
+  const meta = ["The day", "IST"];
   const title = longDay(day);
   const path = `/feed/${day}`;
   return {
@@ -184,8 +184,8 @@ export async function siteCard(format: CardFormat): Promise<Built> {
 }
 
 // The shapes of what a card path may name, checked before anything is fetched:
-// an event id, a slug (any script's letters: common/text.slugify), a quote's id.
-const EVENT_ID = /^[0-9a-f-]{8,64}$/i;
+// a slug (any script's letters: common/text.slugify) and a quote's id; a record's
+// id is EVENT_ID from lib/api, the shape fetchEvent itself insists on.
 const SLUG = /^[\p{L}\p{M}\p{N}-]{1,120}$/u;
 const QUOTE_ID = /^[A-Za-z0-9-]{1,64}$/;
 

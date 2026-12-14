@@ -111,7 +111,7 @@ def kind(path: str) -> str:
     return PAGES[segments[0]]
 
 
-# Merges are followed this far, as api/routes/trending does; a longer chain is corruption.
+# Merges are followed this far, as api/queries/stories does; a longer chain is corruption.
 MAX_MERGE_HOPS = 8
 
 

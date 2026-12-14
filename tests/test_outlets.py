@@ -1,7 +1,7 @@
 """Outlet identity: where a source sits on the coverage bar and what its
 monogram says. Facts of the source (country, language), never a rating."""
 
-from api.routes.serialization import outlet_refs
+from api.serialization import outlet_refs
 from common.outlets import Outlet, classify, code_for
 
 
@@ -20,12 +20,24 @@ def test_monogram_prefers_the_registry_then_initials():
     assert code_for("solo", "Prajavani") == "PRA"
 
 
+def test_a_fallback_code_never_cuts_an_indian_script_character():
+    # Three code points of these one-word mastheads end on a hanging virama
+    # ("ಕನ್", "पत्"); the code takes whole characters, as the web's fallback does.
+    assert code_for("kannadaprabha", "ಕನ್ನಡಪ್ರಭ") == "ಕನ್ನಡ"
+    assert code_for("patrika", "पत्रिका") == "पत्रिका"
+    # Each word's first character keeps its vowel sign ("ವ" alone is another letter).
+    assert code_for("vijaykarnataka", "ವಿಜಯ ಕರ್ನಾಟಕ") == "ವಿಕ"
+    assert code_for("dainikbhaskar_hi", "दैनिक भास्कर") == "दैभा"
+
+
 def test_domain_comes_from_the_registry_then_the_feed_host():
     from common.outlets import domain_for
 
-    assert domain_for("thehindu", "thehindu_karnataka") == "thehindu.com"
-    assert domain_for("bbc", "bbc_hindi") == "bbc.com"
-    assert domain_for("unlisted", "no-such-feed") is None
+    assert domain_for("thehindu", None) == "thehindu.com"
+    assert domain_for("bbc", "https://feeds.bbci.co.uk/hindi/rss.xml") == "bbc.com"
+    assert domain_for("prajavani", "https://www.prajavani.net/feed") == "prajavani.net"
+    assert domain_for("unlisted", None) is None
+    assert domain_for("unlisted", "http://[bad") is None  # one bad row must not break every page
 
 
 def test_outlet_refs_follow_the_bar_order_then_name():

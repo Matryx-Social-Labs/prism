@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction D · Concept 1 · Light behind the page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- The kit's font host, split by unicode-range; Newsreader asks for its optical sizes so the hero figure can be cut light -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..600&amp;family=Anek+Latin:wght@400;500;600&amp;family=Anek+Devanagari:wght@400;600&amp;family=Anek+Kannada:wght@400;600&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@400;500&amp;family=Noto+Serif+Kannada:wght@400;500&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+<style>
+@property --reveal { syntax: '<length>'; inherits: false; initial-value: 9999px; }
+:root {
+  --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Noto Nastaliq Urdu", system-ui, sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+  --relight: 560ms; --slide: 260ms; --press: 120ms;
+}
+@media (prefers-reduced-motion: reduce) { :root { --relight: 0ms; --slide: 0ms; --press: 0ms; } }
+* { box-sizing: border-box; }
+html { background: #0A0908; color: #EDE9E3; }
+body { margin: 0; padding: 48px 48px 64px; min-width: 1536px; font: 400 15px/1.5 var(--f-text); }
+h1, h2, h3, p, figure, blockquote, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+::selection { background: rgb(237 233 227 / .9); color: #151311; }
+
+/* ---- The sheet around the frames (not the product) ---- */
+.sheet-h { font: 500 30px/1.15 "Newsreader", serif; letter-spacing: -0.01em; }
+.sheet-p { margin-top: 8px; max-width: 70ch; color: #A8A29A; }
+.row { display: flex; flex-wrap: wrap; gap: 40px; margin-top: 48px; align-items: flex-start; }
+.cap { margin-bottom: 12px; font: 500 13px/1.3 var(--f-text); color: #A8A29A; }
+.cap b { color: #EDE9E3; font-weight: 600; }
+.notes { margin-top: 64px; max-width: 1100px; display: grid; gap: 12px; }
+.notes li { display: grid; grid-template-columns: 180px 1fr; gap: 24px; color: #C9C3BA; }
+.notes b { color: #EDE9E3; font-weight: 600; }
+.src { margin-top: 40px; color: #958F87; font-size: 13px; }
+
+/* ---- A frame: one screen. Its theme, language and lens are its own attributes ---- */
+.f { --ground: #151311; --ink: #EDE9E3; --ink-2: #BCB6AD; --ink-3: #A39D94; --hair: rgb(237 233 227 / .1);
+  --markets-t: #62CF7C; --cyber-t: #B08CF0; --lt: var(--ink);
+  position: relative; overflow: hidden; isolation: isolate; background: var(--ground); color: var(--ink); }
+.f[data-theme="light"] { --ground: #F7F6F3; --ink: #141312; --ink-2: #5E5A55; --ink-3: #6E6963; --hair: rgb(20 19 18 / .1);
+  --markets-t: #1F7A35; --cyber-t: #6B45B0; }
+.f[data-lens="markets"] { --lt: var(--markets-t); }
+.f[data-lens="cyber"] { --lt: var(--cyber-t); }
+.phone { width: 390px; height: 844px; }
+.desk { width: 1440px; height: 900px; }
+.f ::selection { background: var(--ink); color: var(--ground); }
+.f :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---- The light: the photograph's own light, desaturated (white light); a lens lends it one hue. Grain stops banding ---- */
+.field { position: absolute; inset: 0 0 auto 0; height: 660px; z-index: 0; pointer-events: none; overflow: hidden; isolation: isolate;
+  -webkit-mask-image: linear-gradient(#000 40%, transparent 100%); mask-image: linear-gradient(#000 40%, transparent 100%); }
+.desk .field { height: 760px; }
+.field-src { position: absolute; inset: -80px; width: calc(100% + 160px); height: 560px; object-fit: cover;
+  filter: blur(64px) saturate(0) brightness(.5); opacity: .9; }
+.desk .field-src { filter: blur(90px) saturate(0) brightness(.4); }
+.f[data-theme="light"] .field-src { filter: blur(64px) saturate(0) brightness(1.5); opacity: .2; }
+.wc, .wg { position: absolute; inset: 0; }
+.wc { mix-blend-mode: color; }
+.wg { mix-blend-mode: screen; }
+.f[data-theme="light"] .wg { mix-blend-mode: multiply; }
+.wc[data-l="reader"] { background: radial-gradient(90% 70% at 40% 10%, oklch(0.9 0.02 80 / .5), transparent 75%); }
+.wg[data-l="reader"] { background: radial-gradient(80% 55% at 35% 12%, oklch(0.9 0.02 80 / .07), transparent 70%); }
+.wc[data-l="markets"] { background: radial-gradient(110% 85% at 30% 20%, oklch(0.55 0.13 150 / .9), oklch(0.48 0.1 160 / .6) 60%, transparent 88%); }
+.wg[data-l="markets"] { background: radial-gradient(95% 50% at 28% 50%, oklch(0.56 0.13 150 / .26), transparent 72%),
+  radial-gradient(60% 45% at 92% 46%, oklch(0.55 0.12 165 / .18), transparent 70%); }
+.wc[data-l="cyber"] { background: radial-gradient(110% 85% at 30% 20%, oklch(0.52 0.15 295 / .9), oklch(0.46 0.11 285 / .6) 60%, transparent 88%); }
+.wg[data-l="cyber"] { background: radial-gradient(95% 50% at 28% 50%, oklch(0.53 0.14 295 / .28), transparent 72%),
+  radial-gradient(60% 45% at 92% 46%, oklch(0.5 0.14 280 / .2), transparent 70%); }
+.f[data-theme="light"] .wg[data-l="markets"] { background: radial-gradient(85% 60% at 28% 12%, oklch(0.93 0.06 150 / .9), transparent 70%); }
+.f[data-theme="light"] .wg[data-l="reader"] { background: none; }
+.grain { position: absolute; inset: 0; opacity: .11; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* ---- The photograph: real colour, dissolving into its own light. Dimmed under the controls ---- */
+.plate { position: absolute; inset: 0 0 auto 0; height: 280px; z-index: 1; margin: 0; }
+.plate img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(.88);
+  -webkit-mask-image: linear-gradient(#000 40%, transparent 100%); mask-image: linear-gradient(#000 40%, transparent 100%); }
+.plate::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 130px; z-index: 1; background: linear-gradient(rgb(0 0 0 / .58), transparent); }
+.f[data-theme="light"] .plate::before { background: linear-gradient(rgb(0 0 0 / .32), transparent); }
+.credit { position: absolute; inset-inline-end: 20px; top: calc(100% + 2px); z-index: 2; font: 400 12px/1 var(--f-text); color: var(--ink-2); }
+.f:not([data-theme="light"]) .credit { color: rgb(237 233 227 / .9); }
+.desk .plate { inset: 0 0 auto 560px; height: 640px; }
+.desk .plate img { -webkit-mask-image: none; mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / .35) 22%, #000 56%), linear-gradient(#000 50%, transparent); mask-composite: intersect; }
+.desk .plate::before { display: none; }
+
+/* ---- Glass: only the two controls, and only where light or a photograph sits behind them ---- */
+.glass { position: relative; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / .1), rgb(255 255 255 / .03)), rgb(18 16 14 / .6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px rgb(255 255 255 / .08), inset 0 -1px 0 rgb(255 255 255 / .05), 0 12px 32px -10px rgb(0 0 0 / .6); }
+.f[data-theme="light"] .glass { background: linear-gradient(180deg, rgb(255 255 255 / .7), rgb(255 255 255 / .45)), rgb(247 246 243 / .35);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(20 19 18 / .07), 0 12px 30px -12px rgb(60 45 30 / .35); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: #2A2724; } .f[data-theme="light"] .glass { background: #FFFFFF; } }
+@media (prefers-reduced-transparency: reduce) { .glass { background: #2A2724; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .f[data-theme="light"] .glass { background: #fff; } }
+@media (prefers-contrast: more) { .glass { background: #151311; box-shadow: inset 0 0 0 1.5px #EDE9E3; } }
+.bead { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; pointer-events: none;
+  background: rgb(255 255 255 / .09); box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px color-mix(in oklab, var(--lt) 42%, transparent);
+  transition: transform var(--slide) var(--ease), width var(--slide) var(--ease), box-shadow var(--relight) var(--ease); }
+.f[data-theme="light"] .bead { background: #fff; box-shadow: 0 1px 3px rgb(60 45 30 / .18), inset 0 0 0 1px color-mix(in oklab, var(--lt) 40%, transparent); }
+
+.top { position: absolute; inset: 0 0 auto 0; z-index: 3; padding: 10px 16px 0; display: grid; gap: 6px; }
+.wm { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: #F3F0EA; text-decoration: none; font: 600 20px/1 "Newsreader", serif; }
+.wm .q { font-weight: 400; color: #E2DDD4; }
+.wm svg { width: 22px; height: 22px; }
+.f[data-theme="light"] .wm { color: #fff; }
+.nav { display: flex; align-items: center; width: max-content; max-width: 100%; padding: 4px; }
+.nav a { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 40px; padding: 0 11px; border-radius: 999px;
+  color: var(--ink-2); text-decoration: none; font: 500 15px/1 var(--f-text); white-space: nowrap; }
+.nav a[aria-current] { color: var(--ink); font-weight: 600; background: rgb(255 255 255 / .1); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28); }
+.f[data-theme="light"] .nav a[aria-current] { background: #fff; box-shadow: 0 1px 3px rgb(60 45 30 / .18); }
+.f:not([data-theme="light"]) .nav a:not([aria-current]) { color: rgb(237 233 227 / .88); }
+.f[data-theme="light"] .nav a:not([aria-current]), .f[data-theme="light"] .lens button:not([aria-selected="true"]) { color: #47433E; }
+.nav .pos { padding: 0 12px; font: 500 13px/1 var(--f-mono); color: var(--ink-2); }
+
+.readas { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; }
+.readas-l { padding: 0 6px 0 12px; font: 500 13px/1 var(--f-text); color: var(--ink-2); align-self: center; white-space: nowrap; }
+.f:not([data-theme="light"]) .readas-l { color: rgb(237 233 227 / .78); }
+.lens { display: flex; padding: 4px; }
+.lens button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; min-width: 44px; padding: 0 14px;
+  border-radius: 999px; color: var(--ink-2); font: 500 15px/1 var(--f-text); white-space: nowrap; transition: color var(--relight) var(--ease), transform var(--press) var(--ease); }
+.f:not([data-theme="light"]) .lens button { color: rgb(237 233 227 / .88); }
+.lens button:active { transform: scale(.96); }
+.lens button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.lens button[aria-selected="true"][data-l="markets"] { color: var(--markets-t); }
+.lens button[aria-selected="true"][data-l="cyber"] { color: var(--cyber-t); }
+.lm { width: 9px; height: 9px; flex: none; }
+.lm[data-l="markets"] { fill: var(--markets-t); } .lm[data-l="cyber"] { fill: var(--cyber-t); }
+
+/* ---- Type ---- */
+.page { position: absolute; inset: 0; z-index: 2; padding: 0 20px; }
+.ed { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ed-h { font: 600 15px/1.3 var(--f-text); }
+.ed-l { font: 400 12px/1.3 var(--f-mono); color: var(--ink); }
+.hl { font: 500 30px/1.1 var(--f-record); letter-spacing: -0.012em; text-wrap: balance; font-variation-settings: "opsz" 36; }
+.hl:lang(hi), .hl:lang(kn) { line-height: 1.45; font-weight: 500; font-size: 26px; letter-spacing: 0; }
+.hl:lang(ur) { font-weight: 400; font-size: 25px; line-height: 2; letter-spacing: 0; }
+.whose { margin-top: 8px; font: 400 13px/1.35 var(--f-text); color: var(--ink-2); }
+.count { display: flex; align-items: flex-end; gap: 14px; margin-top: 14px; }
+.count-n { font: 300 72px/.86 var(--f-record); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.03em; font-variation-settings: "opsz" 72;
+  transition: color var(--relight) var(--ease); }
+.count-u { display: grid; gap: 2px; padding-bottom: 2px; font: 400 14px/1.25 var(--f-text); color: var(--ink-2); }
+.count-u b { font-weight: 500; color: var(--ink); }
+.mono { font: 400 12px/1.3 var(--f-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.lit .count-n { color: var(--lt); }
+.q { margin-top: 18px; }
+.q blockquote { font: 400 19px/1.38 var(--f-record); text-indent: -0.42em; font-variation-settings: "opsz" 20; }
+.q blockquote:lang(hi) { font-size: 17px; line-height: 1.7; text-indent: 0; }
+.q-by { margin-top: 8px; font: 400 13px/1.4 var(--f-text); color: var(--ink-2); }
+.q-by b { display: block; color: var(--ink); font-weight: 600; font-size: 14px; }
+.story { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.story p { font: 400 13px/1.35 var(--f-text); color: var(--ink-2); min-width: 0; }
+.story p b { color: var(--ink); font-weight: 500; font-size: 14px; }
+.follow { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font: 600 14px/1 var(--f-text); text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+.next { margin-top: 26px; display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: start; }
+.next .count-n { font-size: 44px; }
+.next .hl { font-size: 20px; line-height: 1.22; }
+.reads { margin-top: 6px; display: flex; align-items: center; gap: 8px; font: 500 13px/1.3 var(--f-text); color: var(--ink-2); }
+.reads span { display: inline-flex; align-items: center; gap: 5px; }
+.reads .on { display: none; color: var(--lt); font-weight: 600; }
+.f[data-lens="markets"] [data-reads~="markets"] .reads .on, .f[data-lens="cyber"] [data-reads~="cyber"] .reads .on { display: inline-flex; }
+.f[data-lens="markets"] [data-reads~="markets"] .reads .off, .f[data-lens="cyber"] [data-reads~="cyber"] .reads .off { display: none; }
+.f[data-lens="markets"] [data-reads~="markets"] .count-n, .f[data-lens="cyber"] [data-reads~="cyber"] .count-n { color: var(--lt); }
+
+/* ---- The brief: the record read through the lens. Re-inked top to bottom when the light changes ---- */
+.brief { margin-top: 24px; min-height: 196px; -webkit-mask-image: linear-gradient(#000 calc(var(--reveal) - 72px), transparent var(--reveal)); mask-image: linear-gradient(#000 calc(var(--reveal) - 72px), transparent var(--reveal)); }
+.brief-h { display: flex; align-items: center; gap: 8px; font: 600 15px/1.3 var(--f-text); color: var(--lt); transition: color var(--relight) var(--ease); }
+.brief-h .lm { width: 10px; height: 10px; }
+.brief-n { margin-inline-start: auto; font: 400 12px/1.3 var(--f-mono); color: var(--ink-2); }
+.brief-t { margin-top: 8px; font: 400 15px/1.5 var(--f-text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pts { margin-top: 12px; display: grid; gap: 8px; }
+.pts li { display: grid; grid-template-columns: 10px 1fr; gap: 12px; font: 400 14px/1.4 var(--f-text); color: var(--ink); }
+.pts li::before { content: ""; width: 4px; height: 4px; margin: .55em 0 0 3px; background: var(--ink-2); }
+
+/* ---- The record's evidence ---- */
+.sec { margin-top: 30px; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; font: 600 17px/1.3 var(--f-text); }
+.sec-h .mono { font-size: 12px; }
+.reps { margin-top: 10px; display: grid; gap: 14px; }
+.rep-h { font: 400 16px/1.35 var(--f-record); }
+.rep-h:lang(hi), .rep-h:lang(mr), .rep-h:lang(kn) { line-height: 1.6; font-size: 15px; }
+.rep-m { margin-top: 2px; font: 400 12px/1.3 var(--f-text); color: var(--ink-2); }
+.rep-m .mono { margin-inline-start: 6px; }
+.said { font: 400 12px/1.3 var(--f-text); color: var(--ink-2); margin-top: 6px; }
+
+/* ---- RTL: the page runs right to left; the address stays LTR ---- */
+.f:lang(ur) .story .mono { font-family: var(--f-text); font-size: 13px; }
+.f:lang(ur) .ed-l { font-family: var(--f-text); font-size: 13px; line-height: 1.9; }
+.f:lang(ur) .ed-h, .f:lang(ur) .whose, .f:lang(ur) .count-u, .f:lang(ur) .story p, .f:lang(ur) .nav a, .f:lang(ur) .readas-l { line-height: 1.9; font-weight: 400; }
+.f:lang(ur) .nav a { font-size: 15px; padding: 0 9px; }
+
+/* ---- Desktop composition ---- */
+.desk .page { padding: 0 48px; }
+.desk .top { padding: 24px 48px 0; display: flex; align-items: center; gap: 24px; }
+.desk .readas { top: 100px; left: 48px; }
+.desk .lead { position: absolute; left: 48px; top: 206px; width: 600px; }
+.desk .hl.big { font-size: 46px; line-height: 1.04; letter-spacing: -0.02em; font-variation-settings: "opsz" 60; }
+.desk .lead .count-n { font-size: 104px; }
+.desk .lead .count { margin-top: 20px; gap: 20px; }
+.desk .q blockquote { font-size: 22px; }
+.desk .rest { position: absolute; left: 48px; right: 48px; top: 690px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px; }
+.desk .rest .count-n { font-size: 40px; }
+.desk .rest .hl { margin-top: 10px; font-size: 18px; line-height: 1.25; }
+.desk .rest .whose { margin-top: 6px; font-size: 12px; }
+.desk .rest .count { margin-top: 6px; gap: 10px; }
+.desk .ed { width: 600px; position: absolute; left: 48px; top: 172px; }
+</style>
+</head>
+<body>
+<h1 class="sheet-h">Concept 1 · Light behind the page</h1>
+<p class="sheet-p">A warm near-black page where the content is what is lit. Choosing a lens re-lights the page from behind in that lens's hue. Frames 2 and 3 work: choose a lens.</p>
+<div id="frames"></div>
+<ol class="notes" id="notes"></ol>
+<p class="src" id="src"></p>
+<script src="../../../shared/data.js"></script>
+<script src="../../../shared/lib.js"></script>
+<script src="../../data-readings.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = DATA, E = D.edition, R = D.recordReading;
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function t(k, v, l) { return P.t(k, v, l); }
+
+  // The mark (web/src/lib/mark.ts, as d/ui.js draws it): its band is the one gradient in the system
+  var n = 0;
+  function mark() {
+    var g = 'mk' + (n++), band = ['#ef4444', '#f59e0b', '#06b6d4', '#8b5cf6'];
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#' + g + ')"/>' +
+      '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0">' + band.map(function (c, i) { return '<stop offset="' + i / 3 + '" stop-color="' + c + '"/>'; }).join('') + '</linearGradient></defs></svg>';
+  }
+  function wordmark() { return '<a class="wm" href="#"><bdi dir="ltr" lang="en">' + mark() + '<span class="q">read</span>' + esc(P.brand.name) + '<span class="q">.news</span></bdi></a>'; }
+  var SHAPE = { markets: '<circle cx="6" cy="6" r="5"/>', cyber: '<rect x="1.5" y="1.5" width="9" height="9"/>' };
+  function lm(slug) { return SHAPE[slug] ? '<svg class="lm" data-l="' + slug + '" viewBox="0 0 12 12" aria-hidden="true">' + SHAPE[slug] + '</svg>' : ''; }
+  var SHORT = { reader: 'Reader', markets: 'Markets', cyber: 'Cyber' };
+
+  // ---- pieces ----
+  function field(photo, lens) {
+    return '<div class="field" aria-hidden="true">' + (photo ? '<img class="field-src" src="' + esc(photo.url) + '" alt="">' : '') +
+      '<i class="wc" data-l="' + lens + '"></i><i class="wg" data-l="' + lens + '"></i><i class="grain"></i></div>';
+  }
+  function plate(photo, lang) {
+    return photo ? '<figure class="plate"><img src="' + esc(photo.url) + '" alt="" onerror="this.closest(\'figure\').remove()"><figcaption class="credit">' +
+      esc(t('photoCredit', { outlet: photo.creditOutlet }, lang)) + '</figcaption></figure>' : '';
+  }
+  function nav(lang, cur) {
+    return '<nav class="nav glass" aria-label="Destinations">' + ['navToday', 'navStories', 'navSearch', 'navFollowing', 'navYou'].map(function (k, i) {
+      return '<a href="#"' + (i === cur ? ' aria-current="page"' : '') + '>' + esc(t(k, {}, lang)) + '</a>';
+    }).join('') + '</nav>';
+  }
+  function lens(set, cur, lang, style) {
+    return '<div class="readas" style="' + style + '">' +
+      '<div class="lens glass" role="tablist" aria-label="Read as">' + (lang === 'en' ? '<span class="readas-l" aria-hidden="true">Read as</span>' : '') + '<i class="bead"></i>' + set.map(function (s) {
+        return '<button role="tab" data-l="' + s + '" aria-selected="' + (s === cur) + '" lang="en">' + lm(s) + esc(SHORT[s]) + '</button>';
+      }).join('') + '</div></div>';
+  }
+  function countHtml(it, lang) {
+    var c = P.countLine(it, lang), k = P.count(c.k), s = t('outletsLanguages', { k: c.k, l: c.l }, lang).split(' · ');
+    return '<div class="count"><span class="count-n">' + k + '</span><span class="count-u"><b>' + esc(s[0].replace(k, '').trim()) + '</b><span>' +
+      esc(s[1]) + ' · <span class="mono">' + esc(P.time(it.latestPublishedAt, null, lang)) + '</span></span></span></div>';
+  }
+  function headline(it, lang, cls) {
+    var h = P.headline(it, lang);
+    return '<h2 class="hl ' + (cls || '') + '" lang="' + h.lang + '" dir="' + h.dir + '">' + esc(h.text) + '</h2><p class="whose">' + esc(h.line) + '</p>';
+  }
+  function quote(q, lang) {
+    var by = P.quoteLine(q, lang);
+    return '<figure class="q"><blockquote lang="' + q.lang + '" dir="' + P.dirOf(q.lang) + '">“' + esc(q.text) + '”</blockquote>' +
+      '<figcaption class="q-by"><b>' + esc(by[0]) + '</b>' + esc(by.slice(1).join(' · ')) + '</figcaption></figure>';
+  }
+  function storyLine(it, lang) {
+    if (!it.story) return '';
+    return '<div class="story"><p>' + esc(t('partOf', {}, lang)) + ' <b><bdi lang="en">' + esc(it.story.label) + '</bdi></b> · <span class="mono">' +
+      esc(t('developments', { d: it.story.developments }, lang)) + '</span></p><button class="follow">' + esc(t('follow', {}, lang)) + '</button></div>';
+  }
+  // The happening that has a professional reading carries it in words; the hue lands on it only when that lens is chosen
+  function readsLine(it) {
+    var rs = (it.readings || []).map(function (r) { return r.lens; }).filter(function (s) { return SHORT[s] && s !== 'reader'; });
+    if (!rs.length) return '';
+    return '<p class="reads"><span class="off">Also read as</span>' + rs.map(function (s) {
+      return '<span class="off">' + lm(s) + SHORT[s] + '</span><span class="on">' + lm(s) + ' ' + SHORT[s] + ' read</span>';
+    }).join('') + '</p>';
+  }
+  function readsOf(it) { return (it.readings || []).map(function (r) { return r.lens; }).join(' '); }
+  // Edition item 2 is the record the kit holds a reading for (DATA.recordReading has the same id)
+  function withReadings(it) { return it.id === R.id ? Object.assign({}, it, { readings: R.readings }) : it; }
+
+  function frame(o, inner) {
+    return '<div><p class="cap">' + o.cap + '</p><div class="f ' + o.kind + '" data-theme="' + o.theme + '" data-lens="' + o.lens + '" lang="' + o.lang +
+      '" dir="' + P.dirOf(o.lang) + '" id="' + o.id + '">' + inner + '</div></div>';
+  }
+
+  // ---- Today, phone ----
+  function today(o) {
+    var lead = E[0], two = withReadings(E[1]), L = o.lang;
+    return frame(Object.assign({ kind: 'phone' }, o),
+      field(lead.photo, o.lens) + plate(lead.photo, L) +
+      '<header class="top">' + wordmark() + nav(L, 0) + '</header>' +
+      lens(['reader', 'markets', 'cyber'], o.lens, L, 'top:214px;inset-inline-start:16px') +
+      '<main class="page" style="padding-top:306px">' +
+        '<div class="ed"><p class="ed-h">' + esc(t('editionHead', { date: P.day(D.pulledAt, L) }, L)) + '</p><p class="ed-l">' +
+          esc(t('editionLine', { n: E.length, time: P.time(D.pulledAt, null, L) }, L)) + '</p></div>' +
+        '<article style="margin-top:14px">' + headline(lead, L) + countHtml(lead, L) + (lead.quote ? quote(lead.quote, L) : '') + storyLine(lead, L) + '</article>' +
+        '<article class="next" data-reads="' + readsOf(two) + '">' + '<span class="count-n">' + P.count(two.outlets) + '</span>' +
+          '<div>' + headline(two, L) + readsLine(two) + '</div></article>' +
+      '</main>');
+  }
+
+  // ---- One happening open in the edition: item 2 of 6, read through a lens ----
+  function readingOf(slug) {
+    if (slug === 'reader') return { name: t('summary'), note: t('summaryNote', { k: R.reports.length }), text: R.summary, points: [] };
+    var r = R.readings.filter(function (x) { return x.lens === slug; })[0];
+    return { name: r.name, note: '', text: r.text, points: r.points };
+  }
+  function brief(slug) {
+    var r = readingOf(slug);
+    return '<div class="brief-h">' + lm(slug) + '<span lang="en">' + esc(r.name) + '</span>' + (r.note ? '' : '<span class="brief-n">' + esc(SHORT[slug]) + ' lens</span>') + '</div>' +
+      (r.note ? '<p class="whose" style="margin-top:4px">' + esc(r.note) + '</p>' : '') +
+      '<p class="brief-t">' + esc(r.text) + '</p>' + (r.points.length ? '<ul class="pts">' + r.points.slice(0, 3).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '');
+  }
+  function open(o) {
+    var it = withReadings(E[1]), L = o.lang;
+    return frame(Object.assign({ kind: 'phone' }, o),
+      field(it.photo, o.lens) + plate(it.photo, L).replace('class="plate"', 'class="plate" style="height:250px"') +
+      '<header class="top" style="padding-top:12px"><nav class="nav glass" aria-label="Edition"><a href="#" aria-current="page">‹ ' + esc(t('navToday', {}, L)) + '</a>' +
+        '<span class="pos">2 of ' + E.length + '</span><a href="#">Next ›</a></nav></header>' +
+      lens(['reader', 'markets'], o.lens, L, 'top:196px;inset-inline-start:16px') +
+      '<main class="page" style="padding-top:268px"><article class="lit">' + headline(it, L) + countHtml(it, L) +
+        '<section class="brief" aria-live="polite">' + brief(o.lens) + '</section>' + quote(R.quotes[0], L) + '</article></main>');
+  }
+
+  // ---- The record, phone: the evidence under the reading ----
+  function record(o) {
+    var L = o.lang, h = P.headline(R, L);
+    var reps = R.reports.map(function (r) {
+      return '<li><p class="rep-h" lang="' + r.lang + '" dir="' + P.dirOf(r.lang) + '">' + esc(r.title) + '</p><p class="rep-m">' + esc(r.outlet) +
+        (r.lang !== L ? ' · ' + esc(P.langName(r.lang)) : '') + '<span class="mono">' + esc(P.time(r.publishedAt, null, L)) + '</span></p></li>';
+    }).join('');
+    var said = R.quotes[1];
+    return frame(Object.assign({ kind: 'phone' }, o),
+      field(R.photo, o.lens).replace('class="field"', 'class="field" style="height:420px;opacity:.75"') +
+      '<header class="top" style="padding-top:12px;grid-template-columns:auto 1fr;align-items:center"><nav class="nav glass" aria-label="Back"><a href="#" aria-current="page">‹ ' +
+        esc(t('navToday', {}, L)) + '</a></nav></header>' +
+      lens(['reader', 'markets'], o.lens, L, 'top:12px;inset-inline-end:16px') +
+      '<main class="page" style="padding-top:84px"><p class="whose" style="margin:0">' + esc(P.subject(R.subject)) + '</p>' +
+        '<h2 class="hl" lang="' + h.lang + '" style="font-size:22px;margin-top:4px">' + esc(h.text) + '</h2>' +
+        '<section class="sec lit" style="margin-top:20px"><h3 class="sec-h">' + esc(t('whoReported', {}, L)) + '</h3>' + countHtml(R, L) +
+          '<ol class="reps" style="margin-top:16px">' + reps + '</ol></section>' +
+        '<section class="sec"><h3 class="sec-h">Exact words <span class="mono">' + R.quotes.length + '</span></h3>' + quote(R.quotes[0], L).replace('class="q"', 'class="q" style="margin-top:10px"') +
+          '<figure class="q" style="margin-top:16px"><blockquote lang="hi" style="text-indent:0">' + esc(said.text) + '</blockquote><p class="said">' +
+          esc(t('reportedSpeech', {}, L)) + '</p><figcaption class="q-by"><b>' + esc(said.speaker) + '</b>' + esc(P.quoteLine(said, L).slice(1).join(' · ')) + '</figcaption></figure></section>' +
+      '</main>');
+  }
+
+  // ---- Today, desktop 1440 ----
+  function desk(o) {
+    var lead = E[0], L = o.lang;
+    var rest = E.slice(1).map(function (x, i) {
+      x = withReadings(x);
+      var c = P.countLine(x, L);
+      return '<article data-reads="' + readsOf(x) + '"><p class="mono">' + (i + 2) + '</p><div class="count"><span class="count-n">' + c.k + '</span><span class="count-u">' +
+        esc(t('outletsLanguages', { k: c.k, l: c.l }, L).split(' · ')[0].replace(String(c.k), '').trim()) + '</span></div>' + headline(x, L) + readsLine(x) + '</article>';
+    }).join('');
+    return frame(Object.assign({ kind: 'desk' }, o),
+      field(lead.photo, o.lens) + plate(lead.photo, L) +
+      '<header class="top">' + wordmark() + nav(L, 0) + '</header>' + lens(['reader', 'markets', 'cyber'], o.lens, L, '') +
+      '<main class="page"><div class="ed"><p class="ed-h">' + esc(t('editionHead', { date: P.day(D.pulledAt, L) }, L)) + '</p><p class="ed-l">' +
+        esc(t('editionLine', { n: E.length, time: P.time(D.pulledAt, null, L) }, L)) + '</p></div>' +
+        '<article class="lead">' + headline(lead, L, 'big') + countHtml(lead, L) + quote(lead.quote, L) + storyLine(lead, L) + '</article>' +
+        '<div class="rest">' + rest + '</div></main>');
+  }
+
+  // ---- The sheet ----
+  var cap = function (b, s) { return '<b>' + b + '</b> · ' + s; };
+  document.getElementById('frames').innerHTML =
+    '<div class="row">' +
+      today({ id: 'f1', cap: cap('1 Today', 'the Reader, white light'), theme: 'dark', lens: 'reader', lang: 'en' }) +
+      today({ id: 'f2', cap: cap('2 Today', 'Markets chosen (works: choose a lens)'), theme: 'dark', lens: 'markets', lang: 'en' }) +
+      open({ id: 'f3', cap: cap('3 One happening open', 'Markets (works)'), theme: 'dark', lens: 'markets', lang: 'en' }) +
+      record({ id: 'f4', cap: cap('4 The record', 'its evidence, under Markets'), theme: 'dark', lens: 'markets', lang: 'en' }) +
+    '</div><div class="row">' + desk({ id: 'f5', cap: cap('5 Today at 1440', 'Markets chosen (works)'), theme: 'dark', lens: 'markets', lang: 'en' }) + '</div>' +
+    '<div class="row">' +
+      today({ id: 'f6', cap: cap('6 Today in daylight', 'the Reader'), theme: 'light', lens: 'reader', lang: 'en' }) +
+      today({ id: 'f7', cap: cap('7 Today in Urdu', 'the lead in Nastaliq, right to left'), theme: 'dark', lens: 'reader', lang: 'ur' }) +
+    '</div>';
+
+  document.getElementById('notes').innerHTML = [
+    ['The idea', 'The page is dark and the news is what is lit: the lead photograph dissolves into its own light, blurred and drained of colour, so the Reader is white light. A lens gives that light one hue.'],
+    ['The material', 'Light is a blurred copy of the photograph plus a lens wash, grained, behind the top of the screen only. Glass is the lens control and the navigation, nowhere else, and only where that light or the photograph sits behind them.'],
+    ['How a lens shows', 'Three places take its hue: the light behind the page, the lens’s own name and mark, and the count of the happening it reads. Nothing else changes colour; the page never gets a coloured box.'],
+    ['Count, quotes, story', 'The count is a light-cut Newsreader figure (72 px phone, 120 px desk). Quotes are the record voice in real quotation marks with who said them. The story is words: Part of, its label, its developments, Follow.'],
+    ['The signature', 'The re-light: the page is lit from behind, and the light takes the hue of the lens you hold. Same photograph, same words, a different light.'],
+    ['The one motion', 'Choose a lens and the new light spreads from the control across the page (560 ms), the selection slides inside the glass (260 ms), the brief re-inks top to bottom paced by its height. Reduced motion: all instant.'],
+    ['Refused', 'No beam, ray, band, triangle or spectrum; no glass on rows, brief, quotes or counts; no glow halos or coloured shadows; no tinted photograph (the news photo keeps its colour); no pills, badges or cards.'],
+    ['Fallbacks', 'No backdrop-filter or reduced transparency: the controls become solid #2A2724 (white in daylight). High contrast: solid ground with a 1.5 px ink rim. Low-end phone: drop the blurred photo copy and keep the two radial washes, one paint, no filter.']
+  ].map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('');
+  document.getElementById('src').textContent = 'Real records from the public API, pulled ' + D.pulledAt.replace('T', ' ').replace('Z', ' UTC') +
+    '. Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.';
+
+  // ---- The bead sits under the chosen lens ----
+  function seat(ctl) {
+    var b = ctl.querySelector('[aria-selected="true"]'), bead = ctl.querySelector('.bead');
+    bead.style.width = b.offsetWidth + 'px';
+    bead.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+  }
+  // ---- Re-light: the new light spreads from the lens across the field, over the old one, which then goes ----
+  function relight(f, slug, btn) {
+    var fld = f.querySelector('.field'), r = fld.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    var x = b.left + b.width / 2 - r.left, y = b.top + b.height / 2 - r.top;
+    var R0 = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+    var old = fld.querySelectorAll('.wc, .wg'), grain = fld.querySelector('.grain');
+    var fresh = ['wc', 'wg'].map(function (c) { var i = document.createElement('i'); i.className = c; i.dataset.l = slug; fld.insertBefore(i, grain); return i; });
+    if (reduce) { old.forEach(function (e) { e.remove(); }); return; }
+    var done = 0;
+    fresh.forEach(function (e) {
+      e.animate([{ clipPath: 'circle(0px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(' + R0 + 'px at ' + x + 'px ' + y + 'px)' }],
+        { duration: 560, easing: 'cubic-bezier(0.22, 0.8, 0.2, 1)' }).onfinish = function () { if (++done === 2) old.forEach(function (o) { o.remove(); }); };
+    });
+  }
+  function reink(el) {
+    if (reduce) return;
+    var h = el.offsetHeight + 72;
+    el.animate([{ '--reveal': '0px' }, { '--reveal': h + 'px' }], { duration: Math.min(720, Math.max(280, h * 1.4)), easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
+  }
+  document.querySelectorAll('.lens').forEach(seat);
+  document.getElementById('frames').addEventListener('click', function (e) {
+    var btn = e.target.closest('.lens button'), f = btn && btn.closest('.f');
+    if (!btn || f.dataset.lens === btn.dataset.l) return;
+    f.dataset.lens = btn.dataset.l;
+    btn.parentNode.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-selected', String(b === btn)); });
+    seat(btn.parentNode);
+    relight(f, btn.dataset.l, btn);
+    var br = f.querySelector('.brief');
+    if (br) { br.innerHTML = brief(btn.dataset.l); reink(br); }
+  });
+  // Arrow keys move between lenses (a tablist)
+  document.getElementById('frames').addEventListener('keydown', function (e) {
+    var btn = e.target.closest('.lens button');
+    if (!btn || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    var all = Array.prototype.slice.call(btn.parentNode.querySelectorAll('button')), i = all.indexOf(btn);
+    var next = all[(i + ((e.key === 'ArrowRight') === (btn.closest('.f').dir !== 'rtl') ? 1 : -1) + all.length) % all.length];
+    next.focus(); next.click();
+  });
+  document.fonts.ready.then(function () { document.querySelectorAll('.lens').forEach(seat); document.documentElement.setAttribute('data-ready', '1'); });
+})();
+</script>
+</body>
+</html>

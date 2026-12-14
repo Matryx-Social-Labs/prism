@@ -7,7 +7,7 @@
 # There was no task runner before this; every command was a hand-typed
 # `uv run ...`, which is how the CI job and the local habit drifted apart.
 
-.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote env-prodlike
+.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote eval env-prodlike
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -41,7 +41,7 @@ test-db: fresh-test-db  ## The same, and a DB test that cannot reach the databas
 	PRISM_REQUIRE_DB=1 uv run pytest -q
 
 web:  ## Web and packages/* tests + typecheck + build
-	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts && npm run check:edge
+	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && npm run lint -w @prism/api-client && npm run typecheck -w @prism/api-client && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts && npm run check:edge
 
 # The workspace's test database (scripts/workspace_setup.sh writes it to .env).
 # The test targets migrate and test THAT database. Exported only when set (an
@@ -77,7 +77,7 @@ agent.rag, personalization.ranking, common.lenses"
 	uv run alembic downgrade -1
 	uv run alembic upgrade head
 	PRISM_REQUIRE_DB=1 uv run pytest -q
-	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts && npm run check:edge
+	npm test && npm run lint -w @prism/core && npm run typecheck -w @prism/core && npm run lint -w @prism/api-client && npm run typecheck -w @prism/api-client && cd web && npm run lint && npx tsc --noEmit && ./scripts/retry-next-font.sh npm run build && npm run check:guides && npm run check:charts && npm run check:edge
 	@echo ""
 	@echo "  check: PASS"
 
@@ -105,6 +105,9 @@ promote:  ## Ship dev to main (prod) by FAST-FORWARD — main can never lead dev
 	@gh run list --branch dev --limit 1 --json conclusion,headSha 		--jq 'if .[0].conclusion == "success" and .[0].headSha == "'"$$(git rev-parse origin/dev)"'" 			then "" else "  refusing: dev CI is not green for this exact commit" | halt_error(1) end'
 	@echo "  promoting $$(git rev-list --count origin/main..origin/dev) commit(s) to main"
 	git push origin origin/dev:main
+
+eval:  ## Live decisions on the checked-in label sets; exits 1 if a gated row's (k, n) moved
+	uv run python -m evals.quality --baseline evals/baseline.json
 
 # Production's pipeline settings over the local .env (ops/README.md). Only
 # PRISM_* lines whose value is not SECRET are copied, each verbatim; a name the

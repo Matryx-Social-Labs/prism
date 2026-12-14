@@ -12,7 +12,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from api.routes.trending import _related_stories
+from api.queries.stories import _related_stories
 from common.db import API_STATEMENT_TIMEOUT, get_db, session_scope
 from tests.test_verified_tier import _db_reachable
 

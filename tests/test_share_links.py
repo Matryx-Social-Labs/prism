@@ -165,6 +165,10 @@ async def test_only_a_founder_makes_a_link_and_a_posted_link_keeps_working(monke
             resolved = await c.get(f"/api/v1/links/{code}")
             assert resolved.status_code == 200 and resolved.json() == {"path": "/story/abc123", "tags": {
                 "utm_source": "whatsapp", "utm_medium": "message", "utm_campaign": "launch-week", "utm_content": code}}
+            # The golden body, byte for byte: key order and spacing as /go reads them.
+            assert resolved.content == ('{"path":"/story/abc123","tags":{"utm_source":"whatsapp","utm_medium":"message",'
+                                        f'"utm_campaign":"launch-week","utm_content":"{code}"}}}}').encode()
+            assert resolved.headers["cache-control"] == "public, max-age=300"
             assert (await c.patch(f"/api/v1/admin/links/{code}", json={"archived": False}, headers=h)).json()["archived_at"] is None
             assert (await c.get("/api/v1/links/zzzzzz")).status_code == 404
             assert (await c.get("/api/v1/links/not-a-code")).status_code == 404

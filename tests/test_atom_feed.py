@@ -80,10 +80,10 @@ async def test_the_feed_lists_what_the_sitemap_lists_newest_report_first():
 
 def test_the_publishers_page_states_the_quote_context_the_api_serves():
     """/for-publishers tells an outlet how much of its article a record shows
-    beside a quote; that number is api/routes/events.CONTEXT_CHARS."""
+    beside a quote; that number is api/queries/records.CONTEXT_CHARS."""
     from pathlib import Path
 
-    from api.routes.events import CONTEXT_CHARS
+    from api.queries.records import CONTEXT_CHARS
 
     page = (Path(__file__).parents[1] / "web/src/app/for-publishers/page.tsx").read_text()
     assert f"at most {CONTEXT_CHARS} characters of the article either side" in page

@@ -75,7 +75,7 @@ Inside the worker (`worker/__main__.py`):
 | Enrichment consumer | `enrichment.consumer.handle_classified_item` | `PRISM_ENRICH_CONCURRENCY` |
 | Correlation consumer | `correlation.consumer.handle_enriched_item` | 1, under a global advisory lock |
 | Analysis sweeper | `correlation.consumer.run_due_analyses` | one loop, serial |
-| Story refresh and breaking marker | `correlation.stories.refresh_stories`, `correlation.heat.mark_breaking` | scheduled loop |
+| Story refresh | `correlation.stories.refresh_stories` | scheduled loop |
 | Story merge | `correlation.story_merge` | scheduled loop |
 | Quote reconciler, lens-brief sweeper, budget watch | `_quote_reconciler` (only when `PRISM_QUOTE_VERDICTS` is on for the service), `_lens_brief_sweeper`, `_budget_watch` (records the LLM balance every fifteen minutes) | one loop each |
 | Podcasts, X posts, billing reconcile, IndexNow, weekly digest | scheduled jobs | one instance each |
@@ -93,8 +93,8 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 | `agent` | Per-story "Ask": retrieval and cited answers | `rag.py`, `questions.py`, `structure.py` |
 | `classification` | Relevance gate and sector classifier (LLM pair or one typed Jev call); subject placement | `consumer.py`, `decide.py`, `subject.py` |
 | `enrichment` | Full-text fetch, one structured extraction call, embeddings, quote checks | `consumer.py`, `fulltext.py`, `claims.py`, `renderings.py` |
-| `correlation` | Records (events), stories, briefs, threads, digest | `consumer.py`, `clustering.py`, `verify.py`, `stories.py`, `story_merge.py`, `heat.py`, `variants.py`, `briefs.py`, `merge.py` |
-| `ingestion` | Collectors to `raw.items` | `runner.py`, `base.py`, `rss.py` (feed list is in code) |
+| `correlation` | Records (events), stories, briefs, threads, digest | `consumer.py`, `clustering.py`, `verify.py`, `stories.py`, `story_merge.py`, `variants.py`, `briefs.py`, `merge.py` |
+| `ingestion` | Collectors to `raw.items` | `runner.py`, `base.py`, `rss.py` (feed list is the `sources` table) |
 | `personalization` | Per-lens feed ranking | `ranking.py` |
 | `podcasts`, `xposts` | Poll, transcribe or fetch, match to records | `runner.py`, `match.py`, `judge.py` in each |
 | `common` | Shared infrastructure plus several business domains (billing, labelling, growth, markets) | `stream.py`, `config.py`, `db.py`, `llm.py`, `decisions.py`, `models.py`, `timings.py`, `spend.py`, `budget.py`, `quota.py`, `usage.py`, `observability.py` |
@@ -119,7 +119,7 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 | 6 | Story assignment | `correlation/stories.py` `assign_story` | Called from the analysis sweeper after a 90-second debounce. Candidate stories, one Jev call (part of, and facet). Held under the advisory lock `stories.assign`. `PRISM_STORIES` gates it |
 | 7 | Record analysis | `correlation/consumer.py` `_analyze_event` | At member counts in a fixed set, one LLM call writes perspectives, impacts and lens briefs |
 | 8 | Thread links | `correlation/threads.py` `link_event_threads` | One LLM call writes `event_links` |
-| 9 | Story refresh, breaking, merge | `correlation/stories.py`, `heat.py`, `story_merge.py` | Scheduled; `PRISM_STORIES`, `PRISM_BREAKING`, `PRISM_STORY_MERGE` |
+| 9 | Story refresh, merge | `correlation/stories.py`, `story_merge.py` | Scheduled; `PRISM_STORIES`, `PRISM_STORY_MERGE` |
 | 10 | Serve | `api/routes/*`, `web/src/app/**` | Section 2.5 |
 
 The stream transport (`common/stream.py`) is Redis Streams consumer groups: topics `raw.items`,
@@ -195,7 +195,6 @@ values of one flag. Flags and modes in `common/config.py`:
 | `prism_event_verify`, `prism_event_escalate` | `off` | Verified record-match tier and its escalation |
 | `prism_entity_variants` | `off` | Entity spelling fold |
 | `prism_stories`, `prism_story_merge` | `off` | Persistent stories; story merge pass |
-| `prism_breaking` | `off` | Breaking marker (not served) |
 | `prism_quote_verdicts` | `False` | Quote-rendering judge |
 | `prism_ingestion_enabled` | `True` | Master switch for collection |
 | `prism_podcasts_enabled`, `prism_x_enabled`, `prism_digest_enabled` | `False` | Podcast clips, X posts, weekly digest |
@@ -326,7 +325,6 @@ Task ids are from the programme board on 2026-12-04.
 | Synthesis gate (write only what two origins support) | T-018 |
 | Quality loop: `make eval`, calibration tables, daily panel | T-019 |
 | Embedding and encoder trial before any vector change | T-020 |
-| Breaking: ship the strip or delete the loop | T-021 |
 | Roundups and live blogs as cited passages | T-022 |
 | Source waves | T-023 |
 | Split `common/` | T-024 |

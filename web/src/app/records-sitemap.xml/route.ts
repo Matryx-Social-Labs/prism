@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 import { lastmodTag, unavailable, xmlResponse } from "@/lib/sitemapXml";
 
@@ -16,11 +16,11 @@ import { lastmodTag, unavailable, xmlResponse } from "@/lib/sitemapXml";
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
-  let months: { month: string; lastmod: string | null }[];
+  let months;
   try {
-    const res = await fetch(`${API_URL}/api/v1/sitemap/records/months`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`api ${res.status}`);
-    months = (await res.json()).months ?? [];
+    const { data, response } = await api.GET("/api/v1/sitemap/records/months", { cache: "no-store" });
+    if (!response.ok || !data) throw new Error(`api ${response.status}`);
+    months = data.months ?? [];
   } catch {
     return unavailable();
   }

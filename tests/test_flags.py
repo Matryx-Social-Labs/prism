@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.routes import events, feed
+from api.queries import records
 from common.config import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,9 +81,9 @@ def _serve(monkeypatch, module, **fields) -> None:
 
 
 ROUTES = [
-    (events, "event_claim_verdicts", "prism_quote_verdicts", "prism_quote_verdicts_serve", {}),
-    (events, "event_x_posts", "prism_x_enabled", "prism_x_serve", []),
-    (events, "event_clips", "prism_podcasts_enabled", "prism_podcasts_serve", []),
+    (records, "event_claim_verdicts", "prism_quote_verdicts", "prism_quote_verdicts_serve", {}),
+    (records, "event_x_posts", "prism_x_enabled", "prism_x_serve", []),
+    (records, "event_clips", "prism_podcasts_enabled", "prism_podcasts_serve", []),
 ]
 
 
@@ -101,8 +101,14 @@ async def test_the_route_obeys_serve_on_with_the_pipeline_off(monkeypatch, modul
 
 
 async def test_the_feed_obeys_the_podcast_serve_gate(monkeypatch):
-    _serve(monkeypatch, feed, prism_podcasts_enabled=True, prism_podcasts_serve=False)
-    assert await feed.attach_clip_shows(_DB(), [SimpleNamespace(id=uuid.uuid4())]) is None
-    _serve(monkeypatch, feed, prism_podcasts_enabled=False, prism_podcasts_serve=True)
+    _serve(monkeypatch, records, prism_podcasts_enabled=True, prism_podcasts_serve=False)
+    assert await records.attach_clip_shows(_DB(), [SimpleNamespace(id=uuid.uuid4())]) is None
+    _serve(monkeypatch, records, prism_podcasts_enabled=False, prism_podcasts_serve=True)
     with pytest.raises(_Touched):
-        await feed.attach_clip_shows(_DB(), [SimpleNamespace(id=uuid.uuid4())])
+        await records.attach_clip_shows(_DB(), [SimpleNamespace(id=uuid.uuid4())])
+
+
+def test_the_flags_page_has_one_row_per_prism_setting():
+    rows = re.findall(r"^\| `(PRISM_[A-Z0-9_]+)`", (ROOT / "docs/FLAGS.md").read_text(), re.M)
+    fields = sorted(f.upper() for f in Settings.model_fields if f.startswith("prism_"))
+    assert sorted(rows) == fields

@@ -1,7 +1,7 @@
 """The committed OpenAPI document (api/openapi.json) and its check (docs/API-CONVENTIONS.md).
 
     uv run python -m api.contract --write   # regenerate api/openapi.json from the app
-    uv run python -m api.contract --check   # CI: exit 1 on drift, a new untyped reply or a stale UNTYPED entry
+    uv run python -m api.contract --check   # CI: exit 1 on drift, an untyped reply, an unnamed hidden route or a stale entry
 
 "Typed" means openapi-typescript prints no `unknown` for the reply: no `{}`, no bare object, no
 array without items and no `additionalProperties: true` anywhere in it, $refs followed. Only JSON
@@ -21,40 +21,18 @@ from pathlib import Path
 PATH = Path(__file__).with_name("openapi.json")
 REGENERATE = "uv run python -m api.contract --write"
 
-# Published operations whose 2xx JSON reply is still untyped. The list only shrinks: --check fails
-# when an entry is gone or typed. T-030 phase 2 removes the record, archive and hub operations
-# (events_get_event, events_get_brief, hubs_*); T-031 the rest.
-UNTYPED = (
-    "auth_languages",
-    "auth_professions",
-    "auth_request_link",
-    "billing_cancel",
-    "billing_checkout",
-    "billing_history",
-    "billing_me",
-    "billing_pause",
-    "billing_plans",
-    "billing_razorpay_webhook",
-    "billing_refund",
-    "billing_resume",
-    "billing_verify",
-    "entity_sitemap_entities",
-    "events_get_brief",
-    "events_get_event",
-    "grievances_file_grievance",
-    "grievances_report",
-    "hubs_archive_day",
-    "hubs_archive_index",
-    "hubs_state_hub",
-    "hubs_state_hubs",
-    "meta_get_regions",
-    "meta_healthz",
-    "meta_sitemap_atom",
-    "meta_sitemap_news",
-    "meta_sitemap_record_months",
-    "meta_sitemap_records",
-    "meta_sitemap_stories",
+# Published operations whose 2xx JSON reply may stay untyped. Empty since T-031, and it stays so:
+# --check fails on a name here that is gone or typed, and on any other untyped reply.
+UNTYPED: tuple[str, ...] = ()
+
+# Routes on a public, reader or metered router kept out of the schema, by method and path (a second
+# path stacked on a named function is caught). Hiding is no way round typing: --check fails on any
+# other hidden route there, and on an entry here that is gone.
+HIDDEN = (
+    "GET /healthz",  # the deploy's liveness probe
+    "POST /api/v1/billing/razorpay/webhook",  # Razorpay's callback, checked by its signature; no client of ours calls it
 )
+PUBLISHED_TAGS = ("public", "reader", "metered")
 
 # A schema with none of these says nothing about its value: openapi-typescript prints `unknown`.
 TYPING_KEYS = {"type", "$ref", "anyOf", "oneOf", "allOf", "enum", "const", "properties", "items", "prefixItems"}
@@ -83,7 +61,7 @@ def loose(node: dict | bool, components: dict, where: str = "", seen: frozenset[
         return where or "/"
     if node.get("type") == "array" and not ({"items", "prefixItems"} & node.keys()):
         return where or "/"
-    children = [(f"{where}/{name}", child) for name, child in node.get("properties", {}).items()]
+    children = [(f"{where}/{name}", child) for key in ("properties", "patternProperties") for name, child in node.get(key, {}).items()]
     children += [(f"{where}/{key}", node[key]) for key in NESTED_ONE if isinstance(node.get(key), (dict, bool))]
     children += [(f"{where}/{key}/{i}", child) for key in NESTED_MANY for i, child in enumerate(node.get(key, []))]
     return next((spot for path, child in children if (spot := loose(child, components, path, seen))), None)
@@ -124,6 +102,23 @@ def problems(schema: dict, committed: str | None) -> list[str]:
     return found
 
 
+def hidden_problems(routers: dict) -> list[str]:
+    """A published router's route hidden from the schema without its method and path in HIDDEN, and a HIDDEN entry that is gone."""
+    from fastapi.routing import APIRoute
+
+    hidden = {
+        f"{method} {r.path}"
+        for tag in PUBLISHED_TAGS
+        for router in routers[tag]
+        for r in router.routes
+        if not (isinstance(r, APIRoute) and r.include_in_schema)  # a plain Starlette route is never in the schema
+        for method in sorted(getattr(r, "methods", None) or {"*"})  # a mount or a websocket has no methods
+    }
+    found = [f"{key}: hidden from the schema on a published router; type it or name it in HIDDEN" for key in sorted(hidden - set(HIDDEN))]
+    found += [f"{key} is not a hidden published route; delete it from HIDDEN in api/contract.py" for key in HIDDEN if key not in hidden]
+    return found
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m api.contract", description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -131,7 +126,8 @@ def main() -> int:
     mode.add_argument("--check", action="store_true", help="fail on drift or an untyped reply")
     args = parser.parse_args()
 
-    from api.main import app  # here, not at the top: the tests import this module beside the app
+    # Here, not at the top: the tests import this module beside the app.
+    from api.main import ROUTERS, app
 
     schema = app.openapi()
     if args.write:
@@ -139,7 +135,7 @@ def main() -> int:
         print(f"wrote {PATH}")
         return 0
     committed = PATH.read_text(encoding="utf-8") if PATH.exists() else None
-    found = problems(schema, committed)
+    found = problems(schema, committed) + hidden_problems(ROUTERS)
     for line in found:
         print(line, file=sys.stderr)
     return 1 if found else 0

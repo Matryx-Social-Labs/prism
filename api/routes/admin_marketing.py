@@ -4,7 +4,7 @@ brought did (common/share_links.py says what is counted and what is not).
 GET   /api/v1/admin/links          — every link, newest first, with its counts for a period
 POST  /api/v1/admin/links          — make one (audited)
 PATCH /api/v1/admin/links/{code}   — archive or restore one (audited); a posted link keeps working
-GET   /api/v1/links/{code}         — public: where a short link goes (the web's /go/<code>)
+(the public resolver, GET /api/v1/links/{code}, is api/routes/links.py)
 """
 
 from __future__ import annotations
@@ -133,16 +133,3 @@ async def set_link_state(code: str, body: LinkState, actor: str = Depends(requir
     await db.commit()
     return _out(row, get_settings().prism_web_url)
 
-
-@router.get("/api/v1/links/{code}")
-async def resolve(code: str, response: Response, db: AsyncSession = Depends(get_db)):
-    """Where /go/<code> sends a reader: the page and its tags. An archived link
-    still resolves; a posted link must keep working."""
-    if not share_links.CODE.fullmatch(code):
-        raise HTTPException(status_code=404, detail="No such link")
-    row = (await db.execute(text(f"SELECT {_COLUMNS} FROM share_links WHERE code = :c"), {"c": code})).mappings().first()
-    if row is None:
-        raise HTTPException(status_code=404, detail="No such link")
-    # The tags never change; the page can (a merge), so the answer is kept briefly.
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return {"path": await share_links.landing(db, row["path"]), "tags": share_links.tags(dict(row))}

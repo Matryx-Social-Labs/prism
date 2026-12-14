@@ -8,12 +8,14 @@ releases the same way. Text identity is evidence of one story only when the
 headlines agree — the same article re-filed, or wire copy on two sites.
 """
 
+import math
 import uuid
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+import correlation.clustering as clustering
 from common.db import session_scope
 from correlation.clustering import find_event
 
@@ -101,6 +103,43 @@ async def test_nor_through_the_actors_extracted_from_that_same_body():
     try:
         slugs = [e[1] for e in seeded[4]]
         assert await _find("ED chargesheets EaseMyTrip promoter in Mahadev betting app case", slugs) is None
+    finally:
+        await _purge(*seeded)
+
+
+@pytest.mark.parametrize("factor, refused", [(1.5, False), (0.5, True)], ids=["beyond", "within"])
+async def test_the_guard_reads_only_a_body_within_its_distance(factor, refused):
+    """The SQL takes the nearest row with no distance predicate (that predicate made
+    the HNSW scan run to max_scan_tuples on every no-match); the guard must refuse
+    nothing when that nearest row is beyond `identical_body`, whatever its title."""
+    max_dist = clustering._scale().get("identical_body")
+    if max_dist is None:
+        pytest.skip("identical-body guard is off for this model")
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seeded = await _seed(uuid.uuid4().hex[:8])
+    c = 1.0 - max_dist * factor
+    probe = [c, math.sqrt(1.0 - c * c)] + [0.0] * 766
+    try:
+        async with session_scope() as s:
+            got = await clustering._boilerplate_body(s, probe, "ED chargesheets EaseMyTrip promoter", None)
+        assert got is refused
+    finally:
+        await _purge(*seeded)
+
+
+async def test_a_nan_distance_is_not_a_body_within_the_guard():
+    """A zero vector has no cosine distance (pgvector answers NaN); the old SQL
+    predicate rejected it, and so must the comparison in Python."""
+    if clustering._scale().get("identical_body") is None:
+        pytest.skip("identical-body guard is off for this model")
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seeded = await _seed(uuid.uuid4().hex[:8])
+    try:
+        async with session_scope() as s:
+            got = await clustering._boilerplate_body(s, [0.0] * 768, "ED chargesheets EaseMyTrip promoter", None)
+        assert got is False
     finally:
         await _purge(*seeded)
 

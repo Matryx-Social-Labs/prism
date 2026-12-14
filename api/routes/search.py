@@ -1,152 +1,207 @@
 """Search route: keyword lookup across event titles, summaries and cast, with
 the matches that share a story collapsed under it."""
 
-from fastapi import APIRouter, Depends, Query
+import string
+from datetime import UTC
+from typing import Annotated, Self
+from urllib.parse import urlsplit
+
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import AwareDatetime, BaseModel, StringConstraints, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.routes.serialization import build_feed_item
-from api.schemas import SearchResponse, SearchStoryOut
-from common import outlets
-from common.db import get_db
-from common.images import placeholders, report_photo_join
+from api.deps import client_ip
+from api.queries.search import (
+    Cursor,
+    _story_groups,
+    label_stories,
+    record_by_url,
+    search_people,
+    search_rows,
+)
+from api.queries.stories import _parse_cursor
+from api.routes.entity import schema_type
+from api.schemas import CheckResponse, EntityRef, SearchResponse
+from api.serialization import build_feed_item
+from common import outlets, usage
+from common.db import QUERY_CANCELED, get_db, sqlstate_in_chain
 from common.lenses import get_lens
-from common.stories import boundary_status
+from common.stream import get_redis
+from common.urls import canonicalize_url
+
+logger = structlog.get_logger()
 
 router = APIRouter()
 
-# Two matches in one story make a group; a lone match stays a row of its own.
-SEARCH_GROUP_MIN = 2
 # Words beyond this are ignored: each one adds a clause and a cast subquery.
 SEARCH_MAX_WORDS = 6
+# What the web gets: it sends no limit (also the page tools/search_bench times).
+SEARCH_DEFAULT_LIMIT = 30
+# The entity types the entity page calls a Person or an *Organization (api/routes/entity.schema_type).
+PEOPLE_TYPES = ["company", "government", "news_agency", "organization", "person"]
+# Trigrams need three characters: a shorter phrase would scan every entity and story for the groups
+# (and a forward's shorter words are not checked).
+GROUPS_MIN_CHARS = 3
+# A forward's "word" longer than this is not one (a hash, a pasted blob): GET /search takes 100 characters in all.
+CHECK_MAX_WORD_CHARS = 30
+# A text check is a search on words the caller picked: it gives up (no match) rather than hold a pooled connection.
+CHECK_TEXT_TIMEOUT = "3s"
+# Checks one address may run a day (a text check is a search); Redis away → not counted.
+CHECKS_PER_ADDRESS_PER_DAY = 300
+# Stripped from a word's ends: ASCII, the danda, curly quotes and the ellipsis a forward carries.
+EDGE_PUNCTUATION = string.punctuation + "।॥“”‘’…«»"
+
+
+def search_words(q: str) -> list[str]:
+    """The words a query is matched on (also run by tools/search_bench)."""
+    # A single letter filters nothing as a substring; a digit is kept ("Class 9").
+    distinct = list(dict.fromkeys(q.split()))
+    return ([w for w in distinct if len(w) > 1 or w.isdigit()] or distinct)[:SEARCH_MAX_WORDS]
+
+
+def search_cursor(before: str | None) -> Cursor | None:
+    """`<tier>~<iso8601>~<uuid>`, as `next_before` prints it; anything else is a 422."""
+    if before is None:
+        return None
+    tier, _, rest = before.partition("~")
+    if tier not in {"0", "1", "2", "3"}:  # the four tiers of api/queries/search.search_rows
+        raise HTTPException(status_code=422, detail="malformed cursor")
+    at, eid = _parse_cursor(rest)
+    return int(tier), at, eid
+
+
+def _utc(at: AwareDatetime | None) -> AwareDatetime | None:
+    # In UTC, so a time at the calendar's edge fails here, not in asyncpg (a 500).
+    try:
+        return at.astimezone(UTC) if at is not None else None
+    except OverflowError as exc:
+        raise HTTPException(status_code=422, detail="time out of range") from exc
+
+
+def _next_page(row) -> str:
+    return f"{row['search_tier']}~{row['listed_at'].isoformat()}~{row['id']}"
 
 
 @router.get("/api/v1/search", response_model=SearchResponse)
 async def search(
     q: str = Query(..., min_length=2, max_length=100),
-    limit: int = 30,
+    limit: int = SEARCH_DEFAULT_LIMIT,
+    before: str | None = Query(default=None, max_length=100, description="`next_before` of the previous page"),
+    # Records first seen in [since, until), with a timezone.
+    # No `lang` until the languages sit on event_listing: joining events read ~55k projections for a common word.
+    since: AwareDatetime | None = None,
+    until: AwareDatetime | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     limit = min(max(limit, 1), 50)
+    cursor = search_cursor(before)
+    since, until = _utc(since), _utc(until)
+    if since is not None and until is not None and since >= until:
+        raise HTTPException(status_code=422, detail="since must be before until")
     # Neutral lens for serialization — search spans sectors; results order by
     # where the query matched, then recency, never lens score. No CVE-only filter here: an explicit query is
     # intent, so a searched CVE record should surface.
     active_lens = get_lens("reader")
-    # Served by the GIN trigram indexes on events.title/summary (migration
-    # c8a3f5d21b74) and entities.name (d4b7e2a9c1f3). Substring matching is kept
-    # deliberately — switching to tsvector would change what a query MEANS
-    # ("modi" would stop finding "Modinagar") and would have to pick a stemming
-    # language the multilingual corpus does not have. Trigrams need a query of
-    # >=3 characters to use the index, so a 2-character search still scans; that
-    # is the documented floor, not an oversight.
-    #
-    # The cast is searched as well as the words. The search page offers the
-    # names in the news now — the cast of the trending stories — and a name like
-    # "Nanavati Hospital" sits in a record's cast without being in its headline
-    # or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
-    #
-    # Every word must be found in the title, summary or a cast name, not the whole
-    # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
-    # Only the parameter names are generated; the reader's words stay bound.
-    pattern = f"%{q.strip()}%"
-    # A single letter filters nothing as a substring; a digit is kept ("Class 9").
-    distinct = list(dict.fromkeys(q.split()))
-    kept = ([w for w in distinct if len(w) > 1 or w.isdigit()] or distinct)[:SEARCH_MAX_WORDS]
+    kept = search_words(q)
     if not kept:  # spaces only: nothing was asked
         return SearchResponse(items=[], lens=active_lens.slug, stories=[])
-    words = {f"w{i}": f"%{w}%" for i, w in enumerate(kept)}
-    def in_cast(k: str) -> str:
-        return f"""e.id IN (
-                       SELECT ee.event_id FROM event_entities ee
-                       JOIN entities ent ON ent.id = ee.entity_id
-                       WHERE ent.name ILIKE :{k}
-                   )"""
-
-    every_word = " AND ".join(f"(e.title ILIKE :{k} OR e.summary ILIKE :{k} OR {in_cast(k)})" for k in words)
-    every_word_in_title = " AND ".join(f"e.title ILIKE :{k}" for k in words)
-    # One rank, so a later tier never re-sorts an earlier one (as separate ORDER BY keys, a
-    # summary match lifted an old title match over a fresh one). With one word the phrase IS
-    # the word: title match or not, as before, and no second cast lookup.
-    rank = "CASE WHEN e.title ILIKE :q THEN 0 ELSE 1 END" if len(words) == 1 else f"""CASE
-                    WHEN e.title ILIKE :q THEN 0
-                    WHEN e.summary ILIKE :q OR {in_cast("q")} THEN 1
-                    WHEN {every_word_in_title} THEN 2 ELSE 3 END"""
-    rows = (
-        await db.execute(
-            text(
-                f"""
-                SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
-                       img.image_url AS image_url, img.slug AS image_source_slug,
-                       e.projection, e.last_updated_at, e.occurred_at,
-                       COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at
-                FROM events e
-                {report_photo_join("e")}
-                WHERE {every_word}
-                  AND e.merged_into IS NULL
-                  AND COALESCE(jsonb_array_length(e.projection->'source_slugs'), 0) > 0
-                -- The record the query NAMES leads: a title match outranks a
-                -- fresher record that only mentions it in its summary or cast
-                -- ("Sun Pharma" sank below the day's market wraps, audit
-                -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
-                -- scattered words; recency orders within each tier.
-                ORDER BY {rank}, e.last_updated_at DESC
-                LIMIT :limit
-                """
-            ),
-            {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db))},
-        )
-    ).mappings().all()
+    # One row past the page says whether there is a next one.
+    rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=since, until=until)
+    more, rows = len(rows) > limit, rows[:limit]
     reg = await outlets.registry(db)
     items = [build_feed_item(row, active_lens, None, registry=reg) for row in rows]
-    return SearchResponse(items=items, lens=active_lens.slug, stories=await _story_groups(db, rows))
+    groups = await _story_groups(db, rows)
+    first = cursor is None and len(q.strip()) >= GROUPS_MIN_CHARS  # the short lists: first page only
+    people = await search_people(db, q, PEOPLE_TYPES) if first else []
+    return SearchResponse(
+        items=items, lens=active_lens.slug, stories=groups, next_before=_next_page(rows[-1]) if more else None,
+        people=[EntityRef(slug=p["slug"], name=p["name"], entity_type=p["entity_type"],
+                          schema_type=schema_type(p["entity_type"])) for p in people],
+        story_matches=await label_stories(db, q, [g.slug for g in groups]) if first else [],
+    )
 
 
-async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
-    """The stories two or more matches belong to, each with its matches in the
-    order they were first reported; groups in the order of their best match.
+def check_words(message: str) -> list[str]:
+    """The longest distinct words of a pasted message (at most SEARCH_MAX_WORDS, in its order):
+    links dropped, punctuation stripped from the ends. Split on spaces, never a regex word split, which cuts
+    Devanagari at its vowel signs. Every word must be found, so the filler goes first."""
+    words = [w.strip(EDGE_PUNCTUATION) for w in message.split()]
+    # A link is dropped after the strip ("(https://…)"); so is a word with no letter or digit (emoji).
+    words = [w for w in words if "://" not in w and not w.lower().startswith("www.") and any(c.isalnum() for c in w)]
+    distinct = [w for w in dict.fromkeys(words) if GROUPS_MIN_CHARS <= len(w) <= CHECK_MAX_WORD_CHARS]
+    longest = set(sorted(distinct, key=len, reverse=True)[:SEARCH_MAX_WORDS])
+    return [w for w in distinct if w in longest]
 
-    A record's story is resolved as the record page resolves it
-    (api/routes/events.get_event): a judge-built story first, else the newest
-    unmerged story whose frozen member set holds it. One pass over the unmerged stories' members (343 stories,
-    ~8k members on 2026-10-01), not a containment scan per match."""
-    if not rows:
-        return []
-    owners = (
-        await db.execute(
-            text(
-                """
-                SELECT DISTINCT ON (m.event_id) m.event_id, st.slug, st.label, st.anchor_event_id,
-                       jsonb_array_length(st.member_event_ids) AS developments,
-                       (SELECT max(COALESCE(e.first_published_at, e.first_seen_at)) FROM events e
-                        WHERE e.id IN (SELECT CAST(x AS uuid) FROM jsonb_array_elements_text(st.member_event_ids) x)
-                       ) AS latest
-                FROM stories st
-                CROSS JOIN LATERAL jsonb_array_elements_text(st.member_event_ids) AS m(event_id)
-                WHERE st.merged_into IS NULL AND m.event_id = ANY(CAST(:ids AS text[]))
-                ORDER BY m.event_id, (st.anchor_event_id IS NOT NULL) DESC, st.last_updated_at DESC
-                """
-            ),
-            {"ids": [str(r["id"]) for r in rows]},
-        )
-    ).mappings().all()
-    story_of = {o["event_id"]: o for o in owners}
-    members: dict[str, list] = {}
-    for r in rows:  # search order, so the first group seen holds the best match
-        if (o := story_of.get(str(r["id"]))) is not None:
-            members.setdefault(o["slug"], []).append(r)
-    groups = []
-    for slug, matched in members.items():
-        if len(matched) < SEARCH_GROUP_MIN:
-            continue
-        o = story_of[str(matched[0]["id"])]
-        groups.append(
-            SearchStoryOut(
-                slug=slug,
-                label=o["label"],
-                developments=o["developments"],
-                latest_published_at=o["latest"].isoformat() if o["latest"] else None,
-                event_ids=[str(r["id"]) for r in sorted(matched, key=lambda r: (r["first_published_at"], str(r["id"])))],
-                boundary_status=boundary_status(o["anchor_event_id"]),
-            )
-        )
-    return groups
+
+class CheckIn(BaseModel):
+    # A link, or the message itself: one of the two.
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)] | None = None
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=4000)] | None = None
+
+    @model_validator(mode="after")
+    def one_of_the_two(self) -> Self:
+        if (self.url is None) == (self.text is None):
+            raise ValueError("send exactly one of url or text")
+        if "\x00" in (self.url or self.text):  # Postgres refuses NUL in text: a 500 otherwise
+            raise ValueError("NUL is not allowed")
+        if self.url is not None:
+            try:
+                parts = urlsplit(self.url)
+                ok = parts.scheme.lower() in {"http", "https"} and bool(parts.hostname)
+            except ValueError:
+                ok = False
+            if not ok:
+                raise ValueError("url must be an http(s) link")
+        return self
+
+
+async def _over_check_cap(ip: str | None) -> bool:
+    """Count one check against this address today (a salted hash, as grievances). Redis away → allowed: a read."""
+    if not ip:
+        return False
+    try:
+        r = get_redis()
+        day = usage.today().isoformat()
+        key = f"prism:check:ip:{day}:{usage.visitor(await usage.day_salt(r, day), ip, '')}"
+        n = await r.incr(key)
+        if n == 1:
+            await r.expire(key, usage.TWO_DAYS_S)
+        return n > CHECKS_PER_ADDRESS_PER_DAY
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        logger.warning("check_limit_unavailable", error_type=type(exc).__name__)
+        return False
+
+
+@router.post("/api/v1/check", response_model=CheckResponse)
+async def check(body: CheckIn, request: Request, db: AsyncSession = Depends(get_db)):
+    """A pasted forward → the record that reported it, or nothing. A link is matched against the reports'
+    stored addresses, never fetched; a message by its longest words through the search (top row)."""
+    if await _over_check_cap(client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many checks from this connection today.")
+    # Read before the lookup: a text check's 3 s limit outlives its savepoint (SET LOCAL lasts the transaction).
+    reg = await outlets.registry(db)
+    row = await record_by_url(db, canonicalize_url(body.url)) if body.url is not None else await _by_words(db, body.text)
+    if row is None:
+        return CheckResponse()
+    return CheckResponse(item=build_feed_item(row, get_lens("reader"), None, registry=reg))
+
+
+async def _by_words(db: AsyncSession, message: str):
+    """The search's top row for the message's words, or None (no words, no match, out of time)."""
+    # ponytail: top search row, every kept word required; T-060 calibrates on 20 labelled forwards.
+    kept = check_words(message)
+    if not kept:
+        return None
+    try:
+        async with db.begin_nested():  # a cancel aborts the savepoint only
+            await db.execute(text(f"SET LOCAL statement_timeout = '{CHECK_TEXT_TIMEOUT}'"))
+            rows = await search_rows(db, " ".join(kept), kept, 1)
+    except DBAPIError as exc:
+        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+            raise
+        logger.warning("check_text_timed_out", words=len(kept))
+        return None
+    return rows[0] if rows else None

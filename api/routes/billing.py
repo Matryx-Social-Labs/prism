@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -65,7 +66,97 @@ def checkout_open() -> bool:
     return razorpay.configured() and (not s.razorpay_key_id.startswith("rzp_test_") or s.prism_allow_test_checkout)
 
 
-@router.get("/api/v1/billing/plans")
+class PlanPrice(BaseModel):
+    plan: str
+    label: str
+    amount_paise: int
+    period: Literal["month", "year"]
+
+
+class PlansOut(BaseModel):
+    offer: bool
+    offer_ends: str | None
+    founding_left: int
+    plans: list[PlanPrice]
+    checkout_ready: bool
+    key_id: str | None
+
+
+class CheckoutOut(BaseModel):
+    subscription_id: str
+    key_id: str
+    plan: str
+    label: str
+    amount_paise: int
+    period: Literal["month", "year"]
+    starts_at: str | None
+
+
+class VerifyOut(BaseModel):
+    ok: bool
+    plan: str
+    status: str
+    entitled: bool
+
+
+class CancelOut(BaseModel):
+    ok: bool
+    access_until: str | None
+
+
+class PauseOut(BaseModel):
+    ok: bool
+    paused_until: str
+    paid_until: str | None
+
+
+class ResumeOut(BaseModel):
+    ok: bool
+    status: str
+
+
+class RefundOut(BaseModel):
+    ok: bool
+    refund_id: str
+    amount_paise: int
+    ended_at: str
+
+
+class NextPlan(BaseModel):
+    plan: str
+    starts_at: str | None
+    price_paise: int | None
+
+
+class BillingMe(BaseModel):
+    """A free reader gets only `plan`; a subscriber gets every key (the route excludes what the handler did not set)."""
+
+    plan: str
+    status: str | None = None
+    current_period_end: str | None = None
+    cancel_at: str | None = None
+    price_paise: int | None = None
+    refundable_until: str | None = None
+    refund_id: str | None = None
+    paused_until: str | None = None
+    next: NextPlan | None = None
+
+
+class BillingPayment(BaseModel):
+    paid_at: str | None
+    plan: str
+    amount_paise: int
+    status: Literal["paid", "refunded"]
+    invoice_url: str | None
+    invoice_id: str | None
+    payment_id: str | None
+
+
+class HistoryOut(BaseModel):
+    payments: list[BillingPayment]
+
+
+@router.get("/api/v1/billing/plans", response_model=PlansOut)
 async def plans(db: AsyncSession = Depends(get_db)):
     out = await prices(db, _launch_date())
     out["checkout_ready"] = checkout_open()
@@ -80,7 +171,7 @@ class CheckoutIn(BaseModel):
     start_after_current: bool = False
 
 
-@router.post("/api/v1/billing/checkout")
+@router.post("/api/v1/billing/checkout", response_model=CheckoutOut)
 async def checkout(body: CheckoutIn, db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """A subscription at TODAY's price for this plan, ready for Checkout.js."""
     if not checkout_open():
@@ -133,6 +224,7 @@ async def checkout(body: CheckoutIn, db: AsyncSession = Depends(get_db), user_id
             "starts_at": datetime.fromtimestamp(start_at, tz=UTC) if start_at else None,
         },
     )
+    await db.commit()
     return {
         "subscription_id": sub["id"],
         "key_id": get_settings().razorpay_key_id,
@@ -150,7 +242,7 @@ class VerifyIn(BaseModel):
     razorpay_signature: str
 
 
-@router.post("/api/v1/billing/verify")
+@router.post("/api/v1/billing/verify", response_model=VerifyOut)
 async def verify(body: VerifyIn, db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """Checkout's success callback: the signature proves the payment; the row
     turns active now rather than whenever the webhook lands."""
@@ -183,6 +275,7 @@ async def verify(body: VerifyIn, db: AsyncSession = Depends(get_db), user_id: UU
             {"sid": body.razorpay_subscription_id},
         )
         status = "active"
+    await db.commit()
     return {"ok": True, "plan": owned, "status": status, "entitled": status in ("active", "past_due")}
 
 
@@ -213,7 +306,7 @@ class CancelIn(BaseModel):
     comment: str | None = None
 
 
-@router.post("/api/v1/billing/cancel")
+@router.post("/api/v1/billing/cancel", response_model=CancelOut)
 async def cancel(body: CancelIn | None = None, db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """One click: stops the next charge; Plus stays on to the end of the paid period."""
     current = await _current(db, user_id)
@@ -257,7 +350,7 @@ class PauseIn(BaseModel):
     months: int = 1
 
 
-@router.post("/api/v1/billing/pause")
+@router.post("/api/v1/billing/pause", response_model=PauseOut)
 async def pause(body: PauseIn, db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """The cancel sheet's first offer: no charges for one to three months after
     the paid period, then the plan comes back on its own (worker: resume_due).
@@ -292,7 +385,7 @@ async def pause(body: PauseIn, db: AsyncSession = Depends(get_db), user_id: UUID
     return {"ok": True, "paused_until": until.isoformat(), "paid_until": _iso(current["current_period_end"])}
 
 
-@router.post("/api/v1/billing/resume")
+@router.post("/api/v1/billing/resume", response_model=ResumeOut)
 async def resume(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """Back on before the chosen date: Razorpay resumes and charges on its next cycle."""
     current = await _current(db, user_id)
@@ -310,7 +403,7 @@ async def resume(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get
     return {"ok": True, "status": after}
 
 
-@router.post("/api/v1/billing/refund")
+@router.post("/api/v1/billing/refund", response_model=RefundOut)
 async def refund(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """The Refund policy's seven days, as one click: the latest charge goes back
     in full to the instrument it was paid with and Plus ends at once. Order of
@@ -360,7 +453,7 @@ async def refund(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get
     return {"ok": True, "refund_id": rf["id"], "amount_paise": amount, "ended_at": now.isoformat()}
 
 
-@router.get("/api/v1/billing/me")
+@router.get("/api/v1/billing/me", response_model=BillingMe, response_model_exclude_unset=True)
 async def me(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """The account page's plan row, and the plan scheduled after it if any."""
     current = await _current(db, user_id)
@@ -381,7 +474,7 @@ async def me(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_cur
     }
 
 
-@router.get("/api/v1/billing/history")
+@router.get("/api/v1/billing/history", response_model=HistoryOut)
 async def history(db: AsyncSession = Depends(get_db), user_id: UUID = Depends(get_current_user)):
     """Every charge on the account, newest first, with Razorpay's hosted
     invoice (view, download as PDF). Read live from Razorpay: the invoice is
@@ -454,7 +547,7 @@ async def _scheduled(db: AsyncSession, user_id: UUID) -> dict | None:
     return dict(row) if row else None
 
 
-@router.post("/api/v1/billing/razorpay/webhook")
+@router.post("/api/v1/billing/razorpay/webhook", include_in_schema=False)
 async def razorpay_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     secret = get_settings().razorpay_webhook_secret
     if not secret:

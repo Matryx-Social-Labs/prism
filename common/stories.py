@@ -21,8 +21,16 @@ def boundary_status(anchor_event_id) -> str:
 def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
     """Does a story's page ask to be indexed? Served as `indexable` on the list and the
     page (api/routes/trending), which the page's robots read; applied over rows by
-    api/routes/trending.indexable_stories for the stories sitemap and IndexNow."""
+    api/queries/stories.indexable_stories for the stories sitemap and IndexNow."""
     return boundary == "verified" and developments >= 2 and outlets >= 2
+
+
+def listed_sql(alias: str) -> str:
+    """SQL: the stories /trending lists — active, or pinned by a founder
+    (api/routes/admin_stories.py) while the pin holds, never merged. Never NULL, so
+    `NOT (...)` picks exactly the rest. Read by the list and by refresh_summaries."""
+    return (f"(({alias}.status = 'active' OR (coalesce({alias}.pinned_until > now(), false) "
+            f"AND {alias}.status <> 'shadow')) AND {alias}.merged_into IS NULL)")
 
 
 # SQL over the `stories` table, unaliased: the stories whose page could ask to be indexed,

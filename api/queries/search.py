@@ -1,0 +1,291 @@
+"""The search route's SQL (api/routes/search.py). Moved out of the route module (T-031)."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.queries.listing import LISTED
+from api.queries.stories import like_literal, story_members_sql
+from api.schemas import SearchStoryOut
+from common.images import placeholders, report_photo_join
+from common.stories import boundary_status
+
+# Two matches in one story make a group; a lone match stays a row of its own.
+SEARCH_GROUP_MIN = 2
+# The first page's two short lists: the names and the story labels holding the phrase.
+SEARCH_PEOPLE_MAX = 5
+SEARCH_STORY_MATCHES_MAX = 5
+# The best-ordered names checked for a listed record, of which SEARCH_PEOPLE_MAX are kept.
+SEARCH_PEOPLE_WINDOW = 50
+
+# A search cursor: (tier, the listing's last_updated_at, id) of the last row served.
+Cursor = tuple[int, datetime, uuid.UUID]
+
+# What api/serialization.build_feed_item reads of a record `e` (with report_photo_join's `img`).
+RECORD_COLUMNS = """e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
+                       img.image_url AS image_url, img.slug AS image_source_slug,
+                       e.projection, e.last_updated_at, e.occurred_at,
+                       COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at"""
+
+
+def contains(typed: str) -> str:
+    return f"%{like_literal(typed)}%"
+
+
+def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | None) -> tuple[str, dict]:
+    """(more ON-clause on the listing `l`, its params) for the cursor and the filters: each a
+    constant clause added only when asked, so a plain first page runs the SQL it always did."""
+    clauses, params = [], {}
+    if before is not None:
+        # The order is tier ASC, last_updated_at DESC, id ASC: mixed directions, no row compare.
+        clauses.append("(m.tier > :b_tier OR (m.tier = :b_tier AND (l.last_updated_at < :b_at"
+                       " OR (l.last_updated_at = :b_at AND m.id > CAST(:b_id AS uuid)))))")
+        params |= {"b_tier": before[0], "b_at": before[1], "b_id": str(before[2])}
+    if since is not None:
+        clauses.append("l.first_seen_at >= :since")
+        params["since"] = since
+    if until is not None:
+        clauses.append("l.first_seen_at < :until")
+        params["until"] = until
+    return "".join(f" AND {c}" for c in clauses), params
+
+
+async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, before: Cursor | None = None,
+                      since: datetime | None = None, until: datetime | None = None):
+    # Served by the GIN trigram indexes on events.title/summary (migration
+    # c8a3f5d21b74) and entities.name (d4b7e2a9c1f3). Substring matching is kept
+    # deliberately — switching to tsvector would change what a query MEANS
+    # ("modi" would stop finding "Modinagar") and would have to pick a stemming
+    # language the multilingual corpus does not have. Trigrams need a query of
+    # >=3 characters to use the index, so a 2-character search still scans; that
+    # is the documented floor, not an oversight.
+    #
+    # The cast is searched as well as the words. The search page offers the
+    # names in the news now — the cast of the trending stories — and a name like
+    # "Nanavati Hospital" sits in a record's cast without being in its headline
+    # or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
+    #
+    # Every word must be found in the title, summary or a cast name, not the whole
+    # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
+    # Only parameter names and integers are generated; the reader's words stay bound.
+    pattern = contains(q.strip())
+    words = {f"w{i}": contains(w) for i, w in enumerate(kept)}
+    # The matched ids are built ONCE, each place a word may sit through its own index (title
+    # and summary trigrams, the cast by entity name), then ranked on the listing; `events` is
+    # opened for the page's rows only. As one OR over `events` this was a scan of every record
+    # with the cast set rebuilt in each parallel process: 27 s cold for "india" (T-096-e).
+    # Each hit carries a bit for the word it found, and the same bit again when it found it
+    # in the title; OR-ed per record they say whether every word was found and where.
+    every_word = (1 << len(words)) - 1
+    # With one word the phrase IS the word (a dropped one-letter word or repeat aside), so its
+    # arms answer for the phrase: no second lookup.
+    phrase = 1 if len(words) == 1 else 1 << len(words)
+
+    def arms(k: str, bit: int) -> list[str]:
+        return [
+            f"SELECT e.id, {bit} AS found, {bit} AS in_title FROM events e WHERE e.title ILIKE :{k}",
+            f"SELECT e.id, {bit}, 0 FROM events e WHERE e.summary ILIKE :{k}",
+            f"""SELECT ee.event_id, {bit}, 0 FROM entities ent
+                JOIN event_entities ee ON ee.entity_id = ent.id WHERE ent.name ILIKE :{k}""",
+        ]
+
+    # One rank, so a later tier never re-sorts an earlier one (as separate ORDER BY keys, a
+    # summary match lifted an old title match over a fresh one): the phrase in the title, the
+    # phrase in the summary or cast, every word in the title, then the rest.
+    tier = f"""CASE WHEN bit_or(h.in_title) & {phrase} <> 0 THEN 0
+                    WHEN bit_or(h.found) & {phrase} <> 0 THEN 1
+                    WHEN bit_or(h.in_title) & {every_word} = {every_word} THEN 2 ELSE 3 END"""
+    narrow, narrowed = _narrowing(before, since, until)
+    params = {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db)), **narrowed}
+
+    async def page(hits: list[str], needed: int):
+        union = "\n                    UNION ALL ".join(hits)
+        return (
+            await db.execute(
+                text(
+                    f"""
+                SELECT {RECORD_COLUMNS}, top.tier AS search_tier, top.last_updated_at AS listed_at
+                FROM (
+                    -- A merged record has no listing row.
+                    SELECT m.id, m.tier, l.last_updated_at
+                    FROM (
+                        SELECT h.id, {tier} AS tier
+                        FROM ({union}) h
+                        GROUP BY h.id
+                        HAVING bit_or(h.found) & {needed} = {needed}
+                    ) m
+                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}
+                    -- The record the query NAMES leads: a title match outranks a
+                    -- fresher record that only mentions it in its summary or cast
+                    -- ("Sun Pharma" sank below the day's market wraps, audit
+                    -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
+                    -- scattered words; recency orders within each tier.
+                    ORDER BY m.tier, l.last_updated_at DESC, m.id
+                    LIMIT :limit
+                ) top
+                JOIN events e ON e.id = top.id
+                {report_photo_join("e")}
+                ORDER BY top.tier, top.last_updated_at DESC, top.id
+                """
+                ),
+                params,
+            )
+        ).mappings().all()
+
+    # A common word ("india": 55k matches, a quarter of the records) fills the page from the
+    # first tier alone, so ask for that tier first: one title lookup, not every arm. A cursor
+    # past the first tier has nothing left there.
+    phrase_arms = arms("w0" if len(words) == 1 else "q", phrase)
+    if before is None or before[0] == 0:
+        rows = await page(phrase_arms[:1], phrase)  # the title arm
+        if len(rows) >= limit:
+            return rows
+    hits = [arm for i, k in enumerate(words) for arm in arms(k, 1 << i)]
+    # One word's own arms are already the phrase's.
+    return await page(hits + (phrase_arms if len(words) > 1 else []), every_word)
+
+
+async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
+    """The stories two or more matches belong to, each with its matches in the
+    order they were first reported; groups in the order of their best match.
+
+    A record's story is resolved as the record page resolves it
+    (api/routes/events.get_event): a judge-built story first, else the newest
+    unmerged story whose frozen member set holds it. One pass over the unmerged stories' members (343 stories,
+    ~8k members on 2026-10-01), not a containment scan per match."""
+    if not rows:
+        return []
+    owners = (
+        await db.execute(
+            text(
+                f"""
+                SELECT o.event_id, o.slug, o.label, o.anchor_event_id, {_story_size_sql("o")}
+                FROM (
+                    -- the owner first, then its counts: per owner, not per candidate row
+                    SELECT DISTINCT ON (m.event_id) m.event_id::text AS event_id, st.id, st.slug, st.label,
+                           st.anchor_event_id
+                    FROM {story_members_sql("a.merged_into IS NULL")} m JOIN stories st ON st.id = m.story_id
+                    WHERE m.event_id = ANY(CAST(:ids AS uuid[]))
+                    ORDER BY m.event_id, (st.anchor_event_id IS NOT NULL) DESC, st.last_updated_at DESC
+                ) o
+                """
+            ),
+            {"ids": [str(r["id"]) for r in rows]},
+        )
+    ).mappings().all()
+    story_of = {o["event_id"]: o for o in owners}
+    members: dict[str, list] = {}
+    for r in rows:  # search order, so the first group seen holds the best match
+        if (o := story_of.get(str(r["id"]))) is not None:
+            members.setdefault(o["slug"], []).append(r)
+    groups = []
+    for matched in members.values():
+        if len(matched) < SEARCH_GROUP_MIN:
+            continue
+        ordered = sorted(matched, key=lambda r: (r["first_published_at"], str(r["id"])))
+        groups.append(_story_out(story_of[str(matched[0]["id"])], [str(r["id"]) for r in ordered]))
+    return groups
+
+
+def _story_size_sql(alias: str) -> str:
+    """SQL, two columns of the story row `alias` (a literal): `developments`, every record in
+    it, and `latest`, its newest record by first report."""
+    members = story_members_sql(f"a.id = {alias}.id")
+    return f"""(SELECT count(*) FROM {members} m) AS developments,
+                       (SELECT max(COALESCE(e.first_published_at, e.first_seen_at)) FROM events e
+                        WHERE e.id IN (SELECT m.event_id FROM {members} m)
+                       ) AS latest"""
+
+
+def _story_out(o, event_ids: list[str]) -> SearchStoryOut:
+    return SearchStoryOut(
+        slug=o["slug"],
+        label=o["label"],
+        developments=o["developments"],
+        latest_published_at=o["latest"].isoformat() if o["latest"] else None,
+        event_ids=event_ids,
+        boundary_status=boundary_status(o["anchor_event_id"]),
+    )
+
+
+async def label_stories(db: AsyncSession, q: str, shown: list[str]) -> list[SearchStoryOut]:
+    """The stories whose own label holds the phrase (ix_stories_label_trgm), newest first, none
+    in `shown`; served as api/routes/me._SERVED_STORY: never merged, never shadow."""
+    rows = (
+        await db.execute(
+            text(
+                f"""
+                SELECT st.slug, st.label, st.anchor_event_id, {_story_size_sql("st")}
+                FROM (
+                    SELECT id, slug, label, anchor_event_id, last_updated_at FROM stories
+                    WHERE label ILIKE :q AND merged_into IS NULL AND status <> 'shadow'
+                      AND slug <> ALL(CAST(:shown AS text[]))
+                    ORDER BY last_updated_at DESC, id
+                    LIMIT :n
+                ) st
+                ORDER BY st.last_updated_at DESC, st.id
+                """
+            ),
+            {"q": contains(q.strip()), "shown": shown, "n": SEARCH_STORY_MATCHES_MAX},
+        )
+    ).mappings().all()
+    return [_story_out(r, []) for r in rows]
+
+
+async def search_people(db: AsyncSession, q: str, types: list[str]):
+    """The people and organisations (`types`) whose name holds the phrase (ix_entities_name_trgm),
+    unfolded and in a listed record, so a name never leads to an empty page. "india" names
+    thousands of 518k entities, so nothing is counted: exact name, then prefix, then shortest."""
+    # ponytail: only the best SEARCH_PEOPLE_WINDOW names are checked for a listed record.
+    typed = like_literal(q.strip())
+    return (
+        await db.execute(
+            text(
+                f"""
+                SELECT c.slug, c.name, c.entity_type
+                FROM (
+                    SELECT ent.id, ent.slug, ent.name, ent.entity_type,
+                           ent.name ILIKE :exact AS exact, ent.name ILIKE :prefix AS prefix
+                    FROM entities ent
+                    WHERE ent.name ILIKE :q AND ent.merged_into IS NULL
+                      AND split_part(lower(btrim(ent.entity_type)), '|', 1) = ANY(CAST(:types AS text[]))
+                    ORDER BY exact DESC, prefix DESC, length(ent.name), ent.name, ent.slug
+                    LIMIT :window
+                ) c
+                WHERE EXISTS (SELECT 1 FROM event_entities ee JOIN event_listing l ON l.event_id = ee.event_id
+                              WHERE ee.entity_id = c.id AND {LISTED})
+                ORDER BY c.exact DESC, c.prefix DESC, length(c.name), c.name, c.slug
+                LIMIT :n
+                """
+            ),
+            {"q": contains(q.strip()), "exact": typed, "prefix": f"{typed}%", "types": types,
+             "window": SEARCH_PEOPLE_WINDOW, "n": SEARCH_PEOPLE_MAX},
+        )
+    ).mappings().all()
+
+
+async def record_by_url(db: AsyncSession, canonical: str):
+    """The listed record a report at this address belongs to (`common.urls.canonicalize_url`
+    form), newest if several, else None. Bare equality, so ix_raw_items_url_canonical serves it;
+    a merged record's reports already belong to its survivor (correlation/merge.py)."""
+    return (
+        await db.execute(
+            text(
+                f"""
+                SELECT {RECORD_COLUMNS}
+                FROM raw_items ri
+                JOIN articles a ON a.raw_item_id = ri.id
+                JOIN event_memberships em ON em.article_id = a.id
+                JOIN event_listing l ON l.event_id = em.event_id AND {LISTED}
+                JOIN events e ON e.id = em.event_id
+                {report_photo_join("e")}
+                WHERE ri.url_canonical = :c
+                ORDER BY l.last_updated_at DESC, e.id
+                LIMIT 1
+                """
+            ),
+            {"c": canonical, "placeholders": list(await placeholders(db))},
+        )
+    ).mappings().first()

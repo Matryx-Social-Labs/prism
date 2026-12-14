@@ -19,8 +19,8 @@ export const PLUS_FAQ: { q: string; a: string }[] = [
   { q: "Who charges me, and how?", a: "Razorpay processes the payment (UPI Autopay, cards, net banking). It is collected by Matryx Social Labs Private Limited on behalf of Prism Media Intelligence LLP until the LLP's own merchant account is live, so that is the name you may see on your statement." },
   { q: "Is GST included?", a: `Yes. Every price on this page includes GST at ${Math.round(GST_RATE * 100)}%, and each plan shows how much of its price is GST. Each charge comes with an invoice by email.` },
   { q: "What if a charge fails?", a: "Plus stays on for three days while Razorpay tries again, and we email you. If it still fails, Plus pauses and reading stays free." },
-  { q: "What does Plus not change?", a: "The record. Every record, source, quote, coverage split and clip stays free for everyone, with or without an account. Plus adds every lens on every story and more of Ask." },
+  { q: "What does Plus not change?", a: "Reading the news. Every story, report, quote, count of who reported it and clip stays free for everyone, with or without an account. Plus adds every closer reading on every story and more of Ask." },
   // Positioning (founder, 2026-09-29): reading costs scale with the outlets read,
   // not with readers (docs/marketing/MARKETING-PLAN.md § Pricing), so this is true.
-  { q: "What does my subscription pay for?", a: "Reading more of India's news. Every outlet Prism monitors costs money to read and check each day, so Plus is what lets Prism add outlets and Indian languages to a record that stays free for everyone." },
+  { q: "What does my subscription pay for?", a: "Reading more of India's news. Every outlet costs money to read and check each day, so Plus is what lets Prism add outlets and Indian languages to news that stays free for everyone." },
 ];

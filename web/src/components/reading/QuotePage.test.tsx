@@ -12,6 +12,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const claim = (over: Partial<ClaimOut> = {}): ClaimOut => ({
+  id: "q1",
+  also_in: [],
+  speech: "direct",
   quote_text: "We will reopen the bridge on Monday.",
   quote_start: null,
   quote_end: null,

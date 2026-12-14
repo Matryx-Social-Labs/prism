@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.db import DB_DOWN_SQLSTATES, sqlstate_in_chain
 from common.logging import get_logger
 
 logger = get_logger(__name__)
@@ -249,6 +250,9 @@ def _clamped(window_hours: int) -> int:
 # /healthz reads freshness from here: the query scans whole tables, and a probe
 # every few seconds must not be able to pile copies onto a struggling database.
 CACHE_TTL_S = 60
+# A database-down answer (database_failed) is kept only this long: probes must not hammer a
+# down database, and a recovered one must not read as down for a minute.
+DB_DOWN_CACHE_S = 10
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
 _cache_lock = asyncio.Lock()
 
@@ -262,13 +266,16 @@ def reset_cache() -> None:
 
 async def cached(db: AsyncSession, *, window_hours: int = WINDOW_HOURS) -> dict[str, Any]:
     """`pipeline_freshness`, at most once a minute per window in this process.
-    The "unavailable" answer is cached too: that is when a re-run hurts most."""
+    The "unavailable" answer is cached too: that is when a re-run hurts most. One that says
+    the database is down (database_failed) is cached for DB_DOWN_CACHE_S only."""
     window_hours = _clamped(window_hours)
     # ponytail: one lock for all windows; probes ask for one window in practice.
     async with _cache_lock:
         hit = _cache.get(window_hours)
-        if hit is not None and time.monotonic() - hit[0] < CACHE_TTL_S:
-            return hit[1]
+        if hit is not None:
+            ttl = DB_DOWN_CACHE_S if hit[1].get("database_failed") else CACHE_TTL_S
+            if time.monotonic() - hit[0] < ttl:
+                return hit[1]
         # as_of: when the query ran, so a cached answer is not read as now.
         result = {**await pipeline_freshness(db, window_hours=window_hours), "as_of": datetime.now(UTC).isoformat()}
         _cache[window_hours] = (time.monotonic(), result)
@@ -295,9 +302,11 @@ async def pipeline_freshness(
     try:
         result = await db.execute(_FRESHNESS_SQL, {"window_hours": window_hours})
         row = result.mappings().one()
-    except Exception:  # noqa: BLE001 - a telemetry query cannot break liveness
+    except Exception as exc:  # noqa: BLE001 - a slow or failed telemetry query is not an outage
         logger.exception("pipeline_freshness_unavailable")
-        return {"ok": None, "window_hours": window_hours, "error": "unavailable"}
+        out = {"ok": None, "window_hours": window_hours, "error": "unavailable"}
+        # Unless the database is down: /healthz answers 503 on it (SELECT 1 passes while /dev/shm is full).
+        return {**out, "database_failed": True} if sqlstate_in_chain(exc, DB_DOWN_SQLSTATES) else out
 
     observed = _int(row, "observed_count")
     newest = _time(row, "latest_observed_at")

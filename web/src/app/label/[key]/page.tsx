@@ -33,7 +33,7 @@ import {
   type LabelGuide,
   type LabelResult,
   type LabelTask,
-} from "@/lib/api";
+} from "@/lib/label-api";
 import { Alert, TextField } from "@/components/ui";
 import { GuideFailed, GuideLoading, GuidePrimer } from "@/components/label/GuideView";
 import {

@@ -29,27 +29,9 @@ const url = async (call: () => Promise<unknown>) => {
   const f = vi.fn(async () => new Response("{}", { status: 200 }));
   vi.stubGlobal("fetch", f);
   await call();
-  return new URL((f.mock.calls[0] as unknown as [string])[0]);
+  const i = (f.mock.calls[0] as unknown as [string | Request])[0];
+  return new URL(typeof i === "string" ? i : i.url);
 };
-
-// The web can go live minutes before the API in a promote: a story from an API
-// older than `indexable` gets the rule as it stood, never a noindex by default.
-describe("fetchTrendingStory indexable", () => {
-  const counted = { slug: "s", boundary_status: "verified", source_count: 2, counts: { days: 1, developments: 2, outlets: 0, languages: 1 } };
-  const serve = (body: object) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(body)));
-
-  it("falls back to the old rule when the API does not send it", async () => {
-    serve(counted);
-    expect((await fetchTrendingStory("s"))?.indexable).toBe(true);
-    serve({ ...counted, boundary_status: "provisional" });
-    expect((await fetchTrendingStory("s"))?.indexable).toBe(false);
-  });
-
-  it("keeps the API's false even when the counts would pass", async () => {
-    serve({ ...counted, indexable: false });
-    expect((await fetchTrendingStory("s"))?.indexable).toBe(false);
-  });
-});
 
 describe("fetchTrendingStory paging", () => {
   it("sends no query by default, so the cached URL is the one it always was", async () => {
@@ -86,13 +68,26 @@ describe("fetchStoryDevelopments", () => {
 });
 
 describe("fetchEvent", () => {
+  const ID = "2f1c9a3e-8b7d-4e6f-9a0b-1c2d3e4f5a6b";
   it("throws NotFound on an API 404, which unlessMissing reads as null", async () => {
     answer(404);
-    await expect(fetchEvent("x")).rejects.toBeInstanceOf(NotFound);
-    await expect(unlessMissing(fetchEvent("x"))).resolves.toBeNull();
+    await expect(fetchEvent(ID)).rejects.toBeInstanceOf(NotFound);
+    await expect(unlessMissing(fetchEvent(ID))).resolves.toBeNull();
   });
   it("lets any other failure through unlessMissing", async () => {
     answer(503);
-    await expect(unlessMissing(fetchEvent("x"))).rejects.not.toBeInstanceOf(NotFound);
+    await expect(unlessMissing(fetchEvent(ID))).rejects.not.toBeInstanceOf(NotFound);
   });
+
+  // T-009-g: the API types the id as a uuid and answers 422 for anything else,
+  // which read as an outage, so /story/the-iran-war-2974be was a 500.
+  it.each(["not-a-uuid", "the-iran-war-2974be", "deadbeef", `${ID}x`])(
+    "throws NotFound for %s without asking the API",
+    async (id) => {
+      const f = vi.fn(async () => new Response("x", { status: 422 }));
+      vi.stubGlobal("fetch", f);
+      await expect(fetchEvent(id)).rejects.toBeInstanceOf(NotFound);
+      expect(f).not.toHaveBeenCalled();
+    },
+  );
 });

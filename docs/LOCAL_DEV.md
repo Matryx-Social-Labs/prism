@@ -16,7 +16,8 @@ docker compose up -d        # postgres (pgvector) + redis
 - `OPENROUTER_API_KEY` — from https://openrouter.ai/keys (add a few $ of credit).
 - `RESEND_API_KEY` — only if you want real email locally; otherwise leave
   `PRISM_EMAIL_PROVIDER=console` and the magic link is printed in the API logs
-  (`event="email_console"`).
+  (`event="email_console"`). `console` works only while `PRISM_WEB_URL` is localhost; anywhere
+  else the API and the worker refuse to start with it.
 
 Confirm the OpenRouter model ids (`PRISM_MODEL_*`) resolve on
 https://openrouter.ai/models — free models rotate. Local keeps

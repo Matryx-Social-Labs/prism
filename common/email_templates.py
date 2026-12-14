@@ -198,18 +198,26 @@ def render(**parts) -> tuple[str, str]:
     return plain(**parts), shell(**parts)
 
 
-def magic_link_email(*, link: str, ttl_min: int, to: str, now: datetime | None = None) -> tuple[str, str]:
-    """Return (plaintext, html) for the sign-in email."""
+def magic_link_email(*, link: str, code: str, ttl_min: int, to: str, now: datetime | None = None) -> tuple[str, str]:
+    """Return (plaintext, html) for the sign-in email. The code is a fact row, never
+    in the subject or the preheader: an inbox preview must not show it."""
     expires = ((now or datetime.now(UTC)) + timedelta(minutes=ttl_min)).astimezone(IST).strftime("%H:%M")
     return render(
         title="Sign in to Prism",
-        meta=f"One-time link · {ttl_min} min",
-        paragraphs=[f"Use the button below to sign in as {to}. The link works once and expires in {ttl_min} minutes, at {expires} IST."],
-        facts=[("Link", f"One-time · {ttl_min} minutes"), ("If the button does not work", f"Paste this into your browser: {link}")],
+        meta=f"One-time link and code · {ttl_min} min",
+        paragraphs=[
+            f"Use the button below to sign in as {to}, or type the code where you asked for it. The link and the code "
+            f"are one sign-in: using either spends both. They expire in {ttl_min} minutes, at {expires} IST."
+        ],
+        facts=[
+            ("Code", code),
+            ("Link", f"One-time · {ttl_min} minutes"),
+            ("If the button does not work", f"Paste this into your browser: {link}"),
+        ],
         cta=("Sign in to Prism", link),
-        note="Did not ask for this? Ignore it. Nobody can sign in without this link.",
+        note="Did not ask for this? Ignore it. Nobody can sign in without this link or code.",
         because=f"someone asked to sign in to Prism with {to}.",
-        preheader=f"Your one-time link to sign in. It works once, for {ttl_min} minutes.",
+        preheader=f"Your one-time link and code to sign in. They work once, for {ttl_min} minutes.",
     )
 
 
@@ -229,9 +237,9 @@ def welcome_email(*, to: str) -> tuple[str, str]:
         title="Your Prism account",
         meta="Free account",
         paragraphs=[
-            f"Your account adds {USER_LENS_PER_DAY} lens readings and {USER_ASK_PER_DAY} questions a day, and a watchlist. "
+            f"Your account adds {USER_LENS_PER_DAY} closer readings and {USER_ASK_PER_DAY} questions a day, and a watchlist. "
             "Pick the subjects you follow and they make your For you tab.",
-            "The week's record by email is off. It stays off unless you turn it on in your account.",
+            "The week's stories by email are off. They stay off unless you turn them on in your account.",
             f"To delete your account and everything Prism holds, write to {CONTACT} from this address.",
         ],
         cta=("Pick what you follow", f"{_web()}/interests"),

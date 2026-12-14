@@ -159,11 +159,11 @@ describe("PlusPage", () => {
   it("sells every lens and more of Ask, and never a model", async () => {
     const { container } = render(<PlusPage />);
     const plus = await screen.findByRole("article", { name: "Plus" });
-    expect(plus).toHaveTextContent(/Every lens on every story/);
+    expect(plus).toHaveTextContent(/Every closer reading on every story/);
     // Without an account the count is per visit, not per day (audit 2026-09-29).
-    expect(screen.getByRole("article", { name: "Free" })).toHaveTextContent("10 lens readings a day with an account, 3 a visit without");
+    expect(screen.getByRole("article", { name: "Free" })).toHaveTextContent("10 closer readings a day with an account, 3 a visit without");
     expect(screen.getByRole("article", { name: "Free" })).toHaveTextContent("10 questions a day with an account, 3 a visit without");
-    expect(screen.getByRole("table")).toHaveTextContent(/Lens readings/);
+    expect(screen.getByRole("table")).toHaveTextContent(/Closer readings/);
     expect(container.textContent).not.toMatch(/model/i);
   });
 

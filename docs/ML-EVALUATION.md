@@ -223,6 +223,195 @@ the E5-prefix table in §2's main text — devanagari P@1 mpnet 0.483/mE5 0.531
 (n=143), kannada mpnet 0.444/mE5 0.778 (n=18), tamil too few (n=2)
 (`tools/score_crosslingual_news.py:23`).
 
+### 2.2 Embedding and encoder trial (T-020, 2026-12-14)
+
+**What was asked.** Three questions came into the task; two were run. (1) Can an
+embedder match on an article's *original* language text, to skip extraction for
+wire copies and to add cross-language candidates the English gist misses? (3) Does a
+second embedding help story neighbours? Question 2, a small encoder fine-tuned in
+place of model calls, needs a GPU budget. It is a founder request (FA-20); nothing
+was rented and it was not run.
+
+**Baseline.** The current path: `multilingual-e5-base`, `query:` prefix, on the
+English gist (`correlation/verify.py:127`, the extractor's English headline plus
+English summary). Eight models were run on CPU at 4 threads, one process each, on
+exactly the same items: e5-base, bge-m3, e5-large-instruct, harrier-0.6b,
+harrier-270m, LaBSE, NandiBERT-450M (a masked-language encoder, mean-pooled; not an
+embedding model) and Qwen3-Embedding-0.6B. Differences are paired bootstrap against
+e5-base on the same items (2,000 resamples of whole clusters, seed 20261214). AUC
+is the chance a same-happening pair scores above a different one.
+
+**The sets** (`evals/datasets/embed_bench.json`; ids and labels only, no text):
+
+| Set | n pairs | Positives | Labels | How it was sampled |
+|---|---|---|---|---|
+| batch3 | 268 | 43 | human (2 labellers, disputes excluded) | `BATCH_3_CROSSLINGUAL`: seeds are non-English founders; candidates are English events at headline cosine >= 0.30. Cluster = seed. |
+| story_pairs | 1,147 | 42 | human, adjudicated | `tools/gold_story_pairs`: 123 seeds drawn uniformly, each with its candidates. Cluster = seed event. |
+| band | 147 | 105 | SILVER: 160 pairs labelled by a model session, 147 decided (S/D; U dropped); the band row of `make eval` | Article against record, from the pipeline's candidate band, so pairs e5-base already put close. Cluster = record. |
+| attach | 200 | 92 | SILVER: production judge p(same) >= 0.8 or <= 0.3 | 300 candidates; the judge's middle band (between 0.3 and 0.8) dropped. Judge reads gists. Reported, never gated. |
+| xling | 163 | not read | SILVER: same production event | One non-Latin title against the English titles of that script. Reported, never gated. |
+| story | 1,000 queries over 4,396 gists | not read | SILVER: judge-made stories | The older bench's corpus, reused so 0.763 stays comparable. Never gated. |
+
+band, attach, xling and the story corpus texts come from files kept on this Mac (the earlier
+bench, quito `.context/`; `EMBED_BENCH_QUITO` points `build` at them), so only batch3 and
+story_pairs can be rebuilt from production.
+
+Two limits of the sets, stated before any number:
+
+- The 1,147 story pairs are July–August records (articles of 2026-07-22 to 2026-08-04).
+  They predate the English headline field, so their "gist" is the raw title plus the
+  English summary, in the outlet's own script where the outlet writes in one.
+  Production never embeds that text, and no longer writes a native-script title into a gist.
+- The candidates of batch3 were chosen by headline similarity. It cannot show
+  candidates the gist misses: ranking each seed against the whole 356-article pool,
+  0 of 43 positives rank below 10 for the current path. Recall at k = 10 on "positives
+  the gist misses" is empty. The set can say whether original text matches as well as
+  the gist; it cannot say whether it finds more.
+
+**Result: pairs from other scripts (batch3, band).** AUC (268 pairs, 43 positive on batch3;
+147 pairs, 105 positive on band). batch3 best original = the best of batch3's four
+original-text views (title or lede, against the original or the English gist of the
+record), the view named. band has two original-text views: lede–lede (both originals) and
+lede→gist (the article's lede against the record's English gist).
+
+| Model | batch3 gist–gist | batch3 best original (view) | band gist–gist | band lede–lede | band lede→gist |
+|---|---|---|---|---|---|
+| e5-base | 0.992 | 0.966 (lede→gist) | 0.739 | 0.567 | 0.610 |
+| bge-m3 | 0.992 | 0.976 (title–title) | 0.743 | 0.661 | 0.677 |
+| e5-large-instruct | 0.993 | 0.968 (title–title) | 0.732 | 0.514 | 0.595 |
+| harrier-0.6b | 0.993 | 0.968 (title→gist) | 0.727 | 0.511 | 0.608 |
+| harrier-270m | 0.992 | 0.962 (lede→gist) | 0.729 | 0.524 | 0.593 |
+| LaBSE | 0.987 | 0.964 (title→gist) | 0.732 | 0.634 | 0.645 |
+| NandiBERT-450M | 0.937 | 0.779 (title–title) | 0.580 | 0.437 | 0.490 |
+| Qwen3-0.6B | 0.989 | 0.947 (title–title) | 0.686 | 0.536 | 0.566 |
+
+The best original-text view of any model on batch3 is bge-m3 title–title, 0.976, against
+0.992 for e5-base gist–gist: -0.016 [-0.033, -0.002] (268 pairs). On band the best is
+bge-m3 in both views: lede–lede 0.661 (-0.077 [-0.184, +0.030]) and lede→gist 0.677
+(-0.061 [-0.151, +0.031]) against 0.739, 147 pairs; LaBSE's intervals also cross zero
+(lede–lede -0.105 [-0.227, +0.023], lede→gist -0.093 [-0.191, +0.005]). Ledes are cut at
+256 tokens, and unevenly (`truncation`, tokenizers only, prompt counted): Qwen3-0.6B and
+harrier-0.6b cut 95.7% of Devanagari and 99.6% of Kannada ledes, harrier-270m 58.4% of
+Kannada ledes; the other five models at most 0.9% in any column. Titles and gists: 0.0% for every model.
+Except NandiBERT-450M (-0.054 [-0.097, -0.021] on batch3, -0.159 [-0.252, -0.049] on band),
+no model's gist AUC on either set differs from e5-base's by more than its interval.
+
+**Result: story neighbours (story_pairs, human, 1,147 pairs; 42 positives).**
+AUC and the difference from e5-base (0.964) with its 95% interval, overall and in two
+strata: both titles Latin (791 pairs; 28 positives; e5-base 0.980) and a native-script
+title (356 pairs; 14 positives; e5-base 0.931). Last column: silver story
+R-precision@<=10 (1,000 queries; e5-base 0.763).
+
+| Model | AUC, all (Δ [CI]) | both titles Latin (Δ [CI]) | a native-script title (Δ [CI]) | silver R-precision (Δ [CI]) |
+|---|---|---|---|---|
+| e5-base | 0.964 | 0.980 | 0.931 | 0.763 |
+| bge-m3 | 0.979 (+0.014 [+0.002, +0.032]) | 0.986 (+0.005 [-0.005, +0.019]) | 0.961 (+0.030 [+0.008, +0.067]) | 0.769 (+0.006 [-0.005, +0.015]) |
+| e5-large-instruct | 0.913 (-0.052 [-0.090, -0.021]) | 0.982 (+0.002 [-0.003, +0.007]) | 0.692 (-0.238 [-0.331, -0.150]) | 0.784 (+0.021 [+0.010, +0.031]) |
+| harrier-0.6b | 0.948 (-0.016 [-0.034, -0.000]) | 0.976 (-0.005 [-0.015, +0.004]) | 0.867 (-0.064 [-0.112, -0.021]) | 0.798 (+0.035 [+0.023, +0.047]) |
+| harrier-270m | 0.922 (-0.043 [-0.070, -0.020]) | 0.975 (-0.006 [-0.017, +0.004]) | 0.812 (-0.119 [-0.205, -0.052]) | 0.762 (-0.001 [-0.013, +0.011]) |
+| LaBSE | 0.968 (+0.004 [-0.010, +0.020]) | 0.980 (-0.000 [-0.017, +0.018]) | 0.943 (+0.012 [-0.009, +0.040]) | 0.666 (-0.098 [-0.116, -0.080]) |
+| NandiBERT-450M | 0.814 (-0.150 [-0.244, -0.076]) | 0.883 (-0.098 [-0.189, -0.027]) | 0.687 (-0.244 [-0.348, -0.110]) | 0.481 (-0.282 [-0.307, -0.258]) |
+| Qwen3-0.6B | 0.976 (+0.012 [+0.001, +0.030]) | 0.984 (+0.004 [-0.002, +0.011]) | 0.955 (+0.024 [-0.002, +0.064]) | 0.791 (+0.028 [+0.017, +0.039]) |
+
+**Cost** (CPU, 4 threads, ms per text against e5-base at 10.97 batched and 29.8 single,
+mean of every run of a model; e5-base ran first and last; peak memory in MB):
+
+| Model | Batched | Single | Peak memory |
+|---|---|---|---|
+| e5-base | 1.00x | 1.00x | 2,096 |
+| bge-m3 | 3.35x | 3.32x | 2,928 |
+| e5-large-instruct | 6.21x | 4.12x | 2,366 |
+| harrier-0.6b | 7.43x | 6.74x | 2,652 |
+| harrier-270m | 1.92x | 2.19x | 1,702 |
+| LaBSE | 0.93x | 1.06x | 1,713 |
+| NandiBERT-450M | 4.34x | 4.42x | 3,150 |
+| Qwen3-0.6B | 7.60x | 6.09x | 2,867 |
+
+The gate allows at most 3x e5-base batched. Timing moves with machine load, so read
+the ratios, not the milliseconds.
+
+**Kannada and Tamil.**
+
+- Kannada: batch3 has 141 pairs, 17 positive. On the gist no model differs from
+  e5-base there (bge-m3 -0.003 [-0.012, +0.002]; Qwen3 -0.009 [-0.023, +0.001]).
+  On story_pairs, 175 pairs hold 5 positives, the minimum the rule allows: bge-m3
+  0.965, +0.051 [+0.004, +0.128], and Qwen3 0.961, +0.047 [+0.001, +0.133], against
+  e5-base 0.914 (all of them native-script pairs; 11 one-class resamples dropped). On band, 12 pairs hold 11 positives: untestable.
+- Tamil: **untestable.** 3 positives of 8 pairs in batch3, 2 of 5 in band, 0 of 6 in
+  story_pairs. A stratum needs at least 5 clusters holding a positive and a negative.
+  Untestable means no switch.
+
+**The call, per role.**
+
+- **Record matching on original text: no evidence that original text matches or beats the
+  English gist; not a replacement.** On batch3 the gap is small but clears zero (bge-m3
+  title–title -0.016 [-0.033, -0.002]), on candidates picked by headline similarity. On
+  band the original-text deficits have intervals that cross zero (bge-m3 lede–lede -0.077
+  [-0.184, +0.030], lede→gist -0.061 [-0.151, +0.031]), so band cannot tell them apart from
+  the gist. Whether original text adds candidates the gist misses is untestable here: 0 of
+  43 batch3 positives rank below 10 for the current path.
+- **Wire-copy skipping before the model call: not testable with embeddings here.**
+  No labelled set of wire copies exists. Use shingles or MinHash.
+- **Story neighbours: keep e5-base.** BGE-M3 clears zero overall (+0.014 [+0.002, +0.032])
+  and its gain sits in the native-title stratum (+0.030 [+0.008, +0.067]); on both-Latin
+  pairs it does not (+0.005 [-0.005, +0.019]). Qwen3-0.6B clears zero overall (+0.012
+  [+0.001, +0.030]) but in neither stratum (both Latin +0.004 [-0.002, +0.011]; native
+  title +0.024 [-0.002, +0.064]). The cost is 3.35x and 7.60x e5-base on CPU.
+- **The silver story corpus disagrees with the human set.** Three models clear zero on its
+  R-precision (Qwen3-0.6B +0.028 [+0.017, +0.039], harrier-0.6b +0.035 [+0.023, +0.047],
+  e5-large-instruct +0.021 [+0.010, +0.031]; 1,000 queries) and none repeats it in the
+  human set's strata: harrier-0.6b and e5-large-instruct are below e5-base there (overall
+  -0.016 [-0.034, -0.000] and -0.052 [-0.090, -0.021]).
+- **No model passes the gate, and none could this round:** Tamil is untestable.
+
+D-16 stands: keep e5-base.
+
+**What original titles can do** (silver and pooled recall; not a gate result). Cross-language
+title retrieval (xling, 163 titles; one non-Latin title against the English titles of its
+script; baseline e5-base on titles, not the gist: P@1 0.564, MRR 0.667):
+
+| Model | P@1 (Δ [CI]) | MRR (Δ [CI]) |
+|---|---|---|
+| bge-m3 | 0.601 (+0.037 [-0.013, +0.094]) | 0.692 (+0.025 [-0.012, +0.064]) |
+| e5-large-instruct | 0.613 (+0.049 [-0.012, +0.111]) | 0.703 (+0.036 [-0.011, +0.084]) |
+| harrier-0.6b | 0.650 (+0.086 [+0.025, +0.146]) | 0.738 (+0.071 [+0.030, +0.115]) |
+| harrier-270m | 0.620 (+0.055 [+0.000, +0.114]) | 0.709 (+0.042 [+0.001, +0.085]) |
+| LaBSE | 0.528 (-0.037 [-0.102, +0.031]) | 0.621 (-0.046 [-0.093, +0.002]) |
+| NandiBERT-450M | 0.258 (-0.307 [-0.388, -0.226]) | 0.381 (-0.286 [-0.352, -0.222]) |
+| Qwen3-0.6B | 0.613 (+0.049 [-0.025, +0.124]) | 0.711 (+0.044 [-0.006, +0.096]) |
+
+On batch3's pool (each seed against all 356 articles), original titles alone find every
+positive in the top 10 for LaBSE and BGE-M3 (title–title recall@10: 43 of 43, as e5-base
+on the gist), against 0.698 for e5-base on titles. In Kannada, title–title recall@1 is
+LaBSE 13 of 17 against e5-base 2 of 17.
+
+**What would change the call.** A Tamil and Kannada label set with at least 30
+positives each, on gists in the current format (English headline plus English
+summary). LaBSE (0.93x e5-base CPU) is the candidate for an original-title candidate arm
+beside the gist; BGE-M3 for story neighbours, and it is already over the cost gate (3.35x
+against 3x). The CPU ratios are PyTorch fp32 at 256 tokens on one laptop; production runs
+fastembed ONNX at 512 tokens with HNSW search, so re-time in ONNX before any switch.
+NandiBERT's embedding version, when released, goes into the same bench.
+
+**Limits.** One run per model (e5-base twice, first and last). No OpenAI arm and no judge
+replay (both spend money). The human attach labels are not used (attach is the silver
+judge key). Wire copies have no labelled set.
+
+**Reproduce** (`tools/bench_embeddings.py`; texts are never committed: `build` writes
+them to the gitignored `.cache/embed_bench_texts.json.gz`):
+
+```bash
+# 1. Build: production is read through the READ-ONLY role only; --force overwrites the manifest.
+set -a; . ~/prism-program/secrets/prod-ro.env; set +a
+uv run python -m tools.bench_embeddings build [--force]
+# 2. Run one model a process, under the bench venv (B = the old bench folder, models cached, offline).
+HF_HOME=$B/hf_cache HF_HUB_OFFLINE=1 $B/.venv/bin/python -I tools/bench_embeddings.py run e5-base
+# 3. Table (AUC with n, Δ with CI, recall, ms, memory, gate column).
+uv run python -m tools.bench_embeddings table
+# 4. Share of texts cut at 256 tokens, per model, view and script (bench venv, tokenizers only).
+HF_HOME=$B/hf_cache HF_HUB_OFFLINE=1 $B/.venv/bin/python -I tools/bench_embeddings.py truncation
+```
+
 ---
 
 ## 3. Event canonicalization: match cascade + the verified tier
@@ -891,7 +1080,7 @@ writes an audit row in the same transaction (`common/label_ops.py`).
 
 **Founders label without an approval or a test** (0.0.119.0): an account on
 `PRISM_ADMIN_EMAILS` is active on applying, qualified for every kind, and never
-withdrawn by live checks (`api/routes/labeller.is_founder`). **`attach_identity`**
+withdrawn by live checks (`api/labelling.is_founder`). **`attach_identity`**
 is the article-vs-record check behind confirm mode: the record's founding headline
 and summary against one report put in it, answered same / follow-up / different /
 not sure (`choice` on the answer, stored in `selected`). No test exists for it, so

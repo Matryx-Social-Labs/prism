@@ -1,11 +1,13 @@
 """The 0.65-0.85 band: a second judgement on the opening texts, in both orders.
 
-Measured 2026-10-01 on 160 blind-labelled refused candidates since the confirm
-flip: at 0.75-0.85, 51 of 60 were the same happening and the 0.85 floor turned
-every one into a duplicate record (~14% of new records). Asking Jev which of
+Read 2026-10-01 on 160 refused candidates since the confirm flip, labelled by a
+model session (SILVER, not blind or human; 147 decided): at 0.75-0.85, 51 of
+60 were the same happening and the 0.85 floor turned every one into a duplicate
+record (~14% of new records). Asking Jev which of
 same / later development / different the two reports are, with both opening
 texts, once in each order and attaching only when both orders give "same"
->= 0.80, took 62% of the band's duplicates at precision 0.97 (the first
+>= 0.80, took 62% of the band's duplicates at 65/67 on those silver labels,
+not a measured precision; the band row of `make eval` replays it (the first
 version, two yes/no questions in one order: 49% at 0.98). Asking in both orders
 follows ComEM (COLING'25): a judge's answer depends on which text it reads first.
 Chat models (flash-lite, glm, haiku, 3.5 flash) read "same" too liberally.

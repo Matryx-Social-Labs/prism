@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction D · concept 1 · The beam (wireframe)</title>
+<!-- Wireframe only: grey boxes, system fonts, real text from shared/data.js. Colour is drawn only where it carries meaning. -->
+<style>
+  :root {
+    --ink: #141414; --ink-2: #555; --ink-3: #8a8a8a; --paper: #fff; --box: #e4e4e4; --rule: #d0d0d0; --page: #f2f2f0;
+    /* The four faces of a happening: the mark's own four stops, darkened to hold 3:1 as 3 px lines on white. */
+    --who: #0891b2;      /* cyan   · Who reported it (outlets and languages) */
+    --words: #d97706;    /* amber  · Exact words */
+    --story: #7c3aed;    /* violet · The story it belongs to, over days */
+    --reading: #dc2626;  /* red    · A professional reading (only when the record has one) */
+    --serif: "Newsreader", "Noto Serif", Georgia, serif;
+    --sans: "Anek Latin", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--sans); }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; background: none; border: 1.5px solid var(--ink); border-radius: 8px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer; }
+  button.quiet { border-color: transparent; }
+  button[disabled] { color: var(--ink-3); border-color: var(--rule); }
+  .doc { max-width: 1480px; margin: 0 auto; padding: 24px 12px 64px; }
+  .statement { background: var(--paper); padding: 20px; max-width: 980px; }
+  .statement h1 { font: 600 26px/1.2 var(--serif); margin: 0 0 12px; }
+  .statement ol { margin: 0; padding-left: 20px; } .statement li { margin: 4px 0; }
+  h2.frame-title { font: 600 20px/1.3 var(--sans); margin: 48px 0 6px; }
+  .note { color: var(--ink-2); font-size: 13px; margin: 4px 0 12px; max-width: 980px; }
+  .pair { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
+  .label { font: 600 12px/1 var(--mono); color: var(--ink-2); margin: 0 0 6px; }
+
+  @media (max-width: 440px) { .doc { padding: 24px 0 64px; } .doc > h2, .doc > .note, .label { padding-left: 12px; padding-right: 12px; } }
+
+  /* Frames */
+  .phone { width: 390px; max-width: 100%; background: var(--paper); position: relative; outline: 1px solid var(--rule); }
+  .desk { width: 1440px; background: var(--paper); outline: 1px solid var(--rule); transform-origin: 0 0; }
+  .fold { position: absolute; left: 0; right: 0; top: 844px; border-top: 1px solid var(--ink-3); font: 11px var(--mono); color: var(--ink-3); text-align: right; padding: 2px 6px; }
+  .pinned-bottom button { white-space: nowrap; padding: 0 10px; }
+  .pinned-bottom { position: absolute; left: 0; right: 0; top: calc(844px - 60px); height: 60px; background: var(--paper); border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; padding: 0 8px; gap: 6px; }
+  .pinned-top { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 1px solid var(--rule); background: var(--paper); }
+  .pad { padding: 0 16px; }
+
+  /* The wordmark: the mark (the one gradient, as the logo has it) + readPrism.news */
+  .wm { display: inline-flex; align-items: center; gap: 6px; font: 400 17px/1 var(--serif); text-decoration: none; }
+  .wm b { font-weight: 600; } .wm i { font-style: normal; color: var(--ink-2); }
+
+  /* Progress rail: one segment a happening, then End */
+  .rail { display: flex; gap: 4px; padding: 0 12px; }
+  .seg { flex: 1; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-decoration: none; font: 12px/1 var(--mono); color: var(--ink-2); }
+  .seg::before { content: ""; display: block; height: 3px; background: var(--rule); }
+  .seg.read::before, .seg.now::before { background: var(--ink); }
+  .seg.now { color: var(--ink); font-weight: 700; }
+  .seg.end { flex: 0 0 44px; }
+  .railline { padding: 0 12px 8px; font: 12px/1.4 var(--mono); color: var(--ink-2); }
+
+  /* A happening: the beam (ink) and its split (one lane a face) */
+  .hl { font: 600 26px/1.25 var(--serif); margin: 12px 0 4px; }
+  .hl.lead { font-size: 30px; }
+  .hl:lang(hi), .hl:lang(mr), .hl:lang(kn), .hl:lang(or), .hl:lang(ml), .hl:lang(ta), .hl:lang(te) { line-height: 1.6; font-weight: 500; }
+  [dir="rtl"] { font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", serif; line-height: 1.8; }
+  .whose { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
+  .photo { background: var(--box); aspect-ratio: 16/9; display: flex; align-items: flex-end; padding: 6px 8px; font-size: 12px; color: var(--ink-2); margin-top: 12px; }
+  svg.fan { display: block; margin: 6px 0 8px; overflow: visible; }
+  svg.fan text { font: 13px var(--sans); fill: var(--ink); }
+  .lane { border-left: 3px solid; padding: 2px 0 2px 12px; margin: 0 0 14px; }
+  .lane.who { border-color: var(--who); } .lane.words { border-color: var(--words); } .lane.story { border-color: var(--story); } .lane.reading { border-color: var(--reading); }
+  .lname { display: block; font: 600 13px/1.4 var(--sans); }
+  .lane p { margin: 2px 0; }
+  .lane .row button { flex-shrink: 0; }
+  .lane .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  blockquote { margin: 4px 0; font: 17px/1.45 var(--serif); }
+  .qline { font-size: 13px; color: var(--ink-2); }
+  .reported { font-size: 13px; font-weight: 600; }
+  .state { font-weight: 600; font-size: 13px; }
+  .fig { font-family: var(--mono); }
+  .open-it { width: 100%; margin: 4px 0 16px; text-align: left; }
+
+  /* Rows: a happening not opened is a beam in ink — no hue on a list */
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .rows li { border-top: 1px solid var(--rule); padding: 10px 0; }
+  .rows .h { font: 500 17px/1.4 var(--serif); display: block; text-decoration: none; }
+  .rows .f { font-size: 13px; color: var(--ink-2); }
+  .chips { display: flex; gap: 6px; overflow: hidden; padding: 8px 0; }
+  .chip { border: 1.5px solid var(--rule); border-radius: 8px; min-height: 44px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; font-size: 14px; }
+  .chip.on { border-color: var(--ink); font-weight: 600; }
+  .sec { font: 600 13px/1 var(--sans); text-transform: none; margin: 20px 0 6px; padding-top: 10px; border-top: 3px solid var(--ink); }
+  .foot { font-size: 12px; color: var(--ink-2); padding: 16px; border-top: 1px solid var(--rule); margin-top: 24px; }
+
+  /* Desktop: the edition as a strip — read folded, current open, the rest waiting as beams, End at the edge */
+  .dnav { height: 60px; display: flex; align-items: center; gap: 28px; padding: 0 24px; border-bottom: 1px solid var(--rule); }
+  .dnav nav { display: flex; gap: 4px; } .dnav nav a { min-height: 44px; display: flex; align-items: center; padding: 0 12px; text-decoration: none; }
+  .dnav nav a.on { font-weight: 700; border-bottom: 3px solid var(--ink); }
+  .dnav .meta { margin-left: auto; font: 13px var(--mono); color: var(--ink-2); }
+  .strip { display: flex; min-height: 640px; border-bottom: 1px solid var(--rule); }
+  .strip > * { border-right: 1px solid var(--rule); }
+  .s-open { flex: 0 0 760px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 20px 24px; position: relative; }
+  .s-beam { flex: 1; padding: 16px 12px; text-decoration: none; display: block; }
+  .s-beam::before { content: ""; display: block; height: 3px; background: var(--ink); margin-bottom: 10px; }
+  .s-beam .n, .s-end .n { font: 400 28px/1 var(--serif); display: block; margin-bottom: 8px; }
+  .s-beam .h { font: 500 14px/1.4 var(--serif); }
+  .s-beam .h:lang(hi), .s-beam .h:lang(mr), .s-beam .h:lang(kn) { line-height: 1.6; }
+  .s-end { flex: 0 0 112px; padding: 16px 12px; background: var(--page); }
+  .s-ctrl { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--rule); padding-top: 12px; align-self: end; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 32px; padding: 0 24px 24px; }
+  .rec-d { display: grid; grid-template-columns: 440px 1fr; gap: 0; }
+  .rec-d .split { padding: 24px 24px 0; }
+  .idx { display: flex; align-items: flex-start; margin: 8px 0; }
+  .idx ol { list-style: none; margin: 0; padding: 0; } .idx li { height: 44px; display: flex; align-items: center; font-size: 14px; line-height: 1.2; }
+  .rec-d .beamcol { padding: 24px; border-right: 1px solid var(--rule); }
+  .rec-d .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 0 0 24px; }
+  .rec-d .lanes .lane { border-left: 0; border-top-width: 3px; border-top-style: solid; padding: 10px 0 0; }
+  .story-d { display: grid; grid-template-columns: 460px minmax(0, 760px); }
+  .story-d > div { padding: 24px; } .story-d > div:first-child { border-right: 1px solid var(--rule); }
+  .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
+  .figs a { display: block; text-decoration: none; border: 1.5px solid var(--rule); border-radius: 8px; padding: 8px 10px; min-height: 44px; }
+  .figs .fig { font-size: 22px; display: block; }
+  .thread { border-left: 3px solid var(--story); padding-left: 16px; margin-left: 4px; }
+  .thread .day { font: 600 13px var(--sans); margin: 16px 0 4px; }
+  .thread .e { padding: 8px 0; border-top: 1px solid var(--rule); }
+  .thread .e .t { font: 12px var(--mono); color: var(--ink-2); }
+  .field { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--ink); border-radius: 8px; min-height: 48px; padding: 0 4px 0 12px; font-size: 17px; }
+  .field span { flex: 1; }
+  .srch-d { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 0 24px 24px; }
+  .gh { display: flex; justify-content: space-between; align-items: baseline; }
+  .gh .fig { color: var(--ink-2); }
+
+  /* State sketches */
+  .states { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .mini { width: 390px; max-width: 100%; background: var(--paper); outline: 1px solid var(--rule); padding: 0 0 12px; }
+  .mini > h3 { font: 600 13px var(--mono); color: var(--ink-2); margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+  .risks { background: var(--paper); padding: 16px 20px; max-width: 980px; }
+  .risks li { margin: 6px 0; }
+  .sheet { margin: 12px 16px; border: 1.5px solid var(--ink); border-radius: 16px; padding: 8px 12px; }
+  .sheet a { display: flex; justify-content: space-between; min-height: 44px; align-items: center; text-decoration: none; border-top: 1px solid var(--rule); }
+  .sheet a:first-of-type { border-top: 0; }
+</style>
+<script src="../../shared/data.js"></script>
+<script src="../../shared/lib.js"></script>
+</head>
+<body>
+<div class="doc">
+
+<section class="statement">
+  <h1>Concept 1 · The beam: the edition is a sequence with an end, and every happening splits into what it is made of</h1>
+  <ol>
+    <li><b>What it is on screen.</b> Today is not a list: it is the day's six happenings one at a time, then a real end. Each arrives as a beam (its headline, plain ink) and is shown already split into its faces; opening it is the full split, which is the record page.</li>
+    <li><b>What colour means.</b> Four hues, the mark's own four stops, one per <i>face</i> of a happening, always beside the face's name and number: <span style="color:var(--who)">■</span> cyan = who reported it (outlets, languages) · <span style="color:var(--words)">■</span> amber = the exact words · <span style="color:var(--story)">■</span> violet = the story it belongs to, over days · <span style="color:var(--reading)">■</span> red = a professional reading. Ink is the happening itself. Anything not opened (a list row, a timeline entry) is ink only.</li>
+    <li><b>Navigation.</b> No ranked list and no tab bar. Phone: a progress rail at the top (one segment a happening, then End; a segment is a 44 px target, tapping the rail opens the contents) and Previous · Search · Menu · Next at the bottom; Menu holds the five destinations. Desktop: the edition is a horizontal strip, read ones folded, the current one open, the rest waiting as ink beams, End at the right edge; the five destinations are words in the top bar.</li>
+    <li><b>The signature.</b> The split: one ink line enters a prism and leaves as one coloured line per face, each landing on its name and count. A happening with nothing but one report leaves as one line. On the record the split is the page's own index; on desktop it is drawn full height between the beam column and the face columns.</li>
+    <li><b>The one motion.</b> Refraction: Next folds the current split back into one ink line that slides off, and the next beam arrives as a line and fans into its lanes (about 240 ms, lanes print in after). Reduced motion: an instant swap.</li>
+    <li><b>Given up.</b> Seeing the whole edition at a glance on a phone (it is one tap away, in the rail's contents); the ranked list; one-tap reach of Stories, Following and You on a phone (they live in Menu); the width of anything as a measure of how widely it was reported (the count stays words).</li>
+  </ol>
+</section>
+
+<h2 class="frame-title">1 · Today</h2>
+<p class="note">The lead, item 1 of 6, with its credited photograph. The headline comes before the photograph so it starts in the top 40% (about 140 px). <b>Without a photograph</b> the split rises by the photograph's height (about 200 px), so all three lanes are on the first screen; nothing else changes. Swipe left / right does what Next / Previous do.</p>
+<div class="pair"><div><p class="label">390 · first visit, item 1 of 6</p><div class="phone" id="t390"></div></div><div><p class="label">1440 · item 3 of 6 open, 1–2 read and folded, 4–6 waiting, End at the edge</p><div class="desk" id="t1440"></div></div></div>
+
+<h2 class="frame-title">2 · A record: the split itself, "one beam in, many out"</h2>
+<p class="note">The record has no professional reading, so it splits into three; with one (<code>reading=1</code>) a fourth, red line and column appear after Exact words. Reached by "See who reported it and what was said" or a tap on the headline; the way back keeps the position (<code>Back to Today · 1 of 6</code>). Rows past the first few continue the same way (25 reports, 18 quotes; nothing is held back).</p>
+<div class="pair"><div><p class="label">390</p><div class="phone" id="r390"></div></div><div><p class="label">1440 · beam column left, the split drawn full height, one column a face</p><div class="desk" id="r1440"></div></div></div>
+
+<h2 class="frame-title">3 · A running story: the violet face, followed over days</h2>
+<p class="note">A story is the one face that lasts, so its violet is the line it hangs on: the same violet that marked "The story" lane on Today and on the record. Entries are happenings not yet opened, so they are ink.</p>
+<div class="pair"><div><p class="label">390</p><div class="phone" id="s390"></div></div><div><p class="label">1440</p><div class="desk" id="s1440"></div></div></div>
+
+<h2 class="frame-title">4 · Search</h2>
+<p class="note">Search leaves the sequence: Next and Previous give way to the field. A story found carries its violet edge (it is a story wherever it appears); a report found is ink, its count in words.</p>
+<div class="pair"><div><p class="label">390</p><div class="phone" id="q390"></div></div><div><p class="label">1440</p><div class="desk" id="q1440"></div></div></div>
+
+<h2 class="frame-title">State sketches</h2>
+<div class="states" id="states"></div>
+
+<h2 class="frame-title">Risks and where it could fail</h2>
+<ul class="risks">
+  <li><b>Indic and Urdu text.</b> On desktop the waiting beams are about 120 px wide: the 128-character Marathi headline becomes a dozen lines, and a 14-word Malayalam outlet name never fits a folded column. In Urdu the strip, the rail, the fan and Next all mirror (End on the left); untested. Indic headlines at 1.6 line height push item 1's lanes below the fold on a phone.</li>
+  <li><b>99+ counts.</b> Fine in the cyan lane ("Reported by 128 outlets in 13 languages" is words), but the split looks the same for 2 outlets and 128: the number of lines is the number of faces, not the reach. A reader may expect width to mean reach; it deliberately does not.</li>
+  <li><b>One-outlet days.</b> An edition of three, each one source with no quote and no story, is three screens of a single cyan line: the sequence feels thin and the rail has three segments. The end comes fast, which may be honest rather than a failure.</li>
+  <li><b>Colour-blind reading.</b> Red and amber converge under deuteranopia and protanopia; cyan and violet move closer under tritanopia. Every lane carries its name, and the order is fixed (who · words · reading · story), so nothing is lost, but the hue alone will not tell red from amber for about 1 in 12 men. Red appears only when a reading exists, which keeps the clash rare.</li>
+  <li><b>Desktop.</b> A horizontal accordion is unfamiliar; keyboard ← → and the numbered beams must make it obvious. Above 1440 the open panel should stay 760 and the waiting beams widen, never the reverse. A reader who wants a scannable list gets it only after the end ("Everything reported today").</li>
+  <li><b>Navigation contract.</b> Spec 05 puts five destinations on a phone; here three sit behind Menu. Following's "9+" moves into Menu and loses its glance value. This must be argued, or Menu replaced by a bar on screens outside the sequence.</li>
+  <li><b>Sequence fatigue.</b> Readers who skim may resent one-at-a-time; the rail's contents sheet and the visible End are the mitigation, not a cure.</li>
+</ul>
+<p class="note">Real records from the public API, pulled 4 Dec 2026, 14:21 IST (<code>shared/data.js</code>). Strings marked "not from a spec" in <code>shared/lib.js</code> are drafts; three strings here are new and also not from a spec: "See who reported it and what was said", "The story" as a lane name, and the first-visit line.</p>
+</div>
+
+<script>
+(function () {
+  var D = P.data(), L = 'en';
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var la = function (code) { return 'lang="' + code + '" dir="' + P.dirOf(code) + '"'; };
+  var HUE = { who: 'var(--who)', words: 'var(--words)', reading: 'var(--reading)', story: 'var(--story)' };
+  var NAME = { who: P.t('whoReported', {}, L), words: P.t('exactWords', {}, L), reading: 'A professional reading', story: 'The story' };
+  var FOOT = '<div class="foot">Help · Grievance contact · Corrections · Sources · Privacy · Terms</div>';
+  var NAV5 = ['navToday', 'navStories', 'navSearch', 'navFollowing', 'navYou'];
+
+  function mark() {
+    return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="b"><stop offset="0" stop-color="#ef4444"/><stop offset=".33" stop-color="#f59e0b"/><stop offset=".67" stop-color="#06b6d4"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#b)"/></svg>';
+  }
+  function wordmark() { return '<a class="wm" href="#">' + mark() + '<span><i>read</i><b>Prism</b><i>.news</i></span></a>'; }
+
+  // The split: an ink line into a prism, one coloured line out per face. Labelled = the record's index.
+  function fan(faces, w, labelled) {
+    var n = faces.length, rowH = labelled ? 44 : 14, h = Math.max(28, n * rowH), cy = h / 2, px = labelled ? 40 : Math.round(w * 0.45);
+    var x2 = w;
+    var s = '<svg class="fan" width="' + w + '" height="' + h + '" role="img" aria-label="Splits into ' + n + ': ' + faces.map(function (f) { return NAME[f.k]; }).join(', ') + '">';
+    s += '<line x1="0" y1="' + cy + '" x2="' + px + '" y2="' + cy + '" stroke="#141414" stroke-width="3"/>';
+    faces.forEach(function (f, i) {
+      var y = n === 1 ? cy : rowH / 2 + i * rowH;
+      s += '<line x1="' + px + '" y1="' + cy + '" x2="' + x2 + '" y2="' + y + '" stroke="' + HUE[f.k] + '" stroke-width="3"/>';
+    });
+    s += '<path d="M' + px + ' ' + (cy - 10) + ' L' + (px + 10) + ' ' + (cy + 8) + ' L' + (px - 10) + ' ' + (cy + 8) + ' Z" fill="#141414"/>';
+    s += '</svg>';
+    return labelled ? '<div class="idx">' + s + '<ol>' + faces.map(function (f) { return '<li><a href="#">' + esc(f.label) + '</a></li>'; }).join('') + '</ol></div>' : s;
+  }
+  function facesOf(it) {
+    var f = [{ k: 'who' }];
+    if (it.quote || (it.quotes && it.quotes.length)) f.push({ k: 'words' });
+    if (it.readings && it.readings.length) f.push({ k: 'reading' });
+    if (it.story) f.push({ k: 'story' });
+    return f;
+  }
+
+  function photo(p) { return p ? '<div class="photo">' + esc(P.t('photoCredit', { outlet: p.creditOutlet }, L)) + '</div>' : ''; }
+  function head(it, cls) {
+    var h = P.headline(it, L);
+    return '<h3 class="hl ' + (cls || '') + '" ' + la(h.lang) + '>' + esc(h.text) + '</h3><p class="whose">' + esc(h.line) + '</p>';
+  }
+  function quote(q) {
+    var rep = q.speech === 'reported';
+    return (rep ? '<p class="reported">' + esc(P.t('reportedSpeech', {}, L)) + '</p><p ' + la(q.lang) + '>' + esc(q.text) + '</p>'
+                : '<blockquote ' + la(q.lang) + '>“' + esc(q.text) + '”</blockquote>') +
+      '<p class="qline">' + P.quoteLine(q, L).map(esc).join(' · ') + '</p>';
+  }
+  function whoLane(it, extra) {
+    var c = P.countLine(it, L);
+    return '<div class="lane who"><span class="lname">' + NAME.who + '</span><p>' + esc(c.sentence) + ' · ' + P.time(it.latestPublishedAt) + '</p>' +
+      (it.outlets === 1 ? '<p class="state">' + P.t('oneSource', {}, L) + '</p>' : '') + (extra || '') + '</div>';
+  }
+  function storyLane(st) {
+    return '<div class="lane story"><span class="lname">' + NAME.story + '</span><div class="row"><p>' + P.t('partOf', {}, L) + ' <a href="#">' + esc(st.label) + '</a> · ' +
+      P.t('developments', { d: st.developments }, L) + '</p><button>' + P.t('follow', {}, L) + '</button></div></div>';
+  }
+  // A happening on Today: the beam, then its split into lanes.
+  function happening(it, lead) {
+    var f = facesOf(it);
+    return head(it, lead ? 'lead' : '') + (lead ? photo(it.photo) : '') + fan(f, 358, false) + whoLane(it) +
+      (it.quote ? '<div class="lane words"><span class="lname">' + NAME.words + '</span>' + quote(it.quote) + '</div>' : '') +
+      (it.story ? storyLane(it.story) : '') +
+      '<button class="open-it">See who reported it and what was said →</button>';
+  }
+  function rail(now, read, n) {
+    var s = '<nav class="rail" aria-label="' + esc(P.t('listName', { n: n }, L)) + '">';
+    for (var i = 1; i <= n; i++) s += '<a href="#" class="seg ' + (i === now ? 'now' : i <= read ? 'read' : '') + '"' + (i === now ? ' aria-current="step"' : '') + '>' + i + '</a>';
+    return s + '<a href="#" class="seg end ' + (now > n ? 'now' : '') + '">End</a></nav>';
+  }
+  function row(it) {
+    var h = P.headline(it, L), c = P.countLine(it, L);
+    return '<li><a class="h" href="#" ' + la(h.lang) + '>' + esc(h.text) + '</a><span class="f">' + esc(c.sentence) + ' · ' + P.time(it.latestPublishedAt) + '</span>' +
+      (it.outlets === 1 ? '<br><span class="state">' + P.t('oneSource', {}, L) + '</span>' : '') + '</li>';
+  }
+  function chips(list, on) {
+    return '<div class="chips">' + list.map(function (c, i) { return '<span class="chip ' + (i === (on || 0) ? 'on' : '') + '">' + esc(c) + '</span>'; }).join('') + '</div>';
+  }
+  function subjectChips(max) {
+    var n = {}; D.chart.forEach(function (r) { var s = P.subject(r.subject); n[s] = (n[s] || 0) + 1; });
+    var all = [P.t('all', {}, L)].concat(Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }));
+    return chips(max && all.length > max ? all.slice(0, max).concat([P.t('more', { n: all.length - max }, L) + ' ›']) : all);
+  }
+  function bottomBar(prevOn, nextLabel) {
+    return '<div class="pinned-bottom"><button ' + (prevOn ? '' : 'disabled') + '>‹ Previous</button><button class="quiet">' + P.t('navSearch', {}, L) + '</button><button class="quiet">' + P.t('menu', {}, L) + '</button><button>' + nextLabel + ' ›</button></div>';
+  }
+  function deskNav(on, meta) {
+    return '<div class="dnav">' + wordmark() + '<nav aria-label="Primary">' + NAV5.map(function (k, i) { return '<a href="#" class="' + (i === on ? 'on' : '') + '">' + P.t(k, {}, L) + '</a>'; }).join('') + '</nav><span class="meta">' + (meta || '') + '</span></div>';
+  }
+  var ed = D.edition, n = ed.length, upd = P.time(D.pulledAt);
+  var edLine = P.t('editionHead', { date: P.day(D.pulledAt) }, L) + ' · ' + P.t('editionLine', { n: n, time: upd }, L);
+
+  // ---------- Today ----------
+  document.getElementById('t390').innerHTML =
+    '<div class="pinned-top">' + wordmark() + '<span class="fig" style="font-size:12px">' + esc(P.t('editionHead', { date: P.day(D.pulledAt) }, L)) + '</span></div>' +
+    rail(1, 0, n) + '<p class="railline">1 of ' + n + ' · ' + esc(P.t('editionLine', { n: n, time: upd }, L)) + '</p>' +
+    '<div class="pad">' + happening(ed[0], true) + '</div>' +
+    '<div class="pad" style="padding-bottom:70px"><p class="note">Item 2 does not peek below: the sequence never shows a second headline on a phone. Next (or a swipe) folds this split and fans the next.</p></div>' +
+    '<div class="fold">first screen ends · 844</div>' + bottomBar(false, 'Next');
+
+  var open = ed[2];
+  document.getElementById('t1440').innerHTML = deskNav(0, esc(edLine) + ' · 2 of ' + n + ' read') +
+    '<div class="strip">' +
+    [0, 1].map(function (i) { var h = P.headline(ed[i], L); return '<a href="#" class="s-beam" style="flex:0 0 76px" aria-label="' + (i + 1) + ', Read: ' + esc(h.text) + '"><span class="n">' + (i + 1) + '</span><span class="f">✓ ' + P.t('read', {}, L) + '</span></a>'; }).join('') +
+    '<section class="s-open" aria-current="step"><div><p class="fig" style="margin:0;font-size:13px">3 of ' + n + '</p>' + photo(open.photo) + head(open, 'lead') + '</div>' +
+    '<div style="padding-top:22px">' + fan(facesOf(open), 340, false) + whoLane(open) + (open.quote ? '<div class="lane words"><span class="lname">' + NAME.words + '</span>' + quote(open.quote) + '</div>' : '') + (open.story ? storyLane(open.story) : '') + '<button class="open-it">See who reported it and what was said →</button></div>' +
+    '<div class="s-ctrl"><button>‹ Previous</button><span class="fig" style="font-size:13px">← → keys · 3 of ' + n + '</span><button>Next · 4 of ' + n + ' ›</button></div></section>' +
+    [3, 4, 5].map(function (i) { var h = P.headline(ed[i], L); return '<a href="#" class="s-beam"><span class="n">' + (i + 1) + '</span><span class="h" ' + la(h.lang) + '>' + esc(h.text) + '</span></a>'; }).join('') +
+    '<div class="s-end"><span class="n">End</span><span style="font-size:13px">' + n + ' of ' + n + '. Then: everything else reported today, below.</span></div></div>' +
+    '<h3 class="sec" style="margin:24px 24px 0">' + P.t('everythingToday', {}, L) + ' · <span class="fig">' + D.chart.length + '</span></h3><div class="pad" style="padding:0 24px">' + subjectChips() + '</div>' +
+    '<ul class="rows cols3">' + D.chart.slice(0, 9).map(row).join('') + '</ul><p class="note" style="padding:0 24px">Rows 10–14 continue the same way.</p>' + FOOT;
+
+  // ---------- Record ----------
+  var R = D.record, rq = R.quotes, rf = facesOf(R);
+  var rc = P.countLine(R, L);
+  rf.forEach(function (f) { f.label = f.k === 'who' ? rc.sentence + ' · ' + P.time(R.latestPublishedAt) : f.k === 'words' ? rq.length + ' exact quotes' : f.k === 'story' ? R.story.developments + ' developments' : 'A reading'; });
+  function reports(k) {
+    return '<p>' + esc(P.t('outletsOfN', { k: R.outlets, N: D.monitoredOutlets }, L)) + '</p><p>' +
+      Object.keys(R.split).map(function (s) { return esc(P.t('kind_' + s, {}, L)) + ' <span class="fig">' + R.split[s] + '</span>'; }).join(' · ') + '</p>' +
+      '<ul class="rows">' + R.reports.slice(0, k).map(function (r) { return '<li><span class="f">' + esc(r.outlet) + ' · ' + P.time(r.publishedAt) + ' · <span class="fig">[' + r.n + ']</span></span><a class="h" href="#" ' + la(r.lang) + '>' + esc(r.title) + '</a></li>'; }).join('') +
+      '</ul><p class="note">[' + (k + 1) + ']–[' + R.reports.length + '] continue.</p>';
+  }
+  function quotes(k) {
+    return '<p class="qline">' + esc(P.t('exactRule', {}, L)) + '</p>' + rq.slice(0, k).map(function (q) { return '<div style="border-top:1px solid var(--rule);padding:8px 0">' + quote(q) + '</div>'; }).join('') + '<p class="note">' + (rq.length - k) + ' more continue.</p>';
+  }
+  var summary = '<h4 class="lname" style="margin-top:12px">' + P.t('summary', {}, L) + '</h4><p style="margin:2px 0">' + esc(R.summary) + '</p><p class="qline">' + esc(P.t('summaryNote', { k: R.reports.length }, L)) + '</p>';
+  var actions = '<div style="display:flex;gap:8px;margin:16px 0"><button>' + P.t('ask', {}, L) + '</button><button>' + P.t('share', {}, L) + '</button></div>';
+  document.getElementById('r390').innerHTML =
+    '<div class="pinned-top"><a href="#" style="min-height:44px;display:flex;align-items:center">‹ ' + P.t('backToday', {}, L) + ' · 1 of ' + n + '</a><button class="quiet">' + P.t('menu', {}, L) + '</button></div>' +
+    '<div class="pad"><p style="margin:8px 0 0">' + wordmark() + '</p>' + head(R) + fan(rf, 104, true) + summary + photo(R.photo) +
+    '<div class="lane who" style="margin-top:20px"><span class="lname">' + NAME.who + '</span>' + reports(5) + '</div>' +
+    '<div class="lane words"><span class="lname">' + NAME.words + '</span>' + quotes(4) + '</div>' + storyLane(R.story) + actions + '</div>' + FOOT +
+    '<div class="fold">first screen ends · 844</div>';
+
+  document.getElementById('r1440').innerHTML = deskNav(0, '<a href="#">‹ ' + P.t('backToday', {}, L) + ' · 1 of ' + n + '</a>') +
+    '<div class="rec-d"><div class="beamcol">' + head(R, 'lead') + '<p class="fig" style="font-size:14px">' + esc(rc.sentence) + ' · ' + P.time(R.latestPublishedAt) + '</p>' + summary + photo(R.photo) + actions + '</div>' +
+    '<div class="split"><svg class="fan" width="700" height="64" aria-hidden="true" style="margin:0 0 -1px -24px"><line x1="0" y1="18" x2="72" y2="18" stroke="#141414" stroke-width="3"/>' +
+      '<line x1="72" y1="18" x2="26" y2="64" stroke="var(--who)" stroke-width="3"/><line x1="72" y1="18" x2="334" y2="64" stroke="var(--words)" stroke-width="3"/><line x1="72" y1="18" x2="644" y2="64" stroke="var(--story)" stroke-width="3"/>' +
+      '<path d="M72 8 L82 26 L62 26 Z" fill="#141414"/></svg>' +
+    '<div class="lanes"><div class="lane who"><span class="lname">' + NAME.who + '</span>' + reports(8) + '</div>' +
+    '<div class="lane words"><span class="lname">' + NAME.words + ' · <span class="fig">' + rq.length + '</span></span>' + quotes(5) + '</div>' +
+    '<div class="lane story">' + storyLane(R.story).replace('<div class="lane story">', '<div>') + '<p class="note">With a professional reading, a red column joins after Exact words and a fourth line leaves the prism; the four stay in a fixed order.</p></div></div></div></div>' + FOOT;
+
+  // ---------- Story ----------
+  var S = D.story, tl = S.timeline;
+  var figs = [[S.developments, 'figDevelopments'], [S.outlets, 'figOutlets'], [S.languages.length, 'figLanguages'], [S.daysRunning, 'figDays']];
+  function storyHead() {
+    return '<p class="lname" style="margin:12px 0 0">' + esc(P.subject(S.sector)) + '</p><h3 class="hl lead" style="border-left:3px solid var(--story);padding-left:12px">' + esc(S.label) + '</h3>' +
+      '<p class="lname" style="margin-top:12px">' + P.t('whereItStands', {}, L) + '</p><div class="figs">' + figs.map(function (f) { return '<a href="#"><span class="fig">' + P.count(f[0]) + '</span>' + P.t(f[1], { n: f[0] }, L) + '</a>'; }).join('') + '</div>' +
+      '<p>' + P.t('latest', {}, L) + ' · ' + P.time(S.latest.at) + '<br>' + P.t('began', {}, L) + ' · ' + P.day(S.first.at) + '</p><div style="display:flex;gap:8px;margin:12px 0"><button>' + P.t('follow', {}, L) + '</button><button>' + P.t('share', {}, L) + '</button></div>';
+  }
+  function entry(e, clock) {
+    var h = P.headline(e, L);
+    return '<div class="e"><span class="t">' + (clock ? P.time(e.at) : P.time(e.at)) + '</span><a class="h" href="#" style="display:block;font:500 17px/1.4 var(--serif)" ' + la(h.lang) + '>' + esc(h.text) + '</a><span class="qline">' + esc(h.line) + '</span>' +
+      (e.outlets === 1 ? '<br><span class="state">' + P.t('oneSource', {}, L) + '</span>' : '') + '</div>';
+  }
+  function timeline(k) {
+    var rest = tl.slice(3), day = rest.length ? P.day(rest[0].at) : '';
+    return '<h3 class="sec">' + P.t('howUnfolded', {}, L) + '</h3><div class="thread">' + tl.slice(0, 3).map(function (e) { return entry(e); }).join('') +
+      '<p class="day">' + esc(day) + '</p>' + rest.slice(0, k).map(function (e) { return entry(e, true); }).join('') + '</div><button style="margin-top:12px">' + P.t('olderDevelopments', {}, L) + '</button>';
+  }
+  document.getElementById('s390').innerHTML =
+    '<div class="pinned-top"><a href="#" style="min-height:44px;display:flex;align-items:center">‹ ' + P.t('backStories', {}, L) + '</a><button class="quiet">' + P.t('menu', {}, L) + '</button></div>' +
+    '<div class="pad"><p style="margin:8px 0 0">' + wordmark() + '</p>' + storyHead() + timeline(3) + '</div>' + FOOT + '<div class="fold">first screen ends · 844</div>';
+  document.getElementById('s1440').innerHTML = deskNav(1, '<a href="#">‹ ' + P.t('backStories', {}, L) + '</a>') +
+    '<div class="story-d"><div>' + storyHead() + '</div><div>' + timeline(6) + '</div></div>' + FOOT;
+
+  // ---------- Search ----------
+  var Q = D.search;
+  function storyRow(st) {
+    var days = Math.round((Date.parse(D.pulledAt) - Date.parse(st.latest_published_at)) / 864e5);
+    return '<li style="border-left:3px solid var(--story);padding-left:12px"><a class="h" href="#">' + esc(st.label) + '</a><span class="f">' +
+      (days >= 7 ? '<span class="state" style="color:var(--ink)">' + P.t('quiet', { d: days }, L) + '</span>' : P.t('developments', { d: st.developments }, L) + ' · ' + P.time(st.latest_published_at)) + '</span></li>';
+  }
+  function groups(cols) {
+    var a = '<div><h3 class="sec gh">' + P.t('storiesRunning', {}, L) + ' <span class="fig">' + Q.stories.length + '</span></h3><ul class="rows">' + Q.stories.map(storyRow).join('') + '</ul></div>';
+    var b = '<div><h3 class="sec gh">' + P.t('reports', {}, L) + ' <span class="fig">' + Q.records.length + '</span></h3><ul class="rows">' + Q.records.slice(0, cols ? 8 : 4).map(row).join('') + '</ul>' + (cols ? '' : '<p class="note">4 more continue.</p>') + '</div>';
+    return cols ? '<div class="srch-d">' + a + b + '</div>' : a + b;
+  }
+  var field = '<div class="field"><span>' + esc(Q.query) + '</span><button class="quiet" aria-label="' + P.t('clear', {}, L) + '">✕</button></div>';
+  var sch = chips([P.t('all', {}, L), P.t('navStories', {}, L), P.t('reports', {}, L)]);
+  document.getElementById('q390').innerHTML =
+    '<div class="pinned-top"><a href="#" style="min-height:44px;display:flex;align-items:center">‹ ' + P.t('backToday', {}, L) + '</a>' + wordmark() + '</div>' +
+    '<div class="pad" style="padding-top:12px">' + field + sch + groups(false) + '</div>' + FOOT + '<div class="fold">first screen ends · 844</div>';
+  document.getElementById('q1440').innerHTML = deskNav(2) + '<div style="padding:24px 24px 0;max-width:900px">' + field + sch + '</div>' + groups(true) + FOOT;
+
+  // ---------- States ----------
+  var one = D.stress.oneOutletRecord, wide = ed[1];
+  document.getElementById('states').innerHTML =
+    '<div class="mini"><h3>a · one source beside widely reported</h3><div class="pad">' +
+      '<p class="label" style="margin-top:12px">test row: a real one-outlet record</p>' + happening(one).replace(/<button class="open-it">.*?<\/button>/, '') +
+      '<p class="label" style="margin-top:20px">widely reported</p>' + happening(wide).replace(/<button class="open-it">.*?<\/button>/, '') +
+      '<p class="note">One source is said in words ("1 outlet", "One source so far"); this one belongs to a story and has no quote, so it leaves as two lines, not three. A one-report item with no quote and no story leaves as a single line. In greyscale the words carry it.</p></div></div>' +
+    '<div class="mini"><h3>b · first visit, and the edition not ready</h3>' + rail(1, 0, n) +
+      '<p class="railline">1 of ' + n + ' · ' + esc(P.t('editionLine', { n: n, time: upd }, L)) + '</p>' +
+      '<div class="pad"><p style="background:var(--page);padding:8px 10px;font-size:14px">' + n + ' stories today. Next takes you through them one at a time; then the edition ends. Each colour is named where it appears.</p>' +
+      '<p class="note">Shown once, above item 1, gone after the first Next. No separate legend: each lane prints its own name.</p>' +
+      '<p class="label" style="margin-top:16px">not ready (state=empty)</p><div class="rail"><span class="seg end now" style="flex:1">End</span></div><p style="font:600 20px/1.3 var(--serif)">' + P.t('notReady', {}, L) + '</p><p class="note">The rail has no segments, only the End. Below it, yesterday’s "Everything reported" rows would follow (not on these screens).</p></div></div>' +
+    '<div class="mini"><h3>c · the end of the edition</h3>' + rail(7, 6, n) +
+      '<div class="pad"><p style="font:600 28px/1.2 var(--serif);margin:16px 0 4px">' + P.t('upToDate', {}, L) + '</p><p class="fig">' + esc(P.t('endCount', { n: n, time: upd }, L)) + '</p>' +
+      '<p>' + P.t('followPrompt', {}, L) + '</p><button style="width:100%;margin:6px 0">' + P.t('tellMe', {}, L) + '</button><button class="quiet" style="width:100%">' + P.t('shareEdition', {}, L) + '</button>' +
+      '<h3 class="sec">' + P.t('everythingToday', {}, L) + ' · <span class="fig">' + D.chart.length + '</span></h3>' + subjectChips(3) + '<ul class="rows">' + D.chart.slice(0, 4).map(row).join('') + '</ul><p class="note">10 more continue. Rows are ink: nothing on a list is split until it is opened.</p></div></div>' +
+    '<div class="mini"><h3>d · Menu (the five) and the rail’s contents</h3><div class="sheet">' + NAV5.map(function (k, i) { return '<a href="#"><span>' + P.t(k, {}, L) + '</span><span class="fig"></span></a>'; }).join('') + '</div>' +
+      '<div class="sheet">' + ed.map(function (it, i) { var h = P.headline(it, L); return '<a href="#" style="justify-content:flex-start;gap:10px"><span class="fig">' + (i + 1) + '</span><span ' + la(h.lang) + ' style="font-size:14px">' + esc(h.text) + '</span></a>'; }).join('') + '<a href="#"><span>End</span></a></div>' +
+      '<p class="note pad">Tapping the rail opens the contents: the six headlines, in order, so a reader can jump or skip. It is an index, not the home.</p></div>';
+
+  // Desktop frames are drawn at 1440 and scaled to fit a narrower window.
+  function fit() {
+    var w = Math.min(window.innerWidth, document.documentElement.clientWidth) - 24;
+    document.querySelectorAll('.desk').forEach(function (el) { var z = Math.min(1, w / 1440); el.style.zoom = z; });
+  }
+  fit(); window.addEventListener('resize', fit);
+  document.documentElement.setAttribute('data-ready', '1');
+})();
+</script>
+</body>
+</html>

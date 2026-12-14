@@ -42,3 +42,6 @@ web/.ds-tailwind.css
 .gstack/
 .cache/
 entity_fold*.json
+
+# Railway IaC cutover snapshot; `railway config migrate undo` reads it on the machine that ran the cutover
+.railway/.cac-migration.json

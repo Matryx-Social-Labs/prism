@@ -236,7 +236,7 @@ def cards_from(sources: list[dict[str, Any]]) -> dict[str, tuple[str, list[CardC
     """speaker key -> (the name as first printed, that speaker's quotes).
 
     Built from the SAME rows, in the same order and with the same document
-    dedupe, as the story page's card (api/routes/events.group_claims), so a
+    dedupe, as the story page's card (api/queries/records.group_claims), so a
     verdict is asked about the card a reader actually sees."""
     cards: dict[str, tuple[str, list[CardClaim]]] = {}
     for src in dedupe_sources(sources):

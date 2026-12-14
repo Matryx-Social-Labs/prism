@@ -21,7 +21,7 @@ import { dayStrip, istToday } from "@/lib/archive";
 import { DayStrip } from "@/components/DayStrip";
 import { staleSince } from "@/lib/staleness";
 import { istTime, shortDate } from "@/lib/dateline";
-import { loadProfile, type Profile } from "@/lib/profile";
+import { loadProfile, syncProfileOnce, type Profile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope } from "@/lib/scope";
 import { markReturning } from "@/lib/returning";
 import { sectorGroup, sectorParam } from "@/lib/sectors";
@@ -73,12 +73,19 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [signedIn, setSignedIn] = useState(true); // until read: never flash the account line at a signed-in reader
 
   useEffect(() => {
+    let cancelled = false;
+    const read = () => {
+      const p = loadProfile();
+      setProfile(p);
+      setScope(loadScope(Boolean(p?.state)) ?? "all");
+    };
     markReturning();
     setSignedIn(Boolean(loadSession()));
-    const p = loadProfile();
-    setProfile(p);
-    setScope(loadScope(Boolean(p?.state)) ?? "all");
+    read();
     setReady(true);
+    // The account's profile may have replaced this browser's: read it again.
+    void syncProfileOnce().then((changed) => { if (changed && !cancelled) read(); });
+    return () => { cancelled = true; };
   }, []);
 
   const hasInterests = Boolean(profile?.interests?.length);
@@ -164,11 +171,11 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const tally = useMemo(() => {
     if (!items) return null;
     // A full window means more exist than were loaded: "24+", and a filtered
-    // count says which window it was taken from ("3 of 24+ records").
+    // count says which window it was taken from ("3 of 24+ stories").
     const capped = scoped.length >= WINDOW;
     const n = lensOnly ? `${shown.length} of ${capped ? `${WINDOW}+` : scoped.length}` : capped ? `${WINDOW}+` : String(shown.length);
     const outlets = new Set(shown.flatMap((i) => (i.outlets ?? []).map((o) => o.publisher)));
-    const parts = [`${n} ${(lensOnly ? scoped.length : shown.length) === 1 ? "record" : "records"}`];
+    const parts = [`${n} ${(lensOnly ? scoped.length : shown.length) === 1 ? "story" : "stories"}`];
     if (outlets.size) parts.push(`${outlets.size} ${outlets.size === 1 ? "outlet" : "outlets"}`);
     return parts.join(" · ");
   }, [items, scoped, shown, lensOnly]);
@@ -177,14 +184,14 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
 
   const primaryLang = profile?.languages?.[0] ?? "en";
   const emptyLabel = group
-    ? `No ${group.name} records today`
+    ? `No ${group.name} stories today`
     : scope === "national"
-      ? "No India-wide records yet today"
+      ? "No India-wide stories yet today"
       : scope === "world"
-        ? "No world records yet today"
+        ? "No world stories yet today"
         : scope === "region" && profile?.state
           ? `Nothing from ${stateName ?? "your state"} yet today`
-          : "Nothing on today's record yet";
+          : "No stories yet today";
   // The state pill needs a state; All, National and World do not.
   const scopes: [Scope, string][] = [
     ["all", "All"],
@@ -197,22 +204,22 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const lensToggle = (
     <button type="button" onClick={() => setLensOnly((v) => !v)} aria-pressed={lensOnly} className="p-chip min-h-8 justify-self-start px-3 text-[13px]">
                   <i aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: lensOnly ? "var(--paper)" : "var(--lens-markets)" }} />
-                  Has a professional read
+                  Has a closer reading
                 </button>
   );
 
   const list = error ? (
     <div className="p-alert p-alert--error" role="status">
       <div>
-        <p className="p-alert__title">Today&rsquo;s record could not load.</p>
+        <p className="p-alert__title">Today&rsquo;s stories cannot be loaded right now.</p>
         <p style={{ color: "var(--ink-2)" }}>{error}</p>
       </div>
     </div>
   ) : items === null ? (
-    <RowListSkeleton n={7} label="Loading today's record" />
+    <RowListSkeleton n={7} label="Loading today's stories" />
   ) : lensOnly && shown.length === 0 && scoped.length > 0 ? (
     <EmptyState
-      title={`No stories with a professional read ${group ? `in ${group.name} ` : ""}today`}
+      title={`No stories with a closer reading ${group ? `in ${group.name} ` : ""}today`}
       action={<button type="button" className="p-btn p-btn--text" onClick={() => setLensOnly(false)}>Show every story</button>}
     />
   ) : desk && layout?.lead ? (
@@ -242,10 +249,10 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
               id="chart-title"
               as="h1"
               title={group ? group.name : tab === "foryou" ? "For you" : "Today"}
-              sub={tally ? `${tally} · most-reported first` : undefined}
+              sub={tally ? `${tally} · latest first` : undefined}
               right={
                 hasInterests && !group ? (
-                  <div role="tablist" aria-label="Which record" className="p-seg">
+                  <div role="tablist" aria-label="Which stories" className="p-seg">
                     {(["today", "foryou"] as Tab[]).map((t) => (
                       <button
                         key={t}
@@ -294,16 +301,16 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
           </section>
           {tally && !error && shown.length > 0 && (
             <div className="mt-7 flex flex-wrap items-baseline gap-3 py-5" style={{ borderTop: "var(--rule-section) solid var(--ink)" }}>
-              <p style={{ font: "var(--t-title)" }}>That&rsquo;s today&rsquo;s record.</p>
+              <p style={{ font: "var(--t-title)" }}>That&rsquo;s the end of today&rsquo;s list.</p>
               <span className="p-count">{tally}</span>
               {/* Where a reader goes next once today runs out: the day before. */}
               {!group && yesterday && (
-                <Link href={`/feed/${yesterday.date}`} prefetch={false} className="p-link ml-auto">Yesterday&rsquo;s record →</Link>
+                <Link href={`/feed/${yesterday.date}`} prefetch={false} className="p-link ml-auto">Yesterday&rsquo;s stories →</Link>
               )}
               {/* Peak-end, inline (04 P2-7); the numbers are common/quota.py's, via lib/billing. */}
               {!signedIn && (
                 <p className="basis-full" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-                  Back tomorrow? A free account keeps {LENS_READS.free} lens readings and {ASK_QUESTIONS.free} questions a day.{" "}
+                  Back tomorrow? A free account keeps {LENS_READS.free} closer readings and {ASK_QUESTIONS.free} questions a day.{" "}
                   <Link href="/signin?next=/feed" className="p-link">Continue free</Link>
                 </p>
               )}

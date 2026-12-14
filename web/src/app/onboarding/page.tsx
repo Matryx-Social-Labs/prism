@@ -134,11 +134,11 @@ function OnboardingPage() {
     <section key="where" className="grid gap-5">
       <div className="grid gap-1.5">
         <h1 className="text-balance" style={H1}>Which state are you in?</h1>
-        <p style={LEDE}>Your state becomes a scope on Today: one tap shows its news. Today itself is the same for everyone.</p>
+        <p style={LEDE}>Your state gets its own view on Today: one tap shows its news. Today itself is the same for everyone.</p>
       </div>
       {covered.length > 0 && (
         <div className="grid gap-2" role="group" aria-labelledby="covered-label">
-          <p id="covered-label" className="p-field__label">Local coverage available</p>
+          <p id="covered-label" className="p-field__label">States with a local outlet Prism reads</p>
           <div className="grid grid-cols-2 gap-2">
             {covered.map((s) => (
               <button key={s.code} type="button" className="p-chip min-h-11 min-w-0 justify-start" style={{ whiteSpace: "normal" }} aria-pressed={state === s.code} onClick={() => setState(state === s.code ? "" : s.code)}>
@@ -150,7 +150,7 @@ function OnboardingPage() {
         </div>
       )}
       <SelectField
-        label={covered.length ? "All states & UTs" : "Your state"}
+        label={covered.length ? "All states and union territories" : "Your state"}
         value={rest.some((r) => r.code === state) ? state : ""}
         onChange={setState}
         options={[{ value: "", label: "Choose a state" }, ...rest.map((s) => ({ value: s.code, label: s.name }))]}
@@ -175,7 +175,7 @@ function OnboardingPage() {
       {profession && (
         <div className="grid gap-1.5 px-3.5 py-3" style={{ background: "var(--sunken)", borderRadius: "var(--r-control)" }}>
           <p className="flex flex-wrap items-center gap-2" style={{ font: "600 14px/1.3 var(--font-read)" }}>
-            Reads as{" "}
+            Reading:{" "}
             <span className={`p-lensdot p-l-${meta.slug}`}><i />{meta.short}</span>
           </p>
           {presetNames.length > 0 && (
