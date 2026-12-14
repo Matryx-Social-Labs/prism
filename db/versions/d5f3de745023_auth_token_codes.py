@@ -1,7 +1,7 @@
 """auth_tokens: the emailed sign-in code and its guess count
 
 Revision ID: d5f3de745023
-Revises: a5467f2955ed
+Revises: 4a8095046378
 Create Date: 2026-12-11 00:00:00.000000
 
 A magic-link request now also carries a 6-digit code (a phone app cannot open
@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "d5f3de745023"
-down_revision: str | None = "a5467f2955ed"
+down_revision: str | None = "4a8095046378"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
