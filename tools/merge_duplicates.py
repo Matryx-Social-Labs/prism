@@ -73,7 +73,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from common.db import session_scope
+from common.db import QUERY_CANCELED, session_scope, sqlstate_in_chain
 from correlation import merge
 from correlation.consumer import _rebuild_projection, mark_event_dirty
 from tools.repair_attaches import (
@@ -180,19 +180,29 @@ def one_star(merges: list[merge.Merge]) -> tuple[list[merge.Merge], list[merge.M
     return kept, held
 
 
-async def _plan_events(days: int, budget: float, count_only: bool) -> tuple[list, list, int] | None:
-    """--events over `days`, in WINDOW_DAYS windows back from now. Count-only
+async def _plan_events(days: int, budget: float, count_only: bool,
+                       window: int = WINDOW_DAYS) -> tuple[list, list, int] | None:
+    """--events over `days`, in `window`-day windows back from now. Count-only
     windows do not overlap, so no pair is counted twice (and none is asked)."""
     known = _filed_pairs()
     now = datetime.now(UTC)
-    step = timedelta(days=WINDOW_DAYS) - (timedelta(0) if count_only else merge.PAIR_WINDOW)
+    step = timedelta(days=window) - (timedelta(0) if count_only else merge.PAIR_WINDOW)
     end, spent, merges, t = now, 0.0, [], Counter()
     while end > now - timedelta(days=days):
-        p = await merge.plan_events(
-            days=WINDOW_DAYS, end=end, timeout=TIMEOUT, known=known,
-            budget=0.0 if count_only else max(budget - spent, 0.0),
-            on_judged=lambda *x: _file_pair(known, *x),
-        )
+        for attempt in (1, 2):
+            try:
+                p = await merge.plan_events(
+                    days=window, end=end, timeout=TIMEOUT, known=known,
+                    budget=0.0 if count_only else max(budget - spent, 0.0),
+                    on_judged=lambda *x: _file_pair(known, *x),
+                )
+                break
+            except Exception as exc:
+                # A window's first read from disk can pass the 30 s cap (28.8 s cold, 4.4 s
+                # warm on 2026-12-14); the cancelled read leaves its pages cached for the second.
+                if attempt == 2 or not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+                    raise
+                print(f"  window to {end:%Y-%m-%d %H:%M}: statement timeout on a cold read; reading it again", flush=True)
         spent += p.cost
         merges += p.merges
         t.update(records=p.records, candidates=p.candidates, reused=p.reused, calls=p.calls, pairs=p.pairs,
@@ -363,6 +373,8 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--days", type=int, default=7, help="with --events: records first seen in the last N days")
     ap.add_argument("--budget-usd", type=float, default=merge.PAIR_BUDGET_USD, help="with --events: stop asking Jev here")
     ap.add_argument("--count-only", action="store_true", help="with --events: print the pairs a run would ask; ask none")
+    ap.add_argument("--window-days", type=int, default=WINDOW_DAYS,
+                    help="with --events: days a statement reads (a cold 7-day read can pass the read-only role's 30 s)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--journal", type=Path, default=None, help="with --apply: the journal file (default under .context/)")
@@ -371,6 +383,8 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min", type=float, default=None,
                     help="merge floor (default: PRISM_EVENT_VERIFY_MIN); never changes the live attach floor")
     a = ap.parse_args(argv)
+    if timedelta(days=a.window_days) <= (timedelta(0) if a.count_only else merge.PAIR_WINDOW):
+        ap.error("--window-days must be longer than the 72h pair window (any positive count with --count-only)")
     if a.min is not None and not 0.5 <= a.min <= 1.0:
         ap.error("--min is a Jev probability floor between 0.5 and 1.0")
     merge.MERGE_MIN = a.min
@@ -388,7 +402,7 @@ async def main(argv: list[str] | None = None) -> int:
 
     incomplete = 0
     if a.events:
-        planned = await _plan_events(a.days, a.budget_usd, a.count_only)
+        planned = await _plan_events(a.days, a.budget_usd, a.count_only, a.window_days)
         if planned is None:
             return 0
         merges, skips, incomplete = planned

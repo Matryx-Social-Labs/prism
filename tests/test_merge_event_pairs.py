@@ -348,3 +348,25 @@ async def test_count_only_for_records_asks_no_one_and_says_its_figure_is_a_floor
     assert "a floor" in out, out
     pairs = re.search(r"about at least (\d+) pairs", out)
     assert pairs and int(pairs.group(1)) >= 1, out  # this test's pair, at least
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_window_cancelled_by_the_statement_cap_is_read_once_more(monkeypatch, tmp_path):
+    """The read-only role cancels a cold read at 30 s; a second read of the same window is warm."""
+    monkeypatch.setattr(merge_duplicates, "PAIRS", tmp_path / "pairs.jsonl")
+    tries = []
+
+    class Cancelled(Exception):
+        sqlstate = "57014"
+
+    async def plan_events(**kw):
+        tries.append(kw["end"])
+        if len(tries) == 1:
+            raise Cancelled("canceling statement due to statement timeout")
+        return merge.PairPlan(records=1)
+
+    monkeypatch.setattr(merge, "plan_events", plan_events)
+    assert await merge_duplicates._plan_events(4, 0.0, True, window=4) is None
+    assert tries[0] == tries[1] and len(tries) == 2, "the cancelled window, read again; then done"
+    with pytest.raises(SystemExit):  # judged windows overlap by 72h: a 3-day one would never step back
+        await merge_duplicates.main(["--events", "--window-days", "3"])

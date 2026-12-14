@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from sqlalchemy import text
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -83,13 +84,25 @@ def migration_connect_args() -> dict:
     return {"server_settings": {"lock_timeout": _duration(timeout)}}
 
 
+def engine_url(raw: str) -> URL:
+    """asyncpg's form of a libpq URL, so DATABASE_URL may be production's read-only
+    role as handed out (postgresql://…?sslmode=require): asyncpg takes `ssl`, and
+    SQLAlchemy passes every query key to it as a keyword."""
+    url = make_url(raw)
+    if url.drivername == "postgresql":
+        url = url.set(drivername="postgresql+asyncpg")
+    if "sslmode" in url.query:
+        url = url.difference_update_query(["sslmode"]).update_query_dict({"ssl": url.query["sslmode"]})
+    return url
+
+
 def get_engine():
     global _engine
     if _engine is None:
         # Pool sized for the worker's concurrent consumers (enrichment runs many
         # I/O-bound LLM extracts in parallel) plus the API's request handlers.
         _engine = create_async_engine(
-            get_settings().database_url,
+            engine_url(get_settings().database_url),
             pool_pre_ping=True,
             pool_size=20,
             max_overflow=20,
