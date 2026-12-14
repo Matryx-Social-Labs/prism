@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from api.routes.search import search_words
-from tools.search_bench import GOLD, by_group, reciprocal_rank
+from tools.search_bench import GOLD, by_group, kept_rows, reciprocal_rank
 
 JUDGED = {"a": True, "b": False, "c": True}
 
@@ -35,6 +35,23 @@ def test_unjudged_result_is_a_miss():
 def test_groups_carry_their_n():
     scored = [({"lang": "en"}, 1.0), ({"lang": "en"}, 0.0), ({"lang": "hi"}, 0.5)]
     assert by_group(scored, "lang") == {"en": (0.5, 2), "hi": (0.5, 1)}
+
+
+def test_a_failed_run_does_not_replace_a_successful_one():
+    # Run 1 timed out (None), run 2 found "a", run 3 failed again: score from run 2.
+    rows = kept_rows([None, ["a", "b"], None])
+    assert rows == ["a", "b"]
+    assert reciprocal_rank(rows, JUDGED) == 1.0
+
+
+def test_the_last_successful_run_is_kept():
+    assert kept_rows([["b"], ["c"], None]) == ["c"]
+
+
+def test_a_query_failed_in_every_run_is_reported_and_scores_zero():
+    rows = kept_rows([None, None, None])
+    assert rows is None
+    assert reciprocal_rank(rows or [], JUDGED) == 0.0
 
 
 def test_search_words_matches_the_route_rule():
