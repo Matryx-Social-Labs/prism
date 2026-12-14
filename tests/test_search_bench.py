@@ -4,10 +4,54 @@ import collections
 import json
 from pathlib import Path
 
+import pytest
+
 from api.routes.search import search_words
-from tools.search_bench import GOLD, by_group, kept_rows, reciprocal_rank
+from tools.search_bench import GOLD, apply_judgements, by_group, kept_rows, reciprocal_rank
 
 JUDGED = {"a": True, "b": False, "c": True}
+
+SEED = "11111111-1111-1111-1111-111111111111"
+OTHER = "22222222-2222-2222-2222-222222222222"
+THIRD = "33333333-3333-3333-3333-333333333333"
+GOLD_ROWS = [
+    {"id": "en-01", "query": "q", "kind": "known-item", "targets": [SEED], "judged": {SEED: True}},
+    {"id": "en-02", "query": "r", "kind": "entity", "targets": [OTHER], "judged": {OTHER: True}},
+]
+
+
+def test_a_judgement_adds_a_relevant_result():
+    out = apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": OTHER, "relevant": True}])
+    assert out[0]["judged"] == {SEED: True, OTHER: True}
+    assert out[1] == GOLD_ROWS[1]
+    assert GOLD_ROWS[0]["judged"] == {SEED: True}  # the input is not mutated
+
+
+def test_a_judgement_adds_an_irrelevant_result():
+    out = apply_judgements(GOLD_ROWS, [{"id": "en-02", "event_id": THIRD, "relevant": False}])
+    assert out[1]["judged"] == {OTHER: True, THIRD: False}
+    assert out[1]["query"] == "r" and [r["id"] for r in out] == ["en-01", "en-02"]
+
+
+def test_an_unknown_query_id_is_refused():
+    with pytest.raises(ValueError, match="en-99"):
+        apply_judgements(GOLD_ROWS, [{"id": "en-99", "event_id": OTHER, "relevant": True}])
+
+
+def test_a_malformed_event_id_is_refused():
+    with pytest.raises(ValueError, match="not-an-id"):
+        apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": "not-an-id", "relevant": True}])
+
+
+def test_a_non_bool_judgement_is_refused():
+    for bad in (None, "true", 1):
+        with pytest.raises(ValueError, match="relevant"):
+            apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": OTHER, "relevant": bad}])
+
+
+def test_a_seed_target_is_never_flipped_to_false():
+    out = apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": SEED, "relevant": False}])
+    assert out[0]["judged"] == {SEED: True}
 
 
 def test_relevant_at_rank_one_scores_one():

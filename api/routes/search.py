@@ -15,6 +15,8 @@ router = APIRouter()
 
 # Words beyond this are ignored: each one adds a clause and a cast subquery.
 SEARCH_MAX_WORDS = 6
+# What the web gets: it sends no limit (also the page tools/search_bench times).
+SEARCH_DEFAULT_LIMIT = 30
 
 
 def search_words(q: str) -> list[str]:
@@ -27,7 +29,7 @@ def search_words(q: str) -> list[str]:
 @router.get("/api/v1/search", response_model=SearchResponse)
 async def search(
     q: str = Query(..., min_length=2, max_length=100),
-    limit: int = 30,
+    limit: int = SEARCH_DEFAULT_LIMIT,
     db: AsyncSession = Depends(get_db),
 ):
     limit = min(max(limit, 1), 50)
