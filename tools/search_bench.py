@@ -6,8 +6,9 @@ tools/gold_search.jsonl, against production through the read-only role.
     uv run python -m tools.search_bench --apply-judgements PATH   # no database
 
 Search runs exactly as the web's request does (api/routes/search.py): the route's word
-split, api.queries.search.search_rows(db, q, kept, SEARCH_DEFAULT_LIMIT) — the web sends no
-limit — and _story_groups over those rows, timed together as one search. Only the first
+split, api.queries.search.search_rows(db, q, kept, SEARCH_DEFAULT_LIMIT + 1) — the web sends no
+limit; the extra row says whether a next page exists — then _story_groups over the page and
+the first page's people and story labels, timed together as one search. Only the first
 10 rows are scored. The outlet registry the route also reads is a ten-minute cache of a
 forty-row table, so it is left out. A result with no judgement counts as a miss;
 --dump-unjudged writes those with the question a judge answers in `relevant`, and
@@ -30,8 +31,8 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from api.queries.search import _story_groups, search_rows
-from api.routes.search import SEARCH_DEFAULT_LIMIT, search_words
+from api.queries.search import _story_groups, label_stories, search_people, search_rows
+from api.routes.search import PEOPLE_TYPES, SEARCH_DEFAULT_LIMIT, search_words
 
 GOLD = Path(__file__).with_name("gold_search.jsonl")
 K = 10
@@ -126,9 +127,11 @@ async def _measure(db: AsyncSession, gold: list[dict], statements: list[int]) ->
             t0, n0 = time.perf_counter(), statements[0]
             try:
                 rows = await search_rows(
-                    db, row["query"], search_words(row["query"]), SEARCH_DEFAULT_LIMIT
+                    db, row["query"], search_words(row["query"]), SEARCH_DEFAULT_LIMIT + 1
                 )
-                await _story_groups(db, rows)
+                groups = await _story_groups(db, rows[:SEARCH_DEFAULT_LIMIT])
+                await search_people(db, row["query"], PEOPLE_TYPES)
+                await label_stories(db, row["query"], [g.slug for g in groups])
             except Exception as exc:  # noqa: BLE001 — a timeout is a result here, not a crash
                 await db.rollback()
                 errors[row["id"]] = f"{type(exc).__name__}: {str(exc).splitlines()[0][:120]}"
@@ -171,7 +174,7 @@ def _report(gold: list[dict], m: dict, dump: Path | None) -> None:
     today, live = m["dated"]
     print(f"search bench · {today} · {live} live events · production read-only")
     print(
-        f"{len(gold)} queries · {RUNS} runs · search_rows(limit {SEARCH_DEFAULT_LIMIT}) + _story_groups, "
+        f"{len(gold)} queries · {RUNS} runs · search_rows(limit {SEARCH_DEFAULT_LIMIT + 1}) + groups + people + labels, "
         f"first {K} scored · outlet registry cached, excluded · entity MRR is a lower bound until judged"
     )
     print(f"{'group':<26}{'MRR@10':>8}{'n':>5}")

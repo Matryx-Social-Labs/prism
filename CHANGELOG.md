@@ -3,6 +3,26 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.145] - 2026-12-14
+
+### Added — search pages on, takes a date window, and finds people and stories by name (T-037 phase 2)
+All on `GET /api/v1/search`, all additive: a client that sends only `q` gets what it got before. The web is
+unchanged; it gets the pages and the groups in a later phase.
+- **Pages.** `before` takes the `next_before` of the last response (`tier~time~id`, the search's own order);
+  `next_before` is present only when a further record exists. A malformed cursor is a 422.
+- **A date window.** `since` (inclusive) and `until` (exclusive), on when the record was first seen; both need
+  a time zone, and an empty window is a 422. They filter the records, not the two lists below.
+- **`people`:** up to 5 people and organisations whose name holds the phrase, each with at least one listed
+  record; exact name first, then names that start with it, then the shortest.
+- **`story_matches`:** up to 5 stories whose own label holds the phrase, newest first, served stories only; a
+  story already grouped in `stories` on the page is not repeated. Both lists come on the first page only, and
+  not for a phrase under 3 characters (the trigram indexes cannot serve one).
+- **Migration `e5c1a7d3b9f2`:** a trigram index on `stories.label`, built concurrently.
+- **Not in this release:** a language filter. It read every matching record's projection before the page was
+  cut; it returns when a record's languages sit on its listing row.
+- **Not measured on production yet.** The read-only role still cannot read `event_listing`, so the bench has
+  no number; the ranking of an unfiltered first page is the SQL it was.
+
 ## [0.0.141.143] - 2026-12-14
 
 ### Added — a judged set of 100 search queries and a bench for search, before search changes (T-037 phase 1)

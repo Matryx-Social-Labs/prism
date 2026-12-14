@@ -3136,11 +3136,23 @@ export interface components {
             items: components["schemas"]["FeedItem"][];
             /** Lens */
             lens: string;
+            /** Next Before */
+            next_before?: string | null;
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["EntityRef"][];
             /**
              * Stories
              * @default []
              */
             stories: components["schemas"]["SearchStoryOut"][];
+            /**
+             * Story Matches
+             * @default []
+             */
+            story_matches: components["schemas"]["SearchStoryOut"][];
         };
         /**
          * SearchStoryOut
@@ -5585,6 +5597,10 @@ export interface operations {
             query: {
                 q: string;
                 limit?: number;
+                /** @description `next_before` of the previous page */
+                before?: string | null;
+                since?: string | null;
+                until?: string | null;
             };
             header?: never;
             path?: never;
