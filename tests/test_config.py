@@ -45,7 +45,7 @@ async def test_nothing_set_reads_as_null_and_every_switch_off(monkeypatch):
     # Act
     body = await _config(
         monkeypatch, prism_min_app_version="", prism_kill_switch_message="   ",
-        prism_podcasts_enabled=False, prism_x_enabled=False, prism_digest_enabled=False,
+        prism_podcasts_serve=False, prism_x_serve=False, prism_digest_enabled=False,
     )
 
     # Assert
@@ -57,7 +57,7 @@ async def test_what_is_set_is_served(monkeypatch):
     # Act
     body = await _config(
         monkeypatch, prism_min_app_version="1.4.0", prism_kill_switch_message="  Back at 09:00 IST.  ",
-        prism_podcasts_enabled=True, prism_x_enabled=False, prism_digest_enabled=True,
+        prism_podcasts_serve=True, prism_x_serve=False, prism_digest_enabled=True,
     )
 
     # Assert

@@ -79,6 +79,9 @@ async def test_people_flags_and_trigger_are_a_founders_alone(monkeypatch):
             shown = {f["name"]: f["value"] for f in r.json()["flags"]}
             assert set(shown) == {n.upper() for n in admin_controls.FLAGS}
             assert shown["PRISM_INGESTION_ENABLED"] == get_settings().prism_ingestion_enabled
+            # What the API serves sits beside the pipeline flag it defaults to.
+            for serve in ("prism_podcasts_serve", "prism_x_serve", "prism_quote_verdicts_serve"):
+                assert shown[serve.upper()] == getattr(get_settings(), serve)
             assert all(not isinstance(v, str) for v in shown.values()), "a string setting could be a secret"
             assert "PRISM_ADMIN_TOKEN" not in shown
 

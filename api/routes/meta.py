@@ -126,8 +126,8 @@ async def get_config():
         lenses=lenses.lenses,
         default_lens=lenses.default,
         features=Features(
-            podcasts=settings.prism_podcasts_enabled,
-            x_posts=settings.prism_x_enabled,
+            podcasts=settings.prism_podcasts_serve,
+            x_posts=settings.prism_x_serve,
             weekly_digest=settings.prism_digest_enabled,
         ),
         min_app_version=settings.prism_min_app_version.strip() or None,

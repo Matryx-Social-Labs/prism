@@ -105,6 +105,8 @@ async def world(monkeypatch):
     # Clips and official posts are served only where these are on.
     monkeypatch.setattr(get_settings(), "prism_podcasts_enabled", True)
     monkeypatch.setattr(get_settings(), "prism_x_enabled", True)
+    monkeypatch.setattr(get_settings(), "prism_podcasts_serve", True)
+    monkeypatch.setattr(get_settings(), "prism_x_serve", True)
     monkeypatch.setattr(get_settings(), "prism_edition", "live")
     event, sibling, entity, story, related, uid = (uuid.uuid4() for _ in range(6))
     source, raw, article, window = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()

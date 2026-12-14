@@ -66,7 +66,7 @@ async def event_claim_verdicts(db: AsyncSession, event_id: uuid.UUID) -> dict[st
     """Speaker key -> the card's verdicts (enrichment/renderings.py). Empty unless
     PRISM_QUOTE_VERDICTS on this service: the worker judges in shadow while the
     API serves nothing, until tools/gold_renderings says the verdicts are good."""
-    if not get_settings().prism_quote_verdicts:
+    if not get_settings().prism_quote_verdicts_serve:
         return {}
     rows = (
         await db.execute(
@@ -81,7 +81,7 @@ async def event_x_posts(db: AsyncSession, event_id: uuid.UUID) -> list[XPostOut]
     """The official accounts' posts on this story, best first. Off (empty)
     unless PRISM_X_ENABLED on this service: the worker can run in shadow while
     the API serves nothing, until tools/gold_xposts says the matches are good."""
-    if not get_settings().prism_x_enabled:
+    if not get_settings().prism_x_serve:
         return []
     rows = (
         await db.execute(
@@ -131,7 +131,7 @@ async def event_clips(db: AsyncSession, event_id: uuid.UUID) -> list[ClipOut]:
     """The podcast clips on this story, best first. Off (empty) unless the
     pipeline is enabled on this service — the gate that says the matches are
     good enough to show (tools/gold_clips) is a founder decision, not a query."""
-    if not get_settings().prism_podcasts_enabled:
+    if not get_settings().prism_podcasts_serve:
         return []
     rows = (
         await db.execute(
@@ -653,7 +653,7 @@ async def attach_clip_shows(db: AsyncSession, page: list[FeedItem]) -> None:
     """"Heard on N shows" on a row: the podcast shows with a clip on the story,
     best first, at most three. One query for the page; nothing when the clips
     pipeline is off (see event_clips)."""
-    if not page or not get_settings().prism_podcasts_enabled:
+    if not page or not get_settings().prism_podcasts_serve:
         return
     rows = (
         await db.execute(

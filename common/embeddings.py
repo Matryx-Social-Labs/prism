@@ -6,7 +6,6 @@ CPU-bound work runs in a thread so the event loop stays responsive.
 """
 
 import asyncio
-import os
 import threading
 from functools import lru_cache
 
@@ -70,7 +69,7 @@ _PREFIXED = ("e5",)
 DOC_PREFIX = "query"
 
 # See _get_model: 4 protects the worker's event loop; offline tools raise it.
-EMBED_THREADS = int(os.environ.get("PRISM_EMBED_THREADS", "4"))
+EMBED_THREADS = get_settings().prism_embed_threads
 
 # Memory (T-090; the replay is in docs/DEPLOYMENT.md, "Worker memory"). An ONNX
 # run's working memory grows with batch x sequence length, fastembed's default

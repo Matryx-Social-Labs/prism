@@ -595,7 +595,7 @@ async def test_a_story_that_does_not_resolve_leaves_the_item_without_one(world):
 @pytest.mark.asyncio(loop_scope="session")
 async def test_a_quote_judged_an_outlets_translation_is_not_printed(world, monkeypatch):
     # Arrange: the verdicts are on, as the record page reads them, and judge the only quote a translation
-    monkeypatch.setattr(get_settings(), "prism_quote_verdicts", True)
+    monkeypatch.setattr(get_settings(), "prism_quote_verdicts_serve", True)
     words = "We will open the bridge next week"
     async with session_scope() as s:
         a, b = await _pair(world, s)

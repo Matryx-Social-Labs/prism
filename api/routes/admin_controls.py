@@ -42,6 +42,9 @@ FLAGS: dict[str, str] = {
     "prism_podcasts_enabled": "Podcast clips: poll, transcribe, match to stories",
     "prism_x_enabled": "Posts from official X accounts",
     "prism_quote_verdicts": "Mark quotes as one statement in two languages, or a translation",
+    "prism_podcasts_serve": "The API serves podcast clips",
+    "prism_x_serve": "The API serves posts from official X accounts",
+    "prism_quote_verdicts_serve": "The API serves the quote marks",
     "prism_ask_guard_enabled": "Screen Ask questions before answering",
     "prism_langfuse_enabled": "Trace model calls in Langfuse",
 }
