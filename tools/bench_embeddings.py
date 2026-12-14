@@ -253,17 +253,24 @@ def _side_texts(art: dict) -> dict:
     return {k: art[k] for k in ("title", "lede", "gist")}
 
 
+def _prod_ro_url() -> str:
+    from tools._tls import require_tls
+
+    raw = os.environ.get("PROD_RO_DATABASE_URL")
+    if not raw:
+        raise SystemExit("set PROD_RO_DATABASE_URL (production's read-only role); build reads no other URL")
+    return require_tls(
+        raw.replace("postgresql+asyncpg://", "postgresql://").replace("postgres+asyncpg://", "postgresql://")
+    )
+
+
 async def _prod_sets() -> tuple[dict, dict]:
     import asyncpg
 
     from tools.gold_same_happening import BATCH_3_CROSSLINGUAL
     from tools.gold_story_pairs import PAIRS
 
-    raw = os.environ.get("PROD_RO_DATABASE_URL")
-    if not raw:
-        raise SystemExit("set PROD_RO_DATABASE_URL (production's read-only role); build reads no other URL")
-    url = raw.replace("postgresql+asyncpg://", "postgresql://").replace("postgres+asyncpg://", "postgresql://")
-    conn = await asyncpg.connect(url, timeout=60, command_timeout=60)
+    conn = await asyncpg.connect(_prod_ro_url(), timeout=60, command_timeout=60)
     try:
         await conn.execute("SET default_transaction_read_only = on")
         b3 = [{"a": a, "b": b, "y": int(y), "cluster": a} for (a, b), y in BATCH_3_CROSSLINGUAL.items()]

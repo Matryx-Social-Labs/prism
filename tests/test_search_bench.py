@@ -124,4 +124,5 @@ def test_engine_accepts_a_libpq_sslmode_url():
     engine = _engine("postgresql://u:p@h:5432/d?sslmode=require")
 
     assert engine.url.drivername == "postgresql+asyncpg"
-    assert dict(engine.url.query) == {"ssl": "require"}
+    # tools/_tls.engine_tls hands the mode to asyncpg in connect_args (tests/test_prod_url_tls.py).
+    assert dict(engine.url.query) == {}

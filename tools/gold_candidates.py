@@ -55,6 +55,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools._tls import require_tls
 from tools.title_cosine import cosine as title_cosine
 from tools.title_cosine import load_idf
 
@@ -1184,7 +1185,7 @@ def main() -> None:
                     help="sample articles uniformly, extract claims, load a claim batch (COSTS LLM CREDITS)")
     ap.add_argument("--articles", type=int, default=45,
                     help="articles to sample for --build-claims (~1.5 claims each)")
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     ap.add_argument("--invite", nargs="+", metavar="NAME",
                     help="mint a named credential each, for a batch (needs --batch)")
     ap.add_argument("--batch", metavar="KEY", help="batch key for --invite/--revoke/--status")

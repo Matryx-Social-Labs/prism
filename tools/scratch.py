@@ -43,6 +43,7 @@ from common.text import entity_slug
 from correlation.clustering import ENTITY_MATCH_TYPES, find_event
 from correlation.consumer import english_headline
 from correlation.verify import article_block
+from tools._tls import LOCAL_HOSTS, require_tls
 
 SCRATCH = "repair_scratch"
 OVER_MERGE_MIN = 20
@@ -77,7 +78,7 @@ def _prod_url() -> str:
                 break
     if not raw:
         raise SystemExit("no production url (set REPAIR_DATABASE_URL)")
-    return re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw))
 
 
 def _local_url() -> str:
@@ -85,7 +86,7 @@ def _local_url() -> str:
 
     url = get_settings().database_url
     host = re.search(r"@([^:/]+)", url)
-    if not host or host.group(1) not in ("localhost", "127.0.0.1", "db", "postgres"):
+    if not host or host.group(1) not in LOCAL_HOSTS:
         raise SystemExit(f"refusing to build scratch anywhere but a local database: {host}")
     return re.sub(r"^postgresql\+asyncpg://", "postgresql://", url)
 

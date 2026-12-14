@@ -60,6 +60,7 @@ from common.config import get_settings
 from common.models import Article, Enrichment
 from correlation.verify import Verdict
 from tools import scratch
+from tools._tls import require_tls
 
 S = scratch.SCRATCH
 NOT_REPRODUCED = (
@@ -376,7 +377,7 @@ def _prod_ro_url() -> str:
     raw = os.environ.get("PROD_RO_DATABASE_URL")
     if not raw:
         raise SystemExit("set PROD_RO_DATABASE_URL (production's read-only role); this tool reads no other URL")
-    return re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw))
 
 
 async def main(day: datetime, workers: int | None, limit: int | None = None) -> None:

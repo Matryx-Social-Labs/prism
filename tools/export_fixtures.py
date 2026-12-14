@@ -31,6 +31,7 @@ from pathlib import Path
 
 import asyncpg
 
+from tools._tls import require_tls
 from tools.gold_labels import GOLD as GOLD_ARTICLES
 from tools.gold_stories import STORY_OF
 
@@ -45,7 +46,7 @@ def _db_url() -> str:
             capture_output=True, text=True, timeout=120,
         ).stdout
         raw = next(ln.split("=", 1)[1].strip() for ln in out.splitlines() if ln.startswith("DATABASE_URL="))
-    return re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw))
 
 
 async def export() -> None:

@@ -33,6 +33,7 @@ from sqlalchemy.pool import NullPool
 
 from api.queries.search import _story_groups, label_stories, search_people, search_rows
 from api.routes.search import PEOPLE_TYPES, SEARCH_DEFAULT_LIMIT, search_words
+from tools._tls import engine_tls
 
 GOLD = Path(__file__).with_name("gold_search.jsonl")
 K = 10
@@ -97,15 +98,15 @@ def apply_judgements(gold: list[dict], judgements: list[dict]) -> list[dict]:
 
 
 def _engine(url: str):
-    # postgres://, postgresql:// and postgresql+asyncpg:// all name the same database.
-    # asyncpg spells libpq's sslmode as ssl; passed through unchanged it is a TypeError at connect.
-    url = "postgresql+asyncpg://" + url.split("://", 1)[1].replace("sslmode=", "ssl=")
+    # postgres://, postgresql:// and postgresql+asyncpg:// all name the same database; a
+    # non-local one is reached over TLS, the mode handed to asyncpg and not left in the URL.
+    url, tls = engine_tls(url)
     # Startup settings, not SET: a rollback after a failed run would undo a SET.
     settings = {
         "statement_timeout": str(STATEMENT_TIMEOUT_MS),
         "default_transaction_read_only": "on",
     }
-    return create_async_engine(url, poolclass=NullPool, connect_args={"server_settings": settings})
+    return create_async_engine(url, poolclass=NullPool, connect_args={**tls, "server_settings": settings})
 
 
 async def _measure(db: AsyncSession, gold: list[dict], statements: list[int]) -> dict:

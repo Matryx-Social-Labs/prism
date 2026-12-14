@@ -46,6 +46,7 @@ from enrichment.fulltext import (
     off_title,
     retrieve_fulltext,
 )
+from tools._tls import require_tls
 
 OVER_MERGE_MIN = 20  # members at or above which an event is worth re-deciding
 # Modest on purpose: this walks one publisher's site to recover an error we caused,
@@ -67,7 +68,7 @@ def _db_url() -> str:
                 break
     if not raw:
         raise SystemExit("no database url (set REPAIR_DATABASE_URL)")
-    return re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgresql\+asyncpg://", "postgresql://", raw))
 
 
 def _json(v):

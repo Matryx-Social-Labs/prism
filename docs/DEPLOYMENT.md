@@ -394,6 +394,83 @@ or 53100 (disk full); a statement timeout stays 200. The worker's is 503
 - False green: a connection drop with no SQLSTATE during the freshness query stays 200 (the ping
   catches a database that is fully down).
 
+### 2.5 The database's public address is encrypted (TLS)
+
+**State.** Since 2026-12-14 13:54 UTC the production Postgres offers TLS on Railway's public TCP
+proxy, the address laptops and workspaces use. Before that a connection asking for
+`sslmode=require` was refused and `pg_stat_ssl` read `ssl = false`: queries and their results
+crossed the internet in clear text, with only the password protected (by the SCRAM login). The
+API and the worker use Railway's private network and were never affected.
+
+**How it was switched on.** Three settings and a reload, as the database's admin. No restart, no
+image change:
+```sql
+ALTER SYSTEM SET ssl_cert_file = '/etc/ssl/certs/ssl-cert-snakeoil.pem';
+ALTER SYSTEM SET ssl_key_file  = '/etc/ssl/private/ssl-cert-snakeoil.key';
+ALTER SYSTEM SET ssl = on;
+SELECT pg_reload_conf();
+```
+The two files are the self-signed pair that Debian's `ssl-cert` package puts in the image; the
+`postgres` user can read the key through the `ssl-cert` group. `ALTER SYSTEM` writes to
+`postgresql.auto.conf` in the data directory, which is on the volume, so the settings outlive a
+redeploy.
+
+**The check.** Over the proxy, with `sslmode=require` in the URL's query string:
+```sql
+SHOW ssl;                                                          -- on
+SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid(); -- t, TLSv1.3
+```
+Read 2026-12-14 through the read-only role: `on`, `t`, `TLSv1.3`.
+
+**The way back.** `ALTER SYSTEM RESET ssl; ALTER SYSTEM RESET ssl_cert_file; ALTER SYSTEM RESET
+ssl_key_file; SELECT pg_reload_conf();`. The tools then refuse production (below) until it is on
+again.
+
+**Three limits to know.**
+1. **A later image without those two files stops the server at start.** With `ssl = on`,
+   Postgres does not start when it cannot load the certificate or the key. The service runs
+   `pgvector/pgvector:pg18`, a floating tag on Debian, and a restart can pull a newer build
+   (§2.1a). The Debian builds carry the pair (checked in a pull of that tag on 2026-12-14); an
+   Alpine build, or another image, may not. **Before changing the service's image, run the way
+   back first**, change the image, then switch TLS on again against files the new image has. If
+   the server is already down for this reason, set the previous image back.
+2. **The server offers TLS; it does not demand it.** Its `pg_hba.conf` rules are `host`, not
+   `hostssl`, so a client that does not ask still gets a plaintext session (read 2026-12-14: a
+   connection with `sslmode=disable` is accepted and `pg_stat_ssl.ssl` is `f`). Encryption is
+   enforced by the clients: the tools, as described below.
+3. **`require` encrypts; it does not prove who the server is.** The pair is made when the image
+   is built, not for this server, and the image is public, so its private key is not a secret
+   and `verify-ca` / `verify-full` against it would prove nothing. A session cannot be read by someone listening on the path;
+   it is not protected from someone able to stand in for the server. A redeploy that pulls a
+   newer build also changes the certificate, which `require` does not notice. Closing limits 2
+   and 3 takes a certificate of our own on the volume and `hostssl` rules (T-026-c).
+
+**Why not Railway's TLS image.** The first plan was to switch the service to
+`ghcr.io/railwayapp-templates/postgres-ssl` (source read 2026-12-10:
+<https://github.com/railwayapp-templates/postgres-ssl>), whose wrapper creates certificates on
+the volume at first boot. Two of its prechecks fail on this database, so it was not used: the
+wrapper exits unless the volume is mounted at exactly `/var/lib/postgresql/data` (it is mounted
+at `/var/lib/postgresql`, with `data_directory` `/var/lib/postgresql/data/pgdata`), and that
+image pins pgvector to 0.8.x where the running image ships library 1.0.0 (extension 0.8.5
+installed), a step backwards for the library. As read on 2026-12-14 before the change: server
+18.7, `max_connections` 100, `shared_preload_libraries` empty.
+
+**How the tools behave.** Every tool in `tools/` that builds or takes a database URL (`--db`,
+`--index-url`, `REPAIR_DATABASE_URL`, `PROD_RO_DATABASE_URL`, the Railway lookup) passes it through
+`tools/_tls.py`: a non-local host gets `sslmode=require`, replacing a weaker `disable`, `allow`
+or `prefer`, and a stricter `verify-ca`/`verify-full` is kept. The tools on the app's own engine
+(`common/db.py`: `repair_attaches`, the `backfill_*` and `merge_*` tools and others) get the same
+rule from `tools/__init__.py`, which adds `ssl=require` to a non-local `DATABASE_URL` (from the
+environment or `.env`) before any engine is built. asyncpg treats `require` as mandatory, so a
+server that does not offer TLS is an error ("rejected SSL upgrade"), never a plaintext
+fallback. `localhost`, `127.0.0.1`, `::1`, the docker compose names `db` and `postgres`, unix sockets
+and `*.railway.internal` are left as they were; a list of hosts counts as local only when every host in it is.
+
+**A new tool** that opens its own connection passes its URL through `require_tls` (asyncpg) or
+`engine_tls` (SQLAlchemy: its asyncpg dialect rejects `sslmode=` in the URL, so the mode moves to
+`connect_args`), and gets a row in `tests/test_prod_url_tls.py`. The stored read-only URL
+(`secrets/prod-ro.env`) carries `sslmode=require`.
+
 ---
 
 ## Part 3 — Web app on Vercel (CLI deploy from GitHub Actions)

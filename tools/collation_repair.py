@@ -57,6 +57,8 @@ from pathlib import Path
 
 import asyncpg
 
+from tools._tls import require_tls
+
 ENV = "REPAIR_DATABASE_URL"
 OUT = Path(".context")
 BACKUP_WINDOW = (time(20, 0), time(23, 45))  # UTC, the nightly backup (T-026)
@@ -136,7 +138,7 @@ def _url() -> str:
     raw = os.environ.get(ENV)
     if not raw:
         raise SystemExit(f"set {ENV}; this tool reads no other URL (dry run: the read-only role's)")
-    return re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw)
+    return require_tls(re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", raw))
 
 
 async def connect(*, read_only: bool) -> asyncpg.Connection:

@@ -59,6 +59,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from enrichment import renderings
+from tools._tls import engine_tls, require_tls
 from tools.snapshot_l2 import _prod_url
 
 GATE = 0.95
@@ -70,9 +71,9 @@ DB_URL: list[str | None] = [None]  # --db; production when unset
 
 
 def _engine(read_only: bool):
-    url = (DB_URL[0] or _prod_url()).replace("postgresql://", "postgresql+asyncpg://", 1)
+    url, tls = engine_tls(DB_URL[0] or _prod_url())
     settings = {"default_transaction_read_only": "on"} if read_only else {}
-    return create_async_engine(url, connect_args={"server_settings": settings, "timeout": 120})
+    return create_async_engine(url, connect_args={"server_settings": settings, "timeout": 120, **tls})
 
 
 async def judge(limit: int, apply: bool) -> None:
@@ -273,7 +274,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--judge", action="store_true", help="ask about every card with quotes")
     ap.add_argument("--apply", action="store_true", help="with --judge or --push: write; without it nothing is")
-    ap.add_argument("--db", metavar="URL", help="target database (default: production)")
+    ap.add_argument("--db", metavar="URL", type=require_tls, help="target database (default: production)")
     ap.add_argument("--limit", type=int, default=0, help="with --judge: stop after this many events")
     ap.add_argument("--push", metavar="NAME", help="write a stratified quote_rendering batch (unlisted)")
     ap.add_argument("--score", metavar="KEY", help="score a labelled batch against the gate")
