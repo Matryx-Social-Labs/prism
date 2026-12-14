@@ -68,14 +68,15 @@ MODELS = {
     "labse": ("sentence-transformers/LaBSE", "st", ""),
 }
 
-# set -> (views scored as pair AUC, silver?)  view = (left side's text kind, right side's)
+# set -> views scored as pair AUC; view = (left side's text kind, right side's)
 PAIR_SETS = {
-    "batch3": (("gist_gist", "lede_lede", "title_title", "title_gist", "lede_gist"), False),
-    "band": (("gist_gist", "lede_lede", "lede_gist"), False),
-    "story_pairs": (("gist_gist",), False),
-    "attach": (("gist_gist", "title_gist"), True),
+    "batch3": ("gist_gist", "lede_lede", "title_title", "title_gist", "lede_gist"),
+    "band": ("gist_gist", "lede_lede", "lede_gist"),
+    "story_pairs": ("gist_gist",),
+    "attach": ("gist_gist", "title_gist"),
 }
-SILVER = {"attach", "xling", "story"}
+SILVER = {"attach", "xling", "story"}  # never gated; the one definition (the manifest's flag is a copy)
+STRATUM_NAME = {"all": "overall", "kn": "Kannada", "ta": "Tamil"}
 
 
 # ── metrics (numpy only) ─────────────────────────────────────────────
@@ -91,8 +92,9 @@ def auc(scores, y) -> float:
     return float(wins / (len(pos) * len(neg)))
 
 
-def boot_ci(fn, a, b, clusters, n_boot: int = N_BOOT, seed: int = SEED) -> tuple[float, float]:
-    """95% CI of fn(a) - fn(b) on the same items, resampling whole clusters (events), not items.
+def boot_ci(fn, a, b, clusters, n_boot: int = N_BOOT, seed: int = SEED) -> tuple[float, float, int]:
+    """95% CI of fn(a) - fn(b) on the same items, resampling whole clusters (events), not items,
+    and how many resamples were dropped (fn is nan there: an AUC resample with one class).
     fn(values, idx) -> float."""
     a, b = np.asarray(a), np.asarray(b)
     groups: dict = {}
@@ -105,18 +107,25 @@ def boot_ci(fn, a, b, clusters, n_boot: int = N_BOOT, seed: int = SEED) -> tuple
         idx = np.concatenate([members[j] for j in rng.integers(0, len(members), len(members))])
         diffs.append(fn(a, idx) - fn(b, idx))
     lo, hi = np.nanpercentile(diffs, [2.5, 97.5])
-    return float(lo), float(hi)
+    return float(lo), float(hi), int(np.isnan(diffs).sum())
 
 
 def r_precision(emb, story, queries, cap: int = STORY_CAP) -> list[float]:
-    """Per query: share of its k nearest (k = min(cap, siblings)) that are in its story."""
+    """Per query: share of its k nearest (k = min(cap, siblings)) that are in its story;
+    nan (skipped, counted on stdout) for a query with no sibling."""
     out = []
     for q in queries:
+        k = min(cap, sum(1 for s in story if s == story[q]) - 1)
+        if k < 1:
+            out.append(float("nan"))
+            continue
         sims = emb @ emb[q]
         sims[q] = -9
-        k = min(cap, sum(1 for s in story if s == story[q]) - 1)
         top = np.argpartition(-sims, k)[:k]
         out.append(sum(story[i] == story[q] for i in top) / k)
+    skipped = sum(np.isnan(out))
+    if skipped:
+        print(f"r_precision: skipped {skipped} of {len(out)} queries with no sibling")
     return out
 
 
@@ -126,10 +135,19 @@ def ranks_of(sim, pairs) -> list[int]:
 
 
 def pool_ranks(sim, self_cols, pairs) -> list[int]:
-    """ranks_of with each seed's own column (the seed in the pool) left out."""
+    """ranks_of with each seed's own column (the seed in the pool) and, for each positive, the
+    seed's OTHER positives left out: finding one true candidate is not a miss of another."""
     sim = np.array(sim, dtype=float)
     sim[np.arange(len(self_cols)), self_cols] = -np.inf
-    return ranks_of(sim, pairs)
+    positives: dict = {}
+    for i, j in pairs:
+        positives.setdefault(i, []).append(j)
+    out = []
+    for i, j in pairs:
+        row = sim[i].copy()
+        row[[c for c in positives[i] if c != j]] = -np.inf
+        out.append(int((row > row[j]).sum()) + 1)
+    return out
 
 
 def script_of(text: str) -> str:
@@ -147,6 +165,19 @@ def gate(lower: dict, ms: float, base_ms: float) -> bool:
     """True only when the Δ lower bound is > 0 overall AND in kn AND in ta (None = untestable
     = not passed) AND the model costs at most MS_RATIO x e5-base's batched ms/text."""
     return all((lower.get(s) or 0) > 0 for s in GATE_STRATA) and ms <= MS_RATIO * base_ms
+
+
+def verdict(lower: dict, why: dict, ms: float, base_ms: float) -> str:
+    """The gate cell: yes, or the first reason it fails (why = untestable reason per stratum)."""
+    if gate(lower, ms, base_ms):
+        return "yes"
+    for s in GATE_STRATA:
+        if lower.get(s) is None:
+            return f"no: {STRATUM_NAME[s]} untestable ({why.get(s, 'no items')})"
+    for s in GATE_STRATA:
+        if not lower[s] > 0:
+            return f"no: {STRATUM_NAME[s]} Δ lower bound {lower[s]:+.3f}"
+    return f"no: {ms / base_ms:.1f}x e5-base ms"
 
 
 # ── build (repo env, read-only production) ───────────────────────────
@@ -261,8 +292,10 @@ def _old_sets() -> tuple[dict, dict]:
     sets["xling"] = [{"event": p["event"], "script": p["script"], "cluster": p["event"],
                       "stratum": SCRIPT_CODE.get(p["script"], p["script"])} for p in old["xling"]]
     texts["xling"] = [{"a": {"title": p["foreign"]}, "b": {"title": p["english"]}} for p in old["xling"]]
-    id_of = {r["gist"]: r["id"] for r in json.loads((QUITO / ".context/audit2/rec_meta.json").read_text())}
+    recs = json.loads((QUITO / ".context/audit2/rec_meta.json").read_text())
+    id_of, seen = {r["gist"]: r["id"] for r in recs}, Counter(r["gist"] for r in recs)
     st = old["story"]
+    assert all(seen[t] == 1 for t in st["texts"]), "a story-corpus gist names two records: ids would be a guess"
     sets["story"] = {"records": [id_of[t] for t in st["texts"]], "story": st["story"], "queries": st["queries"]}
     texts["story"] = st["texts"]
     return sets, texts
@@ -287,9 +320,12 @@ SAMPLING = {
 }
 
 
-def build() -> None:
+def build(force: bool = False) -> None:
     import asyncio
 
+    if MANIFEST.exists() and not force:
+        raise SystemExit(f"{MANIFEST.relative_to(ROOT)} exists: it is the frozen item set every score was taken on. "
+                         "Rebuilding re-reads production and can change it; pass --force to do that on purpose.")
     sets, texts = asyncio.run(_prod_sets())
     old_sets, old_texts = _old_sets()
     sets |= old_sets
@@ -327,8 +363,9 @@ def make_encoder(hf_id: str, loader: str, prefix: str):
     # A raw masked-LM encoder: mean-pool the last hidden state (no contrastive training).
     from transformers import AutoModel, AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(hf_id, trust_remote_code=True)
-    m = AutoModel.from_pretrained(hf_id, trust_remote_code=True, dtype=torch.float32).eval()
+    # Remote code runs only from the reviewed local cache (offline bench), never a fresh download.
+    tok = AutoTokenizer.from_pretrained(hf_id, trust_remote_code=True, local_files_only=True)
+    m = AutoModel.from_pretrained(hf_id, trust_remote_code=True, local_files_only=True, dtype=torch.float32).eval()
 
     @torch.inference_mode()
     def enc(texts):
@@ -411,10 +448,10 @@ def run(key: str) -> None:
     load_s = time.time() - t0
     enc = Cached(raw)
     fields = {}
-    for name, (views, _) in PAIR_SETS.items():
+    for name, views in PAIR_SETS.items():
         for view in views:
             fields[f"{name}.{view}"] = _pair_scores(enc, texts[name], view)
-    for view in PAIR_SETS["batch3"][0]:
+    for view in PAIR_SETS["batch3"]:
         fields[f"batch3.rank.{view}"] = _batch3_ranks(enc, sets["batch3"]["items"], texts["batch3"], view)
     fields["xling.rank.title_title"] = _xling_ranks(enc, sets["xling"]["items"], texts["xling"])
     st = sets["story"]["items"]
@@ -422,40 +459,69 @@ def run(key: str) -> None:
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1e6 if sys.platform == "darwin" else 1e3)
     timing = {"load_s": round(load_s, 1), "texts": len(enc.vec), "embed_s": round(enc.seconds, 1),
               "batched_ms": round(1000 * enc.seconds / len(enc.vec), 2), "threads": THREADS,
-              "single_gist_ms": _latency(raw, texts["band"][0]["a"]["gist"]), "peak_rss_mb": round(rss)}
+              "single_gist_ms": _latency(raw, texts["band"][0]["a"]["gist"]), "peak_rss_mb": round(rss),
+              "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     SCORES.mkdir(parents=True, exist_ok=True)
     out = SCORES / f"scores_{key}.json"
-    out.write_text(json.dumps({"model": key, "hf_id": hf_id, "prefix": prefix, "fields": fields, "timing": timing}))
+    # A rerun keeps the earlier timings: the table averages them (e5-base runs first and last in a sweep).
+    timings = (json.loads(out.read_text()).get("timings", []) if out.exists() else []) + [timing]
+    out.write_text(json.dumps({"model": key, "hf_id": hf_id, "prefix": prefix, "fields": fields, "timings": timings}))
     print(key, timing, f"-> {out.relative_to(ROOT)}", flush=True)
 
 
 # ── table ────────────────────────────────────────────────────────────
 
+# What "gist" is on story_pairs: production's gist_text (correlation/verify.py:127, called at
+# enrichment/consumer.py:232) falls back to the raw title when the extractor wrote no English
+# headline. Every story_pairs article (created 2026-07-22..08-04) predates the English headline
+# field (enrichment/schemas.py, 2026-09-16) and has no stored gist vector, so its "gist" is the raw
+# title + the English summary, native-script where the outlet is.
+GIST_LABEL = {"story_pairs": "gist_gist (raw title + English summary)"}
+
+
+def _timing(r: dict) -> dict:
+    runs = r["timings"]
+    return {k: (round(statistics.mean(t[k] for t in runs), 2) if k != "at" else runs[-1][k]) for k in runs[0]}
+
 
 def _mean(v, idx) -> float:
-    return float(np.mean(np.asarray(v, dtype=float)[idx])) if len(idx) else float("nan")
+    return float(np.nanmean(np.asarray(v, dtype=float)[idx])) if len(idx) else float("nan")
+
+
+def _native(text: str) -> bool:
+    return any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in text)
+
+
+def _story_pair_forms() -> list[str]:
+    with gzip.open(TEXTS, "rt") as f:
+        pairs = json.load(f)["story_pairs"]
+    return ["native" if _native(t["a"]["gist"]) or _native(t["b"]["gist"]) else "latin" for t in pairs]
 
 
 def _rows(sets: dict) -> list[tuple]:
-    """(label, set, field, metric, base field, item meta, item mask or None)."""
+    """(label, set, field, metric, base field, item meta, mask: None | "low" | item indices)."""
     rows = []
-    for name, (views, _) in PAIR_SETS.items():
+    for name, views in PAIR_SETS.items():
         meta = sets[name]["items"]
         for view in views:
-            rows.append((f"{name} AUC {view}", name, f"{name}.{view}", "auc", f"{name}.gist_gist", meta, None))
+            label = f"{name} AUC {GIST_LABEL.get(name, 'gist_gist') if view == 'gist_gist' else view}"
+            rows.append((label, name, f"{name}.{view}", "auc", f"{name}.gist_gist", meta, None))
+    forms = _story_pair_forms()
+    for form, what in (("latin", "both titles Latin"), ("native", "a native-script title")):
+        rows.append((f"story_pairs AUC {GIST_LABEL['story_pairs']}, {what}", "story_pairs", "story_pairs.gist_gist",
+                     "auc", "story_pairs.gist_gist", sets["story_pairs"]["items"],
+                     [i for i, f in enumerate(forms) if f == form]))
     pos = [p for p in sets["batch3"]["items"] if p["y"]]
-    for view in PAIR_SETS["batch3"][0]:
+    for view in PAIR_SETS["batch3"]:
         f = f"batch3.rank.{view}"
         for k in RECALL_KS:
             rows.append((f"batch3 pool recall@{k} {view}", "batch3", f, f"recall{k}", "batch3.rank.gist_gist", pos, None))
         rows.append((f"batch3 pool recall@{E5_LOW_RANK} {view}, e5-gist-low", "batch3", f, f"recall{E5_LOW_RANK}",
                      "batch3.rank.gist_gist", pos, "low"))
-    xl = sets["xling"]["items"]
-    rows.append(("xling title P@1", "xling", "xling.rank.title_title", "p1", "xling.rank.title_title", xl, None))
-    for k in RECALL_KS[1:]:
-        rows.append((f"xling title recall@{k}", "xling", "xling.rank.title_title", f"recall{k}",
-                     "xling.rank.title_title", xl, None))
-    rows.append(("xling title MRR", "xling", "xling.rank.title_title", "mrr", "xling.rank.title_title", xl, None))
+    xl, xf = sets["xling"]["items"], "xling.rank.title_title"
+    rows.append(("xling title P@1", "xling", xf, "p1", xf, xl, None))
+    rows += [(f"xling title recall@{k}", "xling", xf, f"recall{k}", xf, xl, None) for k in RECALL_KS[1:]]
+    rows.append(("xling title MRR", "xling", xf, "mrr", xf, xl, None))
     st = sets["story"]["items"]
     qmeta = [{"cluster": st["story"][q], "stratum": "en"} for q in st["queries"]]
     rows.append((f"story R-precision@<={STORY_CAP}", "story", "story.rprec", "mean", "story.rprec", qmeta, None))
@@ -486,36 +552,45 @@ def _cell(kind: str, v, idx, meta, fn) -> str:
     return f"{fn(v, idx):.3f} ({n})"
 
 
-def untestable(kind: str, idx, meta: list[dict]) -> bool:
-    """Fewer than MIN_N clusters, or for an AUC fewer than MIN_N of either class."""
+def untestable(kind: str, idx, meta: list[dict]) -> str | None:
+    """Why a stratum cannot be tested, or None: fewer than MIN_N clusters, or for an AUC fewer
+    than MIN_N clusters holding a positive (or a negative)."""
     idx = list(idx)
-    if len({meta[i]["cluster"] for i in idx}) < MIN_N:
-        return True
+    clusters = {meta[i]["cluster"] for i in idx}
+    if len(clusters) < MIN_N:
+        return f"{len(clusters)} clusters"
     if kind != "auc":
-        return False
-    pos = sum(meta[i]["y"] for i in idx)
-    return min(pos, len(idx) - pos) < MIN_N
+        return None
+    for label, cls in (("positives", 1), ("negatives", 0)):
+        members = [i for i in idx if meta[i]["y"] == cls]
+        if len({meta[i]["cluster"] for i in members}) < MIN_N:
+            return f"{len(members)} {label} of {len(idx)}"
+    return None
 
 
-def _delta(kind, fn, v, bv, idx, meta) -> tuple[str, float | None]:
-    if untestable(kind, idx, meta) or np.isnan(fn(v, idx)) or np.isnan(fn(bv, idx)):
-        return "untestable", None
-    lo, hi = boot_ci(lambda x, j: fn(x, idx[j]), v, bv, [meta[i]["cluster"] for i in idx])
-    return f"{fn(v, idx) - fn(bv, idx):+.3f} [{lo:+.3f}, {hi:+.3f}]", lo
+def _delta(kind, fn, v, bv, idx, meta) -> tuple[str, float | None, str | None]:
+    why = untestable(kind, idx, meta)
+    if why is None and (np.isnan(fn(v, idx)) or np.isnan(fn(bv, idx))):
+        why = "metric undefined"
+    if why:
+        return "untestable", None, why
+    lo, hi, dropped = boot_ci(lambda x, j: fn(x, idx[j]), v, bv, [meta[i]["cluster"] for i in idx])
+    text = f"{fn(v, idx) - fn(bv, idx):+.3f} [{lo:+.3f}, {hi:+.3f}]"
+    return text + (f" ({dropped} one-class resamples dropped)" if dropped else ""), lo, None
 
 
-def _row_lines(row: tuple, scores: dict, silver: bool) -> list[str]:
-    label, _, field, kind, base_field, meta, mask = row
+def _row_lines(row: tuple, scores: dict) -> list[str]:
+    label, name, field, kind, base_field, meta, mask = row
     base = scores[BASE]
-    keep = np.arange(len(meta))
+    keep = np.arange(len(meta)) if mask is None or mask == "low" else np.array(mask, dtype=int)
     if mask == "low":
         keep = keep[np.asarray(base["fields"]["batch3.rank.gist_gist"]) > E5_LOW_RANK]
     fn = _metric(kind, meta)
-    base_ms = base["timing"]["batched_ms"]
+    bt = _timing(base)
     lines = []
     for model, r in scores.items():
         v, bv = r["fields"][field], base["fields"][base_field]
-        cells, lower = [], {}
+        cells, lower, why = [], {}, {}
         for s in STRATA:
             idx = np.array([i for i in keep if s == "all" or meta[i]["stratum"] == s], dtype=int)
             cells.append(_cell(kind, v, idx, meta, fn))
@@ -524,12 +599,27 @@ def _row_lines(row: tuple, scores: dict, silver: bool) -> list[str]:
             if model == BASE and field == base_field:
                 cells.append("base")
                 continue
-            text, lower[s] = _delta(kind, fn, v, bv, idx, meta)
+            text, lower[s], why[s] = _delta(kind, fn, v, bv, idx, meta)
             cells.append(text)
-        ms = r["timing"]["batched_ms"]
-        verdict = "silver" if silver else ("base" if model == BASE else str(gate(lower, ms, base_ms)))
-        lines.append(f"| {label} | {model} | " + " | ".join(cells) + f" | {ms / base_ms:.1f}x | {verdict} |")
+        t = _timing(r)
+        gate_cell = ("silver" if name in SILVER else "base" if model == BASE
+                     else verdict(lower, why, t["batched_ms"], bt["batched_ms"]))
+        ratio = f"{t['batched_ms'] / bt['batched_ms']:.1f}x / {t['single_gist_ms'] / bt['single_gist_ms']:.1f}x"
+        lines.append(f"| {label} | {model} | " + " | ".join(cells) + f" | {ratio} | {gate_cell} |")
     return lines
+
+
+def _tamil_line(sets: dict) -> str:
+    """Says so when no human set has a testable Tamil stratum: then no model can pass."""
+    parts = []
+    for name in ("batch3", "band", "story_pairs"):
+        meta = sets[name]["items"]
+        ta = [i for i, p in enumerate(meta) if p["stratum"] == "ta"]
+        if untestable("auc", ta, meta) is None:
+            return ""
+        parts.append(f"{sum(meta[i]['y'] for i in ta)} positives of {len(ta)} in {name}")
+    return (f"**No model can pass this round: Tamil has {', '.join(parts)}; the gate needs a testable Tamil "
+            f"stratum.**\n")
 
 
 def _note(sets: dict, scores: dict) -> str:
@@ -540,14 +630,19 @@ def _note(sets: dict, scores: dict) -> str:
     if not low:
         low_note += " — the set cannot show misses"
     return (f"\nΔ: paired bootstrap against e5-base on the same items ({N_BOOT} resamples of whole clusters, seed "
-            f"{SEED}); the base is e5-base's English gist–gist on that set where the set has one. Gate: Δ lower "
-            f"bound > 0 in all, kn and ta (untestable = fewer than {MIN_N} clusters, or for an AUC {MIN_N} of either "
-            f"class = not passed) and batched ms <= {MS_RATIO}x e5-base. Pool recall@k: each batch-3 seed ranked "
-            f"against all {pool} batch-3 articles but itself; micro over the {len(e5_ranks)} labelled positives, "
-            f"cluster = seed. An unlabelled pool article may truly be the same happening, so recall is a lower bound "
-            f"and precision is not reported. 'e5-gist-low' = positives e5-base gist–gist ranks below {E5_LOW_RANK}: "
-            f"{low_note}. xling recall@k: among all English titles of the same script. Strata: the pair's non-Latin "
-            f"script (hi = Devanagari). Counts are 'k of n' under 30.\n")
+            f"{SEED}); the base is e5-base's gist–gist on that set where the set has one. Gist = production's "
+            f"gist_text (correlation/verify.py:127): the extractor's English headline + English summary; on "
+            f"story_pairs (articles of 2026-07-22..08-04, before the English headline field) it is the raw title + "
+            f"English summary, native-script where the outlet is, and production never embedded it. Gate: Δ lower "
+            f"bound > 0 in all, kn and ta (untestable = fewer than {MIN_N} clusters, or for an AUC fewer than "
+            f"{MIN_N} clusters holding a positive or a negative = not passed) and batched ms <= {MS_RATIO}x "
+            f"e5-base. ms vs e5: batched / single gist, the mean of every run of a model (e5-base ran first and last "
+            f"in the sweep). Pool recall@k: each batch-3 seed ranked against all {pool} batch-3 articles but itself "
+            f"and its other positives; micro over the {len(e5_ranks)} labelled positives, cluster = seed. An "
+            f"unlabelled pool article may truly be the same happening, so recall is a lower bound and precision is "
+            f"not reported. 'e5-gist-low' = positives e5-base gist–gist ranks below {E5_LOW_RANK}: {low_note}. "
+            f"xling recall@k: among all English titles of the same script. Strata: the pair's non-Latin script "
+            f"(hi = Devanagari). Counts are 'k of n' under 30.\n")
 
 
 def table() -> None:
@@ -557,27 +652,31 @@ def table() -> None:
         raise SystemExit(f"run {BASE} first: every Δ is taken against it")
     scores = {BASE: scores.pop(BASE), **scores}
     head = ["set · metric · view", "model", *STRATA, *(f"Δ {s} vs e5 gist [95% CI]" for s in DELTA_STRATA),
-            "ms vs e5", "gate"]
+            "ms vs e5 (batched / single)", "gate"]
     print("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
     for row in _rows(sets):
-        print("\n".join(_row_lines(row, scores, sets[row[1]]["silver"])))
+        print("\n".join(_row_lines(row, scores)))
     print(_note(sets, scores))
+    print(_tamil_line(sets))
     for name, s in sets.items():
         print(f"- **{name}**: {s['sampling']}")
-    print("\n| model | load s | texts | batched ms/text | single gist ms | threads | peak RSS MB |\n|---|---|---|---|---|---|---|")
+    bt = _timing(scores[BASE])
+    print("\n| model | runs | load s | texts | batched ms/text | × e5 | single gist ms | × e5 | threads | peak RSS MB |"
+          "\n|---|---|---|---|---|---|---|---|---|---|")
     for model, r in scores.items():
-        t = r["timing"]
-        print(f"| {model} | {t['load_s']} | {t['texts']} | {t['batched_ms']} | {t['single_gist_ms']} | "
-              f"{t['threads']} | {t['peak_rss_mb']} |")
+        t = _timing(r)
+        print(f"| {model} | {len(r['timings'])} | {t['load_s']} | {t['texts']:.0f} | {t['batched_ms']} | "
+              f"{t['batched_ms'] / bt['batched_ms']:.2f} | {t['single_gist_ms']} | "
+              f"{t['single_gist_ms'] / bt['single_gist_ms']:.2f} | {t['threads']:.0f} | {t['peak_rss_mb']:.0f} |")
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd == "build":
-        build()
+    if cmd == "build" and sys.argv[2:] in ([], ["--force"]):
+        build(force=sys.argv[2:] == ["--force"])
     elif cmd == "run" and len(sys.argv) == 3 and sys.argv[2] in MODELS:
         run(sys.argv[2])
     elif cmd == "table":
         table()
     else:
-        raise SystemExit(f"usage: bench_embeddings.py build | run {{{','.join(MODELS)}}} | table")
+        raise SystemExit(f"usage: bench_embeddings.py build [--force] | run {{{','.join(MODELS)}}} | table")

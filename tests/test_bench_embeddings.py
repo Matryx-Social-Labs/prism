@@ -1,7 +1,10 @@
 """The bench's metric functions (tools/bench_embeddings.py): numpy only, no model, no database."""
 
+import json
+import re
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -14,6 +17,7 @@ from tools.bench_embeddings import (
     ranks_of,
     stratum_of,
     untestable,
+    verdict,
 )
 
 
@@ -31,8 +35,14 @@ def test_clustered_bootstrap_of_a_scorer_against_itself_is_zero():
     rng = np.random.default_rng(0)
     s, y = rng.random(40), np.array([1, 0] * 20)
     clusters = [f"e{i // 4}" for i in range(40)]
-    lo, hi = boot_ci(lambda v, idx: auc(v[idx], y[idx]), s, s, clusters)
-    assert (lo, hi) == (0.0, 0.0)
+    assert boot_ci(lambda v, idx: auc(v[idx], y[idx]), s, s, clusters) == (0.0, 0.0, 0)
+
+
+def test_clustered_bootstrap_counts_one_class_resamples_it_drops():
+    y = np.array([1] + [0] * 5)  # one positive: a resample without it has one class
+    s = np.arange(6.0)
+    lo, hi, dropped = boot_ci(lambda v, idx: auc(v[idx], y[idx]), s, s, [f"e{i}" for i in range(6)])
+    assert (lo, hi) == (0.0, 0.0) and 0 < dropped < 2000
 
 
 def test_clustered_bootstrap_resamples_whole_clusters():
@@ -40,7 +50,7 @@ def test_clustered_bootstrap_resamples_whole_clusters():
     # independent wins; by cluster there are 2 units, so the CI must reach 0.
     a = np.array([1.0] * 20 + [0.0] * 20)
     b = np.zeros(40)
-    lo, hi = boot_ci(lambda v, idx: float(v[idx].mean()), a, b, ["x"] * 20 + ["y"] * 20)
+    lo, hi, _ = boot_ci(lambda v, idx: float(v[idx].mean()), a, b, ["x"] * 20 + ["y"] * 20)
     assert lo == 0.0 and hi == 1.0
 
 
@@ -57,6 +67,11 @@ def test_r_precision_with_a_one_hot_embedder():
     assert r_precision(emb, story, [0])[0] == 0.5
 
 
+def test_r_precision_skips_a_query_with_no_sibling():
+    out = r_precision(_one_hot(["s1", "s1", "z"]), ["s1", "s1", "lone"], [0, 2])
+    assert out[0] == 1.0 and np.isnan(out[1])
+
+
 def test_ranks_give_recall_at_k_with_a_one_hot_embedder():
     seeds = _one_hot(["a", "b", "c"])[:2]
     pool = _one_hot(["a", "b", "c"])
@@ -71,6 +86,13 @@ def test_pooled_ranks_leave_the_seed_itself_out():
     assert ranks_of(sim, [(0, 1)]) == [2]
     assert pool_ranks(sim, [0], [(0, 1)]) == [1]
     assert pool_ranks(sim, [0], [(0, 2)]) == [2]  # recall@1 misses it, recall@5 finds it
+
+
+def test_pooled_ranks_do_not_count_a_seeds_other_positive_as_a_miss():
+    # pool = [seed, positive 1, positive 2, distractor]: positive 2 is outranked only by positive 1.
+    sim = np.array([[1.0, 0.9, 0.8, 0.7]])
+    assert pool_ranks(sim, [0], [(0, 1), (0, 2)]) == [1, 1]
+    assert pool_ranks(sim, [0], [(0, 2)]) == [2]  # positive 1 unlabelled: a distractor
 
 
 def test_stratum_is_the_non_latin_side():
@@ -92,14 +114,49 @@ def test_gate_passes_only_when_every_stratum_clears_zero_and_speed_holds():
 
 def test_a_stratum_with_few_clusters_or_one_thin_class_is_untestable():
     meta = [{"cluster": f"e{i}", "y": int(i < 11)} for i in range(12)]  # band kn: 11 same, 1 different
-    assert untestable("auc", range(12), meta) is True
-    assert untestable("recall", range(12), meta) is False
-    assert untestable("recall", range(4), meta) is True
+    assert untestable("auc", range(12), meta) == "1 negatives of 12"
+    assert untestable("recall", range(12), meta) is None
+    assert untestable("recall", range(4), meta) == "4 clusters"
     balanced = [{"cluster": f"e{i}", "y": i % 2} for i in range(10)]
-    assert untestable("auc", range(10), balanced) is False
+    assert untestable("auc", range(10), balanced) is None
+    # six positives but all in one cluster: the class rule counts clusters, not pairs
+    lumped = [{"cluster": "e0" if i < 6 else f"e{i}", "y": int(i < 6)} for i in range(12)]
+    assert untestable("auc", range(12), lumped) == "6 positives of 12"
+
+
+def test_the_gate_cell_names_why_a_model_fails():
+    ok = {"all": 0.01, "kn": 0.02, "ta": 0.03}
+    assert verdict(ok, {}, ms=10, base_ms=10) == "yes"
+    assert verdict({**ok, "ta": None}, {"ta": "0 positives of 6"}, ms=10, base_ms=10) == \
+        "no: Tamil untestable (0 positives of 6)"
+    assert verdict({**ok, "kn": -0.01}, {}, ms=10, base_ms=10) == "no: Kannada Δ lower bound -0.010"
+    assert verdict(ok, {}, ms=31, base_ms=10) == "no: 3.1x e5-base ms"
 
 
 def test_module_imports_without_torch_or_asyncpg():
-    code = ("import sys, tools.bench_embeddings; "
+    root = str(Path(__file__).resolve().parent.parent)
+    code = (f"import sys; sys.path.insert(0, {root!r}); import tools.bench_embeddings; "
             "bad = {'torch', 'asyncpg', 'sentence_transformers'} & set(sys.modules); assert not bad, bad")
-    subprocess.run([sys.executable, "-c", code], check=True)
+    subprocess.run([sys.executable, "-I", "-c", code], check=True)
+
+
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def _strings(node, key=None):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from _strings(v, k)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _strings(v, key)
+    elif isinstance(node, str):
+        yield key, node
+
+
+def test_the_committed_manifest_holds_no_article_text():
+    manifest = json.loads((Path(__file__).resolve().parent.parent / "evals/datasets/embed_bench.json").read_text())
+    for key, s in _strings(manifest):
+        if key in ("sampling", "note"):  # the set descriptions and the file's one-line note, written by build
+            continue
+        assert UUID.fullmatch(s) or (len(s) <= 40 and not re.search(r"\s", s)), (key, s)
