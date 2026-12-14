@@ -189,11 +189,12 @@ class Event(TimestampMixin, Base):
     # container migrates, and a worker loading Event before the column exists
     # would fail every attach.
     first_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
-    # correlation/heat.py: when the record crossed the breaking bar, and on what count.
+    # The Breaking marker's four columns: no longer written since T-021 (the loop failed its
+    # shadow read, docs/evals/breaking-shadow-read-2026-12-12.md); the columns go in T-028.
     breaking_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
     breaking_outlets: Mapped[int | None] = mapped_column(Integer, deferred=True)
     breaking_languages: Mapped[int | None] = mapped_column(Integer, deferred=True)
-    breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)  # the judge's reading (heat.py)
+    breaking_sudden: Mapped[float | None] = mapped_column(Float, deferred=True)
     projection: Mapped[dict | None] = mapped_column(JSONB)  # promoted shared + lens fields for serving
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
     # Set when this record was folded into another it duplicates

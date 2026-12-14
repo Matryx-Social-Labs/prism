@@ -44,7 +44,7 @@ files.
 Four ordered stages run as independent, idempotent consumer groups over a Redis Streams spine
 (`worker/__main__.py:1-16`); each stage reads one topic and writes the next. A fifth layer
 (stories) runs off the ingest path, not on the stream: story assignment in the analysis sweeper, and the
-refresh, merge and breaking passes on scheduled loops. Two more layers (side channels, Ask) read the same tables but do not sit on the
+refresh and merge passes on scheduled loops. Two more layers (side channels, Ask) read the same tables but do not sit on the
 ingest critical path.
 
 ```mermaid
@@ -75,7 +75,7 @@ flowchart TD
     SWEEP -->|"perspectives, impacts,<br/>lens briefs, thread links"| EV
 
     SWEEP -->|"assign_story() per record<br/>(PRISM_STORIES)"| STORIES[("stories / story_events")]
-    REFRESH["refresh_stories() + mark_breaking()<br/>every 10 min (live)"] --> STORIES
+    REFRESH["refresh_stories()<br/>every 10 min (live)"] --> STORIES
     MERGE["story merge pass, hourly<br/>(PRISM_STORY_MERGE)"] --> STORIES
 
     EV --> API["API: /api/v1/feed, /events, /trending"]
@@ -121,7 +121,6 @@ scaling with a unique `PRISM_CONSUMER_NAME` per replica (`worker/__main__.py:1-1
 | LLM balance watch | `_budget_watch()` | `PRISM_BUDGET_INTERVAL_S=900` (15 min) | `worker/__main__.py:63,70-79`; only under the `correlation` stage (`worker/__main__.py:354`) |
 | Debounced event analysis | `_analysis_sweeper()` → `run_due_analyses()` | `SWEEP_INTERVAL_S=5` (hardcoded) | `worker/__main__.py:60,82-89` |
 | Story refresh | `_trending_reconciler()` → `correlation.stories.refresh_stories()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Only when `PRISM_STORIES=live` |
-| Breaking | `_trending_reconciler()` → `correlation.heat.mark_breaking()` | `PRISM_TRENDING_INTERVAL_S=600` (10 min) | Same loop, after the refresh; flag `PRISM_BREAKING` (off \| shadow \| live) |
 | Story merge | `_story_merger()` → `plan_merges()` / `apply_merges()` (`correlation/story_merge.py`) | `PRISM_STORY_MERGE_INTERVAL_S=3600` (1 hr) | Skips unless `PRISM_STORY_MERGE` is `shadow` (logs) or `live` (applies) |
 | Story assignment | `assign_story()` (`correlation/stories.py`), called from the deferred analysis in `correlation/consumer.py`, i.e. the analysis sweeper's work | per record, as the sweeper runs it | `PRISM_STORIES` off \| shadow \| live; attach floor `PRISM_STORY_MIN` |
 | Quote/rendering verdicts | `_quote_reconciler()` → `enrichment.renderings.sweep()` | `PRISM_QUOTES_INTERVAL_S=900` (15 min) | `worker/__main__.py:142-161`; only when `PRISM_QUOTE_VERDICTS` is on |
@@ -923,8 +922,8 @@ cache.
 Stories are persistent and judge-built, computed off the stream. `correlation/stories.py` places each new
 record in a story (`assign_story()`, called from the deferred analysis in `correlation/consumer.py`) and
 `refresh_stories()` keeps the list current; `correlation/story_merge.py` folds split stories together.
-They serve while `PRISM_STORIES=live` (`PRISM_STORY_MERGE`, `PRISM_BREAKING` gate the merge and breaking
-passes). Full description: [STORIES](./STORIES.md).
+They serve while `PRISM_STORIES=live` (`PRISM_STORY_MERGE` gates the merge
+pass). Full description: [STORIES](./STORIES.md).
 
 | Table | Written by | Notes |
 |---|---|---|
@@ -1162,7 +1161,7 @@ sequenceDiagram
 
 ## 11. Production configuration (worker, 2026-09-25)
 
-This table is a snapshot of that date. The story flags (`PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_BREAKING`) were added after it and are not in it. `PRISM_VETO_ENABLED` has since been deleted, with the story veto it switched.
+This table is a snapshot of that date. The story flags (`PRISM_STORIES`, `PRISM_STORY_MERGE`) were added after it and are not in it. `PRISM_VETO_ENABLED` has since been deleted, with the story veto it switched.
 
 What production actually runs, read from the Railway worker's environment — the code
 defaults above are not the whole story:

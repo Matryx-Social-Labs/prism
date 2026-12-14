@@ -2,6 +2,8 @@
 
 Read-only, from production through the read-only role. No code was changed. No tests were run.
 
+**Outcome (2026-12-14):** the founder answered D-10 with "delete". The loop, its flag and its judge call were removed in the same pull request as this read; sections 1 and 8 describe code that no longer exists. The four `events.breaking_*` columns stay until T-028 drops them after a confirmed backup.
+
 ## Verdict
 
 **Fail on both bars.** These figures describe the loop as it runs today.

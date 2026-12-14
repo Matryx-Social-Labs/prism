@@ -134,21 +134,19 @@ async def test_the_worker_sweeps_on_its_tick_and_a_failing_sweep_stops_nothing(m
 
     from common import db
     from common.config import get_settings
-    from correlation import heat, stories
+    from correlation import stories
     from worker import __main__ as worker_main
 
     applied: list[bool] = []
 
     @asynccontextmanager
-    async def scope(statement_timeout=None):
+    async def scope(statement_timeout=None):  # stories off: one scope a tick; the second tick's ends the loop
+        scope.calls += 1
+        if scope.calls == 2:
+            raise asyncio.CancelledError
         yield None
 
-    async def breaking(session):  # the second tick's ends the loop
-        breaking.calls += 1
-        if breaking.calls == 2:
-            raise asyncio.CancelledError
-
-    breaking.calls = 0
+    scope.calls = 0
 
     async def sweep(session, *, apply):
         applied.append(apply)
@@ -157,7 +155,6 @@ async def test_the_worker_sweeps_on_its_tick_and_a_failing_sweep_stops_nothing(m
         return {"entity": 2, "story": 0}
 
     monkeypatch.setattr(db, "session_scope", scope)
-    monkeypatch.setattr(heat, "mark_breaking", breaking)
     monkeypatch.setattr(stories, "sweep_follows", sweep)
     monkeypatch.setattr(get_settings(), "prism_stories", "off")  # follows do not wait for live stories
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
