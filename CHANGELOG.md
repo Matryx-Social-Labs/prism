@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.166] - 2026-12-14
+
+### Added — `make eval` scores what production stores against the label sets (T-019 phase 3)
+- **`python -m evals.snapshot`** reads production through the read-only role (no model call, no write) and writes
+  `evals/datasets/prod_snapshot.jsonl`: ids, labels and stored scores, no text. It refuses any role but the
+  read-only one, and writes nothing when under half of a set's ids are found.
+- **Nine new rows in `make eval`**, printed and never gated, from the snapshot of 2026-12-14. Stored records
+  against the July pair labels: 34 of 53 stored together are the same event, and 34 of 56 same-event pairs are
+  together. Against the cross-language labels: 0 of 43 same-event pairs are stored together. The clip judge said
+  "event" on 9 labelled clips, all 9 right, and refused 6 that the labellers accepted.
+- **A test pins the snapshot's counts**, so a change to the scoring code fails CI; a new snapshot edits the pin
+  in the same pull request.
+- Not scored yet, measured: the story layer (the labelled story pairs are July and August events; judge-built
+  stories start on 1 October) and the record verifier against human labels (no labelled pair has a stored
+  verdict). Both need labels drawn from October onwards. Nothing in production changes.
 ## [0.0.141.165] - 2026-12-14
 
 ### Fixed — the Python lock clears the critical and high advisories (T-093 phase 1)
