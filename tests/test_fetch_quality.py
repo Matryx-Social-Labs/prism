@@ -120,7 +120,8 @@ async def test_inc42_json_ld_wins_where_trafilatura_reads_the_adverts(serve):
 
 @pytest.mark.asyncio
 async def test_prajavani_escaped_markup_comes_out_as_clean_prose(serve):
-    serve(PRAJAVANI_PAGE, "on")
+    """The JSON-LD fallback, where trafilatura found nothing."""
+    serve(PRAJAVANI_PAGE, "on", "")
     text, tier = await _fetch(PRAJAVANI_URL, PRAJAVANI_TITLE)
     assert tier == "direct"
     assert "<" not in text and "&lt;" not in text and "&amp;" not in text and "&#" not in text
@@ -164,9 +165,9 @@ async def test_amarujala_without_json_ld_loses_its_metadata_blob_and_labels(serv
 @pytest.mark.asyncio
 async def test_a_page_without_json_ld_is_unchanged_from_off(serve):
     serve(_ld_page({"@type": "WebPage", "name": "x"}), "on", STORY)
-    on = await _fetch("https://news.test/a", STORY_TITLE)
+    on = await _fetch(LISTED, STORY_TITLE)
     serve(_ld_page({"@type": "WebPage", "name": "x"}), "off", STORY)
-    assert on == await _fetch("https://news.test/a", STORY_TITLE) == (STORY, "direct")
+    assert on == await _fetch(LISTED, STORY_TITLE) == (STORY, "direct")
 
 
 # ── the JSON-LD text passes the guards trafilatura's text passes ───────────
@@ -294,10 +295,10 @@ async def test_shadow_stores_todays_text_and_logs_one_line(serve):
     line = lines[0]
     assert line["log_level"] == "info"
     assert {k: line[k] for k in ("host", "mode", "would_win")} == {
-        "host": "prajavani.net", "mode": "shadow", "would_win": "jsonld"}
-    assert line["preferred"] is True
+        "host": "prajavani.net", "mode": "shadow", "would_win": "trafilatura"}
+    assert line["preferred"] is False and line["url"] == PRAJAVANI_URL
     assert line["ld_chars"] > 0 and line["trafilatura_chars"] == len(today[0])
-    assert line["stripped_chars"] > 0  # the app line
+    assert line["stripped_chars"] == len(today[0]) - len(new) > 0  # the promo and app lines
     assert new != today[0]
 
 
@@ -477,3 +478,54 @@ def test_another_hosts_text_opening_with_a_json_line_is_untouched():
     text = '{"_id":"x","slug":"y","title_hn":"T"}\nT\nThe article.'
     assert fulltext._strip_furniture(text, fulltext._site("news.test")) == text
     assert fulltext._strip_furniture(text, "amarujala.com") == "The article."
+
+
+# ── Amar Ujala and Prajavani: trafilatura's text first ─────────────────────
+# Their JSON-LD drops what trafilatura keeps (saved pages 04, 2026-12-14).
+
+AMARUJALA_04_URL = "https://www.amarujala.com/india-news/suvendu-adhikari-swings-action-following-coal-mine-explosion-two-arrested-far-search-underway-for-five-others-2026-12-14"
+AMARUJALA_04_TITLE = "पश्चिम बंगाल: कोयला खदान हादसे में अबतक दो गिरफ्तार, पांच की तलाश जारी, शुभेंदु अधिकारी ने क्या बताया?"
+AMARUJALA_04_PAGE = (FIXTURES / "fetch_quality_amarujala_04.html").read_text()
+AMARUJALA_04_TRAFILATURA = (FIXTURES / "fetch_quality_amarujala_04.txt").read_text()
+PRAJAVANI_04_URL = "https://www.prajavani.net/news/world-news/nithya-raman-sworn-in-as-los-angeles-mayor-4461936"
+PRAJAVANI_04_TITLE = "ಏಂಜಲೀಸ್ ಮೇಯರ್ ನಿತ್ಯಾ ರಾಮನ್ ಪ್ರಮಾಣವಚನ: ವೇದ ಮಂತ್ರ ಪಠಣ, ಗಣೇಶನ ಪ್ರಾರ್ಥನೆ"
+PRAJAVANI_04_PAGE = (FIXTURES / "fetch_quality_prajavani_04.html").read_text()
+PRAJAVANI_04_TRAFILATURA = (FIXTURES / "fetch_quality_prajavani_04.txt").read_text()
+
+
+def _line_starting(text: str, start: str) -> str:
+    return next(ln.strip() for ln in text.split("\n") if ln.strip().startswith(start))
+
+
+@pytest.mark.asyncio
+async def test_amarujalas_summary_survives_on_where_its_json_ld_drops_it(serve):
+    summary = _line_starting(AMARUJALA_04_TRAFILATURA, "पश्चिम बंगाल के पश्चिम बर्धमान जिले की कोयला खदान में विस्फोट")
+    assert "शुभेंदु अधिकारी" in summary and summary not in fulltext._ld_body(AMARUJALA_04_PAGE, "amarujala.com")
+    serve(AMARUJALA_04_PAGE, "on", AMARUJALA_04_TRAFILATURA)
+    text, tier = await _fetch(AMARUJALA_04_URL, AMARUJALA_04_TITLE)
+    lines = {ln.strip() for ln in text.split("\n")}
+    assert tier == "direct" and summary in lines
+    assert '"_id"' not in text and not AMARUJALA_LABELS & lines
+
+
+@pytest.mark.asyncio
+async def test_prajavanis_embedded_tweet_survives_on_where_its_json_ld_drops_it(serve):
+    tweet = _line_starting(PRAJAVANI_04_TRAFILATURA, "“My parents brought me to America from India when I was six.")
+    assert tweet not in fulltext._ld_body(PRAJAVANI_04_PAGE, "prajavani.net")
+    serve(PRAJAVANI_04_PAGE, "on", PRAJAVANI_04_TRAFILATURA)
+    text, tier = await _fetch(PRAJAVANI_04_URL, PRAJAVANI_04_TITLE)
+    assert tier == "direct" and tweet in text.split("\n")
+    assert PRAJAVANI_APP not in text and PRAJAVANI_PROMO not in text
+
+
+@pytest.mark.asyncio
+async def test_amarujalas_json_ld_is_the_clean_fallback_where_trafilatura_fails(serve):
+    serve(AMARUJALA_04_PAGE, "on", "")
+    text, tier = await _fetch(AMARUJALA_04_URL, AMARUJALA_04_TITLE)
+    assert tier == "direct" and text == fulltext._ld_body(AMARUJALA_04_PAGE, "amarujala.com")
+    assert "<" not in text and "&" not in text and '"_id"' not in text
+
+
+def test_prajavanis_loose_text_rule_skips_comments():
+    page = _ld_page({"@type": "NewsArticle", "articleBody": "<p>One</p><!-- related: X --><p>Two</p>"})
+    assert fulltext._ld_body(page, "prajavani.net") == "One\nTwo"

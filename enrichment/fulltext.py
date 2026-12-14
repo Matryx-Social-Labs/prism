@@ -257,16 +257,18 @@ _BLOCK_TAGS = frozenset({
     "p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table", "tr",
     "section", "article", "header", "footer", "figure", "figcaption", "pre",
 })
-# Hosts whose JSON-LD was measured cleaner or fuller than trafilatura's text
-# (.context/t029/offline.md, 12 pages each): it is tried first. Everywhere else
-# trafilatura's text is kept as today, and the JSON-LD is used only where that
-# text fails the guards (the article would otherwise be the feed's snippet): 50
-# of 59 outlets are unmeasured, and NDTV's carries inline "ALSO READ | …"
-# headlines that cannot be cut out safely, so it gets no rule and only that place.
+# Hosts whose JSON-LD was measured fuller than trafilatura's text and loses
+# nothing it keeps (.context/t029/offline.md, 12 pages each): it is tried first.
+# Everywhere else trafilatura's text (without the site's furniture) comes first,
+# and the JSON-LD is used only where that text fails the guards (the article
+# would otherwise be the feed's snippet): 50 of 59 outlets are unmeasured, and
+# NDTV's carries inline "ALSO READ | …" headlines that cannot be cut out safely,
+# so it gets no rule and only that place. Not preferred, though cleaner:
+# amarujala.com, whose JSON-LD drops the summary paragraph and key points (page
+# 04 loses the line citing Shubhendu Adhikari), and prajavani.net, whose
+# JSON-LD drops embedded tweets (page 04 loses a Nithya Raman quote).
 _LD_PREFERRED = frozenset({
     "inc42.com",  # JSON-LD 12 of 12, median 2,966 chars; trafilatura reads course adverts (886)
-    "prajavani.net",  # 12 of 12; trafilatura's text carries the promo and app lines
-    "amarujala.com",  # 9 of 12; trafilatura's repeats body blocks and opens with the metadata blob
 })
 # Where an articleBody ends: Aaj Tak's "---- End ----" then "ये भी देखें" (see also),
 # on 8 of its 9 bodies. The marker and everything after it are cut.
@@ -342,7 +344,10 @@ def _ld_clean(value: object, site: str) -> str:
     if _markup_leaked(text):
         fragment = lxml.html.fragment_fromstring(text, create_parent="div")
         loose_dropped = site in _LD_LOOSE_TEXT_DROPPED
-        text = "\n".join(map(_element_text, fragment)) if loose_dropped else _element_text(fragment)
+        if loose_dropped:  # the top-level elements' text only, never a comment's
+            text = "\n".join(_element_text(el) for el in fragment if isinstance(el.tag, str))
+        else:
+            text = _element_text(fragment)
     text = sanitize(text) or ""
     return "" if _markup_leaked(text) else text
 
@@ -420,12 +425,13 @@ def _fetch_quality(
 ) -> tuple[str | None, dict]:
     """The text PRISM_FETCH_QUALITY stores, and what the log line reports.
 
-    On a preferred host: the JSON-LD body, else trafilatura's text, each without
-    its site's furniture and only if it passes the guards; else today's text, so
-    removing furniture never costs an article the text it has today. Elsewhere:
-    today's text, else the JSON-LD body under the same guards; on does not parse
-    a JSON-LD it cannot use (ld_chars 0), shadow does, for the log. Pure, CPU:
-    the caller runs it in a thread.
+    On a preferred host: the JSON-LD body, else trafilatura's text, else today's
+    text. Elsewhere: trafilatura's text, else today's text, else the JSON-LD
+    body. Each without its site's furniture and only if it passes the guards;
+    today's text is next whenever the stripped one fails, so removing furniture
+    never costs an article the text it has today. on does not parse a JSON-LD it
+    cannot use (ld_chars 0), shadow does, for the log. Pure, CPU: the caller
+    runs it in a thread.
     """
     site = _site(_host(url))
     preferred = site in _LD_PREFERRED
@@ -433,17 +439,20 @@ def _fetch_quality(
     parse = len(page) <= MAX_META_HTML_CHARS and not (keep_today and mode == "on")
     ld = _ld_body(page, site) if parse else ""
     seen = {"preferred": preferred, "ld_chars": len(ld), "trafilatura_chars": len(extracted or "")}
-    if keep_today:
-        return today, {**seen, "would_win": "trafilatura", "stripped_chars": 0}
     tail = _LD_TAIL.get(site)
-    tried = [("jsonld", ld, ld.partition(tail)[0].rstrip() if tail else ld)]
-    if preferred:
-        tried.append(("trafilatura", extracted or "", extracted or ""))
-    for name, text, cut in tried:
+    jsonld = ("jsonld", ld, ld.partition(tail)[0].rstrip() if tail else ld)
+    trafilatura_text = ("trafilatura", extracted or "", extracted or "")
+    # None stands for today's text, as it is.
+    for step in [jsonld, trafilatura_text, None] if preferred else [trafilatura_text, None, jsonld]:
+        if step is None:
+            if today:
+                return today, {**seen, "would_win": "trafilatura", "stripped_chars": 0}
+            continue
+        name, text, cut = step
         kept = _strip_furniture(cut, site) if cut else ""
         if _fits(kept, title, body):
             return kept, {**seen, "would_win": name, "stripped_chars": len(text) - len(kept)}
-    return today, {**seen, "would_win": "trafilatura" if today else "none", "stripped_chars": 0}
+    return None, {**seen, "would_win": "none", "stripped_chars": 0}
 
 
 async def _with_fetch_quality(
@@ -457,7 +466,7 @@ async def _with_fetch_quality(
         logger.warning("fulltext_fetch_quality_failed", url=url, error=repr(exc)[:200])
         return today
     log = logger.info if mode == "shadow" else logger.debug
-    log("fulltext_fetch_quality", host=_host(url), mode=mode, **seen)
+    log("fulltext_fetch_quality", url=url, host=_host(url), mode=mode, **seen)
     return text if mode == "on" else today
 
 
