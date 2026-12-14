@@ -165,8 +165,9 @@ class Settings(BaseSettings):
     # confirm: the best refused candidate at or above the escalate floor is read
     # again on both reports' opening text — same / later development / different,
     # once in each order — and attaches ("escalated") when the lower p(same) is
-    # >= prism_event_escalate_min. Measured 2026-10-01 on 147 blind labels: 62% of
-    # the band's duplicate records at precision 0.97 (tests/test_band_escalation.py).
+    # >= prism_event_escalate_min. Read 2026-10-01 against 160 band pairs labelled by a
+    # model session (SILVER, 147 decided): 62% of the band's duplicates at 65/67; see
+    # the band row of `make eval` (evals/quality.py), a replay, not a measured precision.
     # off | shadow (ask, record, never attach) | live.
     prism_event_escalate: str = "off"
     prism_event_escalate_floor: float = 0.65

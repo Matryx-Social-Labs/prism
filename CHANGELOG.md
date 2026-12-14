@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.156] - 2026-12-14
+
+### Added — `make eval`, the offline quality table (T-019 phase 1)
+- **`make eval`** prints one table over the checked-in label sets, with n and a Wilson 95% lower bound beside every
+  figure. Three rows today: quote attribution 58 of 59 (not gated); podcast clip candidate floor 23 of 53 at 0.84
+  (gated); band escalation replay 65 of 67 on 160 model-labelled pairs, silver (not gated).
+- **It exits 1** when a gated row's counts or threshold differ from `evals/baseline.json`. The test suite runs the
+  same check, so CI enforces it.
+- Comments and docs that called the band labels blind or human now say model-labelled. Nothing in production changes.
+
 ## [0.0.141.155] - 2026-12-14
 
 ### Added — Design System v3: the layout system (T-082 phase 3a)
