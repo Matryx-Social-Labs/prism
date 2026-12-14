@@ -313,4 +313,10 @@ async def _absorb_device(db: AsyncSession, device: uuid.UUID, account: uuid.UUID
         "INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
         "SELECT :a, kind, value, alerts, created_at FROM follows WHERE reader_id = :d "
         "ON CONFLICT (reader_id, kind, value) DO UPDATE SET alerts = follows.alerts OR EXCLUDED.alerts"), ids)
+    # What the browser was told goes with its follows (notify/, T-036), or the account is told it again
+    # and the day's cap starts over; the delete below would cascade it away.
+    await db.execute(text(
+        "INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, story_id, event_id, payload, "
+        "created_at) SELECT :a, kind, dedupe, local_date, status, story_id, event_id, payload, created_at "
+        "FROM notification_log WHERE reader_id = :d ON CONFLICT (reader_id, dedupe) DO NOTHING"), ids)
     await db.execute(text("DELETE FROM readers WHERE id = :d"), ids)

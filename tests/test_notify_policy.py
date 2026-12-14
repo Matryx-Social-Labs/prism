@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from notify.policy import FOLLOW_CAP, digest_due, edition_due, follow_statuses, local_zone, quiet
+from notify.policy import FOLLOW_CAP, digest_due, edition_due, follow_statuses, quiet
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -91,9 +91,3 @@ def test_the_digest_compares_instants_not_wall_clocks():
 ])
 def test_the_edition_is_announced_from_the_readers_chosen_time_until_the_night(chosen, now, expected):
     assert edition_due(now, chosen) is expected
-
-
-def test_an_unknown_time_zone_is_read_as_india():
-    assert local_zone("Not/AZone") == IST
-    assert local_zone(None) == IST
-    assert local_zone("Europe/London") == ZoneInfo("Europe/London")

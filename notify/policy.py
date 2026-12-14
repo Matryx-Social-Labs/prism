@@ -7,21 +7,13 @@ FOLLOW_CAP follow alerts + 1 digest + 1 edition trigger.
 """
 
 import datetime as dt
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
 QUIET_START = dt.time(22, 0)
 QUIET_END = dt.time(7, 0)
 FOLLOW_CAP = 3  # follow alerts a reader a local day
 DEFAULT_EDITION_TIME = dt.time(7, 30)
-
-
-def local_zone(name: str | None) -> ZoneInfo:
-    """The reader's zone; none, or one Python does not know, is India's."""
-    try:
-        return ZoneInfo(name) if name else IST
-    except (ZoneInfoNotFoundError, ValueError):
-        return IST
 
 
 def quiet(local: dt.datetime) -> bool:

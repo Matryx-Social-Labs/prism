@@ -445,6 +445,7 @@ async def main(stages: list[str]) -> None:
 
             async with _scope() as s:
                 reads, devices = await purge(s)
+            async with _scope() as s:  # its own transaction: a failure here keeps the purge above
                 told = await purge_notifications(s)
             if reads or devices or told:
                 logger.info("reader_state_purged", reads=reads, devices=devices, notifications=told)

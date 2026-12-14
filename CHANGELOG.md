@@ -17,8 +17,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   alert; one record in two followed stories is told once.
 - **Founders read the dry run** at `GET /api/v1/admin/notifications` (the rows, the most follow alerts any reader
   would have had in a day, and alerts under two outlets, which must be 0). The log is kept 30 days.
-- New tables `push_devices` (filled by the senders, T-036-b) and `notification_log`; migration `7c41d2a9e5f0`.
-  The worker now waits for `notification_log` at boot. The senders, device registration and `live` are T-036-b.
+- New table `notification_log`, kept per reader (a browser's rows move to the account at sign-in); migration
+  `7c41d2a9e5f0`. The worker now waits for it at boot. Every reader is read in IST and English until devices
+  carry a zone and language: the senders, device registration and `live` are T-036-b.
 
 ## [0.0.141.138] - 2026-12-14
 
