@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.123] - 2026-12-14
+
+### Changed — three word choices the founder made (T-046 phase 2d)
+Words only.
+- **A provisional grouping counts "stories"**, no longer "records" or "reports": `5 stories · 4 outlets` on the
+  Stories list, Today's rail, search, subject rails, the grouping's own page, its share text, its share card
+  and its description. A verified story still counts developments.
+- **The landing's eyebrow** is `India's verifiable news`.
+- **The landing's language figure** reads `of the {N} languages Prism reads`.
+- Kept: page titles, the feed title, the press paragraph and `/llms.txt` still say "India's verifiable news
+  record".
+
 ## [0.0.141.122] - 2026-12-14
 
 ### Added — the rule that picks the day's edition, and the table that will hold it (T-038 phase 1)
