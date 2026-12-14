@@ -1558,6 +1558,49 @@
         "title": "CyberRemediation",
         "type": "object"
       },
+      "DeviceBody": {
+        "description": "A PushSubscription's JSON, plus the browser's zone and language when it knows them.",
+        "properties": {
+          "endpoint": {
+            "maxLength": 1024,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tz"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "DeviceBody",
+        "type": "object"
+      },
       "DeviceIn": {
         "description": "The native app install signing in (common/auth.Device).",
         "properties": {
@@ -3476,6 +3519,21 @@
         "title": "FollowsResponse",
         "type": "object"
       },
+      "ForgetDevice": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "ForgetDevice",
+        "type": "object"
+      },
       "GoogleSignIn": {
         "properties": {
           "access_token": {
@@ -5082,6 +5140,26 @@
           "end"
         ],
         "title": "PulseWindow",
+        "type": "object"
+      },
+      "PushKeys": {
+        "properties": {
+          "auth": {
+            "maxLength": 100,
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 200,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeys",
         "type": "object"
       },
       "QuestionsResponse": {
@@ -9443,6 +9521,98 @@
         "summary": "Resolve",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/v1/me/devices": {
+      "delete": {
+        "description": "Forget this browser's subscription, if it is the caller's: the account's, or this browser's\nown reader's (signed in but not merged). Creates no reader. The endpoint is a capability, so\nit travels in the body, never the URL (which request logs keep).",
+        "operationId": "me_unregister_device",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgetDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Unregister Device",
+        "tags": [
+          "reader"
+        ]
+      },
+      "post": {
+        "description": "Register this browser's push subscription to the caller's reader (issued if signed out).\nAn endpoint is one row and belongs to whoever registered it last with its keys: a shared\nbrowser that signs out re-registers, and the account stops being told on it. The same\nendpoint with other keys is the caller's to change only if the row is already its own (409).",
+        "operationId": "me_register_device",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Register Device",
+        "tags": [
+          "reader"
         ]
       }
     },

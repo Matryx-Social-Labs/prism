@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.164] - 2026-12-14
+
+### Added — a browser can register for push notifications; nothing is sent yet (T-036-b phase 1)
+- **`POST /api/v1/me/devices`** stores a browser's Web Push subscription (`endpoint`, `keys`, and optionally its
+  `tz` and `lang`) for the caller's reader, issuing a signed-out reader as a follow does. The endpoint must be
+  https on a known push service (FCM, Mozilla, Apple, WNS), because the sender will post to it. Keys must be the
+  sizes Web Push needs. An unknown zone or language is refused.
+- An endpoint is one row, owned by whichever reader last registered it with its keys. So a shared browser that
+  signs out and registers again stops getting the account's alerts, even when it is refused a new reader. The
+  endpoint alone moves or deletes nothing: it only works with the keys the browser sends alongside it (otherwise
+  409). Re-registering keeps a zone or language the browser did not send again. A reader keeps its 10 most recently
+  registered devices. **`DELETE /api/v1/me/devices`** (the endpoint in a JSON body, never the URL, which request
+  logs keep) removes one of the caller's own.
+- Signing in (`POST /me/follows/merge`) carries the browser's devices to the account, so they are not deleted
+  along with the browser's reader. Migration `b3e8f1c27a64` adds `push_devices`.
+- Nothing sends: the sender, the service worker and `PRISM_NOTIFY=live` wait on the VAPID keys (phase 3).
+
 ## [0.0.141.163] - 2026-12-14
 
 ### Added — a nightly database backup to Cloudflare R2, and a restore drill (T-026 phase 2)
