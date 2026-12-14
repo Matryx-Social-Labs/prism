@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from api.routes.search import search_words
-from tools.search_bench import GOLD, apply_judgements, by_group, kept_rows, reciprocal_rank
+from tools.search_bench import GOLD, _engine, apply_judgements, by_group, kept_rows, reciprocal_rank
 
 JUDGED = {"a": True, "b": False, "c": True}
 
@@ -117,3 +117,11 @@ def test_gold_file_shape():
         assert r["kind"] in {"known-item", "entity", "cross-language"}, r["id"]
         assert all(r["judged"].get(t) is True for t in r["targets"]), r["id"]
         assert r["query"].strip() and r["provenance"], r["id"]
+
+
+def test_engine_accepts_a_libpq_sslmode_url():
+    # The read-only URL carries sslmode=require; asyncpg only knows ssl=.
+    engine = _engine("postgresql://u:p@h:5432/d?sslmode=require")
+
+    assert engine.url.drivername == "postgresql+asyncpg"
+    assert dict(engine.url.query) == {"ssl": "require"}
