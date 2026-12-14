@@ -23,6 +23,12 @@ SEARCH_PEOPLE_WINDOW = 50
 # A search cursor: (tier, the listing's last_updated_at, id) of the last row served.
 Cursor = tuple[int, datetime, uuid.UUID]
 
+# What api/serialization.build_feed_item reads of a record `e` (with report_photo_join's `img`).
+RECORD_COLUMNS = """e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
+                       img.image_url AS image_url, img.slug AS image_source_slug,
+                       e.projection, e.last_updated_at, e.occurred_at,
+                       COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at"""
+
 
 def contains(typed: str) -> str:
     return f"%{like_literal(typed)}%"
@@ -100,11 +106,7 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
             await db.execute(
                 text(
                     f"""
-                SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
-                       img.image_url AS image_url, img.slug AS image_source_slug,
-                       e.projection, e.last_updated_at, e.occurred_at,
-                       COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at,
-                       top.tier AS search_tier, top.last_updated_at AS listed_at
+                SELECT {RECORD_COLUMNS}, top.tier AS search_tier, top.last_updated_at AS listed_at
                 FROM (
                     -- A merged record has no listing row.
                     SELECT m.id, m.tier, l.last_updated_at
@@ -262,3 +264,28 @@ async def search_people(db: AsyncSession, q: str, types: list[str]):
              "window": SEARCH_PEOPLE_WINDOW, "n": SEARCH_PEOPLE_MAX},
         )
     ).mappings().all()
+
+
+async def record_by_url(db: AsyncSession, canonical: str):
+    """The listed record a report at this address belongs to (`common.urls.canonicalize_url`
+    form), newest if several, else None. Bare equality, so ix_raw_items_url_canonical serves it;
+    a merged record's reports already belong to its survivor (correlation/merge.py)."""
+    return (
+        await db.execute(
+            text(
+                f"""
+                SELECT {RECORD_COLUMNS}
+                FROM raw_items ri
+                JOIN articles a ON a.raw_item_id = ri.id
+                JOIN event_memberships em ON em.article_id = a.id
+                JOIN event_listing l ON l.event_id = em.event_id AND {LISTED}
+                JOIN events e ON e.id = em.event_id
+                {report_photo_join("e")}
+                WHERE ri.url_canonical = :c
+                ORDER BY l.last_updated_at DESC, e.id
+                LIMIT 1
+                """
+            ),
+            {"c": canonical, "placeholders": list(await placeholders(db))},
+        )
+    ).mappings().first()

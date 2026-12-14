@@ -122,6 +122,13 @@ class SearchResponse(FeedResponse):
     story_matches: list[SearchStoryOut] = []
 
 
+class CheckResponse(BaseModel):
+    # The record a pasted forward points at, or None: "no outlet we read has reported this". Never a verdict.
+    item: FeedItem | None = None
+    # "url": the link IS one of the record's reports; "text": the closest record by the message's words.
+    matched: Literal["url", "text"] | None = None
+
+
 class LensOut(BaseModel):
     slug: str
     name: str
