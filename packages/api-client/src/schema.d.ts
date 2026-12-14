@@ -762,6 +762,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Device
+         * @description Register this browser's push subscription to the caller's reader (issued if signed out).
+         *     An endpoint is one row and belongs to whoever registered it last with its keys: a shared
+         *     browser that signs out re-registers, and the account stops being told on it. The same
+         *     endpoint with other keys is the caller's to change only if the row is already its own (409).
+         */
+        post: operations["me_register_device"];
+        /**
+         * Unregister Device
+         * @description Forget this browser's subscription, if it is the caller's: the account's, or this browser's
+         *     own reader's (signed in but not merged). Creates no reader. The endpoint is a capability, so
+         *     it travels in the body, never the URL (which request logs keep).
+         */
+        delete: operations["me_unregister_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/digest": {
         parameters: {
             query?: never;
@@ -1913,6 +1942,19 @@ export interface components {
             workaround?: string | null;
         };
         /**
+         * DeviceBody
+         * @description A PushSubscription's JSON, plus the browser's zone and language when it knows them.
+         */
+        DeviceBody: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["PushKeys"];
+            /** Lang */
+            lang?: string | null;
+            /** Tz */
+            tz?: string | null;
+        };
+        /**
          * DeviceIn
          * @description The native app install signing in (common/auth.Device).
          */
@@ -2543,6 +2585,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["FollowItem"][];
         };
+        /** ForgetDevice */
+        ForgetDevice: {
+            /** Endpoint */
+            endpoint: string;
+        };
         /** GoogleSignIn */
         GoogleSignIn: {
             /** Access Token */
@@ -3046,6 +3093,13 @@ export interface components {
             end: string;
             /** Start */
             start: string;
+        };
+        /** PushKeys */
+        PushKeys: {
+            /** Auth */
+            auth: string;
+            /** P256Dh */
+            p256dh: string;
         };
         /** QuestionsResponse */
         QuestionsResponse: {
@@ -5151,6 +5205,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShortLink"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_register_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_unregister_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgetDevice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {

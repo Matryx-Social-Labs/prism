@@ -93,6 +93,8 @@ EXPECTED = {
     ("POST", "/api/v1/me/follows"),
     ("DELETE", "/api/v1/me/follows"),
     ("POST", "/api/v1/me/follows/merge"),
+    ("POST", "/api/v1/me/devices"),
+    ("DELETE", "/api/v1/me/devices"),
     ("GET", "/api/v1/me/profile"),
     ("PUT", "/api/v1/me/profile"),
     ("GET", "/api/v1/me/reads"),

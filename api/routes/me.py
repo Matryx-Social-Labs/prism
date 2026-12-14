@@ -8,18 +8,23 @@ sha256, to a device reader. A cookie value the server did not issue is never ado
 created and none is touched. The account's reader is created on its first write; a
 device reader is issued on the first signed-out follow, capped per address
 (common/quota). Signing in merges a device into the account only through the explicit
-POST /me/follows/merge.
+POST /me/follows/merge. A browser's push subscription (T-036-b) is a reader's device, by
+the same rules: POST/DELETE /me/devices.
 """
 
+import base64
+import binascii
 import hashlib
 import re
 import secrets
 import uuid
 from datetime import datetime
+from functools import cache
 from typing import Literal
+from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +33,7 @@ from api.deps import _origin_ok, client_ip, get_current_user, get_current_user_o
 from common import regions, subjects
 from common.config import get_settings
 from common.db import get_db
+from common.languages import is_valid_language
 from common.quota import MAX_FOLLOWS_PER_READER, reader_issue_refused
 
 router = APIRouter(route_class=PrivateRoute)
@@ -36,6 +42,15 @@ READER_COOKIE = "prism_reader"
 READER_COOKIE_MAX_AGE_S = 400 * 86400  # the longest a browser keeps a cookie
 TICKER = re.compile(r"[A-Z0-9.&-]{1,20}")
 MAX_MERGE_HOPS = 50  # a story merged into a merged story…; a cycle stops here and is refused
+MAX_DEVICES_PER_READER = 10  # past it the oldest goes: dead subscriptions pile up until a send prunes them
+MAX_ENDPOINT = 1024
+# The sender POSTs to the endpoint, so it must be a push service's, whole-URL matched: https, no
+# userinfo, no port, a host on a known service (each label dot-anchored), plain path characters.
+PUSH_ENDPOINT = re.compile(
+    r"https://(?:fcm\.googleapis\.com|[a-z0-9-]+\.google\.com(?=/fcm/send/)"  # Chrome also hands out jmt17.google.com
+    r"|(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com|web\.push\.apple\.com"
+    r"|[a-z0-9-]+\.notify\.windows\.com)/[A-Za-z0-9._~:/?=&%+-]*")
+B64URL = re.compile(r"[A-Za-z0-9_-]+={0,2}")
 
 FollowKind = Literal["story", "entity", "subject", "state", "ticker"]
 # `sector` is the watchlist's legacy kind: listed here, written only through /watchlist.
@@ -77,6 +92,66 @@ class FollowItem(BaseModel):
 
 class FollowsResponse(BaseModel):
     items: list[FollowItem]
+
+
+@cache
+def _zones() -> frozenset[str]:
+    """IANA names exactly as the server knows them: no directories, no case-folded matches."""
+    return frozenset(available_timezones())
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)  # the browser's P-256 public key, uncompressed: 65 bytes
+    auth: str = Field(max_length=100)  # the auth secret: 16 bytes
+
+    @field_validator("p256dh", "auth")
+    @classmethod
+    def _canonical(cls, v: str, info: ValidationInfo) -> str:
+        """Stored unpadded and re-encoded, so one key is one string (the move compares them)."""
+        size = 65 if info.field_name == "p256dh" else 16
+        raw = b""
+        if B64URL.fullmatch(v):
+            try:
+                raw = base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
+            except (binascii.Error, ValueError):
+                pass
+        if len(raw) != size:
+            raise ValueError(f"not {size} bytes of base64url")
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+class DeviceBody(BaseModel):
+    """A PushSubscription's JSON, plus the browser's zone and language when it knows them."""
+
+    endpoint: str = Field(max_length=MAX_ENDPOINT)
+    keys: PushKeys
+    tz: str | None = Field(default=None, max_length=64)
+    lang: str | None = Field(default=None, max_length=35)
+
+    @field_validator("endpoint")
+    @classmethod
+    def _push_service(cls, v: str) -> str:
+        if not PUSH_ENDPOINT.fullmatch(v):  # not Field(pattern=): that is an unanchored search
+            raise ValueError("not a push service's endpoint")
+        return v
+
+    @field_validator("tz")
+    @classmethod
+    def _zone(cls, v: str | None) -> str | None:
+        if v is not None and v not in _zones():
+            raise ValueError("not a known time zone")
+        return v
+
+    @field_validator("lang")
+    @classmethod
+    def _lang(cls, v: str | None) -> str | None:
+        """A browser's tag (`en-US`) is read as its language (`en`)."""
+        if v is None:
+            return None
+        v = v.split("-")[0].lower()
+        if not is_valid_language(v):
+            raise ValueError("not a known language")
+        return v
 
 
 def _hash(token: str) -> str:
@@ -319,4 +394,77 @@ async def _absorb_device(db: AsyncSession, device: uuid.UUID, account: uuid.UUID
         "INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, story_id, event_id, payload, "
         "created_at) SELECT :a, kind, dedupe, local_date, status, story_id, event_id, payload, created_at "
         "FROM notification_log WHERE reader_id = :d ON CONFLICT (reader_id, dedupe) DO NOTHING"), ids)
+    # Its push subscriptions too, or the cascade below unsubscribes the browser at sign-in.
+    # Moved as just registered: the browser signing in is never the one the cap drops.
+    await db.execute(text("UPDATE push_devices SET reader_id = :a, updated_at = now() WHERE reader_id = :d"), ids)
+    await _trim_devices(db, account)
     await db.execute(text("DELETE FROM readers WHERE id = :d"), ids)
+
+
+# Proof of holding a subscription is its keys: the browser sends them with the endpoint each time,
+# so an endpoint alone never moves a row to another reader, nor deletes it.
+_FORGET_ENDPOINT = text("DELETE FROM push_devices WHERE channel = 'webpush' AND token = :t AND keys = CAST(:k AS jsonb)")
+
+
+async def _trim_devices(db: AsyncSession, reader: uuid.UUID) -> None:
+    """Keep the reader's MAX_DEVICES_PER_READER most recently registered devices."""
+    await db.execute(text(
+        "DELETE FROM push_devices WHERE reader_id = :r AND id NOT IN "
+        "(SELECT id FROM push_devices WHERE reader_id = :r ORDER BY updated_at DESC, id LIMIT :cap)"),
+        {"r": str(reader), "cap": MAX_DEVICES_PER_READER})
+
+
+@router.post("/api/v1/me/devices", status_code=204)
+async def register_device(
+    body: DeviceBody,
+    request: Request,
+    response: Response,
+    user_id: uuid.UUID | None = Depends(get_current_user_optional),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Register this browser's push subscription to the caller's reader (issued if signed out).
+    An endpoint is one row and belongs to whoever registered it last with its keys: a shared
+    browser that signs out re-registers, and the account stops being told on it. The same
+    endpoint with other keys is the caller's to change only if the row is already its own (409)."""
+    _refuse_other_sites(request, user_id)
+    try:
+        reader = await _writing_reader(db, request, response, user_id)
+    except HTTPException:
+        # Refused a reader (429/503): the browser still leaves whoever had it, or a signed-out
+        # browser keeps the account's alerts. get_db rolls back on the raise, so commit first.
+        await db.execute(_FORGET_ENDPOINT, {"t": body.endpoint, "k": body.keys.model_dump_json()})
+        await db.commit()
+        raise
+    stored = await db.execute(text(
+        "INSERT INTO push_devices (reader_id, channel, token, keys, lang, tz) "
+        "VALUES (:r, 'webpush', :t, CAST(:k AS jsonb), :l, :z) "
+        "ON CONFLICT (channel, token) DO UPDATE SET reader_id = EXCLUDED.reader_id, keys = EXCLUDED.keys, "
+        "lang = COALESCE(EXCLUDED.lang, push_devices.lang), tz = COALESCE(EXCLUDED.tz, push_devices.tz), "
+        "updated_at = now() "
+        "WHERE push_devices.reader_id = EXCLUDED.reader_id OR push_devices.keys = EXCLUDED.keys"),
+        {"r": str(reader), "t": body.endpoint, "k": body.keys.model_dump_json(), "l": body.lang, "z": body.tz})
+    if not stored.rowcount:
+        raise HTTPException(status_code=409, detail="this endpoint is registered with other keys")
+    await _trim_devices(db, reader)
+
+
+class ForgetDevice(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=MAX_ENDPOINT)
+
+
+@router.delete("/api/v1/me/devices", status_code=204)
+async def unregister_device(
+    body: ForgetDevice,
+    request: Request,
+    user_id: uuid.UUID | None = Depends(get_current_user_optional),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Forget this browser's subscription, if it is the caller's: the account's, or this browser's
+    own reader's (signed in but not merged). Creates no reader. The endpoint is a capability, so
+    it travels in the body, never the URL (which request logs keep)."""
+    _refuse_other_sites(request, user_id)
+    readers = {r for r in (await _find_reader(db, request, user_id), await _find_reader(db, request, None)) if r}
+    if readers:
+        await db.execute(text(
+            "DELETE FROM push_devices WHERE reader_id = ANY(CAST(:r AS uuid[])) AND channel = 'webpush' AND token = :t"),
+            {"r": [str(r) for r in readers], "t": body.endpoint})
