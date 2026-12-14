@@ -181,10 +181,11 @@ async def check(body: CheckIn, request: Request, db: AsyncSession = Depends(get_
     stored addresses, never fetched; a message by its longest words through the search (top row)."""
     if await _over_check_cap(client_ip(request)):
         raise HTTPException(status_code=429, detail="Too many checks from this connection today.")
+    # Read before the lookup: a text check's 3 s limit outlives its savepoint (SET LOCAL lasts the transaction).
+    reg = await outlets.registry(db)
     row = await record_by_url(db, canonicalize_url(body.url)) if body.url is not None else await _by_words(db, body.text)
     if row is None:
         return CheckResponse()
-    reg = await outlets.registry(db)
     return CheckResponse(item=build_feed_item(row, get_lens("reader"), None, registry=reg))
 
 
