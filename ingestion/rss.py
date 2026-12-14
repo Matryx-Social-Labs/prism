@@ -8,6 +8,7 @@ is single-topic: classification/consumer.py files its items deterministically
 
 import asyncio
 import calendar
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -197,11 +198,17 @@ async def _collect_one(
         envelopes: list[RawItemEnvelope] = []
         clock12 = get_settings().prism_clock12_fix if spec.slug in CLOCK12_SLUGS else "off"
         observed = datetime.now(UTC)
+        seen: Counter = Counter()
         for entry in parsed.entries:
             external_id = entry.get("id") or entry.get("link")
             if not external_id:
                 continue
             summary = entry.get("summary", "")
+            published_at, kind = (
+                _clock12_published(entry, observed, clock12) if clock12 != "off" else (_entry_datetime(entry), None)
+            )
+            if kind:
+                seen[kind] += 1
             envelopes.append(
                 RawItemEnvelope(
                     source_slug=spec.slug,
@@ -213,11 +220,12 @@ async def _collect_one(
                     # None, not "en" — the source is the authority (see
                     # ingestion/base.py::persist_envelopes).
                     language=None,
-                    published_at=_clock12_published(entry, spec.slug, observed, clock12),
+                    published_at=published_at,
                     image_url=_entry_image(entry),
                     raw={k: str(v)[:2000] for k, v in dict(entry).items()},
                 )
             )
+        _log_clock12(spec.slug, clock12, seen)
         try:
             inserted = await persist_envelopes(envelopes)
         except Exception as exc:
@@ -310,34 +318,44 @@ def _printed_datetime(entry) -> datetime | None:
     return naive if naive.tzinfo else naive.replace(tzinfo=IST)
 
 
-def _fix_clock12(published: datetime, observed: datetime) -> datetime:
-    """A 12-hour clock with no AM/PM: the printed hour (in `published`'s own zone)
-    of 1-12 is one of t-12h, t, t+12h; take the latest not after observed + skew.
-    t+12h only under a 24 h stated lag, t-12h only when t is in the future."""
+def _clock12_shift(published: datetime, observed: datetime) -> timedelta | None:
+    """A 12-hour clock with no AM/PM, the hour read in `published`'s own zone:
+    1-11 is t (AM) or t+12h (PM), 12 is t (noon) or t-12h (midnight); take the
+    latest not after observed + skew. t+12h only under a 24 h stated lag.
+    None for an hour of 0 or 13-23: a 24-hour clock, the feed has been fixed."""
     if published.hour == 0 or published.hour > 12:
-        return published  # a 24-hour clock: the feed has been fixed
+        return None
     limit = observed + CLOCK12_SKEW
-    later = published + HALF_DAY
-    if later <= limit and observed - published < 2 * HALF_DAY:
-        return later
-    if published <= limit:
-        return published
-    earlier = published - HALF_DAY
-    return earlier if earlier <= limit else published
+    if published.hour == 12:
+        return -HALF_DAY if published - HALF_DAY <= limit < published else timedelta(0)
+    if published + HALF_DAY <= limit and observed - published < 2 * HALF_DAY:
+        return HALF_DAY
+    return timedelta(0)
 
 
-def _clock12_published(entry, slug: str, observed: datetime, mode: str) -> datetime | None:
-    """_entry_datetime, read against `observed` for a CLOCK12 feed (mode != off)."""
+def _fix_clock12(published: datetime, observed: datetime) -> datetime:
+    return published + (_clock12_shift(published, observed) or timedelta(0))
+
+
+def _clock12_published(entry, observed: datetime, mode: str) -> tuple[datetime | None, str | None]:
+    """_entry_datetime for a CLOCK12 feed, and what the rule saw: None (no pubDate),
+    hours_24, plus12, minus12 or same. Only mode "on" stores the shifted time."""
     stored = _entry_datetime(entry)
-    printed = _printed_datetime(entry) if mode != "off" else None
+    printed = _printed_datetime(entry)
     if printed is None:
-        return stored
-    fixed = _fix_clock12(printed, observed)
-    if fixed == printed:
-        return stored
-    logger.info("pubdate_clock12", slug=slug, shift_hours=round((fixed - printed) / timedelta(hours=1)),
-                lag_hours_before=round((observed - printed) / timedelta(hours=1), 1), mode=mode)
-    return fixed.astimezone(UTC) if mode == "on" else stored
+        return stored, None
+    shift = _clock12_shift(printed, observed)
+    if shift is None:
+        return stored, "hours_24"
+    kind = {HALF_DAY: "plus12", -HALF_DAY: "minus12"}.get(shift, "same")
+    return ((printed + shift).astimezone(UTC) if mode == "on" and shift else stored), kind
+
+
+def _log_clock12(slug: str, mode: str, seen: Counter) -> None:
+    """One line a poll, only when the rule would shift something or saw a 24-hour hour."""
+    if seen["plus12"] or seen["minus12"] or seen["hours_24"]:
+        logger.info("pubdate_clock12", slug=slug, mode=mode, items=sum(seen.values()),
+                    plus12=seen["plus12"], minus12=seen["minus12"], hours_24=seen["hours_24"])
 
 
 def _entry_datetime(entry) -> datetime | None:

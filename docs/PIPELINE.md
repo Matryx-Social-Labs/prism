@@ -608,8 +608,13 @@ opts in (`structured_chat(runaway_guard=...)`); every other stage keeps the fed-
 
 **12-hour pubDates, flag `PRISM_CLOCK12_FIX`** (off | shadow | on, T-021-b): `amarujala` prints its clock
 with no AM/PM, so a 1 pm item reads "01:xx" and midnight reads "12:xx" (`ingestion/rss.CLOCK12_SLUGS`). For
-those slugs a printed hour of 1-12 is read against the time we fetched it: the latest of t-12h, t, t+12h not
-after now + 5 minutes (t+12h only under a 24 h stated lag). Shadow logs `pubdate_clock12`; on stores the result.
+those slugs the printed hour is read against the time we fetched it: 1-11 is t or t+12h, 12 is t or t-12h, and
+the latest not after now + 5 minutes wins (t+12h only under a 24 h stated lag). Shadow and on log one
+`pubdate_clock12` line a poll (`items`, `plus12`, `minus12`, `hours_24`); only on stores the result.
+The first value stored is permanent (a re-seen item is not rewritten), so turning it on does not repair stored
+rows; that is follow-up T-021-c. A morning item first seen more than 12 hours late is moved 12 hours later (never
+earlier, never into the future); measured as very rare, since the true lag ends near 7 h. When the log shows
+`hours_24` above 0 the publisher has fixed its feed and the slug should be removed from `CLOCK12_SLUGS`.
 
 **Model choice, measured 2026-09-04** (`common/config.py:41-64`), on 10 production articles, same
 prompt, claims enabled:

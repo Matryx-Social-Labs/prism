@@ -49,6 +49,12 @@ def test_the_midnight_hour_printed_as_twelve_is_moved_twelve_hours_earlier():
     assert rss._fix_clock12(printed, observed) == _ist(14, 0, 7)
 
 
+def test_noon_seen_after_midnight_is_never_moved_to_midnight():
+    printed, observed = _ist(14, 12, 7), _ist(15, 0, 30)
+
+    assert rss._fix_clock12(printed, observed) == printed
+
+
 def test_noon_is_left_alone():
     printed, observed = _ist(14, 12, 7), _ist(14, 12, 30)
 
@@ -69,6 +75,18 @@ def test_an_item_more_than_a_day_old_is_left_alone():
     assert rss._fix_clock12(printed, observed) == printed
 
 
+def test_a_stated_lag_of_exactly_a_day_is_left_alone():
+    printed, observed = _ist(13, 1, 0), _ist(14, 1, 0)
+
+    assert rss._fix_clock12(printed, observed) == printed
+
+
+def test_a_true_lag_of_exactly_the_skew_is_moved():
+    printed, observed = _ist(14, 2, 5), _ist(14, 14, 0)  # true time 14:05, 5 min ahead
+
+    assert rss._fix_clock12(printed, observed) == _ist(14, 14, 5)
+
+
 def test_a_true_lag_inside_the_skew_is_still_moved():
     observed = _ist(14, 14, 0)
     printed = observed - timedelta(hours=11, minutes=57)  # true lag -3 min
@@ -86,19 +104,28 @@ def test_a_true_lag_beyond_the_skew_is_left_alone():
 # ── Through the collector ──
 
 NOW = _ist(14, 14, 24)
-FEED = """<?xml version='1.0'?><rss version='2.0'><channel><title>T</title>
-  <item><guid>one</guid><link>https://example.test/a</link><title>Headline</title>
-  <pubDate>Mon, 14 Dec 2026 01:23:02 +0530</pubDate></item></channel></rss>"""
+PUBDATE = "Mon, 14 Dec 2026 01:23:02 +0530"
 PRINTED = _ist(14, 1, 23).replace(second=2)
 
 
 class _Frozen(datetime):
+    now_at = NOW
+
     @classmethod
     def now(cls, tz=None):
-        return NOW.astimezone(tz)
+        return cls.now_at.astimezone(tz)
 
 
-async def _collect(monkeypatch, slug: str, mode: str) -> list:
+def _feed(pubdate: str | None) -> str:
+    when = "" if pubdate is None else f"<pubDate>{pubdate}</pubDate>"
+    return f"""<?xml version='1.0'?><rss version='2.0'><channel><title>T</title>
+  <item><guid>one</guid><link>https://example.test/a</link><title>Headline</title>
+  {when}</item></channel></rss>"""
+
+
+async def _collect(
+    monkeypatch, slug: str, mode: str, pubdate: str | None = PUBDATE, now=NOW
+) -> list:
     persisted: list = []
 
     async def get(_slug):
@@ -112,11 +139,12 @@ async def _collect(monkeypatch, slug: str, mode: str) -> list:
         return len(envelopes)
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, text=FEED, request=request)
+        return httpx.Response(200, text=_feed(pubdate), request=request)
 
     monkeypatch.setattr(rss, "get_watermark", get)
     monkeypatch.setattr(rss, "set_watermark", save)
     monkeypatch.setattr(rss, "persist_envelopes", persist)
+    monkeypatch.setattr(_Frozen, "now_at", now)
     monkeypatch.setattr(rss, "datetime", _Frozen)
     monkeypatch.setattr(rss, "logger", structlog.get_logger("test_rss_clock12"))
     monkeypatch.setattr(get_settings(), "prism_clock12_fix", mode)
@@ -125,6 +153,10 @@ async def _collect(monkeypatch, slug: str, mode: str) -> list:
             client, rss.FeedSpec(slug, "https://example.test/feed"), asyncio.Semaphore(1)
         )
     return persisted
+
+
+def _clock12_lines(logs) -> list:
+    return [x for x in logs if x["event"] == "pubdate_clock12"]
 
 
 @pytest.mark.asyncio
@@ -150,18 +182,55 @@ async def test_amarujala_is_corrected_with_the_fix_on(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_shadow_logs_the_shift_it_would_make(monkeypatch):
+async def test_a_future_dated_midnight_entry_is_moved_earlier_with_the_fix_on(monkeypatch):
+    persisted = await _collect(
+        monkeypatch, "amarujala", "on", "Mon, 14 Dec 2026 12:07:00 +0530", _ist(14, 0, 20)
+    )
+
+    assert persisted[0].published_at == _ist(14, 0, 7)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pubdate", [None, "not a date"])
+async def test_an_entry_without_a_readable_pubdate_is_stored_as_before(monkeypatch, pubdate):
+    persisted = await _collect(monkeypatch, "amarujala", "on", pubdate)
+
+    assert persisted[0].published_at is None
+
+
+@pytest.mark.asyncio
+async def test_shadow_logs_one_line_a_poll_with_the_counts(monkeypatch):
     with capture_logs() as logs:
         await _collect(monkeypatch, "amarujala", "shadow")
 
-    lines = [x for x in logs if x["event"] == "pubdate_clock12"]
+    lines = _clock12_lines(logs)
     assert len(lines) == 1
-    assert (
-        lines[0]["slug"],
-        lines[0]["shift_hours"],
-        lines[0]["lag_hours_before"],
-        lines[0]["mode"],
-    ) == ("amarujala", 12, 13.0, "shadow")
+    got = {k: lines[0][k] for k in ("slug", "mode", "items", "plus12", "minus12", "hours_24")}
+    assert got == {
+        "slug": "amarujala",
+        "mode": "shadow",
+        "items": 1,
+        "plus12": 1,
+        "minus12": 0,
+        "hours_24": 0,
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_24_hour_hour_is_logged_as_the_sign_the_feed_was_fixed(monkeypatch):
+    with capture_logs() as logs:
+        await _collect(monkeypatch, "amarujala", "shadow", "Mon, 14 Dec 2026 13:23:02 +0530")
+
+    lines = _clock12_lines(logs)
+    assert [(x["hours_24"], x["plus12"], x["minus12"]) for x in lines] == [(1, 0, 0)]
+
+
+@pytest.mark.asyncio
+async def test_a_poll_with_nothing_to_shift_logs_nothing(monkeypatch):
+    with capture_logs() as logs:
+        await _collect(monkeypatch, "amarujala", "on", "Mon, 14 Dec 2026 09:10:00 +0530")
+
+    assert not _clock12_lines(logs)
 
 
 @pytest.mark.asyncio
@@ -169,4 +238,4 @@ async def test_off_logs_nothing(monkeypatch):
     with capture_logs() as logs:
         await _collect(monkeypatch, "amarujala", "off")
 
-    assert not [x for x in logs if x["event"] == "pubdate_clock12"]
+    assert not _clock12_lines(logs)
