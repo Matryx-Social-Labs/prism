@@ -270,8 +270,6 @@
     });
   }
   function compose(root, o) { // D's record, then this phase's parts in place
-    var acts = root.querySelector('.rc-acts');
-    acts.querySelectorAll('[data-share], .share-st').forEach(function (x) { x.remove(); }); // Share is on the page once: the top bar's (spec 06 rule 10)
     root.querySelector('.rc > .brief').id = 'brief';
     root.querySelector('.rc > .brief').insertAdjacentHTML('afterend', pods());
     root.querySelector('.rc-at').insertAdjacentHTML('beforeend', heardOn());

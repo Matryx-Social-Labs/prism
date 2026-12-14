@@ -19,7 +19,8 @@ opens the lead (the cover's headline, the sequence's first step) or any row.
 
 **Masthead and bar.** The cover: the wordmark, the day or the chosen lens's scope (computed from the edition,
 "{Lens} reads 1 of 6", or "No {Lens} reading today"), the five; the bar floats at the foot on a phone and docks in the
-mast from 1024. The sequence and the End keep the wordmark and put the five behind **Menu** (a sheet), with the
+mast from 1024. The sequence and the End keep the wordmark and put the five behind **Menu** (a sheet; from 600 the
+five stay in the masthead row instead, [`../layouts/shell.md`](../layouts/shell.md)), with the
 record top bar under them: "← Today · k of n · Share" ("End" on the End). The scope line is printed only where the
 day's list is on screen: the cover and the End (from 375 px wide; under that the End's own line carries the day),
 never in the sequence. "← Today" keeps the theme, language and lens.
@@ -121,6 +122,16 @@ a photograph (phase-2b §9).
   first lines. Right: the photograph lights the top right under the mast and dissolves left and down; the rest of
   the day's rows sit under it, then the edition line. The sequence keeps the photograph right and puts the brief
   under it, the way to the record and the story on the left. 1024 to 1279 keeps one column with the bar in the mast.
+- Medium web (600 to 1023, phase 3a): one masthead row (the wordmark, the day or scope, the five; no Menu) on the
+  40 margin; the bar floats at the foot, and under 480 px high sits compact at the row's end, nothing pinned. One
+  track at every medium width (R3). Under 47.5rem the phone's cover, the photograph above. From 47.5rem the lead's
+  text at the start (58% of the column, the whose line at 72%), the photograph beside it at the end, 62% wide and
+  `component.cover.photo-height-medium` (360) tall, dissolving through `component.cover.dissolve-desktop` and bleeding
+  to the screen's edge; the rows under the lead, as at 1024; the count at the phone's size. A cover with no
+  photograph and the sequence keep the phone form. Least contrast over the photograph at medium: the headline 8.7
+  light, 5.2 dark; the whose line no longer meets it ([phase-3a.md](../measurements/phase-3a.md)).
+- Xlarge web (from 1536): as from 1280, inside the 1600 cap; the photograph runs past the cap to the screen's edge,
+  the text and the credit stay inside.
 - Native app: the same three views as one stack with a paged sequence (below).
 
 ## For the mobile app
@@ -141,6 +152,8 @@ a photograph (phase-2b §9).
   would fight the pager and the chart).
 - **Platform limits:** iOS glass is 26+ only; Android has no system glass; masks on a scrolling image cost a layer
   each, keep one per photograph. Dynamic Type grows the count's sentence, not the 120 px figure.
+- **Tablet:** the web's medium form (one track, the photograph beside the lead where the width allows); which native
+  size class takes it is open ([`../layouts/shell.md`](../layouts/shell.md) For the mobile app).
 - **Re-measure on a device:** the dissolve stops against real photographs on OLED black; glass contrast over a
   photograph; a 120 px Newsreader figure at 3x; flick threshold (0.11 px/ms) and pager feel; Indic marks clipped
   by a fading layer (the iOS layer-clip issue seen before); 44 pt targets with Dynamic Type at its largest.

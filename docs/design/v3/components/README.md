@@ -382,18 +382,46 @@ Phase 2d-ii, fix round after the reviews (rulings F1 to F25, 2026-12-14):
     `Try again` to the row's play control; the bar going to the clip's play control; paid on `/plus` to `Your plan`;
     `Keep listening` keeps it.
 
+Phase 3a, the layout system (rulings P1 to P12 and R1 to R9, 2026-12-14; [`../layouts/shell.md`](../layouts/shell.md),
+[`../layouts/templates.md`](../layouts/templates.md)):
+
+85. **Medium is one masthead row on every page** (R1): the wordmark, the day, the five as words, no Menu, on a 40
+    margin; the five move whole to a second line when they do not fit. Why: it keeps the phone's own row; a navigation
+    rail costs the column and adds icons, and a two-row desktop masthead squeezed into 600 is spec 05 rule 8's
+    "expanded form squeezed".
+86. **At medium the lens bar floats at the foot, and under 480 px high sits compact at the masthead row's end** (R2).
+    Why: one placement learned on the phone, with content behind the glass; nothing is pinned on a short screen.
+87. **Today keeps one track at every medium width** (R3). Why: rows beside the lead at 1023 would jump back under it
+    at 1024; from two-track only the photograph moves beside the lead.
+88. **A record's reading stands beside "Who reported it" (1.6 : 1), and a story's now beside then, from 47.5rem**
+    (R4). Why: the evidence is the product, and the rem edge keeps one column at 200% text. The default built; put to
+    the founder as the one question.
+89. **Under 47.5rem a record carries a plain "Who reported it" link with no number** (R5). Why: the count is never a
+    link, and a link that repeats the count prints one number twice in a screenful.
+90. **From 1024 up nothing changes but the 1600 cap at xlarge; six lenses take the compact form by fit** (R6). Why:
+    the desktop is the founder's chosen direction; the day stays beside the wordmark and the bar's 404 cap stays.
+91. **At xlarge only a photograph crosses the cap, to the screen's edge; text stays inside** (R7). Why: a photograph
+    cut at the cap ends in a hard edge on the black and reads as a card.
+92. **The masthead's date and lens line keep their lines** (R8): `UI.fit` no longer flattens the scope. Why: the fit
+    had overwritten them as plain text after 150 ms, so the layout depended on timing.
+93. **Margins and tracks are the critic's table with a 40 medium margin** (R9): `component.shell.margin-medium` (40),
+    `masthead-height-medium` (3.5rem), `max-width` (1600) and the `breakpoint` group (600, 1024, 1280, 1536,
+    `two-track` 47.5rem, held in the JSON only). Why: rem edges move with text size, and one fixed medium value sits
+    between the phone's 20 and the desktop's 72.
+
 ## Size classes
 
-DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them. Every spec uses these
-five names:
+DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them; the whole system is
+[`../layouts/shell.md`](../layouts/shell.md). Every spec uses these five names (phase 3a, ruling P1). Specs written
+before 3a say "compact-narrow" for the compact class under 375 and "expanded-wide" for large and xlarge; read them so.
 
 | class | width | what DESIGN.md fixes |
 |---|---|---|
-| compact-narrow | under 375 | the five sit closer, the bar's segments narrow (`component.lens-key.width` narrow override) |
-| compact | 375 to 599 | the phone form |
-| medium | 600 to 1023 | **phase 3** designs it; until then D uses the phone form, which spec 05 rule 8 does not allow |
+| compact | under 600 | the phone form; under 375 the five sit closer, the bar's segments narrow (`component.lens-key.width` narrow override) |
+| medium | 600 to 1023 | one masthead row with the five, no Menu; the 40 margin; the bar floating at the foot (compact in the row under 480 px high); two tracks on a record and a story from 47.5rem |
 | expanded | 1024 to 1279 | the 88 px masthead, the bar docked, the rail |
-| expanded-wide | from 1280 | the detail pane; the scope on one line |
+| large | 1280 to 1535 | the detail pane; the scope on one line |
+| xlarge | from 1536 | as large inside the 1600 cap |
 
 ## The template
 

@@ -93,7 +93,9 @@ page's start edge (`match-parent`, decision 27). Shot in Hindi and Urdu at 390.
   hairline, then the questions. At 320 with 200% text nothing scrolls sideways; the heading hyphenates.
 - Desktop web (from 1024): the heading `primitive.fontSize.8`; paid (3) beside Free (2) with a hairline at Free's start
   edge; the action hugs its words. One filled action on the screen.
-- Medium (600 to 1023): phase 3 (R16); D uses the phone form.
+- Medium (600 to 1023, phase 3a): the phone's order in one 680 column centred inside the 40 margins; paid and Free
+  stay stacked; the upgrade sheet rises from the foot.
+- Xlarge (from 1536): as 1440 inside the 1600 cap.
 - The app: no `/plus` in v0.1 (below).
 
 ## For the mobile app
@@ -105,6 +107,7 @@ page's start edge (`match-parent`, decision 27). Shot in Hindi and Urdu at 390.
   purchases` and the store's manage link become required rows; prices come from the store, localised.
 - **Native parts.** Choice rows as `Picker(.inline)` / a radio `Column`; the questions as `DisclosureGroup` /
   expandable rows; the trust links open in the in-app browser.
+- **Tablet:** nothing to place; the app never shows this page in v0.1.
 - **Re-measure on a device**: nothing until the app sells.
 
 ## Evaluation (phase 2d-ii)

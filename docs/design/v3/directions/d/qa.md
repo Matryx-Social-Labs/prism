@@ -251,3 +251,15 @@ Numbers from [`measurements/phase-2b.md`](../../measurements/phase-2b.md) (befor
   that frame, so it stands (14 chart rows, 7 chips); D's error frame is the case where both requests failed.
 - M8: closed with review L7 (the same finding): the clause comes first on screen, in the DOM and in the accessible
   name in Hindi, Kannada and Urdu.
+
+## Disposition in phase 3 (T-082, 2026-12-14)
+
+Numbers from `.context/t082-p3/findings-before.md` and `findings-after.json` (six lenses: Health, Policy and Energy
+appended to `DATA_READINGS.lenses` by a route patch, `lens=energy`; no shipped file names a sixth lens).
+
+- H2: closed in D by DESIGN.md §Material (the compact form, by fit); refuted as built, no change in phase 3. Today
+  at 1024, 1280 and 1440 with six lenses: the five (`nav.dests-nav`) are one row, 312 × 44 at y 22 to 66, inside the
+  88 px masthead (it stacked to 220 px and ran over the cover in this finding); `scrollWidth` equals the width at
+  each (1024, 1280, 1440; it was wider at 1024); the bar takes its compact form, 139 px wide (813, 1069 and 1229 to
+  its end at 952, 1208, 1368), against 107 at 1024 and 348 at 1280 and 1440 for three lenses. The six-lens
+  shots: `.context/t082-p3/shots-after2/h2-six-1024.png`, `h2-six-1440.png`.

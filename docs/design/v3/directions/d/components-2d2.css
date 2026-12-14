@@ -130,11 +130,7 @@
   .rc:has(> #pods) > .rc-acts { grid-row: 6; }
   .rc > .pbar { grid-column: 1; grid-row: 7; align-self: end; }
 }
-/* Share's status line on the story page (record.html?f=1) hangs under the top bar, so it moves nothing (R11, fix 11);
-   record.html, story.html and today.html keep their own row (F7) */
-.shell:has(.pbar) .tbar { position: relative; }
-.shell:has(.pbar) .tbar .share-st { position: absolute; top: 100%; inset-inline-end: var(--tbar-x); padding-inline: var(--s-2); }
-.shell:has(.pbar) .tbar .share-st [role="alert"] { color: var(--ink); font-weight: var(--w-strong); } /* Full episode, Invoice: the leave-site arrow points out, never mirrored (the more-link flip is for the back arrow) */
+/* Full episode, Invoice: the leave-site arrow points out, never mirrored (the more-link flip is for the back arrow) */
 
 /* ---- Read-aloud (B): a quiet Listen on the "Written by software" line; the sentence read stays ink, the rest step down ---- */
 .ra { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }

@@ -534,7 +534,7 @@
     return '<section class="end" aria-labelledby="end-h"><h2 id="end-h">' + esc(t('upToDate')) + '</h2>' +
       '<p class="facts">' + dots(figs(t('endCount', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p>' +
       '<p class="body">' + esc(t('followPrompt')) + '</p><div class="btn-row">' + UI.button(t('tellMe'), { main: true }) +
-      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + UI.shareSt + '</div></section>';
+      '</div></section>'; // Share is the top bar's (spec 06 rule 10)
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----

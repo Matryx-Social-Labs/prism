@@ -96,7 +96,8 @@ Urdu mirrors the block, the refund line (`Refund` at the left end), the choice r
 - Phone web: one column; the cancel sheet from the foot, its foot pinned.
 - Desktop web: one `component.shell.column` column at the page's start edge (as `/you`, decision 56); the cancel sheet
   centred.
-- Medium: phase 3 (R16).
+- Medium (600 to 1023, phase 3a): one 680 column centred inside the 40 margins; the cancel sheet from the foot.
+- Xlarge (from 1536): as 1440 inside the 1600 cap.
 - The app: read-only (below).
 
 ## For the mobile app
@@ -107,6 +108,7 @@ Urdu mirrors the block, the refund line (`Refund` at the left end), the choice r
   `showManageSubscriptions`, Play's subscription centre) and the store's refund flow replaces Refund.
 - **Native parts.** The block as a `List` section; the confirm in place as an inline confirmation, not an alert
   dialog; the cancel sheet as `.sheet` / `ModalBottomSheet` with its foot in the bottom safe area.
+- **Tablet:** the same read-only block in one column, as the web's medium.
 - **Re-measure on a device**: the cancel sheet's foot with `Cancel anyway` in view at the largest Dynamic Type.
 
 ## Evaluation (phase 2d-ii)

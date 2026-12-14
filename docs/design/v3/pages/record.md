@@ -15,8 +15,8 @@ outlet rating. Next the reader follows the story it belongs to, asks, shares, or
 
 ## Components
 
-**Masthead and top bar.** The wordmark and **Menu** (the five destinations in a sheet) on a phone; the full
-masthead with the five from 1024. No scope line on a record (it counts a day's list, which is not on screen); a lens
+**Masthead and top bar.** The wordmark and **Menu** (the five destinations in a sheet) on a phone; from 600 the five
+in the masthead row (medium, phase 3a), and the full masthead from 1024. No scope line on a record (it counts a day's list, which is not on screen); a lens
 says what it does here by the count ("{Lens} reading") and in the brief. Under it: "← Back to Today · k of n · Share"
 (k of n only for a happening in the edition; the one-source record is from the chart, so the middle is empty; from
 1024, where that bar spans the page, k of n stands above the headline instead, as on the cover). The
@@ -99,6 +99,14 @@ no quotes, no section; one outlet, "One source so far"; no photograph, no band.
   and Jira's issue page, content left, properties right) keep the reading in one measured column and the evidence
   beside it, so checking a source never loses the reader's place. One stretched column would put the 25 reports
   between the brief and the quotes.
+- Medium web (600 to 1023, phase 3a): the five in the masthead row, the top bar under it, the 40 margin. Under
+  47.5rem one column, and under the header a plain link "Who reported it" to the section, with no number (R5). From
+  47.5rem two tracks at 1.6 : 1 (R4): the reading beside the ledger (at least `component.shell.rail`, 264); the
+  photograph heads the ledger beside the headline and bleeds to the screen's edge, and Who reported it runs under
+  it, level with the brief's rule; with no photograph the header spans both tracks. The reading is 396 px at 768 and
+  563 at 1023. Open for the founder: beside, or one column with the link ([`../layouts/shell.md`](../layouts/shell.md)).
+- Xlarge web (from 1536): as from 1024 inside the 1600 cap; the photograph runs to the screen's edge, its credit
+  inside the cap.
 - Native app: one column on a phone, the two-column split on a tablet in landscape.
 
 ## For the mobile app
@@ -115,6 +123,8 @@ no quotes, no section; one outlet, "One source so far"; no photograph, no band.
 - **Swipe:** none of our own; the system edge-swipe is Back.
 - **Platform limits:** glass is iOS 26+; masks on a scrolling band cost a layer; a long reports list needs a
   lazy list (`List` / `LazyColumn`) with the header as its first item.
+- **Tablet upright:** the web splits from 47.5rem, so an upright iPad wide enough takes the two tracks too; whether
+  the app follows the web or keeps the landscape-only split is open (the founder's question, R4).
 - **Re-measure on a device:** the band's fade stops on OLED black; the 2 px lens rule and the lens hue on the
   label at the platform's contrast; Indic headlines in the ledger at Dynamic Type sizes; the one-source ring mark
   at 3x; 44 pt targets on the report rows.

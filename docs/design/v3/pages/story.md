@@ -29,7 +29,7 @@ The reading order is unchanged otherwise.
 ## Components
 
 **Masthead and lens bar.** The base's: on a phone the wordmark and Menu above the record's top bar (ruling 9),
-from 1024 the masthead with the five. The base prints no lens scope on a record page: a story is not the day's
+from 600 the five in the masthead row (medium, phase 3a), from 1024 the full masthead. The base prints no lens scope on a record page: a story is not the day's
 edition, so the edition's "{Lens} reads {k} of {n}" is not printed here (ruling 3).
 
 **Header (`.st-head`).**
@@ -123,6 +123,10 @@ of four digits (`5,695 developments`) wraps whole in the span line.
   The first screen holds the whole header. Not a grid of figures.
 - **No detail pane.** At rest it would repeat `Latest`, which the header already prints; the contract does not
   let Who reported it be drawn open; the width earns more as now-beside-then and the date gutter.
+- **Medium (600 to 1023, phase 3a).** The five in the masthead row, the top bar under it, the 40 margin. Under
+  47.5rem one column as the phone. From 47.5rem now | then at 7 : 5 and the days in their gutter
+  (`component.timeline.day-gutter`, 136) beside the line. No list rail under 1024.
+- **Xlarge (from 1536).** As 1440, inside the 1600 cap; nothing fills the sides.
 - **App.** As the phone, with the native top bar and the bar as the native control below.
 
 ## For the mobile app
@@ -142,5 +146,6 @@ of four digits (`5,695 developments`) wraps whole in the span line.
   "a lens never reorders".
 - **Platform limits.** Dynamic Type: the span line and both headlines scale with text size; the span wraps by item.
   Android has no system glass; the opaque bar is the design there, not a fallback.
+- **Tablet.** Now beside then where the width allows, as the web's medium; the rail only at the expanded width.
 - **Re-measure on a device.** The span line's wrap at 375 and 430; Nastaliq line height in a
   native text view; the press scale on a real finger; the bar's glass cost while the timeline scrolls.

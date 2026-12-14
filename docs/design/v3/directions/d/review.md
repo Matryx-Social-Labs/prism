@@ -285,3 +285,28 @@ Numbers from `.context/t082-2c/for-docs-3.md` (headless Chromium, one photograph
   (layouts) in DESIGN.md Open items: a fourth light-only form, the record band's shorter side ramp, to be measured on
   five or more photographs, a bright one among them. The comparison board's three forms did not fix it (their
   screenshots: `.context/t082-2c/boards/photo-form*`).
+
+## Disposition in phase 3 (T-082, 2026-12-14)
+
+Numbers from `.context/t082-p3/findings-before.md` and `findings-after.json`, and `m13*.json` (`m13.mjs`: headless
+Chromium, every photograph in `shared/data.js` on Today's cover, 21 of them).
+
+- M9: closed as built; no change. The count is 176 px at 1440 because the chosen comp sets it there
+  (`concepts/v2/4-night-glass.html`, `.dk .fig-n { font-size: 176px }`) and DESIGN.md §Type names it (`hero-d`, 11 =
+  176); the "about 250" was read off `v2/4-desktop.png`, which is not in the repo and is not the chosen comp. The
+  date already sits beside the wordmark, as DESIGN.md §Size classes says ("the wordmark with the day"): `Fri 4 Dec`
+  starts 28 px (`primitive.space.6`) after the wordmark's end (224 → 252) at 1440, the five after it. (The comp puts
+  the day after the five; DESIGN.md is the later rule.)
+- L8: closed as built; no change. `pages/today.md` places the edition line after the rows ("Then the edition line"),
+  and the chosen comp's cover has no edition line at all; README §2's "edition head" was the brief for the three
+  directions. Moving the line above the cover would push the headline and the first row down a line on every phone
+  (D-24 keeps row 2 on the first screen). It stays where it is: at 390 × 844 at y 1334, at 1440 under the rows'
+  column at y 951 of 900; the masthead carries the day.
+- M13: closed in D. In light, from 1024, Today's cover takes the record band's shorter ramps
+  (`component.photo.dissolve-band-desktop`; `tokens.css`, the `[data-theme="light"] .cv-img img` rule in the
+  expanded block). Over the 21 photographs at 1440 the share of the photograph's box shown at its own tone (within
+  0.05 luminance) went from 0.26 to 0.41 on average and the box's mean luminance from 0.643 to 0.531 (the pictures'
+  own: 0.316); the brightest (own 0.55) 0.781 → 0.703, the cover's own Amarinder Singh 0.677 → 0.534 (kept 0.19 →
+  0.34). The headline over the photograph is at least 5.14 (was 8.21) on all 21. Dark is unchanged. Medium keeps the
+  desktop cover's mask: with these ramps the headline fell to 1.73 at 1023, as built it is at least 3.9 at 1023
+  and 4.82 at 768 over the 21 (large type, 3:1).

@@ -5,8 +5,10 @@
 Navigation tells a reader where they are and gets them to the five places Prism has: Today, Stories, Search,
 Following and You. It is words, never icons alone. On a page that lists the day the five sit in the masthead; on a
 page that shows one thing (a record, a story, one happening of the edition, the End) they wait behind **Menu** on a
-phone, and a top bar gives the way back, where the reader is (`{k} of {n}`) and Share. From 1024 one masthead holds
-the wordmark, the day, the five and the lens bar, and a page with a list of its own adds a rail. The lens bar is not
+phone, and a top bar gives the way back, where the reader is (`{k} of {n}`) and Share. At medium (600 to 1023) one
+masthead row holds the wordmark, the day and the five on every page, with no Menu. From 1024 one masthead holds
+the wordmark, the day, the five and the lens bar, and a page with a list of its own adds a rail (the list rail;
+there is no navigation rail at any width). The lens bar is not
 navigation: it is specified in `lens-switch.md`, and this spec only says where it sits.
 
 ## References
@@ -28,7 +30,8 @@ File: `~/prism-program/design-refs/components/navigation.md` (9 mobile, 7 deskto
 
 **Phone and desktop.** Neither web form has a bottom tab bar: the foot of a phone belongs to the lens bar, and
 DESIGN.md allows at most two pinned bars. On a phone the five are a second masthead row (pages that list the day) or
-sit behind Menu (pages that show one thing), with the top bar under the masthead. From 1024 they join the wordmark,
+sit behind Menu (pages that show one thing), with the top bar under the masthead. At medium they share one row with
+the wordmark and the day on every page, and the lens bar keeps floating at the foot. From 1024 they join the wordmark,
 the day and the docked lens bar in one 88 px row; a rail appears at the left where a page has a list of its own.
 
 ## Anatomy
@@ -36,7 +39,7 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 | part | what it is | tokens |
 |---|---|---|
 | skip link | first in the DOM: "Skip to the content", to `main` | fill `semantic.{theme}.raised-2`, padding `primitive.space.3`, stacking `primitive.z.skip-link` |
-| masthead | not pinned; scrolls with the page | `primitive.z.masthead`; side margin `component.shell.gutter` (phone), `component.shell.page-x` (from 1024); row `min-height` `component.shell.masthead-height`, from 1024 `component.shell.masthead-height-desktop` |
+| masthead | not pinned; scrolls with the page | `primitive.z.masthead`; side margin `component.shell.gutter` (compact), `component.shell.margin-medium` (medium), `component.shell.page-x` (from 1024); row `min-height` `component.shell.masthead-height`, at medium `component.shell.masthead-height-medium`, from 1024 `component.shell.masthead-height-desktop` |
 | wordmark | one link, named by the address, "readPrism.news" | Newsreader (`primitive.fontFamily.record`), `semantic.role.row`; "Prism" `fontWeight.strong` in `ink`, "read" and ".news" `fontWeight.text` in `ink-2`; the mark at `primitive.size.icon` |
 | the day, or the scope | a status line, Today, the End and search only | `semantic.role.small`, `ink-2`; the lens name in its hue (see `lens-switch.md`) |
 | the five | a `nav` of five links | `semantic.role.ui`, `fontWeight.text`, `ink-2`; current: `fontWeight.strong`, `ink` and a 2 px ink edge, shape `primitive.radius.control`; target `primitive.size.target`; gap at least `primitive.space.2`; side padding 10 px, 4 px under 375 (no token) |
@@ -49,9 +52,9 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 ## Variants
 
 - **Masthead, a page that lists the day** (Today's cover and End, search): the wordmark and the day (or, under a
-  lens, its scope) on the first row; the five on the second row on a phone, in the same row from 1024.
+  lens, its scope) on the first row; the five on the second row on a phone, in the same row from 600.
 - **Masthead, a page that shows one thing** (a record, a story, one happening of the edition, the End): the wordmark
-  and Menu up to 1023, no scope; the five in the row from 1024.
+  and Menu under 600, no scope; the five in the row from 600, with the top bar under the masthead up to 1023.
 - **Menu**: opens a sheet holding the five, one a line (`sheet.md`). Escape closes it and returns focus to Menu.
 - **Top bar**: on a page that shows one thing. The way back is named for where it goes ("Back to Today", "Back to
   the story") and keeps the theme, the language and the lens. `{k} of {n}` only for a happening in the edition
@@ -80,18 +83,19 @@ the day and the docked lens bar in one 88 px row; a rail appears at the left whe
 
 | class | rule |
 |---|---|
-| compact-narrow | as compact, the five set closer; a destination that does not fit at its target and gap moves behind Menu, and any that fits is shown |
-| compact | masthead row (wordmark, the day) and the five's row; or wordmark and Menu, then the top bar; the lens bar floats at the foot |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
-| expanded | one row of `component.shell.masthead-height-desktop`: wordmark, the day or scope (may take two lines), the five, the lens bar docked at the end (at most `component.bar.max-width-desktop`); the rail where a page has one |
-| expanded-wide | as expanded; the scope on one line; the detail pane (`component.shell.detail`) where a screen fills it |
+| compact (under 600) | masthead row (wordmark, the day) and the five's row; or wordmark and Menu, then the top bar; the lens bar floats at the foot. Under 375 the five set closer; a destination that does not fit at its target and gap moves behind Menu, and any that fits is shown |
+| medium (600 to 1023) | one row on every page, at least `component.shell.masthead-height-medium` (3.5rem), on `component.shell.margin-medium` (40): the wordmark, the day or scope beside it, the five as words at the end; no Menu. The five move whole to a line of their own when they do not fit (measured: English and Kannada at 600; 768 at 200% text, masthead 146 high). A record or a story keeps the top bar under it. The lens bar floats at the foot; under 480 px high it takes its compact form at the row's end and nothing is pinned (measured at 844 × 390: masthead 58, 0 px pinned) |
+| expanded (1024 to 1279) | one row of `component.shell.masthead-height-desktop`: wordmark, the day or scope (may take two lines), the five, the lens bar docked at the end (at most `component.bar.max-width-desktop`); the rail where a page has one |
+| large (1280 to 1535) | as expanded; the scope on one line; the detail pane (`component.shell.detail`) where a screen fills it |
+| xlarge (from 1536) | as large, inside `component.shell.max-width` (1600) |
 
 Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grows the masthead and the top bar.
 
 ## Content rules and limits
 
-- **Never clip, never wrap, never scroll.** The five keep one line. Destinations that do not fit move behind Menu;
-  any that fits is shown, so a short word later in the row is not hidden behind a long one. None is scrolled out of
+- **Never clip, never wrap, never scroll.** The five keep one line. Under 600, destinations that do not fit move
+  behind Menu; at medium the five move whole to a line of their own (open: whether they can wrap inside that line at
+  600 with 200% text is not measured; `layout.css` allows it). Any that fits is shown, so a short word later in the row is not hidden behind a long one. None is scrolled out of
   sight. Menu's sheet always holds all five. When Following is behind Menu, its count moves onto Menu.
 - The wordmark is never cut, never "Prism" alone. The scope may take two lines; "reads {k} of {n}" never splits.
 - The way back names its destination in full; it wraps inside its control rather than shrink below the target.
@@ -110,7 +114,8 @@ Rows use `min-height`, never `height`, and text sizes are rem, so 200% text grow
   "Following, {k} stories moved", the count hidden; Menu carrying that count says the same words in its name. Menu
   is `aria-haspopup="dialog"`.
 - **Keyboard and order.** Focus order is DOM order: the skip link, the wordmark, Menu or the five (and on a page
-  that shows one thing, the top bar), then the lens bar, then `main`. The lens bar follows the masthead on every
+  that shows one thing, the top bar), then the lens bar, then `main`. Measured at 768: skip, wordmark, the five,
+  (on a record: Back, Share), the lens bar, `main`, the phone's order. The lens bar follows the masthead on every
   page, though on a phone it is drawn at the foot (README decision 5). Menu opens a modal dialog; Escape closes it
   and focus returns to Menu.
 - **Focus ring.** 2 px `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`, corners
@@ -138,6 +143,7 @@ Right:
 - Today on a phone: the wordmark and the day, then Today · Stories · Search · Following · You, Today in ink at 600.
 - A record on a phone: the wordmark and Menu, then "Back to Today · 3 of 6 · Share".
 - A story from 1024: the rail "Stories that run for days" with this story in ink and weight.
+- A record at 768: the wordmark and the five in one row, then "Back to Today · 3 of 6 · Share".
 - The skip link as the first Tab stop on every page.
 
 Wrong:
@@ -147,6 +153,7 @@ Wrong:
 - Following's count as "9+", or in mono.
 - An underline or a side stripe for the current item.
 - A pinned masthead on a phone as well as the floating lens bar.
+- A navigation rail, icons or Menu at medium (ruling R1).
 
 ## Native note
 
@@ -161,7 +168,10 @@ Wrong:
 ## Open
 
 - **The app's form of the five** (a system tab bar beside the lens bar, or the web's form) is undecided; a tab bar
-  is a second pinned bar under DESIGN.md's density limit (phase 3, app lane).
+  is a second pinned bar under DESIGN.md's density limit (app lane, T-083; [`../layouts/shell.md`](../layouts/shell.md)
+  For the mobile app).
+- **Spec 05 still allows `9+`** on Following; this spec forbids it and wins (ruling P9). Spec 05 is not edited in
+  phase 3a: for T-083.
 - **Menu in the five's row** is a bare word in the destinations' style, so it can read as a sixth destination, and
   when the current destination is behind it the row shows no current item. Its form is not decided (phase 4a, with
   the founder).
