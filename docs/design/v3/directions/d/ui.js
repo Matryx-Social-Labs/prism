@@ -819,7 +819,7 @@
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
     var st = el.nextElementSibling;
-    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert">' + esc(dt('copyFailed')) + '</span>'; };
+    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert" data-open-string="T-046">' + esc(dt('copyFailed')) + '</span>'; };
   }
   function share(el) {
     var say = shared(el);
@@ -978,6 +978,16 @@
       try { return '<div class="cell" lang="' + l + '" dir="' + P.dirOf(l) + '">' + fn(l) + '</div>'; } finally { P.params.lang = page; }
     }).join('') + '</div>';
   };
+  // One copy for ui-2d.js and ui-2d2.js (2d-ii F21): the address, the reader's text at 200%, a busy action keeping its box
+  // and word (button.md), a line said in place, the task sheet (body: markup, or a function of its title's id), a sheet swapped
+  UI.Q = new URLSearchParams(location.search);
+  if (UI.Q.get('text') === '200') document.documentElement.style.fontSize = '200%';
+  UI.BUSY_MS = 700; // D has no request: a busy state stands this long
+  UI.say = function (el, x) { el.textContent = x; el.toggleAttribute('lang', !!(x && x.en)); if (x && x.en) el.lang = 'en'; };
+  UI.busy = function (b, label) { b.dataset.idle = b.querySelector('span').textContent; b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); b.querySelector('span').textContent = label; };
+  UI.idle = function (b) { if (b.dataset.idle == null) return; b.querySelector('span').textContent = b.dataset.idle; ['data-idle', 'aria-busy', 'aria-disabled'].forEach(function (a) { b.removeAttribute(a); }); };
+  UI.task = function (pid, title, body, acts, cls) { var hid = id('ph'); return UI.panel(pid, title, typeof body === 'function' ? body(hid) : body, { acts: acts, cls: 'panel--task' + (cls ? ' ' + cls : ''), hid: hid }); };
+  UI.swapSheet = function (d, html) { var x = document.createElement('div'); x.innerHTML = html; var n = x.firstChild; d.innerHTML = n.innerHTML; d.setAttribute('aria-labelledby', n.getAttribute('aria-labelledby')); };
 
   // ---- Faces for P.ready: the families each script drawn on the page needs ----
   var SCRIPTS = [[/[A-Za-z]/, 'latin', ['Newsreader', 'Anek Latin', 'Geist Mono']], [/[ऀ-ॿ]/, 'deva', ['Noto Serif Devanagari', 'Anek Devanagari']],

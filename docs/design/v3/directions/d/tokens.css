@@ -34,6 +34,9 @@
   --mask-band-d: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
   --mask-band-d-rtl: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
   --settings-row: var(--s-3); --settings-group: var(--s-7); /* /you: a settings row's block padding; the space between its groups (R13) */
+  --transcript-max: 150px; /* a clip's transcript box: about five lines, then it scrolls itself to the word (2d-ii) */
+  --card-pad: 64px; --card-label: 44px; --card-head: 88px; --card-head-min: 40px; --card-mark: 36px; /* a share card at 1200 x 630 (2d-ii): its margin, the label and foot line (11 px at a 300 px thumbnail), the headline's first and least size, the mark (ogCard.tsx, D-25) */
+  --card-tall: 1.4; --card-ig-top: 250px; --card-ig-foot: 340px; /* 1080 x 1350 and 1920: the card's steps times this; Instagram's top and reply bars kept clear */
   --sheet-w: 520px; --sheet-anchor-w: 360px; --sheet-max-h-centred: 720px; --toast-w: 420px; --rep-gutter: 3.25rem; --node: 11px;
   /* shape */
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;

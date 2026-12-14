@@ -10,8 +10,7 @@
 (function () {
   'use strict';
   var t = P.t, U = UI.util, esc = U.esc, la = U.la, dt = UI.dt, icon = U.icon, lx = UI.lx, note = UI.note, spec = UI.spec, times = UI.times;
-  var Q = new URLSearchParams(location.search);
-  if (Q.get('text') === '200') document.documentElement.style.fontSize = '200%'; // the reader's own text at 200%
+  var Q = UI.Q, say = UI.say, busy = UI.busy, task = UI.task; // ui.js: the address (text=200 applied there), a line said, busy, the task sheet
   var S = {
     profile: 'Your profile', state: 'State', notSet: 'Not set', profession: 'Profession', subjects: 'Subjects', notSignedIn: 'Not signed in',
     languages: 'Languages', readPrismIn: 'Read Prism in', atOnce: 'Choosing one changes this page at once.', menus: 'The menus and labels.',
@@ -45,7 +44,7 @@
   var D = function () { return P.data(); };
   // spec 02: free for 5 stories. The account's address is a reserved example (F9); an incomplete entry for the invalid one (L5)
   var FREE = 5, ADDRESS = 'name@example.com', BAD_ADDRESS = 'name@';
-  var BUSY_MS = 700, PINNED_MAX = 128; // D has no request: a busy state stands this long. DESIGN Density: pinned bars together at most 128 px
+  var BUSY_MS = UI.BUSY_MS, PINNED_MAX = 128; // DESIGN Density: pinned bars together at most 128 px
   var DEVICES = ['on', 'off', 'blocked'], BOARD_NAV = ['en', 'hi']; // the board's frames pre-tick as a browser listing English and Hindi (fixed, F13)
   // The product's lists (F5): the states and UTs of /api/v1/regions (common/regions.py, by name, as StateSelect sorts
   // them) and the professions of /api/v1/professions (common/professions.py, grouped), as web ProfileEditor shows them
@@ -113,7 +112,6 @@
   // (UI.fit writes a message the page opens with SAY_MS after the draw)
   function live(cls, text, attrs) { return text ? UI.status(esc(text), cls, 'status', (attrs || '') + lx(text)) : '<p class="' + cls + '" role="status"' + (attrs || '') + '></p>'; }
   function said(text) { return live('state yo-said', text); }
-  function say(el, x) { el.textContent = x; el.toggleAttribute('lang', !!(x && x.en)); if (x && x.en) el.lang = 'en'; }
   // A switch. Gated (open: the sheet it opens; R5, F4): while the device is off or blocked, a switch that would need the
   // permission is a button that opens the explanation (or the blocked sheet), not a live switch: it never moves; its
   // stored value is drawn and is the end of its description. k names it in the state.
@@ -192,7 +190,6 @@
   }
 
   // ---- Sheets: the task sheet (tokens.css), its actions pinned at its foot, one close ----
-  function task(id, title, body, acts) { var hid = U.id('ph'); return UI.panel(id, title, body(hid), { acts: acts, cls: 'panel--task', hid: hid }); }
   function newsSheet() {
     return task('news', s('newsIn'), function (hid) { return UI.choices(null, UI.langItems(), { multi: true, chosen: ST.news, desc: s('newsInD'), titled: hid, name: 'news' }); },
       UI.button(s('save'), { main: true, attrs: ' data-save' }) + UI.button(s('cancel'), { attrs: ' data-close' }));
@@ -223,15 +220,12 @@
   }
 
   // ---- Behaviour the builders do not have ----
-  function busy(b, label) { b.dataset.idle = b.querySelector('span').textContent; b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); b.querySelector('span').textContent = label; }
   function idle(b) { // a sheet closed while busy: its action as it was (the request is dropped with the timer, F13)
     var d = b.closest('dialog'), none = b.hasAttribute('data-turn-on') && !d.querySelector('.chs input:checked');
-    b.querySelector('span').textContent = b.dataset.idle; b.removeAttribute('data-idle'); b.removeAttribute('aria-busy'); b.setAttribute('aria-disabled', String(none));
+    UI.idle(b); b.setAttribute('aria-disabled', String(none));
   }
   function swapSheet(d, html) { // the same sheet, its title, body and actions replaced; focus to the new title (spec 03, blocked)
-    var x = document.createElement('div'); x.innerHTML = html;
-    var n = x.firstChild; d.innerHTML = n.innerHTML; d.setAttribute('aria-labelledby', n.getAttribute('aria-labelledby'));
-    d.querySelector('.sec-h').focus();
+    UI.swapSheet(d, html); d.querySelector('.sec-h').focus();
   }
   function granted(root, d) { // a real grant: the sheet closes; what was turned on is said in place (R7), never a toast with a control
     var k = [].map.call(d.querySelectorAll('input:checked'), function (x) { return x.value; });

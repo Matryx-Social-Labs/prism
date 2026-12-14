@@ -7,7 +7,8 @@ DESIGN.md wins and the spec lists the difference under **Open**. Values are name
 names both themes' figures. Measured figures come from the token check (`node docs/design/v3/tokens-check.mjs`, the
 contrast table in DESIGN.md), from `system.md` §3, or from the phase 2a, 2b and 2c measurements in the repo,
 [`../measurements/phase-2a.md`](../measurements/phase-2a.md), [`../measurements/phase-2b.md`](../measurements/phase-2b.md),
-[`../measurements/phase-2c.md`](../measurements/phase-2c.md) and [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md), cited by file and section (phase 2b's fix round is
+[`../measurements/phase-2c.md`](../measurements/phase-2c.md), [`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and
+[`../measurements/phase-2d-ii.md`](../measurements/phase-2d-ii.md), cited by file and section (phase 2b's fix round is
 phase-2b §9; phase 2c's sections are cited by name, its fix round is "Fix round").
 The page behaviour notes in [`../pages/`](../pages/) are reused, never restated differently.
 
@@ -44,12 +45,18 @@ The page behaviour notes in [`../pages/`](../pages/) are reused, never restated 
 | [`settings-row.md`](settings-row.md) | the row of `/you` and its ledger: onward, switch, select at once, Change, fact, state line, choice rows at once, Sign out | 2d-i | written |
 | [`language-picker.md`](language-picker.md) | spec 04's two questions: the onboarding step, the `/you` rows, the `Read the news in` sheet | 2d-i | written |
 | [`notification-explanation.md`](notification-explanation.md) | spec 03's offer, the explanation sheet and its blocked and email forms, the state on `/you` | 2d-i | written |
+| [`plan-card-and-paywall.md`](plan-card-and-paywall.md) | `/plus`'s plan rows, the wall where a free allowance ends, the upgrade sheet, the plan on `/account`, cancelling | 2d-ii | written |
+| [`audio-player.md`](audio-player.md) | podcast clips with their transcript, Now playing, read-aloud | 2d-ii | written |
+| [`share-card.md`](share-card.md) | Share and its status line; the record, quote, story and brand cards | 2d-ii | written |
 
-Phase 2c's nine partly built components and phase 2d-i's three new ones are written; their measurements are in
-[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and the `/you` page's behaviour in
-[`../pages/settings.md`](../pages/settings.md). Later batches add rows here and follow the template below.
+Phase 2c's nine partly built components and phase 2d's six new ones are written; their measurements are in
+[`../measurements/phase-2d-i.md`](../measurements/phase-2d-i.md) and
+[`../measurements/phase-2d-ii.md`](../measurements/phase-2d-ii.md), and the pages' behaviour in
+[`../pages/settings.md`](../pages/settings.md), [`../pages/plus.md`](../pages/plus.md),
+[`../pages/account.md`](../pages/account.md) and [`../pages/record.md`](../pages/record.md). Later batches add rows
+here and follow the template below.
 
-## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c and 2d-i, and their fix rounds)
+## Decisions every spec carries (orchestrator, phases 2a, 2b, 2c, 2d-i and 2d-ii, and their fix rounds)
 
 These are rules, not proposals; DESIGN.md states each one first, and each spec repeats the ones that touch it.
 
@@ -269,6 +276,111 @@ Phase 2d-i, fix round after the reviews (rulings F1 to F15, 2026-12-12):
 58. **A page heading is the record voice** (F15): the `h1` of a page (`You`, `Your languages`) is Newsreader, as on
     every D page; nothing else on these pages is serif. Amends the ruling "only the `You` heading" to "only page
     headings". The same ruling has Theme's change announced in a status line (Open: string for T-046).
+
+Phase 2d-ii (orchestrator rulings R1 to R21 and the critic's hybrid, 2026-12-12; founder's answers to requests
+20261212-175152 and 20261212-182324, 2026-12-14):
+
+59. **No accent and no selling devices** (R1, R2). The main action is filled ink; links are ink with the one underline
+    set. No eyebrow, no `Recommended` or `Launch offer` badge, no dashed box, no faded sold-out row, no segmented
+    Monthly/Yearly switch: plans are single choice rows, founding first while it is sold, with no badge; sold out is a
+    state line; `Launch offer` is a plain line of facts ([`plan-card-and-paywall.md`](plan-card-and-paywall.md)).
+60. **A price is the text voice at `primitive.fontSize.5`**, 600 on the chosen row, never the record voice and never
+    the hero (R3, hybrid row 1): the large figure means outlets.
+61. **`/plus` is one choice and one action** (hybrid row 2): on a phone three plan rows and one filled action whose
+    label follows the chosen row; from 1024 paid beside Free in two columns with a hairline between. No comparison
+    table (hybrid row 3).
+62. **The renewal sentence stands directly above the main action**: the total, GST and renewal in one sentence, in
+    every state (decision 75). In the
+    upgrade sheet it is pinned at the foot with the action and `Not now`; when that foot would take more than half the
+    sheet (320 × 640 at 200% text) the whole sheet scrolls as one, `Not now` right after the accept: never the accept
+    pinned alone (R19).
+63. **A wall stands in the place of what stopped** (hybrid row 4): a state line with the count, one sentence and two
+    outlined buttons of equal width; the story stays readable, nothing is blurred, the count takes no hue while the
+    reading is locked. The upgrade sheet it opens has the checked gains, one line of links, no count line and no price
+    figure; `Plus opens soon` is a disabled action with its reason and the monthly row's own line (total, GST,
+    renewal) without "today" (hybrid row 5).
+64. **The plan on `/account` is a heading, a state line and the one action the state allows** (hybrid row 6): `Refund`
+    on its window's line, `Cancel` last, outlined, alone under a hairline; `Payments` under it; no payment-method row
+    (R20). Past due says the grace sentence once, in the alert.
+65. **A destructive verb is outlined or quiet, never filled** (`Cancel`, `Refund`, `Yes, cancel`, `Yes, refund`,
+    `Cancel anyway`). Yearly confirms in place; monthly opens the cancel sheet, whose reasons are optional choice rows,
+    whose offer is a sentence and a hug-width outlined button in the body, and whose `Cancel anyway` is pinned, full
+    width, outlined (hybrid row 7). As CancelSheet.tsx: `Too expensive` earns `Switch to yearly`; every other reason
+    earns the pause block (its not-available sentence while pausing is off), and `Missing something` shows its field
+    and then that sentence (amended by the fix round, F17).
+66. **Clips are a list with the playing clip open in place** (hybrid row 8): its transcript in the text voice, the word
+    now lit by an ink step only (not said `ink-3`, said `ink-2`, now `ink`), never by weight or hue; the show's art
+    at the target's size (in D the monogram: decision 81); no skip, no speed. Clips are live (request
+    20261212-175152): the section is a first-class part of the story page (placement: decision 76).
+67. **Now playing takes the action bar's place on a phone** (R6, hybrid row 9): two lines, the show's name (decision
+    80) and `{m:ss} of {m:ss}`, no episode title; with the lens bar at most 128 px; unpinned past 128 px (200% text) and under
+    480 px high; `Ask · {n} reports` returns when it stops. From 1024 it docks at the reading column's foot at the
+    column's width, only while audio plays.
+68. **Read-aloud is a quiet `Listen` at the end of `Written by software from {k} reports.`** (hybrid row 10): `{n}
+    sentences · read aloud` (the synthetic voice's label, R13); speaking, `Pause` · `Stop` · `{i} / {n}`, the sentence
+    read in `ink` and the rest in `ink-2`. One thing plays at a time (decision 82). Narration's controls are in one
+    place: on that line while it is on screen, in Now playing once it scrolls off.
+69. **In Urdu a player's row mirrors and its transport does not** (R14): play, next, the times and the progress line
+    stay left to right.
+70. **Share is on a page once, in the top bar; its status line hangs under the bar and moves nothing** (R11, hybrid
+    row 12): `Link copied` in a `role="status"`, a failure in a `role="alert"`; the phone's action bar holds Ask alone.
+    In D the hanging line is scoped to the story page (`record.html?f=1`); `record.html` without `f`, story and today
+    stay as on origin/dev until phase 3 (amended by the fix round, F7).
+71. **Share cards are dark, in v3 words, with no photograph** (R4, R5, R9, R17; request 20261212-182324 answered
+    `dark`): the headline fitted from `component.card.head` (88) down to `.head-min` (40), its label tight under it,
+    one foot row of `Reported by {k} outlets in {l} languages` (or `One source so far` with its ring) and the wordmark;
+    no bar, no slot colour, no `[n]`, no `Verified`, no capitals as labels. A quote is whole or the card is the
+    record's (R10). Record, quote, story and brand cards now; entity, state and day cards in phase 4a.
+72. **Strings no source gives are the designers' working words marked `data-open-string`** (R20) and listed in each
+    spec's Open for T-046; `{date}`, `{ago}` and `{graceUntil}` are filled from the fixture's day.
+73. **The story's 2d-ii parts are drawn on `record.html?f=1`** (the build's departure): the live `/story/{id}` is D's
+    record page; `record.html` without `f` is unchanged and `story.html` stays the thread page.
+74. **Nine tokens**: `component.clip.transcript-max` (150) and `component.card.pad` (64), `.label` (44), `.head` (88),
+    `.head-min` (40), `.mark` (36), `.tall` (1.4), `.ig-top` (250), `.ig-foot` (340).
+
+Phase 2d-ii, fix round after the reviews (rulings F1 to F25, 2026-12-14):
+
+75. **Renewal is stated in every state and tied to the action** (F1, amends 62 and 63). Every plan row's own line
+    states the total with GST and the renewal (founding's `Renews at ₹999 a year until you cancel. 7-day full
+    refund.`, yearly's and monthly's `Renews until you cancel.`). The sentence above the main action is drawn in every
+    state: ready, `{price} today, then …`; checkout not ready, the chosen row's own line (only "today" goes); hidden
+    once paid. Every buy action, enabled, busy, signed out or disabled, is `aria-describedby` that sentence, so a
+    keyboard or screen-reader user hears the renewal at the button (3.3.4). The cancel sheet's `Switch to yearly`
+    (a new yearly plan) prints the yearly row's own line above it and is described by it and its sentence. Every
+    paying action is drawn by one function (`payBtn`, `ui-2d2.js`) that will not draw it without its terms
+    ([`plan-card-and-paywall.md`](plan-card-and-paywall.md)).
+76. **Clips come right after the brief, and the story's top lines say so** (F4; the founder's answer to request
+    20261212-175152, clips live and first-class). At every width `From podcasts` follows the brief, before the exact
+    words, the story, Follow and Ask. The record's head line carries the product's `Heard on {n} shows` (ChartRow's
+    string, with the headphones icon) as a link down to the section; T-083's feed rows keep the same words. No new
+    string ([`audio-player.md`](audio-player.md)). PRISM-198 gates the clip build in the product, not this spec.
+77. **Play is named, not pressed** (F11). Play's name changes with its word, `Play the clip from {show}` / `Pause the
+    clip from {show}`, and it carries no `aria-pressed`; buffering puts the visible `Loading…` in the name, with
+    `aria-busy`.
+78. **Audio speaks through one persistent status** (F10). One `role="status"` and one `role="alert"` sit in the clip
+    section from load; they are written only on start, pause, resume, stop, the next clip starting and the end, and
+    the alert only on a failure. Never per sentence or per second: counts and times are plain text. Controls are drawn
+    once and updated in place.
+79. **The lit word and sentence change instantly** (F14), with no transition in any mode (brief §3.8). A second,
+    non-colour cue on the lit sentence is not added now; phase 4a's low-vision and screen-reader pass decides it
+    (F24).
+80. **Now playing is never icon-only and shows the show's name only** (F13, F23, amends 67). Under 300 px of bar width
+    `Next clip` leaves the bar (it stays on the clip rows) and `Pause` keeps its word. The bar's first line is the
+    show's name alone, wrapping, never cut; the publisher stays on the clip row. That keeps the two pinned bars within
+    128 px in Urdu and with long names.
+81. **D draws a monogram instead of outside art** (F16, amends 66). A design page requests nothing from another server
+    and copies no publisher's image; the product keeps `ClipShow.art_url`.
+82. **One thing plays at a time** (F10). Starting a clip stops narration; `Listen` pauses a clip. Every timer is held
+    and cleared on pause, next, the end and leaving the page.
+83. **Live regions are present at load** (F12, F15). Every status and alert is in the page from load and empty, kept
+    out of the layout by `position: absolute`, never `display: none` (the payment line, the cancel sheet's offer, the
+    busy line, the paid line, the audio's status and alert). A success is a status, never the alert (`You're on
+    Plus. …`). A busy word is said once in a hidden status. A line drawn with the page (past due) is plain text, not
+    an alert.
+84. **Focus never falls to the page's body** (F9). When the focused control goes, focus moves to the control that
+    replaces it or to the nearest one that does the same job: `Next clip` onto the last clip to the bar's `Pause`;
+    `Try again` to the row's play control; the bar going to the clip's play control; paid on `/plus` to `Your plan`;
+    `Keep listening` keeps it.
 
 ## Size classes
 

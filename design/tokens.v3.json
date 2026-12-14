@@ -457,6 +457,19 @@
       "row": { "$type": "dimension", "$value": "{primitive.space.3}", "$description": "/you: a settings row's block padding (12 px); rows abut, a hairline between them.", "$extensions": { "prism": { "css-var": "--settings-row" } } },
       "group": { "$type": "dimension", "$value": "{primitive.space.7}", "$description": "/you: the space above each group's section rule (40 px).", "$extensions": { "prism": { "css-var": "--settings-group" } } }
     },
+    "clip": {
+      "transcript-max": { "$type": "dimension", "$value": { "value": 150, "unit": "px" }, "$description": "2d-ii: a clip's transcript box, about five lines; past it the box scrolls itself to the lit word.", "$extensions": { "prism": { "css-var": "--transcript-max" } } }
+    },
+    "card": {
+      "pad": { "$type": "dimension", "$value": { "value": 64, "unit": "px" }, "$description": "2d-ii: a share card's margin at 1200 x 630.", "$extensions": { "prism": { "css-var": "--card-pad" } } },
+      "label": { "$type": "dimension", "$value": { "value": 44, "unit": "px" }, "$description": "2d-ii: a card's label and foot line (whose headline, the count sentence, the address): 11 px at a 300 px thumbnail, the floor.", "$extensions": { "prism": { "css-var": "--card-label" } } },
+      "head": { "$type": "dimension", "$value": { "value": 88, "unit": "px" }, "$description": "2d-ii: a card headline's first size; fitted down by 2 px to card.head-min.", "$extensions": { "prism": { "css-var": "--card-head" } } },
+      "head-min": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$description": "2d-ii: a card headline's least size; past it the line count is what it is.", "$extensions": { "prism": { "css-var": "--card-head-min" } } },
+      "mark": { "$type": "dimension", "$value": { "value": 36, "unit": "px" }, "$description": "2d-ii: the mark on a 1200 x 630 card (ogCard.tsx, kept by D-25).", "$extensions": { "prism": { "css-var": "--card-mark" } } },
+      "tall": { "$type": "number", "$value": 1.4, "$description": "2d-ii: at 1080 x 1350 and 1080 x 1920 a card's steps are its 1200 x 630 steps times this.", "$extensions": { "prism": { "css-var": "--card-tall" } } },
+      "ig-top": { "$type": "dimension", "$value": { "value": 250, "unit": "px" }, "$description": "2d-ii: Instagram's top bar on a 1080 x 1920 story, kept clear.", "$extensions": { "prism": { "css-var": "--card-ig-top" } } },
+      "ig-foot": { "$type": "dimension", "$value": { "value": 340, "unit": "px" }, "$description": "2d-ii: Instagram's reply bar on a 1080 x 1920 story, kept clear.", "$extensions": { "prism": { "css-var": "--card-ig-foot" } } }
+    },
     "toast": {
       "width": { "$type": "dimension", "$value": { "value": 420, "unit": "px" }, "$description": "A toast's most width.", "$extensions": { "prism": { "css-var": "--toast-w" } } },
       "shift": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "prism": { "css-var": "--toast-shift", "overrides": { "reduced-motion": "0px" } } } }
