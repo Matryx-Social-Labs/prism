@@ -17,7 +17,9 @@ call reads a cache its own warm-up filled. A call cut off (Ctrl-C, a cancelled t
 budget reserves the ceiling per call in flight. After a hard kill (kill -9), read the provider's
 activity page before resuming, because calls in flight were paid and never written.
 
-Same model, provider pin, max_tokens, REASONING_OFF and text slice as enrichment/consumer.py.
+Same model, provider pin, REASONING_OFF and text slice as enrichment/consumer.py, and its
+extract_call_limits() (cap, retries, runaway guard): `run` refuses unless PRISM_RUNAWAY_GUARD=on, so
+every arm is measured through the call path production uses once the guard is on (T-012-b).
 The model is prism_model_extract only: production sends sports, entertainment, health and science
 to prism_model_extract_light, which the bench does not measure. Every attempt's tokens, cached tokens, cost, provider and served model are kept, as is the
 validated output, so the report (and the label sheet) can be replayed after enrichment/facts.py
@@ -69,7 +71,7 @@ from common.config import get_settings
 from common.db import session_scope
 from common.llm import REASONING_OFF, _prune_schema_props, structured_chat
 from common.observability import _load_fallback, _LocalPrompt
-from enrichment.consumer import MAX_EXTRACT_CHARS
+from enrichment.consumer import MAX_EXTRACT_CHARS, extract_call_limits
 from enrichment.fulltext import retrieve_fulltext
 from enrichment.schemas import FACT_FIELDS, ArticleExtraction
 from ingestion.rss import _client, _entry_datetime, _strip_html
@@ -77,7 +79,6 @@ from ingestion.rss import _client, _entry_datetime, _strip_html
 DEFAULT_DIR = Path.home() / "prism-bench" / "extract-facts"
 BASE_DIR = Path(__file__).parent / "bench_extract_facts_base"
 TRACE = "bench-extract-facts"
-MAX_TOKENS = 6000  # enrichment/consumer.py
 CEILING_USD = 0.01
 WARMUP_TRIES = 3
 SMALL_N = 30  # below this a share is printed as "k of n"
@@ -348,6 +349,7 @@ class Runner:
             return None
         self.in_flight += 1
         attempts: list[dict] = []
+        limits = extract_call_limits()
         t0 = time.monotonic()
 
         def record(output: dict | None, error: str | None) -> dict:
@@ -356,14 +358,14 @@ class Runner:
                 "arm": arm, "model": self.model, "providers": self.providers, "warmup": warmup,
                 "ok": output is not None, "error": error, "secs": round(time.monotonic() - t0, 2),
                 "attempts": attempts, "output": output, "at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "rev": self.rev, "prefix_sha": prefix_sha(arm),
+                "rev": self.rev, "prefix_sha": prefix_sha(arm), "runaway_guard": limits["runaway_guard"],
             }
             self.spent += charged(row, self.ceiling)
             _append(self.path, [row])
             return row
 
         try:
-            output, error = await self._extract(arm, article, attempts)
+            output, error = await self._extract(arm, article, attempts, limits)
         except BaseException as e:
             record(None, f"interrupted: {type(e).__name__}")
             raise
@@ -371,7 +373,8 @@ class Runner:
             self.in_flight -= 1
         return record(output, error)
 
-    async def _extract(self, arm: str, article: dict, attempts: list[dict]) -> tuple[dict | None, str | None]:
+    async def _extract(self, arm: str, article: dict, attempts: list[dict],
+                       limits: dict) -> tuple[dict | None, str | None]:
         """(validated output, None) or (None, the error); every attempt lands in `attempts`."""
         output_model, prompt, prune = ARMS[arm]
         _ATTEMPTS.set(attempts)
@@ -381,8 +384,8 @@ class Runner:
                 model=self.model,
                 messages=prompt.compile(title=article["title"], source=article["source"],
                                         published_at=str(article["published_at"] or "unknown"), text=article["text"]),
-                output_model=output_model, trace_name=TRACE, max_tokens=MAX_TOKENS, reasoning=REASONING_OFF,
-                providers=self.providers, prune_fields=prune,
+                output_model=output_model, trace_name=TRACE, reasoning=REASONING_OFF,
+                providers=self.providers, prune_fields=prune, **limits,
             )
             output = extraction.model_dump(mode="json")
         except Exception as e:  # noqa: BLE001 — the failure IS the measurement
@@ -461,6 +464,10 @@ async def run(args: argparse.Namespace) -> int:
     settings = get_settings()
     if settings.llm_provider == "openrouter" and not settings.openrouter_api_key:
         print("  OPENROUTER_API_KEY is empty: no model can be called from this workspace.")
+        return 2
+    if settings.prism_runaway_guard != "on":
+        print("  PRISM_RUNAWAY_GUARD is not `on`: the bench measures the guarded call path only (T-012-b). "
+              "Run again with PRISM_RUNAWAY_GUARD=on.")
         return 2
     if settings.prism_model_extract_light != settings.prism_model_extract:
         print(f"  production sends sports, entertainment, health and science to {settings.prism_model_extract_light}; "

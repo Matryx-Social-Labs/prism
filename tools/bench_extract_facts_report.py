@@ -12,6 +12,7 @@ from pathlib import Path
 
 from enrichment import facts
 from enrichment.claims import verify_claims
+from enrichment.consumer import EXTRACT_MAX_TOKENS_GUARDED
 from enrichment.schemas import (
     ARTICLE_FORMS,
     EVENT_TYPES,
@@ -22,6 +23,9 @@ from tools.bakeoff_extract import slugs
 from tools.bench_extract_facts import BIASES, RESAMPLES, SEED, SMALL_N, _read, interrupted
 
 # --- report --------------------------------------------------------------------
+
+# A row written before the bench stored its guard: the bench then called structured_chat unguarded.
+GUARD_UNKNOWN = "unknown (before the field; ran unguarded)"
 
 
 def share(k: int, n: int) -> str:
@@ -85,7 +89,8 @@ def _calls_table(calls: list[dict]) -> None:
 
 
 def _tokens_table(calls: list[dict]) -> None:
-    print("\n  TOKENS p50 / p95 / p99 (prompt, cached: first attempt; output, cost: all attempts summed)")
+    print("\n  TOKENS p50 / p95 / p99 (prompt, cached: first attempt; output, cost: all attempts summed; "
+          f"largest = one finished reply's output, against the guarded cap {EXTRACT_MAX_TOKENS_GUARDED})")
     for scope, rows in _scopes(calls):
         for arm, rs in _by_arm(rows).items():
             paid = [r for r in rs if r["attempts"]]
@@ -96,7 +101,9 @@ def _tokens_table(calls: list[dict]) -> None:
                 "cost": [_cost(r) for r in paid if not _unpriced(r)],
             }
             cells = "  ".join(f"{k} {pctl(v, .5)} / {pctl(v, .95)} / {pctl(v, .99)}" for k, v in columns.items())
-            print(f"  {scope:4} {arm:4} n={len(paid)}  {cells}{_unpriced_note(sum(map(_unpriced, paid)))}")
+            finished = [a["output_tokens"] for r in paid for a in r["attempts"] if a["finish_reason"] == "stop"]
+            print(f"  {scope:4} {arm:4} n={len(paid)}  {cells}  largest {max(finished, default='-')} "
+                  f"(n={len(finished)} finished){_unpriced_note(sum(map(_unpriced, paid)))}")
 
 
 def modal_cached(rows: list[dict]) -> int:
@@ -211,7 +218,7 @@ def _mean(values: list[float]) -> str:
 
 def _cost_table(calls: list[dict]) -> None:
     print("\n  COST (USD: mean per ok call, per call ok or failed; cached/prompt = sum over sum of first attempts; "
-          "paired ratio = sum over sum, bootstrap 95%)")
+          "length-cut = first attempts cut at the output cap, runaways; paired ratio = sum over sum, bootstrap 95%)")
     for scope, rows in _scopes(calls):
         for arm, rs in _by_arm(rows).items():
             ok = [_cost(r) for r in rs if r["ok"] and not _unpriced(r)]
@@ -219,8 +226,10 @@ def _cost_table(calls: list[dict]) -> None:
             firsts = [r["attempts"][0] for r in rs if r["attempts"]]
             prompt = sum(a["prompt_tokens"] for a in firsts)
             cached = f"{sum(a['cached_tokens'] for a in firsts) / prompt:.3f}" if prompt else "-"
+            cut = sum(a["finish_reason"] == "length" for a in firsts)
             print(f"  {scope:4} {arm:4} mean {_mean(ok)} (n={len(ok)})  per call {_mean(every)} (n={len(every)})  "
-                  f"cached/prompt {cached} (n={len(firsts)}){_unpriced_note(len(rs) - len(every))}")
+                  f"cached/prompt {cached} (n={len(firsts)})  length-cut {share(cut, len(firsts))}"
+                  f"{_unpriced_note(len(rs) - len(every))}")
         mix = "  unweighted (sample mix, not production's language share)" if scope == "all" else ""
         for arm, ref in COST_PAIRS:
             p, e = paired(rows, arm, ref), paired(rows, arm, ref, keep=_every)
@@ -371,6 +380,7 @@ def _provenance(rows: list[dict]) -> None:
     revs = sorted({r.get("rev") or "unknown" for r in rows})
     print(f"  ran {span}{undated}  calls per arm {dict(Counter(r['arm'] for r in rows))}  revs {revs}")
     for arm, rs in _by_arm(rows).items():
+        print(f"  {arm}: runaway guard {dict(Counter(r.get('runaway_guard', GUARD_UNKNOWN) for r in rs))}")
         shas = sorted({r.get("prefix_sha") or "unknown" for r in rs})
         if len(shas) > 1:
             print(f"  WARNING {arm}: {len(shas)} instruction+schema prefixes {[x[:8] for x in shas]}: outputs from "

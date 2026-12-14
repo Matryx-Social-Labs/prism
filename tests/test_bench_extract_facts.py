@@ -17,6 +17,11 @@ import pytest
 
 from common.config import get_settings
 from common.llm import REASONING_OFF, reasoning_payload
+from enrichment.consumer import (
+    EXTRACT_MAX_RETRIES_GUARDED,
+    EXTRACT_MAX_TOKENS_GUARDED,
+    extract_call_limits,
+)
 from enrichment.facts import verify_facts
 from enrichment.schemas import FACT_FIELDS, SharedExtraction
 from tools import bench_extract_facts as bench
@@ -48,6 +53,15 @@ class FakeLLM:
         self.seen.append(kwargs)
         await asyncio.sleep(0)  # let the other article tasks interleave, as a real call does
         return self.reply(len(self.seen) - 1, kwargs)
+
+
+@pytest.fixture(autouse=True)
+def _guard_on(monkeypatch):
+    """`run` refuses without PRISM_RUNAWAY_GUARD=on, so every call here is made as the bench makes it."""
+    monkeypatch.setenv("PRISM_RUNAWAY_GUARD", "on")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture
@@ -109,10 +123,28 @@ async def test_each_arm_shows_the_model_its_own_schema_and_prefix(arm, tmp_path,
     assert shared & FACT_FIELDS == (FACT_FIELDS if arm == "on" else set())
     assert ("ExtractedImpact" in schema["$defs"]) is (arm == "base"), "production at 2d8e2e1 still sent the orphan"
     assert kw["response_format"]["json_schema"]["name"] == "ArticleExtraction"
-    assert kw["max_tokens"] == 6000 and kw["name"] == bench.TRACE
+    assert kw["max_tokens"] == EXTRACT_MAX_TOKENS_GUARDED and kw["name"] == bench.TRACE
     assert kw["model"] == MODEL
     assert kw["extra_body"]["reasoning"] == reasoning_payload(MODEL, REASONING_OFF)
     assert kw["extra_body"]["provider"]["order"] == PIN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["base", "off", "on", "base2"])
+async def test_every_arm_runs_through_extractions_guarded_call_limits(arm, tmp_path, fake):
+    # T-012-b: the cost gate is read through the call path production uses once the guard is on.
+    llm = fake(lambda n, kw: _resp("not json", finish="length"))
+
+    with bench.captured_usage():
+        row = await _runner(tmp_path).call(arm, _article(0))
+
+    assert extract_call_limits() == {"max_tokens": EXTRACT_MAX_TOKENS_GUARDED,
+                                     "max_retries": EXTRACT_MAX_RETRIES_GUARDED, "runaway_guard": "on"}
+    assert {kw["max_tokens"] for kw in llm.seen} == {EXTRACT_MAX_TOKENS_GUARDED}
+    assert len(row["attempts"]) == len(llm.seen) == EXTRACT_MAX_RETRIES_GUARDED
+    assert llm.seen[1]["messages"] == llm.seen[0]["messages"], "the first length cut is retried clean"
+    assert llm.seen[2]["messages"] != llm.seen[1]["messages"], "a second cut is fed back"
+    assert row["runaway_guard"] == "on" and not row["ok"]
 
 
 @pytest.mark.asyncio
@@ -158,7 +190,8 @@ def test_the_rev_is_unknown_when_git_fails(monkeypatch):
 
 def _settings(**kw) -> SimpleNamespace:
     return SimpleNamespace(**{"llm_provider": "openrouter", "openrouter_api_key": "k", "prism_model_extract": "m/full",
-                              "prism_model_extract_light": "m/full", "prism_extract_providers": "p/one, p/two", **kw})
+                              "prism_model_extract_light": "m/full", "prism_extract_providers": "p/one, p/two",
+                              "prism_runaway_guard": "on", **kw})
 
 
 def _run_args(tmp_path) -> SimpleNamespace:
@@ -181,6 +214,20 @@ def test_run_builds_the_runner_from_the_production_settings(light, monkeypatch, 
     assert (built[0].model, built[0].providers) == ("m/full", ["p/one", "p/two"])
     said = "this bench uses prism_model_extract (m/full) only" in capsys.readouterr().out
     assert said is (light != "m/full")
+
+
+@pytest.mark.parametrize("guard", ["off", "shadow"])
+def test_run_refuses_unless_the_runaway_guard_is_on(guard, monkeypatch, tmp_path, capsys):
+    built = []
+
+    async def execute(runner, articles, arms, concurrency):
+        built.append(runner)
+
+    monkeypatch.setattr(bench, "get_settings", lambda: _settings(prism_runaway_guard=guard))
+    monkeypatch.setattr(bench, "execute", execute)
+
+    assert asyncio.run(bench.run(_run_args(tmp_path))) == 2
+    assert built == [] and "PRISM_RUNAWAY_GUARD is not `on`" in capsys.readouterr().out
 
 
 # --- usage -----------------------------------------------------------------------
@@ -268,8 +315,8 @@ async def test_a_failed_call_is_charged_what_its_attempts_cost_when_that_passes_
     with bench.captured_usage():
         row = await runner.call("on", _article(0))
 
-    assert not row["ok"] and [a["cost"] for a in row["attempts"]] == [0.008, 0.008]
-    assert runner.spent == pytest.approx(0.016)
+    assert not row["ok"] and [a["cost"] for a in row["attempts"]] == [0.008] * EXTRACT_MAX_RETRIES_GUARDED
+    assert runner.spent == pytest.approx(0.008 * EXTRACT_MAX_RETRIES_GUARDED)
 
 
 @pytest.mark.asyncio
@@ -630,6 +677,33 @@ def test_the_cost_table_prints_every_pair_per_call_cost_and_the_cached_share(tmp
     get_settings.cache_clear()
 
 
+def test_the_report_counts_runaways_the_largest_finished_reply_and_the_guard(tmp_path, capsys):
+    # T-012-b: a runaway is a FIRST attempt cut at the cap; "largest" is read on finished replies only.
+    cut = {**_call("x", "on", 0.002)["attempts"][0], "output_tokens": 4000, "finish_reason": "length"}
+
+    def done(tokens: int) -> dict:
+        return {**cut, "output_tokens": tokens, "finish_reason": "stop"}
+
+    bench._append(tmp_path / "articles.jsonl", [_article(0), _article(1)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "base", 0.001),  # written before the bench stored its guard
+        {**_call("a1", "base", 0.001), "runaway_guard": "on", "attempts": [done(900), cut]},  # a later cut
+        {**_call("a0", "on", 0.001), "runaway_guard": "on", "attempts": [cut, done(3100)]},
+        {**_call("a1", "on", 0.001), "runaway_guard": "on", "attempts": [done(2500)]},
+    ])
+
+    rep.report(tmp_path)
+
+    lines = capsys.readouterr().out.splitlines()
+    assert "  base: runaway guard {'unknown (before the field; ran unguarded)': 1, 'on': 1}" in lines
+    assert "  on: runaway guard {'on': 2}" in lines
+    cost = {x.split()[1]: x for x in lines if x.startswith("  all ") and " mean " in x}
+    assert "length-cut 0 of 2" in cost["base"] and "length-cut 1 of 2" in cost["on"]
+    tokens = {x.split()[1]: x for x in lines if x.startswith("  all ") and " n=" in x and "prompt " in x}
+    assert "largest 900 (n=2 finished)" in tokens["base"] and "largest 3100 (n=2 finished)" in tokens["on"]
+    get_settings.cache_clear()
+
+
 def test_the_served_fields_compare_each_pair_on_the_articles_both_ran(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(rep, "verify_claims", lambda claims, text, lang: (claims[:1], {}))  # keeps one
     quote = [{"speaker": "A", "quote_text": "we will rebuild the bridge"}]
@@ -701,8 +775,8 @@ def test_report_counts_unpriced_rows_and_calls_without_an_article(tmp_path, caps
     rep.report(tmp_path)
 
     out = capsys.readouterr().out
-    assert "all  on   mean 0.00200 (n=1)  per call 0.00200 (n=1)  cached/prompt 0.000 (n=3)  unpriced left out: 2" in out
-    assert "cost 0.002 / 0.002 / 0.002  unpriced left out: 2" in out  # counted as 0 the p50 would be 0.0
+    assert "all  on   mean 0.00200 (n=1)  per call 0.00200 (n=1)  cached/prompt 0.000 (n=3)  length-cut 0 of 3  unpriced left out: 2" in out
+    assert "cost 0.002 / 0.002 / 0.002  largest 50 (n=3 finished)  unpriced left out: 2" in out  # counted as 0 the p50 would be 0.0
     assert "1 calls whose article is not in articles.jsonl" in out
     assert "all  identifier proposed 0 in 2 articles" in out
     get_settings.cache_clear()
