@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.143] - 2026-12-14
+
+### Added — a judged set of 100 search queries and a bench for search, before search changes (T-037 phase 1)
+- **`tools/gold_search.jsonl`: 100 queries, each with the production record it should find.** 50 English and 10
+  each in Hindi, Kannada, Malayalam, Tamil and Odia (the five Indian languages with most records in a
+  6,000-record sample). No reader searches are logged, so the queries are written by a model from sampled
+  records and say so in `provenance`; a reader of each language has been asked to check the 50 Indian-language
+  ones. Kinds: 30 known-item, 33 entity, 37 cross-language.
+- **`uv run python -m tools.search_bench`** runs today's search for each query as the site does (the route's
+  word split, a page of 30, the story grouping), read-only, and prints MRR@10 overall, by language and by kind
+  with n beside each, the unjudged results (counted as misses), failed runs, and p50/p95 with the statements a
+  search issues and the round trip to the database. `--dump-unjudged` writes the results nobody has judged,
+  with the question to ask; `--apply-judgements` takes the answers back into the set.
+- **No number yet.** The read-only production role cannot read `event_listing`, which search joins; the bench
+  stops and says so. The baseline is recorded when the grant is made.
+- No change to search, the API or the web: the route's word split and default page size moved into names the
+  bench shares.
+
 ## [0.0.141.141] - 2026-12-14
 
 ### Added — a fetched page's own structured article body, and two publishers' site furniture removed, behind `PRISM_FETCH_QUALITY` (T-029)
