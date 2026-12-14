@@ -1,5 +1,8 @@
 """The search route's SQL (api/routes/search.py). Moved out of the route module (T-031)."""
 
+import uuid
+from datetime import datetime
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,13 +14,46 @@ from common.stories import boundary_status
 
 # Two matches in one story make a group; a lone match stays a row of its own.
 SEARCH_GROUP_MIN = 2
+# The first page's two short lists: the names and the story labels holding the phrase.
+SEARCH_PEOPLE_MAX = 5
+SEARCH_STORY_MATCHES_MAX = 5
+# The best-ordered names checked for a listed record, of which SEARCH_PEOPLE_MAX are kept.
+SEARCH_PEOPLE_WINDOW = 50
+
+# A search cursor: (tier, the listing's last_updated_at, id) of the last row served.
+Cursor = tuple[int, datetime, uuid.UUID]
 
 
 def contains(typed: str) -> str:
     return f"%{like_literal(typed)}%"
 
 
-async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
+def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | None,
+               lang: str | None) -> tuple[str, str, dict]:
+    """(more ON-clause on the listing `l`, a join, their params) for the cursor and the filters.
+    Each is a constant clause added only when asked, so a plain first page runs the same SQL as
+    before them (T-037 phase 2). `events` is joined for the language alone: its projection is
+    out of line and the listing does not carry the languages."""
+    clauses, join, params = [], "", {}
+    if before is not None:
+        # The order is tier ASC, last_updated_at DESC, id ASC: mixed directions, no row compare.
+        clauses.append("(m.tier > :b_tier OR (m.tier = :b_tier AND (l.last_updated_at < :b_at"
+                       " OR (l.last_updated_at = :b_at AND m.id > CAST(:b_id AS uuid)))))")
+        params |= {"b_tier": before[0], "b_at": before[1], "b_id": str(before[2])}
+    if since is not None:
+        clauses.append("l.first_seen_at >= :since")
+        params["since"] = since
+    if until is not None:
+        clauses.append("l.first_seen_at < :until")
+        params["until"] = until
+    if lang is not None:
+        join = "\n                    JOIN events el ON el.id = m.id AND el.projection -> 'languages' ? :lang"
+        params["lang"] = lang
+    return "".join(f" AND {c}" for c in clauses), join, params
+
+
+async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, before: Cursor | None = None,
+                      since: datetime | None = None, until: datetime | None = None, lang: str | None = None):
     # Served by the GIN trigram indexes on events.title/summary (migration
     # c8a3f5d21b74) and entities.name (d4b7e2a9c1f3). Substring matching is kept
     # deliberately — switching to tsvector would change what a query MEANS
@@ -61,7 +97,8 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
     tier = f"""CASE WHEN bit_or(h.in_title) & {phrase} <> 0 THEN 0
                     WHEN bit_or(h.found) & {phrase} <> 0 THEN 1
                     WHEN bit_or(h.in_title) & {every_word} = {every_word} THEN 2 ELSE 3 END"""
-    params = {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db))}
+    narrow, lang_join, narrowed = _narrowing(before, since, until, lang)
+    params = {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db)), **narrowed}
 
     async def page(hits: list[str], needed: int):
         union = "\n                    UNION ALL ".join(hits)
@@ -72,7 +109,8 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
                 SELECT e.id, e.title, e.summary, e.sector, e.subsector, e.subject_path, e.regions,
                        img.image_url AS image_url, img.slug AS image_source_slug,
                        e.projection, e.last_updated_at, e.occurred_at,
-                       COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at
+                       COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at,
+                       top.tier AS search_tier, top.last_updated_at AS listed_at
                 FROM (
                     -- A merged record has no listing row.
                     SELECT m.id, m.tier, l.last_updated_at
@@ -82,7 +120,7 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
                         GROUP BY h.id
                         HAVING bit_or(h.found) & {needed} = {needed}
                     ) m
-                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}
+                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}{lang_join}
                     -- The record the query NAMES leads: a title match outranks a
                     -- fresher record that only mentions it in its summary or cast
                     -- ("Sun Pharma" sank below the day's market wraps, audit
@@ -101,11 +139,13 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int):
         ).mappings().all()
 
     # A common word ("india": 55k matches, a quarter of the records) fills the page from the
-    # first tier alone, so ask for that tier first: one title lookup, not every arm.
+    # first tier alone, so ask for that tier first: one title lookup, not every arm. A cursor
+    # past the first tier has nothing left there.
     phrase_arms = arms("w0" if len(words) == 1 else "q", phrase)
-    rows = await page(phrase_arms[:1], phrase)  # the title arm
-    if len(rows) >= limit:
-        return rows
+    if before is None or before[0] == 0:
+        rows = await page(phrase_arms[:1], phrase)  # the title arm
+        if len(rows) >= limit:
+            return rows
     hits = [arm for i, k in enumerate(words) for arm in arms(k, 1 << i)]
     # One word's own arms are already the phrase's.
     return await page(hits + (phrase_arms if len(words) > 1 else []), every_word)
@@ -125,11 +165,7 @@ async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
         await db.execute(
             text(
                 f"""
-                SELECT o.event_id, o.slug, o.label, o.anchor_event_id,
-                       (SELECT count(*) FROM {story_members_sql("a.id = o.id")} m) AS developments,
-                       (SELECT max(COALESCE(e.first_published_at, e.first_seen_at)) FROM events e
-                        WHERE e.id IN (SELECT m.event_id FROM {story_members_sql("a.id = o.id")} m)
-                       ) AS latest
+                SELECT o.event_id, o.slug, o.label, o.anchor_event_id, {_story_size_sql("o")}
                 FROM (
                     -- the owner first, then its counts: per owner, not per candidate row
                     SELECT DISTINCT ON (m.event_id) m.event_id::text AS event_id, st.id, st.slug, st.label,
@@ -149,18 +185,91 @@ async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
         if (o := story_of.get(str(r["id"]))) is not None:
             members.setdefault(o["slug"], []).append(r)
     groups = []
-    for slug, matched in members.items():
+    for matched in members.values():
         if len(matched) < SEARCH_GROUP_MIN:
             continue
-        o = story_of[str(matched[0]["id"])]
-        groups.append(
-            SearchStoryOut(
-                slug=slug,
-                label=o["label"],
-                developments=o["developments"],
-                latest_published_at=o["latest"].isoformat() if o["latest"] else None,
-                event_ids=[str(r["id"]) for r in sorted(matched, key=lambda r: (r["first_published_at"], str(r["id"])))],
-                boundary_status=boundary_status(o["anchor_event_id"]),
-            )
-        )
+        ordered = sorted(matched, key=lambda r: (r["first_published_at"], str(r["id"])))
+        groups.append(_story_out(story_of[str(matched[0]["id"])], [str(r["id"]) for r in ordered]))
     return groups
+
+
+def _story_size_sql(alias: str) -> str:
+    """SQL, two columns of the story row `alias` (a literal): `developments`, every record in
+    it, and `latest`, its newest record by first report."""
+    members = story_members_sql(f"a.id = {alias}.id")
+    return f"""(SELECT count(*) FROM {members} m) AS developments,
+                       (SELECT max(COALESCE(e.first_published_at, e.first_seen_at)) FROM events e
+                        WHERE e.id IN (SELECT m.event_id FROM {members} m)
+                       ) AS latest"""
+
+
+def _story_out(o, event_ids: list[str]) -> SearchStoryOut:
+    return SearchStoryOut(
+        slug=o["slug"],
+        label=o["label"],
+        developments=o["developments"],
+        latest_published_at=o["latest"].isoformat() if o["latest"] else None,
+        event_ids=event_ids,
+        boundary_status=boundary_status(o["anchor_event_id"]),
+    )
+
+
+async def label_stories(db: AsyncSession, q: str, shown: list[str]) -> list[SearchStoryOut]:
+    """The stories whose own label holds the phrase (ix_stories_label_trgm), newest first, none
+    already shown as a group. Served as a followed story is (api/routes/me._SERVED_STORY):
+    never merged, never shadow. Only these few are counted, after the cut."""
+    rows = (
+        await db.execute(
+            text(
+                f"""
+                SELECT st.slug, st.label, st.anchor_event_id, {_story_size_sql("st")}
+                FROM (
+                    SELECT id, slug, label, anchor_event_id, last_updated_at FROM stories
+                    WHERE label ILIKE :q AND merged_into IS NULL AND status <> 'shadow'
+                      AND slug <> ALL(CAST(:shown AS text[]))
+                    ORDER BY last_updated_at DESC, id
+                    LIMIT :n
+                ) st
+                ORDER BY st.last_updated_at DESC, st.id
+                """
+            ),
+            {"q": contains(q.strip()), "shown": shown, "n": SEARCH_STORY_MATCHES_MAX},
+        )
+    ).mappings().all()
+    return [_story_out(r, []) for r in rows]
+
+
+async def search_people(db: AsyncSession, q: str, types: list[str]):
+    """The people and organisations (`types`, the entity page's own vocabulary) whose name holds
+    the phrase, through ix_entities_name_trgm. "india" names thousands in production (518k
+    entities), so nothing is counted per candidate: the name typed exactly, then names that
+    start with it, then the shortest (the most specific of the rest) — all read from the row.
+    Only those with a listed record are kept, so a name never leads to an empty page; a folded
+    entity (merged_into) never does either."""
+    # ponytail: the listed-record check runs on the best SEARCH_PEOPLE_WINDOW names only; if
+    # all of those lead nowhere the list comes back short. Widen the window if that is seen.
+    typed = like_literal(q.strip())
+    return (
+        await db.execute(
+            text(
+                f"""
+                SELECT c.slug, c.name, c.entity_type
+                FROM (
+                    SELECT ent.id, ent.slug, ent.name, ent.entity_type,
+                           ent.name ILIKE :exact AS exact, ent.name ILIKE :prefix AS prefix
+                    FROM entities ent
+                    WHERE ent.name ILIKE :q AND ent.merged_into IS NULL
+                      AND split_part(lower(btrim(ent.entity_type)), '|', 1) = ANY(CAST(:types AS text[]))
+                    ORDER BY exact DESC, prefix DESC, length(ent.name), ent.name, ent.slug
+                    LIMIT :window
+                ) c
+                WHERE EXISTS (SELECT 1 FROM event_entities ee JOIN event_listing l ON l.event_id = ee.event_id
+                              WHERE ee.entity_id = c.id AND {LISTED})
+                ORDER BY c.exact DESC, c.prefix DESC, length(c.name), c.name, c.slug
+                LIMIT :n
+                """
+            ),
+            {"q": contains(q.strip()), "exact": typed, "prefix": f"{typed}%", "types": types,
+             "window": SEARCH_PEOPLE_WINDOW, "n": SEARCH_PEOPLE_MAX},
+        )
+    ).mappings().all()

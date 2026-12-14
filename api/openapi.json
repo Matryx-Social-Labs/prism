@@ -5440,12 +5440,39 @@
             "title": "Lens",
             "type": "string"
           },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "people": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "People",
+            "type": "array"
+          },
           "stories": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/SearchStoryOut"
             },
             "title": "Stories",
+            "type": "array"
+          },
+          "story_matches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SearchStoryOut"
+            },
+            "title": "Story Matches",
             "type": "array"
           }
         },
@@ -10100,6 +10127,76 @@
               "default": 30,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "`next_before` of the previous page",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_before` of the previous page",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(en|hi|kn|ta|te|mr|bn|gu|pa|ur|ml|or|as)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
             }
           }
         ],

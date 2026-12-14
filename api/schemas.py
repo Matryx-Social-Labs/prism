@@ -112,6 +112,14 @@ class SearchResponse(FeedResponse):
     # predates the groups keeps working; the ungrouped records are the items
     # no group names.
     stories: list[SearchStoryOut] = []
+    # The cursor for the next page (`?before=`), None on the last: `tier~iso~uuid` over the
+    # list's own order, tier then last_updated_at DESC then id (api/routes/search.py).
+    next_before: str | None = None
+    # First page only, never filtered: the people and organisations whose name holds the
+    # phrase, and the stories whose own label does (not one already in `stories`; no
+    # `event_ids`, as none of their records need be among the matches).
+    people: list["EntityRef"] = []
+    story_matches: list[SearchStoryOut] = []
 
 
 class LensOut(BaseModel):
