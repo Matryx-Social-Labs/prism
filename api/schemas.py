@@ -112,6 +112,20 @@ class SearchResponse(FeedResponse):
     # predates the groups keeps working; the ungrouped records are the items
     # no group names.
     stories: list[SearchStoryOut] = []
+    # The cursor for the next page (`?before=`), None on the last: `tier~iso~uuid` over the
+    # list's own order, tier then last_updated_at DESC then id (api/routes/search.py).
+    next_before: str | None = None
+    # First page only, never filtered: the people and organisations whose name holds the
+    # phrase, and the stories whose own label does (no `event_ids`).
+    # Not one in this page's `stories`; a later page may still group a story listed here.
+    people: list["EntityRef"] = []
+    story_matches: list[SearchStoryOut] = []
+
+
+class CheckResponse(BaseModel):
+    # The record a pasted forward points at, or None: this exact link, or these words, are in no report we hold
+    # (an AMP, mobile or shortened copy of a link is not matched). Never a verdict.
+    item: FeedItem | None = None
 
 
 class LensOut(BaseModel):

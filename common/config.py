@@ -202,10 +202,21 @@ class Settings(BaseSettings):
     # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
     # GET /api/v1/edition 404s) | live (served).
     prism_edition: Literal["off", "shadow", "live"] = "off"
+    # Notifications (notify/, T-036), on the worker's 5-minute tick: off | dry_run (what each reader
+    # would be told is written to notification_log, read at /api/v1/admin/notifications; nothing
+    # is sent). `live` comes with the senders (T-036-b).
+    prism_notify: Literal["off", "dry_run"] = "off"
     # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
     # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
     # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).
     prism_runaway_guard: Literal["off", "shadow", "on"] = "off"
+    # A feed that prints a 12-hour clock with no AM/PM (T-021-b; ingestion/rss.CLOCK12_SLUGS):
+    # off | shadow (logs pubdate_clock12, keeps the printed time) | on (stores the corrected time).
+    prism_clock12_fix: Literal["off", "shadow", "on"] = "off"
+    # A fetched page's text (T-029; enrichment/fulltext._fetch_quality): off | shadow (logs
+    # fulltext_fetch_quality, stores today's text) | on (the page's JSON-LD articleBody
+    # before trafilatura's text, a site's measured furniture lines removed).
+    prism_fetch_quality: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.

@@ -20,6 +20,16 @@ def test_monogram_prefers_the_registry_then_initials():
     assert code_for("solo", "Prajavani") == "PRA"
 
 
+def test_a_fallback_code_never_cuts_an_indian_script_character():
+    # Three code points of these one-word mastheads end on a hanging virama
+    # ("ಕನ್", "पत्"); the code takes whole characters, as the web's fallback does.
+    assert code_for("kannadaprabha", "ಕನ್ನಡಪ್ರಭ") == "ಕನ್ನಡ"
+    assert code_for("patrika", "पत्रिका") == "पत्रिका"
+    # Each word's first character keeps its vowel sign ("ವ" alone is another letter).
+    assert code_for("vijaykarnataka", "ವಿಜಯ ಕರ್ನಾಟಕ") == "ವಿಕ"
+    assert code_for("dainikbhaskar_hi", "दैनिक भास्कर") == "दैभा"
+
+
 def test_domain_comes_from_the_registry_then_the_feed_host():
     from common.outlets import domain_for
 

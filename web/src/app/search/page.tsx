@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SectionHead } from "@/components/SectionHead";
@@ -12,7 +12,8 @@ import { StoryTimeline } from "@/components/StoryTimeline";
 import { Alert, EmptyState, TextField } from "@/components/ui";
 import { DayStrip } from "@/components/DayStrip";
 import { dayStrip, istToday } from "@/lib/archive";
-import { fetchTrending, searchEvents, type FeedItem, type SearchStory, fetchArchive, fetchFeed, type ArchiveReading } from "@/lib/api";
+import { fetchTrending, searchEvents, type EntityRef, type FeedItem, type SearchStory, fetchArchive, fetchFeed, type ArchiveReading } from "@/lib/api";
+import { entityHref } from "@/lib/entities";
 import { istTime, shortDate } from "@/lib/dateline";
 import { followRel } from "@/lib/seo";
 import { loadProfile } from "@/lib/profile";
@@ -25,9 +26,11 @@ import { useScrollRestore } from "@/lib/useScrollRestore";
  * (real names off the live stories — nothing when that list is empty, never a
  * canned query); then "Results", counted, on the story row grammar, in the
  * API's order, which the subject chips filter in place; a query
- * with nothing behind it says so. The board draws a "People and organisations"
- * section first: /api/v1/search returns records only, so it is not drawn. A
- * failed request says so, in its own line — never "no matches" for an error.
+ * with nothing behind it says so. The board's "People and organisations" come
+ * first, then the stories whose own name holds the phrase, both above the
+ * Results head so the subject chips scope the records only (T-037 phase 5).
+ * "More results" appends the next page. A failed request says so, in its own
+ * line — never "no matches" for an error.
  *
  * Two or more matches in one story collapse under it, in the place of its best
  * match: the story's name, "k of n records", and the matches by day in the
@@ -37,8 +40,6 @@ import { useScrollRestore } from "@/lib/useScrollRestore";
 const FIELD_ID = "search-q";
 /** What is searched, on the start screen: the API matches headline, summary and cast. */
 const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
-/** The API's page (api/routes/search.py, limit 30): a full page may hide more, so it prints "30+". */
-const SEARCH_CAP = 30;
 
 type Block = { item: FeedItem; story?: undefined } | { story: SearchStory; items: FeedItem[]; item?: undefined };
 
@@ -48,7 +49,9 @@ function searchBlocks(shown: FeedItem[], stories: SearchStory[]): Block[] {
   const byId = new Map(shown.map((i) => [i.id, i]));
   const groupOf = new Map<string, { story: SearchStory; items: FeedItem[] }>();
   for (const story of stories) {
-    const items = story.event_ids.map((id) => byId.get(id)).filter((i): i is FeedItem => Boolean(i));
+    // In the order first reported (the API's order for one page; a story merged across pages needs it again).
+    const items = story.event_ids.map((id) => byId.get(id)).filter((i): i is FeedItem => Boolean(i))
+      .sort((a, b) => (a.first_published_at ?? "").localeCompare(b.first_published_at ?? "") || a.id.localeCompare(b.id));
     if (items.length < 2) continue;
     for (const i of items) groupOf.set(i.id, { story, items });
   }
@@ -65,6 +68,21 @@ function searchBlocks(shown: FeedItem[], stories: SearchStory[]): Block[] {
   return out;
 }
 
+/** The next page's groups folded into the ones held, by story. ponytail: a story with one match on each of
+ *  two pages is never grouped (the API groups within a page); group across pages client-side if that bites. */
+function mergeStories(held: SearchStory[], next: SearchStory[]): SearchStory[] {
+  const bySlug = new Map(held.map((s) => [s.slug, s]));
+  for (const s of next) {
+    const had = bySlug.get(s.slug);
+    bySlug.set(s.slug, had ? { ...s, event_ids: [...new Set([...had.event_ids, ...s.event_ids])] } : s);
+  }
+  return [...bySlug.values()];
+}
+
+/** What one search holds: every page so far. */
+type Found = { items: FeedItem[]; stories: SearchStory[]; nextBefore: string | null; people: EntityRef[]; storyMatches: SearchStory[] };
+const NOTHING: Found = { items: [], stories: [], nextBefore: null, people: [], storyMatches: [] };
+
 function StoryGroup({ story, items }: { story: SearchStory; items: FeedItem[] }) {
   const verified = story.boundary_status === "verified";
   const unit = verified ? "developments" : "stories";
@@ -78,16 +96,16 @@ function StoryGroup({ story, items }: { story: SearchStory; items: FeedItem[] })
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill status={verified ? "verified" : "provisional"} label={verified ? "Verified" : undefined} />
         <span className="p-meta">
-          <span className="p-meta__prov">{items.length} of {story.developments} {unit}</span>
+          <span className="p-meta__prov">{items.length ? `${items.length} of ` : ""}{story.developments} {unit}</span>
           {latest && <><span className="p-meta__sep" /><span className="p-meta__prov">latest {shortDate(latest)} {istTime(latest)}</span></>}
         </span>
       </div>
-      <h2 className="text-balance" style={{ font: "var(--t-title)" }}>
+      <h3 className="text-balance" style={{ font: "var(--t-title)" }}>
         <Link href={`/trending/${story.slug}`} rel={followRel(verified)} className="underline-offset-4 hover:underline" style={{ color: "var(--ink)" }}>
           {story.label}
         </Link>
-      </h2>
-      <StoryTimeline story={{ developments, cast: [] }} mode="related" />
+      </h3>
+      {items.length > 0 && <StoryTimeline story={{ developments, cast: [] }} mode="related" />}
     </li>
   );
 }
@@ -98,8 +116,12 @@ function SearchInner() {
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQ] = useState(params.get("q") ?? "");
-  const [results, setResults] = useState<FeedItem[]>([]);
-  const [stories, setStories] = useState<SearchStory[]>([]);
+  const [found, setFound] = useState<Found>(NOTHING);
+  const { items: results, stories, nextBefore, people } = found;
+  // A page past the first: busy in place, or failed and open to a retry.
+  const [pageState, setPageState] = useState<"idle" | "busy" | "failed">("idle");
+  // Bumped on every change of the box, so a page that lands after the reader moved on is dropped.
+  const asking = useRef(0);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   // A rejected search is NOT the same as no results: without this flag every
@@ -137,8 +159,10 @@ function SearchInner() {
 
   useEffect(() => {
     const term = q.trim();
+    asking.current += 1;
+    setPageState("idle");
     if (term.length < 2) {
-      setResults([]);
+      setFound(NOTHING);
       setSearched(false);
       setFailed(false);
       // Clearing the box mid-flight used to strand `loading` at true: the
@@ -153,17 +177,16 @@ function SearchInner() {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const found = await searchEvents(term);
+        const page = await searchEvents(term);
         if (cancelled) return;
-        setResults(found.items);
-        setStories(found.stories);
+        setFound(page);
         setResultsTerm(term);
         setSearched(true);
         router.replace(`/search?q=${encodeURIComponent(term)}`, { scroll: false });
       } catch {
         // A network failure REJECTS (searchEvents only swallows !res.ok).
         if (!cancelled) {
-          setResults([]);
+          setFound(NOTHING);
           setFailed(true);
         }
       } finally {
@@ -176,7 +199,30 @@ function SearchInner() {
     };
   }, [q, router]);
 
+  async function loadMore() {
+    const asked = asking.current;
+    if (pageState === "busy" || !nextBefore) return;
+    setPageState("busy");
+    try {
+      const page = await searchEvents(resultsTerm, nextBefore);
+      if (asking.current !== asked) return;
+      setFound((held) => {
+        const ids = new Set(held.items.map((i) => i.id));
+        return {
+          ...held,
+          items: [...held.items, ...page.items.filter((i) => !ids.has(i.id))],
+          stories: mergeStories(held.stories, page.stories),
+          nextBefore: page.nextBefore,
+        };
+      });
+      setPageState("idle");
+    } catch {
+      if (asking.current === asked) setPageState("failed");
+    }
+  }
+
   const term = q.trim();
+  // ponytail: after Back only the first page is fetched again, so an offset past it clamps.
   useScrollRestore(`search:${term}:scrollY`, resultsTerm === term && results.length > 0);
 
   // The strip filters what came back; the API searches everything. The API's
@@ -184,8 +230,13 @@ function SearchInner() {
   // sank below broad stories that merely mention it (audit 2026-09-27).
   const shown = useMemo(() => results.filter((r) => underNav(group, r)), [results, group]);
   const blocks = useMemo(() => searchBlocks(shown, stories), [shown, stories]);
+  // Stories found by their own name, as served: the API leaves out the first page's groups, and one a later
+  // page groups stays here rather than move above the reader.
+  const { storyMatches } = found;
+  const anything = results.length > 0 || people.length > 0 || storyMatches.length > 0;
+  const settled = searched && !loading && !failed;
 
-  const more = !group && results.length >= SEARCH_CAP ? "+" : "";
+  const more = !group && nextBefore ? "+" : "";
   const count = searched && !loading && !failed ? `${shown.length}${more} ${shown.length === 1 && !more ? "result" : "results"}` : null;
   const outlets = new Set(shown.flatMap((i) => (i.outlets ?? []).map((o) => o.publisher)));
   const strip = count ? `${count}${outlets.size ? ` · ${outlets.size} ${outlets.size === 1 ? "outlet" : "outlets"}` : ""}` : null;
@@ -246,17 +297,35 @@ function SearchInner() {
           </div>
         )}
 
+        {settled && people.length > 0 && (
+          <section aria-labelledby="people-title" className="grid gap-2.5">
+            <SectionHead id="people-title" title="People and organisations" />
+            <ul className="flex flex-wrap gap-1.5">
+              {people.map((p) => (
+                <li key={p.slug}><Link href={entityHref(p.slug)} prefetch={false} className="p-chip">{p.name}</Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {settled && storyMatches.length > 0 && (
+          <section aria-labelledby="stories-title" className="grid gap-2.5">
+            <SectionHead id="stories-title" title="Stories" />
+            <ol className="p-print grid gap-2.5">
+              {storyMatches.map((s) => <StoryGroup key={s.slug} story={s} items={[]} />)}
+            </ol>
+          </section>
+        )}
         <section aria-label="Results" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {loading && <p className="p-count py-6" role="status">Searching…</p>}
           {!loading && failed && (
             <Alert tone="error">Search is unreachable right now: check your connection and try again.</Alert>
           )}
-          {!loading && !failed && searched && results.length === 0 && (
+          {settled && !anything && (
             <EmptyState title={<>Nothing found for &ldquo;{term}&rdquo;.</>}>
               Search reads every story&rsquo;s headline, summary and the names in it. Try fewer words or a name.
             </EmptyState>
           )}
-          {!loading && !failed && searched && results.length > 0 && (
+          {settled && results.length > 0 && (
             <>
               <SectionHead id="records-title" title="Results" sub={strip ?? undefined} />
               <SectorStrip active={group} onPick={setGroup} allHref="/search" allLabel="All stories" />
@@ -271,6 +340,19 @@ function SearchInner() {
                 b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
               )}
             </ol>
+          )}
+          {settled && nextBefore && (
+            <div className="grid justify-items-start gap-2.5 pt-2">
+              {pageState === "failed" && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
+              {/* aria-disabled, not disabled: a disabled button drops the focus the reader pressed it with. */}
+              <button type="button" onClick={loadMore} className="p-btn p-btn--secondary" aria-disabled={pageState === "busy"} aria-busy={pageState === "busy"}>
+                {pageState === "busy" ? "Loading…" : "More results"}
+              </button>
+            </div>
+          )}
+          {/* Announces what a further page added; there from the first page, so a live region exists to change. */}
+          {settled && results.length > 0 && (
+            <p role="status" className="sr-only">{shown.length} {shown.length === 1 ? "result" : "results"} shown</p>
           )}
         </section>
       </div>

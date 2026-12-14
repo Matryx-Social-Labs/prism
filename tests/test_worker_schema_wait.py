@@ -42,8 +42,9 @@ async def test_the_worker_exits_non_zero_when_the_column_never_arrives():
     assert exited.value.code == 1
 
 
-def test_the_worker_waits_for_the_registry_columns():
-    """The collector selects sources.enabled and classification loads the Source
-    row (sector): a worker that starts before the API migrates must wait for them,
-    or every raw item dead-letters on UndefinedColumn."""
-    assert worker_main.SCHEMA_COLUMN == ("sources", "enabled")
+def test_the_worker_waits_for_the_newest_table_it_writes():
+    """The notify tick writes notification_log (T-036), the newest thing the worker
+    names; migrations apply in order, so waiting for it also waits for the registry
+    columns (sources.enabled) the collector selects, without which every raw item
+    dead-letters on UndefinedColumn."""
+    assert worker_main.SCHEMA_COLUMN == ("notification_log", "dedupe")

@@ -78,6 +78,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/me/sessions"),
     ("GET", "/api/v1/feed"),
     ("GET", "/api/v1/search"),
+    ("POST", "/api/v1/check"),
     ("GET", "/api/v1/digest/markets"),
     ("GET", "/api/v1/trending"),
     ("GET", "/api/v1/trending/{slug}"),
@@ -119,6 +120,7 @@ EXPECTED = {
     # The product's numbers for founders and investors (api/routes/admin_metrics.py).
     ("GET", "/api/v1/admin/metrics"),
     ("GET", "/api/v1/admin/metrics/weekly.csv"),
+    ("GET", "/api/v1/admin/notifications"),
     ("GET", "/api/v1/admin/coverage"),
     ("GET", "/api/v1/admin/spend"),
     ("GET", "/api/v1/admin/pipeline"),

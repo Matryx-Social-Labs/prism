@@ -796,6 +796,54 @@
         "title": "CastRef",
         "type": "object"
       },
+      "CheckIn": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "CheckResponse": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CheckResponse",
+        "type": "object"
+      },
       "CheckoutIn": {
         "properties": {
           "plan": {
@@ -5440,12 +5488,39 @@
             "title": "Lens",
             "type": "string"
           },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "people": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "People",
+            "type": "array"
+          },
           "stories": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/SearchStoryOut"
             },
             "title": "Stories",
+            "type": "array"
+          },
+          "story_matches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SearchStoryOut"
+            },
+            "title": "Story Matches",
             "type": "array"
           }
         },
@@ -8220,6 +8295,48 @@
         ]
       }
     },
+    "/api/v1/check": {
+      "post": {
+        "description": "A pasted forward → the record that reported it, or nothing. A link is matched against the reports'\nstored addresses, never fetched; a message by its longest words through the search (top row).",
+        "operationId": "search_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/v1/config": {
       "get": {
         "description": "Public, the same for everyone, cached five minutes (api/cache_headers.py).",
@@ -10100,6 +10217,59 @@
               "default": 30,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "`next_before` of the previous page",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_before` of the previous page",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
             }
           }
         ],

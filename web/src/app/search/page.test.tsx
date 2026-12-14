@@ -56,8 +56,8 @@ function item(over: Partial<FeedItem> = {}): FeedItem {
 }
 
 /** What /api/v1/search returns: every match, and the stories two or more of them share. */
-function found(items: FeedItem[], stories: SearchStory[] = []): SearchResult {
-  return { items, stories };
+function found(items: FeedItem[], stories: SearchStory[] = [], rest: Partial<SearchResult> = {}): SearchResult {
+  return { items, stories, nextBefore: null, people: [], storyMatches: [], ...rest };
 }
 
 /** The line that marks the start screen: what can be searched. */
@@ -272,9 +272,9 @@ describe("Search — the Records head counts the results", () => {
     expect(await screen.findByText("2 results")).toBeInTheDocument();
   });
 
-  // The API serves a page of 30: a full page may hide more.
-  it("prints a full page as 30+, and draws no people section it has no data for", async () => {
-    searchEvents.mockResolvedValue(found(Array.from({ length: 30 }, (_, i) => item({ id: `r${i}` }))));
+  // The API says when a further page exists (`next_before`); the count says so with a "+".
+  it("prints a page with more behind it as 30+, and draws no people section it has no data for", async () => {
+    searchEvents.mockResolvedValue(found(Array.from({ length: 30 }, (_, i) => item({ id: `r${i}` })), [], { nextBefore: "0~t~r29" }));
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     expect(await screen.findByText("30+ results")).toBeInTheDocument();
@@ -416,5 +416,198 @@ describe("Search — clearing the box", () => {
     release(found([]));
     await waitFor(() => expect(screen.getByText(START)).toBeInTheDocument());
     expect(screen.queryByText(/Searching/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Search — people and stories by name (T-037 phase 5)", () => {
+  const tata = { slug: "tata-steel", name: "Tata Steel", entity_type: "company", schema_type: "Organization", aliases: [] };
+  const karnataka = { slug: "karnataka", name: "Karnataka", entity_type: "government", schema_type: "GovernmentOrganization", aliases: [] };
+  const session: SearchStory = {
+    slug: "monsoon-session", label: "Monsoon session of Parliament", developments: 12,
+    latest_published_at: "2026-12-12T06:40:00Z", event_ids: [], boundary_status: "verified",
+  };
+
+  it("draws the people and organisations named, each a link to its page, above the Results head", async () => {
+    searchEvents.mockResolvedValue(found([item()], [], { people: [tata, karnataka] }));
+    render(<SearchPage />);
+    await userEvent.type(input(), "tata");
+    expect(await screen.findByRole("link", { name: "Tata Steel" })).toHaveAttribute("href", "/entity/tata-steel");
+    // A state's own name goes to its hub, as every other entity link does.
+    expect(screen.getByRole("link", { name: "Karnataka" })).toHaveAttribute("href", "/state/karnataka");
+    const people = screen.getByRole("heading", { name: "People and organisations" });
+    const results = screen.getByRole("heading", { name: "Results" });
+    expect(people.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("lists the stories whose name holds the phrase, outside the Results landmark", async () => {
+    searchEvents.mockResolvedValue(found([item()], [], { storyMatches: [session] }));
+    render(<SearchPage />);
+    await userEvent.type(input(), "monsoon");
+    const link = await screen.findByRole("link", { name: session.label });
+    expect(link).toHaveAttribute("href", "/trending/monsoon-session");
+    expect(within(link.closest("li")!).getByText("12 developments")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Results" })).queryByRole("link", { name: session.label })).toBeNull();
+    // A story's name sits under its section's heading, a level below it.
+    expect(screen.getByRole("heading", { level: 3, name: session.label })).toBeInTheDocument();
+  });
+
+  it("is not 'nothing found' when only a person matched", async () => {
+    searchEvents.mockResolvedValue(found([], [], { people: [tata] }));
+    render(<SearchPage />);
+    await userEvent.type(input(), "tata");
+    expect(await screen.findByRole("link", { name: "Tata Steel" })).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing found for/)).toBeNull();
+  });
+});
+
+describe("Search — more results (T-037 phase 5)", () => {
+  const CURSOR = "0~2026-12-10T00:00:00+00:00~r1";
+
+  it("loads the next page under the first, and stops when there is none", async () => {
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      Promise.resolve(before
+        ? found([item({ id: "r2", title: "Second page row" })])
+        : found([item({ id: "r1", title: "First page row" })], [], { nextBefore: CURSOR })),
+    );
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    expect(await screen.findByText("1+ results")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
+    expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR);
+    expect(screen.getByRole("link", { name: /First page row/ })).toBeInTheDocument();
+    expect(screen.getByText("2 results")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("2 results shown");
+    expect(screen.queryByRole("button", { name: "More results" })).toBeNull();
+  });
+
+  it("merges a story that spans pages into one group, in the order first reported", async () => {
+    const story: SearchStory = {
+      slug: "flydubai", label: "Captain saves the flight", developments: 9,
+      latest_published_at: null, event_ids: ["b", "a"], boundary_status: "verified",
+    };
+    const at = (d: number) => `2026-12-0${d}T00:00:00Z`;
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      Promise.resolve(before
+        ? found([item({ id: "c", title: "Row c", first_published_at: at(1) }), item({ id: "d", title: "Row d", first_published_at: at(5) })],
+          [{ ...story, event_ids: ["c", "d"] }])
+        : found([item({ id: "a", title: "Row a", first_published_at: at(4) }), item({ id: "b", title: "Row b", first_published_at: at(2) })],
+          [story], { nextBefore: CURSOR })),
+    );
+    render(<SearchPage />);
+    await userEvent.type(input(), "pilot");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await screen.findByRole("link", { name: /Row c/ });
+    const titles = screen.getAllByRole("link", { name: story.label });
+    expect(titles).toHaveLength(1);
+    const group = titles[0].closest("li")!;
+    expect(within(group).getByText("4 of 9 developments")).toBeInTheDocument();
+    expect(within(group).getAllByRole("link").map((a) => a.getAttribute("href")))
+      .toEqual(["/trending/flydubai", "/story/c", "/story/b", "/story/a", "/story/d"]);
+  });
+
+  it("says a failed page failed, keeps the button, and the retry appends", async () => {
+    let calls = 0;
+    searchEvents.mockImplementation((_q: string, before?: string) => {
+      if (!before) return Promise.resolve(found([item({ id: "r1", title: "First page row" })], [], { nextBefore: CURSOR }));
+      calls += 1;
+      // The retried page has a page after it, so the button stays and the alert must clear on its own.
+      return calls === 1 ? Promise.reject(new Error("429"))
+        : Promise.resolve(found([item({ id: "r2", title: "Second page row" })], [], { nextBefore: "1~t~r2" }));
+    });
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("More results did not load");
+    expect(screen.getByRole("link", { name: /First page row/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Ready for the page after: no longer busy.
+    expect(screen.getByRole("button", { name: "More results" })).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("leaves no failed-page alert over a new query's results", async () => {
+    searchEvents.mockImplementation((q: string, before?: string) =>
+      before ? Promise.reject(new Error("429"))
+        : Promise.resolve(found([item({ id: q, title: `Row for ${q}` })], [], { nextBefore: CURSOR })),
+    );
+    render(<SearchPage />);
+    await userEvent.type(input(), "old");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await screen.findByRole("alert");
+    await userEvent.clear(input());
+    await userEvent.type(input(), "new");
+    expect(await screen.findByRole("link", { name: /Row for new/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // Rows can move between two page fetches (a record updated in between): it is listed once.
+  // The reader typed on while page 2 was out; it fails before the new search lands: no alert for it.
+  it("ignores a page that fails after the reader typed on", async () => {
+    let fail: (e: Error) => void = () => {};
+    searchEvents.mockImplementation((q: string, before?: string) => {
+      if (before) return new Promise<SearchResult>((_, rej) => { fail = rej; });
+      return Promise.resolve(found([item({ id: q, title: `Row for ${q}` })], [], { nextBefore: CURSOR }));
+    });
+    render(<SearchPage />);
+    await userEvent.type(input(), "gaza");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await userEvent.type(input(), " strip");
+    fail(new Error("429"));
+    expect(await screen.findByRole("link", { name: /Row for gaza strip/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("lists a row once when the next page repeats it", async () => {
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      Promise.resolve(before
+        ? found([item({ id: "r1", title: "First page row" }), item({ id: "r2", title: "Second page row" })])
+        : found([item({ id: "r1", title: "First page row" })], [], { nextBefore: CURSOR })),
+    );
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await screen.findByRole("link", { name: /Second page row/ });
+    expect(screen.getAllByRole("link", { name: /First page row/ })).toHaveLength(1);
+  });
+
+  it("is busy in place and does not ask twice", async () => {
+    let land: (v: SearchResult) => void = () => {};
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      before
+        ? new Promise<SearchResult>((res) => { land = res; })
+        : Promise.resolve(found([item({ id: "r1" })], [], { nextBefore: CURSOR })),
+    );
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    const button = await screen.findByRole("button", { name: "More results" });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveTextContent("Loading…");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button);
+    expect(searchEvents.mock.calls.filter(([, b]) => b)).toHaveLength(1);
+    land(found([item({ id: "r2", title: "Second page row" })]));
+    expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
+  });
+
+  it("drops a page that lands after the reader moved to another query", async () => {
+    let land: (v: SearchResult) => void = () => {};
+    searchEvents.mockImplementation((q: string, before?: string) => {
+      if (before) return new Promise<SearchResult>((res) => { land = res; });
+      return Promise.resolve(q === "old"
+        ? found([item({ id: "r1", title: "Old first row" })], [], { nextBefore: CURSOR })
+        : found([item({ id: "n1", title: "New first row" })]));
+    });
+    render(<SearchPage />);
+    await userEvent.type(input(), "old");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await userEvent.clear(input());
+    await userEvent.type(input(), "new");
+    expect(await screen.findByRole("link", { name: /New first row/ })).toBeInTheDocument();
+    land(found([item({ id: "r2", title: "Old second row" })]));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("link", { name: /Old second row/ })).toBeNull();
   });
 });

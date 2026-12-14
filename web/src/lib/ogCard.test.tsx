@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { clusters } from "@/lib/graphemes";
 import { CollectionCard, FORMATS, SiteCard, StoryCard, fit, quoteCheckLine, tally } from "@/lib/ogCard";
 
 describe("the quote card's check line", () => {
@@ -24,6 +25,21 @@ describe("cutting a line to fit", () => {
     expect(fit("क्षितिज क्षितिज", 3)).toBe("क्षिति…");
     expect(fit("ab👍🏽cd", 4)).toBe("ab👍🏽…");
     expect(fit("short", 9)).toBe("short");
+  });
+
+  // Intl.Segmenter (ICU 78) cuts Kannada at the virama: "ಪ್ರ" → "ಪ್" + "ರ".
+  // Every cut of a real headline ends on a whole character, never a hanging virama.
+  it.each([
+    ["Kannada", "ಪ್ರಧಾನಿ ಮೋದಿ ಅವರು ಬೆಂಗಳೂರಿನಲ್ಲಿ ಪ್ರವಾಹ ಪೀಡಿತ ಪ್ರದೇಶಗಳಿಗೆ ಭೇಟಿ ನೀಡಿ ಪರಿಹಾರ ಕಾರ್ಯಗಳನ್ನು ಪರಿಶೀಲಿಸಿದರು", "ಪ್ರ…"],
+    ["Devanagari", "प्रधानमंत्री ने क्षेत्रीय सुरक्षा पर उच्चस्तरीय बैठक में राज्यों के मुख्यमंत्रियों से बात की", "प्र…"],
+  ])("cuts a %s headline on whole characters, never after a virama", (_, headline, first) => {
+    expect(fit(headline, 2)).toBe(first);
+    const ends = new Set(clusters(headline).map((_c, i, all) => all.slice(0, i + 1).join("").length));
+    for (let n = 2; n < clusters(headline).length; n++) {
+      const cut = fit(headline, n).replace(/…$/, "");
+      expect(cut).not.toMatch(/[्್]$/);
+      expect(ends.has(cut.length)).toBe(true);
+    }
   });
 
   it("backs up to the last word when one ends near the cut", () => {

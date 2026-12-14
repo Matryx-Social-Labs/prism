@@ -1,0 +1,470 @@
+"""The notification tick (T-036) against the database, in dry run.
+
+What each reader would be told is written to notification_log; nothing is sent. Pinned: a follow
+alert needs two outlets, an alerting follow, a record first seen after the follow and within the
+lookback, and a headline an outlet printed; the cap and quiet hours hold and their overflow is one
+morning digest; a merge does not re-alert; the edition trigger waits for a served edition; the log
+is purged after its retention; and the founder's read of it.
+"""
+
+import datetime as dt
+import json
+import secrets
+import uuid
+from zoneinfo import ZoneInfo
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+
+from common.config import get_settings
+from common.db import session_scope
+from notify import run
+from notify.policy import FOLLOW_CAP
+from tests.test_edition import World, _db_reachable
+from tests.test_share_links import _cleanup, _client, _founder
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+IST = ZoneInfo("Asia/Kolkata")
+NOON = dt.datetime(2027, 3, 10, 12, 0, tzinfo=IST)  # after every other test's records
+FOLLOWED_AT = NOON - dt.timedelta(hours=6)
+
+
+class Readers(World):
+    """World, plus readers that follow stories (their follows and log rows cascade)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.readers: list[str] = []
+        self.users: list[str] = []
+
+    async def pair(self, s) -> list[str]:
+        return [await self.source(s, "a", "en"), await self.source(s, "b", "hi")]
+
+    async def dev(self, s, seen: dt.datetime, slugs: list[str], title: str = "Bridge reopens") -> str:
+        return await self.record(s, seen, slugs, title=title,
+                                 headlines=[{"title": title, "source_slug": slugs[0], "lang": "en"}])
+
+    async def reader(self, s, stories: list[str], *, alerts: bool = True, at: dt.datetime = FOLLOWED_AT,
+                     user: str | None = None) -> str:
+        rid = str(uuid.uuid4())
+        self.readers.append(rid)
+        if user:
+            await s.execute(text("INSERT INTO readers (id, user_id) VALUES (:i, :u)"), {"i": rid, "u": user})
+        else:
+            await s.execute(text("INSERT INTO readers (id, token_hash) VALUES (:i, :h)"),
+                            {"i": rid, "h": secrets.token_hex(16)})
+        for sid in stories:
+            await s.execute(text("INSERT INTO follows (reader_id, kind, value, alerts, created_at) "
+                                 "VALUES (:r, 'story', :v, :a, :c)"), {"r": rid, "v": sid, "a": alerts, "c": at})
+        return rid
+
+    async def story_of(self, s, members: list[str]) -> str:
+        await self.story(s, members, status="active", anchored=False)
+        return self.stories[-1]
+
+    async def user(self, s, edition_time: dt.time | None = None) -> str:
+        uid = str(uuid.uuid4())
+        self.users.append(uid)
+        await s.execute(text("INSERT INTO users (id, email, edition_time) VALUES (:i, :e, :t)"),
+                        {"i": uid, "e": f"n-{uid[:10]}@example.com", "t": edition_time})
+        return uid
+
+    async def cleanup(self) -> None:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM readers WHERE id = ANY(CAST(:r AS uuid[]))"), {"r": self.readers})
+            await s.execute(text("DELETE FROM users WHERE id = ANY(CAST(:u AS uuid[]))"), {"u": self.users})
+        await super().cleanup()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def w(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    monkeypatch.setattr(get_settings(), "prism_notify", "dry_run")
+    monkeypatch.setattr(get_settings(), "prism_edition", "off")
+    world = Readers()
+    yield world
+    await world.cleanup()
+
+
+async def _log(reader: str) -> list[dict]:
+    async with session_scope() as s:
+        return list((await s.execute(text(
+            "SELECT kind, status, dedupe, event_id::text AS event_id, story_id::text AS story_id, local_date, payload "
+            "FROM notification_log WHERE reader_id = :r ORDER BY created_at, kind, payload->>'title'"),
+            {"r": reader})).mappings().all())
+
+
+async def test_a_development_two_outlets_reported_is_one_alert_in_an_outlets_own_words(w):
+    # Arrange
+    async with session_scope() as s:
+        two = await w.pair(s)
+        dev = await w.dev(s, NOON - dt.timedelta(minutes=10), two, title="Bridge reopens after repair")
+        sid = await w.story_of(s, [dev])
+        reader = await w.reader(s, [sid])
+
+    # Act
+    await run.tick(NOON)
+    await run.tick(NOON + dt.timedelta(minutes=5))  # a second pass tells nothing new
+
+    # Assert
+    [row] = await _log(reader)
+    assert (row["kind"], row["status"], row["event_id"], row["story_id"]) == ("follow", "dry_run", dev, sid)
+    p = row["payload"]
+    assert p["title"] == "Bridge reopens after repair"
+    assert p["outlet"] == "Outlet a"
+    assert p["body"] == "Reported by 2 outlets in 2 languages"
+    assert (p["url"], p["outlets"], p["age_minutes"]) == (f"/story/{dev}", 2, 10)
+
+
+async def test_single_outlet_developments_are_never_alerts(w):
+    # Arrange: one outlet; and two feeds of one publisher
+    async with session_scope() as s:
+        a_en, a_kn = await w.source(s, "a", "en"), await w.source(s, "a", "kn")
+        single = await w.dev(s, NOON - dt.timedelta(minutes=10), [a_en])
+        one_publisher = await w.dev(s, NOON - dt.timedelta(minutes=9), [a_en, a_kn])
+        reader = await w.reader(s, [await w.story_of(s, [single, one_publisher])])
+
+    # Act
+    await run.tick(NOON)
+
+    # Assert
+    assert await _log(reader) == []
+
+
+async def test_muted_follows_and_old_records_are_not_alerts(w):
+    # Arrange
+    async with session_scope() as s:
+        two = await w.pair(s)
+        fresh = await w.dev(s, NOON - dt.timedelta(minutes=10), two)
+        before_follow = await w.dev(s, FOLLOWED_AT - dt.timedelta(minutes=1), two)
+        past_lookback = await w.dev(s, NOON - run.LOOKBACK - dt.timedelta(minutes=1), two)
+        muted = await w.reader(s, [await w.story_of(s, [fresh])], alerts=False)
+        early = await w.reader(s, [await w.story_of(s, [before_follow])])
+        late = await w.reader(s, [await w.story_of(s, [past_lookback])], at=NOON - dt.timedelta(days=3))
+
+    # Act
+    await run.tick(NOON)
+
+    # Assert
+    assert (await _log(muted), await _log(early), await _log(late)) == ([], [], [])
+
+
+async def test_one_record_in_two_followed_stories_is_told_once(w):
+    async with session_scope() as s:
+        dev = await w.dev(s, NOON - dt.timedelta(minutes=10), await w.pair(s))
+        reader = await w.reader(s, [await w.story_of(s, [dev]), await w.story_of(s, [dev])])
+
+    await run.tick(NOON)
+
+    assert [r["event_id"] for r in await _log(reader)] == [dev]
+
+
+async def test_a_record_with_no_outlets_headline_is_skipped_not_retitled(w):
+    # Arrange: Prism wrote the title and no outlet line is stored
+    async with session_scope() as s:
+        dev = await w.record(s, NOON - dt.timedelta(minutes=10), await w.pair(s), title="Prism's words")
+        await s.execute(text("UPDATE events SET headline_by = 'prism' WHERE id = :e"), {"e": dev})
+        reader = await w.reader(s, [await w.story_of(s, [dev])])
+
+    # Act
+    await run.tick(NOON)
+
+    # Assert
+    [row] = await _log(reader)
+    assert (row["status"], row["payload"]["reason"]) == ("skipped", "no_outlet_headline")
+    assert "title" not in row["payload"]
+
+
+async def test_past_the_daily_cap_alerts_are_held_and_digested_the_next_morning(w):
+    # Arrange: five developments at noon
+    async with session_scope() as s:
+        two = await w.pair(s)
+        devs = [await w.dev(s, NOON - dt.timedelta(minutes=30 - n), two, title=f"D{n}") for n in range(5)]
+        reader = await w.reader(s, [await w.story_of(s, devs)])
+
+    # Act
+    await run.tick(NOON)
+    await run.tick(NOON + dt.timedelta(hours=3))  # the same day: no digest yet
+    morning = NOON.replace(day=11, hour=7, minute=2)
+    await run.tick(morning)
+    await run.tick(morning + dt.timedelta(minutes=5))  # one digest a morning
+
+    # Assert
+    rows = await _log(reader)
+    follow = [r["status"] for r in rows if r["kind"] == "follow"]
+    assert follow == ["dry_run"] * FOLLOW_CAP + ["held"] * 2
+    [digest] = [r for r in rows if r["kind"] == "digest"]
+    assert digest["payload"]["title"] == "2 updates on stories you follow"
+    assert digest["local_date"] == dt.date(2027, 3, 11)
+
+
+async def test_the_cap_counts_the_readers_local_day(w):
+    # Arrange: three alerts yesterday do not hold today's
+    async with session_scope() as s:
+        two = await w.pair(s)
+        old = [await w.dev(s, NOON - dt.timedelta(days=1, minutes=n), two, title=f"Y{n}") for n in range(3)]
+        new = await w.dev(s, NOON - dt.timedelta(minutes=5), two, title="Today")
+        reader = await w.reader(s, [await w.story_of(s, [*old, new])], at=NOON - dt.timedelta(days=2))
+
+    # Act
+    await run.tick(NOON - dt.timedelta(days=1) + dt.timedelta(minutes=5))
+    await run.tick(NOON)
+
+    # Assert
+    assert [r["status"] for r in await _log(reader)] == ["dry_run"] * 4
+
+
+async def test_alerts_in_quiet_hours_are_held(w):
+    night = NOON.replace(hour=23)
+    async with session_scope() as s:
+        dev = await w.dev(s, night - dt.timedelta(minutes=5), await w.pair(s))
+        reader = await w.reader(s, [await w.story_of(s, [dev])])
+
+    await run.tick(night)
+
+    assert [r["status"] for r in await _log(reader)] == ["held"]
+
+
+async def test_the_cap_holds_across_ticks(w):
+    # Arrange: three told at noon; two more arrive ten minutes later
+    async with session_scope() as s:
+        two = await w.pair(s)
+        first = [await w.dev(s, NOON - dt.timedelta(minutes=30 - n), two, title=f"A{n}") for n in range(3)]
+        sid = await w.story_of(s, first)
+        reader = await w.reader(s, [sid])
+    await run.tick(NOON)
+    async with session_scope() as s:
+        later = [await w.dev(s, NOON + dt.timedelta(minutes=n + 1), two, title=f"B{n}") for n in range(2)]
+        await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
+                        {"m": json.dumps([*first, *later]), "s": sid})
+
+    # Act
+    await run.tick(NOON + dt.timedelta(minutes=10))
+
+    # Assert
+    assert [r["status"] for r in await _log(reader)] == ["dry_run"] * FOLLOW_CAP + ["held"] * 2
+
+
+async def test_held_and_skipped_rows_do_not_use_up_the_cap(w):
+    # Arrange: one held overnight, one skipped, then two in the day
+    async with session_scope() as s:
+        two = await w.pair(s)
+        night = await w.dev(s, NOON.replace(hour=6, minute=2), two, title="N")  # after the 06:00 follow
+        prism = await w.record(s, NOON.replace(hour=6, minute=3), two, title="Prism's words")
+        await s.execute(text("UPDATE events SET headline_by = 'prism' WHERE id = :e"), {"e": prism})
+        day = [await w.dev(s, NOON - dt.timedelta(minutes=5 - n), two, title=f"D{n}") for n in range(2)]
+        reader = await w.reader(s, [await w.story_of(s, [night, prism, *day])])
+
+    # Act
+    await run.tick(NOON.replace(hour=6, minute=5))
+    await run.tick(NOON)
+
+    # Assert
+    statuses = {r["payload"].get("title", "skipped"): r["status"] for r in await _log(reader) if r["kind"] == "follow"}
+    assert statuses == {"N": "held", "skipped": "skipped", "D0": "dry_run", "D1": "dry_run"}
+
+
+async def test_a_digest_counts_only_what_was_held_since_the_last_one(w):
+    # Arrange: two held on the 10th, one on the 11th
+    async with session_scope() as s:
+        two = await w.pair(s)
+        devs = [await w.dev(s, NOON.replace(hour=23) - dt.timedelta(minutes=n + 1), two, title=f"H{n}") for n in range(2)]
+        sid = await w.story_of(s, devs)
+        reader = await w.reader(s, [sid])
+    await run.tick(NOON.replace(hour=23))
+    await run.tick(NOON.replace(day=11, hour=7, minute=5))
+    async with session_scope() as s:
+        late = await w.dev(s, NOON.replace(day=11, hour=23) - dt.timedelta(minutes=1), two, title="H2")
+        await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
+                        {"m": json.dumps([*devs, late]), "s": sid})
+
+    # Act
+    await run.tick(NOON.replace(day=11, hour=23))
+    await run.tick(NOON.replace(day=12, hour=7, minute=5))
+
+    # Assert
+    held = [r["payload"]["held"] for r in await _log(reader) if r["kind"] == "digest"]
+    assert held == [2, 1]
+
+
+async def test_signing_in_keeps_what_the_browser_was_told(w):
+    # Arrange: a browser told of a record, then signed in
+    from api.routes.me import _absorb_device, account_reader
+
+    async with session_scope() as s:
+        dev = await w.dev(s, NOON - dt.timedelta(minutes=10), await w.pair(s))
+        sid = await w.story_of(s, [dev])
+        device = await w.reader(s, [sid])
+        uid = await w.user(s)
+    await run.tick(NOON)
+    async with session_scope() as s:
+        account = str(await account_reader(s, uuid.UUID(uid)))
+        w.readers.append(account)
+        await _absorb_device(s, uuid.UUID(device), uuid.UUID(account))
+
+    # Act
+    await run.tick(NOON + dt.timedelta(minutes=5))
+
+    # Assert: the account holds the browser's row, and is not told again
+    [row] = await _log(account)
+    assert (row["event_id"], row["status"]) == (dev, "dry_run")
+    assert row["payload"]["age_minutes"] == 10  # the browser's row at noon, not told again at 12:05
+
+
+async def test_the_survivor_of_a_merge_is_not_a_second_alert(w):
+    # Arrange: told of `a`, which then merged into the new record `b`
+    async with session_scope() as s:
+        two = await w.pair(s)
+        a = await w.dev(s, NOON - dt.timedelta(minutes=20), two)
+        sid = await w.story_of(s, [a])
+        reader = await w.reader(s, [sid])
+    await run.tick(NOON)
+    async with session_scope() as s:
+        b = await w.dev(s, NOON - dt.timedelta(minutes=10), two)
+        await s.execute(text("UPDATE events SET merged_into = :b WHERE id = :a"), {"a": a, "b": b})
+        await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
+                        {"m": json.dumps([b]), "s": sid})
+
+    # Act
+    await run.tick(NOON + dt.timedelta(minutes=5))
+
+    # Assert
+    assert [r["event_id"] for r in await _log(reader)] == [a]
+
+
+async def test_a_merge_survivor_is_told_when_the_merged_record_was_only_skipped(w):
+    async with session_scope() as s:
+        two = await w.pair(s)
+        a = await w.record(s, NOON - dt.timedelta(minutes=20), two, title="Prism's words")
+        await s.execute(text("UPDATE events SET headline_by = 'prism' WHERE id = :e"), {"e": a})
+        sid = await w.story_of(s, [a])
+        reader = await w.reader(s, [sid])
+    await run.tick(NOON)
+    async with session_scope() as s:
+        b = await w.dev(s, NOON - dt.timedelta(minutes=10), two)
+        await s.execute(text("UPDATE events SET merged_into = :b WHERE id = :a"), {"a": a, "b": b})
+        await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
+                        {"m": json.dumps([b]), "s": sid})
+
+    await run.tick(NOON + dt.timedelta(minutes=5))
+
+    assert [(r["event_id"], r["status"]) for r in await _log(reader)] == [(a, "skipped"), (b, "dry_run")]
+
+
+async def _stored_edition(w: Readers, day: dt.date, items: list[dict]) -> None:
+    w.days.append(day)
+    async with session_scope() as s:
+        await s.execute(text("INSERT INTO editions (date, lang, version, written_at, body) "
+                             "VALUES (:d, 'en', 1, now(), CAST(:b AS jsonb))"),
+                        {"d": day, "b": json.dumps({"date": day.isoformat(), "lang": "en", "items": items})})
+
+
+async def test_the_edition_is_announced_once_from_the_readers_time_when_it_is_served(w, monkeypatch):
+    # Arrange
+    day = NOON.date()
+    await _stored_edition(w, day, [{"id": "x", "outlets": 5, "languages": 3}, {"id": "y", "outlets": 2, "languages": 1}])
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+
+    # Act: not served, then served before the hour, then at it twice
+    await run.tick(NOON.replace(hour=8))
+    not_served = await _log(reader)
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    await run.tick(NOON.replace(hour=7, minute=25))
+    too_early = await _log(reader)
+    await run.tick(NOON.replace(hour=7, minute=30))
+    await run.tick(NOON.replace(hour=9))
+
+    # Assert
+    assert (not_served, too_early) == ([], [])
+    [row] = await _log(reader)
+    assert (row["kind"], row["status"], row["dedupe"]) == ("edition", "dry_run", f"edition:{day}")
+    assert row["payload"]["title"] == "Today: 2 stories · lead reported by 5 outlets in 3 languages"
+
+
+async def test_the_edition_waits_for_the_accounts_chosen_time(w, monkeypatch):
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    day = NOON.date() + dt.timedelta(days=3)
+    await _stored_edition(w, day, [{"id": "x", "outlets": 1, "languages": 1}])
+    async with session_scope() as s:
+        reader = await w.reader(s, [], user=await w.user(s, dt.time(9, 0)))
+    at = dt.datetime.combine(day, dt.time(8, 0), IST)
+
+    await run.tick(at)
+    early = await _log(reader)
+    await run.tick(at + dt.timedelta(hours=1))
+
+    assert early == []
+    [row] = await _log(reader)
+    assert row["payload"]["title"] == "Today: 1 story · lead reported by 1 outlet in 1 language"
+
+
+async def test_an_empty_or_missing_edition_is_not_announced(w, monkeypatch):
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    await _stored_edition(w, NOON.date() + dt.timedelta(days=1), [])
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+
+    await run.tick(NOON + dt.timedelta(days=1))
+    await run.tick(NOON + dt.timedelta(days=2))  # none stored
+
+    assert await _log(reader) == []
+
+
+async def test_off_writes_nothing(w, monkeypatch):
+    monkeypatch.setattr(get_settings(), "prism_notify", "off")
+    async with session_scope() as s:
+        dev = await w.dev(s, NOON - dt.timedelta(minutes=10), await w.pair(s))
+        reader = await w.reader(s, [await w.story_of(s, [dev])])
+
+    assert await run.tick(NOON) == {"skipped": "off"}
+    assert await _log(reader) == []
+
+
+async def test_the_log_is_purged_after_its_retention(w):
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+        for days, key in ((run.LOG_RETENTION_DAYS + 1, "old"), (run.LOG_RETENTION_DAYS - 1, "kept")):
+            await s.execute(text("INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, created_at) "
+                                 "VALUES (:r, 'digest', :k, current_date, 'dry_run', now() - make_interval(days => :d))"),
+                            {"r": reader, "k": key, "d": days})
+        await run.purge(s)
+
+    assert [r["dedupe"] for r in await _log(reader)] == ["kept"]
+
+
+async def test_the_founder_reads_the_dry_run(w, monkeypatch):
+    # Arrange
+    tag = uuid.uuid4().hex[:8]
+    h, as_reader, users = await _founder(tag, monkeypatch)
+    async with session_scope() as s:
+        two = await w.pair(s)
+        devs = [await w.dev(s, NOON - dt.timedelta(minutes=30 - n), two, title=f"F{n}") for n in range(4)]
+        await w.reader(s, [await w.story_of(s, devs)])
+    await run.tick(NOON)
+
+    # Act
+    try:
+        async with _client() as c:
+            anonymous = (await c.get("/api/v1/admin/notifications")).status_code
+            refused = (await c.get("/api/v1/admin/notifications", headers=as_reader)).status_code
+            got = await c.get("/api/v1/admin/notifications", params={"days": 30}, headers=h)
+    finally:
+        await _cleanup(tag, users)
+
+    # Assert
+    assert anonymous == 401
+    assert refused == 403
+    assert got.status_code == 200
+    body = got.json()
+    assert body["max_follow_alerts_per_reader_day"] == FOLLOW_CAP
+    assert body["alerts_under_two_outlets"] == 0
+    async with session_scope() as s:  # the figure is a real count: a single-outlet row shows
+        await s.execute(text("INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, payload) "
+                             "VALUES (:r, 'follow', 'follow:x', current_date, 'dry_run', '{\"outlets\": 1}')"),
+                        {"r": w.readers[-1]})
+        assert (await run.report(s, 1))["alerts_under_two_outlets"] == 1
+    assert {r["title"] for r in body["rows"] if r["kind"] == "follow"} >= {"F0", "F1", "F2", "F3"}

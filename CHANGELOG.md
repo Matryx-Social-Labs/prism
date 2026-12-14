@@ -3,6 +3,164 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.150] - 2026-12-14
+
+### Added — an embedding bench on the human gold sets, and its result: keep e5-base (T-020)
+- **`tools/bench_embeddings.py`** (`build`, `run MODEL`, `table`) scores eight embedders on local CPU, one process each,
+  on the frozen manifest `evals/datasets/embed_bench.json` (ids and labels only; texts are rebuilt through the
+  read-only role and never committed). Differences are paired bootstraps by cluster against e5-base.
+- **Result, in `docs/ML-EVALUATION.md` §2.2:** no evidence that original text matches or beats the English gist for
+  record matching; wire-copy skipping is not testable with embeddings (use shingles or MinHash); story neighbours
+  stay on e5-base (BGE-M3's gain sits in native-script titles, Qwen3-0.6B's in neither stratum, at 3.35x and 7.60x
+  the CPU); Tamil is untestable, so no model could pass. D-16 stands. Question 2 (a fine-tuned encoder) waits for a GPU budget; nothing was rented.
+- Nothing in production changes.
+
+## [0.0.141.149] - 2026-12-14
+
+### Added — search shows the people and stories it finds by name, and pages on (T-037 phase 5)
+The live search page (Design System v2) draws what `GET /api/v1/search` has served since phase 2.
+- **People and organisations** whose name holds the phrase come first, each a link to its page (a state's
+  name goes to its hub), as the v2 board drew them. Then **Stories** whose own name holds it, with their
+  developments and latest date (the API leaves out the stories the first page already groups). Both sit above
+  the Results head and outside its landmark, so the subject chips filter the records only. A search that finds
+  only a person is no longer "Nothing found".
+- **More results** loads the next page under the first. A story whose matches fall on two pages stays one group,
+  in the order first reported. The "+" on the count now means a further page exists (it was a guess from a
+  full page of 30). The button reads "Loading…" while it works and a status line counts the results shown. A page
+  that fails says so and the button stays to try again; a page that lands after the reader typed on is dropped.
+- Not on the page: the date window (no v2 control for it; Browse by day stays). After Back, only the first
+  page is loaded again.
+
+## [0.0.141.147] - 2026-12-14
+
+### Added — check a forward: a pasted link or message → the record that reported it (T-037 phase 4)
+`POST /api/v1/check` takes `{"url": …}` or `{"text": …}` (exactly one) and answers `{item}`: the record as search
+serves it, with its outlet and language counts, or `item: null` — this link, or these words, are in no report we
+hold. Never a verdict of true or false. The page that uses it is T-060's.
+- **A link** is matched against the addresses of the reports we hold, after the same clean-up ingestion applies
+  (tracking parameters, `http`/`https`, host case, the fragment); the newest record holding it wins. It is never
+  fetched. An AMP, mobile-host or shortened copy of a link does not match.
+- **A message** is matched by its six longest words (links, emoji and punctuation dropped, words under three or
+  over thirty characters ignored, Indian scripts kept whole) through the search, every word required, top row.
+  A message whose words are paraphrased returns nothing; one that takes over 3 seconds returns nothing too.
+  A NUL character is a 422.
+- One address may check 300 times a day (429 past it); a counting outage lets checks through.
+
+## [0.0.141.145] - 2026-12-14
+
+### Added — search pages on, takes a date window, and finds people and stories by name (T-037 phase 2)
+All on `GET /api/v1/search`, all additive: a client that sends only `q` gets what it got before. The web is
+unchanged; it gets the pages and the groups in a later phase.
+- **Pages.** `before` takes the `next_before` of the last response (`tier~time~id`, the search's own order);
+  `next_before` is present only when a further record exists. A malformed cursor is a 422.
+- **A date window.** `since` (inclusive) and `until` (exclusive), on when the record was first seen; both need
+  a time zone, and an empty window is a 422. They filter the records, not the two lists below.
+- **`people`:** up to 5 people and organisations whose name holds the phrase, each with at least one listed
+  record; exact name first, then names that start with it, then the shortest.
+- **`story_matches`:** up to 5 stories whose own label holds the phrase, newest first, served stories only; a
+  story already grouped in `stories` on the page is not repeated. Both lists come on the first page only, and
+  not for a phrase under 3 characters (the trigram indexes cannot serve one).
+- **Migration `e5c1a7d3b9f2`:** a trigram index on `stories.label`, built concurrently.
+- **Not in this release:** a language filter. It read every matching record's projection before the page was
+  cut; it returns when a record's languages sit on its listing row.
+- **Not measured on production yet.** The read-only role still cannot read `event_listing`, so the bench has
+  no number; the ranking of an unfiltered first page is the SQL it was.
+
+## [0.0.141.143] - 2026-12-14
+
+### Added — a judged set of 100 search queries and a bench for search, before search changes (T-037 phase 1)
+- **`tools/gold_search.jsonl`: 100 queries, each with the production record it should find.** 50 English and 10
+  each in Hindi, Kannada, Malayalam, Tamil and Odia (the five Indian languages with most records in a
+  6,000-record sample). No reader searches are logged, so the queries are written by a model from sampled
+  records and say so in `provenance`; a reader of each language has been asked to check the 50 Indian-language
+  ones. Kinds: 30 known-item, 33 entity, 37 cross-language.
+- **`uv run python -m tools.search_bench`** runs today's search for each query as the site does (the route's
+  word split, a page of 30, the story grouping), read-only, and prints MRR@10 overall, by language and by kind
+  with n beside each, the unjudged results (counted as misses), failed runs, and p50/p95 with the statements a
+  search issues and the round trip to the database. `--dump-unjudged` writes the results nobody has judged,
+  with the question to ask; `--apply-judgements` takes the answers back into the set.
+- **No number yet.** The read-only production role cannot read `event_listing`, which search joins; the bench
+  stops and says so. The baseline is recorded when the grant is made.
+- No change to search, the API or the web: the route's word split and default page size moved into names the
+  bench shares.
+
+## [0.0.141.141] - 2026-12-14
+
+### Added — a fetched page's own structured article body, and two publishers' site furniture removed, behind `PRISM_FETCH_QUALITY` (T-029)
+- **New switch `PRISM_FETCH_QUALITY` (`off` | `shadow` | `on`, default `off`).** Off changes nothing. Shadow stores
+  today's text and logs one line an article (`fulltext_fetch_quality`: url, host, which text would win, both
+  lengths, characters stripped). On stores the new text.
+- **The page's schema.org `articleBody` (NewsArticle, LiveBlogPosting) is read as an article text.** It is tried
+  first on one publisher only (inc42: 12 of 12 saved pages, where the extractor returns about a third of the
+  article). Everywhere else it is used only when the extracted text fails the existing guards, so an article that
+  would have fallen back to the feed snippet can keep its body. It passes the same guards and a 400-character floor.
+- **Prajavani's promo and app lines and Amar Ujala's leading metadata blob and label lines are removed** from the
+  extracted text: exact measured strings, whole lines only. On 12 saved pages each: 19,447 to 18,262 characters
+  and 97,547 to 92,717. No rule for Aaj Tak: nothing recurs in its text.
+- **The check for leaked markup now runs in linear time** (it was quadratic on a crafted page); its result is
+  unchanged on every input.
+- Measured before (production, 7 days to 2026-12-14): snippet-only share Prajavani 32.8% of 4,409, Aaj Tak 17.6%
+  of 1,804, Amar Ujala 0.1% of 714. The after reading needs the switch in shadow, then on.
+
+## [0.0.141.140] - 2026-12-14
+
+### Added — notifications, in dry run (T-036)
+- **What each reader would be told is decided every 5 minutes and written down; nothing is sent.** With
+  `PRISM_NOTIFY=dry_run` on the worker, `notify/` writes to `notification_log`: a follow alert when a story the
+  reader follows (alerts on) gains a record two or more outlets reported, titled with a headline an outlet
+  printed and its counts (no outlet line, no alert; never a Prism-written title); the daily edition trigger
+  from the reader's chosen time ("Today: n stories · lead reported by k outlets in l languages"), only while
+  the edition is served; and one morning digest of what was held.
+- **The policy is in code from the first send:** quiet hours 22:00–07:00 in the reader's time, at most 3 follow
+  alerts a reader a day, the overflow and the night held into a 07:00 digest; a merged record is not a second
+  alert; one record in two followed stories is told once.
+- **Founders read the dry run** at `GET /api/v1/admin/notifications` (the rows, the most follow alerts any reader
+  would have had in a day, and alerts under two outlets, which must be 0). The log is kept 30 days.
+- New table `notification_log`, kept per reader (a browser's rows move to the account at sign-in); migration
+  `7c41d2a9e5f0`. The worker now waits for it at boot. Every reader is read in IST and English until devices
+  carry a zone and language: the senders, device registration and `live` are T-036-b.
+
+## [0.0.141.138] - 2026-12-14
+
+### Fixed — the API's fallback outlet code takes whole Indian-script characters (T-064-f)
+- **An outlet with no hand-written code** gets its initials from whole characters, by the same rule the web's
+  fallback uses (`packages/core/src/graphemes.ts`, ported to `common/outlets.py`). Three code points of
+  "ಕನ್ನಡಪ್ರಭ" ended on a hanging virama; a two-word name dropped each word's vowel sign. Every configured outlet
+  has its own code today, so no page printed such a code yet.
+
+## [0.0.141.136] - 2026-12-14
+
+### Fixed — web cuts land on whole Indian-script characters (T-064-e)
+- **The share card's headline** is cut on the shared character rule, so a Kannada or Gurmukhi card no longer
+  ends on a consonant with a hanging virama before the "…".
+- **The X draft** still budgets in code points (X's count) but cuts between whole characters, never between a
+  consonant and its vowel sign.
+- **The outlet monogram** picks its small face by character count, not UTF-16 length.
+
+## [0.0.141.135] - 2026-12-14
+
+### Fixed — a feed that prints a 12-hour clock with no AM or PM is read against the time we saw it, behind `PRISM_CLOCK12_FIX` (T-021-b)
+- **One publisher's feed (Amar Ujala) prints a 12-hour clock with no AM/PM**, hours 01 to 12 only. About a third of
+  its items (592 of 1,690 in 14 days) were stored about 12 hours early and dragged a record's "first reported" time
+  back; items printed in the midnight hour were stored 12 hours in the future.
+- **With the switch on, the collector reads such a time against the moment it saw the item.** An hour of 1 to 11
+  that is 12 or more hours old (and under 24) is read as PM; a "12:xx" in the future is read as midnight.
+- **`PRISM_CLOCK12_FIX` is `off`, `shadow` or `on`, default `off`.** Shadow logs one `pubdate_clock12` line a poll
+  and changes nothing. Stored rows are not repaired here (T-021-c). No migration, no API change.
+
+## [0.0.141.133] - 2026-12-14
+
+### Added — /admin/edition: a founder previews the day's edition, pins, removes and clears (T-038 phase 4)
+- **The page over phase 3's founder routes.** A day and a language picker; the edition as the next write would
+  store it (whatever `PRISM_EDITION` says), in order, each record with its outlet and language counts, its lead
+  outlet's headline, its story and quote, and a Pinned mark; the switch, the write hour and the stored version in
+  the head line. Pin or Remove on each record, Pin on the next eligible records the rule did not choose, Clear on
+  each pin or remove of the day. Every change is in the audit log and rewrites a stored edition of that day.
+- **A slower answer for a day no longer picked is dropped**, so the list shown, and the day a pin is made on, is
+  always the picker's. Clearing an override that is already gone counts as cleared.
+- Web only: no migration, no contract change. `PRISM_EDITION=live` waits on the founder reading the shadow log
+  and this preview.
+
 ## [0.0.141.132] - 2026-12-14
 
 ### Added — Design System v3: plan card and paywall, audio player, share card (T-082 phase 2d-ii)
