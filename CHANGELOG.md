@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.149] - 2026-12-14
+
+### Added — search shows the people and stories it finds by name, and pages on (T-037 phase 5)
+The live search page (Design System v2) draws what `GET /api/v1/search` has served since phase 2.
+- **People and organisations** whose name holds the phrase come first, each a link to its page (a state's
+  name goes to its hub), as the v2 board drew them. Then **Stories** whose own name holds it, with their
+  developments and latest date (the API leaves out the stories the first page already groups). Both sit above
+  the Results head and outside its landmark, so the subject chips filter the records only. A search that finds
+  only a person is no longer "Nothing found".
+- **More results** loads the next page under the first. A story whose matches fall on two pages stays one group,
+  in the order first reported. The "+" on the count now means a further page exists (it was a guess from a
+  full page of 30). The button reads "Loading…" while it works and a status line counts the results shown. A page
+  that fails says so and the button stays to try again; a page that lands after the reader typed on is dropped.
+- Not on the page: the date window (no v2 control for it; Browse by day stays). After Back, only the first
+  page is loaded again.
+
 ## [0.0.141.147] - 2026-12-14
 
 ### Added — check a forward: a pasted link or message → the record that reported it (T-037 phase 4)
