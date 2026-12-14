@@ -21,6 +21,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - 30 Apple sign-ins an hour from one connection, counted apart from the 30 code guesses.
 - A new Apple account gets the same one welcome email as any new account.
 - Migration `e56d10a8ab6c` adds `users.apple_sub`, Apple's id for the reader, unique.
+
 ## [0.0.141.166] - 2026-12-14
 
 ### Added — `make eval` scores what production stores against the label sets (T-019 phase 3)

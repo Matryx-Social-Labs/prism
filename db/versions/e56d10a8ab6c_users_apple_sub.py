@@ -1,7 +1,7 @@
 """users.apple_sub: the Sign in with Apple subject
 
 Revision ID: e56d10a8ab6c
-Revises: d5f3de745023
+Revises: b3e8f1c27a64
 Create Date: 2026-12-11 00:00:00.000000
 
 Apple's stable per-app user id (the id token's `sub`), so a returning Apple
@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "e56d10a8ab6c"
-down_revision: str | None = "d5f3de745023"
+down_revision: str | None = "b3e8f1c27a64"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
