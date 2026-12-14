@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.131] - 2026-12-14
+
+### Added — a switch that stops paying twice for a runaway extraction (T-012-b)
+Nothing changes until it is set: `PRISM_RUNAWAY_GUARD` is `off` by default.
+- **What it is for.** In production 30 of 5,000 extraction attempts (about 30 hours to 2026-12-14) filled a
+  field with whitespace up to the 6,000-token output cap, failed to parse, and were retried with the first
+  2,000 characters of the broken reply quoted back.
+- **`shadow`** changes nothing and logs `structured_output_length_cut` for each such reply: output tokens,
+  the characters the retry quotes back, and how the reply ends (counts only, never text).
+- **`on`** retries the first cut-off reply with the same request, nothing quoted back; a second cut-off gets
+  the old quoted retry, on a third attempt. Extraction's output cap drops from 6,000 to 4,000 tokens (the
+  largest reply that finished, of 4,970, was 3,773).
+- Only extraction opts in; every other model call retries as before. `structured_output_parse_failed` now
+  carries `finish_reason`.
+
 ## [0.0.141.129] - 2026-12-14
 
 ### Added — a founder can preview a day's edition and pin or remove a record (T-038 phase 3)
