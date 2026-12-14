@@ -450,7 +450,22 @@ async def _structured_chat[T: BaseModel](
                 max_retries=max_retries,
                 trace=trace_name,
                 error=str(e)[:300],
+                finish_reason=choice.finish_reason,
             )
+            # Cut at the output cap (a runaway: whitespace escapes until max_tokens,
+            # T-012-b). Quoting it back teaches the model nothing and is paid as input.
+            guard = get_settings().prism_runaway_guard
+            if choice.finish_reason == "length" and guard != "off":
+                logger.warning(
+                    "structured_output_length_cut",
+                    mode=guard,
+                    trace=trace_name,
+                    output_tokens=spend.usage_of(response)[2],
+                    feedback_chars=min(len(content), 2000),
+                    whitespace_escapes=sum(content.count(s) for s in ("\\u0009", "\\t", "\\n")),
+                )
+                if guard == "on":
+                    continue
             # Feed the failure back so the retry can correct field names/shape.
             kwargs["messages"] = [
                 *kwargs["messages"],

@@ -41,6 +41,14 @@ PAID_MARK_TTL_S = 14 * 86400
 # redelivery idle time, so nothing legitimate asks sooner; a handler that outlives
 # it degrades to the unique index. No release: the article's existence ends the work.
 EXTRACT_CLAIM_LEASE_S = stream.STALE_CLAIM_IDLE_MS // 1000
+# extract-shared's output cap. Production 2026-12-14: 4,970 finished outputs, max 3,773
+# tokens; the 30 that hit 6,000 were runaways (T-012-b). Guarded only on PRISM_RUNAWAY_GUARD=on.
+EXTRACT_MAX_TOKENS = 6000
+EXTRACT_MAX_TOKENS_GUARDED = 4000
+
+
+def extract_max_tokens() -> int:
+    return EXTRACT_MAX_TOKENS_GUARDED if get_settings().prism_runaway_guard == "on" else EXTRACT_MAX_TOKENS
 
 
 class ExtractionClaimHeld(TimeoutError):
@@ -171,7 +179,7 @@ async def handle_classified_item(payload: dict) -> None:
             messages=messages,
             output_model=ArticleExtraction,
             trace_name="extract-shared",
-            max_tokens=6000,
+            max_tokens=extract_max_tokens(),
             reasoning=REASONING_OFF,
             metadata=meta,
             langfuse_prompt=prompt if prompt.version else None,
