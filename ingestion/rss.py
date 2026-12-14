@@ -18,6 +18,7 @@ import httpx
 from sqlalchemy import text
 
 from common import alerts
+from common.config import get_settings
 from common.db import session_scope
 from common.imagehash import public_transport, refuse_non_public
 from common.logging import get_logger
@@ -55,6 +56,14 @@ IST = ZoneInfo("Asia/Kolkata")
 # nobody was told).
 FEED_REFUSED_AFTER = 12
 FEED_REFUSED_RETRY_MINUTES = 30
+# Feeds that print a 12-hour clock with no AM/PM (T-021-b). Measured on production
+# 2026-12-14: amarujala's printed hours (IST) are only 01-12 (0 of 10,681 items at
+# 0 or 13-23); over 14 days 592 of 1,690 items sat 11-13 h before we saw them, and
+# +12 h put all 592 at a lag of 0 to +1 h; midnight ("12:xx") lands 12 h in the
+# future (185 items). The only source of 59 with the fault.
+CLOCK12_SLUGS = frozenset({"amarujala"})
+CLOCK12_SKEW = timedelta(minutes=5)
+HALF_DAY = timedelta(hours=12)
 
 
 def _conditional_headers(watermark: dict) -> dict[str, str]:
@@ -186,6 +195,8 @@ async def _collect_one(
             return 0
 
         envelopes: list[RawItemEnvelope] = []
+        clock12 = get_settings().prism_clock12_fix if spec.slug in CLOCK12_SLUGS else "off"
+        observed = datetime.now(UTC)
         for entry in parsed.entries:
             external_id = entry.get("id") or entry.get("link")
             if not external_id:
@@ -202,7 +213,7 @@ async def _collect_one(
                     # None, not "en" — the source is the authority (see
                     # ingestion/base.py::persist_envelopes).
                     language=None,
-                    published_at=_entry_datetime(entry),
+                    published_at=_clock12_published(entry, spec.slug, observed, clock12),
                     image_url=_entry_image(entry),
                     raw={k: str(v)[:2000] for k, v in dict(entry).items()},
                 )
@@ -284,21 +295,57 @@ def _entry_image(entry) -> str | None:
     return None
 
 
+def _printed_datetime(entry) -> datetime | None:
+    """The pubDate in its own printed zone (feedparser's struct_time drops it)."""
+    # A bare RFC 822 date (RBI: "Mon, 21 Sep 2026 14:30:00") comes from an Indian
+    # feed printing its wall clock, so it is read as IST.
+    # ponytail: one zone for all bare dates; a sources.tz column if a non-IN feed ever drops its zone
+    raw = entry.get("published") or entry.get("updated")
+    try:
+        naive = parsedate_to_datetime(raw) if raw else None
+    except (TypeError, ValueError):
+        return None
+    if naive is None:
+        return None
+    return naive if naive.tzinfo else naive.replace(tzinfo=IST)
+
+
+def _fix_clock12(published: datetime, observed: datetime) -> datetime:
+    """A 12-hour clock with no AM/PM: the printed hour (in `published`'s own zone)
+    of 1-12 is one of t-12h, t, t+12h; take the latest not after observed + skew.
+    t+12h only under a 24 h stated lag, t-12h only when t is in the future."""
+    if published.hour == 0 or published.hour > 12:
+        return published  # a 24-hour clock: the feed has been fixed
+    limit = observed + CLOCK12_SKEW
+    later = published + HALF_DAY
+    if later <= limit and observed - published < 2 * HALF_DAY:
+        return later
+    if published <= limit:
+        return published
+    earlier = published - HALF_DAY
+    return earlier if earlier <= limit else published
+
+
+def _clock12_published(entry, slug: str, observed: datetime, mode: str) -> datetime | None:
+    """_entry_datetime, read against `observed` for a CLOCK12 feed (mode != off)."""
+    stored = _entry_datetime(entry)
+    printed = _printed_datetime(entry) if mode != "off" else None
+    if printed is None:
+        return stored
+    fixed = _fix_clock12(printed, observed)
+    if fixed == printed:
+        return stored
+    logger.info("pubdate_clock12", slug=slug, shift_hours=round((fixed - printed) / timedelta(hours=1)),
+                lag_hours_before=round((observed - printed) / timedelta(hours=1), 1), mode=mode)
+    return fixed.astimezone(UTC) if mode == "on" else stored
+
+
 def _entry_datetime(entry) -> datetime | None:
     parsed = entry.get("published_parsed") or entry.get("updated_parsed")
     if not parsed:
-        # feedparser refuses an RFC 822 date with no zone (RBI: "Mon, 21 Sep
-        # 2026 14:30:00"). Every such feed in this registry is Indian and prints
-        # its wall clock, so a bare date is read as IST.
-        # ponytail: one zone for all bare dates; a sources.tz column if a non-IN feed ever drops its zone
-        raw = entry.get("published") or entry.get("updated")
-        try:
-            naive = parsedate_to_datetime(raw) if raw else None
-        except (TypeError, ValueError):
-            naive = None
-        if naive is None:
-            return None
-        return (naive if naive.tzinfo else naive.replace(tzinfo=IST)).astimezone(UTC)
+        # feedparser refuses an RFC 822 date with no zone.
+        printed = _printed_datetime(entry)
+        return printed.astimezone(UTC) if printed else None
     # feedparser's struct_time is UTC. `time.mktime` interprets it in the machine's
     # local timezone, so a worker region change silently shifts every publication
     # time; timegm is the UTC inverse the feed value requires.

@@ -606,6 +606,11 @@ the retry quotes back); on retries the call's first length cut with the same mes
 second one with today's fed-back retry, and gives extraction 4,000 tokens and a third attempt. Only extraction
 opts in (`structured_chat(runaway_guard=...)`); every other stage keeps the fed-back retry.
 
+**12-hour pubDates, flag `PRISM_CLOCK12_FIX`** (off | shadow | on, T-021-b): `amarujala` prints its clock
+with no AM/PM, so a 1 pm item reads "01:xx" and midnight reads "12:xx" (`ingestion/rss.CLOCK12_SLUGS`). For
+those slugs a printed hour of 1-12 is read against the time we fetched it: the latest of t-12h, t, t+12h not
+after now + 5 minutes (t+12h only under a 24 h stated lag). Shadow logs `pubdate_clock12`; on stores the result.
+
 **Model choice, measured 2026-09-04** (`common/config.py:41-64`), on 10 production articles, same
 prompt, claims enabled:
 

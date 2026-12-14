@@ -206,6 +206,9 @@ class Settings(BaseSettings):
     # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
     # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).
     prism_runaway_guard: Literal["off", "shadow", "on"] = "off"
+    # A feed that prints a 12-hour clock with no AM/PM (T-021-b; ingestion/rss.CLOCK12_SLUGS):
+    # off | shadow (logs pubdate_clock12, keeps the printed time) | on (stores the corrected time).
+    prism_clock12_fix: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.
