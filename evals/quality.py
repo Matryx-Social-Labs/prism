@@ -1,0 +1,109 @@
+"""One table: each live decision's precision on the label sets in the repo, with n
+and the Wilson 95% lower bound beside it. Thresholds come from get_settings(), so
+an environment override is what gets scored.
+
+    uv run python -m evals.quality [--baseline evals/baseline.json] [--write-baseline PATH]
+
+--baseline exits 1 when a gated row's (k, n) differs from the file: the label sets
+are fixed, so any change is a code or threshold change. Comparing (k, n) and not
+"the lower bound did not fall" also catches a stricter threshold that shrinks n.
+Rows marked "not gated" are printed only: a constant, or silver (model) labels.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import pathlib
+import sys
+
+from common.config import get_settings
+from tools import gold_claims, gold_clips
+
+HERE = pathlib.Path(__file__).parent
+Z = 1.96
+
+QUOTES = "quote attribution"
+CLIPS = "clip candidate floor"
+BAND = "band escalation"
+
+
+def wilson_lower(k: int, n: int) -> float | None:
+    if n == 0:
+        return None
+    p, z2 = k / n, Z * Z
+    return (p + z2 / (2 * n) - Z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n)
+
+
+def _quotes() -> dict:
+    # A rule (enrichment/claims.py faithful_role), not a threshold: the rate is a constant of the set.
+    k = sum(1 for *_, attributed, _ in gold_claims.CLAIMS.values() if attributed)
+    return {"decision": QUOTES, "labels": f"gold_claims {gold_claims.BATCH}", "threshold": "rule",
+            "k": k, "n": len(gold_claims.CLAIMS), "gated": False}
+
+
+def _clips() -> dict:
+    # The candidate stage (podcasts/match.py): the clip judge decides after it, so this is not shipped precision.
+    floor = get_settings().prism_clip_min_cos
+    kept = [g for g in gold_clips._load() if g["score"] >= floor]
+    return {"decision": CLIPS, "labels": "gold_clips.jsonl", "threshold": f"{floor:.2f}",
+            "k": sum(g["label"] == "y" for g in kept), "n": len(kept), "gated": True}
+
+
+def _band() -> dict:
+    """Config replay of correlation/clustering.py _escalated (async, judges live, so
+    mirrored): first reading >= floor and the lower p(same) of the two orders >= min.
+    Unsure (U) is excluded; follow-ups and roundups count as wrong."""
+    s = get_settings()
+    pairs = [json.loads(line) for line in (HERE / "datasets" / "band_pairs.jsonl").read_text().splitlines() if line]
+    kept = [p for p in pairs if p["label"] != "U" and p["noul"] >= s.prism_event_escalate_floor
+            and min(p["ab_same"], p["ba_same"]) >= s.prism_event_escalate_min]
+    return {"decision": BAND, "labels": "band_pairs silver, config replay",
+            "threshold": f"{s.prism_event_escalate_floor:.2f}/{s.prism_event_escalate_min:.2f}",
+            "k": sum(p["label"] == "S" for p in kept), "n": len(kept), "gated": False}
+
+
+def rows() -> list[dict]:
+    return [_quotes(), _clips(), _band()]
+
+
+def _line(r: dict) -> str:
+    lb = wilson_lower(r["k"], r["n"])
+    p = f"{r['k'] / r['n']:.3f}" if r["n"] else "-"
+    return (f"{r['decision']:<22} {r['labels']:<34} {r['threshold']:>9} {r['k']:>4} {r['n']:>4} {p:>9}"
+            f" {'-' if lb is None else f'{lb:.3f}':>8}  {'gated' if r['gated'] else 'not gated'}")
+
+
+def _gated(current: list[dict]) -> dict:
+    return {r["decision"]: {"k": r["k"], "n": r["n"]} for r in current if r["gated"]}
+
+
+def _kn(x: dict | None) -> str:
+    return f"{x['k']}/{x['n']}" if x else "absent"
+
+
+def compare(current: list[dict], baseline: dict) -> int:
+    now = _gated(current)
+    moved = [d for d in sorted(now.keys() | baseline.keys()) if now.get(d) != baseline.get(d)]
+    for d in moved:
+        print(f"MOVED {d} (k/n): {_kn(baseline.get(d))} -> {_kn(now.get(d))}")
+    return 1 if moved else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--baseline", type=pathlib.Path)
+    ap.add_argument("--write-baseline", type=pathlib.Path)
+    args = ap.parse_args(argv)
+    current = rows()
+    print(f"{'decision':<22} {'labels':<34} {'threshold':>9} {'k':>4} {'n':>4} {'precision':>9} {'wilson95':>8}  gate")
+    for r in current:
+        print(_line(r))
+    if args.write_baseline:
+        args.write_baseline.write_text(json.dumps(_gated(current), indent=2) + "\n")
+    return compare(current, json.loads(args.baseline.read_text())) if args.baseline else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

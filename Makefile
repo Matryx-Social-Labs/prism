@@ -7,7 +7,7 @@
 # There was no task runner before this; every command was a hand-typed
 # `uv run ...`, which is how the CI job and the local habit drifted apart.
 
-.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote
+.PHONY: help up down check lint fmt fmt-check test test-db fresh-test-db web seed clean promote eval
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -105,6 +105,9 @@ promote:  ## Ship dev to main (prod) by FAST-FORWARD — main can never lead dev
 	@gh run list --branch dev --limit 1 --json conclusion,headSha 		--jq 'if .[0].conclusion == "success" and .[0].headSha == "'"$$(git rev-parse origin/dev)"'" 			then "" else "  refusing: dev CI is not green for this exact commit" | halt_error(1) end'
 	@echo "  promoting $$(git rev-list --count origin/main..origin/dev) commit(s) to main"
 	git push origin origin/dev:main
+
+eval:  ## Live decisions on the checked-in label sets; exits 1 if a gated row's (k, n) moved
+	uv run python -m evals.quality --baseline evals/baseline.json
 
 seed:  ## Load the offline fixture corpus into the DEV db (no API keys, no LLM spend)
 	uv run python -m tools.load_fixtures
