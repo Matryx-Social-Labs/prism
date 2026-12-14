@@ -345,3 +345,12 @@ def test_search_bench_engine_requires_tls(monkeypatch, suffix):
     assert "ssl" not in seen["url"]  # asyncpg.connect has no sslmode keyword
     assert seen["connect_args"]["ssl"] == "require"
     assert seen["connect_args"]["server_settings"]["default_transaction_read_only"] == "on"
+
+
+def test_the_archived_label_scorer_sets_a_tls_app_url():
+    import inspect
+
+    import tools.archive.score_label_batch as scorer
+
+    # It sets DATABASE_URL inside main(), after `import tools` has already run its rule.
+    assert 'require_tls(_prod_url(), key="ssl")' in inspect.getsource(scorer.main)

@@ -439,8 +439,8 @@ again.
    connection with `sslmode=disable` is accepted and `pg_stat_ssl.ssl` is `f`). Encryption is
    enforced by the clients: the tools, as described below.
 3. **`require` encrypts; it does not prove who the server is.** The pair is made when the image
-   is built, not for this server, and the image is public, so `verify-ca` / `verify-full`
-   against it would prove nothing. A session cannot be read by someone listening on the path;
+   is built, not for this server, and the image is public, so its private key is not a secret
+   and `verify-ca` / `verify-full` against it would prove nothing. A session cannot be read by someone listening on the path;
    it is not protected from someone able to stand in for the server. A redeploy that pulls a
    newer build also changes the certificate, which `require` does not notice. Closing limits 2
    and 3 takes a certificate of our own on the volume and `hostssl` rules (T-026-c).
