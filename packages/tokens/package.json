@@ -1,0 +1,17 @@
+{
+  "name": "@prism/tokens",
+  "private": true,
+  "description": "Design System v3 tokens, generated from design/tokens.v3.json by design/gen_css.py (never edit by hand): tokens.css for the web (inert until <html data-ds=\"v3\">), tokens.ts for the app and share images, and a Tailwind preset.",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./tokens": "./src/tokens.ts",
+    "./tailwind-preset": "./src/tailwind-preset.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}

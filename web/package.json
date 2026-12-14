@@ -9,6 +9,7 @@
     "check:charts": "node scripts/check-admin-only.mjs",
     "check:cache": "node scripts/check-cache-windows.mjs",
     "check:edge": "node scripts/check-no-edge.mjs",
+    "check:tokens": "node scripts/check-token-ratchet.mjs && node ../docs/design/v3/tokens-check.mjs > /dev/null",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
@@ -17,6 +18,7 @@
   "dependencies": {
     "@prism/api-client": "*",
     "@prism/core": "*",
+    "@prism/tokens": "*",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "@react-three/postprocessing": "^3.0.4",
