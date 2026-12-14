@@ -1,14 +1,17 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SignInPage from "@/app/signin/page";
 
 const requestMagicLink = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/session", () => ({ requestMagicLink, saveSession: vi.fn(), signInWithGoogle: vi.fn() }));
+const verifyCode = vi.hoisted(() => vi.fn());
+const saveSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({ requestMagicLink, verifyCode, saveSession, signInWithGoogle: vi.fn() }));
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", () => ({ track }));
 const params = vi.hoisted(() => new URLSearchParams());
-vi.mock("next/navigation", () => ({ useSearchParams: () => params, useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useSearchParams: () => params, useRouter: () => ({ replace, push: vi.fn() }) }));
 
 const EMAIL = "reader@example.com";
 
@@ -26,7 +29,15 @@ async function submit(address = EMAIL) {
 
 beforeEach(() => {
   requestMagicLink.mockReset().mockResolvedValue(undefined);
+  verifyCode.mockReset();
+  saveSession.mockReset();
+  replace.mockReset();
   track.mockReset();
+});
+
+afterEach(() => {
+  params.delete("next");
+  window.sessionStorage.clear();
 });
 
 describe("Sign in — sending the link", () => {
@@ -105,6 +116,129 @@ describe("Sign in — link sent", () => {
     await submit();
     await userEvent.click(await screen.findByRole("button", { name: "Use a different email" }));
     expect(emailField()).toHaveValue(EMAIL);
+  });
+});
+
+// T-034 phase 2: the email carries a 6-digit code too, for a reader whose link
+// opens on another device or in another browser.
+describe("Sign in — the emailed code", () => {
+  const codeField = () => screen.getByRole("textbox", { name: "6-digit code" });
+  const codeButton = () => screen.getByRole("button", { name: /Sign in with the code|Checking/ });
+  const SESSION = { session: { userId: "u1", email: EMAIL }, needsProfile: false };
+
+  async function sendCode(code: string) {
+    await submit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "6-digit code" }), code);
+    await userEvent.click(codeButton());
+  }
+
+  it("offers a labelled code field once the link is sent, made for a one-time code", async () => {
+    render(<SignInPage />);
+    expect(screen.queryByRole("textbox", { name: "6-digit code" })).toBeNull();
+    await submit();
+    const field = await screen.findByRole("textbox", { name: "6-digit code" });
+    expect(field).toHaveAttribute("inputmode", "numeric");
+    expect(field).toHaveAttribute("autocomplete", "one-time-code");
+    expect(field).toHaveAttribute("pattern", "[0-9]{6}");
+    expect(screen.getByText("The email also has a 6-digit code. You can type it here instead of opening the link.")).toBeInTheDocument();
+  });
+
+  it("signs in by the path the link takes: saved, then on to where the reader was going", async () => {
+    verifyCode.mockResolvedValue(SESSION);
+    params.set("next", "/plus?from=ask-limit");
+    render(<SignInPage />);
+    await sendCode("123456");
+    expect(verifyCode).toHaveBeenCalledWith(EMAIL, "123456", null);
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/plus?from=ask-limit"));
+    expect(saveSession).toHaveBeenCalledWith(SESSION.session);
+  });
+
+  it("sends a new reader to set up their feed first, as the link does", async () => {
+    verifyCode.mockResolvedValue({ ...SESSION, needsProfile: true });
+    render(<SignInPage />);
+    await sendCode("123456");
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/onboarding?next=%2Ffeed"));
+  });
+
+  it("keeps the digits of a pasted code, spaces dropped", async () => {
+    verifyCode.mockResolvedValue(SESSION);
+    render(<SignInPage />);
+    await submit();
+    await userEvent.click(await screen.findByRole("textbox", { name: "6-digit code" }));
+    await userEvent.paste("123 456");
+    await userEvent.click(codeButton());
+    expect(verifyCode).toHaveBeenCalledWith(EMAIL, "123456", null);
+  });
+
+  it("takes digits only, and no more than six", async () => {
+    render(<SignInPage />);
+    await submit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "6-digit code" }), "12a-34 5678");
+    expect(codeField()).toHaveValue("123456");
+  });
+
+  it("checks one guess at a time: a second Enter while the first is checked sends nothing", async () => {
+    verifyCode.mockImplementation(() => new Promise(() => {}));
+    render(<SignInPage />);
+    await submit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "6-digit code" }), "123456");
+    // Submitted twice as the form sees it; a disabled button alone does not stop a second submit event.
+    fireEvent.submit(codeField().closest("form")!);
+    fireEvent.submit(codeField().closest("form")!);
+    expect(verifyCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the reader back in the code field after a failed check", async () => {
+    verifyCode.mockRejectedValue(new Error("invalid or expired code", { cause: 401 }));
+    render(<SignInPage />);
+    await sendCode("123456");
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(codeField());
+  });
+
+  it("says a code that is not six digits is not one, and sends nothing", async () => {
+    render(<SignInPage />);
+    await sendCode("12345");
+    expect(screen.getByText("Enter the 6 digits from the email.")).toBeInTheDocument();
+    expect(verifyCode).not.toHaveBeenCalled();
+  });
+
+  it("on a wrong or expired code, says so on the field and keeps what was typed", async () => {
+    verifyCode.mockRejectedValue(new Error("invalid or expired code", { cause: 401 }));
+    render(<SignInPage />);
+    await sendCode("123456");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("That code is wrong or has expired.");
+    expect(codeField()).toHaveAttribute("aria-invalid", "true");
+    expect(codeField().getAttribute("aria-describedby")).toBe(alert.parentElement!.id);
+    expect(codeField()).toHaveValue("123456");
+    expect(codeButton()).toBeEnabled();
+    expect(saveSession).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("on too many tries, says to try again later", async () => {
+    verifyCode.mockRejectedValue(new Error("too many", { cause: 429 }));
+    render(<SignInPage />);
+    await sendCode("123456");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many codes tried. Try again in an hour, or open the link in the email.");
+  });
+
+  it("on no connection, says to try again", async () => {
+    verifyCode.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<SignInPage />);
+    await sendCode("123456");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Prism could not be reached. Check your connection and try again.");
+  });
+
+  it("locks the button while the code is checked", async () => {
+    let answer: () => void = () => {};
+    verifyCode.mockImplementation(() => new Promise((res) => { answer = () => res(SESSION); }));
+    render(<SignInPage />);
+    await sendCode("123456");
+    expect(screen.getByRole("button", { name: "Checking…" })).toBeDisabled();
+    await act(async () => answer());
+    expect(replace).toHaveBeenCalledWith("/feed");
   });
 });
 
@@ -194,8 +328,6 @@ describe("Sign in — the way back", () => {
     await submit();
     expect(requestMagicLink).toHaveBeenCalledWith(EMAIL, "/plus?from=ask-limit", null);
     expect(window.sessionStorage.getItem("prism.next.v1")).toBe("/plus?from=ask-limit");
-    params.delete("next");
-    window.sessionStorage.clear();
   });
 
   it("never remembers a destination off the site", async () => {
@@ -204,7 +336,6 @@ describe("Sign in — the way back", () => {
     await submit();
     expect(requestMagicLink).toHaveBeenCalledWith(EMAIL, null, null);
     expect(window.sessionStorage.getItem("prism.next.v1")).toBeNull();
-    params.delete("next");
   });
 });
 
@@ -214,7 +345,6 @@ describe("Sign in — a visit that came by a founder link", () => {
     render(<SignInPage />);
     await submit();
     expect(requestMagicLink).toHaveBeenCalledWith(EMAIL, null, "k3f9qa");
-    sessionStorage.clear();
   });
 });
 
