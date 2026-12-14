@@ -66,9 +66,9 @@ describe("The story arc — a provisional grouping", () => {
   });
 
   // Founder decision (27 Sep): related coverage counts reports, never "developments".
-  it("counts its members as reports, not developments", () => {
+  it("counts its members as stories, not developments", () => {
     const { container } = render(<StoryArc s={paged({ boundary_status: "provisional" })} />);
-    expect(screen.getByRole("link", { name: "5,690 reports" })).toHaveAttribute("href", "#developments");
+    expect(screen.getByRole("link", { name: "5,690 stories" })).toHaveAttribute("href", "#developments");
     expect(container.textContent).not.toMatch(/\d+ developments?\b/);
   });
 });
