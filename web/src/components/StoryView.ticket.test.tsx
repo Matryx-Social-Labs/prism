@@ -62,9 +62,9 @@ describe("the record — the header", () => {
     const checked = new Date(Date.now() - 5 * 60_000).toISOString();
     render(<StoryView event={event({ monitored_outlets: 27 })} checkedAt={checked} />);
     // Never "1 outlet" as if that were everyone who covered it.
-    const denominator = screen.getByRole("link", { name: "1 of 27 monitored outlets" });
+    const denominator = screen.getByRole("link", { name: "1 of the 27 outlets Prism reads" });
     expect(denominator).toHaveAttribute("href", "/sources");
-    expect(document.querySelector("header")!.textContent).toMatch(/1 of 27 monitored outlets · 2 reports.* · checked 5m ago/);
+    expect(document.querySelector("header")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
   });
 
   it("marks a corrected record in its header and prints the correction", () => {
@@ -86,13 +86,13 @@ describe("the record — the header", () => {
 
   it("says so when there is one source, in words — never colour alone", () => {
     render(<StoryView event={event({ sources: [src("a1", "2026-09-04T19:55:00Z")] })} />);
-    expect(screen.getByText("Single source · not yet corroborated")).toBeInTheDocument();
+    expect(screen.getByText("One source so far")).toBeInTheDocument();
     expect(document.querySelector("header")!.textContent).toMatch(/1 outlet · 1 report/);
   });
 
   it("sends the reader back to /feed — never to /, which is the landing for a first visitor", () => {
     render(<StoryView event={event()} />);
-    for (const a of [...screen.getAllByRole("link", { name: /back to today/i }), ...screen.getAllByRole("link", { name: /today.s record/i })]) {
+    for (const a of [...screen.getAllByRole("link", { name: /back to today/i }), ...screen.getAllByRole("link", { name: /^← Today$/ })]) {
       expect(a).toHaveAttribute("href", "/feed");
     }
   });
@@ -104,7 +104,7 @@ describe("the record — the header", () => {
 
   it("offers the lenses as one segmented control, with keys announced on desktop", () => {
     render(<StoryView event={event()} />);
-    const tabs = screen.getAllByRole("tablist", { name: /read it as/i });
+    const tabs = screen.getAllByRole("tablist", { name: /^reading$/i });
     expect(tabs).toHaveLength(1);
     expect(within(tabs[0]).getByRole("tab", { name: "Reader" })).toHaveAttribute("aria-selected", "true");
   });
@@ -159,7 +159,7 @@ describe("the record — the route", () => {
     render(<StoryView event={event({ story_slug: "s" })} />);
     expect(fetchTrendingStory).toHaveBeenCalledWith("s");
     expect(await screen.findByText("Verified record")).toBeInTheDocument();
-    const route = await screen.findByRole("region", { name: /how this story unfolded/i });
+    const route = await screen.findByRole("region", { name: /how it unfolded/i });
     expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", "/story/e0");
     // Scoped to the desk column (the phone's tab row repeats it); the count is the developments.
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^How it unfolded/ })).toHaveAttribute("href", "#route");
@@ -169,26 +169,26 @@ describe("the record — the route", () => {
     render(<StoryView event={event()} />);
     expect(await screen.findByText("The reader take.")).toBeInTheDocument();
     expect(fetchTrendingStory).not.toHaveBeenCalled();
-    expect(screen.queryByRole("region", { name: /how this story unfolded/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /How it unfolded|Related reporting/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /how it unfolded/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /How it unfolded|Provisional grouping/ })).toBeNull();
   });
 
   it("prints nothing when the owner has no tree for the story", async () => {
     fetchTrendingStory.mockResolvedValue({ ...TREE, branches: null });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    const route = await screen.findByRole("region", { name: /how this story unfolded/i });
+    const route = await screen.findByRole("region", { name: /how it unfolded/i });
     await vi.waitFor(() => expect(within(route).queryByText(/Printing the route/)).toBeNull());
     expect(within(route).queryByLabelText("Storyline structure")).toBeNull();
   });
 
-  it("renders a provisional group as related reporting without a route or chronology", async () => {
+  it("renders a provisional group as a provisional grouping without a route or chronology", async () => {
     fetchTrendingStory.mockResolvedValue({ ...TREE, boundary_status: "provisional" });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    expect(await screen.findByText("Provisional grouping")).toBeInTheDocument();
-    const coverage = await screen.findByRole("region", { name: /^related reporting$/i });
-    expect(within(coverage).getByText(/under human review\. No chronology is implied/i)).toBeInTheDocument();
+    expect((await screen.findAllByText("Provisional grouping")).length).toBeGreaterThan(0);
+    const coverage = await screen.findByRole("region", { name: /^provisional grouping$/i });
+    expect(within(coverage).getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
     expect(within(coverage).queryByLabelText("Storyline structure")).toBeNull();
-    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Related reporting" })).toHaveAttribute("href", "#route");
+    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
   });
 });
 
@@ -210,7 +210,7 @@ describe("the record — the reports", () => {
   it("lists what changed newest first, folded past five, each with its outlet and time", async () => {
     const many = Array.from({ length: 7 }, (_, i) => src(`a${i + 1}`, `2026-09-0${(i % 7) + 1}T10:00:00Z`));
     render(<StoryView event={event({ sources: many })} />);
-    const changed = screen.getByRole("region", { name: /what changed/i });
+    const changed = screen.getByRole("region", { name: /latest reports/i });
     const items = within(changed).getAllByRole("listitem");
     expect(items).toHaveLength(5);
     // a7 is newest (07 Sept) and leads

@@ -547,6 +547,16 @@ async def _resolve_story(db: AsyncSession, slug: str):
     return story
 
 
+# What the reader typed is text: in a LIKE pattern % is any run, _ any character and a
+# backslash the escape, so "100%" found "1000 crore" and "abc\\" found nothing (T-096-f).
+_LIKE_ESCAPES = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
+
+
+def like_literal(typed: str) -> str:
+    """`typed` as a LIKE pattern that matches only itself (Postgres LIKE's default escape is backslash)."""
+    return typed.translate(_LIKE_ESCAPES)
+
+
 async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str] | None, subject: str | None,
                          limit: int) -> list:
     """The listed stories (common/stories.listed_sql) in scope, in the /trending list's order."""
@@ -575,8 +585,9 @@ async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str]
                 LIMIT :lim
                 """
             ),
-            {"state": state, "sectors": sectors, "subject": subject, "subject_under": f"{subject}.%", "lim": limit,
-             "summary_keys": list(SUMMARY_KEYS)},
+            # subject None: the SQL's IS NULL guard skips the LIKE, so subject_under is never read.
+            {"state": state, "sectors": sectors, "subject": subject,
+             "subject_under": f"{like_literal(subject or '')}.%", "lim": limit, "summary_keys": list(SUMMARY_KEYS)},
         )
     ).mappings().all()
 

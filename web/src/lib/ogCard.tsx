@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Check } from "@/components/icons";
 import { ORIGINS, type Origin } from "@/lib/coverage";
 import { shortDate, istTime } from "@/lib/dateline";
+import { clusters } from "@/lib/graphemes";
 import { SCRIPT_RANGES, detectScript } from "@/lib/languages";
 import { MARK_BAND, MARK_BOX, MARK_TRIANGLE, SPECTRUM_STOPS } from "@/lib/mark";
 import { OG_COLORS, OG_DISPLAY, OG_MONO, OG_SANS, bodyStack, displayStack } from "@/lib/ogFonts";
@@ -56,15 +57,14 @@ const innerWidth = (format: CardFormat) => FORMATS[format].width / FORMATS[forma
 /** The legend's slot names, as the card prints them (short: the bar sits beside them). */
 const SLOT: Record<Origin, string> = { national: "national", intl: "international", regional: "Indian-language", wire: "wire" };
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-/** Characters as a reader counts them: a conjunct with its vowel sign, an emoji with its skin tone. */
-const glyphs = (s: string) => [...graphemes.segment(s)].map((g) => g.segment);
+/** Characters as a reader counts them: a conjunct with its vowel sign, an emoji with its skin tone (not Intl.Segmenter, which cuts "ಪ್ರ" at the virama). */
+const glyphs = clusters;
 
 /** How far back a cut looks for the end of a word before it cuts inside one. */
 const WORD_BACKUP = 15;
 
 /**
- * Cut to n characters, between graphemes (a cut by UTF-16 unit split क्षि or an
+ * Cut to n characters, between whole characters (a cut by UTF-16 unit split क्षि or an
  * emoji's surrogate pair), at the end of a word when one ends near the cut.
  */
 export function fit(s: string, n: number): string {

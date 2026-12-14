@@ -20,7 +20,7 @@ export function FollowUps({ followUps, className }: { followUps?: EventDetail["f
       <Head
         id="follow-ups-title"
         title="Earlier and later"
-        hint="Other records that software judged to be earlier or later developments of this one, oldest first. Links between records, not the story's full timeline."
+        hint="Other developments that software judged to be earlier or later than this one, oldest first. Links between developments, not the story's full timeline."
       />
       <div className="mt-3 grid gap-5">
         <Side label="Earlier in this story" refs={earlier} />

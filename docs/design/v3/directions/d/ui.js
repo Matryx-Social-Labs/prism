@@ -534,7 +534,7 @@
     return '<section class="end" aria-labelledby="end-h"><h2 id="end-h">' + esc(t('upToDate')) + '</h2>' +
       '<p class="facts">' + dots(figs(t('endCount', { n: n, time: P.time(D.pulledAt) })).split(' · ')) + '</p>' +
       '<p class="body">' + esc(t('followPrompt')) + '</p><div class="btn-row">' + UI.button(t('tellMe'), { main: true }) +
-      UI.button(t('shareEdition'), { icon: 'share', attrs: ' data-share' }) + UI.shareSt + '</div></section>';
+      '</div></section>'; // Share is the top bar's (spec 06 rule 10)
   };
 
   // ---- Sheet (panel), toast, loading, empty, error: solid surfaces, lighter than the ground; no glass ----
@@ -611,7 +611,7 @@
     return UI.panel('menu', t('menu'), '<nav aria-label="' + esc(t('navLabel')) + '">' + UI.dests(o) + '</nav>');
   };
   UI.tbar = function (o) { // a record's top: the way back (o.back, o.backHref), k of n (o.pos, markup), Share
-    return '<header class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</header>';
+    return '<div class="tbar">' + UI.back(o.back || 'backToday', o.backHref) + (o.pos || '') + '<button type="button" class="tb" data-share>' + icon('share') + '<span>' + esc(t('share')) + '</span></button>' + UI.shareSt + '</div>'; // a div: the masthead is the page's one banner (a11y M1)
   };
   // o: {kind: 'app'|'record', current, back, pos, main, rail, detail, detailLabel, foot, lens, locked}
   UI.page = function (o) {
@@ -769,7 +769,7 @@
   // Pressing Following opens spec 02's panel: at compact (under 600, spec 05) the modal sheet, named by the story, with
   // Close; from medium the non-modal panel anchored under the control, next in tab order, closing on Escape, on a press
   // outside and when focus leaves it. aria-expanded says it is open; focus starts on the switch and returns to the control
-  var MEDIUM = 600; // spec 05's medium size class; tokens.css has no query at 600, so this is the one place it is written
+  var MEDIUM = 600; // spec 05's medium size class: layout.css's @container page (600px <= width), component.shell.breakpoint.medium
   UI.openFollowing = function (root, el) {
     var open = el.nextElementSibling;
     if (open && open.matches('dialog.panel--anchor[open]')) { open.close(); return; } // a second press closes it
@@ -819,7 +819,7 @@
   // Share says what happened beside itself: a status line, or an alert when the copy failed; cleared on the next action
   function shared(el) {
     var st = el.nextElementSibling;
-    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert">' + esc(dt('copyFailed')) + '</span>'; };
+    return function (ok) { st.innerHTML = ok ? esc(t('linkCopied')) : '<span role="alert" data-open-string="T-046">' + esc(dt('copyFailed')) + '</span>'; };
   }
   function share(el) {
     var say = shared(el);
@@ -883,15 +883,17 @@
     do { n -= 1; chips[n].hidden = true; more.textContent = t('more', { n: chips.length - n }, lang); } while (n > 1 && over(more));
   };
   // the compact form where the names do not fit the bar: measured, not a breakpoint (320 with five, 200% text, long names)
+  // Under 1024 a bar in the masthead (medium, under 480 px high: layout.css) is always the compact form, as at the row's end
   function fitBar(b) {
     if (!b.querySelector('.lk-one')) return;
     delete b.dataset.compact;
-    var t = b.querySelector('.track');
-    if (t && t.scrollWidth > t.clientWidth + 1) b.dataset.compact = '';
+    var t = b.querySelector('.track'), mast = b.closest('.mast-bar') && b.offsetParent && (b.closest('.shell') || document.body).clientWidth < DESK; // not the hidden copy
+    if (mast || (t && t.scrollWidth > t.clientWidth + 1)) b.dataset.compact = '';
   }
   // the destinations that fit, then Menu for the rest: none is cut and the row never scrolls sideways. Hidden from the end;
-  // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu
-  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px): there the row sizes to the five
+  // then any later one that fits comes back (Kannada: You fits where Following does not), and a hidden count rides on Menu.
+  // Compact only: from MEDIUM the five are never behind Menu; they take a line of their own instead (layout.css)
+  var FIT_GUARD = 1, DESK = 1024; // px; DESK is tokens.css's @container page (min-width: 1024px)
   function fitDests(d) {
     var more = d.querySelector('.dest-more'), menu = more && more.querySelector('.dest');
     if (!more) return;
@@ -907,7 +909,7 @@
     menu.removeAttribute('aria-label');
     lis.forEach(function (li) { li.hidden = false; });
     more.hidden = true;
-    if ((d.closest('.shell') || document.body).clientWidth >= DESK || !over()) return;
+    if ((d.closest('.shell') || document.body).clientWidth >= MEDIUM || !over()) return;
     more.hidden = false;
     for (var i = lis.length - 1; i >= 0 && over(); i--) lis[i].hidden = true;
     lis.forEach(function (li) { if (li.hidden) { li.hidden = false; if (over()) li.hidden = true; } });
@@ -922,7 +924,8 @@
   // after every draw and resize: chips fit, the bar's seat sits, a redrawn part takes the lens
   var SAY_MS = 150; // long enough for assistive technology to have seen the region empty
   UI.fit = function (root) {
-    root.querySelectorAll('[data-say]').forEach(function (el) {
+    // not .scope: setLens keeps its announced line in the scope's dataset.say, and writing it in flattened the stacked lines to text (R8)
+    root.querySelectorAll('[data-say]:not(.scope)').forEach(function (el) {
       setTimeout(function () { if (el.dataset.say != null) { el.innerHTML = el.dataset.say; el.removeAttribute('data-say'); } }, SAY_MS);
     });
     root.querySelectorAll('.chips').forEach(UI.fitChips);
@@ -948,6 +951,46 @@
     new ResizeObserver(function () { UI.fit(root); }).observe(root);
     if (document.fonts) document.fonts.addEventListener('loadingdone', function () { UI.fit(root); }); // a late face changes the names' widths, not the root's
   };
+
+  // ---- Shared by the phase pages (ui-2c.js, ui-2d.js): their spec strings, the times, the languages, the boards' notes ----
+  UI.lx = lx;
+  UI.strings = function (S) { // a spec's English strings in every frame (ruling X3): marked, so the element that holds one writes lang="en"
+    return function (key, vars) {
+      vars = vars || {};
+      var x = UI.ltr(S[key]).replace(/\{(\w+)\}/g, function (_, k) { return typeof vars[k] === 'number' ? P.count(vars[k]) : vars[k]; });
+      return P.params.lang === 'en' ? x : UI.en(x);
+    };
+  };
+  UI.times = function () { // spec 03's daily times, every half hour 07:00-21:30
+    var o = [];
+    for (var m = 7 * 60; m <= 21 * 60 + 30; m += 30) { var x = ('0' + Math.floor(m / 60)).slice(-2) + ':' + (m % 60 ? '30' : '00'); o.push([x, x]); }
+    return o;
+  };
+  // spec 04's order: the interface language, English, then the API's list. codes: an order fixed earlier (the step keeps
+  // the order it opened with). Each item: [code, own name, its lang, its name in the interface language or null]
+  UI.langItems = function (codes) {
+    var ui = P.params.lang, names = new Intl.DisplayNames([ui], { type: 'language' });
+    codes = codes || [ui].concat(ui === 'en' ? [] : ['en']).concat(P.data().languagesRead.map(function (x) { return x[0]; }).filter(function (c) { return c !== ui && c !== 'en'; }));
+    return codes.map(function (c) { var own = P.langName(c), sec = names.of(c); return [c, own, c, sec === own || c === ui ? null : sec]; });
+  };
+  UI.note = function (x, b) { return '<p class="note"' + la('en') + '>' + (b ? '<b>' + esc(x) + '</b>' : esc(x)) + '</p>'; };
+  UI.spec = function (sid, title, ref, body) { return '<section class="spec" id="' + sid + '"><h2' + la('en') + '>' + esc(title) + '</h2>' + UI.note(ref) + body + '</section>'; };
+  UI.inLangs = function (fn, langs, wrap) { // one cell per language, the page's language swapped while each is drawn
+    return '<div class="' + wrap + '">' + langs.map(function (l) {
+      var page = P.params.lang; P.params.lang = l;
+      try { return '<div class="cell" lang="' + l + '" dir="' + P.dirOf(l) + '">' + fn(l) + '</div>'; } finally { P.params.lang = page; }
+    }).join('') + '</div>';
+  };
+  // One copy for ui-2d.js and ui-2d2.js (2d-ii F21): the address, the reader's text at 200%, a busy action keeping its box
+  // and word (button.md), a line said in place, the task sheet (body: markup, or a function of its title's id), a sheet swapped
+  UI.Q = new URLSearchParams(location.search);
+  if (UI.Q.get('text') === '200') document.documentElement.style.fontSize = '200%';
+  UI.BUSY_MS = 700; // D has no request: a busy state stands this long
+  UI.say = function (el, x) { el.textContent = x; el.toggleAttribute('lang', !!(x && x.en)); if (x && x.en) el.lang = 'en'; };
+  UI.busy = function (b, label) { b.dataset.idle = b.querySelector('span').textContent; b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); b.querySelector('span').textContent = label; };
+  UI.idle = function (b) { if (b.dataset.idle == null) return; b.querySelector('span').textContent = b.dataset.idle; ['data-idle', 'aria-busy', 'aria-disabled'].forEach(function (a) { b.removeAttribute(a); }); };
+  UI.task = function (pid, title, body, acts, cls) { var hid = id('ph'); return UI.panel(pid, title, typeof body === 'function' ? body(hid) : body, { acts: acts, cls: 'panel--task' + (cls ? ' ' + cls : ''), hid: hid }); };
+  UI.swapSheet = function (d, html) { var x = document.createElement('div'); x.innerHTML = html; var n = x.firstChild; d.innerHTML = n.innerHTML; d.setAttribute('aria-labelledby', n.getAttribute('aria-labelledby')); };
 
   // ---- Faces for P.ready: the families each script drawn on the page needs ----
   var SCRIPTS = [[/[A-Za-z]/, 'latin', ['Newsreader', 'Anek Latin', 'Geist Mono']], [/[ऀ-ॿ]/, 'deva', ['Noto Serif Devanagari', 'Anek Devanagari']],

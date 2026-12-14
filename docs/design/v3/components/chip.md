@@ -75,7 +75,7 @@ of them, and a fine pointer adds the hover flood. The bottom Continue of the ref
 |---|---|
 | compact-narrow | one line with "{n} more"; the row may wrap at 320 px wide (DESIGN.md Density) |
 | compact | one line: the whole chips that fit, then "{n} more", which opens the rest in a sheet; never a sideways-scrolling row |
-| medium | phase 3 (DESIGN.md defers the medium class); until then as compact |
+| medium | as compact, on the 40 px margin (phase 3a decided no form of its own: [`../layouts/shell.md`](../layouts/shell.md)) |
 | expanded | one line; all chips when they fit, otherwise "{n} more" as on a phone |
 | expanded-wide | as expanded |
 

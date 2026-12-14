@@ -109,7 +109,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="#main-content"
           className="btn btn-primary btn-sm fixed left-3 top-3 z-[100] -translate-y-20 focus:translate-y-0"
         >
-          Skip to the record
+          Skip to content
         </a>
         {/* Aggregate counts only, cookieless (lib/analytics.ts); absent until the domain is configured. */}
         <UsageBeacon />

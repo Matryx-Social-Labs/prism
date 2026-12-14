@@ -20,7 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.cache_headers import PrivateRoute
 from api.deps import get_current_user
 from api.routes.me import _SERVED_STORY, MAX_MERGE_HOPS
-from common import regions, subjects
+from common import quota, regions, subjects
+from common.billing import plan_for
 from common.db import get_db
 from common.languages import is_valid_language
 from common.lenses import active_lenses
@@ -230,3 +231,23 @@ async def read_state(
     first = str(row["first_id"]) if row["first_id"] else None
     return ReadState(story=str(sid), last_seen_at=row["last_seen_at"],
                      new_since=NewSince(count=row["count"], first_id=first))
+
+
+class Meter(BaseModel):
+    """One allowance, counted over a rolling day (not a calendar one)."""
+    used: int
+    limit: int
+    remaining: int
+
+
+class EntitlementsResponse(BaseModel):
+    plan: Literal["free", "plus"]
+    lens_reads: Meter | None  # null = not metered on this plan
+    ask: Meter
+
+
+@router.get("/api/v1/me/entitlements", response_model=EntitlementsResponse)
+async def get_entitlements(user_id: uuid.UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """The account's plan and what is left of its lens reads and questions: the one place
+    the web and the app read them. The gates (402, 429) still decide; this only reports."""
+    return await quota.entitlements(db, user_id, await plan_for(db, user_id))

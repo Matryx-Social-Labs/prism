@@ -73,7 +73,7 @@ describe("the foot link to the story's grouping", () => {
   it("is nofollow while the boundary is provisional", async () => {
     fetchTrendingStory.mockResolvedValue(story("provisional"));
     render(<StoryView event={event({ story_slug: "s" })} trail={TRAIL} />);
-    await screen.findByText("Provisional grouping");
+    await screen.findAllByText("Provisional grouping");
     expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow");
   });
 

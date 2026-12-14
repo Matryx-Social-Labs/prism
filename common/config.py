@@ -165,8 +165,9 @@ class Settings(BaseSettings):
     # confirm: the best refused candidate at or above the escalate floor is read
     # again on both reports' opening text — same / later development / different,
     # once in each order — and attaches ("escalated") when the lower p(same) is
-    # >= prism_event_escalate_min. Measured 2026-10-01 on 147 blind labels: 62% of
-    # the band's duplicate records at precision 0.97 (tests/test_band_escalation.py).
+    # >= prism_event_escalate_min. Read 2026-10-01 against 160 band pairs labelled by a
+    # model session (SILVER, 147 decided): 62% of the band's duplicates at 65/67; see
+    # the band row of `make eval` (evals/quality.py), a replay, not a measured precision.
     # off | shadow (ask, record, never attach) | live.
     prism_event_escalate: str = "off"
     prism_event_escalate_floor: float = 0.65
@@ -198,19 +199,31 @@ class Settings(BaseSettings):
     # off | shadow (verdicts kept, merges logged, none folded) | live.
     prism_record_merge: Literal["off", "shadow", "live"] = "off"
     prism_record_merge_interval_s: int = Field(3600, ge=60)
+    # The edition (correlation/edition.py, T-038): the worker writes the day's documents
+    # on its 10-minute tick once EDITION_HOUR IST has passed. off | shadow (written,
+    # GET /api/v1/edition 404s) | live (served).
+    prism_edition: Literal["off", "shadow", "live"] = "off"
+    # Notifications (notify/, T-036), on the worker's 5-minute tick: off | dry_run (what each reader
+    # would be told is written to notification_log, read at /api/v1/admin/notifications; nothing
+    # is sent). `live` comes with the senders (T-036-b).
+    prism_notify: Literal["off", "dry_run"] = "off"
+    # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
+    # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
+    # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).
+    prism_runaway_guard: Literal["off", "shadow", "on"] = "off"
+    # A feed that prints a 12-hour clock with no AM/PM (T-021-b; ingestion/rss.CLOCK12_SLUGS):
+    # off | shadow (logs pubdate_clock12, keeps the printed time) | on (stores the corrected time).
+    prism_clock12_fix: Literal["off", "shadow", "on"] = "off"
+    # A fetched page's text (T-029; enrichment/fulltext._fetch_quality): off | shadow (logs
+    # fulltext_fetch_quality, stores today's text) | on (the page's JSON-LD articleBody
+    # before trafilatura's text, a site's measured furniture lines removed).
+    prism_fetch_quality: Literal["off", "shadow", "on"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.
     prism_match: Literal["legacy", "optimistic"] = "legacy"
     # Correlation stream workers (worker/__main__); above 1 only pays with optimistic.
     prism_correlate_concurrency: int = Field(1, ge=1)
-    # Breaking (correlation/heat.py): a record first reported in the last 3 h
-    # reaching >= min_outlets outlets within 2 h of its first report, in >= min_languages
-    # languages, unless its story was already covered. off | shadow (computed and
-    # stored, never shown) | live. Calibrated 2026-10-01: ~1.6 a day.
-    prism_breaking: str = "off"
-    prism_breaking_min_outlets: int = 6
-    prism_breaking_min_languages: int = 2
     # One name, one entity (correlation/variants.py): an article joining a record
     # whose cast already holds another spelling of one of its names (same type,
     # same consonant skeleton) asks Jev whether both name one entity. off |
@@ -344,7 +357,8 @@ class Settings(BaseSettings):
     prism_cookie_secure: bool = True
     prism_magic_request_cooldown_s: int = 30  # per-email rate limit on link requests
     # Google sign-in (Google Identity Services, ID-token mode). The client id is
-    # public; the API only uses it to check a token's audience. Empty = off.
+    # public; the API only uses it to check a token's audience. A comma list
+    # (web, iOS, Android ids) accepts a token for any of them. Empty = off.
     google_client_id: str = ""
     # Billing (common/billing.py). The paid launch date starts the 90-day offer
     # clock; empty = not launched, offer prices shown. Razorpay keys are read
@@ -358,12 +372,23 @@ class Settings(BaseSettings):
     # local or staging deployment drive Razorpay's test sheet end to end.
     prism_allow_test_checkout: bool = False
 
+    # GET /api/v1/config (api/routes/meta.py): the oldest app version still served
+    # ("1.4.0"), and a message every client shows in place of the product. Empty = unset.
+    # A mistyped version fails at startup, not in every installed app's comparison.
+    prism_min_app_version: str = Field("", pattern=r"^(\d+(\.\d+){0,2})?$")
+    prism_kill_switch_message: str = Field("", max_length=280)  # plain text; clients never render markup
+
     # Sources
     x_bearer_token: str = Field("", repr=False)  # X API app-only bearer (console.x.com), pay-per-use
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def google_audiences(self) -> frozenset[str]:
+        """The client ids a Google token may be minted for (web, iOS, Android)."""
+        return frozenset(c.strip() for c in self.google_client_id.split(",") if c.strip())
 
     @property
     def langfuse_enabled(self) -> bool:

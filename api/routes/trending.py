@@ -151,6 +151,7 @@ async def trending_story(slug: str, limit: int = Query(30, ge=1, le=100), db: As
         "indexable": story_indexable(boundary_status(story["anchor_event_id"]), counts["developments"],
                                      served_source_count(counts, story["source_count"])),
         "related": related,
+        "id": str(story["id"]),
         "slug": story["slug"],
         "canonical_slug": story["slug"],  # if != the requested slug, the client should redirect
         "label": story["label"],

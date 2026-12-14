@@ -21,6 +21,7 @@ from common.config import get_settings
 EXPECTED = {
     ("GET", "/healthz"),
     ("GET", "/api/v1/lenses"),
+    ("GET", "/api/v1/config"),
     ("GET", "/api/v1/taxonomy"),
     ("GET", "/api/v1/sitemap/records"),
     ("GET", "/api/v1/sitemap/records/months"),
@@ -29,6 +30,7 @@ EXPECTED = {
     ("GET", "/api/v1/sitemap/atom"),
     ("GET", "/api/v1/sitemap/entities"),
     ("GET", "/api/v1/entity/{slug}"),
+    ("GET", "/api/v1/edition/{date}"),
     ("GET", "/api/v1/subjects"),
     ("GET", "/api/v1/subject/{path}"),
     ("GET", "/api/v1/regions"),
@@ -70,8 +72,13 @@ EXPECTED = {
     ("POST", "/api/v1/auth/profile"),
     ("GET", "/api/v1/auth/me"),
     ("DELETE", "/api/v1/auth/session"),
+    # The reader's signed-in devices and browsers: list, revoke one, revoke the rest (T-034).
+    ("GET", "/api/v1/me/sessions"),
+    ("DELETE", "/api/v1/me/sessions/{session_id}"),
+    ("DELETE", "/api/v1/me/sessions"),
     ("GET", "/api/v1/feed"),
     ("GET", "/api/v1/search"),
+    ("POST", "/api/v1/check"),
     ("GET", "/api/v1/digest/markets"),
     ("GET", "/api/v1/trending"),
     ("GET", "/api/v1/trending/{slug}"),
@@ -89,6 +96,7 @@ EXPECTED = {
     ("PUT", "/api/v1/me/profile"),
     ("GET", "/api/v1/me/reads"),
     ("POST", "/api/v1/me/reads"),
+    ("GET", "/api/v1/me/entitlements"),
     ("GET", "/api/v1/watchlist"),
     ("POST", "/api/v1/watchlist"),
     ("DELETE", "/api/v1/watchlist"),
@@ -112,6 +120,7 @@ EXPECTED = {
     # The product's numbers for founders and investors (api/routes/admin_metrics.py).
     ("GET", "/api/v1/admin/metrics"),
     ("GET", "/api/v1/admin/metrics/weekly.csv"),
+    ("GET", "/api/v1/admin/notifications"),
     ("GET", "/api/v1/admin/coverage"),
     ("GET", "/api/v1/admin/spend"),
     ("GET", "/api/v1/admin/pipeline"),
@@ -148,6 +157,9 @@ EXPECTED = {
     ("GET", "/api/v1/admin/stories"),
     ("POST", "/api/v1/admin/stories/{slug}/pin"),
     ("DELETE", "/api/v1/admin/stories/{slug}/pin"),
+    ("GET", "/api/v1/admin/edition/{date}"),
+    ("PUT", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
+    ("DELETE", "/api/v1/admin/edition/{date}/overrides/{event_id}"),
     ("GET", "/api/v1/links/{code}"),
 }
 

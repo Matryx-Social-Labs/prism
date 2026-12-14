@@ -113,7 +113,7 @@ describe("Marketing — making a link", () => {
     });
     const made = within(await screen.findByRole("group", { name: "The X link" }));
     expect(made.getByText("https://readprism.news/go/n5t6vw")).toBeInTheDocument();
-    expect((made.getByLabelText("The post for X") as HTMLTextAreaElement).value).toContain("Reported by 2 of 41 monitored outlets");
+    expect((made.getByLabelText("The post for X") as HTMLTextAreaElement).value).toContain("Reported by 2 of the 41 outlets Prism reads");
     expect(made.getByRole("link", { name: "Open in X" }).getAttribute("href")).toContain("x.com/intent/post");
     expect(made.getByRole("link", { name: /Instagram Story/ })).toHaveAttribute("href", "/card/story/story/abc");
   });

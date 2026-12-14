@@ -15,10 +15,10 @@ vi.mock("@/lib/lenses", () => ({ useLenses: () => [] }));
 
 import { Landing } from "@/components/Landing";
 
-describe("Landing · the week's record by email", () => {
+describe("Landing · the week's stories by email", () => {
   it("goes through sign-in to the account's box, carrying the anchor", async () => {
     render(await Landing());
-    const link = screen.getByRole("link", { name: "Get the week’s record by email" });
+    const link = screen.getByRole("link", { name: "Get the week’s stories by email" });
     expect(link).toHaveAttribute("href", "/signin?next=%2Faccount%23digest");
     expect(screen.getByText(/Nothing is sent until you turn it on/)).toBeInTheDocument();
   });

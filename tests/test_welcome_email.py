@@ -53,10 +53,10 @@ async def _cleanup(email: str):
 
 async def test_the_welcome_is_a_service_message_counted_from_the_quota():
     body, html = welcome_email(to="r@example.com")
-    assert f"{USER_LENS_PER_DAY} lens readings and {USER_ASK_PER_DAY} questions a day, and a watchlist" in body
+    assert f"{USER_LENS_PER_DAY} closer readings and {USER_ASK_PER_DAY} questions a day, and a watchlist" in body
     assert f"{get_settings().prism_web_url.rstrip('/')}/interests" in html
     assert "delete your account" in body and "hello@readprism.news" in body
-    assert "week's record by email is off" in body
+    assert "week's stories by email are off" in body
     assert "AI-powered" not in body and "Plus" not in body, "no marketing in a service message"
 
 

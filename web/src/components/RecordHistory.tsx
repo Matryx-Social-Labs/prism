@@ -9,8 +9,8 @@ import { sentences } from "@/lib/sentences";
 
 /** Why a record was corrected, in a reader's words. */
 export const REASON_WORDS: Record<RecordCorrection["reason"], string> = {
-  source_correction: "The outlet corrected its report",
-  prism_error: "Prism's error",
+  source_correction: "The outlet corrected its report.",
+  prism_error: "Prism corrected its own error.",
 };
 
 /** The most versions the API serves for one record (api/routes/corrections.py, LIMIT 50). */
@@ -52,10 +52,10 @@ export function RecordHistory({ eventId, corrections }: { eventId: string; corre
       )}
       {versions === null ? (
         <button type="button" onClick={open} disabled={loading} className="p-link self-start disabled:opacity-60" style={{ font: "600 14.5px/1.3 var(--font-read)" }}>
-          {loading ? "Loading earlier versions…" : "Earlier versions of this record"}
+          {loading ? "Loading earlier versions…" : "Earlier versions of this story"}
         </button>
       ) : versions.length === 0 ? (
-        <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>This record has not changed since it was first written.</p>
+        <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>This story has not changed since it was first written.</p>
       ) : (
         // Claude Design · ReadingB "Earlier versions": a mono version number in a
         // 44px column, when the version was replaced, and what it said. The number

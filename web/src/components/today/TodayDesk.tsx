@@ -14,7 +14,7 @@ import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
 import type { TodayLayout, TodaySection } from "@/lib/today";
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A ranked line beside the lead: number, headline, coverage; the report's photo small at the right. */
 function RankedRow({ item, n }: { item: FeedItem; n: number }) {
@@ -64,7 +64,7 @@ function StoryTile({ s }: { s: TrendingStory }) {
         {/* The story's own name, the one /trending prints: never its lead record's headline. */}
         <span {...textAttrs(headlineLang(s.label))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{s.label}</span>
         <span className="p-count mt-auto">
-          {plural(s.developments, verified ? "development" : "record")} · {plural(s.source_count, "outlet")}
+          {plural(s.developments, verified ? "development" : "story", verified ? undefined : "stories")} · {plural(s.source_count, "outlet")}
           {s.last_updated_at && <> · <Ago iso={s.last_updated_at} /></>}
         </span>
       </Link>

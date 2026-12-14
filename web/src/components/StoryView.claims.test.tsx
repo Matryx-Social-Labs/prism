@@ -72,7 +72,7 @@ describe("What was said", () => {
       { speaker: "X", claims: [{ quote_text: QUOTE, quote_start: 0, quote_end: 0, article_id: "a3",
         source_name: "PTI", url: null, published_at: null }] },
     ])} />);
-    const sources = screen.getAllByRole("region", { name: /^coverage/i })[0];
+    const sources = screen.getAllByRole("region", { name: /^who reported it/i })[0];
     const said = screen.getAllByRole("region", { name: /who said what/i })[0];
     // a3 is third in event.sources → [3] in both places; a3 has no url → no "open" link
     expect(within(sources).getAllByText("[3]").length).toBeGreaterThan(0);
@@ -138,7 +138,7 @@ describe("Who said what — the quote in the article", () => {
     render(<StoryView event={withClaims([
       { speaker: "Anita Dipke", claims: [{ quote_text: QUOTE, quote_start: 20, quote_end: 30, context_before: "Earlier that day,", context_after: "she added later.", article_id: "a2", source_name: "The Hindu", url: "https://x.example/a2", published_at: null }] },
     ])} />);
-    expect(screen.getByText("In the article")).toBeInTheDocument();
+    expect(screen.getByText("In the report")).toBeInTheDocument();
     expect(screen.getByText(/Earlier that day,/)).toBeInTheDocument();
     expect(screen.getByText(/she added later\./)).toBeInTheDocument();
   });

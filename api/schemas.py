@@ -112,6 +112,20 @@ class SearchResponse(FeedResponse):
     # predates the groups keeps working; the ungrouped records are the items
     # no group names.
     stories: list[SearchStoryOut] = []
+    # The cursor for the next page (`?before=`), None on the last: `tier~iso~uuid` over the
+    # list's own order, tier then last_updated_at DESC then id (api/routes/search.py).
+    next_before: str | None = None
+    # First page only, never filtered: the people and organisations whose name holds the
+    # phrase, and the stories whose own label does (no `event_ids`).
+    # Not one in this page's `stories`; a later page may still group a story listed here.
+    people: list["EntityRef"] = []
+    story_matches: list[SearchStoryOut] = []
+
+
+class CheckResponse(BaseModel):
+    # The record a pasted forward points at, or None: this exact link, or these words, are in no report we hold
+    # (an AMP, mobile or shortened copy of a link is not matched). Never a verdict.
+    item: FeedItem | None = None
 
 
 class LensOut(BaseModel):
@@ -123,6 +137,22 @@ class LensOut(BaseModel):
 class LensesResponse(BaseModel):
     lenses: list[LensOut]
     default: str
+
+
+class Features(BaseModel):
+    """Only switches that change what a reader is shown; named, never the settings object."""
+    podcasts: bool
+    x_posts: bool
+    weekly_digest: bool
+
+
+class ConfigResponse(BaseModel):
+    """What a client reads at start."""
+    lenses: list[LensOut]
+    default_lens: str
+    features: Features
+    min_app_version: str | None  # an app older than this asks the reader to update
+    kill_switch_message: str | None  # plain text; set = clients show this and nothing else
 
 
 class SubsectorOut(BaseModel):
@@ -870,6 +900,7 @@ class CastRef(BaseModel):
 
 
 class TrendingStoryDetail(BaseModel):
+    id: str  # the served story's id, the same for every reader (POST /me/reads takes it)
     slug: str
     canonical_slug: str  # if != the requested slug, the client should redirect
     label: str
@@ -977,3 +1008,52 @@ class ArchiveDay(ArchiveReading):
     single_source: int | None
     languages: int | None
     items: list[FeedItem]
+
+
+class EditionHeadline(BaseModel):
+    text: str
+    lang: str | None
+    outlet: str
+
+
+class EditionQuote(BaseModel):
+    text: str
+    lang: str | None
+    speaker: str
+    role: str | None
+    outlet: str
+    published_at: str | None
+
+
+class EditionStory(BaseModel):
+    slug: str
+    name: str
+    developments: int
+
+
+class EditionPhoto(BaseModel):
+    url: str
+    credit: str  # the outlet that took it; a photograph is never printed without it
+
+
+class EditionItem(BaseModel):
+    id: str
+    subject: str | None
+    outlets: int
+    languages: int
+    latest_published_at: str | None
+    headline: EditionHeadline | None
+    quote: EditionQuote | None
+    story: EditionStory | None
+    photo: EditionPhoto | None = None  # the lead only; absent from documents written before it existed
+
+
+class EditionOut(BaseModel):
+    """The day's edition in one language (correlation/edition.py, T-038), as stored."""
+
+    date: str
+    lang: str
+    version: int
+    updated_at: str
+    outlets_read: int
+    items: list[EditionItem]

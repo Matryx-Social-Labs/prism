@@ -34,7 +34,7 @@ afterEach(() => {
   document.getElementById("hero-cta")?.remove();
 });
 
-const cta = () => screen.getByRole("link", { name: /record/ });
+const cta = () => screen.getByRole("link", { name: /today’s stories/i });
 
 describe("HeaderNav — the phone bar", () => {
   it("keeps the landing's button out of the phone bar until the hero's button scrolls away", () => {
