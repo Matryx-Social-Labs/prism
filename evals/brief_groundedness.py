@@ -198,9 +198,11 @@ def _read_only_source() -> str:
     url = os.environ.get("PROD_RO_DATABASE_URL")
     name = "PROD_RO_DATABASE_URL" if url else "settings database_url"
     url = make_url(url or get_settings().database_url).set(drivername="postgresql+asyncpg")
-    db._engine = create_async_engine(
-        url, pool_pre_ping=True, connect_args={"server_settings": {"default_transaction_read_only": "on"}}
-    )
+    connect_args: dict = {"server_settings": {"default_transaction_read_only": "on"}}
+    if "sslmode" in url.query:  # asyncpg takes no sslmode keyword; its `ssl` takes the same mode names
+        connect_args["ssl"] = url.query["sslmode"]
+        url = url.difference_update_query(["sslmode"])
+    db._engine = create_async_engine(url, pool_pre_ping=True, connect_args=connect_args)
     db._session_factory = None
     return name
 

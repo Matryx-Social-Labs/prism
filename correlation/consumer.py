@@ -3,7 +3,7 @@
 Consumes enriched.items. Assigns each enriched article to an existing event
 (match cascade in clustering.py, trail persisted on event_memberships) or
 creates a new one. Upserts entities, rebuilds the event projection, then
-runs perspective grouping + impact propagation and emits event.updates.
+runs the event analysis (impacts and lens briefs) and emits event.updates.
 """
 
 import asyncio
@@ -1137,7 +1137,7 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
 # burst of near-simultaneous members otherwise re-buys the same analysis
 # once per article. Fibonacci-ish: early members change the story most.
 REGEN_TIERS = {2, 3, 5, 8, 13, 21, 34}
-# Single-source news has no competing perspective and its brief generates on
+# Single-source news has no second report to compare and its brief generates on
 # demand — so it never triggers the LLM analysis here (the throughput win).
 MIN_SOURCES_FOR_ANALYSIS = 2
 

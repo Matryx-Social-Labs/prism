@@ -288,7 +288,7 @@ self-FK nullable (propagation chaining), `provenance` JSONB nullable. Both from 
 memberships/entities tables already led a unique index on the join column; these two didn't).
 `impacts` is written by `correlation/consumer.py` and read via `api/routes/events.py`; `perspectives` is no longer written (T-004-b) and the API serves it as `[]`.
 
-> **Annotation (checked 2026-12-04).** `perspectives` is still written (`correlation/consumer.py`, deleted and rebuilt per analysis pass) and read by `api/routes/events.py`, `correlation/briefs.py` and `correlation/consumer.py` (the has-perspectives check). Programme decision D-07 (decided 2026-11-24) is to stop generating it; T-004 stops the write once it has confirmed nothing still needs the rows.
+> **Annotation (updated T-004-b).** `perspectives` is no longer written (programme decision D-07); the table is kept until T-028 drops it. Raw-SQL readers remain: `correlation/merge.py` and `tools/repair.py` / `tools/repair_attaches.py` (they delete a record's rows), and `correlation/consumer.py`'s legacy "already analysed" check.
 
 ### `event_revisions`, `event_corrections`
 Both raw-SQL-only, both deliberately **without a foreign key** to `events` so they outlive the event

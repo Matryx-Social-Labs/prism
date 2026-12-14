@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 import correlation.briefs as briefs
 import correlation.consumer as consumer
-from common import budget
+from common import budget, observability
 from common.db import session_scope
 from common.llm import REASONING_OFF
 from common.stream import get_redis
@@ -83,6 +83,29 @@ async def test_the_brief_prompt_carries_no_perspectives(monkeypatch):
     prompt = json.dumps(seen["messages"])
     assert "Perspectives" not in prompt
     assert "{{" not in prompt, "every variable the prompt names is filled"
+
+
+async def test_an_unsynced_prompt_naming_perspectives_gets_no_literal_braces(monkeypatch):
+    """Production's Langfuse lens-brief named {{perspectives}} until its sync (T-028);
+    an unpassed variable is sent to the model as the literal braces."""
+    if not await _db_reachable():
+        pytest.skip("no database")
+    seen = {}
+
+    async def chat(**kw):
+        seen.update(kw)
+        return LensBriefs(reader=LensRead(text="Written."))
+
+    old = [{"role": "user", "content": "{{title}}\nPerspectives:\n{{perspectives}}\nImpacts:\n{{impacts}}"}]
+    monkeypatch.setattr(briefs, "fetch_prompt", lambda name: observability._LocalPrompt(name, old, "chat"))
+    monkeypatch.setattr(briefs, "structured_chat", chat)
+    async with session_scope() as s:
+        eid = await _event(s, sector="politics", projection={})
+    try:
+        await briefs.generate_briefs(eid, ["reader"])
+    finally:
+        await _drop([eid])
+    assert "{{" not in json.dumps(seen["messages"])
 
 
 async def test_the_analysis_writes_every_lens_the_story_offers(monkeypatch):

@@ -224,6 +224,9 @@ async def generate_briefs(event_id: uuid.UUID, lenses: list[str]) -> dict[str, d
         )
         or "(none yet)",
         lens_fields=json.dumps(lens_fields, default=str)[:2500] or "(none)",
+        # Only until production's Langfuse lens-brief is synced (it still names {{perspectives}},
+        # and an unpassed variable reaches the model as literal braces). Goes with T-028.
+        perspectives="",
     )
     settings = get_settings()
     result = await structured_chat(

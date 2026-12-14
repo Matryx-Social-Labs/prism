@@ -129,6 +129,17 @@ async def test_the_regenerate_engine_refuses_writes(record, isolated):
         db._engine, db._session_factory = engine, factory
 
 
+async def test_the_read_only_url_hands_sslmode_to_asyncpg_as_ssl(isolated, monkeypatch):
+    """asyncpg takes no `sslmode` keyword; a URL carrying one never connected."""
+    monkeypatch.setenv("PROD_RO_DATABASE_URL", "postgresql://ro:pw@db.invalid:5432/x?sslmode=require")
+    seen = {}
+    monkeypatch.setattr(bg, "create_async_engine", lambda url, **kw: seen.update(url=url, **kw))
+    bg._read_only_source()
+    assert "sslmode" not in seen["url"].query
+    assert seen["connect_args"]["ssl"] == "require"
+    assert seen["connect_args"]["server_settings"] == {"default_transaction_read_only": "on"}
+
+
 async def test_a_record_updated_8_days_before_as_of_is_not_sampled(record):
     eid = await record({}, members=2)
     assert str(eid) in await bg._sample_ids(10_000, None, TOMORROW)
