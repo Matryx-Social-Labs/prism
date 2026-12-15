@@ -481,10 +481,14 @@ async def journalled(run: str, pending: bool = False) -> list[dict]:
 
 
 async def reverted() -> set[str]:
-    """The pairs a revert put back: an --apply leaves them where the revert left them."""
+    """The pairs a revert put back, the article's URL copies with it (moving a
+    copy would drag the article out again): an --apply leaves them where the
+    revert left them."""
     async with session_scope() as s:
         return {f"{a}|{e}" for a, e in (await s.execute(text(
-            "SELECT entry->>'article_id', entry->>'event_id' FROM repair_journal WHERE tool = :t AND entry ? 'reverted_at'"
+            "SELECT entry->>'article_id', entry->>'event_id' FROM repair_journal WHERE tool = :t AND entry ? 'reverted_at' "
+            "UNION SELECT m->>'article_id', m->>'event_id' FROM repair_journal, jsonb_array_elements(entry->'memberships') m "
+            "WHERE tool = :t AND entry ? 'reverted_at'"
         ), {"t": TOOL})).all()}
 
 
@@ -858,11 +862,13 @@ async def main(argv: list[str] | None = None) -> int:
             outcome["failed"] += 1
             continue
         if done is None:
-            outcome["already moved"] += 1
+            said = "already moved"
         elif done[0] == r["event_id"]:
-            outcome["back in its record (the live path attached it again)"] += 1
+            said = "back in its record (the live path attached it again)"
         else:
-            outcome["founded a record" if done[1] else "joined another record"] += 1
+            said = "founded a record" if done[1] else "joined another record"
+        outcome[said] += 1
+        print(f"  {sum(outcome.values())}/{len(todo)} {r['membership']}: {said}", flush=True)  # a silent batch looks like a dead one
     print(f"{len(todo)} to move: " + ", ".join(f"{n} {k}" for k, n in outcome.items()))
     print(f"journal: repair_journal run {run}, and {jpath}")
     return 1 if outcome["failed"] else 0

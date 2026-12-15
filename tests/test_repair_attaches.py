@@ -159,8 +159,9 @@ async def test_a_copy_of_the_article_leaves_with_it_and_neither_comes_back(monke
         await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor, created_at) "
                              "VALUES (:i, :e, :a, 'entity_overlap', false, :w)"),
                         {"i": str(uuid.uuid4()), "e": str(row["event_id"]), "a": str(copy), "w": WHEN})
+    run, landed = f"test-{uuid.uuid4().hex[:8]}", None
     try:
-        landed, _ = await repair_attaches.move(row, 0.1, 0.2)
+        landed, _ = await repair_attaches.move(row, 0.1, 0.2, run=run)
         assert landed != row["event_id"]
         async with session_scope() as s:
             homes = dict((await s.execute(text("SELECT article_id, event_id FROM event_memberships "
@@ -168,8 +169,15 @@ async def test_a_copy_of_the_article_leaves_with_it_and_neither_comes_back(monke
                                           {"a": [str(row["article_id"]), str(copy)]})).all())
         assert row["event_id"] not in homes.values(), "neither copy is left in, or pulled back into, the record"
         assert homes[copy] == homes[row["article_id"]], "the copy follows the article"
+        assert await repair_attaches.main(["--revert-run", run]) == 0
+        assert f"{copy}|{row['event_id']}" in await repair_attaches.reverted(), \
+            "the copy is left alone too: moving it would drag the article back out"
     finally:
         async with session_scope() as s:
+            await s.execute(text("DELETE FROM repair_journal WHERE run = :r"), {"r": run})
+            if landed:  # emptied by the revert, so the fixture's sweep by membership would miss it
+                await s.execute(text("DELETE FROM event_links WHERE :e IN (from_event_id, to_event_id)"), {"e": str(landed)})
+                await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(landed)})
             await s.execute(text("DELETE FROM event_memberships WHERE article_id = :a"), {"a": str(copy)})
             await s.execute(text("DELETE FROM event_match_verdicts WHERE article_id = :a"), {"a": str(copy)})
             await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": str(copy)})
