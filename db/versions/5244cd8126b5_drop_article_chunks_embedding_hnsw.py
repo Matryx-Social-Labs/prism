@@ -1,7 +1,7 @@
 """article_chunks: drop the HNSW index on embedding that nothing reads
 
 Revision ID: 5244cd8126b5
-Revises: 71405fdc1fd5
+Revises: e56d10a8ab6c
 Create Date: 2026-12-11 00:00:00.000000
 
 ix_article_chunks_embedding_hnsw was 3,749 MB with idx_scan 0 on production
@@ -26,7 +26,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "5244cd8126b5"
-down_revision: str | None = "71405fdc1fd5"
+down_revision: str | None = "e56d10a8ab6c"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
