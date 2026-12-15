@@ -14,7 +14,8 @@ Each set is drawn evenly across its bands (the floors sit inside them), from
 verdicts written since 2026-10-01 and before the draw's own start, at random by
 --seed, one pair an article within a set, then shuffled (band order would tell
 the labeller the score). Even, not proportional: a rate over several bands must
-weight each band by its population, which rides on every task (`_band_n`; a
+weight each band by its population, which rides on every task (`_band_n`,
+counted in pairs while the sample is one pair an article; a
 re-judged pair keeps its first date, `_first_judged_at`, beside its latest score). Every
 task is the attach check of /label (`attach_identity`: same happening, later
 development, different): for a story, same or later development both mean it
@@ -36,8 +37,11 @@ import asyncio
 import json
 import os
 import random
+import re
 from datetime import UTC, datetime
 from pathlib import Path
+
+from tools._tls import require_tls
 
 KIND = "attach_identity"
 SINCE = datetime(2026, 10, 1, tzinfo=UTC)  # story_verdicts and confirm-mode verdicts start here
@@ -69,13 +73,15 @@ VERDICTS = """SELECT v.article_id, v.event_id, v.noul, v.model, v.created_at
   WHERE v.mode = '{mode}' AND v.created_at >= $1 AND v.created_at < $2 AND v.noul >= $3 AND v.noul < $4 {tier}"""
 VERIFIED = ("AND EXISTS (SELECT 1 FROM event_memberships g WHERE g.article_id = v.article_id "
             "AND g.event_id = v.event_id AND g.match_type = 'verified')")
-# A record merged from two has two founding reports: one of them, the same one every draw.
+# A record merged from two has two founding reports: the earliest, the same one every draw. A story is
+# shown by its hero record's summary, so the hero's own verdict is left out: the labeller would read it twice.
 STORY_POOL = """SELECT * FROM (
   SELECT DISTINCT ON (sv.event_id, sv.story_id) sv.event_id, sv.story_id, sv.noul, sv.model, sv.created_at, f.article_id
   FROM story_verdicts sv
   JOIN event_memberships f ON f.event_id = sv.event_id AND f.match_type = 'new_event'
+  JOIN stories s0 ON s0.id = sv.story_id AND s0.hero_event_id IS DISTINCT FROM sv.event_id
   WHERE sv.created_at >= $1 AND sv.created_at < $2 AND sv.noul >= $3 AND sv.noul < $4
-  ORDER BY sv.event_id, sv.story_id, f.article_id) one"""
+  ORDER BY sv.event_id, sv.story_id, f.created_at, f.article_id) one"""
 
 ATTACH_SHOW = f"""
 SELECT {P_COLS}, m.match_type AS tier,
@@ -101,7 +107,7 @@ SETS: dict[str, tuple[str, str, str, list[tuple[float, float]], int]] = {
     "merge_band": (VERDICTS.format(mode="pair", tier=""), PAIR, MERGE_SHOW, _bands(0.70, 0.95, 0.05), 100),
     "story_band": (STORY_POOL, "event_id::text || story_id::text", STORY_SHOW, _bands(0.45, 0.85, 0.10), 100),
 }
-OVERDRAW = 2  # rows asked for a wanted one: an article already in the set is passed over
+OVERDRAW = 3  # rows asked for a wanted one: an article already in the set is passed over
 
 
 def count_sql(pool: str) -> str:
@@ -114,15 +120,14 @@ def pick_sql(pool: str, pair: str, show: str) -> str:
             f"{show} ORDER BY p.k")
 
 
-def take(rows: list[dict], k: int, seen: set) -> list[dict]:
+def take(rows: list[dict], k: int, seen: frozenset | set) -> list[dict]:
     """The first k rows whose article is not yet in the set: one article read against two records
     gives two answers that lean on each other."""
     out: list[dict] = []
     for r in rows:
         if len(out) == k:
             break
-        if r["article_id"] not in seen:
-            seen.add(r["article_id"])
+        if r["article_id"] not in seen and all(r["article_id"] != o["article_id"] for o in out):
             out.append(r)
     return out
 
@@ -146,9 +151,9 @@ def payload(r: dict) -> dict:
         hidden["_story_id"] = str(r["story_id"])
     return {
         "kind": KIND,
-        "record": {"headline": r["record_headline"], "summary": r["record_summary"] or "",
+        "record": {"headline": r["record_headline"] or "", "summary": r["record_summary"] or "",
                    "first_reported": _when(r["record_first"])},
-        "article": {"outlet": r["outlet"], "published": _when(r["published_at"]), "language": r["language"],
+        "article": {"outlet": r["outlet"], "published": _when(r["published_at"]), "language": r["language"] or "",
                     "title": r["raw_title"], "headline_english": r["headline"] or "",
                     "summary_english": r["article_summary"] or ""},
         **hidden,
@@ -159,7 +164,9 @@ async def draw(seed: str) -> Path:
     import asyncpg
 
     until = datetime.now(UTC)  # one upper bound for every count and pick of this draw
-    c = await asyncpg.connect(os.environ["PROD_RO_DATABASE_URL"], timeout=30)
+    url = re.sub(r"^postgres(ql)?(\+asyncpg)?://", "postgresql://", os.environ["PROD_RO_DATABASE_URL"])
+    OUT.mkdir(exist_ok=True)  # before the queries: a failed write would lose a draw no rerun repeats
+    c = await asyncpg.connect(require_tls(url), timeout=30)
     tasks: list[dict] = []
     try:
         # One snapshot: a pair re-judged mid-draw (its row is updated in place) must not change band between a
@@ -167,11 +174,14 @@ async def draw(seed: str) -> Path:
         async with c.transaction(readonly=True, isolation="repeatable_read"):
             for name, (pool, pair, show, bands, n) in SETS.items():
                 mine: list[dict] = []
-                seen: set = set()
-                for (lo, hi), k in zip(bands, quotas(n, len(bands)), strict=True):
+                seen: frozenset = frozenset()
+                # Highest band first: where a pool is small (the merge pass) the top bands are the
+                # scarcest and hold the floor, so they pick before an article is taken lower down.
+                for (lo, hi), k in reversed(list(zip(bands, quotas(n, len(bands)), strict=True))):
                     band_n = await c.fetchval(count_sql(pool), SINCE, until, lo, hi)
                     rows = await c.fetch(pick_sql(pool, pair, show), SINCE, until, lo, hi, seed, k * OVERDRAW)
                     got = take([dict(r) for r in rows], k, seen)
+                    seen = seen | {r["article_id"] for r in got}
                     mine += [payload({**r, "set": name, "lo": lo, "hi": hi, "band_n": band_n,
                                       "until": until.isoformat(), "seed": seed}) for r in got]
                     print(f"  {name} {lo:.2f}-{hi:.2f}: {len(got)} of {k}, band holds {band_n}"

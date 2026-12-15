@@ -12,7 +12,9 @@ answer with its task's payload and an opaque labeller reference (the invite id)
 so two labellers can be told apart for agreement, `machine` for the model
 labeller's answers, and no name, email or `ms_spent` (`answered_at` stays, so the
 latest answer wins; it shows the pace of an opaque reference, not of a person). Hidden check tasks (an expected answer set) are left out:
-they grade a person and are not independent labels. The view runs with its
+they grade a person and are not independent labels; so are the answers of a
+revoked invite. A batch is named by md5 of its key, never the key: for a
+self-join batch the key is the link that lets anyone answer. The view runs with its
 owner's rights on purpose, so the role needs no grant on the tables under it;
 security_barrier keeps a caller's WHERE from running before the view's own.
 The grant is a line in the ops role script (READABLE), not this migration:
@@ -35,7 +37,7 @@ def upgrade() -> None:
     op.execute(
         f"""
         CREATE VIEW label_answers WITH (security_barrier) AS
-        SELECT b.key AS batch_key, b.kind AS batch_kind, t.id AS task_id, t.position,
+        SELECT md5(b.key) AS batch_ref, b.kind AS batch_kind, t.id AS task_id, t.position,
                t.seed_event_id, t.payload, r.invite_id AS labeller_ref,
                COALESCE(lower(u.email) LIKE '%{MACHINE_DOMAIN}', false) AS machine,
                r.selected, r.unsure, r.skipped, r.created_at AS answered_at
@@ -44,7 +46,7 @@ def upgrade() -> None:
         JOIN label_batches b ON b.id = t.batch_id
         LEFT JOIN label_invites i ON i.id = r.invite_id
         LEFT JOIN users u ON u.id = i.user_id
-        WHERE b.purpose = 'work' AND t.expected IS NULL
+        WHERE b.purpose = 'work' AND t.expected IS NULL AND NOT COALESCE(i.revoked, false)
         """
     )
 

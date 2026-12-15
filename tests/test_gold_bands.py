@@ -57,10 +57,9 @@ def test_bands_are_half_open_and_share_their_edges():
 
 def test_an_article_is_taken_once_a_set_and_the_overdraw_fills_its_place():
     rows = [{"article_id": a} for a in ["a1", "a1", "a2", "a3", "a4"]]
-    seen: set = set()
-    assert [r["article_id"] for r in take(rows, 3, seen)] == ["a1", "a2", "a3"]
+    assert [r["article_id"] for r in take(rows, 3, set())] == ["a1", "a2", "a3"]
     # The next band of the same set does not take them again.
-    assert [r["article_id"] for r in take(rows, 3, seen)] == ["a4"]
+    assert [r["article_id"] for r in take(rows, 3, {"a1", "a2", "a3"})] == ["a4"]
 
 
 def test_a_file_missing_a_set_is_refused_before_any_connection(tmp_path):

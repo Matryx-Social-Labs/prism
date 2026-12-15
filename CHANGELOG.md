@@ -8,8 +8,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ### Added — the quality loop can read /label work answers without who gave them, and draw its label sets (T-019 phase 2a)
 - **Migration `7c1e5a90b4d2` adds the view `label_answers`**: the answers of work batches only (a qualification
   test or a practice round grades a person and is never in it), each with its task's payload, an opaque labeller
-  reference so two labellers can be told apart, `machine` for the model labeller's account, and no name, email
-  or time spent, and no hidden check task. The read-only role is granted it by the ops role script, not by the migration.
+  reference so two labellers of one batch can be told apart, `machine` for the model labeller's account, and no name, email
+  or time spent, no hidden check task, no answer of a revoked invite, and the batch as a hash of its key
+  (the key of a self-join batch lets anyone answer). The read-only role is granted it by the ops role script, not by the migration.
 - **`tools/gold_bands.py --draw`** reads production's stored verdicts since 2026-10-01 on the read-only role and
   writes four label sets, drawn evenly across score bands by seed, one pair an article within a set, shuffled so the order says
   nothing of the score, each task carrying its band's population: 200 attach pairs around the
