@@ -14,8 +14,8 @@ Each set is drawn evenly across its bands (the floors sit inside them), from
 verdicts written since 2026-10-01 and before the draw's own start, at random by
 --seed, one pair an article within a set, then shuffled (band order would tell
 the labeller the score). Even, not proportional: a rate over several bands must
-weight each band by its population, which rides on every task (`_band_n`) and
-in the `.bands.json` beside the file. Every
+weight each band by its population, which rides on every task (`_band_n`; a
+re-judged pair keeps its first date, `_first_judged_at`, beside its latest score). Every
 task is the attach check of /label (`attach_identity`: same happening, later
 development, different): for a story, same or later development both mean it
 belongs. The score, set, band and ids ride under "_" keys, which /label never
@@ -110,9 +110,8 @@ def count_sql(pool: str) -> str:
 
 def pick_sql(pool: str, pair: str, show: str) -> str:
     """$5 the seed, $6 how many. The outer ORDER BY repeats the pick's: the joins do not keep it."""
-    outer = " || ".join(f"p.{col.strip()}" for col in pair.split("||"))
-    return (f"WITH p AS ({pool} ORDER BY md5({pair} || $5) LIMIT $6) {show} "
-            f"ORDER BY md5({outer} || $5)")
+    return (f"WITH pool AS ({pool}), p AS (SELECT *, md5({pair} || $5) AS k FROM pool ORDER BY k LIMIT $6) "
+            f"{show} ORDER BY p.k")
 
 
 def take(rows: list[dict], k: int, seen: set) -> list[dict]:
@@ -141,7 +140,7 @@ def payload(r: dict) -> dict:
     """The /label attach task for one drawn row; what joins it back to its verdict under "_"."""
     hidden = {"_set": r["set"], "_band": f"{r['lo']:.2f}-{r['hi']:.2f}", "_noul": r["noul"],
               "_article_id": str(r["article_id"]), "_event_id": str(r["event_id"]), "_tier": r.get("tier"),
-              "_band_n": r["band_n"], "_judge": r["model"], "_judged_at": r["created_at"].isoformat(),
+              "_band_n": r["band_n"], "_judge": r["model"], "_first_judged_at": r["created_at"].isoformat(),
               "_until": r["until"], "_seed": r["seed"]}
     if r.get("story_id"):
         hidden["_story_id"] = str(r["story_id"])
@@ -162,9 +161,10 @@ async def draw(seed: str) -> Path:
     until = datetime.now(UTC)  # one upper bound for every count and pick of this draw
     c = await asyncpg.connect(os.environ["PROD_RO_DATABASE_URL"], timeout=30)
     tasks: list[dict] = []
-    drawn: list[dict] = []
     try:
-        async with c.transaction(readonly=True):
+        # One snapshot: a pair re-judged mid-draw (its row is updated in place) must not change band between a
+        # band's count and its pick.
+        async with c.transaction(readonly=True, isolation="repeatable_read"):
             for name, (pool, pair, show, bands, n) in SETS.items():
                 mine: list[dict] = []
                 seen: set = set()
@@ -174,8 +174,6 @@ async def draw(seed: str) -> Path:
                     got = take([dict(r) for r in rows], k, seen)
                     mine += [payload({**r, "set": name, "lo": lo, "hi": hi, "band_n": band_n,
                                       "until": until.isoformat(), "seed": seed}) for r in got]
-                    drawn.append({"set": name, "band": f"{lo:.2f}-{hi:.2f}", "population": band_n,
-                                  "wanted": k, "drawn": len(got)})
                     print(f"  {name} {lo:.2f}-{hi:.2f}: {len(got)} of {k}, band holds {band_n}"
                           + ("  SHORT" if len(got) < k else ""))
                 # Served in file order (/label reads by position): band order would tell the labeller the score.
@@ -185,11 +183,16 @@ async def draw(seed: str) -> Path:
         await c.close()
     path = OUT / f"gold_bands_{until:%Y%m%dT%H%M%SZ}.jsonl"
     path.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in tasks))
-    # The band populations, empty bands included: what a later reweighting needs and cannot recount.
-    path.with_suffix(".bands.json").write_text(json.dumps(
-        {"seed": seed, "since": SINCE.isoformat(), "until": until.isoformat(), "bands": drawn}, indent=1))
     print(f"{len(tasks)} tasks -> {path} (seed {seed}, until {until.isoformat()})")
     return path
+
+
+def read_drawn(path: Path) -> list[dict]:
+    tasks = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    empty = [name for name in SETS if not any(t["_set"] == name for t in tasks)]
+    if empty:
+        raise SystemExit(f"{path.name} has no task for {empty}: not the file --draw wrote; nothing pushed")
+    return tasks
 
 
 async def push(path: Path) -> None:
@@ -200,13 +203,12 @@ async def push(path: Path) -> None:
 
     from tools.snapshot_l2 import _prod_url
 
-    tasks = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    empty = [name for name in SETS if not any(t["_set"] == name for t in tasks)]
-    if empty:
-        raise SystemExit(f"{path.name} has no task for {empty}: not the file --draw wrote; nothing pushed")
+    tasks = read_drawn(path)
     c = await asyncpg.connect(_prod_url(), timeout=90)
     try:
-        if await c.fetchval("SELECT count(*) FROM label_batches WHERE notes LIKE '%' || $1 || '%'", path.name):
+        print(f"writing to database {await c.fetchval('SELECT current_database()')} "
+              f"at {await c.fetchval('SELECT inet_server_addr()')}")
+        if await c.fetchval("SELECT count(*) FROM label_batches WHERE position($1 in notes) > 0", path.name):
             raise SystemExit(f"{path.name} is already pushed (a batch's notes name it); nothing pushed")
         async with c.transaction():  # all four batches or none: a re-run after a failure must not double one
             for name in SETS:

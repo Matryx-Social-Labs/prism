@@ -10,8 +10,8 @@ the verdicts they check, so this view is what it may read: work batches only
 (never a qualification test or practice round, which grade a person), each
 answer with its task's payload and an opaque labeller reference (the invite id)
 so two labellers can be told apart for agreement, `machine` for the model
-labeller's answers, and no name, email or time spent (`answered_at` stays: the
-latest answer wins). Hidden check tasks (an expected answer set) are left out:
+labeller's answers, and no name, email or `ms_spent` (`answered_at` stays, so the
+latest answer wins; it shows the pace of an opaque reference, not of a person). Hidden check tasks (an expected answer set) are left out:
 they grade a person and are not independent labels. The view runs with its
 owner's rights on purpose, so the role needs no grant on the tables under it;
 security_barrier keeps a caller's WHERE from running before the view's own.
