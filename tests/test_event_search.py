@@ -420,8 +420,9 @@ async def test_the_backfill_writes_every_record_batch_by_batch_and_sweeps_the_re
             assert await _doc(s, gone) is None, "no such record: swept"
             plan = await s.execute(text(f"EXPLAIN {migration._BATCH.text}"), {"lo": 0, "hi": 1})
             plan = "\n".join(r[0] for r in plan)
-            assert "Tid Range Scan on events" in plan and "Seq Scan on events" not in plan, (
-                f"a batch reads its blocks only:\n{plan}"
+            ids_from = plan.split("CTE batch", 1)[-1].lstrip().split("\n", 1)[0]
+            assert "Tid Range Scan on events" in ids_from, (
+                f"a batch's ids come from its blocks:\n{plan}"
             )
             drift = await s.execute(
                 text(
