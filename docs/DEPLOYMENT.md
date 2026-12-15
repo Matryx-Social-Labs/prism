@@ -387,8 +387,8 @@ other value (`API`, a trailing space) fails the step, so a typo cannot pass for 
 Migrations take no lock of their own (`db/env.py`), so only one service may run them: the worker, which
 reads the same `railway.json`, always prints the skip line.
 
-What Railway's pages say about the step (read 2026-12-15): it runs in a separate container from the
-application image, with the service's variables and the private network, and no volumes. "If your
+What Railway's pages say about the step (read 2026-12-15): it runs in a separate
+container made from the application image, with the service's variables and the private network, and no volumes. "If your
 command fails, it will not be retried and the deployment will not proceed." It has no time limit unless
 **Pre-deploy Timeout** is set in the service's settings; leave that empty, because a timeout would
 kill a `CREATE INDEX CONCURRENTLY` part-way and leave an INVALID index. The pages do not say which
@@ -400,7 +400,7 @@ Rules:
 - **One api deployment at a time.** Do not promote, and do not change a variable on `api`, while an
   api deployment is in progress: two deployments would run two migrations at once.
 - **A deployment that fails at the pre-deploy step is not retried.** The previous deployment keeps
-  serving, and the worker from the same commit may already be live on the new code (it waits up to
+  serving (Railway's page says only that the new one "will not proceed"), and the worker from the same commit may already be live on the new code (it waits up to
   600 s for the column it names, `SCHEMA_COLUMN` in `worker/__main__.py`, then exits). So after every
   promote check that the api deployment reached SUCCESS and `alembic_version` is at head
   (`RELEASE.md` step 3). Read the step's log. If the migration lost its lock wait
