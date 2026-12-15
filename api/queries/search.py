@@ -54,13 +54,14 @@ def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | 
 
 async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, before: Cursor | None = None,
                       since: datetime | None = None, until: datetime | None = None):
-    # Served by the GIN trigram indexes on events.title/summary (migration
-    # c8a3f5d21b74) and entities.name (d4b7e2a9c1f3). Substring matching is kept
+    # Served by the GIN trigram index on event_search.doc (migration 9e4b2c7a1f05): one
+    # document per record, its title, summary and cast names, then its member headlines.
+    # Substring matching is kept
     # deliberately — switching to tsvector would change what a query MEANS
     # ("modi" would stop finding "Modinagar") and would have to pick a stemming
     # language the multilingual corpus does not have. Trigrams need a query of
-    # >=3 characters to use the index, so a 2-character search still scans; that
-    # is the documented floor, not an oversight.
+    # >=3 characters to use the index, so a search that is ONE 2-character word still
+    # scans; that is the documented floor, not an oversight.
     #
     # The cast is searched as well as the words. The search page offers the
     # names in the news now — the cast of the trending stories — and a name like
@@ -69,39 +70,29 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
     #
     # Every word must be found in the title, summary or a cast name, not the whole
     # phrase: "earthquake Nepal" missed "earthquake strikes Nepal's" (2026-12-04).
-    # Only parameter names and integers are generated; the reader's words stay bound.
-    pattern = contains(q.strip())
+    # Only parameter names are generated; the reader's words stay bound.
     words = {f"w{i}": contains(w) for i, w in enumerate(kept)}
-    # The matched ids are built ONCE, each place a word may sit through its own index (title
-    # and summary trigrams, the cast by entity name), then ranked on the listing; `events` is
-    # opened for the page's rows only. As one OR over `events` this was a scan of every record
-    # with the cast set rebuilt in each parallel process: 27 s cold for "india" (T-096-e).
-    # Each hit carries a bit for the word it found, and the same bit again when it found it
-    # in the title; OR-ed per record they say whether every word was found and where.
-    every_word = (1 << len(words)) - 1
-    # With one word the phrase IS the word (a dropped one-letter word or repeat aside), so its
-    # arms answer for the phrase: no second lookup.
-    phrase = 1 if len(words) == 1 else 1 << len(words)
-
-    def arms(k: str, bit: int) -> list[str]:
-        return [
-            f"SELECT e.id, {bit} AS found, {bit} AS in_title FROM events e WHERE e.title ILIKE :{k}",
-            f"SELECT e.id, {bit}, 0 FROM events e WHERE e.summary ILIKE :{k}",
-            f"""SELECT ee.event_id, {bit}, 0 FROM entities ent
-                JOIN event_entities ee ON ee.entity_id = ent.id WHERE ent.name ILIKE :{k}""",
-        ]
-
+    # With one word the phrase IS the word (a dropped one-letter word or repeat aside).
+    phrase = "w0" if len(words) == 1 else "q"
+    # The headlines are not matched yet: `core` is the document's length before them. The
+    # bare `doc ILIKE` is what the index answers; `left()` then drops a headline-only match.
+    # As three lookups a word (title, summary, the cast by entity name) a common name was a
+    # hash join over every link: p95 505 ms against 14 on a copy of production (T-037).
+    found = " AND ".join(f"s.doc ILIKE :{k} AND left(s.doc, s.core) ILIKE :{k}" for k in words)
+    in_title = " AND ".join(f"s.title ILIKE :{k}" for k in words)
     # One rank, so a later tier never re-sorts an earlier one (as separate ORDER BY keys, a
     # summary match lifted an old title match over a fresh one): the phrase in the title, the
     # phrase in the summary or cast, every word in the title, then the rest.
-    tier = f"""CASE WHEN bit_or(h.in_title) & {phrase} <> 0 THEN 0
-                    WHEN bit_or(h.found) & {phrase} <> 0 THEN 1
-                    WHEN bit_or(h.in_title) & {every_word} = {every_word} THEN 2 ELSE 3 END"""
+    every_place = f"""SELECT s.event_id AS id,
+                               CASE WHEN s.title ILIKE :{phrase} THEN 0
+                                    WHEN left(s.doc, s.core) ILIKE :{phrase} THEN 1
+                                    WHEN {in_title} THEN 2 ELSE 3 END AS tier
+                        FROM event_search s WHERE {found}"""
     narrow, narrowed = _narrowing(before, since, until)
-    params = {"q": pattern, **words, "limit": limit, "placeholders": list(await placeholders(db)), **narrowed}
+    params = {"q": contains(q.strip()), **words, "limit": limit,
+              "placeholders": list(await placeholders(db)), **narrowed}
 
-    async def page(hits: list[str], needed: int):
-        union = "\n                    UNION ALL ".join(hits)
+    async def page(matched: str):
         return (
             await db.execute(
                 text(
@@ -110,12 +101,7 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
                 FROM (
                     -- A merged record has no listing row.
                     SELECT m.id, m.tier, l.last_updated_at
-                    FROM (
-                        SELECT h.id, {tier} AS tier
-                        FROM ({union}) h
-                        GROUP BY h.id
-                        HAVING bit_or(h.found) & {needed} = {needed}
-                    ) m
+                    FROM ({matched}) m
                     JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}
                     -- The record the query NAMES leads: a title match outranks a
                     -- fresher record that only mentions it in its summary or cast
@@ -135,16 +121,13 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
         ).mappings().all()
 
     # A common word ("india": 55k matches, a quarter of the records) fills the page from the
-    # first tier alone, so ask for that tier first: one title lookup, not every arm. A cursor
+    # first tier alone, so ask for that tier first, on events.title's own index. A cursor
     # past the first tier has nothing left there.
-    phrase_arms = arms("w0" if len(words) == 1 else "q", phrase)
     if before is None or before[0] == 0:
-        rows = await page(phrase_arms[:1], phrase)  # the title arm
+        rows = await page(f"SELECT e.id, 0 AS tier FROM events e WHERE e.title ILIKE :{phrase}")
         if len(rows) >= limit:
             return rows
-    hits = [arm for i, k in enumerate(words) for arm in arms(k, 1 << i)]
-    # One word's own arms are already the phrase's.
-    return await page(hits + (phrase_arms if len(words) > 1 else []), every_word)
+    return await page(every_place)
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
