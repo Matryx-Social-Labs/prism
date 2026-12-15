@@ -2,6 +2,7 @@ import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from fastapi import HTTPException, Request
 from sqlalchemy import text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import (
@@ -32,6 +33,8 @@ MIGRATION_LOCK_TIMEOUT = "5s"
 # cancel every statement after 120 ms. Only `0` (off) stands alone.
 _DURATION = re.compile(r"\d+(ms|s|min|h)|0")
 QUERY_CANCELED = "57014"  # SQLSTATE: statement_timeout (or a cancel) fired
+# What a reader or a crawler is told to wait after a read ran out of time.
+TIMEOUT_RETRY_AFTER_S = 30
 # The database itself cannot serve: class 08 (connection) and 53100 disk full (/dev/shm, the
 # 2026-10 outages). Not the rest of 53. 53300 (too many connections) is raised while connecting,
 # so /healthz is 503 on it anyway, through the session/ping path, not this set.
@@ -167,7 +170,19 @@ async def wait_for_xact_lock(session: AsyncSession, key: str | int) -> None:
     await session.execute(text("SELECT set_config('statement_timeout', :prev, true)"), {"prev": prev})
 
 
-async def get_db() -> AsyncIterator[AsyncSession]:
+def _read_timed_out(request: Request | None, exc: BaseException) -> bool:
+    """A GET or HEAD whose statement the timeout cancelled. Not a write: some routes
+    commit part-way, and "try again" would invite the write twice. Not a cancel by
+    hand (pg_cancel_backend is 57014 too): that one is somebody's decision."""
+    return (
+        request is not None
+        and request.method in ("GET", "HEAD")
+        and sqlstate_in_chain(exc, {QUERY_CANCELED})
+        and "statement timeout" in str(exc)
+    )
+
+
+async def get_db(request: Request = None) -> AsyncIterator[AsyncSession]:
     """FastAPI dependency: commit on success so write endpoints (auth, later the
     paywall gate + watchlist) actually persist. Reads commit an empty tx (no-op).
     Without this, INSERT/UPDATE in a route silently roll back when the request ends.
@@ -176,12 +191,30 @@ async def get_db() -> AsyncIterator[AsyncSession]:
     client that asked for it, and each new visit adds another copy: on 2026-10-16
     fifteen copies of one ran for up to 1h40m and their parallel workers filled
     /dev/shm, so every other query failed. The worker does not use this dependency.
+
+    A read that the timeout cancels is the database being slow, not a bug: 503 with
+    Retry-After and one log line. It used to reach the log as `Exception in ASGI
+    application` with a traceback, 63 times in a day (T-096-i). Here, not in an
+    exception handler for DBAPIError: Starlette re-labels every error of a handled
+    type that arrives after the response started, whatever its SQLSTATE.
+    `request` is None only when this is called by hand; it is annotated plain
+    `Request` because that is the annotation FastAPI injects.
     """
     async with get_session_factory()() as session:
         try:
             await session.execute(text(f"SET LOCAL statement_timeout = '{API_STATEMENT_TIMEOUT}'"))
             yield session
             await session.commit()
-        except Exception:
+        except Exception as exc:
             await session.rollback()
+            if _read_timed_out(request, exc):
+                from common import timings  # here: timings -> stream -> db at import
+
+                logger.warning("api_statement_timeout", method=request.method, path=request.url.path)
+                await timings.count("db.statement_timeout")
+                raise HTTPException(
+                    503,
+                    "The database took too long to answer. Try again shortly.",
+                    headers={"Retry-After": str(TIMEOUT_RETRY_AFTER_S)},
+                ) from exc
             raise

@@ -244,20 +244,24 @@ def record_indexable(source_slugs: list[str], registry: dict[str, Outlet] | None
     return len(publishers_of(source_slugs, registry)) >= RECORD_MIN_OUTLETS
 
 
-def record_indexable_sql(alias: str) -> str:
+def record_indexable_sql(alias: str, *, listing: bool = False) -> str:
     """SQL: record_indexable for the events row `alias`, for queries that count
     records (an actor page counts only the indexed ones). Same reading as
     publishers_of: registered sources by publisher, else slugs, raw feeds never.
     tests/test_record_indexable_sql.py holds the two to the same answers.
 
+    `listing`: `alias` is an event_listing row, whose `source_slugs` is the
+    projection's, so a query over every record never opens a projection.
+
     `alias` is a table alias pasted into the SQL — never a value."""
     if not re.fullmatch(r"[a-z_]+", alias):
         raise ValueError(f"not a table alias: {alias!r}")
+    slugs = f"{alias}.source_slugs" if listing else f"{alias}.projection->'source_slugs'"
     raw = ", ".join(f"'{s}'" for s in sorted(RAW_RECORD_FEEDS))
     return f"""((SELECT CASE WHEN count(s_r.slug) > 0
                       THEN count(DISTINCT COALESCE(NULLIF(s_r.publisher, ''), s_r.slug))
                       ELSE count(DISTINCT x_r.slug) END
-        FROM jsonb_array_elements_text(COALESCE({alias}.projection->'source_slugs', '[]'::jsonb)) x_r(slug)
+        FROM jsonb_array_elements_text(COALESCE({slugs}, '[]'::jsonb)) x_r(slug)
         LEFT JOIN sources s_r ON s_r.slug = x_r.slug
         WHERE x_r.slug <> ALL(ARRAY[{raw}])) >= {RECORD_MIN_OUTLETS})"""
 

@@ -1,7 +1,7 @@
 """repair_journal — what a repair tool's --apply changed, kept where a revert can find it
 
 Revision ID: b41d7e2c9f63
-Revises: 3a7538dd9a80
+Revises: b4e1f7a92c05
 Create Date: 2026-12-15 00:00:00.000000
 
 tools/repair_attaches journalled each move to a file beside the tool. On the
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision: str = 'b41d7e2c9f63'
-down_revision: str | None = '3a7538dd9a80'
+down_revision: str | None = 'b4e1f7a92c05'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

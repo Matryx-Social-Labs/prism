@@ -47,6 +47,9 @@ async def test_each_month_lists_its_own_indexed_records_and_the_index_counts_the
     )
     in_aug, in_sep = await _record(tag, aug, 2), await _record(tag, sep, 3)
     single = await _record(tag, sep, 1)  # one outlet: not indexed, so in no file
+    merged = await _record(tag, sep, 2)  # merged away: its page redirects, so in no file
+    async with session_scope() as s:
+        await s.execute(text("UPDATE events SET merged_into = :t WHERE id = :i"), {"t": in_sep, "i": merged})
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
             months = {
@@ -66,10 +69,11 @@ async def test_each_month_lists_its_own_indexed_records_and_the_index_counts_the
         async with session_scope() as s:
             await s.execute(
                 text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"),
-                {"e": [in_aug, in_sep, single]},
+                {"e": [merged, in_aug, in_sep, single]},
             )
     assert in_aug in ids("2026-08") and in_aug not in ids("2026-09")
     assert in_sep in ids("2026-09") and single not in ids("2026-09")
+    assert merged not in ids("2026-09") and merged not in everything, "a record merged away is listed nowhere"
     for m in ("2026-08", "2026-09"):
         assert months[m]["records"] == len(ids(m)), "the index counts exactly what its file lists"
         assert months[m]["lastmod"]
