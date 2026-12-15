@@ -472,3 +472,13 @@ def test_engine_url_takes_the_read_only_role_as_handed_out():
     assert dict(url.query) == {"ssl": "require"}
     kept = db.engine_url("postgresql+asyncpg://prism:prism@localhost:5432/prism")
     assert (kept.drivername, dict(kept.query)) == ("postgresql+asyncpg", {})
+    with pytest.raises(ValueError):  # sslmode would replace the stricter ssl without a word
+        db.engine_url("postgresql://ro:pw@db.example:5432/prism?ssl=verify-full&sslmode=require")
+
+
+def test_the_engine_is_built_from_the_translated_url(monkeypatch):
+    """engine_url alone proves nothing if get_engine passes the raw address on (no connection is made here)."""
+    monkeypatch.setattr(db, "_engine", None)
+    monkeypatch.setattr(db.get_settings(), "database_url", "postgresql://ro:pw@db.example:5432/prism?sslmode=require")
+    url = db.get_engine().url
+    assert (url.drivername, dict(url.query)) == ("postgresql+asyncpg", {"ssl": "require"})

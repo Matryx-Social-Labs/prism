@@ -18,7 +18,7 @@ from asyncpg.exceptions import (
     CrashShutdownError,
     InsufficientResourcesError,
 )
-from openai import APIStatusError
+from openai import APIConnectionError, APIStatusError
 
 from common.config import get_settings
 from common.db import QUERY_CANCELED, sqlstate_in_chain
@@ -655,6 +655,8 @@ def _is_transient(exc: BaseException | None) -> BaseException | None:
         if isinstance(exc, (ConnectionError, OSError, TimeoutError, *_SERVER_UNAVAILABLE)):
             return exc
         if isinstance(exc, APIStatusError) and exc.status_code >= 500:  # the model provider is down (T-096-h)
+            return exc
+        if isinstance(exc, APIConnectionError):  # a timed-out or unconnected model call (T-096-j)
             return exc
         if getattr(exc, "connection_invalidated", False):  # sqlalchemy DBAPIError
             return exc

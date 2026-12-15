@@ -61,6 +61,16 @@ async def test_the_sql_says_what_the_python_says():
                     )
                 ).scalar_one()
                 assert got is record_indexable(slugs, reg), slugs
+                listed = (
+                    await s.execute(
+                        text(
+                            f"SELECT {record_indexable_sql('l', listing=True)} "
+                            "FROM (SELECT CAST(:p AS jsonb) AS source_slugs) l"
+                        ),
+                        {"p": json.dumps(slugs)},
+                    )
+                ).scalar_one()
+                assert listed is got, f"the listing's reading differs: {slugs}"
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM sources WHERE slug = ANY(:s)"), {"s": list(feeds)})

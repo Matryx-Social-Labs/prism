@@ -208,7 +208,8 @@ async def _plan_events(days: int, budget: float, count_only: bool,
             except Exception as exc:
                 # A window's first read from disk can pass the 30 s cap (28.8 s cold, 4.4 s
                 # warm on 2026-12-14); the cancelled read leaves its pages cached for the second.
-                if attempt == 2 or not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+                # 57014 is also an operator's pg_cancel_backend ("due to user request"): never read that again.
+                if attempt == 2 or not sqlstate_in_chain(exc, {QUERY_CANCELED}) or "statement timeout" not in str(exc):
                     raise
                 print(f"  window to {end:%Y-%m-%d %H:%M}: statement timeout on a cold read; reading it again", flush=True)
         spent += p.cost
@@ -397,6 +398,8 @@ async def main(argv: list[str] | None = None) -> int:
         ap.error("--window-days must be longer than the 72h pair window (any positive count with --count-only)")
     if a.min is not None and not 0.5 <= a.min <= 1.0:
         ap.error("--min is a Jev probability floor between 0.5 and 1.0")
+    if a.sample_windows < 0:
+        ap.error("--sample-windows takes a count of windows, 0 for all of them")
     if a.sample_windows and a.apply:
         ap.error("--sample-windows is for a dry run: an apply folds every window or says which it left")
     merge.MERGE_MIN = a.min

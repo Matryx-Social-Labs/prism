@@ -615,9 +615,16 @@ async def test_a_provider_5xx_is_transient(status):
         assert stream._is_transient(chained) is exc
 
 
-async def test_a_provider_outage_across_a_topic_dead_letters_nothing(harness):
+_MODEL_REQUEST = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+
+
+@pytest.mark.parametrize("error, cause", [
+    (lambda: _provider_error(502), "InternalServerError"),
+    (lambda: openai.APITimeoutError(request=_MODEL_REQUEST), "APITimeoutError"),
+], ids=["5xx", "timeout"])
+async def test_a_provider_outage_across_a_topic_dead_letters_nothing(harness, error, cause):
     async def provider_down(payload):
-        raise _provider_error(502)
+        raise error()
 
     clock, log, fake = harness
     for _ in range(4):
@@ -625,7 +632,30 @@ async def test_a_provider_outage_across_a_topic_dead_letters_nothing(harness):
         clock[0] += _REDELIVERY_S
     assert fake.dead == [] and fake.acked == []
     assert log.errors == ["handler_transient_outage"]
-    assert log.fields[0]["cause"] == "InternalServerError"
+    assert log.fields[0]["cause"] == cause
+
+
+# T-096-j: "APITimeoutError" has no "connect" in its name, so the class-name test missed it.
+async def test_a_model_call_that_times_out_is_transient():
+    exc = openai.APITimeoutError(request=_MODEL_REQUEST)
+    assert stream._is_transient(exc) is exc
+
+
+async def test_a_model_timeout_raised_from_an_httpx_read_timeout_is_transient():
+    try:
+        raise openai.APITimeoutError(request=_MODEL_REQUEST) from httpx.ReadTimeout(
+            "timed out", request=_MODEL_REQUEST
+        )
+    except openai.APITimeoutError as exc:
+        assert stream._is_transient(exc) is exc
+
+
+async def test_a_handler_error_wrapping_a_model_timeout_is_transient():
+    timeout = openai.APITimeoutError(request=_MODEL_REQUEST)
+    try:
+        raise RuntimeError("extraction failed") from timeout
+    except RuntimeError as chained:
+        assert stream._is_transient(chained) is timeout
 
 
 @pytest.mark.parametrize("status", [400, 404, 422])
