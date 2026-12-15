@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -35,10 +35,14 @@ const doc = (over = {}) => ({
 });
 
 beforeEach(() => {
+  // The picker opens on today (IST); the fixtures are 2026-12-14. Only Date is faked, so userEvent's timers run.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-14T06:00:00Z") });
   fetchAdminEdition.mockReset().mockResolvedValue(doc());
   setEditionOverride.mockReset().mockResolvedValue({});
   clearEditionOverride.mockReset().mockResolvedValue({});
 });
+
+afterEach(() => vi.useRealTimers());
 
 const section = (name: string) => screen.getByRole("region", { name });
 

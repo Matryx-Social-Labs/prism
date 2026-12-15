@@ -21,6 +21,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - **Rollback** is the `CREATE INDEX CONCURRENTLY` in `docs/DB-SCHEMA.md` (`article_chunks`), not
   `alembic downgrade`, which would also undo every later migration.
 
+### Fixed — the admin edition test no longer fails on any day but 2026-12-14
+- `web/src/app/admin/edition/page.test.tsx` pins `Date` to its fixtures' day; the page's day picker opens on today, so from 2026-12-15 three assertions failed and turned every pull request's web check red.
+
 ## [0.0.141.176] - 2026-12-14
 
 ### Security — tools refuse an unencrypted connection to a non-local database (T-026-b)
