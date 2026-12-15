@@ -388,6 +388,11 @@ async def _written(row) -> tuple[int, str | None]:
             "FROM events e WHERE id = :e"), {"e": str(row["event_id"])})).one())
 
 
+async def _seq(row) -> int:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT seq FROM event_memberships WHERE id = :m"), {"m": str(row["membership"])})).scalar_one()
+
+
 async def _journal_rows(run: str) -> int:
     async with session_scope() as s:
         return (await s.execute(text("SELECT count(*) FROM repair_journal WHERE run = :r"), {"r": run})).scalar_one()
@@ -399,6 +404,7 @@ async def test_a_move_is_journalled_in_the_database_and_reverted_from_it(monkeyp
     monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
     monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
     await _written_with_it(row)
+    seq = await _seq(row)
     landed, founded = await repair_attaches.move(row, 0.1, 0.92, run=run)
     try:
         assert founded and await _home(row) is None
@@ -408,9 +414,11 @@ async def test_a_move_is_journalled_in_the_database_and_reverted_from_it(monkeyp
         assert str(row["article_id"]) in printed and str(landed) in printed, "the journal says where the article went"
         assert await repair_attaches.main(["--revert-run", run]) == 0, "no file: the database's journal is enough"
         assert await _home(row) == row["event_id"]
+        assert await _seq(row) > seq, "a new seq: the optimistic attach sees what was written after it looked"
         assert await _written(row) == (1, "a brief that names the hunger strike"), "and back with it"
         assert repair_attaches._key(row) in await repair_attaches.reverted(), "the next --apply leaves the pair alone"
         assert await repair_attaches.journalled(run, pending=True) == [], "a revert run again has only what is left"
+        assert await repair_attaches.main(["--revert-run", run]) == 0, "and with nothing left, says so and is done"
         assert await repair_attaches.main(["--revert-run", "no-such-run"]) == 1
     finally:
         async with session_scope() as s:
@@ -672,3 +680,29 @@ async def test_an_attach_without_the_judges_word_is_not_made(monkeypatch, swept)
             await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(other)})
             await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": str(founder)})
             await s.execute(text("DELETE FROM articles WHERE id = :a"), {"a": str(founder)})
+
+
+async def test_a_revert_does_not_bring_back_an_actor_folded_since(monkeypatch, tmp_path, swept):
+    row, _, actor = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
+    path = tmp_path / "journal.jsonl"
+    landed, _ = await repair_attaches.move(row, 0.1, 0.92, note=lambda e: repair_attaches.journal(path, e))
+    kept = uuid.uuid4()
+    try:
+        async with session_scope() as s:  # the entity pass folded the actor into another since the move
+            await s.execute(text("INSERT INTO entities (id, slug, name, entity_type) VALUES (:i, :s, :s, 'person')"),
+                            {"i": str(kept), "s": f"kept-{kept.hex[:6]}"})
+            await s.execute(text("UPDATE entities SET merged_into = :k WHERE id = :n"), {"k": str(kept), "n": str(actor)})
+        assert await repair_attaches._revert(path) == 0
+        assert await _home(row) == row["event_id"]
+        async with session_scope() as s:
+            assert (await s.execute(text("SELECT count(*) FROM event_entities WHERE event_id = :e AND entity_id = :n"),
+                                    {"e": str(row["event_id"]), "n": str(actor)})).scalar_one() == 0, "the fold stands"
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("UPDATE entities SET merged_into = NULL WHERE id = :n"), {"n": str(actor)})
+            await s.execute(text("DELETE FROM entities WHERE id = :k"), {"k": str(kept)})
+            await s.execute(text("DELETE FROM event_links WHERE :e IN (from_event_id, to_event_id)"), {"e": str(landed)})
+            await s.execute(text("DELETE FROM events e WHERE e.id = :e AND NOT EXISTS "
+                                 "(SELECT 1 FROM event_memberships m WHERE m.event_id = e.id)"), {"e": str(landed)})

@@ -330,10 +330,11 @@ def report(rows: list[dict], cache: dict, detach_below: float, partial: bool = F
     return path
 
 
-async def _prune(s, event_id: uuid.UUID, article_id: uuid.UUID) -> None:
-    """What the record held only through the article that left: actors no
-    remaining member names, and an image the article brought."""
-    await s.execute(
+async def _prune_actors(s, event_id: uuid.UUID, article_id: uuid.UUID) -> list[dict]:
+    """The actors the record held only through the article that left, deleted
+    and returned. Before the re-match: the entity tier reads event_entities, and
+    the article's own actors would propose the record it has just left."""
+    return list((await s.execute(
         text(
             """
             DELETE FROM event_entities ee
@@ -343,10 +344,34 @@ async def _prune(s, event_id: uuid.UUID, article_id: uuid.UUID) -> None:
                   SELECT 1 FROM event_memberships m JOIN article_entities ae ON ae.article_id = m.article_id
                   WHERE m.event_id = :e AND ae.entity_id = ee.entity_id
               )
+            RETURNING to_jsonb(ee)
             """
         ),
         {"e": str(event_id), "a": str(article_id)},
-    )
+    )).scalars().all())
+
+
+async def _put_back(s, table: str, rows: list[dict], skip: tuple[str, ...] = (), where: str = "true",
+                    conflict: str = "") -> None:
+    """Journalled rows into `table`, by the columns journalled: a column added
+    since takes its default, where SELECT * would write NULL into it."""
+    if not rows:
+        return
+    names = [c for c in rows[0] if c not in skip]
+    if not all(c.isidentifier() for c in names):
+        raise ValueError(f"not column names: {names}")
+    cols = ", ".join(f'"{c}"' for c in names)
+    await s.execute(text(f"INSERT INTO {table} ({cols}) SELECT {cols} FROM "
+                         f"jsonb_populate_recordset(NULL::{table}, CAST(:r AS jsonb)) r WHERE {where} {conflict}"),
+                    {"r": json.dumps(rows)})
+
+
+# An actor folded or deleted since is not brought back: the fold stands, and a deleted one has no row to point at.
+LIVE_ACTOR = "EXISTS (SELECT 1 FROM entities n WHERE n.id = r.entity_id AND n.merged_into IS NULL)"
+
+
+async def _prune_image(s, event_id: uuid.UUID, article_id: uuid.UUID) -> None:
+    """An image the record held only through the article that left."""
     await s.execute(
         text(
             """
@@ -450,7 +475,7 @@ async def journalled(run: str, pending: bool = False) -> list[dict]:
     those no revert has put back, so a revert run again finishes what is left."""
     async with session_scope() as s:
         return list((await s.execute(
-            text("SELECT entry FROM repair_journal WHERE tool = :t AND run = :r "
+            text("SELECT entry || jsonb_build_object('journal_id', id) FROM repair_journal WHERE tool = :t AND run = :r "
                  "AND NOT (:pending AND entry ? 'reverted_at') ORDER BY id"), {"t": TOOL, "r": run, "pending": pending}
         )).scalars().all())
 
@@ -483,9 +508,9 @@ async def revert_entries(entries: list[dict], path: str, revert: Callable[[dict]
 
 
 async def _before_move(s, r: dict) -> dict:
-    """What a revert needs: the article's and its URL copies' memberships, the
-    record's actors and image (the move prunes both), and what was written with
-    the article in it (perspectives, the analysis marker, the lens briefs)."""
+    """What a revert needs, bar the actors the move prunes (move() adds those):
+    the article's and its URL copies' memberships, the record's image, and what
+    was written with the article in it (perspectives, analysis marker, lens briefs)."""
     ids = {"e": str(r["event_id"]), "a": str(r["article_id"])}
     members = (await s.execute(text(f"""
         SELECT to_jsonb(m) FROM event_memberships m
@@ -493,14 +518,13 @@ async def _before_move(s, r: dict) -> dict:
         WHERE m.event_id = :e
           AND {URL} = (SELECT {URL} FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id WHERE a.id = :a)
     """), ids)).scalars().all()
-    actors = (await s.execute(text("SELECT to_jsonb(x) FROM event_entities x WHERE x.event_id = :e"), ids)).scalars().all()
     image = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), ids)).scalar()
     views = (await s.execute(text("SELECT to_jsonb(x) FROM perspectives x WHERE x.event_id = :e"), ids)).scalars().all()
     written = (await s.execute(text(
         "SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM events, jsonb_each(projection) "
         "WHERE id = :e AND key = ANY(:k)"), {**ids, "k": list(WRITTEN_WITH_MEMBERS)})).scalar()
     return {"kind": "move", "event_id": ids["e"], "article_id": ids["a"], "memberships": members,
-            "event_entities": actors, "image_url": image, "perspectives": views, "projection": written}
+            "image_url": image, "perspectives": views, "projection": written}
 
 
 async def move(r: dict, same: float, story: float | None, note: Callable[[dict], None] | None = None,
@@ -529,6 +553,7 @@ async def move(r: dict, same: float, story: float | None, note: Callable[[dict],
         if not (await s.execute(text("SELECT 1 FROM event_memberships WHERE event_id = :e LIMIT 1"),
                                 {"e": str(r["event_id"])})).first():
             raise _LastMember
+        pruned = await _prune_actors(s, r["event_id"], r["article_id"])
         article = await s.get(Article, r["article_id"])
         enrichment = (await s.execute(
             select(Enrichment).where(Enrichment.article_id == r["article_id"]).order_by(Enrichment.created_at.desc())
@@ -565,9 +590,12 @@ async def move(r: dict, same: float, story: float | None, note: Callable[[dict],
             "AND v.noul >= :floor)"
         ), {"a": str(r["article_id"]), "fuzzy": list(FUZZY), "floor": get_settings().prism_event_verify_min})).first():
             raise _Unjudged
-        if landed != r["event_id"]:  # back in its record, the record is as it was: nothing to prune or rewrite
+        if landed == r["event_id"]:  # back in its record: the record is as it was, nothing to prune or rewrite
+            await _put_back(s, "event_entities", pruned, conflict="ON CONFLICT DO NOTHING")
+            pruned = []
+        else:
             # Only now, so the record's row is locked for these last statements and not across the judge.
-            await _prune(s, r["event_id"], r["article_id"])
+            await _prune_image(s, r["event_id"], r["article_id"])
             # Its perspectives and briefs were written with the article that left.
             await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(r["event_id"])})
             await s.execute(text("UPDATE events SET projection = projection - CAST(:k AS text[]) WHERE id = :e"),
@@ -576,7 +604,7 @@ async def move(r: dict, same: float, story: float | None, note: Callable[[dict],
             await consumer._rebuild_projection(event_id, s, touch=False)
         if before:  # last, still inside the transaction: journalled before the move commits
             left = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), {"e": str(r["event_id"])})).scalar()
-            entry = {**before, "image_left": left, "landed": str(landed), "founded": is_new}
+            entry = {**before, "event_entities": pruned, "image_left": left, "landed": str(landed), "founded": is_new}
             if run:
                 await s.execute(text("INSERT INTO repair_journal (tool, run, entry) VALUES (:t, :r, CAST(:e AS jsonb))"),
                                 {"t": TOOL, "r": run, "e": json.dumps(entry, default=str)})
@@ -607,24 +635,24 @@ async def revert_move(entry: dict) -> str:
         if joined:
             return f"skipped: {joined} article(s) have joined the record it founded since; revert that one by hand"
         await s.execute(text("DELETE FROM event_memberships WHERE article_id = ANY(CAST(:a AS uuid[]))"), {"a": arts})
-        await s.execute(text("INSERT INTO event_memberships SELECT * FROM "
-                             "jsonb_populate_recordset(NULL::event_memberships, CAST(:r AS jsonb))"), {"r": json.dumps(rows)})
-        await s.execute(text("INSERT INTO event_entities SELECT * FROM jsonb_populate_recordset(NULL::event_entities, "
-                             "CAST(:r AS jsonb)) ON CONFLICT DO NOTHING"), {"r": json.dumps(entry["event_entities"])})
+        # A new seq, not the old one: the optimistic attach counts as a rival only what was written after it looked.
+        await _put_back(s, "event_memberships", rows, skip=("seq",))
+        await _put_back(s, "event_entities", entry["event_entities"], where=LIVE_ACTOR, conflict="ON CONFLICT DO NOTHING")
         await s.execute(text("UPDATE events SET image_url = :i WHERE id = :e AND image_url IS NOT DISTINCT FROM :left"),
                         {"i": entry["image_url"], "e": e, "left": entry["image_left"]})  # unless it changed since
         # What was written with the article in the record, unless it has been written again since.
         if entry.get("perspectives") and not (await s.execute(
                 text("SELECT 1 FROM perspectives WHERE event_id = :e LIMIT 1"), {"e": e})).first():
-            await s.execute(text("INSERT INTO perspectives SELECT * FROM jsonb_populate_recordset(NULL::perspectives, "
-                                 "CAST(:r AS jsonb)) ON CONFLICT DO NOTHING"), {"r": json.dumps(entry["perspectives"])})
+            await _put_back(s, "perspectives", entry["perspectives"], conflict="ON CONFLICT DO NOTHING")
         await s.execute(text("UPDATE events SET projection = CAST(:p AS jsonb) || coalesce(projection, '{}'::jsonb) WHERE id = :e"),
                         {"p": json.dumps(entry.get("projection") or {}), "e": e})
         # So the next --apply leaves the pair alone: its verdict is still under the floor.
+        # By its row when the entry came from the table; a file's entry has none, and is found by its pair.
         await s.execute(text(
-            "UPDATE repair_journal SET entry = entry || jsonb_build_object('reverted_at', now()) "
-            "WHERE tool = :t AND entry->>'article_id' = :a AND entry->>'event_id' = :e AND NOT entry ? 'reverted_at'"
-        ), {"t": TOOL, "a": entry["article_id"], "e": e})
+            "UPDATE repair_journal SET entry = entry || jsonb_build_object('reverted_at', now()) WHERE tool = :t AND "
+            + ("id = :id" if entry.get("journal_id") else
+               "entry->>'article_id' = :a AND entry->>'event_id' = :e AND NOT entry ? 'reverted_at'")
+        ), {"t": TOOL, "id": entry["journal_id"]} if entry.get("journal_id") else {"t": TOOL, "a": entry["article_id"], "e": e})
         emptied = set((await s.execute(text(
             "UPDATE events x SET merged_into = :e WHERE x.id = ANY(CAST(:h AS uuid[])) "
             "AND NOT EXISTS (SELECT 1 FROM event_memberships m WHERE m.event_id = x.id) RETURNING x.id::text"
@@ -735,8 +763,12 @@ async def main(argv: list[str] | None = None) -> int:
     if a.revert:
         return await _revert(a.revert)
     if a.revert_run:
-        return await revert_entries(await journalled(a.revert_run, pending=True),
-                                    f"repair_journal run {a.revert_run} (entries not yet reverted)", revert_move, _name)
+        left = await journalled(a.revert_run, pending=True)
+        if not left and (done := len(await journalled(a.revert_run))):
+            print(f"nothing left to revert: all {done} entries of run {a.revert_run} are already put back")
+            return 0
+        return await revert_entries(left, f"repair_journal run {a.revert_run} (entries not yet reverted)",
+                                    revert_move, _name)
     if a.read_sample:
         return await read_sample(a.read_sample)
     if a.print_journal:

@@ -35,4 +35,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().execute(sa.text("SELECT count(*) FROM repair_journal")).scalar_one():
+        raise RuntimeError("repair_journal holds the only record a revert can run from; not dropped")
     op.drop_table("repair_journal")
