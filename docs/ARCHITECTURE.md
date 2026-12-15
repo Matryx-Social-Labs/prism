@@ -53,8 +53,11 @@ flowchart LR
 
 Both Railway services build from one Docker image (`railway.json`, builder `DOCKERFILE`). The last
 line of the `Dockerfile` chooses the role: with `PRISM_SERVICE_ROLE=worker` it runs
-`python -m worker`; otherwise it runs `alembic upgrade head` and then uvicorn. Migrations therefore run
-on every API boot, before the API serves, and a stuck migration shows as a failed `/healthz`.
+`python -m worker`; otherwise it runs `alembic upgrade head` and then uvicorn. Before that, each
+deployment's pre-deploy step (`db/predeploy.sh`) runs the same migration on the service whose
+`PRISM_SERVICE_ROLE` is `api`, and a failure there stops the deployment before it starts. The run at API
+boot is then a no-op; while the pre-deploy step is skipped it is the only one, and a stuck migration
+shows as a failed `/healthz`.
 `railway.json` limits rebuilds to backend directories, so a web-only change does not rebuild Railway.
 Production runs one worker process with every stage in it. The worker can be split by stage
 (`--stages` or `PRISM_STAGES`, `worker/__main__.py`); nothing splits it today (audit, 2026-11).
@@ -224,7 +227,8 @@ change needs a `vector(...)` migration.
   `next build`, `check:guides`, `check:charts`, `check:cache`, `check:edge`. Both skip on `main`. On a push to `main` a `vouched` job
   re-reads those two check results for the same SHA and does not re-run tests; `deploy-web` then deploys
   to Vercel. `preview.yml` is manual only.
-- **Migrations** run at API boot (section 2.2). Moving them to a release step is T-026.
+- **Migrations** run in each deployment's pre-deploy step on the service whose role is `api`, and again at
+  API boot as a no-op (section 2.2, T-026); the boot run is the only one while the role is unset.
 
 ### 2.9 Observability and operations
 

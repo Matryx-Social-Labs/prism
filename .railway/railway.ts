@@ -5,7 +5,8 @@
 // checkSuites false, buildEnvironment "V3", region/replicas, api's domain and networking, and
 // dockerfilePath "/Dockerfile" (the worker's dashboard value; railway.json says "Dockerfile",
 // the same file, and the plan reads "Dockerfile" as a change to null).
-// Hand-added: only the restart policy (railway.json sets it; migrate did not emit it).
+// Hand-added: the restart policy (railway.json sets it; migrate did not emit it) and api's
+// preDeployCommand (T-026).
 //
 // A named partial owns only what it declares: Postgres, Redis and their volumes are owned by
 // no partial and are left alone (docs.railway.com/infrastructure-as-code, "named partials").
@@ -28,7 +29,8 @@ export default defineRailway(() => {
     source: prism,
     build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "/Dockerfile", watchPatterns: ["common/**", "ingestion/**", "classification/**", "enrichment/**", "correlation/**", "personalization/**", "podcasts/**", "xposts/**", "notify/**", "agent/**", "api/**", "worker/**", "db/**", "pyproject.toml", "uv.lock", "Dockerfile"] },
     healthcheck: "/healthz",
-    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
+    // api only: railway.json is read by both services, so the script tests the role; here only api declares it.
+    deploy: { preDeployCommand: ["sh /app/db/predeploy.sh"], restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
     replicas: { "asia-southeast1-eqsg3a": 1 },
     // Kept: the SDK types put domains and networking on the service itself (IntentServiceConfig),
     // and migrate emitted them from the live service. Whether omitting them would plan their

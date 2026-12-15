@@ -71,7 +71,7 @@ def parse_stages() -> list[str]:
 
 SWEEP_INTERVAL_S = 5
 
-# The API migrates at boot (Dockerfile CMD) while the worker deploys from the same
+# The API migrates in its pre-deploy step or at boot (db/predeploy.sh, Dockerfile CMD) while the worker deploys from the same
 # commit, so a worker that starts first would name a column that does not exist
 # yet. It waits for the newest column it names; move this with the next migration
 # that adds one the worker writes. Past the ceiling it exits for a platform restart.

@@ -1,5 +1,5 @@
-"""The worker waits for the schema it names (the API migrates at boot, the worker
-may start first), and exits for a platform restart if it never arrives."""
+"""The worker waits for the schema it names (the API migrates before or at its boot, the
+worker may start first), and exits for a platform restart if it never arrives."""
 
 import asyncio
 import uuid
