@@ -505,7 +505,11 @@ async def _match_by_entities(
             f"""
             -- A folded spelling counts as its canonical actor: the fold moved
             -- every mention to the canonical and left the variant pointing at it.
-            WITH named AS (
+            WITH recent AS MATERIALIZED (
+                SELECT id FROM events WHERE last_updated_at >=
+                    COALESCE(CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days', '-infinity')
+            ),
+            named AS (
                 SELECT DISTINCT COALESCE(v.merged_into, v.id) AS id FROM entities v WHERE v.slug = ANY(:slugs)
             ),
             ent_df AS (
@@ -513,10 +517,8 @@ async def _match_by_entities(
                 FROM named n
                 JOIN entities ent ON ent.id = n.id
                 JOIN event_entities ee ON ee.entity_id = ent.id
-                JOIN events ev ON ev.id = ee.event_id
                 WHERE ent.entity_type = ANY(:types)
-                  AND (CAST(:published_at AS timestamptz) IS NULL
-                       OR ev.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{TIME_WINDOW_DAYS} days')
+                  AND ee.event_id IN (SELECT id FROM recent)
                 GROUP BY ent.id
             )
             SELECT e.id,
@@ -542,6 +544,8 @@ async def _match_by_entities(
                 -- production at 51,840 rows sorted with a 2,952 kB external merge
                 -- to disk. 273.7ms -> 5.9ms, identical output.
                 WHERE ae.entity_id IN (SELECT id FROM ent_df)
+                  -- Speed only: the outer window drops these groups anyway; without it a common actor fetches every event it was ever in (prod 17.7 s -> 1.2 s).
+                  AND em.event_id IN (SELECT id FROM recent)
                 GROUP BY em.event_id, ae.entity_id
                 HAVING count(DISTINCT em.article_id) >= :min_articles
                     OR (SELECT count(*) FROM event_memberships m2

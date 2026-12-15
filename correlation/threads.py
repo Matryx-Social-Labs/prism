@@ -321,6 +321,8 @@ async def _story_cast(session, ids: list[str]) -> list[str]:
     # Cast: the story's recurring protagonists (person/org in >=2 of its developments,
     # most-frequent first). No df filter — the whole point is these ARE the story's
     # central, high-frequency actors (CJP, Pradhan, Wangchuk).
+    # Runs before _timeline_page sets this: the generic plan guessed 133 of 66k rows (prod: 6.98 s vs 326 ms).
+    await session.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
     rows = (
         await session.execute(
             text(
