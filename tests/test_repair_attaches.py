@@ -410,6 +410,7 @@ async def test_a_move_is_journalled_in_the_database_and_reverted_from_it(monkeyp
         assert await _home(row) == row["event_id"]
         assert await _written(row) == (1, "a brief that names the hunger strike"), "and back with it"
         assert repair_attaches._key(row) in await repair_attaches.reverted(), "the next --apply leaves the pair alone"
+        assert await repair_attaches.journalled(run, pending=True) == [], "a revert run again has only what is left"
         assert await repair_attaches.main(["--revert-run", "no-such-run"]) == 1
     finally:
         async with session_scope() as s:
@@ -640,6 +641,34 @@ async def test_an_article_that_joins_another_record_is_put_back_and_that_record_
             await s.execute(text("DELETE FROM event_match_verdicts WHERE event_id = :e"), {"e": str(other)})
             await s.execute(text("DELETE FROM event_memberships WHERE event_id = :e"), {"e": str(other)})
             await s.execute(text("DELETE FROM event_entities WHERE event_id = :e"), {"e": str(other)})
+            await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(other)})
+            await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": str(founder)})
+            await s.execute(text("DELETE FROM articles WHERE id = :a"), {"a": str(founder)})
+
+
+async def test_an_attach_without_the_judges_word_is_not_made(monkeypatch, swept):
+    row, src, _ = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    other = uuid.uuid4()
+    async with session_scope() as s:  # a record under the very same headline: the title tier proposes it
+        await s.execute(text("INSERT INTO events (id, title, summary, sector, first_seen_at, last_updated_at) "
+                             "VALUES (:i, :t, :t, 'civic', :w, :w)"), {"i": str(other), "t": FOLLOW_UP, "w": WHEN})
+        founder = await _article(s, source=src, title=FOLLOW_UP, image=None)
+        await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor, created_at) "
+                             "VALUES (:m, :e, :a, 'new_event', true, :w)"),
+                        {"m": str(uuid.uuid4()), "e": str(other), "a": str(founder), "w": WHEN})
+
+    async def nothing_to_read(**_):  # no block to judge: the live path falls back to the title tier, unjudged
+        return [], "", 0.0
+
+    monkeypatch.setattr(clustering, "judge_story", nothing_to_read)
+    try:
+        with pytest.raises(repair_attaches._Unjudged):
+            await repair_attaches.move(row, 0.1, 0.2)
+        assert await _home(row) == row["event_id"], "an unjudged fuzzy attach is what this repair undoes: not made again"
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM event_memberships WHERE event_id = :e"), {"e": str(other)})
             await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(other)})
             await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": str(founder)})
             await s.execute(text("DELETE FROM articles WHERE id = :a"), {"a": str(founder)})

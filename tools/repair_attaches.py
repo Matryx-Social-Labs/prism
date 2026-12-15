@@ -387,6 +387,12 @@ def watch_judges() -> None:
         setattr(clustering, name, watched)
 
 
+class _Unjudged(Exception):
+    """The live path attached the article on a fuzzy tier with no answer of the
+    judge at the floor (no text to judge: its title fallback): the very kind of
+    attach this repair undoes."""
+
+
 class _SameAsFounder(Exception):
     """The membership is a copy of the record's own founding article."""
 
@@ -439,11 +445,13 @@ async def revert_journal(path: Path, revert: Callable[[dict], Awaitable[str]], n
     return await revert_entries(_lines(path), str(path), revert, name)
 
 
-async def journalled(run: str) -> list[dict]:
-    """A run's moves from the table repair_journal, oldest first."""
+async def journalled(run: str, pending: bool = False) -> list[dict]:
+    """A run's moves from the table repair_journal, oldest first; `pending`: only
+    those no revert has put back, so a revert run again finishes what is left."""
     async with session_scope() as s:
         return list((await s.execute(
-            text("SELECT entry FROM repair_journal WHERE tool = :t AND run = :r ORDER BY id"), {"t": TOOL, "r": run}
+            text("SELECT entry FROM repair_journal WHERE tool = :t AND run = :r "
+                 "AND NOT (:pending AND entry ? 'reverted_at') ORDER BY id"), {"t": TOOL, "r": run, "pending": pending}
         )).scalars().all())
 
 
@@ -551,6 +559,12 @@ async def move(r: dict, same: float, story: float | None, note: Callable[[dict],
             )
         if len(_unanswered) > asked:
             raise _JudgeUnanswered(_unanswered[-1])
+        if (await s.execute(text(
+            "SELECT 1 FROM event_memberships m WHERE m.article_id = :a AND m.match_type = ANY(:fuzzy) AND NOT EXISTS ("
+            "SELECT 1 FROM event_match_verdicts v WHERE v.article_id = m.article_id AND v.event_id = m.event_id "
+            "AND v.noul >= :floor)"
+        ), {"a": str(r["article_id"]), "fuzzy": list(FUZZY), "floor": get_settings().prism_event_verify_min})).first():
+            raise _Unjudged
         if landed != r["event_id"]:  # back in its record, the record is as it was: nothing to prune or rewrite
             # Only now, so the record's row is locked for these last statements and not across the judge.
             await _prune(s, r["event_id"], r["article_id"])
@@ -721,8 +735,8 @@ async def main(argv: list[str] | None = None) -> int:
     if a.revert:
         return await _revert(a.revert)
     if a.revert_run:
-        return await revert_entries(await journalled(a.revert_run), f"repair_journal run {a.revert_run}",
-                                    revert_move, _name)
+        return await revert_entries(await journalled(a.revert_run, pending=True),
+                                    f"repair_journal run {a.revert_run} (entries not yet reverted)", revert_move, _name)
     if a.read_sample:
         return await read_sample(a.read_sample)
     if a.print_journal:
@@ -795,6 +809,9 @@ async def main(argv: list[str] | None = None) -> int:
             continue
         except _LastMember:
             outcome["kept: the last article of its record"] += 1
+            continue
+        except _Unjudged:
+            outcome["kept: the live path would attach it without the judge's word"] += 1
             continue
         except _JudgeUnanswered as exc:
             # The next call would wait out a quota pause (120 s, 900 s on a weekly
