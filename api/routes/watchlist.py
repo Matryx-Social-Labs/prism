@@ -2,7 +2,7 @@
 
 All routes are auth-gated. Since T-035 a watch is the account reader's `follows` row
 of kind ticker or sector (api/routes/me.py), so /watchlist and /me/follows are one
-list; the old `watchlist` table is a frozen snapshot nothing reads or writes.
+list; the old `watchlist` table was dropped (T-035-b).
 """
 
 import uuid

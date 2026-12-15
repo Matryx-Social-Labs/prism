@@ -541,26 +541,10 @@ class CorpusMeta(TimestampMixin, Base):
     embed_prefix: Mapped[str | None] = mapped_column(Text)
 
 
-class Watchlist(TimestampMixin, Base):
-    """A user's followed ticker or sector — read-only follow (see their events on
-    open). Push/alerts are Phase 2 (need delivery infra). One row per (user, kind,
-    value); unique so following the same thing twice is a no-op."""
-
-    __tablename__ = "watchlist"
-    __table_args__ = (
-        UniqueConstraint("user_id", "kind", "value", name="uq_watchlist_user_kind_value"),
-    )
-
-    id: Mapped[uuid.UUID] = uuid_pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
-    kind: Mapped[str] = mapped_column(Text, nullable=False)  # ticker | sector
-    value: Mapped[str] = mapped_column(Text, nullable=False)  # e.g. "SBIN" or "finance"
-
-
 class Reader(Base):
     """Whoever follows: one account (`user_id`) or one signed-out browser
     (`token_hash`, sha256 of the HttpOnly `prism_reader` cookie); exactly one is
-    set. `watchlist` above is a frozen snapshot copied into follows (T-035)."""
+    set."""
 
     __tablename__ = "readers"
     __table_args__ = (

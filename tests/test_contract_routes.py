@@ -200,7 +200,7 @@ async def world(monkeypatch):
         yield names, token
     finally:
         async with session_scope() as s:
-            for table in ("watchlist", "usage_quota", "sessions"):
+            for table in ("usage_quota", "sessions"):
                 await s.execute(text(f"DELETE FROM {table} WHERE user_id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
             await s.execute(text("DELETE FROM share_links WHERE code = :c"), {"c": names["link"]})
