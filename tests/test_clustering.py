@@ -642,8 +642,9 @@ async def test_a_folded_spelling_still_counts_as_its_actor():
             await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(eid)})
 
 
-# _match_by_entities before T-096-i phase 2, word for word but its comments: the
-# rewrite must return the same row.
+# A frozen copy of _match_by_entities' statement before T-096-i phase 2 (its comments
+# dropped), kept only to prove the rewrite returns the same row. When the entity tier is
+# next changed on purpose, delete this test rather than editing the copy.
 _OLD_ENTITY_SQL = f"""
 WITH named AS (
     SELECT DISTINCT COALESCE(v.merged_into, v.id) AS id FROM entities v WHERE v.slug = ANY(:slugs)
@@ -768,6 +769,9 @@ async def test_the_entity_tier_picks_the_same_record_as_before_the_window_rewrit
 
         # Act
         async with session_scope() as s:
+            # The edge is UTC Python arithmetic; pin the session so SQL's interval '4 days'
+            # cannot cross a DST change in a local zone (the test database is Etc/UTC).
+            await s.execute(text("SET LOCAL TimeZone = 'UTC'"))
             old = await _old_entity_match(s, list(slugs.values()), V, published_at)
             new = await clustering._match_by_entities(s, list(slugs.values()), V, published_at)
 

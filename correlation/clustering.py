@@ -544,7 +544,9 @@ async def _match_by_entities(
                 -- production at 51,840 rows sorted with a 2,952 kB external merge
                 -- to disk. 273.7ms -> 5.9ms, identical output.
                 WHERE ae.entity_id IN (SELECT id FROM ent_df)
-                  -- Speed only: the outer window drops these groups anyway; without it a common actor fetches every event it was ever in (prod 17.7 s -> 1.2 s).
+                  -- Speed only: the outer window drops these groups anyway; without
+                  -- it a common actor fetches every event it was ever in (prod
+                  -- 17.7 s -> 1.2 s).
                   AND em.event_id IN (SELECT id FROM recent)
                 GROUP BY em.event_id, ae.entity_id
                 HAVING count(DISTINCT em.article_id) >= :min_articles
