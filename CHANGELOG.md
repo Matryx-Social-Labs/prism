@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.184] - 2026-12-15
+
+### Added — one search document per record, kept by triggers; nothing reads it yet (T-037 phase 3a)
+Migration `9e4b2c7a1f05` adds `event_search`: per record not merged away, its title and one text document
+(title, summary, the cast's names once each in a fixed order, then the member headlines, a newline apart) and
+`core`, the document's length before the headlines. `event_search_doc(id)` builds it; `refresh_event_search(ids)`
+writes it, putting the record's row in place and locking it first, and writing only when something differs.
+Triggers keep it current: on events (a new record, a changed title, summary, headline list or merge, a deletion,
+TRUNCATE); on event_entities, a new link at commit (the pipeline adds a cast a link a statement, so a refresh at
+each insert would lock between them and deadlock two attaches) and a removed or moved link a statement at a time;
+and on an entity's rename. The migration fills it in batches at API start (a restart skips what is filled), then
+builds the trigram index `ix_event_search_doc_trgm` CONCURRENTLY (waiting for a build a killed start left
+running) and logs how long each took. Measured on a local copy of production's rows: the next phase's search over it returned the same
+top 10 for 100 of 100 judged queries, p95 505 ms → 14 ms. Bulk tools that move links (entity fold, record merge,
+repair) now also write these rows: run them while the pipeline is quiet, as now.
+Undo: `alembic downgrade -1` drops the triggers, the three functions and the table; nothing else is touched.
 ## [0.0.141.183] - 2026-12-15
 
 ### Fixed — a model call that times out leaves the message pending instead of dead-lettering it (T-096-j)
