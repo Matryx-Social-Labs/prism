@@ -18,6 +18,7 @@ from asyncpg.exceptions import (
     CrashShutdownError,
     InsufficientResourcesError,
 )
+from openai import APIStatusError
 
 from common.config import get_settings
 from common.db import QUERY_CANCELED, sqlstate_in_chain
@@ -646,12 +647,14 @@ _SERVER_UNAVAILABLE = (InsufficientResourcesError, AdminShutdownError, CrashShut
 
 
 def _is_transient(exc: BaseException | None) -> BaseException | None:
-    """The connection-level failure, or the server that cannot serve, in the exception
+    """The connection-level failure, the server that cannot serve, or a model provider's 5xx, in the exception
     chain (SQLAlchemy's DBAPIError reaches the asyncpg error by __cause__); None if none."""
     seen: set[int] = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
         if isinstance(exc, (ConnectionError, OSError, TimeoutError, *_SERVER_UNAVAILABLE)):
+            return exc
+        if isinstance(exc, APIStatusError) and exc.status_code >= 500:  # the model provider is down (T-096-h)
             return exc
         if getattr(exc, "connection_invalidated", False):  # sqlalchemy DBAPIError
             return exc

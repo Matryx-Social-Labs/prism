@@ -14,6 +14,8 @@ collected, paid for, and never enriched.
 import asyncio
 
 import asyncpg.exceptions as pg
+import httpx
+import openai
 import pytest
 
 from common import stream
@@ -595,6 +597,40 @@ async def test_a_full_disk_across_a_topic_dead_letters_nothing(harness, form):
 ], ids=lambda c: c.__name__)
 async def test_a_server_that_cannot_serve_is_transient(cls, form):
     assert stream._is_transient(form(cls("server unavailable")))
+
+
+def _provider_error(status: int) -> openai.APIStatusError:
+    response = httpx.Response(status, request=httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions"))
+    return openai.OpenAI(api_key="x")._make_status_error("Provider returned error", body=None, response=response)
+
+
+# T-096-h: OpenRouter's 502s on 2026-12-15 dead-lettered 559 classified.items in an hour.
+@pytest.mark.parametrize("status", [500, 502, 503])
+async def test_a_provider_5xx_is_transient(status):
+    exc = _provider_error(status)
+    assert stream._is_transient(exc) is exc
+    try:
+        raise RuntimeError("extraction failed") from exc
+    except RuntimeError as chained:
+        assert stream._is_transient(chained) is exc
+
+
+async def test_a_provider_outage_across_a_topic_dead_letters_nothing(harness):
+    async def provider_down(payload):
+        raise _provider_error(502)
+
+    clock, log, fake = harness
+    for _ in range(4):
+        await _deliver(fake, provider_down, _MANY)
+        clock[0] += _REDELIVERY_S
+    assert fake.dead == [] and fake.acked == []
+    assert log.errors == ["handler_transient_outage"]
+    assert log.fields[0]["cause"] == "InternalServerError"
+
+
+@pytest.mark.parametrize("status", [400, 404, 422])
+async def test_a_provider_4xx_is_not_transient(status):
+    assert not stream._is_transient(_provider_error(status))
 
 
 @_FORMS

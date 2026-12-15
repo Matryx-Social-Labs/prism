@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.179] - 2026-12-15
+
+### Fixed — a model provider's 5xx no longer dead-letters the article (T-096-h)
+- **A 5xx from the model provider is now an outage, not a bad message.** On 2026-12-15 OpenRouter answered 502
+  ("Provider returned error") for an hour, and 559 `classified.items` went to the dead-letter stream unenriched:
+  `_is_transient` knew connection errors, timeouts and Postgres "cannot serve" classes, but not
+  `openai.APIStatusError`. A status of 500 or more now leaves the message pending, like a database outage.
+  A 4xx stays permanent; 429 and the other quota codes were already transient (`LlmQuotaError`).
+- **It still backs off.** With more than three messages failing, the topic is in an outage: one canary runs per
+  redelivery window and the rest are held, with one `handler_transient_outage` line. A single article that
+  always gets a 500 is still dead-lettered after six failures, so the provider is not retried for ever.
+
 ## [0.0.141.178] - 2026-12-15
 
 ### Removed — the old `watchlist` table (T-035-b)
