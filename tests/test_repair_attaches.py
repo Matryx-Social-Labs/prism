@@ -14,6 +14,7 @@ import correlation.verify as verify
 from common.config import get_settings
 from common.db import session_scope
 from common.decisions import Decisions, NoulAnswer, Usage
+from correlation import clustering
 from tests.test_verified_tier import _db_reachable
 from tools import repair_attaches
 
@@ -282,6 +283,7 @@ async def test_an_apply_with_a_failed_move_fails(monkeypatch, tmp_path, capsys, 
         raise RuntimeError("journal write failed")
 
     monkeypatch.setattr(repair_attaches, "move", broken)
+    _redis(monkeypatch)
     argv = ["--days", "61", "--apply", "--limit", "1", "--journal", str(tmp_path / "j.jsonl")]
     assert await repair_attaches.main(argv) == 1, "a move that failed must not look like a clean run"
     assert " failed" in capsys.readouterr().out
@@ -291,7 +293,7 @@ async def test_apply_refuses_when_the_journal_cannot_be_opened(monkeypatch, tmp_
     monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
     (tmp_path / "a-file").write_text("")
     assert await repair_attaches.main(["--apply", "--journal", str(tmp_path / "a-file" / "j.jsonl")]) == 1
-    assert "refusing" in capsys.readouterr().out
+    assert "journal cannot be opened" in capsys.readouterr().out
 
 
 async def test_count_only_asks_no_one_and_writes_nothing(monkeypatch, tmp_path, capsys, swept):
@@ -353,3 +355,250 @@ async def test_a_journalled_move_is_reverted(monkeypatch, tmp_path, swept):
             await s.execute(text("DELETE FROM event_links WHERE :e IN (from_event_id, to_event_id)"), {"e": str(landed)})
             await s.execute(text("DELETE FROM events e WHERE e.id = :e AND NOT EXISTS "
                                  "(SELECT 1 FROM event_memberships m WHERE m.event_id = e.id)"), {"e": str(landed)})
+
+
+class _Redis:
+    def __init__(self, up: bool = True):
+        self.up = up
+
+    async def ping(self):
+        if not self.up:
+            raise ConnectionError("redis is not there")
+
+
+def _redis(monkeypatch, up: bool = True) -> None:
+    """The tool's own Redis: the suite's shared client can be bound to a closed loop."""
+    monkeypatch.setattr(repair_attaches, "get_redis", lambda: _Redis(up))
+
+
+async def _written_with_it(row) -> None:
+    """A perspective and a lens brief on the record, written while the follow-up was in it."""
+    async with session_scope() as s:
+        await s.execute(text("INSERT INTO perspectives (id, event_id, label, summary) VALUES (:i, :e, 'view', 'v')"),
+                        {"i": str(uuid.uuid4()), "e": str(row["event_id"])})
+        await s.execute(text("UPDATE events SET projection = coalesce(projection, '{}'::jsonb) || "
+                             "'{\"lens_briefs\": {\"reader\": \"a brief that names the hunger strike\"}}'::jsonb WHERE id = :e"),
+                        {"e": str(row["event_id"])})
+
+
+async def _written(row) -> tuple[int, str | None]:
+    async with session_scope() as s:
+        return tuple((await s.execute(text(
+            "SELECT (SELECT count(*) FROM perspectives WHERE event_id = e.id), projection->'lens_briefs'->>'reader' "
+            "FROM events e WHERE id = :e"), {"e": str(row["event_id"])})).one())
+
+
+async def _journal_rows(run: str) -> int:
+    async with session_scope() as s:
+        return (await s.execute(text("SELECT count(*) FROM repair_journal WHERE run = :r"), {"r": run})).scalar_one()
+
+
+async def test_a_move_is_journalled_in_the_database_and_reverted_from_it(monkeypatch, capsys, swept):
+    row, _, _ = swept
+    run = f"test-{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
+    await _written_with_it(row)
+    landed, founded = await repair_attaches.move(row, 0.1, 0.92, run=run)
+    try:
+        assert founded and await _home(row) is None
+        assert await _written(row) == (0, None), "written with the article that left: gone with it"
+        assert await repair_attaches.main(["--print-journal", run]) == 0
+        printed = capsys.readouterr().out
+        assert str(row["article_id"]) in printed and str(landed) in printed, "the journal says where the article went"
+        assert await repair_attaches.main(["--revert-run", run]) == 0, "no file: the database's journal is enough"
+        assert await _home(row) == row["event_id"]
+        assert await _written(row) == (1, "a brief that names the hunger strike"), "and back with it"
+        assert repair_attaches._key(row) in await repair_attaches.reverted(), "the next --apply leaves the pair alone"
+        assert await repair_attaches.main(["--revert-run", "no-such-run"]) == 1
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM repair_journal WHERE run = :r"), {"r": run})
+            await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(row["event_id"])})
+            await s.execute(text("DELETE FROM event_links WHERE :e IN (from_event_id, to_event_id)"), {"e": str(landed)})
+            await s.execute(text("DELETE FROM events e WHERE e.id = :e AND NOT EXISTS "
+                                 "(SELECT 1 FROM event_memberships m WHERE m.event_id = e.id)"), {"e": str(landed)})
+
+
+async def test_a_move_the_judge_could_not_answer_is_rolled_back(monkeypatch, swept):
+    row, _, _ = swept
+    run = f"test-{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    for name in ("judge_story", "judge_ledes"):  # put back after the test: watch_judges wraps them in place
+        monkeypatch.setattr(clustering, name, getattr(clustering, name))
+    repair_attaches.watch_judges()
+
+    async def outage(state, questions, **_):
+        raise ConnectionError("the judge is not answering")
+
+    monkeypatch.setattr(verify, "decide", outage)
+    with pytest.raises(repair_attaches._JudgeUnanswered):
+        await repair_attaches.move(row, 0.1, 0.92, run=run)
+    assert await _home(row) == row["event_id"], "unjudged, it would have founded its own record: it stays put instead"
+    assert await _journal_rows(run) == 0, "a move that rolled back is not in the journal"
+
+
+def _plan_of(monkeypatch, tmp_path, rows: list[dict], scores: dict | None = None, back=None) -> list:
+    """main() over `rows` with no database: what move() was asked to move, in order."""
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(repair_attaches, "VERDICTS", tmp_path / "verdicts.jsonl")
+    monkeypatch.setattr(repair_attaches, "watch_judges", lambda: None)
+    _redis(monkeypatch)
+    moved: list = []
+
+    async def load(_days):
+        return rows
+
+    async def answered(found):
+        return scores if scores is not None else {repair_attaches._key(r): [0.1, 0.2, "confirm"] for r in found}
+
+    async def stored(_rows):
+        return 0
+
+    async def reverted():
+        return set(back or ())
+
+    monkeypatch.setattr(repair_attaches, "reverted", reverted)
+
+    monkeypatch.setattr(repair_attaches, "load", load)
+    monkeypatch.setattr(repair_attaches, "answered", answered)
+    monkeypatch.setattr(repair_attaches, "store_verdicts", stored)
+    monkeypatch.setattr(repair_attaches, "report", lambda *a, **k: None)
+    return moved
+
+
+def _rows(n: int, tier: str, month: int) -> list[dict]:
+    return [{**_row(), "match_type": tier, "attached_at": dt.datetime(2026, month, 1 + i, tzinfo=dt.UTC)} for i in range(n)]
+
+
+async def test_a_canary_is_spread_over_tier_and_month_not_the_oldest_rows(monkeypatch, tmp_path):
+    rows = _rows(20, "entity_overlap", 8) + _rows(3, "embedding", 9) + _rows(2, "title_time", 10) + _rows(1, "url_exact", 11)
+    moved = _plan_of(monkeypatch, tmp_path, rows)
+
+    async def move(r, *_a, **_k):
+        moved.append(r)
+        return uuid.uuid4(), True
+
+    monkeypatch.setattr(repair_attaches, "move", move)
+    assert await repair_attaches.main(["--apply", "--limit", "4"]) == 0
+    assert {r["match_type"] for r in moved} == {"entity_overlap", "embedding", "title_time", "url_exact"}, \
+        "the first N by time would be four entity_overlap rows of one week"
+
+
+async def test_a_plan_limits_the_apply_to_what_was_read_or_applies_nothing(monkeypatch, tmp_path, capsys):
+    rows = _rows(3, "entity_overlap", 8)
+    plan = tmp_path / "plan.csv"
+    plan.write_text("membership,decision\n" + f"{rows[0]['membership']},move\n{rows[1]['membership']},keep\n")
+    moved = _plan_of(monkeypatch, tmp_path, rows)
+
+    async def move(r, *_a, **_k):
+        moved.append(r["membership"])
+        return uuid.uuid4(), True
+
+    monkeypatch.setattr(repair_attaches, "move", move)
+    assert await repair_attaches.main(["--apply", "--plan", str(plan), "--budget-usd", "0"]) == 0
+    assert moved == [rows[0]["membership"]], "a row the plan kept, or never held, does not move"
+
+    moved.clear()
+    _plan_of(monkeypatch, tmp_path, rows, scores={})  # the plan's answers did not come with it
+    monkeypatch.setattr(repair_attaches, "move", move)
+    assert await repair_attaches.main(["--apply", "--plan", str(plan), "--budget-usd", "0"]) == 1
+    assert moved == [] and "nothing applied" in capsys.readouterr().out, "never a fresh answer in place of the one read"
+
+
+async def test_an_unanswered_judge_stops_the_apply_at_that_move(monkeypatch, tmp_path, capsys):
+    moved = _plan_of(monkeypatch, tmp_path, _rows(6, "entity_overlap", 8))
+
+    async def move(r, *_a, **_k):
+        moved.append(r)
+        raise repair_attaches._JudgeUnanswered("ConnectionError")
+
+    monkeypatch.setattr(repair_attaches, "move", move)
+    assert await repair_attaches.main(["--apply"]) == 1
+    assert len(moved) == 1 and "stopping" in capsys.readouterr().out, "the next call would wait out a pause inside the lock"
+
+
+async def test_apply_refuses_when_redis_does_not_answer(monkeypatch, tmp_path, capsys):
+    moved = _plan_of(monkeypatch, tmp_path, _rows(1, "entity_overlap", 8))
+    _redis(monkeypatch, up=False)
+
+    async def move(r, *_a, **_k):
+        moved.append(r)
+
+    monkeypatch.setattr(repair_attaches, "move", move)
+    assert await repair_attaches.main(["--apply"]) == 1
+    assert moved == [] and "Redis does not answer" in capsys.readouterr().out
+
+
+async def test_the_read_sample_shows_a_move_as_it_stands_now(monkeypatch, tmp_path, capsys, swept):
+    row, _, _ = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(repair_attaches, "OUT", tmp_path)
+    monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
+    path = tmp_path / "journal.jsonl"
+    assert await repair_attaches.main(["--read-sample", str(path)]) == 1, "no journal: nothing to read"
+    landed, _ = await repair_attaches.move(row, 0.1, 0.92, note=lambda e: repair_attaches.journal(path, e))
+    assert await repair_attaches.main(["--read-sample", str(path)]) == 0
+    with next(tmp_path.glob("repair_attaches_read_*.csv")).open() as f:
+        (read,) = list(csv.DictReader(f))
+    assert read["outcome"] == "founded its own record" and read["now_in"] == str(landed)
+    assert read["tier_before"] == "entity_overlap" and read["left_title"] == FOUNDER and read["article_headline"] == FOLLOW_UP
+    assert read["linked_to_left"] == "leads_to" and read["left_right"] == "" and read["moved_since"] == ""
+
+
+async def test_the_last_article_of_a_record_stays(monkeypatch, swept):
+    row, _, _ = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(verify, "decide", _counting([], 0.1, 0.92))
+    async with session_scope() as s:  # the founder left earlier (a past repair, a fold): the follow-up is all it holds
+        await s.execute(text("DELETE FROM event_memberships WHERE event_id = :e AND match_type = 'new_event'"),
+                        {"e": str(row["event_id"])})
+    with pytest.raises(repair_attaches._LastMember):
+        await repair_attaches.move(row, 0.1, 0.92)
+    assert await _home(row) == row["event_id"], "moved, the record would stay on the site with no article under it"
+
+
+async def test_an_article_the_live_path_puts_back_leaves_its_record_as_it_was(monkeypatch, swept):
+    row, _, actor = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(verify, "decide", _counting([], 0.95, 0.2))  # today's judge: the same happening after all
+    await _written_with_it(row)
+    try:
+        landed, founded = await repair_attaches.move(row, 0.1, 0.92)
+        assert landed == row["event_id"] and not founded
+        assert await _written(row) == (1, "a brief that names the hunger strike"), "nothing left: nothing to rewrite"
+        async with session_scope() as s:
+            kept = (await s.execute(text(
+                "SELECT image_url, (SELECT count(*) FROM event_entities x WHERE x.event_id = e.id AND x.entity_id = :n) "
+                "FROM events e WHERE id = :e"), {"e": str(row["event_id"]), "n": str(actor)})).one()
+        assert tuple(kept) == ("https://img.test/follow-up.jpg", 1), "its image and its actor came back with it"
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(row["event_id"])})
+
+
+async def test_a_pair_a_revert_put_back_is_not_moved_again(monkeypatch, tmp_path, capsys):
+    rows = _rows(2, "entity_overlap", 8)
+    moved = _plan_of(monkeypatch, tmp_path, rows, back={repair_attaches._key(rows[0])})
+
+    async def move(r, *_a, **_k):
+        moved.append(r["membership"])
+        return uuid.uuid4(), True
+
+    monkeypatch.setattr(repair_attaches, "move", move)
+    assert await repair_attaches.main(["--apply"]) == 0
+    assert moved == [rows[1]["membership"]] and "left alone" in capsys.readouterr().out
+
+
+async def test_a_revert_goes_on_past_an_entry_that_fails(capsys):
+    done: list = []
+
+    async def revert(entry: dict) -> str:
+        if entry["n"] == 3:
+            raise RuntimeError("a statement timed out")
+        done.append(entry["n"])
+        return "restored: ok"
+
+    assert await repair_attaches.revert_entries([{"n": 1}, {"n": 2}, {"n": 3}], "a test", revert, lambda e: str(e["n"])) == 1
+    assert done == [2, 1] and "failed: RuntimeError" in capsys.readouterr().out, "the older entries still go back"

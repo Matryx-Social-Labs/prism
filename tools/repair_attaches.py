@@ -20,17 +20,33 @@ file into event_match_verdicts (mode 'repair') before it moves anything.
 
   DATABASE_URL=<read-only> uv run python -m tools.repair_attaches --days 400 --count-only  # judge calls it would make
   DATABASE_URL=<read-only> uv run python -m tools.repair_attaches --days 400 --budget-usd 5  # dry run: CSV + 60-row sample
-  uv run python -m tools.repair_attaches --days 400 --apply --limit 50   # from a checkout with the writing URL + REDIS_URL
-  uv run python -m tools.repair_attaches --revert .context/repair_attaches_journal_<ts>.jsonl
+  python -m tools.repair_attaches --days 400 --apply --plan <dry run>.csv --budget-usd 0 --limit 120   # on the worker
+  python -m tools.repair_attaches --revert-run <run>      # undo a run from the database's journal
+  python -m tools.repair_attaches --print-journal <run>   # the run's journal, as JSON lines
+  DATABASE_URL=<read-only> uv run python -m tools.repair_attaches --read-sample <journal>.jsonl  # 36 moves to read
 
---apply journals every move (a JSONL line, flushed before the move commits;
---journal <path> to choose the file) and --revert undoes them, newest first. A
+The runbook for production is docs/runbooks/repair-attaches-apply.md.
+
+--apply journals every move twice: a row in the table repair_journal, written in
+the move's own transaction (so the journal survives the container the tool ran
+in, and holds exactly the moves that committed), and a JSONL line (flushed
+before the move commits; --journal <path> to choose the file). --revert-run
+<run> undoes a run from the table, --revert <file> from the file, newest first.
+--plan <csv> moves only what a dry run's CSV marked "move": with --budget-usd 0
+the plan applied is the plan that was read, or nothing is. Moves are dealt across
+tier and month (a fixed shuffle), so --limit N is a spread canary, not the N
+oldest. A move whose re-homing the judge could not answer is rolled back, and
+the run stops there (the same command resumes it). A
 revert puts the article and its URL copies back in the record they left, with
 the actors and image the move pruned, and redirects a record the move founded
-that is left empty. NOT restored: the record's perspectives and briefs (deleted
-by the move; the analysis pass writes them again), a follow-up link the move
-made, and pages already served. A revert is refused when other articles have
-joined a record the move founded.
+that is left empty, and gives the record back its perspectives and lens briefs
+unless they were written again since. NOT restored: the answers --apply loaded
+into event_match_verdicts and those the re-homing wrote there, a follow-up link
+the move made, the actors and image the article added to a record it joined, the
+story placement of a record the move founded, and pages already served. A pair a
+revert put back is marked in repair_journal and left alone by every later
+--apply. A revert is refused when other articles have joined a record the move
+founded.
 
 --apply moves each membership judged under --detach-below: the article leaves
 the record and goes back through the live matching path (correlation/consumer
@@ -66,10 +82,10 @@ from pathlib import Path
 from sqlalchemy import select, text
 
 from common.config import get_settings
-from common.db import session_scope
+from common.db import session_scope, wait_for_xact_lock
 from common.models import Article, Enrichment
-from correlation import consumer
-from correlation.merge import MATCH_OR_CREATE_LOCK
+from common.stream import get_redis
+from correlation import clustering, consumer
 from correlation.verify import Candidate, article_block, event_block, judge_story
 
 FUZZY = ("title_time", "headline_xlang", "embedding", "entity_overlap")
@@ -81,6 +97,11 @@ SAMPLE, SEED = 60, 63  # the founder's sample: rows, and a fixed shuffle
 # Jev's same-happening answer, in bands a founder can read a sample of.
 BANDS = ((0.85, "same"), (0.5, "likely same"), (0.15, "likely different"), (0.0, "different"))
 CONCURRENCY = 8
+TOOL = "repair_attaches"
+MATCH_LOCK = "correlation.match_or_create"  # correlation.merge.MATCH_OR_CREATE_LOCK's key: the live attach's lock
+MOVE_TIMEOUT = "30s"  # any one statement of a move or a revert; the lock is held meanwhile, so never unbounded
+# Written with the article that leaves (the analysis pass, the lens briefs): dropped with it, journalled, restored by a revert.
+WRITTEN_WITH_MEMBERS = ("analysed_members", "lens_briefs", "lens_points")
 
 
 def band(p: float) -> str:
@@ -251,9 +272,9 @@ async def judge_all(rows: list[dict], cache: dict, budget: float) -> tuple[float
     return spent[0], unasked[0], failed[0]
 
 
-def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> Path:
-    """SAMPLE rows for the founder, dealt round-robin across strata (each
-    shuffled by SEED): every stratum shows, and the same plan gives the same sample."""
+def deal(rows: list[dict], stratum: Callable[[dict], object]) -> list[dict]:
+    """Every row, dealt round-robin across strata (each shuffled by SEED): any
+    prefix shows every stratum, and the same rows give the same order."""
     groups: dict[str, list[dict]] = {}
     for r in rows:
         groups.setdefault(str(stratum(r)), []).append(r)
@@ -261,7 +282,13 @@ def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> P
     lanes = [g for _, g in sorted(groups.items())]
     for g in lanes:
         rng.shuffle(g)
-    picked = [r for deal in zip_longest(*lanes) for r in deal if r is not None][:SAMPLE]
+    return [r for hand in zip_longest(*lanes) for r in hand if r is not None]
+
+
+def sample(rows: list[dict], stratum: Callable[[dict], object], path: Path) -> Path:
+    """SAMPLE rows for the founder, dealt round-robin across strata (each
+    shuffled by SEED): every stratum shows, and the same plan gives the same sample."""
+    picked = deal(rows, stratum)[:SAMPLE]
     with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else [])
         w.writeheader()
@@ -338,8 +365,37 @@ async def _prune(s, event_id: uuid.UUID, article_id: uuid.UUID) -> None:
     )
 
 
+class _JudgeUnanswered(Exception):
+    """The judge failed while the article was being re-homed: the live path
+    would have let it found its own record (or go back by title) unjudged."""
+
+
+_unanswered: list[str] = []
+
+
+def watch_judges() -> None:
+    """Note every judge call of the live path that raises. correlation/clustering
+    swallows them (ingestion must not stop on an outage); a repair can wait."""
+    for name in ("judge_story", "judge_ledes"):
+        real = getattr(clustering, name)
+
+        async def watched(*a, _real=real, **k):
+            try:
+                return await _real(*a, **k)
+            except Exception as exc:
+                _unanswered.append(f"{type(exc).__name__}: {str(exc)[:120]}")
+                raise
+
+        setattr(clustering, name, watched)
+
+
 class _SameAsFounder(Exception):
     """The membership is a copy of the record's own founding article."""
+
+
+class _LastMember(Exception):
+    """Nothing else is left in the record (its founder is no longer a member):
+    moved, the record would stay on the site with no article under it."""
 
 
 async def _detach_copies(s, event_id: uuid.UUID, article_id: uuid.UUID) -> list[tuple[uuid.UUID, object]] | None:
@@ -380,15 +436,39 @@ journal = append_line  # a journal line is on disk before the change it describe
 
 
 async def revert_journal(path: Path, revert: Callable[[dict], Awaitable[str]], name: Callable[[dict], str]) -> int:
-    """Every entry of a journal, newest first. Non-zero when the journal is
+    """Every entry of a journal file, newest first. Non-zero when the journal is
     missing or empty, or when any entry was skipped."""
-    entries = _lines(path)
+    return await revert_entries(_lines(path), str(path), revert, name)
+
+
+async def journalled(run: str) -> list[dict]:
+    """A run's moves from the table repair_journal, oldest first."""
+    async with session_scope() as s:
+        return list((await s.execute(
+            text("SELECT entry FROM repair_journal WHERE tool = :t AND run = :r ORDER BY id"), {"t": TOOL, "r": run}
+        )).scalars().all())
+
+
+async def reverted() -> set[str]:
+    """The pairs a revert put back: an --apply leaves them where the revert left them."""
+    async with session_scope() as s:
+        return {f"{a}|{e}" for a, e in (await s.execute(text(
+            "SELECT entry->>'article_id', entry->>'event_id' FROM repair_journal WHERE tool = :t AND entry ? 'reverted_at'"
+        ), {"t": TOOL})).all()}
+
+
+async def revert_entries(entries: list[dict], path: str, revert: Callable[[dict], Awaitable[str]],
+                         name: Callable[[dict], str]) -> int:
+    """Every journal entry, newest first; `path` says where they came from."""
     if not entries:
         print(f"refusing: {path} is missing or empty")
         return 1
     said = Counter()
     for n, entry in reversed(list(enumerate(entries, 1))):
-        out = await revert(entry)
+        try:
+            out = await revert(entry)
+        except Exception as exc:  # noqa: BLE001 — one entry that cannot go back must not strand every older one
+            out = f"failed: {type(exc).__name__}: {str(exc)[:160]}"
         said[out.split(":")[0]] += 1
         print(f"  {n}: {name(entry)}: {out}", flush=True)
     print(f"{len(entries)} journal entries read from {path}, newest first: "
@@ -397,8 +477,9 @@ async def revert_journal(path: Path, revert: Callable[[dict], Awaitable[str]], n
 
 
 async def _before_move(s, r: dict) -> dict:
-    """What a revert needs: the article's and its URL copies' memberships, and
-    the record's actors and image (the move prunes both)."""
+    """What a revert needs: the article's and its URL copies' memberships, the
+    record's actors and image (the move prunes both), and what was written with
+    the article in it (perspectives, the analysis marker, the lens briefs)."""
     ids = {"e": str(r["event_id"]), "a": str(r["article_id"])}
     members = (await s.execute(text(f"""
         SELECT to_jsonb(m) FROM event_memberships m
@@ -408,19 +489,25 @@ async def _before_move(s, r: dict) -> dict:
     """), ids)).scalars().all()
     actors = (await s.execute(text("SELECT to_jsonb(x) FROM event_entities x WHERE x.event_id = :e"), ids)).scalars().all()
     image = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), ids)).scalar()
+    views = (await s.execute(text("SELECT to_jsonb(x) FROM perspectives x WHERE x.event_id = :e"), ids)).scalars().all()
+    written = (await s.execute(text(
+        "SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM events, jsonb_each(projection) "
+        "WHERE id = :e AND key = ANY(:k)"), {**ids, "k": list(WRITTEN_WITH_MEMBERS)})).scalar()
     return {"kind": "move", "event_id": ids["e"], "article_id": ids["a"], "memberships": members,
-            "event_entities": actors, "image_url": image}
+            "event_entities": actors, "image_url": image, "perspectives": views, "projection": written}
 
 
-async def move(r: dict, same: float, story: float | None,
-               note: Callable[[dict], None] | None = None) -> tuple[uuid.UUID, bool] | None:
+async def move(r: dict, same: float, story: float | None, note: Callable[[dict], None] | None = None,
+               run: str | None = None) -> tuple[uuid.UUID, bool] | None:
     """Detach one membership and re-home its article through the live path.
     Returns (the record it landed in, whether it founded it); None when it had
-    already moved. `note` gets what a revert needs, inside the transaction:
-    if it raises, nothing moves."""
-    async with session_scope() as s:
-        await s.execute(text(MATCH_OR_CREATE_LOCK))
-        before = await _before_move(s, r) if note else None
+    already moved. What a revert needs goes to `note` and, under `run`, into
+    repair_journal, both inside the transaction: if either raises, nothing moves.
+    Nothing moves either when a judge call failed on the way (watch_judges)."""
+    asked = len(_unanswered)
+    async with session_scope(statement_timeout=MOVE_TIMEOUT) as s:
+        await wait_for_xact_lock(s, MATCH_LOCK)
+        before = await _before_move(s, r) if note or run else None
         gone = (
             await s.execute(
                 text("DELETE FROM event_memberships WHERE id = :m AND event_id = :e AND match_type <> 'new_event' "
@@ -433,11 +520,9 @@ async def move(r: dict, same: float, story: float | None,
         copies = await _detach_copies(s, r["event_id"], r["article_id"])
         if copies is None:  # the record's founder is this very article: nothing to move
             raise _SameAsFounder
-        await _prune(s, r["event_id"], r["article_id"])
-        # Its briefs and perspectives were written with the article that left.
-        await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(r["event_id"])})
-        await s.execute(text("UPDATE events SET projection = projection - 'analysed_members' WHERE id = :e"),
-                        {"e": str(r["event_id"])})
+        if not (await s.execute(text("SELECT 1 FROM event_memberships WHERE event_id = :e LIMIT 1"),
+                                {"e": str(r["event_id"])})).first():
+            raise _LastMember
         article = await s.get(Article, r["article_id"])
         enrichment = (await s.execute(
             select(Enrichment).where(Enrichment.article_id == r["article_id"]).order_by(Enrichment.created_at.desc())
@@ -466,11 +551,25 @@ async def move(r: dict, same: float, story: float | None,
                 text("UPDATE events SET first_seen_at = :t, last_updated_at = :t WHERE id = :e"),
                 {"t": r["attached_at"], "e": str(landed)},
             )
+        if len(_unanswered) > asked:
+            raise _JudgeUnanswered(_unanswered[-1])
+        if landed != r["event_id"]:  # back in its record, the record is as it was: nothing to prune or rewrite
+            # Only now, so the record's row is locked for these last statements and not across the judge.
+            await _prune(s, r["event_id"], r["article_id"])
+            # Its perspectives and briefs were written with the article that left.
+            await s.execute(text("DELETE FROM perspectives WHERE event_id = :e"), {"e": str(r["event_id"])})
+            await s.execute(text("UPDATE events SET projection = projection - CAST(:k AS text[]) WHERE id = :e"),
+                            {"e": str(r["event_id"]), "k": list(WRITTEN_WITH_MEMBERS)})
         for event_id in {r["event_id"], landed}:
             await consumer._rebuild_projection(event_id, s, touch=False)
-        if note:  # last, still inside the transaction: the line is on disk before the move commits
+        if before:  # last, still inside the transaction: journalled before the move commits
             left = (await s.execute(text("SELECT image_url FROM events WHERE id = :e"), {"e": str(r["event_id"])})).scalar()
-            note({**before, "image_left": left})
+            entry = {**before, "image_left": left, "landed": str(landed), "founded": is_new}
+            if run:
+                await s.execute(text("INSERT INTO repair_journal (tool, run, entry) VALUES (:t, :r, CAST(:e AS jsonb))"),
+                                {"t": TOOL, "r": run, "e": json.dumps(entry, default=str)})
+            if note:
+                note(entry)
     for event_id in {r["event_id"], landed}:
         await consumer.mark_event_dirty(event_id)
     return landed, is_new
@@ -480,8 +579,8 @@ async def revert_move(entry: dict) -> str:
     """Put a journalled move back; says what it restored and what it did not."""
     e, rows = entry["event_id"], entry["memberships"]
     ids, arts = [m["id"] for m in rows], [m["article_id"] for m in rows]
-    async with session_scope() as s:
-        await s.execute(text(MATCH_OR_CREATE_LOCK))
+    async with session_scope(statement_timeout=MOVE_TIMEOUT) as s:
+        await wait_for_xact_lock(s, MATCH_LOCK)
         if (await s.execute(text("SELECT 1 FROM event_memberships WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": ids})).first():
             return "skipped: never moved (its transaction rolled back), or already reverted"
         if (await s.execute(text("SELECT merged_into FROM events WHERE id = :e"), {"e": e})).scalar() is not None:
@@ -502,6 +601,18 @@ async def revert_move(entry: dict) -> str:
                              "CAST(:r AS jsonb)) ON CONFLICT DO NOTHING"), {"r": json.dumps(entry["event_entities"])})
         await s.execute(text("UPDATE events SET image_url = :i WHERE id = :e AND image_url IS NOT DISTINCT FROM :left"),
                         {"i": entry["image_url"], "e": e, "left": entry["image_left"]})  # unless it changed since
+        # What was written with the article in the record, unless it has been written again since.
+        if entry.get("perspectives") and not (await s.execute(
+                text("SELECT 1 FROM perspectives WHERE event_id = :e LIMIT 1"), {"e": e})).first():
+            await s.execute(text("INSERT INTO perspectives SELECT * FROM jsonb_populate_recordset(NULL::perspectives, "
+                                 "CAST(:r AS jsonb)) ON CONFLICT DO NOTHING"), {"r": json.dumps(entry["perspectives"])})
+        await s.execute(text("UPDATE events SET projection = CAST(:p AS jsonb) || coalesce(projection, '{}'::jsonb) WHERE id = :e"),
+                        {"p": json.dumps(entry.get("projection") or {}), "e": e})
+        # So the next --apply leaves the pair alone: its verdict is still under the floor.
+        await s.execute(text(
+            "UPDATE repair_journal SET entry = entry || jsonb_build_object('reverted_at', now()) "
+            "WHERE tool = :t AND entry->>'article_id' = :a AND entry->>'event_id' = :e AND NOT entry ? 'reverted_at'"
+        ), {"t": TOOL, "a": entry["article_id"], "e": e})
         emptied = set((await s.execute(text(
             "UPDATE events x SET merged_into = :e WHERE x.id = ANY(CAST(:h AS uuid[])) "
             "AND NOT EXISTS (SELECT 1 FROM event_memberships m WHERE m.event_id = x.id) RETURNING x.id::text"
@@ -511,13 +622,79 @@ async def revert_move(entry: dict) -> str:
             await consumer._rebuild_projection(event_id, s, touch=False)
     for event_id in kept:
         await consumer.mark_event_dirty(event_id)
-    return (f"restored: {len(rows)} membership(s) into {e}, its actors and image"
+    return (f"restored: {len(rows)} membership(s) into {e}, its actors, image, perspectives and briefs"
             + (f"; {len(emptied)} emptied record(s) now redirect to it" if emptied else "")
-            + ". Not restored: its perspectives and briefs (queued for analysis), a follow-up link the move made")
+            + ". Not restored: a follow-up link the move made, what the article added to a record it joined")
+
+
+READ = 36  # moves of a canary a person reads before the rest is applied
+READ_SQL = """
+    SELECT p.article_id AS article, src.slug AS source, ri.published_at AS article_published,
+           coalesce(en.shared_fields->>'headline', ri.title) AS article_headline,
+           p.left_id AS record_left, el.title AS left_title, el.first_seen_at AS left_first_seen,
+           (SELECT count(*) FROM event_memberships x WHERE x.event_id = p.left_id) AS left_members_now,
+           v.noul AS same_as_left, v.story_noul AS follows_left, v.mode AS verdict_mode,
+           m.event_id AS now_in, m.match_type AS now_tier, m.match_score AS now_score, en2.title AS now_title,
+           (SELECT count(*) FROM event_memberships x WHERE x.event_id = m.event_id) AS now_members,
+           (SELECT l.relation FROM event_links l WHERE (l.from_event_id, l.to_event_id) IN
+                ((p.left_id, m.event_id), (m.event_id, p.left_id)) LIMIT 1) AS linked_to_left
+    FROM unnest(CAST(:a AS uuid[]), CAST(:e AS uuid[])) AS p(article_id, left_id)
+    JOIN articles a ON a.id = p.article_id
+    JOIN raw_items ri ON ri.id = a.raw_item_id
+    JOIN sources src ON src.id = ri.source_id
+    LEFT JOIN LATERAL (SELECT shared_fields FROM enrichments x WHERE x.article_id = a.id
+                       ORDER BY x.created_at DESC LIMIT 1) en ON true
+    JOIN events el ON el.id = p.left_id
+    LEFT JOIN event_match_verdicts v ON v.article_id = p.article_id AND v.event_id = p.left_id
+    LEFT JOIN event_memberships m ON m.article_id = p.article_id
+    LEFT JOIN events en2 ON en2.id = m.event_id
+"""
+
+
+async def read_sample(path: Path) -> int:
+    """READ moves of a journal file, dealt across what happened and the tier, each
+    as it stands now, in a CSV with two empty columns for the reader. Reads only
+    (production's read-only role is enough)."""
+    entries = [e for e in _lines(path) if e.get("kind") == "move"]
+    if not entries:
+        print(f"refusing: {path} is missing or holds no move")
+        return 1
+
+    def tier(e: dict) -> str:
+        return next((m["match_type"] for m in e["memberships"] if m["article_id"] == e["article_id"]), "")
+
+    picked = deal(entries, lambda e: (e.get("founded"), e.get("landed") == e["event_id"], tier(e)))[:READ]
+    async with session_scope() as s:
+        await s.execute(text("SET TRANSACTION READ ONLY"))
+        await s.execute(text(f"SET LOCAL statement_timeout = '{TIMEOUT}'"))
+        now = {str(r["article"]): dict(r) for r in (await s.execute(text(READ_SQL), {
+            "a": [e["article_id"] for e in picked], "e": [e["event_id"] for e in picked]})).mappings().all()}
+    out = []
+    for e in picked:
+        r = now.get(e["article_id"]) or {"article": e["article_id"], "record_left": e["event_id"]}
+        where = r.get("now_in")
+        outcome = ("NO MEMBERSHIP" if where is None else "back in the record it left" if str(where) == e["event_id"]
+                   else "founded its own record" if r["now_tier"] == "new_event" else "joined another record")
+        out.append({"left_right": "", "landing_right": "", "outcome": outcome, "tier_before": tier(e),
+                    "moved_since": "" if where is None or str(where) == e.get("landed") else "yes", **r})
+    OUT.mkdir(exist_ok=True)
+    dest = OUT / f"{TOOL}_read_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.csv"
+    with dest.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for row in out for k in row)))
+        w.writeheader()
+        w.writerows(out)
+    print(f"{len(entries)} moves in {path}; {len(out)} to read: "
+          + ", ".join(f"{n} {k}" for k, n in Counter(r["outcome"] for r in out).most_common()))
+    print(f"wrote {dest}")
+    return 0
+
+
+def _name(entry: dict) -> str:
+    return f"{entry['event_id']} <- {entry['article_id']}"
 
 
 async def _revert(path: Path) -> int:
-    return await revert_journal(path, revert_move, lambda e: f"{e['event_id']} <- {e['article_id']}")
+    return await revert_journal(path, revert_move, _name)
 
 
 async def main(argv: list[str] | None = None) -> int:
@@ -529,22 +706,52 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=None, help="with --apply: move only the first N (a canary)")
     ap.add_argument("--journal", type=Path, default=None, help="with --apply: the journal file (default under .context/)")
-    ap.add_argument("--revert", type=Path, default=None, help="undo the moves a journal holds, newest first")
+    ap.add_argument("--revert", type=Path, default=None, help="undo the moves a journal file holds, newest first")
+    ap.add_argument("--revert-run", default=None, help="undo a run's moves from the table repair_journal, newest first")
+    ap.add_argument("--print-journal", default=None, metavar="RUN", help="a run's journal from the table, as JSON lines")
+    ap.add_argument("--read-sample", type=Path, default=None, metavar="JOURNAL",
+                    help=f"{READ} moves of a journal file as they stand now, for a person to read (reads only)")
+    ap.add_argument("--plan", type=Path, default=None,
+                    help="a dry run's CSV: only the memberships it marked 'move' are considered")
     a = ap.parse_args(argv)
     if a.revert:
         return await _revert(a.revert)
+    if a.revert_run:
+        return await revert_entries(await journalled(a.revert_run), f"repair_journal run {a.revert_run}",
+                                    revert_move, _name)
+    if a.read_sample:
+        return await read_sample(a.read_sample)
+    if a.print_journal:
+        entries = await journalled(a.print_journal)
+        print("\n".join(json.dumps(e) for e in entries))
+        return 0 if entries else 1
+    run = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     if a.apply:
         if get_settings().prism_event_verify != "confirm":
             print("refusing: PRISM_EVENT_VERIFY must be 'confirm' here, or re-homed articles would be matched the old way")
             return 1
         try:
-            jpath = open_journal(a.journal, "repair_attaches")
+            jpath = open_journal(a.journal or OUT / f"{TOOL}_journal_{run}.jsonl", TOOL)
         except OSError as exc:
             print(f"refusing: the journal cannot be opened for append ({exc})")
             return 1
-        print(f"journal: {jpath}")
+        try:  # mark_event_dirty swallows a Redis failure: the records left would never be analysed again
+            await get_redis().ping()
+        except Exception as exc:  # noqa: BLE001 — any failure to reach it refuses the run
+            print(f"refusing: Redis does not answer ({type(exc).__name__}); the records left could not be queued for analysis")
+            return 1
+        print(f"journal: repair_journal run {run}, and {jpath}")
+        st = get_settings()
+        print(f"re-homing with: attach floor {st.prism_event_verify_min}, proposal floor {st.prism_proposal_verify_min}, "
+              f"follow-up floor {st.prism_follow_up_min}, second reading {st.prism_event_escalate}, judge {st.prism_model_decide}")
+        watch_judges()
 
     rows = await load(a.days)
+    if a.plan:
+        with a.plan.open() as f:
+            planned = {r["membership"] for r in csv.DictReader(f) if r["decision"] == "move"}
+        rows = [r for r in rows if str(r["membership"]) in planned]
+        print(f"--plan {a.plan}: {len(planned)} marked move, {len(rows)} of them still fuzzy memberships without a confirming verdict")
     cache = {**filed(), **await answered(rows)}  # on record wins over the file
     modes = Counter(cache[_key(r)][2] for r in rows if _key(r) in cache)
     todo = sum(_key(r) not in cache for r in rows)
@@ -568,16 +775,30 @@ async def main(argv: list[str] | None = None) -> int:
         return 0
     print(f"kept {await store_verdicts(_filed_rows())} filed answers in event_match_verdicts (mode '{MODE}'); "
           "the rest were on record already")
-    todo = [r for r in rows if _key(r) in cache and cache[_key(r)][0] < a.detach_below]
+    back = await reverted()
+    todo = [r for r in rows if _key(r) in cache and cache[_key(r)][0] < a.detach_below and _key(r) not in back]
+    if back:
+        print(f"{len(back)} pair(s) a revert put back are left alone")
+    todo = deal(todo, lambda r: (r["match_type"], f"{r['attached_at']:%Y-%m}"))  # a canary spread over tier and month
     todo = todo[: a.limit] if a.limit is not None else todo
     outcome = Counter()
     for r in todo:
         same, story, _ = cache[_key(r)]
         try:
-            done = await move(r, same, story, note=lambda entry: journal(jpath, entry))
+            done = await move(r, same, story, note=lambda entry: journal(jpath, entry), run=run)
         except _SameAsFounder:
             outcome["kept: a copy of the record's founding article"] += 1
             continue
+        except _LastMember:
+            outcome["kept: the last article of its record"] += 1
+            continue
+        except _JudgeUnanswered as exc:
+            # The next call would wait out a quota pause (120 s, 900 s on a weekly
+            # limit) INSIDE the match lock, with ingestion queued behind it: stop.
+            print(f"  failed {r['membership']}: the judge did not answer ({exc}); rolled back")
+            print("stopping: nothing more moves until the judge answers; run the same command again")
+            outcome["failed"] += 1
+            break
         except Exception as exc:  # noqa: BLE001 — one bad row must not stop the batch; it is retried next run
             print(f"  failed {r['membership']}: {type(exc).__name__}: {str(exc)[:120]}")
             outcome["failed"] += 1
@@ -589,7 +810,7 @@ async def main(argv: list[str] | None = None) -> int:
         else:
             outcome["founded a record" if done[1] else "joined another record"] += 1
     print(f"{len(todo)} to move: " + ", ".join(f"{n} {k}" for k, n in outcome.items()))
-    print(f"journal: {jpath}")
+    print(f"journal: repair_journal run {run}, and {jpath}")
     return 1 if outcome["failed"] else 0
 
 
