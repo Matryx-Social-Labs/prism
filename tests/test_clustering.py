@@ -7,6 +7,7 @@ does NOT match on a single shared entity.
 
 import math
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -639,3 +640,143 @@ async def test_a_folded_spelling_still_counts_as_its_actor():
             await _purge_events(s, [eid])
             await s.execute(text("DELETE FROM entities WHERE id = ANY(:ids)"), {"ids": [str(variant), str(canon), str(other)]})
             await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(eid)})
+
+
+# A frozen copy of _match_by_entities' statement before T-096-i phase 2 (its comments
+# dropped), kept only to prove the rewrite returns the same row. When the entity tier is
+# next changed on purpose, delete this test rather than editing the copy.
+_OLD_ENTITY_SQL = f"""
+WITH named AS (
+    SELECT DISTINCT COALESCE(v.merged_into, v.id) AS id FROM entities v WHERE v.slug = ANY(:slugs)
+),
+ent_df AS (
+    SELECT ent.id, count(DISTINCT ee.event_id)::float AS df
+    FROM named n
+    JOIN entities ent ON ent.id = n.id
+    JOIN event_entities ee ON ee.entity_id = ent.id
+    JOIN events ev ON ev.id = ee.event_id
+    WHERE ent.entity_type = ANY(:types)
+      AND (CAST(:published_at AS timestamptz) IS NULL
+           OR ev.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{clustering.TIME_WINDOW_DAYS} days')
+    GROUP BY ent.id
+)
+SELECT e.id,
+       sum(1.0 / d.df) AS idf,
+       (e.embedding <=> CAST(:vec AS vector)) AS dist
+FROM ent_df d
+JOIN (
+    SELECT em.event_id, ae.entity_id
+    FROM event_memberships em
+    JOIN article_entities ae ON ae.article_id = em.article_id
+    WHERE ae.entity_id IN (SELECT id FROM ent_df)
+    GROUP BY em.event_id, ae.entity_id
+    HAVING count(DISTINCT em.article_id) >= :min_articles
+        OR (SELECT count(*) FROM event_memberships m2
+            WHERE m2.event_id = em.event_id) < :min_articles
+) ee ON ee.entity_id = d.id
+JOIN events e ON e.id = ee.event_id
+WHERE e.embedding IS NOT NULL
+  AND (e.embedding <=> CAST(:vec AS vector)) <= :dist_threshold
+  AND (CAST(:published_at AS timestamptz) IS NULL
+       OR e.last_updated_at >= CAST(:published_at AS timestamptz) - interval '{clustering.TIME_WINDOW_DAYS} days')
+GROUP BY e.id, e.embedding
+HAVING (
+           count(DISTINCT d.id) >= :min_shared
+           OR (count(DISTINCT d.id) >= 1
+               AND min(e.embedding <=> CAST(:vec AS vector)) <= :near_dist)
+       )
+       AND sum(1.0 / d.df) >= :min_idf
+       AND (max(1.0 / d.df) >= :min_top_idf
+            OR count(DISTINCT d.id) >= :broad_shared)
+ORDER BY idf DESC, dist ASC
+LIMIT 1
+"""
+
+
+async def _old_entity_match(s, slugs, embedding, published_at):
+    row = (await s.execute(text(_OLD_ENTITY_SQL), {
+        "vec": "[" + ",".join(f"{v:.6f}" for v in embedding) + "]",
+        "slugs": slugs,
+        "types": list(clustering.ENTITY_MATCH_TYPES),
+        "min_articles": clustering.ENTITY_MATCH_MIN_ARTICLES,
+        "min_idf": clustering.ENTITY_MATCH_MIN_IDF,
+        "min_top_idf": clustering.ENTITY_MATCH_MIN_TOP_IDF,
+        "broad_shared": clustering.ENTITY_MATCH_BROAD_SHARED,
+        "dist_threshold": clustering.ENTITY_MATCH_LOOSE_DISTANCE,
+        "min_shared": clustering.ENTITY_MATCH_MIN_SHARED,
+        "near_dist": clustering.ENTITY_MATCH_NEAR_DISTANCE,
+        "published_at": published_at,
+    })).first()
+    return row and (row.id, 1.0 - float(row.dist))
+
+
+@pytest.mark.parametrize("when", ["now", "a past day", "none"])
+async def test_the_entity_tier_picks_the_same_record_as_before_the_window_rewrite(when):
+    """T-096-i phase 2: the in-window events are read once (`recent`) and both the
+    df count and the event's own cast read them. The old SQL is kept above; both
+    must pick the same record.
+
+    Built so that a df that counted an out-of-window event FLIPS the pick: X is in
+    A (exactly on the window's edge), in C (one second outside, closer, and naming
+    the rarer Z too) and in two old fillers, so X's df is 1 in the window and 4
+    without it; Y is in B and one in-window filler, df 2. In the window A (1/1)
+    beats B (1/2); with C counted, A (1/2) ties B and B is closer; with all four,
+    A (1/4) loses. B also holds three articles and names W in only one of them:
+    W must not count (the :min_articles branch), or B (1/2 + 1) would win.
+
+    The own-cast subquery's `recent` filter cannot be shown by rows: the groups it
+    drops are events the outer window drops anyway. It is there for speed only.
+    """
+    if not await _db_reachable():
+        pytest.skip("no database")
+    now = datetime.now(UTC)
+    ref = now - timedelta(days=20) if when == "a past day" else now
+    published_at = None if when == "none" else ref
+    edge = ref - timedelta(days=clustering.TIME_WINDOW_DAYS)
+    tag = uuid.uuid4().hex[:6]
+    x, y, z, w = (uuid.uuid4() for _ in range(4))
+    slugs = {x: f"parity-x-{tag}", y: f"parity-y-{tag}", z: f"parity-z-{tag}", w: f"parity-w-{tag}"}
+    a, b, c, y_filler, old1, old2 = (uuid.uuid4() for _ in range(6))
+    a_dist = (_S["embedding"] + _S["entity_near"]) / 2
+    # (event, last_updated_at, vector or None for a filler that is never a candidate, actors)
+    events = [
+        (a, edge, _at(a_dist), [x]),
+        (b, ref - timedelta(days=1), _at(a_dist * 0.9), [y, w]),
+        (c, edge - timedelta(seconds=1), V, [x, z]),
+        (y_filler, ref - timedelta(days=2), None, [y]),
+        (old1, ref - timedelta(days=10), None, [x]),
+        (old2, ref - timedelta(days=10), None, [x]),
+    ]
+    try:
+        async with session_scope() as s:
+            for ent, slug in slugs.items():
+                await s.execute(text("INSERT INTO entities (id,slug,name,entity_type) VALUES (:i,:s,:s,'person')"),
+                                {"i": str(ent), "s": slug})
+            for eid, at, vec, actors in events:
+                await s.execute(
+                    text("INSERT INTO events (id,title,sector,last_updated_at,embedding) "
+                         "VALUES (:i,:t,'politics',:at,CAST(:v AS vector))"),
+                    {"i": str(eid), "t": f"parity {tag}", "at": at, "v": vec and _vec(vec)})
+                for ent in actors:
+                    await s.execute(text("INSERT INTO event_entities (id,event_id,entity_id,role) "
+                                         "VALUES (:i,:e,:en,'subject')"),
+                                    {"i": str(uuid.uuid4()), "e": str(eid), "en": str(ent)})
+            await _attach_article(s, a, [x])
+            await _attach_article(s, c, [x, z])
+            await _attach_article(s, b, [y])
+            await _attach_article(s, b, [y])
+            await _attach_article(s, b, [w])
+
+        # Act
+        async with session_scope() as s:
+            # The edge is UTC Python arithmetic; pin the session so SQL's interval '4 days'
+            # cannot cross a DST change in a local zone (the test database is Etc/UTC).
+            await s.execute(text("SET LOCAL TimeZone = 'UTC'"))
+            old = await _old_entity_match(s, list(slugs.values()), V, published_at)
+            new = await clustering._match_by_entities(s, list(slugs.values()), V, published_at)
+
+        # Assert
+        assert old == (new.event_id, new.match_score)
+        assert new.event_id == (c if when == "none" else a)
+    finally:
+        await _cleanup([e for e, *_ in events], list(slugs))

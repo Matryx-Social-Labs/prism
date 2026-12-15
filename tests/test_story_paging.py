@@ -395,3 +395,31 @@ async def test_a_placeholder_picture_is_blanked_on_the_story_and_on_its_pages(wo
     assert [d["image_url"] for d in page["developments"]] == expected
     assert story["first"]["image_url"] is None and story["latest"]["image_url"] == expected[0]
 
+
+async def test_the_story_cast_always_plans_for_its_own_members(world):
+    """T-096-i phase 2: asyncpg prepares statements, and from a pooled connection's 6th
+    run the cast's generic plan guessed 133 members of a 6,146-record story (prod: 6.98 s
+    against a 326 ms custom plan). The cast runs before _timeline_page sets the mode, so
+    it must set it itself, before its own statement."""
+    # Arrange
+    from correlation.threads import _story_cast
+
+    _, members = await _paging_story(world)
+    at_cast: list[str] = []
+
+    # Act
+    async with session_scope() as s:
+        execute = s.execute
+
+        async def spied(statement, *args, **kwargs):
+            if "count(DISTINCT ee.event_id)" in str(statement):
+                at_cast.append((await execute(text("SHOW plan_cache_mode"))).scalar_one())
+            return await execute(statement, *args, **kwargs)
+
+        s.execute = spied
+        await _story_cast(s, [str(m) for m in members])
+        mode = (await execute(text("SELECT current_setting('plan_cache_mode')"))).scalar_one()
+
+    # Assert
+    assert at_cast == ["force_custom_plan"], "the cast statement ran without a custom plan"
+    assert mode == "force_custom_plan"
