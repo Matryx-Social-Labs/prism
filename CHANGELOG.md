@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.186] - 2026-12-15
+
+### Fixed — the two worker and API statements still cancelled at 30 s (T-096-i phase 2)
+- The entity tier of the candidate search (`correlation/clustering.py` `_match_by_entities`) read every record a
+  common actor was ever in and only then applied the four-day window. It now builds the list of records inside
+  the window once and reads only those. Measured on production (read-only role): the heavy case 17.7 s to 1.2 s,
+  a typical one 806 ms to 279 ms; over 100 recent articles the old and the new statement gave the same record,
+  weight and distance 100 times. A small article pays about 50 ms more for the list; an article with no publish
+  date reads the whole list (240 to 410 ms, 3.3 s at worst).
+- The story page's cast (`correlation/threads.py` `_story_cast`, `GET /api/v1/trending/{slug}`) is planned for
+  its own members, as the timeline beside it already was: from a connection's sixth run Postgres chose a plan
+  that expected 133 rows and read 66,174 (7 s on the largest story; 0.3 to 1.6 s now).
+- No migration, no index. Not changed: neither statement's result or order.
+
 ## [0.0.141.185] - 2026-12-15
 
 ### Added — the quality loop can read /label work answers without who gave them, and draw its label sets (T-019 phase 2a)
