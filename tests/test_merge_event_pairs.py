@@ -368,6 +368,20 @@ async def test_a_window_cancelled_by_the_statement_cap_is_read_once_more(monkeyp
     monkeypatch.setattr(merge, "plan_events", plan_events)
     assert await merge_duplicates._plan_events(4, 0.0, True, window=4) is None
     assert tries[0] == tries[1] and len(tries) == 2, "the cancelled window, read again; then done"
+
+    async def always(**kw):
+        tries.append(kw["end"])
+        raise Cancelled(reason)
+
+    monkeypatch.setattr(merge, "plan_events", always)
+    for reason, reads in (("canceling statement due to statement timeout", 2),  # the second timeout is the answer
+                          ("canceling statement due to user request", 1)):  # an operator cancelled it: not again
+        tries.clear()
+        with pytest.raises(Cancelled):
+            await merge_duplicates._plan_events(4, 0.0, True, window=4)
+        assert len(tries) == reads, reason
+    with pytest.raises(SystemExit):
+        await merge_duplicates.main(["--events", "--sample-windows", "-1"])
     with pytest.raises(SystemExit):  # judged windows overlap by 72h: a 3-day one would never step back
         await merge_duplicates.main(["--events", "--window-days", "3"])
 

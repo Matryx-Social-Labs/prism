@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.182] - 2026-12-15
+
+### Changed — the attach repair can be applied to production and taken back (T-063 phase 2)
+An independent review of `tools/repair_attaches.py --apply` and `--revert` found that a move committed with the
+article in the wrong place when the judge failed, that the journal lived only beside the tool, that a revert did
+not stick, and that the plan would leave some records with no article. Now:
+- Each move writes its journal row into a new table, `repair_journal` (migration `b41d7e2c9f63`, additive), in
+  the move's own transaction. `--revert-run <run>` undoes a run from the table; `--print-journal <run>` prints it.
+- `--plan <csv>` moves only what a dry run's CSV marked "move"; with `--budget-usd 0` the plan applied is the
+  plan that was read, or nothing is. `--limit N` is dealt across tier and month, not the N oldest rows.
+- A move whose re-homing the judge did not answer is rolled back and the run stops; an article the live path
+  would attach on a fuzzy tier without the judge's word stays where it is; the last article of a record stays;
+  the apply refuses when Redis does not answer.
+- The record's lens briefs and perspectives, written with the article that leaves, go with it and are restored by
+  a revert, with the actors and the image. A revert goes on past an entry that fails, marks what it put back, and
+  later applies leave those pairs alone. An article the live path puts back leaves its record as it was.
+- `--read-sample <journal>` counts a run's moves as they stand now and writes 36 of them for a person to read.
+- From the review of 0.0.141.180: a database address carrying both `ssl=` and `sslmode=` is refused, the window
+  retry of `merge_duplicates` reads again only after a statement timeout (not an operator's cancel), and a
+  negative `--sample-windows` is refused.
+Nothing is applied by this release and no setting changes.
+
 ## [0.0.141.181] - 2026-12-15
 
 ### Fixed — the records sitemap no longer times out, and a timed-out read is a 503, not an unhandled error (T-096-i, phase 1)

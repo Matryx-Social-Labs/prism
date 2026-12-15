@@ -94,6 +94,9 @@ def engine_url(raw: str) -> URL:
     url = make_url(raw)
     if url.drivername == "postgresql":
         url = url.set(drivername="postgresql+asyncpg")
+    if "sslmode" in url.query and "ssl" in url.query:
+        # sslmode would silently replace ssl: ?ssl=verify-full&sslmode=require connects unverified.
+        raise ValueError("the database URL carries both ssl= and sslmode=: keep one")
     if "sslmode" in url.query:
         url = url.difference_update_query(["sslmode"]).update_query_dict({"ssl": url.query["sslmode"]})
     return url
