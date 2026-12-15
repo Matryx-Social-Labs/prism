@@ -348,3 +348,49 @@ async def test_count_only_for_records_asks_no_one_and_says_its_figure_is_a_floor
     assert "a floor" in out, out
     pairs = re.search(r"about at least (\d+) pairs", out)
     assert pairs and int(pairs.group(1)) >= 1, out  # this test's pair, at least
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_window_cancelled_by_the_statement_cap_is_read_once_more(monkeypatch, tmp_path):
+    """The read-only role cancels a cold read at 30 s; a second read of the same window is warm."""
+    monkeypatch.setattr(merge_duplicates, "PAIRS", tmp_path / "pairs.jsonl")
+    tries = []
+
+    class Cancelled(Exception):
+        sqlstate = "57014"
+
+    async def plan_events(**kw):
+        tries.append(kw["end"])
+        if len(tries) == 1:
+            raise Cancelled("canceling statement due to statement timeout")
+        return merge.PairPlan(records=1)
+
+    monkeypatch.setattr(merge, "plan_events", plan_events)
+    assert await merge_duplicates._plan_events(4, 0.0, True, window=4) is None
+    assert tries[0] == tries[1] and len(tries) == 2, "the cancelled window, read again; then done"
+    with pytest.raises(SystemExit):  # judged windows overlap by 72h: a 3-day one would never step back
+        await merge_duplicates.main(["--events", "--window-days", "3"])
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_a_window_sample_is_spread_over_the_span_and_repeats_with_its_seed(monkeypatch, tmp_path, capsys):
+    """A budget stop keeps the newest windows only; a seeded draw covers the span and can be run again."""
+    monkeypatch.setattr(merge_duplicates, "PAIRS", tmp_path / "pairs.jsonl")
+    runs: list[list] = []
+
+    async def plan_events(**kw):
+        runs[-1].append(kw["end"])
+        return merge.PairPlan(records=1)
+
+    monkeypatch.setattr(merge, "plan_events", plan_events)
+    for seed in (7, 7, 8):
+        runs.append([])
+        await merge_duplicates._plan_events(400, 0.0, True, window=4, sample=5, seed=seed)
+    days_back = [(runs[0][0] - e).days for e in runs[0]]
+    assert len(runs[0]) == 5 and len(set(runs[0])) == 5
+    assert max(days_back) > 20, "not the five newest windows (0, 4, 8, 12, 16 days back)"
+    assert [(runs[1][0] - e).days for e in runs[1]] == days_back, "the same seed, the same windows"
+    assert [(runs[2][0] - e).days for e in runs[2]] != days_back, "another seed, another draw"
+    assert "A SAMPLE: 5 of 100" in capsys.readouterr().out
+    with pytest.raises(SystemExit):  # a sample never folds
+        await merge_duplicates.main(["--events", "--sample-windows", "5", "--apply"])

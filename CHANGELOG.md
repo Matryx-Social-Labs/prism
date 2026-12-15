@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.180] - 2026-12-15
+
+### Added — the repair tools dry-run against the read-only role, and the record merge can read a sample (T-063 phase 1b)
+`common/db.py engine_url()` turns an address written with `sslmode=` into the form the driver takes, so
+`tools/repair_attaches.py` and `tools/merge_duplicates.py` connect with the read-only role. `merge_duplicates --events`
+gains `--window-days` (a cold 7-day read passed that role's 30 s statement cap; a window the cap cancels is read
+once more), and `--sample-windows K --seed N`: a dry run over K windows drawn across `--days`, every count labelled
+as the sample's. A budget stop kept only the newest windows, which is not a sample of old duplicates. Refused with
+`--apply`. Tools and tests only; nothing is applied and no setting changes.
+
 ## [0.0.141.179] - 2026-12-15
 
 ### Fixed — a model provider's 5xx no longer dead-letters the article (T-096-h)

@@ -463,3 +463,12 @@ async def test_a_worker_timeout_switched_off_is_not_capped_by_an_override(monkey
     async with db.session_scope(statement_timeout="50ms") as s:
         shown = (await s.execute(text("SHOW statement_timeout"))).scalar()
     assert shown != "50ms"
+
+
+def test_engine_url_takes_the_read_only_role_as_handed_out():
+    """Production's read-only URL is libpq-style; asyncpg refuses `sslmode` as a keyword."""
+    url = db.engine_url("postgresql://ro:pw@db.example:5432/prism?sslmode=require")
+    assert url.drivername == "postgresql+asyncpg"
+    assert dict(url.query) == {"ssl": "require"}
+    kept = db.engine_url("postgresql+asyncpg://prism:prism@localhost:5432/prism")
+    assert (kept.drivername, dict(kept.query)) == ("postgresql+asyncpg", {})
