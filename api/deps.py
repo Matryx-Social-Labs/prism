@@ -18,7 +18,10 @@ ADMIN_TOKEN_PLACEHOLDER = "change-me"
 
 
 def is_local(settings: Settings) -> bool:
-    """A laptop, not a deploy: the web it serves is on localhost (the host, not a substring of the URL)."""
+    """A laptop, not a deploy: the web it serves is on localhost (the host, not a substring of the URL)
+    and Railway has not marked the process (PRISM_WEB_URL's default is localhost, so it cannot decide alone)."""
+    if settings.railway_environment_id:
+        return False
     return urlparse(settings.prism_web_url).hostname in {"localhost", "127.0.0.1"}
 
 

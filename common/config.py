@@ -352,6 +352,9 @@ class Settings(BaseSettings):
 
     # Auth (magic-link, bearer). Web URL is where the verify link points.
     prism_web_url: str = "http://localhost:3000"
+    # Railway sets RAILWAY_ENVIRONMENT_ID on every build and deploy (its "Railway-provided variables");
+    # nothing local sets it. A second deploy signal, so leaving PRISM_WEB_URL out is not "a laptop".
+    railway_environment_id: str = ""
     prism_email_provider: str = "console"  # console (dev) | resend
     resend_api_key: str = Field("", repr=False)
     prism_email_from: str = "Prism <onboarding@resend.dev>"  # set to a verified domain sender
