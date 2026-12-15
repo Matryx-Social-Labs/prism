@@ -16,14 +16,15 @@ from tests.test_labeller import _db_reachable
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
-async def _seed(conn, purpose: str, email: str) -> uuid.UUID:
+async def _seed(conn, purpose: str, email: str, expected: str | None = None) -> uuid.UUID:
     bid, tid, uid, inv = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     await conn.execute(text("INSERT INTO users (id, email, name) VALUES (:i, :e, 'A Person')"), {"i": uid, "e": email})
     await conn.execute(text("INSERT INTO label_batches (id, key, name, kind, purpose) "
                             "VALUES (:i, :k, 'b', 'attach_identity', :p)"),
                        {"i": bid, "k": f"k{bid.hex[:12]}", "p": purpose})
-    await conn.execute(text("INSERT INTO label_tasks (id, batch_id, position, candidates, payload) "
-                            "VALUES (:i, :b, 0, '[]'::jsonb, '{\"_pair\": \"p1\"}'::jsonb)"), {"i": tid, "b": bid})
+    await conn.execute(text("INSERT INTO label_tasks (id, batch_id, position, candidates, payload, expected) "
+                            "VALUES (:i, :b, 0, '[]'::jsonb, '{\"_pair\": \"p1\"}'::jsonb, CAST(:x AS jsonb))"),
+                       {"i": tid, "b": bid, "x": expected})
     await conn.execute(text("INSERT INTO label_invites (id, token, batch_id, name, user_id) "
                             "VALUES (:i, :t, :b, 'A Person', :u)"),
                        {"i": inv, "t": f"t{inv.hex}", "b": bid, "u": uid})
@@ -40,15 +41,16 @@ async def test_work_answers_are_readable_without_who_gave_them():
         tx = await conn.begin()
         try:
             person = await _seed(conn, "work", f"p-{uuid.uuid4().hex[:8]}@example.test")
-            model = await _seed(conn, "work", f"m-{uuid.uuid4().hex[:8]}@labeller.invalid")
+            model = await _seed(conn, "work", f"m-{uuid.uuid4().hex[:8]}@Labeller.invalid")
+            check = await _seed(conn, "work", f"c-{uuid.uuid4().hex[:8]}@example.test", expected='["same"]')
             test = await _seed(conn, "qualify", f"t-{uuid.uuid4().hex[:8]}@example.test")
             res = await conn.execute(text("SELECT * FROM label_answers WHERE task_id = ANY(:t)"),
-                                     {"t": [person, model, test]})
+                                     {"t": [person, model, test, check]})
             rows = {r["task_id"]: r for r in res.mappings()}
             cols = set(res.keys())
         finally:
             await tx.rollback()
-    assert set(rows) == {person, model}, "a qualification test grades a person: never in the view"
+    assert set(rows) == {person, model}, "a qualification test or a hidden check grades a person: never in the view"
     assert not cols & {"labeller", "email", "name", "ms_spent", "user_id", "invite_id", "expected"}
     assert rows[model]["machine"] and not rows[person]["machine"]
     assert rows[person]["payload"]["_pair"] == "p1" and rows[person]["selected"] == ["same"]

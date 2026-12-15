@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.185] - 2026-12-15
+
+### Added — the quality loop can read /label work answers without who gave them, and draw its label sets (T-019 phase 2a)
+- **Migration `7c1e5a90b4d2` adds the view `label_answers`**: the answers of work batches only (a qualification
+  test or a practice round grades a person and is never in it), each with its task's payload, an opaque labeller
+  reference so two labellers can be told apart, `machine` for the model labeller's account, and no name, email
+  or timing. The read-only role is granted it by the ops role script, not by the migration.
+- **`tools/gold_bands.py --draw`** reads production's stored verdicts since 2026-10-01 on the read-only role and
+  writes four label sets, drawn evenly across score bands and reproducibly by seed: 200 attach pairs around the
+  verifier's band, 100 verified-tier attaches just above their floor, 100 record-merge pairs, 100 story
+  placements. Each task is the attach check /label already serves; the score, band and ids ride in keys /label
+  never shows. `--push FILE` writes them as four unlisted work batches in one transaction: a production write,
+  run only on approval.
+- Nothing in the pipeline or the site reads either yet. Undo: `alembic downgrade -1` drops the view.
 ## [0.0.141.184] - 2026-12-15
 
 ### Added — one search document per record, kept by triggers; nothing reads it yet (T-037 phase 3a)
