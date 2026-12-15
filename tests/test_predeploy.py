@@ -18,7 +18,9 @@ COMMAND = "sh /app/db/predeploy.sh"
 ABSENT = object()
 
 
-def _run(tmp_path, role, stub_rc=0):
+def _run(
+    tmp_path: Path, role: object, stub_rc: int = 0
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     bindir = tmp_path / "bin"
     bindir.mkdir(exist_ok=True)
     stub = bindir / "alembic"
@@ -39,7 +41,7 @@ def _run(tmp_path, role, stub_rc=0):
     return result, calls
 
 
-def test_api_runs_upgrade_head_once_from_the_repo_root(tmp_path):
+def test_api_runs_upgrade_head_once_from_the_repo_root(tmp_path: Path):
     """alembic.ini's paths are relative to the repo root, and Railway does not document the
     working directory of a pre-deploy command, so the script must cd there itself."""
     result, calls = _run(tmp_path, "api")
@@ -48,7 +50,7 @@ def test_api_runs_upgrade_head_once_from_the_repo_root(tmp_path):
     assert calls == [f"upgrade head | {ROOT}"]
 
 
-def test_a_failed_migration_fails_the_deploy(tmp_path):
+def test_a_failed_migration_fails_the_deploy(tmp_path: Path):
     """Railway aborts the deploy only on a non-zero exit; a swallowed failure would ship code
     against an unmigrated schema."""
     result, _ = _run(tmp_path, "api", stub_rc=3)
@@ -57,11 +59,9 @@ def test_a_failed_migration_fails_the_deploy(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "role",
-    [ABSENT, "", "worker", "API", "api "],
-    ids=lambda r: "absent" if r is ABSENT else repr(r),
+    "role", [ABSENT, "", "worker"], ids=lambda r: "absent" if r is ABSENT else repr(r)
 )
-def test_anything_but_exactly_api_skips_the_migration(tmp_path, role):
+def test_the_worker_and_an_unset_role_skip_the_migration(tmp_path: Path, role: object):
     """Production sets no PRISM_SERVICE_ROLE on the api today, so an absent variable must not
     exit non-zero under `set -u` (that would fail every deploy) nor migrate from the worker."""
     result, calls = _run(tmp_path, role)
@@ -71,11 +71,25 @@ def test_anything_but_exactly_api_skips_the_migration(tmp_path, role):
     assert "no migration run" in result.stdout
 
 
+@pytest.mark.parametrize("role", ["API", "api ", "web"])
+def test_a_misspelt_role_fails_the_deploy_without_migrating(tmp_path: Path, role: str):
+    """A typo must not print a skip and go green: once the boot-time migrate is gone that
+    would start new code on an unmigrated schema with nothing red anywhere."""
+    result, calls = _run(tmp_path, role)
+
+    assert result.returncode != 0
+    assert calls == []
+    assert "neither 'api' nor 'worker'" in result.stderr
+
+
 def test_railway_json_runs_the_script_where_the_image_puts_it():
     """Railway's schema allows one element (maxItems 1) holding the whole command line; the
     /app path holds only while the Dockerfile's WORKDIR is /app."""
     deploy = json.loads((ROOT / "railway.json").read_text())["deploy"]
 
     assert deploy["preDeployCommand"] == [COMMAND]
-    assert "WORKDIR /app" in (ROOT / "Dockerfile").read_text().splitlines()
+    workdirs = [
+        ln for ln in (ROOT / "Dockerfile").read_text().splitlines() if ln.startswith("WORKDIR ")
+    ]
+    assert workdirs[-1] == "WORKDIR /app"
     assert SCRIPT.is_file()

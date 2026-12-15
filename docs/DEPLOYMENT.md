@@ -327,7 +327,7 @@ restarts the worker instead of growing the bill.
 Railway stops reading `railway.json` on 2027-01-01 (https://docs.railway.com/infrastructure-as-code,
 read 2026-12-11). `.railway/railway.ts` holds the same settings for `api` and `worker`: builder
 `DOCKERFILE`, `/Dockerfile`, the 16 watch patterns, `/healthz`, restart `ON_FAILURE` x5, no start
-command. Variables are unmanaged: the file never reads or writes them. `railway config plan` needs
+command, and on `api` the pre-deploy command (§2.3b). Variables are unmanaged: the file never reads or writes them. `railway config plan` needs
 the `railway` npm package (root `devDependencies`).
 
 The file is a named partial (`prism-app`). It owns only `api` and `worker` (with `api`'s domain).
@@ -355,7 +355,10 @@ and undo act on the linked environment only):
    Exit 0 means no change; exit 2 means changes are pending. Expected changes, from the worker-only
    run: on `worker` (and, not confirmed, on `api`) `build.watchPatterns` null → the 15 patterns,
    `deploy.healthcheckPath` null → `/healthz`, `deploy.restartPolicyType` null → `ON_FAILURE`,
-   `deploy.restartPolicyMaxRetries` null → 5. Any `Delete` line, any other service, or any other
+   `deploy.restartPolicyMaxRetries` null → 5. On `api` also `deploy.preDeployCommand`: either no
+   change (the service already has it from `railway.json`) or null → `["sh /app/db/predeploy.sh"]`;
+   on `worker` it may be planned for removal, which is harmless (the worker's run only prints the
+   skip line). Any `Delete` line, any other service, or any other
    change: run `railway config migrate undo` and stop. On exit 0, still run step 3: a partial's first
    apply "runs even when the plan shows no configuration changes, so that the claim is recorded"
    (Railway docs, read 2026-12-11).
@@ -373,13 +376,14 @@ machine that ran the cutover.
 
 A later change to a deploy setting goes in the file production reads at that time, and in both
 files while both exist. The pre-deploy command (§2.3b) is in both: `railway.json` gives it to both
-services, `.railway/railway.ts` to `api` only.
+services until the cutover, `.railway/railway.ts` to `api` only after it.
 
 ### 2.3b Migrations: the pre-deploy step (T-026 phase 3)
 
 Each deployment runs `sh /app/db/predeploy.sh` between its build and its start (`deploy.preDeployCommand`).
-The script runs `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`. With any other value,
-or none, it prints `predeploy: PRISM_SERVICE_ROLE='…' is not 'api': no migration run` and exits 0.
+The script runs `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`. With `worker`, or with
+no value, it prints `predeploy: PRISM_SERVICE_ROLE='…' is not 'api': no migration run` and exits 0. Any
+other value (`API`, a trailing space) fails the step, so a typo cannot pass for a skip.
 Migrations take no lock of their own (`db/env.py`), so only one service may run them: the worker, which
 reads the same `railway.json`, always prints the skip line.
 
@@ -396,9 +400,18 @@ Rules:
 - **One api deployment at a time.** Do not promote, and do not change a variable on `api`, while an
   api deployment is in progress: two deployments would run two migrations at once.
 - **A deployment that fails at the pre-deploy step is not retried.** The previous deployment keeps
-  serving the old schema. Read the step's log. If the migration lost its lock wait
+  serving, and the worker from the same commit may already be live on the new code (it waits up to
+  600 s for the column it names, `SCHEMA_COLUMN` in `worker/__main__.py`, then exits). So after every
+  promote check that the api deployment reached SUCCESS and `alembic_version` is at head
+  (`RELEASE.md` step 3). Read the step's log. If the migration lost its lock wait
   (`LockNotAvailable`), check for an INVALID index first (db/README.md), then redeploy. If the command
   itself could not start, revert the commit: Railway reads `railway.json` from the commit it deploys.
+- **Once a migration has run, the previous deployment cannot restart or be rolled back to.** Its
+  container still runs `alembic upgrade head` at boot with the old migration files, and alembic
+  refuses a database revision it does not know ("Can't locate revision"). This was already so with
+  the boot-time run; the step makes the window longer (a migration that succeeds, then a new
+  container that fails `/healthz`). A migration with an `autocommit_block()` can also leave part of
+  its work behind when it fails. Fix forward; do not use the dashboard's rollback across a migration.
 - Still no migration between 20:00 and 23:45 UTC (Part 7).
 - The API container still runs `alembic upgrade head` before uvicorn. That is a no-op after the
   pre-deploy step, and the only migration while the role is unset on `api`. It goes away in a later

@@ -227,7 +227,8 @@ change needs a `vector(...)` migration.
   `next build`, `check:guides`, `check:charts`, `check:cache`, `check:edge`. Both skip on `main`. On a push to `main` a `vouched` job
   re-reads those two check results for the same SHA and does not re-run tests; `deploy-web` then deploys
   to Vercel. `preview.yml` is manual only.
-- **Migrations** run at API boot (section 2.2). Moving them to a release step is T-026.
+- **Migrations** run in each deployment's pre-deploy step on the service whose role is `api`, and again at
+  API boot as a no-op (section 2.2, T-026); the boot run is the only one while the role is unset.
 
 ### 2.9 Observability and operations
 

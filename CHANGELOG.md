@@ -7,9 +7,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
 ### Changed — migrations get a step of their own before each deployment starts (T-026 phase 3)
 - Railway now runs `sh /app/db/predeploy.sh` between a deployment's build and its start. The script runs
-  `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`; with any other value, or none, it prints
-  one line saying no migration was run and exits 0. The worker reads the same `railway.json`, so it always
-  takes the skip: two services never migrate at once.
+  `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`; with `worker`, or no value, it prints
+  one line saying no migration was run and exits 0; any other value fails the step. The worker reads the same
+  `railway.json`, so it always takes the skip: the api and the worker never migrate at once.
 - Until `PRISM_SERVICE_ROLE=api` is set on the api service the step only prints that line, and migrations run
   where they always have: the API container still runs `alembic upgrade head` before uvicorn (a no-op once the
   step has migrated). That boot-time run is removed in a later release.

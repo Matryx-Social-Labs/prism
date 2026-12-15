@@ -7,8 +7,16 @@ set -eu
 cd "$(dirname "$0")/.."
 # ${...:-} because under set -u an unset variable (production's state today) would exit 2.
 role="${PRISM_SERVICE_ROLE:-}"
-if [ "$role" != "api" ]; then
-  echo "predeploy: PRISM_SERVICE_ROLE='$role' is not 'api': no migration run"
-  exit 0
-fi
-exec alembic upgrade head
+case "$role" in
+  api) exec alembic upgrade head ;;
+  # Unset still skips: the Dockerfile CMD migrates at boot until that run is removed (T-026 phase 4).
+  worker | "")
+    echo "predeploy: PRISM_SERVICE_ROLE='$role' is not 'api': no migration run"
+    exit 0
+    ;;
+  *)
+    # A misspelt role ('API', 'api ') must not read as a skip that went well.
+    echo "predeploy: PRISM_SERVICE_ROLE='$role' is neither 'api' nor 'worker'" >&2
+    exit 1
+    ;;
+esac

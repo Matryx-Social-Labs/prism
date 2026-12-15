@@ -24,8 +24,8 @@ def test_railway_ts_declares_the_pre_deploy_command_on_api_only():
     takes no lock, so a worker declaring it too could run alembic alongside the api (T-026)."""
     command = json.loads((ROOT / "railway.json").read_text())["deploy"]["preDeployCommand"][0]
     source = (ROOT / ".railway/railway.ts").read_text()
-    before_api, api_block = source.split("const api = service(")
+    blocks = dict(re.findall(r'service\("(\w+)", \{(.*?)\n  \}\);', source, re.S))
 
-    assert source.count(json.dumps(command)) == 1
-    assert json.dumps(command) in api_block
-    assert json.dumps(command) not in before_api
+    assert set(blocks) == {"api", "worker"}
+    assert f"preDeployCommand: [{json.dumps(command)}]" in blocks["api"]
+    assert "preDeployCommand" not in blocks["worker"]
