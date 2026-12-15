@@ -65,6 +65,7 @@ import argparse
 import asyncio
 import csv
 import json
+import random
 import sys
 import uuid
 from collections import Counter
@@ -181,14 +182,21 @@ def one_star(merges: list[merge.Merge]) -> tuple[list[merge.Merge], list[merge.M
 
 
 async def _plan_events(days: int, budget: float, count_only: bool,
-                       window: int = WINDOW_DAYS) -> tuple[list, list, int] | None:
+                       window: int = WINDOW_DAYS, sample: int = 0, seed: int = 0) -> tuple[list, list, int] | None:
     """--events over `days`, in `window`-day windows back from now. Count-only
-    windows do not overlap, so no pair is counted twice (and none is asked)."""
+    windows do not overlap, so no pair is counted twice (and none is asked).
+    `sample` reads that many windows drawn by `seed` instead of all of them: a
+    budget stop keeps only the newest windows, a draw is spread over the span."""
     known = _filed_pairs()
     now = datetime.now(UTC)
     step = timedelta(days=window) - (timedelta(0) if count_only else merge.PAIR_WINDOW)
-    end, spent, merges, t = now, 0.0, [], Counter()
-    while end > now - timedelta(days=days):
+    spent, merges, t = 0.0, [], Counter()
+    ends = [now - i * step for i in range(-(-timedelta(days=days) // step))]
+    if sample:
+        every = len(ends)
+        ends = sorted(random.Random(seed).sample(ends, min(sample, every)), reverse=True)
+        print(f"A SAMPLE: {len(ends)} of {every} {window}-day windows (seed {seed}); every count below is the sample's")
+    for end in ends:
         for attempt in (1, 2):
             try:
                 p = await merge.plan_events(
@@ -208,7 +216,6 @@ async def _plan_events(days: int, budget: float, count_only: bool,
         t.update(records=p.records, candidates=p.candidates, reused=p.reused, calls=p.calls, pairs=p.pairs,
                  failed=p.failed, unasked=p.unasked)
         print(f"  window to {end:%Y-%m-%d %H:%M}: {p.records} records, {p.calls} calls, ${spent:.4f} so far", flush=True)
-        end -= step
     print(f"{t['records']} records (windows overlap: some twice); {t['candidates']} gist pairs, {t['reused']} answered before")
     if count_only:
         print(f"would ask Jev about at least {t['unasked']} pairs (a floor: pairs a later round wants judged directly "
@@ -375,6 +382,9 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--count-only", action="store_true", help="with --events: print the pairs a run would ask; ask none")
     ap.add_argument("--window-days", type=int, default=WINDOW_DAYS,
                     help="with --events: days a statement reads (a cold 7-day read can pass the read-only role's 30 s)")
+    ap.add_argument("--sample-windows", type=int, default=0,
+                    help="with --events: read this many windows drawn at random over --days, not all (a dry run only)")
+    ap.add_argument("--seed", type=int, default=0, help="with --sample-windows: the draw")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--journal", type=Path, default=None, help="with --apply: the journal file (default under .context/)")
@@ -387,6 +397,8 @@ async def main(argv: list[str] | None = None) -> int:
         ap.error("--window-days must be longer than the 72h pair window (any positive count with --count-only)")
     if a.min is not None and not 0.5 <= a.min <= 1.0:
         ap.error("--min is a Jev probability floor between 0.5 and 1.0")
+    if a.sample_windows and a.apply:
+        ap.error("--sample-windows is for a dry run: an apply folds every window or says which it left")
     merge.MERGE_MIN = a.min
     if a.revert:
         return await _revert(a.revert)
@@ -402,7 +414,7 @@ async def main(argv: list[str] | None = None) -> int:
 
     incomplete = 0
     if a.events:
-        planned = await _plan_events(a.days, a.budget_usd, a.count_only, a.window_days)
+        planned = await _plan_events(a.days, a.budget_usd, a.count_only, a.window_days, a.sample_windows, a.seed)
         if planned is None:
             return 0
         merges, skips, incomplete = planned
