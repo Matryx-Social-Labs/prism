@@ -63,6 +63,12 @@ class LlmEmptyResponse(ConnectionError):
     failure — which is what it did, six times in one log window."""
 
 
+class LlmProviderError(ConnectionError):
+    """The upstream provider failed (OpenRouter's "Provider returned error") on the
+    fallback model too. A ConnectionError: the stream holds the message through the
+    outage instead of dead-lettering it (2026-12-15: 559 calls, every item dead-lettered)."""
+
+
 class LlmContentBlocked(ValueError):
     """The provider refused the REQUEST on content policy (Gemini
     PROHIBITED_CONTENT, 403). Crime reporting — sexual assault, child abuse —
@@ -103,6 +109,14 @@ def _blocked_error(obj: Any) -> dict | None:
 # pattern; read as quota, each redelivery paused every model call for 120 s and
 # the verifier timed out inside the pause. These markers keep it per-article.
 _REQUEST_REFUSED_MARKERS = ("request blocked", "flagged", "content_policy", "prohibited_content")
+
+
+def provider_failed(status: int, message: str) -> bool:
+    """OpenRouter's 5xx around an upstream provider's error ("Provider returned error").
+    2026-12-15 14:29-15:25 UTC every extraction call got one: Google AI Studio answered 403
+    "account flagged" for the shared account. Every endpoint of the extract model is Google's,
+    so allow_fallbacks had nowhere else to go; only another model can take the call."""
+    return status >= 500 and "provider returned error" in message.lower()
 
 
 def request_refused(status: int, message: str) -> bool:
@@ -363,6 +377,12 @@ async def _structured_chat[T: BaseModel](
                     if _swap_to_fallback(kwargs, reasoning, trace_name):
                         continue
                     raise LlmContentBlocked(f"{kwargs['model']} refused: {str(e)[:200]}") from e
+                if provider_failed(e.status_code, str(e)) and _swap_to_fallback(
+                    kwargs, reasoning, trace_name, event="llm_provider_error_fallback", error=str(e)[:300],
+                ):
+                    continue
+                if provider_failed(e.status_code, str(e)):
+                    raise LlmProviderError(f"{kwargs['model']}: {str(e)[:300]}") from e
                 _maybe_start_cooldown(e, kwargs["model"])
                 if e.status_code in QUOTA_STATUS:
                     raise LlmQuotaError(f"llm quota exhausted ({e.status_code})") from e
@@ -508,13 +528,16 @@ async def structured_chat[T: BaseModel](**kwargs: Any) -> T:
         raise
 
 
-def _swap_to_fallback(kwargs: dict[str, Any], reasoning: dict[str, Any] | None, trace_name: str) -> bool:
-    """Re-aim a blocked request at prism_model_fallback, once. False when there
-    is no fallback or the request is already on it."""
+def _swap_to_fallback(
+    kwargs: dict[str, Any], reasoning: dict[str, Any] | None, trace_name: str,
+    event: str = "llm_content_blocked_fallback", **log: Any,
+) -> bool:
+    """Re-aim a blocked or provider-failed request at prism_model_fallback, once.
+    False when there is no fallback or the request is already on it."""
     fallback = get_settings().prism_model_fallback
     if not fallback or kwargs["model"] == fallback:
         return False
-    logger.info("llm_content_blocked_fallback", trace=trace_name, blocked_model=kwargs["model"], model=fallback)
+    logger.info(event, trace=trace_name, blocked_model=kwargs["model"], model=fallback, **log)
     kwargs["model"] = fallback
     if reasoning is not None and get_settings().llm_provider == "openrouter":
         kwargs["extra_body"] = {**kwargs.get("extra_body", {}), "reasoning": _reasoning_payload(fallback, reasoning)}

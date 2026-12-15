@@ -70,8 +70,10 @@ class Settings(BaseSettings):
     # traffic, 30 articles at concurrency 6: google-ai-studio/flex cached the
     # ~8k-token prompt prefix 30/30 at $0.00074 a call, median 2.1 s — against
     # $0.00288 and 1 cache hit in 55 unpinned. Flex is Google's half-price tier;
-    # a failure there falls back to standard endpoints (allow_fallbacks), never
-    # to a lost article. Vertex flex was 18 s median: not that one.
+    # a failure there may fall back to another endpoint (allow_fallbacks), but every
+    # endpoint of this model is Google's: a provider error ("Provider returned error")
+    # moves the call to prism_model_fallback (common/llm.py, 2026-12-15). Vertex flex
+    # was 18 s median: not that one.
     prism_extract_providers: str = "google-ai-studio/flex"
     # off | on. on asks the one extraction call for identifiers, figures, place
     # and form (enrichment/schemas.py) — stored in shared_fields, read by nothing
