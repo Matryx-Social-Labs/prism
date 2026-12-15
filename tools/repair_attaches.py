@@ -25,8 +25,6 @@ file into event_match_verdicts (mode 'repair') before it moves anything.
   python -m tools.repair_attaches --print-journal <run>   # the run's journal, as JSON lines
   DATABASE_URL=<read-only> uv run python -m tools.repair_attaches --read-sample <journal>.jsonl  # 36 moves to read
 
-The runbook for production is docs/runbooks/repair-attaches-apply.md.
-
 --apply journals every move twice: a row in the table repair_journal, written in
 the move's own transaction (so the journal survives the container the tool ran
 in, and holds exactly the moves that committed), and a JSONL line (flushed
@@ -636,6 +634,7 @@ READ_SQL = """
            v.noul AS same_as_left, v.story_noul AS follows_left, v.mode AS verdict_mode,
            m.event_id AS now_in, m.match_type AS now_tier, m.match_score AS now_score, en2.title AS now_title,
            (SELECT count(*) FROM event_memberships x WHERE x.event_id = m.event_id) AS now_members,
+           EXISTS (SELECT 1 FROM story_events se WHERE se.event_id = m.event_id) AS now_in_a_story,
            (SELECT l.relation FROM event_links l WHERE (l.from_event_id, l.to_event_id) IN
                 ((p.left_id, m.event_id), (m.event_id, p.left_id)) LIMIT 1) AS linked_to_left
     FROM unnest(CAST(:a AS uuid[]), CAST(:e AS uuid[])) AS p(article_id, left_id)
@@ -652,9 +651,9 @@ READ_SQL = """
 
 
 async def read_sample(path: Path) -> int:
-    """READ moves of a journal file, dealt across what happened and the tier, each
-    as it stands now, in a CSV with two empty columns for the reader. Reads only
-    (production's read-only role is enough)."""
+    """Every move of a journal file as it stands now, counted; and READ of them,
+    dealt across what happened and the tier, in a CSV with two empty columns for
+    the reader. Reads only (production's read-only role is enough)."""
     entries = [e for e in _lines(path) if e.get("kind") == "move"]
     if not entries:
         print(f"refusing: {path} is missing or holds no move")
@@ -663,13 +662,13 @@ async def read_sample(path: Path) -> int:
     def tier(e: dict) -> str:
         return next((m["match_type"] for m in e["memberships"] if m["article_id"] == e["article_id"]), "")
 
-    picked = deal(entries, lambda e: (e.get("founded"), e.get("landed") == e["event_id"], tier(e)))[:READ]
+    picked = deal(entries, lambda e: (e.get("founded"), e.get("landed") == e["event_id"], tier(e)))
     async with session_scope() as s:
         await s.execute(text("SET TRANSACTION READ ONLY"))
         await s.execute(text(f"SET LOCAL statement_timeout = '{TIMEOUT}'"))
         now = {str(r["article"]): dict(r) for r in (await s.execute(text(READ_SQL), {
             "a": [e["article_id"] for e in picked], "e": [e["event_id"] for e in picked]})).mappings().all()}
-    out = []
+    out, said = [], Counter()
     for e in picked:
         r = now.get(e["article_id"]) or {"article": e["article_id"], "record_left": e["event_id"]}
         where = r.get("now_in")
@@ -677,14 +676,19 @@ async def read_sample(path: Path) -> int:
                    else "founded its own record" if r["now_tier"] == "new_event" else "joined another record")
         out.append({"left_right": "", "landing_right": "", "outcome": outcome, "tier_before": tier(e),
                     "moved_since": "" if where is None or str(where) == e.get("landed") else "yes", **r})
+        said.update([outcome] + [k for k, hit in (
+            ("moved again since", out[-1]["moved_since"]), ("the record it left now holds no article", r.get("left_members_now") == 0),
+            ("linked to the record it left", r.get("linked_to_left")), ("its record is in no story", where and not r.get("now_in_a_story")),
+        ) if hit])
+    out = out[:READ]
     OUT.mkdir(exist_ok=True)
     dest = OUT / f"{TOOL}_read_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.csv"
     with dest.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for row in out for k in row)))
         w.writeheader()
         w.writerows(out)
-    print(f"{len(entries)} moves in {path}; {len(out)} to read: "
-          + ", ".join(f"{n} {k}" for k, n in Counter(r["outcome"] for r in out).most_common()))
+    print(f"{len(entries)} moves in {path}, as they stand now: " + ", ".join(f"{n} {k}" for k, n in said.most_common()))
+    print(f"{len(out)} to read: " + ", ".join(f"{n} {k}" for k, n in Counter(r["outcome"] for r in out).most_common()))
     print(f"wrote {dest}")
     return 0
 

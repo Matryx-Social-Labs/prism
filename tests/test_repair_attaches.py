@@ -602,3 +602,44 @@ async def test_a_revert_goes_on_past_an_entry_that_fails(capsys):
 
     assert await repair_attaches.revert_entries([{"n": 1}, {"n": 2}, {"n": 3}], "a test", revert, lambda e: str(e["n"])) == 1
     assert done == [2, 1] and "failed: RuntimeError" in capsys.readouterr().out, "the older entries still go back"
+
+
+async def test_an_article_that_joins_another_record_is_put_back_and_that_record_stays(monkeypatch, swept):
+    row, src, _ = swept
+    run = f"test-{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    other = uuid.uuid4()
+    async with session_scope() as s:  # the record the follow-up does report, founded by another outlet's copy of the news
+        await s.execute(text("INSERT INTO events (id, title, summary, sector, first_seen_at, last_updated_at) "
+                             "VALUES (:i, :t, :t, 'civic', :w, :w)"), {"i": str(other), "t": FOLLOW_UP, "w": WHEN})
+        founder = await _article(s, source=src, title=FOLLOW_UP, image=None)
+        await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor, created_at) "
+                             "VALUES (:m, :e, :a, 'new_event', true, :w)"),
+                        {"m": str(uuid.uuid4()), "e": str(other), "a": str(founder), "w": WHEN})
+
+    async def jev(state, questions, **_):  # the same happening as the hunger-strike record, not as the father's demand
+        def same(k: str) -> float:
+            return 0.95 if "hunger strike" in state[f"EVENT_{k.split('_')[1]}"] else 0.1
+        return Decisions(answers={k: NoulAnswer(noul=same(k) if k.startswith("same") else 0.2) for k in questions},
+                         model="typesafe/jev-test")
+
+    monkeypatch.setattr(verify, "decide", jev)
+    try:
+        landed, founded = await repair_attaches.move(row, 0.1, 0.2, run=run)
+        assert (landed, founded) == (other, False), "it joins the record it reports"
+        assert await repair_attaches.main(["--revert-run", run]) == 0
+        assert await _home(row) == row["event_id"]
+        async with session_scope() as s:
+            members, redirect = (await s.execute(text(
+                "SELECT (SELECT count(*) FROM event_memberships m WHERE m.event_id = e.id), merged_into "
+                "FROM events e WHERE id = :e"), {"e": str(other)})).one()
+        assert (members, redirect) == (1, None), "the record it joined keeps its own article and is not redirected"
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM repair_journal WHERE run = :r"), {"r": run})
+            await s.execute(text("DELETE FROM event_match_verdicts WHERE event_id = :e"), {"e": str(other)})
+            await s.execute(text("DELETE FROM event_memberships WHERE event_id = :e"), {"e": str(other)})
+            await s.execute(text("DELETE FROM event_entities WHERE event_id = :e"), {"e": str(other)})
+            await s.execute(text("DELETE FROM events WHERE id = :e"), {"e": str(other)})
+            await s.execute(text("DELETE FROM enrichments WHERE article_id = :a"), {"a": str(founder)})
+            await s.execute(text("DELETE FROM articles WHERE id = :a"), {"a": str(founder)})
