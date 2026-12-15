@@ -201,11 +201,15 @@ async def get_regions():
     return {"country": "IN", "states": states_payload()}
 
 
+# The sitemaps read event_listing `l`, never events.projection: the month count
+# opened every record's projection and was cancelled at 30 s (T-096-i).
 # The records sitemap's newest-report clock, never after the rebuild that took it in.
-_RECORD_LASTMOD = "LEAST(COALESCE((e.projection->>'latest_published_at')::timestamptz, e.last_updated_at), e.last_updated_at)"
+_RECORD_LASTMOD = "LEAST(COALESCE(l.latest_published_at::timestamptz, l.last_updated_at), l.last_updated_at)"
 # A record's month in the sitemap: when Prism first saw it, which never changes,
 # so a record never moves between files.
-_RECORD_MONTH = "to_char(e.first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM')"
+_RECORD_MONTH = "to_char(l.first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM')"
+# Two slugs first: the cheap test spares the outlet count for the five records in six with one.
+_RECORD_INDEXABLE = f"jsonb_array_length(l.source_slugs) >= 2 AND {record_indexable_sql('l', listing=True)}"
 SITEMAP_MAX_URLS = 50000  # the sitemap protocol's ceiling per file
 
 
@@ -272,8 +276,8 @@ async def sitemap_record_months(db: AsyncSession = Depends(get_db)):
             text(
                 f"""
                 SELECT {_RECORD_MONTH}, count(*), max({_RECORD_LASTMOD})
-                FROM events e
-                WHERE e.merged_into IS NULL AND {record_indexable_sql("e")}
+                FROM event_listing l
+                WHERE {_RECORD_INDEXABLE}
                 GROUP BY 1 ORDER BY 1 DESC
                 """
             )
@@ -303,11 +307,11 @@ async def sitemap_records(
         await db.execute(
             text(
                 f"""
-                SELECT e.id, {_RECORD_LASTMOD}
-                FROM events e
-                WHERE e.merged_into IS NULL AND {record_indexable_sql("e")}
+                SELECT l.event_id, {_RECORD_LASTMOD}
+                FROM event_listing l
+                WHERE {_RECORD_INDEXABLE}
                   AND (CAST(:month AS text) IS NULL OR {_RECORD_MONTH} = :month)
-                ORDER BY e.last_updated_at DESC LIMIT {SITEMAP_MAX_URLS}
+                ORDER BY l.last_updated_at DESC LIMIT {SITEMAP_MAX_URLS}
                 """
             ),
             {"month": month},
@@ -396,13 +400,15 @@ async def sitemap_atom(db: AsyncSession = Depends(get_db)):
         await db.execute(
             text(
                 """
-                SELECT id, title, summary, projection->'source_slugs' AS slugs,
-                       LEAST((projection->>'latest_published_at')::timestamptz, last_updated_at) AS updated
-                FROM events
-                WHERE COALESCE(jsonb_array_length(projection->'source_slugs'), 0) >= 2
-                  AND merged_into IS NULL
-                  AND projection->>'latest_published_at' IS NOT NULL
-                ORDER BY updated DESC LIMIT :scan
+                SELECT e.id, e.title, e.summary, t.slugs, t.updated
+                FROM (
+                    SELECT l.event_id, l.source_slugs AS slugs,
+                           LEAST(l.latest_published_at::timestamptz, l.last_updated_at) AS updated
+                    FROM event_listing l
+                    WHERE jsonb_array_length(l.source_slugs) >= 2 AND l.latest_published_at IS NOT NULL
+                    ORDER BY updated DESC LIMIT :scan
+                ) t JOIN events e ON e.id = t.event_id
+                ORDER BY t.updated DESC
                 """
             ),
             {"scan": _ATOM_SCAN},

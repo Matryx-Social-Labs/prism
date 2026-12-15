@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.181] - 2026-12-15
+
+### Fixed — the records sitemap no longer times out, and a timed-out read is a 503, not an unhandled error (T-096-i, phase 1)
+- **The records sitemap and the Atom feed read `event_listing`, never a projection.** The month count opened
+  every record's projection (stored out of line) to read its newest report time and was cancelled at the 30 s
+  statement timeout 19 times in a day; a month's file 9 times. The same count over the listing ran in 987 ms
+  on production (239,824 records listed, 40,252 indexed). Same records, same `lastmod`, same order.
+- **`event_listing.latest_published_at`** (migration `b4e1f7a92c05`): the projection's value word for word,
+  kept by the existing trigger and backfilled in small batches that skip any row a writer holds, so the
+  backfill never waits on the pipeline and the pipeline waits on it for one small batch at most.
+- **A read cancelled by the statement timeout is answered `503` with `Retry-After: 30`** and logged as one
+  `api_statement_timeout` line (method and path), where it was `Exception in ASGI application` with a
+  traceback, 63 times in a day. Only a GET or HEAD: a timed-out write, a statement cancelled by hand and
+  every other database error are still a 500.
+
 ## [0.0.141.180] - 2026-12-15
 
 ### Added — the repair tools dry-run against the read-only role, and the record merge can read a sample (T-063 phase 1b)
