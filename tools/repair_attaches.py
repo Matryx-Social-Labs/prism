@@ -588,7 +588,8 @@ async def move(r: dict, same: float, story: float | None, note: Callable[[dict],
             "SELECT 1 FROM event_memberships m WHERE m.article_id = :a AND m.match_type = ANY(:fuzzy) AND NOT EXISTS ("
             "SELECT 1 FROM event_match_verdicts v WHERE v.article_id = m.article_id AND v.event_id = m.event_id "
             "AND v.noul >= :floor)"
-        ), {"a": str(r["article_id"]), "fuzzy": list(FUZZY), "floor": get_settings().prism_event_verify_min})).first():
+        ), {"a": str(r["article_id"]), "fuzzy": list(FUZZY), "floor": min(  # a proposal attaches from the lower floor
+            get_settings().prism_event_verify_min, get_settings().prism_proposal_verify_min)})).first():
             raise _Unjudged
         if landed == r["event_id"]:  # back in its record: the record is as it was, nothing to prune or rewrite
             await _put_back(s, "event_entities", pruned, conflict="ON CONFLICT DO NOTHING")

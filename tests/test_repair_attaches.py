@@ -706,3 +706,12 @@ async def test_a_revert_does_not_bring_back_an_actor_folded_since(monkeypatch, t
             await s.execute(text("DELETE FROM event_links WHERE :e IN (from_event_id, to_event_id)"), {"e": str(landed)})
             await s.execute(text("DELETE FROM events e WHERE e.id = :e AND NOT EXISTS "
                                  "(SELECT 1 FROM event_memberships m WHERE m.event_id = e.id)"), {"e": str(landed)})
+
+
+async def test_a_proposal_the_judge_passed_at_the_proposal_floor_is_a_judged_attach(monkeypatch, swept):
+    row, _, _ = swept
+    monkeypatch.setattr(get_settings(), "prism_event_verify", "confirm")
+    monkeypatch.setattr(get_settings(), "prism_proposal_verify_min", 0.6)  # set from labels, under the gist floor
+    monkeypatch.setattr(verify, "decide", _counting([], 0.7, 0.2))
+    landed, founded = await repair_attaches.move(row, 0.1, 0.2)
+    assert landed == row["event_id"] and not founded, "the judge's word at the floor production attaches at"
