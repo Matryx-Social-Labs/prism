@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.187] - 2026-12-15
+
+### Fixed — a deploy that leaves `PRISM_WEB_URL` out is no longer taken for a laptop (T-034-e)
+- `is_local` read only the web URL, whose default is localhost. A deploy missing both `PRISM_WEB_URL` and
+  `PRISM_ADMIN_TOKEN` would have accepted the placeholder admin token, and one missing both `PRISM_WEB_URL` and
+  `PRISM_EMAIL_PROVIDER` would have written every sign-in link and code to its log. Production sets all three,
+  so nothing was exposed.
+- The second signal is `RAILWAY_ENVIRONMENT_ID`, which Railway sets on every build and deploy (its documented
+  "Railway-provided variables"; present on the API and the worker). While it is set the process is a deploy:
+  both start-up checks apply and the interactive docs stay closed. Nothing local sets it (CI, `make check`,
+  compose and the workspace set-up were read). `railway run` on a laptop does set it, so that counts as a deploy too.
 ## [0.0.141.186] - 2026-12-15
 
 ### Fixed — the two worker and API statements still cancelled at 30 s (T-096-i phase 2)
