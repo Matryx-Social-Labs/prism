@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.183] - 2026-12-15
+
+### Fixed — a model call that times out leaves the message pending instead of dead-lettering it (T-096-j)
+- **`common/stream` treats the model client's connection errors as transient** (`APIConnectionError`, so
+  `APITimeoutError` too), beside the provider 5xx of 0.0.141.179. The class-name test missed the timeout:
+  "APITimeoutError" has no "connect" in it. A call cut by the 180 s deadline was already held; this covers
+  the one shape that was not — a first attempt that fails fast and a retry that then times out.
+- Found by the review of 0.0.141.179. No message was lost to it: the worker's log since that release shows
+  no dead letter and no model timeout.
+
 ## [0.0.141.182] - 2026-12-15
 
 ### Changed — the attach repair can be applied to production and taken back (T-063 phase 2)
