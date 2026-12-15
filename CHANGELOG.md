@@ -3,6 +3,13 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.177] - 2026-12-15
+
+### Fixed — the admin edition test no longer fails on a new day
+- `web/src/app/admin/edition/page.test.tsx` expected the fixtures' day, 2026-12-14, while the page opens on
+  today's IST date, so three of its tests failed from 2026-12-15 and the `web` CI job went red for every branch.
+  The test now pins the clock (`Date` only) to 2026-12-14.
+
 ## [0.0.141.176] - 2026-12-14
 
 ### Security — tools refuse an unencrypted connection to a non-local database (T-026-b)
