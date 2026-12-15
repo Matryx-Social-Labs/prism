@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.188] - 2026-12-15
+
+### Changed — migrations get a step of their own before each deployment starts (T-026 phase 3)
+- Railway now runs `sh /app/db/predeploy.sh` between a deployment's build and its start. The script runs
+  `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`; with any other value, or none, it prints
+  one line saying no migration was run and exits 0. The worker reads the same `railway.json`, so it always
+  takes the skip: two services never migrate at once.
+- Until `PRISM_SERVICE_ROLE=api` is set on the api service the step only prints that line, and migrations run
+  where they always have: the API container still runs `alembic upgrade head` before uvicorn (a no-op once the
+  step has migrated). That boot-time run is removed in a later release.
+- A migration that fails in the step stops the deployment before it starts, and Railway does not retry it; the
+  previous deployment keeps serving. Before, a failed migration at boot was retried up to five times, which
+  could pass over a half-built index. `docs/DEPLOYMENT.md` §2.3b and `db/README.md` say what to check.
+- The command is in `railway.json` and, for the api service only, in `.railway/railway.ts`.
+
 ## [0.0.141.187] - 2026-12-15
 
 ### Fixed — a deploy that leaves `PRISM_WEB_URL` out is no longer taken for a laptop (T-034-e)
