@@ -53,16 +53,21 @@ _BLOCK_COUNT = sa.text("SELECT pg_relation_size('events') / current_setting('blo
 # ON CONFLICT DO NOTHING keeps what a trigger wrote meanwhile: it is as fresh or fresher.
 # The IS NULL probe: a start cut off by the health check is re-run from block 0 and
 # builds documents only for the records it has not reached. A scalar subquery, not
-# NOT EXISTS: that becomes an anti-join reading all of event_search every batch.
+# NOT EXISTS: that becomes an anti-join reading all of event_search every batch. The ids
+# are MATERIALIZED first: inlined, event_search_doc names events again, and the planner
+# may drive the batch from a full scan of that second events instead of the block range.
 _BATCH = sa.text(
     """
+    WITH batch AS MATERIALIZED (
+      SELECT e.id FROM events e
+      WHERE e.ctid >= CAST(format('(%s,0)', CAST(:lo AS bigint)) AS tid)
+        AND e.ctid < CAST(format('(%s,0)', CAST(:hi AS bigint)) AS tid)
+        AND e.merged_into IS NULL
+        AND (SELECT s.event_id FROM event_search s WHERE s.event_id = e.id) IS NULL
+    )
     INSERT INTO event_search (event_id, title, doc, core)
-    SELECT e.id, d.title, d.doc, d.core
-    FROM events e CROSS JOIN LATERAL event_search_doc(e.id) d
-    WHERE e.ctid >= CAST(format('(%s,0)', CAST(:lo AS bigint)) AS tid)
-      AND e.ctid < CAST(format('(%s,0)', CAST(:hi AS bigint)) AS tid)
-      AND e.merged_into IS NULL
-      AND (SELECT s.event_id FROM event_search s WHERE s.event_id = e.id) IS NULL
+    SELECT b.id, d.title, d.doc, d.core
+    FROM batch b CROSS JOIN LATERAL event_search_doc(b.id) d
     ON CONFLICT DO NOTHING
     """
 )
