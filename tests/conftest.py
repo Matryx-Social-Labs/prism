@@ -57,7 +57,7 @@ def refuse_non_test_database() -> None:
 # What a database migrated to head holds before any test: every other table is empty.
 _SEEDED_TABLES = frozenset({"alembic_version", "corpus_meta", "sources"})
 # Emptied by the truncate trigger on `events`; naming it in the same TRUNCATE is refused as "in use".
-_EMPTIED_BY_TRIGGER = frozenset({"event_listing"})
+_EMPTIED_BY_TRIGGER = frozenset({"event_listing", "event_search"})
 
 
 @pytest.fixture(scope="session", autouse=True)
