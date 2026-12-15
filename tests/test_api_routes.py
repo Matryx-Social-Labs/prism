@@ -287,3 +287,6 @@ def test_local_is_the_hostname_not_a_substring():
     assert not local("https://localhost-preview.example.com")
     assert not local("https://x.localhost.example")
     assert not local("https://readprism.news/?next=http://localhost")
+    on_railway = settings.model_copy(update={"railway_environment_id": "an-environment-id"})
+    assert not is_local(on_railway.model_copy(update={"prism_web_url": "http://localhost:3000"}))
+    assert docs_urls(on_railway.model_copy(update={"prism_web_url": "http://localhost:3000"}))["docs_url"] is None

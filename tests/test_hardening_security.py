@@ -52,6 +52,34 @@ def test_the_console_email_provider_refuses_to_serve_off_a_laptop(monkeypatch):
         assert_email_provider_configured(s)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "check", "names"),
+    [
+        ("prism_admin_token", ADMIN_TOKEN_PLACEHOLDER, assert_admin_token_configured, "PRISM_ADMIN_TOKEN"),
+        ("prism_email_provider", "console", assert_email_provider_configured, "PRISM_EMAIL_PROVIDER"),
+    ],
+)
+def test_a_deploy_that_left_the_web_url_out_is_still_a_deploy(monkeypatch, field, value, check, names):
+    # T-034-e: the web URL's default is localhost, so leaving PRISM_WEB_URL out made a deploy a laptop.
+    s = get_settings()
+    monkeypatch.setattr(s, field, value)
+    monkeypatch.setattr(s, "prism_web_url", "http://localhost:3000")
+    monkeypatch.setattr(s, "railway_environment_id", "an-environment-id")
+    with pytest.raises(RuntimeError, match=names):
+        check(s)
+    monkeypatch.setattr(s, "railway_environment_id", "")
+    check(s)  # a laptop still starts on the defaults
+
+
+def test_the_deploy_signal_is_the_variable_railway_sets(monkeypatch):
+    from common.config import Settings
+
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_ID", "an-environment-id")
+    assert Settings().railway_environment_id == "an-environment-id"
+    monkeypatch.delenv("RAILWAY_ENVIRONMENT_ID")
+    assert Settings(_env_file=None).railway_environment_id == ""
+
+
 def test_a_real_email_provider_serves_off_a_laptop(monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "prism_email_provider", "resend")
