@@ -628,6 +628,32 @@ async def test_a_provider_outage_across_a_topic_dead_letters_nothing(harness):
     assert log.fields[0]["cause"] == "InternalServerError"
 
 
+# T-096-j: "APITimeoutError" has no "connect" in its name, so the class-name test missed it.
+_MODEL_REQUEST = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+
+
+async def test_a_model_call_that_times_out_is_transient():
+    exc = openai.APITimeoutError(request=_MODEL_REQUEST)
+    assert stream._is_transient(exc) is exc
+
+
+async def test_a_model_timeout_raised_from_an_httpx_read_timeout_is_transient():
+    try:
+        raise openai.APITimeoutError(request=_MODEL_REQUEST) from httpx.ReadTimeout(
+            "timed out", request=_MODEL_REQUEST
+        )
+    except openai.APITimeoutError as exc:
+        assert stream._is_transient(exc) is exc
+
+
+async def test_a_handler_error_wrapping_a_model_timeout_is_transient():
+    timeout = openai.APITimeoutError(request=_MODEL_REQUEST)
+    try:
+        raise RuntimeError("extraction failed") from timeout
+    except RuntimeError as chained:
+        assert stream._is_transient(chained) is timeout
+
+
 @pytest.mark.parametrize("status", [400, 404, 422])
 async def test_a_provider_4xx_is_not_transient(status):
     assert not stream._is_transient(_provider_error(status))
