@@ -56,12 +56,11 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
                       since: datetime | None = None, until: datetime | None = None):
     # Served by the GIN trigram index on event_search.doc (migration 9e4b2c7a1f05): one
     # document per record, its title, summary and cast names, then its member headlines.
-    # Substring matching is kept
-    # deliberately — switching to tsvector would change what a query MEANS
-    # ("modi" would stop finding "Modinagar") and would have to pick a stemming
-    # language the multilingual corpus does not have. Trigrams need a query of
-    # >=3 characters to use the index, so a search that is ONE 2-character word still
-    # scans; that is the documented floor, not an oversight.
+    # Substring matching is kept deliberately — switching to tsvector would change what a
+    # query MEANS ("modi" would stop finding "Modinagar") and would have to pick a stemming
+    # language the multilingual corpus does not have. Trigrams need a word of >=3
+    # characters to use the index, so a search whose words are all shorter still scans;
+    # that is the documented floor, not an oversight.
     #
     # The cast is searched as well as the words. The search page offers the
     # names in the news now — the cast of the trending stories — and a name like
