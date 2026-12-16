@@ -1,0 +1,189 @@
+"""Origin detection's pure half (T-014): datelines, wire tags, shingles, containment.
+Every text here is invented for the test."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from enrichment.origin import (
+    MIN_SHINGLES,
+    ORIGIN_MIN_CONTAINMENT,
+    Candidate,
+    containment,
+    coverage,
+    pick_origin,
+    shingles,
+    strip_dateline,
+    wire_of,
+)
+
+WIRE = """NEW DELHI, Dec 15 (PTI) The state transport department on Monday announced a new schedule for night buses connecting the city with three district towns, officials said.
+
+Under the plan, forty additional buses will run between ten at night and five in the morning, and passengers will be able to book seats through the department's website and at depot counters.
+
+An official said the department had received many requests from shift workers and students who travel late and found few options after the last regular service.
+
+The buses will be fitted with tracking devices and each will carry a conductor trained in first aid, the official added.
+
+Fares will remain the same as the daytime service for the first three months, after which the department will review demand on each route.
+
+PTI ABC XYZ"""
+
+# The same wire text as an outlet runs it: its own dateline, the last paragraph cut, one paragraph added.
+COPY = """New Delhi: The state transport department on Monday announced a new schedule for night buses connecting the city with three district towns, officials said.
+
+Under the plan, forty additional buses will run between ten at night and five in the morning, and passengers will be able to book seats through the department's website and at depot counters.
+
+An official said the department had received many requests from shift workers and students who travel late and found few options after the last regular service.
+
+The buses will be fitted with tracking devices and each will carry a conductor trained in first aid, the official added.
+
+Residents' groups in the eastern suburbs welcomed the move and asked for similar services on two more routes, according to a statement issued in the evening."""
+
+HOROSCOPE_MON = """Daily horoscope for the signs, prepared by our astrology desk for readers.
+Aries: a quiet morning gives way to a busy afternoon at work.
+Taurus: an old friend calls with news about a family wedding.
+Gemini: spend less on travel and save for a larger plan later.
+Cancer: a pending document finally reaches your desk before lunch.
+Leo: your patience with a colleague is noticed by a senior.
+Virgo: walk more in the evening and sleep earlier than usual.
+Libra: a small repair at home costs less than you feared.
+Scorpio: a letter from abroad brings a welcome offer of help."""
+
+HOROSCOPE_TUE = """Daily horoscope for the signs, prepared by our astrology desk for readers.
+Aries: keep your opinions to yourself during the meeting today.
+Taurus: a neighbour asks for a favour that you can easily grant.
+Gemini: the garden needs attention before the weekend rains arrive.
+Cancer: reading something new lifts your mood by the evening.
+Leo: an unexpected bill can be settled with careful planning.
+Virgo: a short trip to the market turns into a pleasant outing.
+Libra: listen closely to a younger relative who needs advice.
+Scorpio: finish the oldest task on your list before starting another."""
+
+MARKET_MON = """Closing prices of selected stocks on the exchange, in rupees, with the change from the previous close.
+Acme Steel 412.35 up 2.10
+Bharat Cement 388.50 down 1.25
+Coastal Shipping 1204.80 up 15.60
+Delta Textiles 96.45 down 0.85
+Eastern Power 233.10 up 3.40
+Forest Paper 157.75 down 2.05
+Granite Holdings 2875.00 up 41.20
+Harbour Logistics 645.30 down 7.15
+Indus Foods 512.90 up 4.80
+Jade Pharma 1789.65 down 22.40"""
+
+MARKET_TUE = """Closing prices of selected stocks on the exchange, in rupees, with the change from the previous close.
+Acme Steel 415.20 up 2.85
+Bharat Cement 386.95 down 1.55
+Coastal Shipping 1221.40 up 16.60
+Delta Textiles 95.70 down 0.75
+Eastern Power 236.25 up 3.15
+Forest Paper 155.60 down 2.15
+Granite Holdings 2911.35 up 36.35
+Harbour Logistics 639.05 down 6.25
+Indus Foods 518.40 up 5.50
+Jade Pharma 1770.10 down 19.55"""
+
+
+@pytest.mark.parametrize(
+    ("text", "starts", "wire"),
+    [
+        (WIRE, "The state transport department", "PTI"),
+        (
+            "MUMBAI, Dec 15 (Reuters) - Shares of the port operator rose.",
+            "Shares of the port",
+            "Reuters",
+        ),
+        (
+            "Pune (Maharashtra) [India], Dec 15 (ANI): The district court heard the plea.",
+            "The district court",
+            "ANI",
+        ),
+        (
+            "नई दिल्ली, 15 दिसंबर (भाषा) राज्य परिवहन विभाग ने रात की बसों की नई समय सारणी जारी की।",
+            "राज्य परिवहन विभाग",
+            "PTI",
+        ),
+        ("लखनऊ, 15 दिसंबर (आईएएनएस)। नगर निगम ने सड़कों की मरम्मत शुरू की।", "नगर निगम ने", "IANS"),
+        ("भोपाल, 15 दिसंबर (वार्ता) राज्य सरकार ने नई योजना शुरू की।", "राज्य सरकार ने", "UNI"),
+    ],
+)
+def test_a_wire_dateline_is_stripped_and_the_wire_named(text, starts, wire):
+    assert strip_dateline(text).startswith(starts)
+    assert wire_of(text) == wire
+
+
+def test_the_editor_initials_line_is_stripped():
+    assert strip_dateline(WIRE).endswith("review demand on each route.")
+
+
+def test_a_text_without_a_wire_tag_is_left_alone():
+    text = "The council met on Monday. It said the (new) budget would be tabled soon."
+    assert strip_dateline(text) == text
+    assert wire_of(text) is None
+
+
+def test_the_page_author_names_the_wire_when_the_text_does_not():
+    assert wire_of("The council met on Monday.", "Press Trust of India") == "PTI"
+    assert wire_of("The council met on Monday.", "IANS") == "IANS"
+    assert wire_of("The council met on Monday.", "Staff Reporter") is None
+
+
+def test_kannada_shingles_keep_vowel_signs():
+    assert "ಬೆಂಗಳೂರು ನಗರದಲ್ಲಿ ಇಂದು ಭಾರಿ ಮಳೆ" in shingles("ಬೆಂಗಳೂರು ನಗರದಲ್ಲಿ ಇಂದು ಭಾರಿ ಮಳೆ ಸುರಿಯಿತು")
+
+
+def test_shingles_keep_digits():
+    assert "acme steel 412 35 up" in shingles(MARKET_MON)
+
+
+def test_a_wire_copy_with_an_added_paragraph_and_a_cut_tail_matches():
+    a, b = shingles(strip_dateline(WIRE)), shingles(strip_dateline(COPY))
+    assert min(len(a), len(b)) >= MIN_SHINGLES
+    assert containment(a, b) >= ORIGIN_MIN_CONTAINMENT
+
+
+@pytest.mark.parametrize(("one", "two"), [(HOROSCOPE_MON, HOROSCOPE_TUE), (MARKET_MON, MARKET_TUE)])
+def test_one_template_with_different_content_does_not_match(one, two):
+    a, b = shingles(one), shingles(two)
+    assert min(len(a), len(b)) >= MIN_SHINGLES
+    assert containment(a, b) < ORIGIN_MIN_CONTAINMENT
+
+
+def test_coverage_reports_each_direction():
+    a, b = {"x", "y"}, {"x", "y", "z", "w"}
+    assert coverage(a, b) == (1.0, 0.5)
+    assert containment(a, b) == 1.0
+    assert coverage(set(), b) == (0.0, 0.0)
+
+
+T0 = datetime(2026, 12, 15, 6, 0, tzinfo=UTC)
+
+
+def _cand(text, minutes):
+    return Candidate(uuid.uuid4(), T0 + timedelta(minutes=minutes), shingles(text))
+
+
+def test_pick_origin_takes_the_first_read_root_at_or_above_the_bar():
+    own = shingles(strip_dateline(COPY))
+    later = _cand(strip_dateline(WIRE), 30)
+    first = _cand(strip_dateline(WIRE), 10)
+    unrelated_earlier = _cand(HOROSCOPE_MON, 0)
+    assert pick_origin(own, [later, unrelated_earlier, first]) == first
+
+
+def test_pick_origin_breaks_a_fetched_at_tie_by_id():
+    own = shingles(strip_dateline(COPY))
+    a, b = (Candidate(i, T0, own) for i in sorted([uuid.uuid4(), uuid.uuid4()], reverse=True))
+    assert pick_origin(own, [a, b]) == b
+
+
+def test_under_min_shingles_on_either_side_there_is_no_origin():
+    short = "The council met on Monday and said the new budget would be tabled within the next two weeks."
+    assert len(shingles(short)) < MIN_SHINGLES
+    assert pick_origin(shingles(short), [_cand(short, 0)]) is None
+    full = shingles(strip_dateline(WIRE))
+    part = set(list(full)[: MIN_SHINGLES - 1])  # wholly inside `full`: containment 1.0
+    assert pick_origin(full, [Candidate(uuid.uuid4(), T0, part)]) is None
+    assert pick_origin(part, [Candidate(uuid.uuid4(), T0, full)]) is None

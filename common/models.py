@@ -110,6 +110,7 @@ class RawItem(TimestampMixin, Base):
 
 class Article(TimestampMixin, Base):
     __tablename__ = "articles"
+    __table_args__ = (CheckConstraint("origin_id <> id", name="ck_articles_origin_not_self"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     raw_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("raw_items.id"), nullable=False)
@@ -121,6 +122,9 @@ class Article(TimestampMixin, Base):
     gist_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
     # What the fetched page says about itself: canonical URL, dates, author, outbound links (enrichment/fulltext.py).
     meta: Mapped[dict | None] = mapped_column(JSONB)
+    # The root whose text this article copies (T-014, enrichment/origin.py): a star, so a
+    # root's own origin_id is NULL. Written once, at insert.
+    origin_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("articles.id", ondelete="SET NULL"))
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

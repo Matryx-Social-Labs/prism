@@ -218,6 +218,10 @@ class Settings(BaseSettings):
     # fulltext_fetch_quality, stores today's text) | on (the page's JSON-LD articleBody
     # before trafilatura's text, a site's measured furniture lines removed).
     prism_fetch_quality: Literal["off", "shadow", "on"] = "off"
+    # Another outlet's copy of a text Prism already read (T-014; enrichment/origin): off |
+    # shadow (stores articles.origin_id, logs origin_detected, the model still runs).
+    # `on` (reuse the origin's extraction) comes with phase 2.
+    prism_origin: Literal["off", "shadow"] = "off"
     # How correlation matches (correlation/consumer): legacy judges under the
     # match-or-create lock; optimistic judges outside it and re-checks rivals
     # (event_memberships.seq) under it. Turn PRISM_RECORD_MERGE=live on first.
