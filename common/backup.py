@@ -48,6 +48,7 @@ CLAIM_MARGIN_S = 80 * 60  # counting, listing and the counts upload, around the 
 CLAIM_S = DUMP_TIMEOUT_S + CLAIM_MARGIN_S  # outlives a whole run; a run that fails frees it at once
 DONE_S = 24 * 3600
 OVERDUE = timedelta(hours=30)
+FIRST_EMPTY_KEY = "backup:first_empty_at"  # no expiry: when an empty bucket was first seen
 TAIL_CHARS = 500
 _SECRET_KEYS = ("PGPASSWORD", "RCLONE_CONFIG_R2_ACCESS_KEY_ID", "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY")
 
@@ -224,11 +225,25 @@ async def run_backup(remote: str, env: dict[str, str]) -> dict:
     return {"stem": stem, "bytes": size, "seconds": round(time.monotonic() - started, 1), "tables": len(counts)}
 
 
+async def _first_empty_at() -> datetime | None:
+    """When the bucket was first seen with no backup, or None when Redis cannot say."""
+    # shortcut: a wiped Redis restarts the 30 h once while the bucket is still empty; keep the time in the bucket if that ever matters
+    try:
+        await get_redis().set(FIRST_EMPTY_KEY, _now().isoformat(), nx=True)
+        return datetime.fromisoformat(await get_redis().get(FIRST_EMPTY_KEY))
+    except Exception:  # noqa: BLE001 — unknown is treated as long ago: alert, never stay silent
+        logger.exception("backup_first_empty_unknown")
+        return None
+
+
 async def alert_if_overdue(remote: str, env: dict[str, str]) -> None:
     """Email the founders when the newest counts file is older than OVERDUE, or there is
-    none: a night killed mid-dump by a deploy sends no backup_failed of its own."""
+    none 30 hours after an empty bucket was first seen (2026-12-14: the switch-on day
+    alerted before any backup was due). A night killed mid-dump by a deploy sends no
+    backup_failed of its own."""
     newest = await newest_counts(remote, env)
-    if newest and _now() - counts_time(newest) <= OVERDUE:
+    since = counts_time(newest) if newest else await _first_empty_at()
+    if since and _now() - since <= OVERDUE:
         return
     logger.warning("backup_overdue", newest=newest)
     await notify("backup_overdue", "No database backup in 30 hours",

@@ -66,7 +66,7 @@ async def test_not_modified_fetch_does_not_parse_or_persist(monkeypatch):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         count = await rss._collect_one(
             client, rss.FeedSpec("test", "https://example.test/feed"),
-            asyncio.Semaphore(1),
+            asyncio.Semaphore(1), [],
         )
     assert count == 0
     assert saved[-1]["rss_last_status"] == 304
@@ -101,7 +101,7 @@ async def test_successful_fetch_persists_and_updates_validators(monkeypatch):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         count = await rss._collect_one(
             client, rss.FeedSpec("test", "https://example.test/feed"),
-            asyncio.Semaphore(1),
+            asyncio.Semaphore(1), [],
         )
     assert count == 1 and persisted[0].external_id == "one"
     assert saved[-1]["rss_etag"] == '"v2"'
@@ -116,21 +116,25 @@ LAST_DELIVERY = "2026-12-08T02:33:00+00:00"
 
 
 class _Feed:
-    """One source's watermark row, a feed that answers `answer` (a status, or an
-    exception to raise), and the founder alerts sent."""
+    """Sources' watermark rows, feeds that answer `answer` (a status, an exception to
+    raise, or a dict of either by url), polled by a whole collection pass, and the
+    founder alerts sent and cleared."""
 
-    def __init__(self, monkeypatch, watermark: dict | None = None, answer=403, body: str | None = None):
-        self.wm = dict(watermark or {"rss_last_success_at": LAST_DELIVERY})
+    def __init__(self, monkeypatch, watermark: dict | None = None, answer=403, body: str | None = None,
+                 urls: tuple[str, ...] = ("https://example.test/feed",)):
+        self.specs = [rss.FeedSpec("test" if i == 0 else f"test{i}", url) for i, url in enumerate(urls)]
+        self.wms = {s.slug: dict(watermark or {"rss_last_success_at": LAST_DELIVERY}) for s in self.specs}
         self.answer = answer
         self.body = FEED_XML if body is None else body
         self.fetches = 0
         self.alerts: list[tuple] = []
+        self.cleared: list[str] = []
 
-        async def get(_slug):
-            return dict(self.wm)
+        async def get(slug):
+            return dict(self.wms[slug])
 
-        async def save(_slug, value):
-            self.wm = dict(value)
+        async def save(slug, value):
+            self.wms[slug] = dict(value)
 
         async def persist(envelopes):
             return len(envelopes)
@@ -139,28 +143,45 @@ class _Feed:
             self.alerts.append((key, subject, body, every_hours))
             return True
 
+        async def clear(key):
+            self.cleared.append(key)
+
+        async def feeds():
+            return self.specs
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            self.fetches += 1
+            answer = self.answer.get(str(request.url)) if isinstance(self.answer, dict) else self.answer
+            if isinstance(answer, Exception):
+                raise answer
+            return httpx.Response(answer, text=self.body if answer == 200 else "", request=request)
+
         monkeypatch.setattr(rss, "get_watermark", get)
         monkeypatch.setattr(rss, "set_watermark", save)
         monkeypatch.setattr(rss, "persist_envelopes", persist)
+        monkeypatch.setattr(rss, "_enabled_feeds", feeds)
+        monkeypatch.setattr(rss, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
         monkeypatch.setattr(alerts, "notify", notify)
+        monkeypatch.setattr(alerts, "clear", clear)
         # A fresh logger: the module's own would be pinned by the first test to use
         # it and break capture_logs in every later test.
         monkeypatch.setattr(rss, "logger", structlog.get_logger("test_rss"))
 
-    async def poll(self) -> int:
-        async def handler(request: httpx.Request) -> httpx.Response:
-            self.fetches += 1
-            if isinstance(self.answer, Exception):
-                raise self.answer
-            return httpx.Response(self.answer, text=self.body if self.answer == 200 else "", request=request)
+    @property
+    def wm(self) -> dict:
+        return self.wms["test"]
 
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await rss._collect_one(client, rss.FeedSpec("test", "https://example.test/feed"),
-                                          asyncio.Semaphore(1))
+    @wm.setter
+    def wm(self, value: dict):
+        self.wms["test"] = value
+
+    async def poll(self) -> int:
+        return await rss.collect()
 
     def rewind(self, minutes: int):
-        checked = datetime.fromisoformat(self.wm["rss_last_checked_at"]) - timedelta(minutes=minutes)
-        self.wm = {**self.wm, "rss_last_checked_at": checked.isoformat()}
+        for slug, wm in self.wms.items():
+            checked = datetime.fromisoformat(wm["rss_last_checked_at"]) - timedelta(minutes=minutes)
+            self.wms[slug] = {**wm, "rss_last_checked_at": checked.isoformat()}
 
 
 def _loud_failures(logs) -> list:
@@ -182,7 +203,7 @@ async def test_a_feed_is_refused_once_after_twelve_failed_polls(monkeypatch, ans
     assert refused[0]["last_success_at"] == LAST_DELIVERY
     assert refused[0]["error"] == feed.wm["rss_last_error"] and refused[0]["error"]
     [(key, _subject, body, every)] = feed.alerts
-    assert key == "feed_refused:test" and every == 24
+    assert key == "feed_refused:example.test" and every == 24
     assert "test" in body and str(rss.FEED_REFUSED_AFTER) in body and LAST_DELIVERY in body
     assert feed.wm["rss_fail_count"] == rss.FEED_REFUSED_AFTER and feed.fetches == rss.FEED_REFUSED_AFTER
 
@@ -199,7 +220,7 @@ async def test_a_refused_feed_is_asked_again_only_every_thirty_minutes(monkeypat
         feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
         await feed.poll()
     assert feed.fetches == rss.FEED_REFUSED_AFTER + 1
-    assert [a[0] for a in feed.alerts] == ["feed_refused:test"]
+    assert [a[0] for a in feed.alerts] == ["feed_refused:example.test"]
     assert not [x for x in logs if x["event"] == "feed_refused"]
     assert _loud_failures(logs) == []
     assert feed.wm["rss_fail_count"] == rss.FEED_REFUSED_AFTER + 1
@@ -293,3 +314,92 @@ async def test_a_broken_alert_path_does_not_break_the_poll(monkeypatch):
         assert await feed.poll() == 0
     assert [x["log_level"] for x in logs if x["event"] == "feed_alert_failed"] == ["error"]
     assert feed.wm["rss_fail_count"] == rss.FEED_REFUSED_AFTER
+
+
+# ── One email per host, and a word when it clears (T-025-e): 2026-12-14 sent one email per
+# feed for three feeds of one host, then nothing when they came back.
+
+HOST_A = ("https://example.test/a", "https://example.test/b", "https://example.test/c")
+
+
+def _refused_long_ago(fails: int = rss.FEED_REFUSED_AFTER, **extra) -> dict:
+    return {"rss_fail_count": fails, "rss_last_checked_at": "2026-12-08T03:00:00+00:00", **extra}
+
+
+@pytest.mark.asyncio
+async def test_three_feeds_on_one_host_refused_in_one_pass_send_one_email_naming_all_three(monkeypatch):
+    feed = _Feed(monkeypatch, urls=HOST_A)
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        await feed.poll()
+    [(key, subject, body, every)] = feed.alerts
+    assert key == "feed_refused:example.test" and every == 24 and "example.test" in subject
+    assert [line.split(":")[0] for line in body.splitlines()[-3:]] == ["test", "test1", "test2"]
+    assert body.count(f"{rss.FEED_REFUSED_AFTER} polls failed in a row") == 3 and "403" in body
+
+
+@pytest.mark.asyncio
+async def test_feeds_on_two_hosts_send_two_emails(monkeypatch):
+    feed = _Feed(monkeypatch, urls=("https://example.test/a", "https://example.org/b"))
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        await feed.poll()
+    assert sorted(a[0] for a in feed.alerts) == ["feed_refused:example.org", "feed_refused:example.test"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("since, told", [(timedelta(hours=26, minutes=5), "26 h 5 min"), (None, "unknown")])
+async def test_a_refused_feed_that_answers_again_sends_one_recovered_email_with_its_down_time(
+        monkeypatch, since, told):
+    last = {"rss_last_success_at": (datetime.now(UTC) - since).isoformat()} if since else {}
+    feed = _Feed(monkeypatch, _refused_long_ago(**last), answer=200)
+    await feed.poll()
+    [(key, _subject, body, every)] = feed.alerts
+    assert key == "feed_recovered:example.test" and every == 1
+    assert f"test: down {told}" in body
+    assert feed.cleared == ["feed_refused:example.test"]  # the incident is over: a new refusal is told
+
+
+@pytest.mark.asyncio
+async def test_a_feed_that_failed_fewer_than_twelve_polls_recovers_without_an_email(monkeypatch):
+    feed = _Feed(monkeypatch, _refused_long_ago(rss.FEED_REFUSED_AFTER - 1), answer=200)
+    await feed.poll()
+    assert feed.alerts == [] and feed.cleared == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sibling", ["fails-again", "resting"])
+async def test_a_recovery_keeps_the_refusal_window_while_a_sibling_on_the_host_is_still_refused(
+        monkeypatch, sibling):
+    feed = _Feed(monkeypatch, _refused_long_ago(), answer={HOST_A[0]: 200, HOST_A[1]: 403}, urls=HOST_A[:2])
+    if sibling == "resting":
+        feed.wms["test1"] = {**feed.wms["test1"], "rss_last_checked_at": datetime.now(UTC).isoformat()}
+    await feed.poll()
+    assert "feed_recovered:example.test" in [a[0] for a in feed.alerts]
+    assert feed.cleared == []
+
+
+@pytest.mark.asyncio
+async def test_replay_2026_12_14_three_feeds_of_one_host_send_one_refusal_and_one_recovery(monkeypatch):
+    """09:59-10:54 UTC: timesofindia, toi_delhi and toi_mumbai (one host) each sent an email,
+    then came back with no word. Through the real notify and its Redis throttle."""
+    from common.config import get_settings
+    from tests.test_budget_alerts import _Redis, _Sender
+
+    notify, clear = alerts.notify, alerts.clear
+    feed = _Feed(monkeypatch, urls=HOST_A)
+    redis, sender = _Redis(), _Sender()
+    monkeypatch.setattr(alerts, "notify", notify)
+    monkeypatch.setattr(alerts, "clear", clear)
+    monkeypatch.setattr(alerts, "get_redis", lambda: redis)
+    monkeypatch.setattr(alerts, "get_email_sender", lambda: sender)
+    monkeypatch.setattr(get_settings(), "prism_admin_emails", "a@x.test")
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        await feed.poll()
+    for _ in range(2):  # refused, retried every 30 minutes, still refused
+        feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
+        await feed.poll()
+    feed.answer = 200
+    feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
+    await feed.poll()
+    assert [subject for _to, subject in sender.sent] == [
+        "[Prism] Feeds refused by example.test", "[Prism] Feeds on example.test answer again"]
+    assert "alert:feed_refused:example.test" not in redis.keys

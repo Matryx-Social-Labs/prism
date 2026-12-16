@@ -170,7 +170,7 @@ async def test_collect_requests_only_enabled_rows(monkeypatch):
     on, off = f"t_on_{uuid.uuid4().hex[:8]}", f"t_off_{uuid.uuid4().hex[:8]}"
     asked: list[str] = []
 
-    async def record(client, spec, semaphore):
+    async def record(client, spec, semaphore, incidents):
         asked.append(spec.slug)
         return 0
 
@@ -198,8 +198,8 @@ async def test_a_row_added_with_no_watermark_is_collected_on_the_next_cycle(monk
     slug = f"t_new_{uuid.uuid4().hex[:8]}"
     real = rss._collect_one
 
-    async def only_ours(client, spec, semaphore):
-        return await real(client, spec, semaphore) if spec.slug == slug else 0
+    async def only_ours(client, spec, semaphore, incidents):
+        return await real(client, spec, semaphore, incidents) if spec.slug == slug else 0
 
     async def no_publish(*a, **k):
         return "1-0"

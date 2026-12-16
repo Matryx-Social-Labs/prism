@@ -12,6 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import feedparser
@@ -104,9 +105,13 @@ def _resting(watermark: dict) -> bool:
     return since < timedelta(minutes=FEED_REFUSED_RETRY_MINUTES)
 
 
-async def _refused(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
-    """Log the refusal once per outage; ask for the alert on every failed poll
-    (notify's throttle sends one a day, and one call is lost while Redis is down)."""
+def _host(spec: FeedSpec) -> str:
+    return urlparse(spec.url).hostname or spec.slug
+
+
+def _refused(spec: FeedSpec, watermark: dict, exc: Exception) -> str:
+    """Log the refusal once per outage; the feed's line for this pass's email (asked for
+    on every failed poll: notify's throttle sends one a day per host)."""
     fails = watermark["rss_fail_count"]
     status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
     last = watermark.get("rss_last_success_at")
@@ -115,25 +120,50 @@ async def _refused(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
                      error=watermark.get("rss_last_error"))
     else:
         logger.debug("rss_fetch_failed", feed=spec.slug, status=status, fail_count=fails)
-    await alerts.notify(
-        f"feed_refused:{spec.slug}",
-        f"Feed {spec.slug} has failed {fails} polls in a row",
-        f"The {spec.slug} feed has failed {fails} consecutive polls (last status: {status or 'no response'}). "
-        f"It last delivered at {last or 'an unknown time'}. It is now asked every {FEED_REFUSED_RETRY_MINUTES} "
-        "minutes, and a recovery is logged as feed_recovered.",
-        every_hours=24,
-    )
+    return (f"{spec.slug}: {fails} polls failed in a row (last status: {status or 'no response'}), "
+            f"last delivered at {last or 'an unknown time'}, "
+            f"last error: {' '.join(str(watermark.get('rss_last_error')).split())}")  # one line a feed
 
 
-def _log_recovery(spec: FeedSpec, watermark: dict) -> None:
+def _recovery(spec: FeedSpec, watermark: dict) -> str | None:
+    """The feed's line for this pass's recovered email, when it had been refused."""
     fails = int(watermark.get("rss_fail_count") or 0)
-    if fails >= FEED_REFUSED_AFTER:
-        logger.info("feed_recovered", feed=spec.slug, fail_count=fails,
-                    last_success_at=watermark.get("rss_last_success_at"))
+    if fails < FEED_REFUSED_AFTER:
+        return None
+    last = watermark.get("rss_last_success_at")
+    logger.info("feed_recovered", feed=spec.slug, fail_count=fails, last_success_at=last)
+    if not last:
+        return f"{spec.slug}: down unknown, {fails} polls failed"
+    minutes = int((datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds() // 60)
+    return f"{spec.slug}: down {minutes // 60} h {minutes % 60} min, {fails} polls failed"
 
 
-async def _record_failure(spec: FeedSpec, watermark: dict, exc: Exception) -> None:
-    """A failed fetch: count it, keep the last good validators, and say so once."""
+async def _tell(incidents: list[tuple[str, str, str]]) -> None:
+    """One email per host and kind for a pass's (kind, host, line) incidents: 2026-12-14
+    sent one per feed for three feeds of one host, and nothing when they came back."""
+    still_refused = {host for kind, host, _ in incidents if kind != "recovered"}
+    for kind, host in sorted({(kind, host) for kind, host, _ in incidents if kind != "resting"}):
+        lines = "\n".join(line for k, h, line in incidents if (k, h) == (kind, host))
+        try:
+            if kind == "refused":
+                await alerts.notify(
+                    f"feed_refused:{host}", f"Feeds refused by {host}",
+                    f"These feeds have failed at least {FEED_REFUSED_AFTER} polls in a row. Each is now asked "
+                    f"every {FEED_REFUSED_RETRY_MINUTES} minutes, and a recovery is emailed.\n\n{lines}",
+                    every_hours=24,
+                )
+                continue
+            if host not in still_refused:
+                await alerts.clear(f"feed_refused:{host}")  # the incident is over: a new one is told
+            await alerts.notify(f"feed_recovered:{host}", f"Feeds on {host} answer again",
+                                f"These refused feeds fetched again:\n\n{lines}", every_hours=1)
+        except Exception:
+            logger.exception("feed_alert_failed", host=host)
+
+
+async def _record_failure(spec: FeedSpec, watermark: dict, exc: Exception) -> str | None:
+    """A failed fetch: count it, keep the last good validators, and say so once. The
+    refusal's line when the feed is refused."""
     # A feed failure is isolated from the other 26 concurrent requests.
     # Keep the last good validators and expose when/why this source failed.
     watermark = dict(watermark)
@@ -147,22 +177,21 @@ async def _record_failure(spec: FeedSpec, watermark: dict, exc: Exception) -> No
     except Exception:
         logger.exception("rss_watermark_failed", feed=spec.slug)
     if watermark["rss_fail_count"] >= FEED_REFUSED_AFTER:
-        try:
-            await _refused(spec, watermark, exc)
-        except Exception:
-            logger.exception("feed_alert_failed", feed=spec.slug)
-        return
+        return _refused(spec, watermark, exc)
     if isinstance(exc, httpx.HTTPStatusError):
         # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
         logger.warning("rss_fetch_failed", feed=spec.slug, status=exc.response.status_code,
                        host=exc.request.url.host)
     else:
         logger.exception("rss_fetch_failed", feed=spec.slug)
+    return None
 
 
 async def _collect_one(
     client: httpx.AsyncClient, spec: FeedSpec, semaphore: asyncio.Semaphore,
+    incidents: list[tuple[str, str, str]],
 ) -> int:
+    """Poll one feed; a refusal or recovery is added to the pass's `incidents`."""
     async with semaphore:
         try:
             watermark = await get_watermark(spec.slug)
@@ -172,6 +201,7 @@ async def _collect_one(
             logger.exception("rss_watermark_read_failed", feed=spec.slug)
             return 0
         if _resting(watermark):
+            incidents.append(("resting", _host(spec), spec.slug))
             return 0
         # Only the fetch and the parse count against the feed.
         try:
@@ -184,9 +214,11 @@ async def _collect_one(
                 if not parsed.entries and (parsed.bozo or not parsed.get("version")):
                     raise ValueError(f"not a feed (HTTP {response.status_code})")
         except Exception as exc:
-            await _record_failure(spec, watermark, exc)
+            if line := await _record_failure(spec, watermark, exc):
+                incidents.append(("refused", _host(spec), line))
             return 0
-        _log_recovery(spec, watermark)
+        if line := _recovery(spec, watermark):
+            incidents.append(("recovered", _host(spec), line))
         if response.status_code == 304:
             try:
                 await set_watermark(spec.slug, _response_watermark(watermark, response))
@@ -285,9 +317,11 @@ async def collect() -> int:
             every_hours=24,
         )
         return 0
+    incidents: list[tuple[str, str, str]] = []  # (refused | resting | recovered, host, line)
     async with _client() as client:
         semaphore = asyncio.Semaphore(RSS_CONCURRENCY)
-        inserted = await asyncio.gather(*(_collect_one(client, spec, semaphore) for spec in feeds))
+        inserted = await asyncio.gather(*(_collect_one(client, spec, semaphore, incidents) for spec in feeds))
+    await _tell(incidents)
     return sum(inserted)
 
 
