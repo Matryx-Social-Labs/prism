@@ -47,7 +47,6 @@ from enrichment.origin import (
     find_candidates,
     shingles,
     strip_dateline,
-    wire_of,
 )
 from tools.gold_attaches import kappa
 
@@ -237,8 +236,8 @@ async def sample(out: Path, days: int, walk: int, seed: int) -> None:
                 continue
             try:
                 async with factory() as s:
-                    cands = await find_candidates(s, art["raw_item_id"], art["title"] or "", wire_of(text, art["author"]),
-                                                  MAX_EXTRACT_CHARS, as_of=art["fetched_at"])
+                    cands = await find_candidates(s, art["raw_item_id"], art["title"] or "", MAX_EXTRACT_CHARS,
+                                                  as_of=art["fetched_at"])
             except SQLAlchemyError as exc:
                 failed += 1
                 print(f"candidate query failed ({type(exc).__name__}); article skipped")

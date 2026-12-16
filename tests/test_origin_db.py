@@ -10,6 +10,7 @@ import pytest_asyncio
 from sqlalchemy import text
 
 import enrichment.consumer as ec
+from common import timings
 from common.config import get_settings
 from common.db import session_scope
 from enrichment.origin import ORIGIN_MIN_CONTAINMENT, find_candidates
@@ -128,13 +129,9 @@ async def _article(
     return aid
 
 
-async def _found(
-    title: str, wire: str | None = None, raw_item_id: uuid.UUID | None = None, as_of=None
-) -> list:
+async def _found(title: str, raw_item_id: uuid.UUID | None = None, as_of=None) -> list:
     async with session_scope() as s:
-        return await find_candidates(
-            s, raw_item_id or uuid.uuid4(), title, wire, ec.MAX_EXTRACT_CHARS, as_of=as_of
-        )
+        return await find_candidates(s, raw_item_id or uuid.uuid4(), title, ec.MAX_EXTRACT_CHARS, as_of=as_of)
 
 
 async def _origin_of(rid: uuid.UUID):
@@ -154,17 +151,11 @@ async def test_a_root_is_found_by_a_similar_title(made):
     assert len(found[0].shingles) >= 40
 
 
-async def test_a_root_opening_on_the_same_wire_is_found_without_a_similar_title(made):
+async def test_a_root_opening_on_the_same_wire_is_not_a_candidate_without_a_similar_title(made):
+    """Title similarity is the only gate: a wire-head branch added ~3% of matches and read every text in the window."""
     await _require_db()
-    root = await _article(made, OTHER_TITLE)
-    assert [c.id for c in await _found(TITLE, "PTI")] == [root]
-    assert await _found(TITLE) == [], "no wire on the new article: the head is not a reason"
-
-
-async def test_another_wires_head_alone_is_not_a_candidate(made):
-    await _require_db()
-    await _article(made, OTHER_TITLE, ROOT.replace("(PTI)", "(ANI)"))
-    assert await _found(TITLE, "PTI") == []
+    await _article(made, OTHER_TITLE)
+    assert await _found(TITLE) == []
 
 
 async def test_its_own_raw_item_old_articles_copies_and_short_texts_are_not_candidates(made):
@@ -220,7 +211,7 @@ async def test_shadow_stores_the_origin_and_still_calls_the_model(made, monkeypa
     root = await _article(made, TITLE)
     rid = await _raw(made, TITLE)
     seen = _stub(monkeypatch, text=COPY)
-    logged = []
+    logged, timed = [], []
     monkeypatch.setattr(
         ec,
         "logger",
@@ -230,9 +221,15 @@ async def test_shadow_stores_the_origin_and_still_calls_the_model(made, monkeypa
         ),
     )
 
+    async def _observe(name, ms):
+        timed.append(name)
+
+    monkeypatch.setattr(timings, "observe", _observe)
+
     await ec.handle_classified_item({"raw_item_id": str(rid)})
 
     assert await _origin_of(rid) == root
+    assert timed.count("origin.detect") == 1, "detection is timed on the pipeline page"
     assert seen["extract"] == 1, "shadow changes no spend"
     (line,) = [kw for event, kw in logged if event == "origin_detected"]
     assert line["origin_id"] == str(root) and line["wire"] is None

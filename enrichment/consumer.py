@@ -447,8 +447,8 @@ async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, articl
         return None
     wire = wire_of(text, (article_meta or {}).get("author"))
     try:
-        async with session_scope() as session:
-            candidates = await find_candidates(session, raw_item_id, title, wire, MAX_EXTRACT_CHARS)
+        async with timings.timed("origin.detect"), session_scope() as session:
+            candidates = await find_candidates(session, raw_item_id, title, MAX_EXTRACT_CHARS)
     except (SQLAlchemyError, OSError) as exc:
         logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id), error=str(exc)[:300])
         return None

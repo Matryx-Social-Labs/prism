@@ -102,18 +102,15 @@ async def find_candidates(
     session: AsyncSession,
     raw_item_id: uuid.UUID,
     title: str,
-    wire: str | None,
     chars: int,
     as_of: datetime | None = None,
 ) -> list[Candidate]:
-    """Roots read in the last 48 h whose title is like this one, or, when this article
-    carries a wire, whose text opens on that same wire's dateline. Best title first, so
+    """Roots read in the last 48 h whose title is like this one. Best title first, so
     the closest match survives the limit. `chars` bounds the text the way the caller
-    bounds its own. A scan of ~48 h of articles: no index on article titles or time.
+    bounds its own. ix_articles_fetched_at serves the window; titles are compared row by row.
 
     `as_of` (tools/gold_origin): the 48 h read before that time instead, roots or not —
     which were roots then is unknown, and no origin_id need exist where it samples."""
-    tags = "|".join(tag for tag, name in _WIRES.items() if name == wire)
     window = (
         "a.fetched_at >= now() - make_interval(hours => :hours) AND a.origin_id IS NULL"
         if as_of is None
@@ -128,7 +125,7 @@ async def find_candidates(
             WHERE {window}
               AND a.raw_item_id <> :rid
               AND a.word_count >= :min_words
-              AND (similarity(ri.title, :title) >= :min_sim OR a.clean_text ~* :wire_head)
+              AND similarity(ri.title, :title) >= :min_sim
             ORDER BY sim DESC, a.fetched_at, a.id
             LIMIT :limit
             """
@@ -141,8 +138,6 @@ async def find_candidates(
             # A lower bound: 40 shingles need 44 words, and split() can count fewer words than _words.
             "min_words": MIN_SHINGLES,
             "min_sim": CANDIDATE_MIN_TITLE_SIMILARITY,
-            # NULL when this article carries no wire: the OR is then never true on the head.
-            "wire_head": rf"^\s*[^\n]{{0,{DATELINE_MAX_CHARS}}}\((?:{tags})\)" if tags else None,
             "limit": CANDIDATE_LIMIT,
             **({} if as_of is None else {"as_of": as_of}),
         },

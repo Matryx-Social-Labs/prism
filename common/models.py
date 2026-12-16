@@ -110,7 +110,10 @@ class RawItem(TimestampMixin, Base):
 
 class Article(TimestampMixin, Base):
     __tablename__ = "articles"
-    __table_args__ = (CheckConstraint("origin_id <> id", name="ck_articles_origin_not_self"),)
+    __table_args__ = (
+        CheckConstraint("origin_id <> id", name="ck_articles_origin_not_self"),
+        Index("ix_articles_fetched_at", "fetched_at"),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     raw_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("raw_items.id"), nullable=False)
