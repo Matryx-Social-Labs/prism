@@ -71,6 +71,8 @@ def test_flag_off_hides_the_fact_fields_and_their_defs(monkeypatch):
 
     shared = schema["$defs"]["SharedExtraction"]["properties"]
     assert not FACT_FIELDS & set(shared)
+    assert not {"identifiers", "figures", "place", "form"} & set(shared)  # spelled out: FACT_FIELDS could shrink
+    assert "name_en" not in json.dumps(schema)  # the place's English name rides only inside Place
     assert not {"Identifier", "Figure", "Place", "ExtractedImpact"} & set(schema["$defs"])
     assert _refs(schema) <= set(schema["$defs"])
 

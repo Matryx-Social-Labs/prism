@@ -122,11 +122,25 @@ def pick(pairs: list[tuple[dict, dict]], per_cell: int, rng: random.Random) -> l
     return picked
 
 
+# A spreadsheet runs a cell opening with one of these; titles and spans are the publisher's. A quote in
+# front makes it text; a cell already opening with quotes before one gets one more, so reading strips exactly one.
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _quoted(value: object) -> str:
+    s = "" if value is None else str(value)
+    return f"'{s}" if s.lstrip("'").startswith(FORMULA_START) else s
+
+
+def _unquoted(s: str) -> str:
+    return s[1:] if s.startswith("'") and s.lstrip("'").startswith(FORMULA_START) else s
+
+
 def _write_csv(path: Path, rows: list[dict]) -> None:
     with path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
-        w.writerows(rows)
+        w.writerows({k: _quoted(v) for k, v in r.items()} for r in rows)
 
 
 def sheet(out_dir: Path, per_cell: int, force: bool) -> int:
@@ -163,7 +177,7 @@ def sheet(out_dir: Path, per_cell: int, force: bool) -> int:
 def read_sheet(path: Path) -> list[dict]:
     """Rows with answers parsed to y / n / u / None; any other value raises, naming row and column."""
     with path.open(newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
+        rows = [{k: _unquoted(v) if isinstance(v, str) else v for k, v in r.items()} for r in csv.DictReader(f)]
     for row in rows:
         for col in ANSWER_FIELDS:
             v = (row.get(col) or "").strip().lower()

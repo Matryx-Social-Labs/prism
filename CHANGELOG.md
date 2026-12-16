@@ -9,9 +9,11 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - `tools/bench_extract_facts.py` (sample, run, report) prices the fields behind `PRISM_EXTRACT_FACTS`
   (identifiers, figures, place, form) against production's schema on the same articles, with a second
   production arm as the noise floor; `tools/gold_extract_facts.py` writes blind label sheets and scores them.
-- The final run (2026-12-16, 247 feed articles + 43 urls, 917 calls, USD 0.72) failed the pass rule: kept
-  quotes per article fell to 0.80-0.85 of production (the rule is 0.95), and the fields cost about 15% more
-  an article (the gate is 10%). The figures are in docs/ML-EVALUATION.md.
+- The final run (2026-12-16, 247 feed articles + 43 urls, 917 calls, USD 0.72) failed the pass rule on
+  quotes: kept quotes per article fell to 0.80-0.85 of today's (the rule is 0.95). On cost, the figure fixed
+  in advance (every pair) was +7%, under the +10% gate, but only because the off arm drew four runaway replies
+  and the on arm none; on the pairs with no reply cut at the cap the fields cost about 15% more an article.
+  The figures are in docs/ML-EVALUATION.md.
 - `PRISM_EXTRACT_FACTS` stays off, so nothing served changes: the extraction schema and prompt production
   sends are the same as before.
 

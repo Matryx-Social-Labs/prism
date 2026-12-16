@@ -261,7 +261,8 @@ def _warm_then_raise(n, kw):
 @pytest.mark.asyncio
 async def test_a_raised_call_counts_at_the_ceiling_and_the_budget_stops_the_run(tmp_path, fake):
     fake(_warm_then_raise)
-    runner = _runner(tmp_path, budget=0.025)
+    # a call starts only when its own reserve (CEILING_USD x 3 attempts) still fits: after 3 failures it does not
+    runner = _runner(tmp_path, budget=0.055)
 
     await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=1)
 
@@ -287,19 +288,41 @@ async def test_the_budget_counts_what_earlier_runs_spent(tmp_path, fake):
 
 @pytest.mark.asyncio
 async def test_calls_in_flight_count_against_the_budget(tmp_path, fake):
-    fake(_warm_then_raise)
-    # the warm-up's 0.001, then one call in flight reserves a ceiling per attempt it may make: room for two
-    runner = _runner(tmp_path, budget=0.001 + 1.5 * bench.CEILING_USD * EXTRACT_MAX_RETRIES_GUARDED)
+    reserve = bench.CEILING_USD * EXTRACT_MAX_RETRIES_GUARDED
+    # the warm-up's 0.001, then each call reserves a ceiling per attempt it may make: room for one at a time,
+    # and the second arriving while the first is in flight stops the run
+    runner = _runner(tmp_path, budget=0.001 + 1.5 * reserve)
+    exposure = []  # spent + reserved, seen from inside every paid call
+
+    def reply(n, kw):
+        exposure.append(runner.spent + runner.in_flight * reserve)
+        return _warm_then_raise(n, kw)
+
+    fake(reply)
 
     await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=3)
 
-    assert sum(not r["warmup"] for r in _rows(tmp_path)) == 2
+    assert sum(not r["warmup"] for r in _rows(tmp_path)) == 1
+    assert max(exposure) <= runner.budget
+
+
+@pytest.mark.asyncio
+async def test_a_call_is_not_started_unless_its_own_reserve_fits_the_budget(tmp_path, fake):
+    # Review (PR #309): the check counted only the calls already in flight, never the one starting.
+    llm = fake(lambda n, kw: _resp())
+    runner = _runner(tmp_path, budget=0.05)
+    runner.spent = 0.049
+
+    with bench.captured_usage():
+        row = await runner.call("on", _article(0))
+
+    assert row is None and llm.seen == [] and runner.skipped == {"on": 1}
 
 
 @pytest.mark.asyncio
 async def test_an_unpriced_attempt_counts_at_the_ceiling(tmp_path, fake):
     fake(lambda n, kw: _resp(cached=500, cost=None))
-    runner = _runner(tmp_path, budget=0.025)
+    runner = _runner(tmp_path, budget=0.055)
 
     await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=1)
 
@@ -375,7 +398,7 @@ async def test_a_record_that_fails_never_masks_the_interruption(tmp_path, fake, 
 async def test_a_call_in_flight_reserves_the_ceiling_for_every_attempt_it_may_make(tmp_path, fake):
     # Review (PR #309): one ceiling per call in flight let a retrying call overshoot the budget.
     fake(lambda n, kw: _resp())
-    runner = _runner(tmp_path, budget=bench.CEILING_USD * (EXTRACT_MAX_RETRIES_GUARDED - 0.5))
+    runner = _runner(tmp_path, budget=bench.CEILING_USD * (2 * EXTRACT_MAX_RETRIES_GUARDED - 0.5))
 
     with bench.captured_usage():
         rows = await asyncio.gather(runner.call("on", _article(0)), runner.call("on", _article(1)))
@@ -614,6 +637,20 @@ def test_run_refuses_a_budget_or_ceiling_that_is_not_a_positive_number(flag, val
     with pytest.raises(SystemExit) as e:
         bench.main()
     assert e.value.code == 2 and flag in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "1.5"])
+def test_run_refuses_a_concurrency_that_is_not_a_positive_whole_number(value, monkeypatch, capsys):
+    # Review (PR #309): --concurrency 0 deadlocked on the semaphore after the paid warm-up calls.
+    async def no_run(args):
+        return 0
+
+    monkeypatch.setattr(bench, "run", no_run)
+    monkeypatch.setattr("sys.argv", ["bench", "run", "--arms", "on", "--budget", "1", "--concurrency", value])
+
+    with pytest.raises(SystemExit) as e:
+        bench.main()
+    assert e.value.code == 2 and "--concurrency" in capsys.readouterr().err
 
 
 def test_a_urls_line_without_a_language_names_the_line(tmp_path):

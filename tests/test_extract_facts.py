@@ -572,3 +572,78 @@ def test_a_scaled_amount_is_read_on_the_normalised_span():
     from enrichment.facts import _scaled_amounts
 
     assert _scaled_amounts("5 la\u200bkh") == {500_000}
+
+
+# Typed here independently of enrichment/facts.py::_SCALES, so a mistyped word there fails.
+# A stem (\u0c15\u0c4b\u0c1f, \u0bb2\u0b9f\u0bcd\u0b9a, \u0d06\u0d2f\u0d3f\u0d30) is what the article writes before an attached suffix.
+SCALE_WORDS = {
+    10**7: {"en": ["crore"], "hi": ["\u0915\u0930\u094b\u0921\u093c", "\u0915\u0930\u094b\u0921"], "mr": ["\u0915\u094b\u091f\u0940"], "sa/ne": ["\u0915\u094b\u091f\u093f"], "bn/as": ["\u0995\u09cb\u099f\u09bf"],
+            "or": ["\u0b15\u0b4b\u0b1f\u0b3f"], "gu": ["\u0a95\u0ab0\u0acb\u0aa1"], "pa": ["\u0a15\u0a30\u0a4b\u0a5c"], "kn": ["\u0c95\u0ccb\u0c9f\u0cbf"], "te": ["\u0c15\u0c4b\u0c1f"], "ta": ["\u0b95\u0bcb\u0b9f\u0bbf"],
+            "ml": ["\u0d15\u0d4b\u0d1f\u0d3f"], "ur": ["\u06a9\u0631\u0648\u0691"]},
+    10**5: {"en": ["lakh"], "hi/mr": ["\u0932\u093e\u0916"], "bn": ["\u09b2\u09be\u0996", "\u09b2\u0995\u09cd\u09b7"], "or": ["\u0b32\u0b15\u0b4d\u0b37"], "gu": ["\u0ab2\u0abe\u0a96"], "pa": ["\u0a32\u0a71\u0a16"],
+            "kn": ["\u0cb2\u0c95\u0ccd\u0cb7"], "te": ["\u0c32\u0c15\u0c4d\u0c37"], "ta": ["\u0bb2\u0b9f\u0bcd\u0b9a"], "ml": ["\u0d32\u0d15\u0d4d\u0d37"], "ur": ["\u0644\u0627\u06a9\u06be"]},
+    10**3: {"en": ["thousand"], "hi/mr": ["\u0939\u091c\u093c\u093e\u0930", "\u0939\u091c\u093e\u0930"], "bn": ["\u09b9\u09be\u099c\u09be\u09b0"], "as": ["\u09b9\u09be\u099c\u09be\u09f0"], "or": ["\u0b39\u0b1c\u0b3e\u0b30"],
+            "gu": ["\u0ab9\u0a9c\u0abe\u0ab0"], "pa": ["\u0a39\u0a1c\u0a3c\u0a3e\u0a30", "\u0a39\u0a1c\u0a3e\u0a30"], "kn": ["\u0cb8\u0cbe\u0cb5\u0cbf\u0cb0"], "te": ["\u0c35\u0c47\u0c32", "\u0c35\u0c46\u0c2f\u0c4d\u0c2f"], "ta": ["\u0b86\u0baf\u0bbf\u0bb0"],
+            "ml": ["\u0d06\u0d2f\u0d3f\u0d30"], "ur": ["\u06c1\u0632\u0627\u0631"]},
+    10**2: {"en": ["hundred"]},
+}
+# Each word as a part of a larger amount, so no single number in the span states the quantity
+# ("2 crore" alone passes on its digits): only reading the word as its scale keeps the figure.
+SCALE_SPANS = {10**7: ("2 {} 75 lakh", 27_500_000), 10**5: ("3 crore 40 {}", 34_000_000),
+               10**3: ("7 {} 99", 7_099), 10**2: ("3 thousand 4 {}", 3_400)}
+
+
+def test_the_scale_table_is_the_words_typed_here():
+    from enrichment.facts import _SCALES, _norm
+
+    table = {(s, _norm(w)) for s, words in _SCALES.items() for w in words.split()}
+    typed = {(s, _norm(w)) for s, langs in SCALE_WORDS.items() for words in langs.values() for w in words}
+    assert table == typed
+
+
+@pytest.mark.parametrize(
+    ("scale", "word"), [(s, w) for s, langs in SCALE_WORDS.items() for words in langs.values() for w in words])
+def test_every_scale_word_is_read_as_its_scale(scale, word):
+    template, quantity = SCALE_SPANS[scale]
+    span = template.format(word)
+    shared = _shared(figures=[{"quantity": quantity, "counts": "amount", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"Reported: {span}.")
+
+    assert len(out.figures) == 1, rejects
+
+
+@pytest.mark.parametrize(
+    ("quantity", "span"),
+    [
+        (27_500_000, "2 \u0915\u0930\u094b\u0921\u093c 75 \u0932\u093e\u0916"),  # Latin digits, Indic scale words
+        (27_500_000, "\u0968 crore \u096d\u096b lakh"),  # Devanagari digits, English scale words
+        (7_099, "\u09ed thousand \u09ef\u09ef"),  # Bengali digits, English scale word
+        (26_000_000, "2.5 crore 10 lakh"),  # a decimal part with a scale
+        (205_000, "2 lakhs 5 thousands"),  # an English plural
+    ],
+)
+def test_mixed_digits_and_scale_words_decimals_and_plurals_are_read(quantity, span):
+    shared = _shared(figures=[{"quantity": quantity, "counts": "amount", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"Reported: {span}.")
+
+    assert len(out.figures) == 1, rejects
+
+
+def test_a_decimal_with_a_scale_is_its_full_amount():
+    from enrichment.facts import _scaled_amounts
+
+    assert _scaled_amounts("2.5 crore") == {25_000_000}
+
+
+@pytest.mark.parametrize("span", ["2 thousand 3 hundredth", "2 lakh 3 thousandths"])
+def test_a_word_that_only_starts_like_an_english_scale_word_is_not_one(span):
+    # "hundredth" is an ordinal; an Indic word keeps its attached suffix (\u0c15\u0c4b\u0c1f\u0c4d\u0c32), an English one only a plural s.
+    quantity = 2_300 if "hundredth" in span else 203_000
+    shared = _shared(figures=[{"quantity": quantity, "counts": "x", "span": span}])
+
+    out, rejects = verify_facts(shared, "", f"Reported: {span}.")
+
+    assert out.figures == []
+    assert rejects["figure_quantity_mismatch"] == 1

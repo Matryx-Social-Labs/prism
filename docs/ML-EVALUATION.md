@@ -1353,10 +1353,10 @@ uv run python -m tools.bakeoff_extract --articles <N> --models <ids>
 #   kept quotes per article  on/base 0.802 [0.707, 0.899], on/off 0.848 [0.755, 0.943]; the rule is
 #                            >= 0.95 with the lower bound >= 0.90; noise floor base2/base 1.067
 #                            [0.943, 1.203] (n=128: base2 ran on 128 articles)
-#   cost per article         on/off every pair (the figure the protocol named) 1.066 [0.977, 1.157] n=247;
-#                            the one read is cut-free, 1.146 [1.086, 1.208] n=243 (no reply cut at the cap in
-#                            either arm), about +15% against the +10% gate: off drew 4 runaway replies cut at
-#                            the cap and on none, and 4 against 0 is not evidence that on runs away less.
+#   cost per article         on/off every pair (the figure the protocol named) 1.066 [0.977, 1.157] n=247,
+#                            +7%, under the +10% gate only because off drew 4 runaway replies cut at the cap
+#                            and on none (4 against 0 is not evidence that on runs away less); on the pairs
+#                            with no reply cut at the cap in either arm 1.146 [1.086, 1.208] n=243, about +15%.
 #                            Both are in `report` (its 2,000 resamples give 1.066 [0.979, 1.158] and
 #                            1.146 [1.083, 1.203]; the figures above used 4,000)
 #   prompt cache             full hit on the first attempt, 247 of 247 in base, off and on

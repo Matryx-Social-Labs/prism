@@ -346,8 +346,8 @@ class Runner:
         cut off (Ctrl-C, a cancelled task) is still written and counted, ok=False, before the
         interruption goes on: its attempts may already be paid for."""
         limits = extract_call_limits()
-        # A call in flight may still make every attempt its retries allow, each up to the ceiling.
-        if self.stopped or self.spent + self.in_flight * self.ceiling * limits["max_retries"] >= self.budget:
+        # Each call in flight, this one included, may still make every attempt its retries allow, each up to the ceiling.
+        if self.stopped or self.spent + (self.in_flight + 1) * self.ceiling * limits["max_retries"] > self.budget:
             self.stopped = True
             self.skipped[arm] += 1
             return None
@@ -496,6 +496,13 @@ def _positive(value: str) -> float:
     return x
 
 
+def _count(value: str) -> int:
+    """A whole number above 0: --concurrency 0 waits forever after the paid warm-up calls."""
+    if (n := int(value)) < 1:
+        raise argparse.ArgumentTypeError(f"{value} is not a whole number above 0")
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -512,7 +519,7 @@ def main() -> int:
     r.add_argument("--stratum", nargs="+", choices=["feeds", "urls"])
     r.add_argument("--budget", type=_positive, required=True, help="USD for everything in --dir, earlier runs included; a hard stop")
     r.add_argument("--ceiling", type=_positive, default=CEILING_USD, help="USD a failed or unpriced call counts at")
-    r.add_argument("--concurrency", type=int, default=4)
+    r.add_argument("--concurrency", type=_count, default=4)
     rep = sub.add_parser("report")
     for p in (s, r, rep):
         p.add_argument("--dir", type=Path, default=DEFAULT_DIR)

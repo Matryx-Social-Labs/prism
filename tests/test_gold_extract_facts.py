@@ -175,6 +175,22 @@ def _write(path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
+@pytest.mark.parametrize("text", ["=HYPERLINK(\"https://evil.test\")", "+1", "-3.5 degrees", "@SUM(A1)", "\tx", "\rx",
+                                  "'=already quoted", "'plain quote", "plain"])
+def test_a_publisher_cell_that_a_spreadsheet_would_run_is_written_quoted_and_read_back_as_it_was(tmp_path, text):
+    # Review (PR #309): titles and spans are the publisher's; a cell opening with = + - @ runs as a formula.
+    path = tmp_path / "sheet.csv"
+    row = {**dict.fromkeys(gx.COLUMNS, ""), "n": "1", "title": text, "span": text}
+
+    gx._write_csv(path, [row])
+    gx._write_csv(path, gx.read_sheet(path))  # the audit writes rows it read: never quoted twice
+
+    cell = _sheet_rows(path)[0]["title"]
+    assert cell == (f"'{text}" if text.lstrip("'")[:1] in ("=", "+", "-", "@", "\t", "\r") else text)
+    back = gx.read_sheet(path)[0]
+    assert (back["title"], back["span"]) == (text, text)
+
+
 def test_the_audit_holds_every_n_and_a_random_draw_of_correct_kept_rows_per_kind(tmp_path):
     y3 = {"quantity_ok": "y", "unit_ok": "y", "counts_ok": "y"}
     specs = ([_ident("y", note="model says")] * 30 + [_ident("n")] * 3 + [_ident("u")]
