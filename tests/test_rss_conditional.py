@@ -9,6 +9,7 @@ from structlog.testing import capture_logs
 
 import ingestion.rss as rss
 from common import alerts
+from tests.test_rss_clock12 import _Frozen
 
 
 def test_conditional_headers_use_last_successful_validators():
@@ -326,6 +327,15 @@ def _refused_long_ago(fails: int = rss.FEED_REFUSED_AFTER, **extra) -> dict:
     return {"rss_fail_count": fails, "rss_last_checked_at": "2026-12-08T03:00:00+00:00", **extra}
 
 
+FROZEN_NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+
+
+def _freeze_clock(monkeypatch) -> None:
+    """rss reads one fixed now: a down time against the real clock grew with the time since collection."""
+    monkeypatch.setattr(_Frozen, "now_at", FROZEN_NOW)
+    monkeypatch.setattr(rss, "datetime", _Frozen)
+
+
 @pytest.mark.asyncio
 async def test_three_feeds_on_one_host_refused_in_one_pass_send_one_email_naming_all_three(monkeypatch):
     feed = _Feed(monkeypatch, urls=HOST_A)
@@ -347,13 +357,14 @@ async def test_feeds_on_two_hosts_send_two_emails(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("since, told", [
-    ((datetime.now(UTC) - timedelta(hours=26, minutes=5)).isoformat(), "26 h 5 min"),
+    ((FROZEN_NOW - timedelta(hours=26, minutes=5)).isoformat(), "26 h 5 min"),
     (None, "unknown"),  # already failing when the first-failure time was first recorded
     ("not a time", "unknown"),
     ("2026-12-08T02:33:00", "unknown"),  # naive: cannot be subtracted from an aware now
 ], ids=["known", "missing", "malformed", "naive"])
 async def test_a_refused_feed_that_answers_again_sends_one_recovered_email_with_its_down_time(
         monkeypatch, since, told):
+    _freeze_clock(monkeypatch)
     first = {"rss_first_failed_at": since} if since else {}
     feed = _Feed(monkeypatch, _refused_long_ago(**first), answer=200)
     await feed.poll()
@@ -367,7 +378,8 @@ async def test_a_refused_feed_that_answers_again_sends_one_recovered_email_with_
 @pytest.mark.asyncio
 async def test_the_down_time_runs_from_the_first_failed_poll_not_the_last_delivery(monkeypatch):
     """A feed answering 304 for two days, then refused for an hour, was down an hour, not 49 h."""
-    feed = _Feed(monkeypatch, {"rss_last_success_at": (datetime.now(UTC) - timedelta(days=2)).isoformat()})
+    _freeze_clock(monkeypatch)
+    feed = _Feed(monkeypatch, {"rss_last_success_at": (FROZEN_NOW - timedelta(days=2)).isoformat()})
     await feed.poll()
     first = datetime.fromisoformat(feed.wm["rss_first_failed_at"]) - timedelta(minutes=61)
     feed.wm = {**feed.wm, "rss_first_failed_at": first.isoformat()}
