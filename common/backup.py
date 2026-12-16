@@ -233,6 +233,8 @@ async def _first_empty_at() -> datetime | None:
         return datetime.fromisoformat(await get_redis().get(FIRST_EMPTY_KEY))
     except Exception:  # noqa: BLE001 — unknown is treated as long ago: alert, never stay silent
         logger.exception("backup_first_empty_unknown")
+        with contextlib.suppress(Exception):  # a malformed time: the next check stores a good one
+            await get_redis().delete(FIRST_EMPTY_KEY)
         return None
 
 

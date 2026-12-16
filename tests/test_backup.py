@@ -284,6 +284,14 @@ async def test_an_empty_bucket_with_redis_down_still_alerts(night):
     assert night.notes == ["backup_overdue"]
 
 
+async def test_a_malformed_first_empty_time_alerts_and_is_repaired(night):
+    night.newest = EMPTY
+    night.redis.keys[backup.FIRST_EMPTY_KEY], night.redis.values[backup.FIRST_EMPTY_KEY] = None, "garbage"
+    await backup.overdue_check()
+    assert night.notes == ["backup_overdue"]
+    assert backup.FIRST_EMPTY_KEY not in night.redis.keys  # the next check stores a good time
+
+
 async def test_replay_2026_12_14_the_switch_on_day_sends_no_backup_email(night):
     """2026-12-14 16:05 UTC: "No database backup in 30 hours" on the day the backup was switched on."""
     night.newest, night.now = "", datetime(2026, 12, 14, 16, 5, tzinfo=UTC)

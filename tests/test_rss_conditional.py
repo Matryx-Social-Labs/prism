@@ -346,16 +346,55 @@ async def test_feeds_on_two_hosts_send_two_emails(monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("since, told", [(timedelta(hours=26, minutes=5), "26 h 5 min"), (None, "unknown")])
+@pytest.mark.parametrize("since, told", [
+    ((datetime.now(UTC) - timedelta(hours=26, minutes=5)).isoformat(), "26 h 5 min"),
+    (None, "unknown"),  # already failing when the first-failure time was first recorded
+    ("not a time", "unknown"),
+    ("2026-12-08T02:33:00", "unknown"),  # naive: cannot be subtracted from an aware now
+], ids=["known", "missing", "malformed", "naive"])
 async def test_a_refused_feed_that_answers_again_sends_one_recovered_email_with_its_down_time(
         monkeypatch, since, told):
-    last = {"rss_last_success_at": (datetime.now(UTC) - since).isoformat()} if since else {}
-    feed = _Feed(monkeypatch, _refused_long_ago(**last), answer=200)
+    first = {"rss_first_failed_at": since} if since else {}
+    feed = _Feed(monkeypatch, _refused_long_ago(**first), answer=200)
     await feed.poll()
     [(key, _subject, body, every)] = feed.alerts
-    assert key == "feed_recovered:example.test" and every == 1
+    assert key == "feed_recovered:example.test:test" and every == 1
     assert f"test: down {told}" in body
     assert feed.cleared == ["feed_refused:example.test"]  # the incident is over: a new refusal is told
+    assert "rss_first_failed_at" not in feed.wm
+
+
+@pytest.mark.asyncio
+async def test_the_down_time_runs_from_the_first_failed_poll_not_the_last_delivery(monkeypatch):
+    """A feed answering 304 for two days, then refused for an hour, was down an hour, not 49 h."""
+    feed = _Feed(monkeypatch, {"rss_last_success_at": (datetime.now(UTC) - timedelta(days=2)).isoformat()})
+    await feed.poll()
+    first = datetime.fromisoformat(feed.wm["rss_first_failed_at"]) - timedelta(minutes=61)
+    feed.wm = {**feed.wm, "rss_first_failed_at": first.isoformat()}
+    for _ in range(rss.FEED_REFUSED_AFTER - 1):  # later failures keep the first one's time
+        await feed.poll()
+    feed.answer = 200
+    feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
+    await feed.poll()
+    assert "test: down 1 h 1 min" in feed.alerts[-1][2]
+
+
+@pytest.mark.asyncio
+async def test_a_feed_whose_poll_crashes_does_not_lose_the_other_feeds_emails(monkeypatch):
+    feed = _Feed(monkeypatch, _refused_long_ago(), answer=200, urls=("https://example.test/a", "https://example.org/b"))
+    feed.wms["test"] = {**feed.wms["test"], "rss_last_checked_at": "not a time"}  # _resting raises on it
+    with pytest.raises(ValueError):
+        await feed.poll()
+    assert [a[0] for a in feed.alerts] == ["feed_recovered:example.org:test1"]
+
+
+@pytest.mark.asyncio
+async def test_a_long_last_error_is_cut_in_the_refusal_email(monkeypatch):
+    feed = _Feed(monkeypatch, answer=httpx.ReadTimeout("x" * 1000))
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        await feed.poll()
+    [(_key, _subject, body, _every)] = feed.alerts
+    assert "x" * 100 in body and "x" * (rss.ERROR_LINE_CHARS + 1) not in body
 
 
 @pytest.mark.asyncio
@@ -373,25 +412,42 @@ async def test_a_recovery_keeps_the_refusal_window_while_a_sibling_on_the_host_i
     if sibling == "resting":
         feed.wms["test1"] = {**feed.wms["test1"], "rss_last_checked_at": datetime.now(UTC).isoformat()}
     await feed.poll()
-    assert "feed_recovered:example.test" in [a[0] for a in feed.alerts]
+    assert "feed_recovered:example.test:test" in [a[0] for a in feed.alerts]
     assert feed.cleared == []
 
 
-@pytest.mark.asyncio
-async def test_replay_2026_12_14_three_feeds_of_one_host_send_one_refusal_and_one_recovery(monkeypatch):
-    """09:59-10:54 UTC: timesofindia, toi_delhi and toi_mumbai (one host) each sent an email,
-    then came back with no word. Through the real notify and its Redis throttle."""
+def _real_alerts(monkeypatch, feed_kwargs: dict) -> tuple["_Feed", object, object]:
+    """A _Feed whose alerts go through the real notify and its Redis throttle."""
     from common.config import get_settings
     from tests.test_budget_alerts import _Redis, _Sender
 
     notify, clear = alerts.notify, alerts.clear
-    feed = _Feed(monkeypatch, urls=HOST_A)
+    feed = _Feed(monkeypatch, **feed_kwargs)
     redis, sender = _Redis(), _Sender()
     monkeypatch.setattr(alerts, "notify", notify)
     monkeypatch.setattr(alerts, "clear", clear)
     monkeypatch.setattr(alerts, "get_redis", lambda: redis)
     monkeypatch.setattr(alerts, "get_email_sender", lambda: sender)
     monkeypatch.setattr(get_settings(), "prism_admin_emails", "a@x.test")
+    return feed, redis, sender
+
+
+@pytest.mark.asyncio
+async def test_a_sibling_that_recovers_later_in_the_hour_is_told_too(monkeypatch):
+    feed, _redis, sender = _real_alerts(monkeypatch, {
+        "watermark": _refused_long_ago(), "answer": {HOST_A[0]: 200, HOST_A[1]: 403}, "urls": HOST_A[:2]})
+    await feed.poll()
+    feed.answer = 200
+    feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
+    await feed.poll()
+    assert [s for _to, s in sender.sent].count("[Prism] Feeds on example.test answer again") == 2
+
+
+@pytest.mark.asyncio
+async def test_replay_2026_12_14_three_feeds_of_one_host_send_one_refusal_and_one_recovery(monkeypatch):
+    """09:59-10:54 UTC: timesofindia, toi_delhi and toi_mumbai (one host) each sent an email,
+    then came back with no word. Through the real notify and its Redis throttle."""
+    feed, redis, sender = _real_alerts(monkeypatch, {"urls": HOST_A})
     for _ in range(rss.FEED_REFUSED_AFTER):
         await feed.poll()
     for _ in range(2):  # refused, retried every 30 minutes, still refused

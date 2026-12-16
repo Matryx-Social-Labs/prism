@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.189] - 2026-12-16
+
+### Changed — one alert email per cause, and a word when it clears (T-025-e)
+- Feeds refused in the same collection pass that share a host are told in one email listing each feed (polls
+  failed, last error, cut at 200 characters), once per host per 24 hours. Before, each feed sent its own.
+- A feed that had been refused and fetches again sends one "recovered" email per host and pass, with how long
+  it was down, measured from the first failed poll (a new watermark key, `rss_first_failed_at`); "unknown"
+  when that time was never stored. The recovery ends the incident, so a second refusal the same day is told,
+  unless another feed on the host is still refused.
+- "No database backup in 30 hours" stays silent for 30 hours after the check first sees a bucket with no
+  backup at all, so switching backups on no longer alerts before one was due. A bucket that holds a backup
+  behaves as before, and a Redis that cannot be read still alerts.
+- One feed whose poll raises no longer loses the other feeds' alert emails for that pass.
+
 ## [0.0.141.188] - 2026-12-15
 
 ### Changed — migrations get a step of their own before each deployment starts (T-026 phase 3)
