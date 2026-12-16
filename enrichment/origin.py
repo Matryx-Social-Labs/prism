@@ -5,6 +5,7 @@ shingles the text, and hands `pick_origin` the roots (articles with no origin of
 own) the query found.
 """
 
+import asyncio
 import re
 import uuid
 from datetime import datetime
@@ -46,7 +47,15 @@ _AUTHORS = {
     "agence france presse": "AFP",
 }
 _TAG = "|".join(map(re.escape, _WIRES))
-_DATELINE = re.compile(rf"^\s*[^\n]{{0,{DATELINE_MAX_CHARS}}}?\(({_TAG})\)\s*[-–—:।]?\s*", re.I)
+# A dateline's shape: a place, a comma and a date with a digit ("NEW DELHI, Dec 15 (PTI)"),
+# or any short lead whose tag a separator follows ("Chennai (PTI):"). A sentence that
+# names the wire ("The Press Trust of India (PTI) said") is neither.
+_DATELINE = re.compile(
+    rf"^\s*(?:[^\n,]{{1,60}},[^\n,(]{{0,30}}\d[^\n,(]{{0,30}}?"
+    rf"|[^\n]{{0,{DATELINE_MAX_CHARS}}}?(?=\((?:{_TAG})\)\s*[-–—:।]))"
+    rf"\s*\(({_TAG})\)\s*[-–—:।]?\s*",
+    re.I,
+)
 _INITIALS = re.compile(r"\s(?:PTI|ANI|IANS|UNI)(?:\s+[A-Z]{2,4}){1,4}\s*$")
 
 
@@ -62,11 +71,12 @@ def strip_dateline(text: str) -> str:
     return _INITIALS.sub("", _DATELINE.sub("", text, count=1)).strip()
 
 
-def wire_of(text: str, author: str | None = None) -> str | None:
-    """The wire's canonical name from the text's dateline, else from the page author."""
+def wire_of(text: str, author: object = None) -> str | None:
+    """The wire's canonical name from the text's dateline, else from the page author
+    (page meta: not always a string)."""
     if m := _DATELINE.match(text):
         return _WIRES[m.group(1).casefold()]
-    padded = f" {' '.join(_words(author or ''))} "
+    padded = f" {' '.join(_words(author if isinstance(author, str) else ''))} "
     return next((wire for name, wire in _AUTHORS.items() if f" {name} " in padded), None)
 
 
@@ -107,7 +117,7 @@ async def find_candidates(
 ) -> list[Candidate]:
     """Roots read in the last 48 h whose title is like this one. Best title first, so
     the closest match survives the limit. `chars` bounds the text the way the caller
-    bounds its own. ix_articles_fetched_at serves the window; titles are compared row by row.
+    bounds its own. ix_articles_fetched_at serves the window; its titles are compared row by row.
 
     `as_of` (tools/gold_origin): the 48 h read before that time instead, roots or not —
     which were roots then is unknown, and no origin_id need exist where it samples."""
@@ -116,18 +126,28 @@ async def find_candidates(
         if as_of is None
         else "a.fetched_at >= CAST(:as_of AS timestamptz) - make_interval(hours => :hours) AND a.fetched_at < :as_of"
     )
+    # The window is joined first and MATERIALIZED: similarity() is priced like `=` with a
+    # 1/3 default selectivity, so a flat join let the planner score every raw_item ever
+    # ingested. The text is read only for the rows that survive the limit.
     rows = await session.execute(
         sa_text(
             f"""
-            SELECT a.id, a.fetched_at, left(a.clean_text, :chars) AS head,
-                   similarity(ri.title, :title) AS sim
-            FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id
-            WHERE {window}
-              AND a.raw_item_id <> :rid
-              AND a.word_count >= :min_words
-              AND similarity(ri.title, :title) >= :min_sim
-            ORDER BY sim DESC, a.fetched_at, a.id
-            LIMIT :limit
+            WITH w AS MATERIALIZED (
+                SELECT a.id, a.fetched_at, ri.title
+                FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id
+                WHERE {window}
+                  AND a.raw_item_id <> :rid
+                  AND a.word_count >= :min_words
+            ), top AS (
+                SELECT id, fetched_at, similarity(title, :title) AS sim
+                FROM w
+                WHERE similarity(title, :title) >= :min_sim
+                ORDER BY sim DESC, fetched_at, id
+                LIMIT :limit
+            )
+            SELECT top.id, top.fetched_at, left(a.clean_text, :chars) AS head, top.sim
+            FROM top JOIN articles a ON a.id = top.id
+            ORDER BY top.sim DESC, top.fetched_at, top.id
             """
         ),
         {
@@ -142,4 +162,8 @@ async def find_candidates(
             **({} if as_of is None else {"as_of": as_of}),
         },
     )
-    return [Candidate(r.id, r.fetched_at, shingles(strip_dateline(r.head))) for r in rows]
+    heads = rows.all()
+    # Off the event loop: 50 texts of 12,000 chars measured ~67 ms of shingling.
+    return await asyncio.to_thread(
+        lambda: [Candidate(r.id, r.fetched_at, shingles(strip_dateline(r.head))) for r in heads]
+    )

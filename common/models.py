@@ -113,6 +113,7 @@ class Article(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("origin_id <> id", name="ck_articles_origin_not_self"),
         Index("ix_articles_fetched_at", "fetched_at"),
+        Index("ix_articles_origin_id", "origin_id", postgresql_where=text("origin_id IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -127,7 +128,9 @@ class Article(TimestampMixin, Base):
     meta: Mapped[dict | None] = mapped_column(JSONB)
     # The root whose text this article copies (T-014, enrichment/origin.py): a star, so a
     # root's own origin_id is NULL. Written once, at insert.
-    origin_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("articles.id", ondelete="SET NULL"))
+    origin_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("articles.id", ondelete="SET NULL", name="fk_articles_origin_id")
+    )
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

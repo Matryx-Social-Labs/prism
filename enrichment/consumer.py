@@ -12,7 +12,6 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, update
 from sqlalchemy import text as sa_text
-from sqlalchemy.exc import SQLAlchemyError
 
 from common import stream, timings
 from common.config import get_settings
@@ -45,6 +44,7 @@ from enrichment.schemas import ArticleExtraction, SharedExtraction, extract_prun
 logger = get_logger(__name__)
 
 MAX_EXTRACT_CHARS = 12000
+ORIGIN_STATEMENT_TIMEOUT = "3s"  # a shadow signal on the enrichment path: a bad plan must not hold the article
 # A raw item's paid mark outlives any redelivery: XAUTOCLAIM, the stalled-item sweep.
 PAID_MARK_TTL_S = 14 * 86400
 # A claim keeps a twin from paying for the same item. 300 s = the stream's own
@@ -168,11 +168,6 @@ async def handle_classified_item(payload: dict) -> None:
         if not clean_text:
             clean_text, tier = title, "title"
 
-    # Shadow (T-014): which root this text copies. Changes no spend and nothing a reader sees.
-    origin_id = None
-    if settings.prism_origin != "off":
-        origin_id = reused[3] if reused else await _origin_of(raw_item_id, title, clean_text, article_meta)
-
     # 2. Extraction
     model_used: str
     if not reused:
@@ -256,6 +251,12 @@ async def handle_classified_item(payload: dict) -> None:
     # the same picture. Fetched small and discarded; never stored or served.
     image_for_hash = og_image if (og_image and not has_image) else image_url
     image_phash = await fetch_dhash(hi_res(image_for_hash)) if image_for_hash else None
+    # Shadow (T-014): which root this text copies. Changes no spend and nothing a reader sees.
+    # Just before the insert, so a copy read during this one's extraction is seen and a
+    # root has almost no time to be deleted.
+    origin_id = None
+    if settings.prism_origin != "off":
+        origin_id = reused[3] if reused else await _origin_of(raw_item_id, title, clean_text, article_meta)
     async with session_scope() as session:
         if (og_image and not has_image) or image_phash:
             item = await session.get(RawItem, raw_item_id)
@@ -438,31 +439,39 @@ async def _repeats_on_site(source_id, url: str | None, title: str, clean_text: s
 
 
 async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, article_meta: dict | None) -> uuid.UUID | None:
-    """The root whose text this article copies (enrichment/origin.py), or None. A
-    failed query is logged and costs only the origin, never the article: its own
-    session, so the insert's transaction is untouched."""
-    text = clean_text[:MAX_EXTRACT_CHARS]
-    own = shingles(strip_dateline(text))
-    if len(own) < MIN_SHINGLES:
-        return None
-    wire = wire_of(text, (article_meta or {}).get("author"))
+    """The root whose text this article copies (enrichment/origin.py), or None. Any
+    failure is logged and costs only the origin, never the article: its own session,
+    so the insert's transaction is untouched. One counter per outcome, so the shadow
+    read can tell "no copy" from "not compared" and "failed"."""
     try:
-        async with timings.timed("origin.detect"), session_scope() as session:
+        text = clean_text[:MAX_EXTRACT_CHARS]
+        own = shingles(strip_dateline(text))  # ~1.3 ms at 12,000 chars: left on the loop
+        if len(own) < MIN_SHINGLES or not title:
+            await timings.count("origin.short")
+            return None
+        async with (
+            timings.timed("origin.detect"),
+            session_scope(statement_timeout=ORIGIN_STATEMENT_TIMEOUT) as session,
+        ):
             candidates = await find_candidates(session, raw_item_id, title, MAX_EXTRACT_CHARS)
-    except (SQLAlchemyError, OSError) as exc:
-        logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id), error=str(exc)[:300])
+        origin = pick_origin(own, candidates)
+        if origin is None:
+            await timings.count("origin.none")
+            return None
+        own_in_origin, origin_in_own = coverage(own, origin.shingles)
+        logger.info(
+            "origin_detected", raw_item_id=str(raw_item_id), origin_id=str(origin.id),
+            cont_dup=round(own_in_origin, 3), coverage_origin=round(origin_in_own, 3),
+            shingles_own=len(own), shingles_origin=len(origin.shingles),
+            wire=wire_of(text, (article_meta or {}).get("author")),
+        )
+        await timings.count("origin.detected")
+        return origin.id
+    except Exception as exc:  # noqa: BLE001 — a shadow signal never costs the article; CancelledError still propagates
+        logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id),
+                       error_type=type(exc).__name__, error=str(exc)[:300])
+        await timings.count("origin.failed")
         return None
-    origin = pick_origin(own, candidates)
-    if origin is None:
-        return None
-    own_in_origin, origin_in_own = coverage(own, origin.shingles)
-    logger.info(
-        "origin_detected", raw_item_id=str(raw_item_id), origin_id=str(origin.id),
-        cont_dup=round(own_in_origin, 3), coverage_origin=round(origin_in_own, 3),
-        shingles_own=len(own), shingles_origin=len(origin.shingles),
-        wire=wire,
-    )
-    return origin.id
 
 
 async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str, uuid.UUID] | None:

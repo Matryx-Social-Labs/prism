@@ -70,6 +70,7 @@ SELECT a.id, a.raw_item_id, a.fetched_at, a.clean_text AS text, a.meta ->> 'auth
        ri.title, ri.language, ri.published_at, coalesce(nullif(s.publisher, ''), s.slug) AS publisher
 FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id JOIN sources s ON s.id = ri.source_id
 WHERE a.id = ANY(:ids)
+ORDER BY a.id
 """
 
 
@@ -164,6 +165,8 @@ def read_labels(path: Path) -> dict[str, bool]:
         row = json.loads(line)
         if row.get("label") not in LABELS:
             raise SystemExit(f"{path}:{n}: label must be yes, no or unsure, not {row.get('label')!r}")
+        if row["pair_id"] in out:
+            raise SystemExit(f"{path}:{n}: pair {row['pair_id']} is labelled twice")
         out[row["pair_id"]] = LABELS[row["label"]]
     return out
 
@@ -179,7 +182,12 @@ def _fmt(x: float | None) -> str:
 
 
 def score(key_path: Path, labels_path: Path) -> None:
-    key, yes = json.loads(key_path.read_text())["pairs"], read_labels(labels_path)
+    drawn = json.loads(key_path.read_text())
+    key, yes = drawn["pairs"], read_labels(labels_path)
+    if unlabelled := sorted(set(key) - set(yes)):
+        raise SystemExit(f"{len(unlabelled)} drawn pairs have no label in {labels_path}: {', '.join(unlabelled)}")
+    if failed := drawn.get("failed_queries"):
+        print(f"WARNING: {failed} candidate queries failed while sampling; those articles are missing from the draw")
     if unknown := sorted(set(yes) - set(key)):
         print(f"ignored, not in the key: {', '.join(unknown)}")
     for lang in [None, *sorted({key[p]["language_new"] or "?" for p in yes if p in key})]:
@@ -197,7 +205,7 @@ def score(key_path: Path, labels_path: Path) -> None:
 def agree(a_path: Path, b_path: Path) -> None:
     raw, k, disagree = agreement(read_labels(a_path), read_labels(b_path))
     print(f"raw agreement {_fmt(raw)}, Cohen's kappa {_fmt(k)}, {len(disagree)} disagreements")
-    out = a_path.with_name("disagreements.txt")
+    out = outside_repo(a_path.with_name("disagreements.txt"))
     out.write_text("".join(f"{p}\n" for p in disagree))
     print(f"wrote {out} (for the adjudicator)")
 
@@ -214,15 +222,19 @@ async def sample(out: Path, days: int, walk: int, seed: int) -> None:
     out = outside_repo(out)
     if (out / "key.json").exists():
         raise SystemExit(f"{out / 'key.json'} exists: a drawn key is evidence, pick another --out")
+    if not (url := os.environ.get("PROD_RO_DATABASE_URL")):
+        raise SystemExit("PROD_RO_DATABASE_URL is not set: load the read-only role's env file first (see the docstring)")
     rng = random.Random(seed)
     engine = create_async_engine(
-        engine_url(os.environ["PROD_RO_DATABASE_URL"]), pool_size=1,
+        engine_url(url), pool_size=1,
         connect_args={"server_settings": {"default_transaction_read_only": "on"}},  # the role is read-only too
     )
     factory = async_sessionmaker(engine)
     try:
         async with factory() as s:
             end = (await s.execute(sa_text("SELECT max(fetched_at) FROM articles"))).scalar_one()
+            if end is None:
+                raise SystemExit("no articles to sample: the articles table is empty")
             start = end - timedelta(days=days)
             ids = sorted((await s.execute(sa_text(
                 "SELECT id FROM articles WHERE fetched_at > :start AND fetched_at <= :end"),
@@ -247,7 +259,7 @@ async def sample(out: Path, days: int, walk: int, seed: int) -> None:
                     found.append((art, c.id, *cov))
             if n % 500 == 0:
                 print(f"walked {n} of {len(walked)}", flush=True)
-        cand = await _details(factory, list({c for _, c, _, _ in found}))
+        cand = await _details(factory, sorted({c for _, c, _, _ in found}))
     finally:
         await engine.dispose()
     pairs = [

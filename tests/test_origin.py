@@ -106,6 +106,7 @@ Jade Pharma 1770.10 down 19.55"""
         ),
         ("लखनऊ, 15 दिसंबर (आईएएनएस)। नगर निगम ने सड़कों की मरम्मत शुरू की।", "नगर निगम ने", "IANS"),
         ("भोपाल, 15 दिसंबर (वार्ता) राज्य सरकार ने नई योजना शुरू की।", "राज्य सरकार ने", "UNI"),
+        ("Chennai (PTI): The corporation began repairing roads.", "The corporation began", "PTI"),
     ],
 )
 def test_a_wire_dateline_is_stripped_and_the_wire_named(text, starts, wire):
@@ -121,6 +122,17 @@ def test_a_text_without_a_wire_tag_is_left_alone():
     text = "The council met on Monday. It said the (new) budget would be tabled soon."
     assert strip_dateline(text) == text
     assert wire_of(text) is None
+
+
+def test_a_sentence_naming_the_wire_is_not_a_dateline():
+    text = "The Press Trust of India (PTI) said on Monday that the council would meet again."
+    assert strip_dateline(text) == text
+    assert wire_of(text) is None
+
+
+def test_a_page_author_that_is_not_a_string_names_no_wire():
+    assert wire_of("The council met on Monday.", ["Press Trust of India"]) is None
+    assert wire_of("The council met on Monday.", 7) is None
 
 
 def test_the_page_author_names_the_wire_when_the_text_does_not():

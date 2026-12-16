@@ -1,6 +1,7 @@
 """Origin detection's database half (T-014): the candidate query and the consumer's shadow step.
 Every text here is invented for the test."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
@@ -230,6 +231,7 @@ async def test_shadow_stores_the_origin_and_still_calls_the_model(made, monkeypa
 
     assert await _origin_of(rid) == root
     assert timed.count("origin.detect") == 1, "detection is timed on the pipeline page"
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.detected"]
     assert seen["extract"] == 1, "shadow changes no spend"
     (line,) = [kw for event, kw in logged if event == "origin_detected"]
     assert line["origin_id"] == str(root) and line["wire"] is None
@@ -272,7 +274,7 @@ async def test_a_short_article_gets_no_origin(made, monkeypatch, shadow):
     await _require_db()
     await _article(made, TITLE)
     rid = await _raw(made, TITLE)
-    _stub(monkeypatch, text=" ".join(COPY.split()[:30]))
+    seen = _stub(monkeypatch, text=" ".join(COPY.split()[:30]))
 
     async def _never(*_a, **_k):
         raise AssertionError("a text too short to compare ran the candidate query")
@@ -280,6 +282,115 @@ async def test_a_short_article_gets_no_origin(made, monkeypatch, shadow):
     monkeypatch.setattr(ec, "find_candidates", _never)
     await ec.handle_classified_item({"raw_item_id": str(rid)})
     assert await _origin_of(rid) is None
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.short"]
+
+
+async def test_an_article_with_no_title_is_counted_short_and_not_queried(made, monkeypatch, shadow):
+    await _require_db()
+    rid = await _raw(made, "")
+    seen = _stub(monkeypatch, text=COPY)
+
+    async def _never(*_a, **_k):
+        raise AssertionError("an empty title ran the candidate query")
+
+    monkeypatch.setattr(ec, "find_candidates", _never)
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+    assert await _origin_of(rid) is None
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.short"]
+
+
+async def test_a_similar_title_over_another_text_is_counted_none(made, monkeypatch, shadow):
+    await _require_db()
+    await _article(made, TITLE, body=" ".join(f"unrelated{i} words about another matter" for i in range(20)))
+    rid = await _raw(made, TITLE)
+    seen = _stub(monkeypatch, text=COPY)
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+    assert await _origin_of(rid) is None
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.none"]
+
+
+async def test_a_root_stored_during_the_model_call_is_found(made, monkeypatch, shadow):
+    """Detection runs just before the insert: a copy read while this one was being extracted counts."""
+    await _require_db()
+    rid = await _raw(made, TITLE)
+    seen = _stub(monkeypatch, text=COPY)
+    chat, root = ec.structured_chat, []
+
+    async def _chat_while_a_root_lands(**kw):
+        root.append(await _article(made, TITLE))
+        return await chat(**kw)
+
+    monkeypatch.setattr(ec, "structured_chat", _chat_while_a_root_lands)
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+    assert seen["extract"] == 1
+    assert await _origin_of(rid) == root[0]
+
+
+async def test_a_slow_candidate_query_times_out_and_the_article_is_kept(made, monkeypatch, shadow):
+    await _require_db()
+    rid = await _raw(made, TITLE)
+    seen = _stub(monkeypatch, text=COPY)
+    logged = _log(monkeypatch)
+
+    async def _slow(session, *_a):
+        await session.execute(text("SELECT pg_sleep(5)"))
+        return []
+
+    monkeypatch.setattr(ec, "find_candidates", _slow)
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    assert await _origin_of(rid) is None
+    (line,) = [kw for event, kw in logged if event == "origin_detection_failed"]
+    assert "statement timeout" in line["error"] and line["raw_item_id"] == str(rid)
+    assert "origin.failed" in seen["counts"]
+
+
+async def test_any_error_in_detection_fails_open_with_its_type(made, monkeypatch, shadow):
+    await _require_db()
+    rid = await _raw(made, TITLE)
+    seen = _stub(monkeypatch, text=COPY)
+    logged = _log(monkeypatch)
+
+    def _broken(_text):
+        raise ValueError("bad text")
+
+    monkeypatch.setattr(ec, "strip_dateline", _broken)
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    assert await _origin_of(rid) is None
+    assert seen["extract"] == 1
+    (line,) = [kw for event, kw in logged if event == "origin_detection_failed"]
+    assert (line["raw_item_id"], line["error_type"], line["error"]) == (str(rid), "ValueError", "bad text")
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.failed"]
+
+
+async def test_a_cancelled_detection_is_not_swallowed(made, monkeypatch, shadow):
+    """CancelledError is a BaseException: a shutdown must still stop the handler, not store the article."""
+    await _require_db()
+    rid = await _raw(made, TITLE)
+    _stub(monkeypatch, text=COPY)
+
+    async def _cancelled(*_a, **_k):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(ec, "find_candidates", _cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        await ec.handle_classified_item({"raw_item_id": str(rid)})
+    async with session_scope() as s:
+        assert (await s.execute(text("SELECT count(*) FROM articles WHERE raw_item_id = :r"), {"r": str(rid)})).scalar_one() == 0
+
+
+def _log(monkeypatch) -> list:
+    logged: list = []
+    monkeypatch.setattr(
+        ec,
+        "logger",
+        SimpleNamespace(
+            info=lambda event, **kw: logged.append((event, kw)),
+            warning=lambda event, **kw: logged.append((event, kw)),
+        ),
+    )
+    return logged
 
 
 async def test_a_failed_detection_keeps_the_article_with_no_origin(made, monkeypatch, shadow):
@@ -307,4 +418,4 @@ async def test_a_failed_detection_keeps_the_article_with_no_origin(made, monkeyp
     assert await _origin_of(rid) is None
     assert seen["extract"] == 1
     (line,) = [kw for event, kw in logged if event == "origin_detection_failed"]
-    assert "division by zero" in line["error"]
+    assert "division by zero" in line["error"] and line["error_type"]

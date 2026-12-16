@@ -1,6 +1,7 @@
 """tools/gold_origin (T-014): the blind sheets and the scoring of the origin labels.
 No database: every pair and text here is invented for the test."""
 
+import asyncio
 import json
 import random
 from datetime import UTC, datetime
@@ -138,3 +139,48 @@ def test_an_out_dir_inside_the_repository_is_refused(tmp_path):
     with pytest.raises(SystemExit):
         g.outside_repo(repo / ".context" / "gold")
     assert g.outside_repo(tmp_path / "gold") == (tmp_path / "gold").resolve()
+
+
+def _write_key_and_labels(tmp_path, labels: list[tuple[str, str]], failed: int = 0) -> tuple[Path, Path]:
+    key = tmp_path / "key.json"
+    key.write_text(json.dumps({"failed_queries": failed, "pairs": _key(("p1", 0.9, 1.0, "en"), ("p2", 0.95, 1.0, "en"))}))
+    path = tmp_path / "labels.jsonl"
+    path.write_text("\n".join(json.dumps({"pair_id": p, "label": lab}) for p, lab in labels))
+    return key, path
+
+
+def test_a_duplicated_pair_id_in_the_labels_is_refused(tmp_path):
+    _, path = _write_key_and_labels(tmp_path, [("p1", "yes"), ("p2", "no"), ("p1", "no")])
+    with pytest.raises(SystemExit, match="p1"):
+        g.read_labels(path)
+
+
+def test_scoring_refuses_a_key_pair_with_no_label(tmp_path):
+    key, path = _write_key_and_labels(tmp_path, [("p1", "yes")])
+    with pytest.raises(SystemExit, match="p2"):
+        g.score(key, path)
+
+
+def test_scoring_warns_when_candidate_queries_failed(tmp_path, capsys):
+    key, path = _write_key_and_labels(tmp_path, [("p1", "yes"), ("p2", "yes")], failed=3)
+    g.score(key, path)
+    assert "WARNING: 3 candidate queries failed" in capsys.readouterr().out
+    key, path = _write_key_and_labels(tmp_path, [("p1", "yes"), ("p2", "yes")])
+    g.score(key, path)
+    assert "WARNING" not in capsys.readouterr().out
+
+
+def test_the_disagreements_file_may_not_land_inside_the_repository(monkeypatch, tmp_path):
+    a, b = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    for path in (a, b):
+        path.write_text(json.dumps({"pair_id": "p1", "label": "yes"}))
+    monkeypatch.setattr(g, "REPO", tmp_path)
+    with pytest.raises(SystemExit):
+        g.agree(a, b)
+    assert not (tmp_path / "disagreements.txt").exists()
+
+
+def test_a_missing_read_only_url_is_one_clear_line(monkeypatch, tmp_path):
+    monkeypatch.delenv("PROD_RO_DATABASE_URL", raising=False)
+    with pytest.raises(SystemExit, match="PROD_RO_DATABASE_URL"):
+        asyncio.run(g.sample(tmp_path / "gold", 7, 10, 7))
