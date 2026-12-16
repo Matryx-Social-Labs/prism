@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.191] - 2026-12-16
+
+### Added — the extraction's hard-fact fields are measured and stay off: the bench tools and the result (T-012)
+- `tools/bench_extract_facts.py` (sample, run, report) prices the fields behind `PRISM_EXTRACT_FACTS`
+  (identifiers, figures, place, form) against production's schema on the same articles, with a second
+  production arm as the noise floor; `tools/gold_extract_facts.py` writes blind label sheets and scores them.
+- The final run (2026-12-16, 247 feed articles + 43 urls, 917 calls, USD 0.72) failed the pass rule: kept
+  quotes per article fell to 0.80-0.85 of production (the rule is 0.95), and the fields cost about 15% more
+  an article (the gate is 10%). The figures are in docs/ML-EVALUATION.md.
+- `PRISM_EXTRACT_FACTS` stays off, so nothing served changes: the extraction schema and prompt production
+  sends are the same as before.
+
 ## [0.0.141.190] - 2026-12-16
 
 ### Changed — a feed refused later on an already-refused host is told (T-025-f)

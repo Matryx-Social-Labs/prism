@@ -1346,7 +1346,16 @@ uv run python -m tools.bakeoff_extract --articles <N> --models <ids>
 # folder (~/prism-bench/extract-facts/, outside the worktree), earlier runs included. Arms: base
 # (the schema and prompt production runs today, a committed snapshot), off, on, base2 (base again:
 # the noise floor). The run protocol and the pass rule are fixed in the task file before any output
-# exists; no number from these tools is recorded yet (they have only run against a fake model).
+# exists.
+# Final run, 2026-12-16: 3 sittings, 247 feeds + 43 urls (5 ids shared with the tuning set left out),
+# gemini-3.1-flash-lite on Google AI Studio for every call; 917 calls, USD 0.72, none failed.
+# Verdict: the fields are NOT fit to switch on.
+#   kept quotes per article  on/base 0.802 [0.707, 0.899], on/off 0.848 [0.755, 0.943]; the rule is
+#                            >= 0.95 with the lower bound >= 0.90; noise floor base2/base 1.067
+#   cost per article         on/off 1.146 [1.086, 1.208] (the 243 pairs with no reply cut at the cap),
+#                            about +15% against the +10% gate
+#   prompt cache             full hit on the first attempt, 247 of 247 in every arm
+# PRISM_EXTRACT_FACTS stays off. The facts were not labelled: the quote gate fails whatever their precision.
 # --per-language is the TOTAL per language in the folder, not an increment: three sittings are 10, then 20, then 30.
 uv run python -m tools.bench_extract_facts sample --per-language 10
 uv run python -m tools.bench_extract_facts run --arms base on --budget 3
