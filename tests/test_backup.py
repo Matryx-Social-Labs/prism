@@ -84,12 +84,17 @@ def test_the_two_keys_never_print_with_the_settings():
 class FakeRedis:
     def __init__(self):
         self.keys: dict[str, int] = {}
+        self.values: dict[str, str] = {}
 
     async def set(self, key, value, nx=False, ex=None):
         if nx and key in self.keys:
             return None
         self.keys[key] = ex
+        self.values[key] = value
         return True
+
+    async def get(self, key):
+        return self.values.get(key)
 
     async def delete(self, key):
         if self.fail_delete:
@@ -252,10 +257,48 @@ async def test_the_nightly_dump_does_not_wait_on_the_bucket_listing(night):
     assert night.runs and night.listed == 0 and night.notes == []
 
 
-async def test_an_empty_bucket_is_overdue(night):
-    night.newest = "prism-20261210T200000Z.dump\n"  # a dump without its counts is not a backup
+EMPTY = "prism-20261210T200000Z.dump\n"  # a dump without its counts is not a backup
+
+
+async def test_an_empty_bucket_first_seen_now_sends_nothing(night):
+    night.newest = EMPTY
+    await backup.overdue_check()
+    assert night.notes == []
+
+
+async def test_an_empty_bucket_is_overdue_30_hours_after_it_was_first_seen(night):
+    night.newest = EMPTY
+    await backup.overdue_check()
+    night.now += timedelta(hours=31)
     await backup.overdue_check()
     assert night.notes == ["backup_overdue"]
+
+
+async def test_an_empty_bucket_with_redis_down_still_alerts(night):
+    async def down(*_a, **_k):
+        raise ConnectionError("redis down")
+
+    night.newest = EMPTY
+    night.redis.set = down
+    await backup.overdue_check()
+    assert night.notes == ["backup_overdue"]
+
+
+async def test_a_malformed_first_empty_time_alerts_and_is_repaired(night):
+    night.newest = EMPTY
+    night.redis.keys[backup.FIRST_EMPTY_KEY], night.redis.values[backup.FIRST_EMPTY_KEY] = None, "garbage"
+    await backup.overdue_check()
+    assert night.notes == ["backup_overdue"]
+    assert backup.FIRST_EMPTY_KEY not in night.redis.keys  # the next check stores a good time
+
+
+async def test_replay_2026_12_14_the_switch_on_day_sends_no_backup_email(night):
+    """2026-12-14 16:05 UTC: "No database backup in 30 hours" on the day the backup was switched on."""
+    night.newest, night.now = "", datetime(2026, 12, 14, 16, 5, tzinfo=UTC)
+    for _ in range(5):  # hourly checks before the first night's dump
+        await backup.overdue_check()
+        night.now += timedelta(hours=1)
+    assert night.notes == []
 
 
 async def test_the_schedule_dumps_20_to_23_45_utc_and_checks_hourly():

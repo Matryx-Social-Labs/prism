@@ -59,3 +59,11 @@ async def notify(key: str, subject: str, body: str, *, every_hours: int = EVERY_
         "alert_sent" if sent else "alert_undelivered", key=key, subject=subject, provider=provider
     )
     return sent
+
+
+async def clear(key: str) -> None:
+    """End `key`'s window now, so its next alert goes out. Never raises, like notify."""
+    try:
+        await get_redis().delete(f"alert:{key}")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("alert_clear_failed", key=key, error=str(exc)[:160])

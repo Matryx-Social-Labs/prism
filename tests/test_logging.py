@@ -119,7 +119,7 @@ async def _collect(monkeypatch, handler) -> list[dict]:
     monkeypatch.setattr(rss, "logger", structlog.get_logger())  # a pinned module logger escapes capture_logs
     with capture_logs() as logs:
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await rss._collect_one(client, rss.FeedSpec("f", "https://feeds.example.test/rss"), asyncio.Semaphore(1))
+            await rss._collect_one(client, rss.FeedSpec("f", "https://feeds.example.test/rss"), asyncio.Semaphore(1), [])
     return logs
 
 

@@ -86,6 +86,24 @@ async def test_no_recipients_sends_nothing(monkeypatch, mail):
     assert mail.sent == []
 
 
+@pytest.mark.asyncio
+async def test_clear_ends_the_window_so_the_next_alert_goes_out(mail):
+    assert await alerts.notify("k5", "Subject", "Body") is True
+    await alerts.clear("k5")
+    assert await alerts.notify("k5", "Subject", "Body") is True
+    assert len(mail.sent) == 4
+
+
+@pytest.mark.asyncio
+async def test_clear_swallows_a_redis_failure(monkeypatch):
+    class _Down:
+        async def delete(self, key):
+            raise ConnectionError("redis down")
+
+    monkeypatch.setattr(alerts, "get_redis", lambda: _Down())
+    assert await alerts.clear("k6") is None
+
+
 def _ledger(*costs):
     """spend.days(): newest first, today (partial) at index 0."""
     async def days(n):

@@ -150,7 +150,7 @@ async def _collect(
     monkeypatch.setattr(get_settings(), "prism_clock12_fix", mode)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         await rss._collect_one(
-            client, rss.FeedSpec(slug, "https://example.test/feed"), asyncio.Semaphore(1)
+            client, rss.FeedSpec(slug, "https://example.test/feed"), asyncio.Semaphore(1), []
         )
     return persisted
 
