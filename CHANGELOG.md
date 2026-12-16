@@ -6,17 +6,17 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ## [0.0.141.190] - 2026-12-16
 
 ### Changed — a feed refused later on an already-refused host is told (T-025-f)
-- The "Feeds refused by <host>" email is now sent once per 24 hours for each SET of refused feeds on a host,
-  not once per host. A second feed that becomes refused hours after the first gets its own email within one
-  collection pass, naming both. Before, it stayed unsaid until the host's 24-hour window ran out.
-- The email also names the host's refused feeds that were not asked in that pass (each is retried every 30
-  minutes), so the list is the whole host, whichever feed happened to be polled.
-- When one feed answers again and a sibling on the host is still refused, the sibling is named in a new
-  refusal email at its next poll, so "answer again" is never the last word on a host that is still partly
-  down. A feed that recovers and is refused again is told again.
+- A feed that becomes refused starts its host's 24-hour email window again, so the "Feeds refused by <host>"
+  email goes out in that collection pass even when a sibling feed was already told hours earlier. Before, the
+  second feed stayed unsaid until the host's window ran out, up to 24 hours.
+- That email also names the host's refused feeds that were not asked in the pass (each is retried every 30
+  minutes) under "Also refused, waiting for their next retry".
+- The "answer again" email now ends with "Still refused on <host>: ..." when a sibling is still down, so it is
+  not read as the whole host being back. It sends no extra refusal email.
 - More email in one case, on purpose: feeds of one host that become refused in different passes send one
-  email per change of the set, each naming the whole set. Feeds refused in the same pass still send one.
-- On the first deploy, a host with refused feeds sends one new email (the key changed shape).
+  email per pass in which one becomes refused. Feeds refused in the same pass still send one.
+- A count that cannot be stored (the database refusing writes) does not make a feed "newly refused" on every
+  pass: the window restarts only once the count is saved.
 
 ## [0.0.141.189] - 2026-12-16
 
