@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, update
 from sqlalchemy import text as sa_text
+from sqlalchemy.exc import SQLAlchemyError
 
 from common import stream, timings
 from common.config import get_settings
@@ -30,6 +31,15 @@ from correlation.verify import gist_text
 from enrichment.claims import verify_claims
 from enrichment.facts import verify_facts
 from enrichment.fulltext import HEAD_CHARS, MIN_HEAD_SHARE, retrieve_fulltext
+from enrichment.origin import (
+    MIN_SHINGLES,
+    coverage,
+    find_candidates,
+    pick_origin,
+    shingles,
+    strip_dateline,
+    wire_of,
+)
 from enrichment.schemas import ArticleExtraction, SharedExtraction, extract_prune_fields, facts_on
 
 logger = get_logger(__name__)
@@ -158,6 +168,11 @@ async def handle_classified_item(payload: dict) -> None:
         if not clean_text:
             clean_text, tier = title, "title"
 
+    # Shadow (T-014): which root this text copies. Changes no spend and nothing a reader sees.
+    origin_id = None
+    if settings.prism_origin != "off":
+        origin_id = reused[3] if reused else await _origin_of(raw_item_id, title, clean_text, article_meta)
+
     # 2. Extraction
     model_used: str
     if not reused:
@@ -258,6 +273,7 @@ async def handle_classified_item(payload: dict) -> None:
                 word_count=len(clean_text.split()),
                 gist_embedding=gist_vector,
                 meta=article_meta,
+                origin_id=origin_id,
             )
         )
         for idx, (text, vector) in enumerate(zip(chunks, embeddings, strict=True)):
@@ -421,7 +437,35 @@ async def _repeats_on_site(source_id, url: str | None, title: str, clean_text: s
     return True
 
 
-async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | None:
+async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, article_meta: dict | None) -> uuid.UUID | None:
+    """The root whose text this article copies (enrichment/origin.py), or None. A
+    failed query is logged and costs only the origin, never the article: its own
+    session, so the insert's transaction is untouched."""
+    text = clean_text[:MAX_EXTRACT_CHARS]
+    own = shingles(strip_dateline(text))
+    if len(own) < MIN_SHINGLES:
+        return None
+    wire = wire_of(text, (article_meta or {}).get("author"))
+    try:
+        async with session_scope() as session:
+            candidates = await find_candidates(session, raw_item_id, title, wire, MAX_EXTRACT_CHARS)
+    except (SQLAlchemyError, OSError) as exc:
+        logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id), error=str(exc)[:300])
+        return None
+    origin = pick_origin(own, candidates)
+    if origin is None:
+        return None
+    own_in_origin, origin_in_own = coverage(own, origin.shingles)
+    logger.info(
+        "origin_detected", raw_item_id=str(raw_item_id), origin_id=str(origin.id),
+        containment=round(max(own_in_origin, origin_in_own), 3), coverage_own=round(own_in_origin, 3),
+        coverage_origin=round(origin_in_own, 3), shingles_own=len(own), shingles_origin=len(origin.shingles),
+        wire=wire,
+    )
+    return origin.id
+
+
+async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str, uuid.UUID] | None:
     """An enrichment already produced for this canonical URL, if there is one.
 
     534 URL groups in production arrive more than once — 533 of them CROSS-source,
@@ -434,6 +478,9 @@ async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | N
     that a second feed carried it, and event membership is what corroboration and
     the match trail are built from. This keeps both articles and pays for one
     extraction — the embedding pass still runs locally, which is cheap.
+
+    Also the reused article's root (its origin, else itself): a same-URL copy points
+    at that root, never at a copy (T-014's star).
     """
     if not url:
         return None
@@ -442,7 +489,7 @@ async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | N
             await session.execute(
                 sa_text(
                     """
-                    SELECT a.clean_text, e.raw_model_output, e.model
+                    SELECT a.clean_text, e.raw_model_output, e.model, coalesce(a.origin_id, a.id) AS root_id
                     FROM enrichments e
                     JOIN articles a ON a.id = e.article_id
                     JOIN raw_items ri ON ri.id = a.raw_item_id
@@ -456,5 +503,5 @@ async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | N
             )
         ).first()
     if row and row.raw_model_output:
-        return row.clean_text, row.raw_model_output, row.model
+        return row.clean_text, row.raw_model_output, row.model, row.root_id
     return None

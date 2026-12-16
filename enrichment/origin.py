@@ -1,13 +1,17 @@
 """One text, many outlets (T-014): is this article another outlet's copy of a text Prism already read?
 
-Pure functions, no database. The caller strips the dateline, shingles the text, and
-hands `pick_origin` the roots (articles with no origin of their own) it found.
+Pure functions, and `find_candidates`, the one query. The caller strips the dateline,
+shingles the text, and hands `pick_origin` the roots (articles with no origin of their
+own) the query found.
 """
 
 import re
 import uuid
 from datetime import datetime
 from typing import NamedTuple
+
+from sqlalchemy import text as sa_text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.text import _words
 
@@ -16,6 +20,9 @@ MIN_SHINGLES = 40  # both sides, after stripping: shorter texts are never compar
 ORIGIN_MIN_CONTAINMENT = 0.6
 SHINGLE_WORDS = 5
 DATELINE_MAX_CHARS = 120
+CANDIDATE_WINDOW_HOURS = 48
+CANDIDATE_MIN_TITLE_SIMILARITY = 0.3  # pg_trgm similarity()
+CANDIDATE_LIMIT = 50
 
 # A wire's tag as printed, casefolded, to its canonical name. भाषा is PTI's Hindi
 # service, वार्ता UNI's.
@@ -92,3 +99,42 @@ def pick_origin(own: set[str], candidates: list[Candidate]) -> Candidate | None:
         and containment(own, c.shingles) >= ORIGIN_MIN_CONTAINMENT
     ]
     return min(matches, key=lambda c: (c.fetched_at, c.id), default=None)
+
+
+async def find_candidates(
+    session: AsyncSession, raw_item_id: uuid.UUID, title: str, wire: str | None, chars: int
+) -> list[Candidate]:
+    """Roots read in the last 48 h whose title is like this one, or, when this article
+    carries a wire, whose text opens on that same wire's dateline. Best title first, so
+    the closest match survives the limit. `chars` bounds the text the way the caller
+    bounds its own. A scan of ~48 h of articles: no index on article titles or time."""
+    tags = "|".join(tag for tag, name in _WIRES.items() if name == wire)
+    rows = await session.execute(
+        sa_text(
+            """
+            SELECT a.id, a.fetched_at, left(a.clean_text, :chars) AS head,
+                   similarity(ri.title, :title) AS sim
+            FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id
+            WHERE a.fetched_at >= now() - make_interval(hours => :hours)
+              AND a.origin_id IS NULL
+              AND a.raw_item_id <> :rid
+              AND a.word_count >= :min_words
+              AND (similarity(ri.title, :title) >= :min_sim OR a.clean_text ~* :wire_head)
+            ORDER BY sim DESC, a.fetched_at, a.id
+            LIMIT :limit
+            """
+        ),
+        {
+            "chars": chars,
+            "title": title,
+            "hours": CANDIDATE_WINDOW_HOURS,
+            "rid": raw_item_id,
+            # A lower bound: 40 shingles need 44 words, and split() can count fewer words than _words.
+            "min_words": MIN_SHINGLES,
+            "min_sim": CANDIDATE_MIN_TITLE_SIMILARITY,
+            # NULL when this article carries no wire: the OR is then never true on the head.
+            "wire_head": rf"^\s*[^\n]{{0,{DATELINE_MAX_CHARS}}}\((?:{tags})\)" if tags else None,
+            "limit": CANDIDATE_LIMIT,
+        },
+    )
+    return [Candidate(r.id, r.fetched_at, shingles(strip_dateline(r.head))) for r in rows]

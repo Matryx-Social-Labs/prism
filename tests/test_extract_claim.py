@@ -296,7 +296,7 @@ async def test_an_old_output_reused_for_the_same_url_is_stored_without_its_retir
                       "stance": {"label": "critical", "toward": "govt"}, "sentiment": -0.4}}
 
     async def _same_url(_url):
-        return ARTICLE, old, "openrouter:old-model"
+        return ARTICLE, old, "openrouter:old-model", None
 
     monkeypatch.setattr(ec, "_extraction_for_same_url", _same_url)
 

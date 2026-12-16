@@ -582,7 +582,7 @@ async def test_reusing_an_extraction_is_never_a_rebill(monkeypatch, recorded, ra
     import enrichment.consumer as ec
 
     async def reused(_url):
-        return "the text", {"shared": {"headline_summary": "already extracted"}}, "openrouter:test"
+        return "the text", {"shared": {"headline_summary": "already extracted"}}, "openrouter:test", None
 
     async def never(**_k):
         raise AssertionError("paid for a reused extraction")
