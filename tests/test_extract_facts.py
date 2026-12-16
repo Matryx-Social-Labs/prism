@@ -621,6 +621,12 @@ def test_every_scale_word_is_read_as_its_scale(scale, word):
         (7_099, "\u09ed thousand \u09ef\u09ef"),  # Bengali digits, English scale word
         (26_000_000, "2.5 crore 10 lakh"),  # a decimal part with a scale
         (205_000, "2 lakhs 5 thousands"),  # an English plural
+        # Review (PR #309): punctuation after an English scale word is not a suffix that unmakes it
+        (27_500_000, "2 crore 75 lakh."),
+        (27_500_000, "(2 crore 75 lakh)"),
+        (27_500_000, "2 crore 75 lakh; the rest"),
+        (27_500_000, "2 crore 75 lakhs: the rest"),
+        (3_400, "3 thousand 4 hundred."),
     ],
 )
 def test_mixed_digits_and_scale_words_decimals_and_plurals_are_read(quantity, span):

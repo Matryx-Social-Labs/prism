@@ -79,8 +79,8 @@ def _significant_digits(quantity: float) -> str:
 
 
 # Scale words of an Indian amount, matched at the word's start so an attached
-# suffix passes (லட்சம், కోట్ల); an English word takes only a plural s ("hundredth"
-# is no scale). English plus the bench's 13 languages.
+# suffix passes (லட்சம், కోట్ల); an English word takes only a plural s, then
+# punctuation ("lakhs." is a scale, "hundredth" is not). English plus the bench's 13 languages.
 _SCALES = {
     10**7: "crore करोड़ करोड कोटि कोटी কোটি କୋଟି કરોડ ਕਰੋੜ ಕೋಟಿ కోట கோடி കോടി کروڑ",
     10**5: "lakh लाख লাখ লক্ষ ଲକ୍ଷ લાખ ਲੱਖ ಲಕ್ಷ లక్ష லட்ச ലക്ഷ لاکھ",
@@ -110,7 +110,7 @@ def _scaled_amounts(span: str) -> set[Decimal]:
         n = Decimal(m[1].replace(",", ""))  # never raises: \d matches only Unicode decimal digits
         end = m.end()
         below = total and n < scale <= _BARE_BELOW
-        if m[2] is None or (m[2].isascii() and m[3] not in ("", "s")):
+        if m[2] is None or (m[2].isascii() and not re.match(r"s?(?![a-z])", m[3])):
             if below:
                 amounts.add(total + n)
             total, scale = Decimal(0), 0
