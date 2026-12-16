@@ -85,3 +85,19 @@ async def test_sample_keeps_cross_publisher_pairs_only_and_writes_sheets_that_ma
 
     with pytest.raises(SystemExit, match="exists"):
         await g.sample(tmp_path, 1, g.WALK, 7)
+
+
+async def test_the_sampler_sets_a_statement_timeout_on_every_statement(monkeypatch, tmp_path):
+    await _require_db()
+    monkeypatch.setenv("PROD_RO_DATABASE_URL", get_settings().database_url)  # the _test database (tests/conftest.py)
+    seen = []
+
+    async def walked(factory, *_):
+        async with factory() as s:
+            seen.append((await s.execute(text("SHOW statement_timeout"))).scalar_one())
+        raise SystemExit("stop after the check")
+
+    monkeypatch.setattr(g, "_walked", walked)
+    with pytest.raises(SystemExit, match="stop"):
+        await g.sample(tmp_path, 1, g.WALK, 7)
+    assert seen == ["10s"]

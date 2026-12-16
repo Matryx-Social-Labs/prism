@@ -65,6 +65,7 @@ ASYMMETRIC_RATIO = 3  # a brief inside a longer piece: under a third of the cand
 THRESHOLDS = (0.5, 0.6, 0.7, 0.8, 0.9)
 CLAIM_MIN_N = 40  # 0 false positives in at least 40 pairs above t (plan-review §2.1)
 WALK = 0  # every article in the window
+STATEMENT_TIMEOUT = "10s"  # per statement on the read-only engine
 CHUNK = 200
 Z95 = 1.96
 LABELS = {"yes": True, "no": False, "unsure": False}
@@ -118,8 +119,9 @@ def templated(new: dict, candidate: dict) -> bool:
     """Published on different days (IST), or the new text carries numbers the candidate
     lacks: a copy's numbers are all in its origin, a template's next edition's are not."""
     days = {d.astimezone(IST).date() for d in (new["published_at"], candidate["published_at"]) if d}
-    numbers = (set(re.findall(r"\d+", strip_dateline(x["text"]))) for x in (new, candidate))
-    return len(days) == 2 or bool(next(numbers) - next(numbers))
+    new_numbers, candidate_numbers = (set(re.findall(r"\d+", strip_dateline((x["text"] or "")[:MAX_EXTRACT_CHARS])))
+                                      for x in (new, candidate))  # the cut scoring reads
+    return len(days) == 2 or bool(new_numbers - candidate_numbers)
 
 
 def draw(pairs: list[dict], rng: random.Random) -> tuple[list[dict], dict[str, int]]:
@@ -160,7 +162,6 @@ def sheets(drawn: list[dict], rng: random.Random) -> tuple[dict[str, dict], list
         key[pid] = {k: p[k] for k in ("new_id", "candidate_id", "band", "stratum", "cont_dup", "coverage_candidate",
                                       "language_new", "language_candidate", "templated", "asymmetric",
                                       "shingles_own", "shingles_candidate", "draw_probability")}
-        key[pid]["b_swapped"] = True
         # The text the detector scored, both sides (enrichment/consumer._origin_of).
         a.append({"pair_id": pid, "title_a": p["new"]["title"], "text_a": p["new"]["text"][:MAX_EXTRACT_CHARS],
                   "title_b": p["candidate"]["title"], "text_b": p["candidate"]["text"][:MAX_EXTRACT_CHARS]})
@@ -289,7 +290,8 @@ async def sample(out: Path, days: int, walk: int, seed: int) -> None:
     rng = random.Random(seed)
     engine = create_async_engine(
         engine_url(url), pool_size=1,
-        connect_args={"server_settings": {"default_transaction_read_only": "on"}},  # the role is read-only too
+        connect_args={"server_settings": {  # the role is read-only too; a failed statement is counted and skipped
+            "default_transaction_read_only": "on", "statement_timeout": STATEMENT_TIMEOUT}},
     )
     factory = async_sessionmaker(engine)
     try:

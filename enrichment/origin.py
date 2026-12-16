@@ -111,6 +111,7 @@ def pick_origin(own: set[str], candidates: list[Candidate]) -> Candidate | None:
 # The window is joined first and MATERIALIZED: similarity() is priced like `=` with a
 # 1/3 default selectivity, so a flat join let the planner score every raw_item ever
 # ingested. The text is read only for the rows that survive the limit.
+# A same-publisher root is allowed on purpose: the count is of distinct root publishers, so it cannot change a count; labels are therefore drawn cross-publisher only.
 _CANDIDATES = """
 WITH w AS MATERIALIZED (
     SELECT a.id, a.fetched_at, ri.title

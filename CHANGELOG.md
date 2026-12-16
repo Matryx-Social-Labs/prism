@@ -3,6 +3,25 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.193] - 2026-12-16
+
+### Added — wire copy is recognised as it arrives, switched off: the detection, its column and the labelling tool (T-014, phase 1a)
+- A new article's text is compared with articles read in the 48 hours before it whose titles are similar.
+  When at least 0.8 of the new article's own five-word runs are found in an earlier one, the earlier article
+  is stored as its origin (`articles.origin_id`). An origin is always an article with no origin of its own, so
+  copies never chain. The 0.8 is a starting value: a labelled set fixes it before the switch is used.
+- Nothing a reader sees changes, and every article still gets its own extraction. `PRISM_ORIGIN` is `off` by
+  default; `shadow` stores the origin and counts the outcomes (`origin.detected`, `none`, `short`, `failed`,
+  `same_url`, `root_gone`) and the time taken (`origin.detect`). There is no `on` yet.
+- Detection can never lose an article: any error or a query over 3 seconds leaves the origin empty and is
+  logged; an origin deleted before the article is stored is dropped, not fatal.
+- Migration `3b8e6d1f0a27`: the column, its foreign key and check (added unvalidated, then validated), and two
+  indexes built without blocking writes (`articles.fetched_at`, and the copies of an origin). Safe to re-run.
+- `tools/gold_origin.py` draws blind pairs through the read-only role (cross-publisher, banded by overlap, with
+  templated and short-inside-long strata), writes reader sheets and instructions outside the repository,
+  merges two readers and an adjudicator, and scores precision with its interval, weighted by band. It prints
+  "0.98" as met only with no wrong pair in at least 40 above the threshold.
+
 ## [0.0.141.192] - 2026-12-16
 
 ### Changed — a refused feed is told once the email really went out; a flapping feed emails once a day (T-025-g)

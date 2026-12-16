@@ -94,6 +94,13 @@ def test_templated_is_another_day_or_numbers_the_candidate_lacks():
                        {"published_at": day, "text": same})
 
 
+def test_numbers_beyond_the_scored_cut_do_not_make_a_pair_templated():
+    day = datetime(2026, 12, 15, 6, tzinfo=UTC)
+    same = "The index closed at 412 points."
+    long = same + " x" * MAX_EXTRACT_CHARS + " Earlier it touched 398 and 405."  # past the cut scoring reads
+    assert not g.templated({"published_at": day, "text": long}, {"published_at": day, "text": same})
+
+
 def test_a_sheet_row_carries_no_score_band_or_publisher_and_sheet_b_swaps():
     drawn, _ = g.draw(_pairs(), random.Random(1))
     drawn = [d | {"new": d["new"] | {"publisher": "Outlet One"},
@@ -109,7 +116,7 @@ def test_a_sheet_row_carries_no_score_band_or_publisher_and_sheet_b_swaps():
     for row in a:
         other, k = b_by[row["pair_id"]], key[row["pair_id"]]
         assert (other["title_a"], other["text_a"]) == (row["title_b"], row["text_b"])
-        assert row["title_a"].startswith("New title") and k["b_swapped"] is True
+        assert row["title_a"].startswith("New title")
         assert row["text_a"].startswith("NEW DELHI, Dec 15 (PTI)"), "datelines and wire tags kept"
         assert k["band"] and k["draw_probability"] and k["new_id"].startswith("new-")
 
