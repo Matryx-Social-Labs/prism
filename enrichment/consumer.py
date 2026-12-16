@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, update
 from sqlalchemy import text as sa_text
+from sqlalchemy.exc import StatementError
 
 from common import stream, timings
 from common.config import get_settings
@@ -30,11 +31,23 @@ from correlation.verify import gist_text
 from enrichment.claims import verify_claims
 from enrichment.facts import verify_facts
 from enrichment.fulltext import HEAD_CHARS, MIN_HEAD_SHARE, retrieve_fulltext
+from enrichment.origin import (
+    MIN_SHINGLES,
+    candidate_heads,
+    coverage,
+    pick_origin,
+    shingled,
+    shingles,
+    strip_dateline,
+    wire_of,
+)
 from enrichment.schemas import ArticleExtraction, SharedExtraction, extract_prune_fields, facts_on
 
 logger = get_logger(__name__)
 
 MAX_EXTRACT_CHARS = 12000
+ORIGIN_STATEMENT_TIMEOUT = "3s"  # a shadow signal on the enrichment path: a bad plan must not hold the article
+ORIGIN_ERROR_CHARS = 200
 # A raw item's paid mark outlives any redelivery: XAUTOCLAIM, the stalled-item sweep.
 PAID_MARK_TTL_S = 14 * 86400
 # A claim keeps a twin from paying for the same item. 300 s = the stream's own
@@ -241,7 +254,18 @@ async def handle_classified_item(payload: dict) -> None:
     # the same picture. Fetched small and discarded; never stored or served.
     image_for_hash = og_image if (og_image and not has_image) else image_url
     image_phash = await fetch_dhash(hi_res(image_for_hash)) if image_for_hash else None
+    # Shadow (T-014): which root this text copies. Changes no spend and nothing a reader sees.
+    # Just before the insert, so a copy read during this one's extraction is seen and a
+    # root has almost no time to be deleted.
+    origin_id = None
+    if settings.prism_origin != "off" and reused:
+        origin_id = reused[3]
+        await timings.count("origin.same_url")
+    elif settings.prism_origin != "off":
+        origin_id = await _origin_of(raw_item_id, title, clean_text, article_meta)
     async with session_scope() as session:
+        if origin_id and not await _root_kept(session, origin_id, raw_item_id):
+            origin_id = None
         if (og_image and not has_image) or image_phash:
             item = await session.get(RawItem, raw_item_id)
             if item is not None:
@@ -258,6 +282,7 @@ async def handle_classified_item(payload: dict) -> None:
                 word_count=len(clean_text.split()),
                 gist_embedding=gist_vector,
                 meta=article_meta,
+                origin_id=origin_id,
             )
         )
         for idx, (text, vector) in enumerate(zip(chunks, embeddings, strict=True)):
@@ -421,7 +446,56 @@ async def _repeats_on_site(source_id, url: str | None, title: str, clean_text: s
     return True
 
 
-async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | None:
+async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, article_meta: dict | None) -> uuid.UUID | None:
+    """The root whose text this article copies (enrichment/origin.py), or None. Any
+    failure is logged and costs only the origin, never the article: its own session,
+    so the insert's transaction is untouched. One counter per outcome, so the shadow
+    read can tell "no copy" from "not compared" and "failed"."""
+    try:
+        text = clean_text[:MAX_EXTRACT_CHARS]
+        own = shingles(strip_dateline(text))  # ~1.3 ms at 12,000 chars: left on the loop
+        if len(own) < MIN_SHINGLES or not title:
+            await timings.count("origin.short")
+            return None
+        async with timings.timed("origin.detect"):
+            async with session_scope(statement_timeout=ORIGIN_STATEMENT_TIMEOUT) as session:
+                heads = await candidate_heads(session, raw_item_id, title, MAX_EXTRACT_CHARS)
+            candidates = await shingled(heads)  # the pooled connection is back before the CPU work
+        origin = pick_origin(own, candidates)
+        if origin is None:
+            await timings.count("origin.none")
+            return None
+        own_in_origin, origin_in_own = coverage(own, origin.shingles)
+        logger.info(
+            "origin_detected", raw_item_id=str(raw_item_id), origin_id=str(origin.id),
+            cont_dup=round(own_in_origin, 3), coverage_origin=round(origin_in_own, 3),
+            shingles_own=len(own), shingles_origin=len(origin.shingles),
+            wire=wire_of(text, (article_meta or {}).get("author")),
+        )
+        await timings.count("origin.detected")
+        return origin.id
+    except Exception as exc:  # noqa: BLE001 — a shadow signal never costs the article; CancelledError still propagates
+        # A SQLAlchemy error's text carries the SQL and its parameters (titles, ids): the driver's own message only.
+        cause = exc.orig if isinstance(exc, StatementError) else exc
+        logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id), error_type=type(exc).__name__,
+                       error=str(cause).split("\n", 1)[0][:ORIGIN_ERROR_CHARS])
+        await timings.count("origin.failed")
+        return None
+
+
+async def _root_kept(session, root_id: uuid.UUID, raw_item_id: uuid.UUID) -> bool:
+    """Lock the root against deletion until the insert commits. A root deleted since detection
+    (a repair, a merge) costs the origin, never the article: its FK would fail the insert."""
+    if (await session.execute(
+        sa_text("SELECT 1 FROM articles WHERE id = :id FOR KEY SHARE"), {"id": root_id}
+    )).first():
+        return True
+    logger.info("origin_root_gone", raw_item_id=str(raw_item_id), origin_id=str(root_id))
+    await timings.count("origin.root_gone")
+    return False
+
+
+async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str, uuid.UUID] | None:
     """An enrichment already produced for this canonical URL, if there is one.
 
     534 URL groups in production arrive more than once — 533 of them CROSS-source,
@@ -434,6 +508,9 @@ async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | N
     that a second feed carried it, and event membership is what corroboration and
     the match trail are built from. This keeps both articles and pays for one
     extraction — the embedding pass still runs locally, which is cheap.
+
+    Also the reused article's root (its origin, else itself): a same-URL copy points
+    at that root, never at a copy (T-014's star).
     """
     if not url:
         return None
@@ -442,7 +519,7 @@ async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | N
             await session.execute(
                 sa_text(
                     """
-                    SELECT a.clean_text, e.raw_model_output, e.model
+                    SELECT a.clean_text, e.raw_model_output, e.model, coalesce(a.origin_id, a.id) AS root_id
                     FROM enrichments e
                     JOIN articles a ON a.id = e.article_id
                     JOIN raw_items ri ON ri.id = a.raw_item_id
@@ -456,5 +533,5 @@ async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str] | N
             )
         ).first()
     if row and row.raw_model_output:
-        return row.clean_text, row.raw_model_output, row.model
+        return row.clean_text, row.raw_model_output, row.model, row.root_id
     return None

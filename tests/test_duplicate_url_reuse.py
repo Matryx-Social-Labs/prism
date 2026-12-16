@@ -74,10 +74,12 @@ async def test_a_second_feed_carrying_the_same_url_reuses_the_extraction():
     try:
         async with session_scope() as s:
             made.append(await _enriched(s, url, tag, body="the shared body"))
+        aid = made[0][2]
         found = await _extraction_for_same_url(url)
         assert found is not None, "would have paid the model a second time"
-        clean, payload, model = found
+        clean, payload, model, root = found
         assert clean == "the shared body"
+        assert root == aid, "an article with no origin is its own root"
         assert payload["shared"]["headline_summary"] == "already extracted once"
         assert model == "ollama:test"
     finally:
