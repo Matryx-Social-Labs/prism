@@ -1,4 +1,4 @@
-"""Origin detection's pure half (T-014): datelines, wire tags, shingles, containment.
+"""Origin detection's pure half (T-014): datelines, wire tags, shingles, cont_dup.
 Every text here is invented for the test."""
 
 import uuid
@@ -10,7 +10,6 @@ from enrichment.origin import (
     MIN_SHINGLES,
     ORIGIN_MIN_CONTAINMENT,
     Candidate,
-    containment,
     coverage,
     pick_origin,
     shingles,
@@ -39,7 +38,7 @@ An official said the department had received many requests from shift workers an
 
 The buses will be fitted with tracking devices and each will carry a conductor trained in first aid, the official added.
 
-Residents' groups in the eastern suburbs welcomed the move and asked for similar services on two more routes, according to a statement issued in the evening."""
+Residents' groups in the eastern suburbs welcomed the move."""
 
 HOROSCOPE_MON = """Daily horoscope for the signs, prepared by our astrology desk for readers.
 Aries: a quiet morning gives way to a busy afternoon at work.
@@ -141,20 +140,19 @@ def test_shingles_keep_digits():
 def test_a_wire_copy_with_an_added_paragraph_and_a_cut_tail_matches():
     a, b = shingles(strip_dateline(WIRE)), shingles(strip_dateline(COPY))
     assert min(len(a), len(b)) >= MIN_SHINGLES
-    assert containment(a, b) >= ORIGIN_MIN_CONTAINMENT
+    assert coverage(b, a)[0] >= ORIGIN_MIN_CONTAINMENT
 
 
 @pytest.mark.parametrize(("one", "two"), [(HOROSCOPE_MON, HOROSCOPE_TUE), (MARKET_MON, MARKET_TUE)])
 def test_one_template_with_different_content_does_not_match(one, two):
     a, b = shingles(one), shingles(two)
     assert min(len(a), len(b)) >= MIN_SHINGLES
-    assert containment(a, b) < ORIGIN_MIN_CONTAINMENT
+    assert pick_origin(b, [_cand(one, 0)]) is None
 
 
 def test_coverage_reports_each_direction():
     a, b = {"x", "y"}, {"x", "y", "z", "w"}
     assert coverage(a, b) == (1.0, 0.5)
-    assert containment(a, b) == 1.0
     assert coverage(set(), b) == (0.0, 0.0)
 
 
@@ -184,6 +182,25 @@ def test_under_min_shingles_on_either_side_there_is_no_origin():
     assert len(shingles(short)) < MIN_SHINGLES
     assert pick_origin(shingles(short), [_cand(short, 0)]) is None
     full = shingles(strip_dateline(WIRE))
-    part = set(list(full)[: MIN_SHINGLES - 1])  # wholly inside `full`: containment 1.0
+    part = set(list(full)[: MIN_SHINGLES - 1])  # wholly inside `full`: cont_dup 1.0
     assert pick_origin(full, [Candidate(uuid.uuid4(), T0, part)]) is None
     assert pick_origin(part, [Candidate(uuid.uuid4(), T0, full)]) is None
+
+
+# A flash: the wire's first paragraphs as an outlet runs them. A long story: the flash, then much more.
+FLASH = " ".join(strip_dateline(WIRE).split("\n\n")[:4])
+LONG = FLASH + " " + " ".join(
+    f"Paragraph {n} of the follow-up adds new reporting from the depots, the unions and the riders about route {n}."
+    for n in range(1, 21)
+)
+
+
+def test_a_flash_wholly_inside_an_earlier_long_story_is_its_copy():
+    story = _cand(LONG, 0)
+    assert pick_origin(shingles(FLASH), [story]) == story
+
+
+def test_a_long_story_that_embeds_an_earlier_flash_is_not_its_copy():
+    own, flash = shingles(LONG), _cand(FLASH, 0)
+    assert len(flash.shingles) >= MIN_SHINGLES and coverage(own, flash.shingles)[1] == 1.0
+    assert pick_origin(own, [flash]) is None

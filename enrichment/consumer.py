@@ -458,8 +458,8 @@ async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, articl
     own_in_origin, origin_in_own = coverage(own, origin.shingles)
     logger.info(
         "origin_detected", raw_item_id=str(raw_item_id), origin_id=str(origin.id),
-        containment=round(max(own_in_origin, origin_in_own), 3), coverage_own=round(own_in_origin, 3),
-        coverage_origin=round(origin_in_own, 3), shingles_own=len(own), shingles_origin=len(origin.shingles),
+        cont_dup=round(own_in_origin, 3), coverage_origin=round(origin_in_own, 3),
+        shingles_own=len(own), shingles_origin=len(origin.shingles),
         wire=wire,
     )
     return origin.id

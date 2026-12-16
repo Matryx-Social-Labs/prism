@@ -33,10 +33,16 @@ def upgrade() -> None:
     )
     op.create_check_constraint("ck_articles_origin_not_self", "articles", "origin_id <> id")
     with op.get_context().autocommit_block():
+        # CONCURRENTLY waits out every older transaction: the connection's lock_timeout
+        # (migration_connect_args) would fail it. Off for the build, then back.
+        op.execute("SET lock_timeout = 0")
+        # A failed build leaves an INVALID index that IF NOT EXISTS would keep.
+        op.execute("DROP INDEX CONCURRENTLY IF EXISTS ix_articles_origin_id")
         op.execute(
             "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_articles_origin_id "
             "ON articles (origin_id) WHERE origin_id IS NOT NULL"
         )
+        op.execute("RESET lock_timeout")
 
 
 def downgrade() -> None:

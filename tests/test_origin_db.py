@@ -2,6 +2,7 @@
 Every text here is invented for the test."""
 
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +12,7 @@ from sqlalchemy import text
 import enrichment.consumer as ec
 from common.config import get_settings
 from common.db import session_scope
-from enrichment.origin import find_candidates
+from enrichment.origin import ORIGIN_MIN_CONTAINMENT, find_candidates
 from tests.test_extract_claim import _require_db, _stub
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -127,10 +128,12 @@ async def _article(
     return aid
 
 
-async def _found(title: str, wire: str | None = None, raw_item_id: uuid.UUID | None = None) -> list:
+async def _found(
+    title: str, wire: str | None = None, raw_item_id: uuid.UUID | None = None, as_of=None
+) -> list:
     async with session_scope() as s:
         return await find_candidates(
-            s, raw_item_id or uuid.uuid4(), title, wire, ec.MAX_EXTRACT_CHARS
+            s, raw_item_id or uuid.uuid4(), title, wire, ec.MAX_EXTRACT_CHARS, as_of=as_of
         )
 
 
@@ -182,6 +185,19 @@ async def test_its_own_raw_item_old_articles_copies_and_short_texts_are_not_cand
     assert [c.id for c in await _found(TITLE, raw_item_id=own)] == [root]
 
 
+async def test_as_of_a_past_time_only_the_48_hours_before_it_count_copies_included(made):
+    """tools/gold_origin samples the past: what was read before that article, roots or not."""
+    await _require_db()
+    async with session_scope() as s:
+        now = (await s.execute(text("SELECT now()"))).scalar_one()
+    before = await _article(made, TITLE, hours_ago=10)
+    copy = await _article(made, TITLE, hours_ago=20, origin_id=before)
+    await _article(made, TITLE, hours_ago=1)  # read after as_of
+    await _article(made, TITLE, hours_ago=60)  # more than 48 h before as_of
+    found = await _found(TITLE, as_of=now - timedelta(hours=5))
+    assert {c.id for c in found} == {before, copy}
+
+
 async def test_a_devanagari_title_is_found_by_similarity(made):
     """pg_trgm splits on what the database's locale calls a letter: a C locale would find nothing."""
     await _require_db()
@@ -221,8 +237,8 @@ async def test_shadow_stores_the_origin_and_still_calls_the_model(made, monkeypa
     (line,) = [kw for event, kw in logged if event == "origin_detected"]
     assert line["origin_id"] == str(root) and line["wire"] is None
     assert (
-        line["containment"] >= 0.6
-        and {"coverage_own", "coverage_origin", "shingles_own", "shingles_origin"} <= line.keys()
+        line["cont_dup"] >= ORIGIN_MIN_CONTAINMENT
+        and {"coverage_origin", "shingles_own", "shingles_origin"} <= line.keys()
     )
 
 

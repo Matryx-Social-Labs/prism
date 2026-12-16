@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from common.text import _words
 
 MIN_SHINGLES = 40  # both sides, after stripping: shorter texts are never compared
-# A starting value (the prior in docs/CANONICALIZATION.md); a labelled set will confirm or move it.
-ORIGIN_MIN_CONTAINMENT = 0.6
+# On cont_dup, the share of the NEW text found in the root. A starting value: the labelled set fixes it.
+ORIGIN_MIN_CONTAINMENT = 0.8
 SHINGLE_WORDS = 5
 DATELINE_MAX_CHARS = 120
 CANDIDATE_WINDOW_HOURS = 48
@@ -82,13 +82,10 @@ def coverage(a: set[str], b: set[str]) -> tuple[float, float]:
     return (shared / len(a) if a else 0.0, shared / len(b) if b else 0.0)
 
 
-def containment(a: set[str], b: set[str]) -> float:
-    """|A∩B| / min(|A|, |B|)."""
-    return max(coverage(a, b))
-
-
 def pick_origin(own: set[str], candidates: list[Candidate]) -> Candidate | None:
-    """The first-read root (fetched_at, then id) at or above the bar, or None.
+    """The first-read root (fetched_at, then id) whose text holds this one (cont_dup:
+    |own ∩ root| / |own|) at or above the bar, or None. Over the shorter text instead,
+    a long story that quotes a short flash would count as the flash's copy.
     Not published time: that is what the publisher claims, not what Prism saw."""
     if len(own) < MIN_SHINGLES:
         return None
@@ -96,27 +93,39 @@ def pick_origin(own: set[str], candidates: list[Candidate]) -> Candidate | None:
         c
         for c in candidates
         if len(c.shingles) >= MIN_SHINGLES
-        and containment(own, c.shingles) >= ORIGIN_MIN_CONTAINMENT
+        and coverage(own, c.shingles)[0] >= ORIGIN_MIN_CONTAINMENT
     ]
     return min(matches, key=lambda c: (c.fetched_at, c.id), default=None)
 
 
 async def find_candidates(
-    session: AsyncSession, raw_item_id: uuid.UUID, title: str, wire: str | None, chars: int
+    session: AsyncSession,
+    raw_item_id: uuid.UUID,
+    title: str,
+    wire: str | None,
+    chars: int,
+    as_of: datetime | None = None,
 ) -> list[Candidate]:
     """Roots read in the last 48 h whose title is like this one, or, when this article
     carries a wire, whose text opens on that same wire's dateline. Best title first, so
     the closest match survives the limit. `chars` bounds the text the way the caller
-    bounds its own. A scan of ~48 h of articles: no index on article titles or time."""
+    bounds its own. A scan of ~48 h of articles: no index on article titles or time.
+
+    `as_of` (tools/gold_origin): the 48 h read before that time instead, roots or not —
+    which were roots then is unknown, and no origin_id need exist where it samples."""
     tags = "|".join(tag for tag, name in _WIRES.items() if name == wire)
+    window = (
+        "a.fetched_at >= now() - make_interval(hours => :hours) AND a.origin_id IS NULL"
+        if as_of is None
+        else "a.fetched_at >= CAST(:as_of AS timestamptz) - make_interval(hours => :hours) AND a.fetched_at < :as_of"
+    )
     rows = await session.execute(
         sa_text(
-            """
+            f"""
             SELECT a.id, a.fetched_at, left(a.clean_text, :chars) AS head,
                    similarity(ri.title, :title) AS sim
             FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id
-            WHERE a.fetched_at >= now() - make_interval(hours => :hours)
-              AND a.origin_id IS NULL
+            WHERE {window}
               AND a.raw_item_id <> :rid
               AND a.word_count >= :min_words
               AND (similarity(ri.title, :title) >= :min_sim OR a.clean_text ~* :wire_head)
@@ -135,6 +144,7 @@ async def find_candidates(
             # NULL when this article carries no wire: the OR is then never true on the head.
             "wire_head": rf"^\s*[^\n]{{0,{DATELINE_MAX_CHARS}}}\((?:{tags})\)" if tags else None,
             "limit": CANDIDATE_LIMIT,
+            **({} if as_of is None else {"as_of": as_of}),
         },
     )
     return [Candidate(r.id, r.fetched_at, shingles(strip_dateline(r.head))) for r in rows]
