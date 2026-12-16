@@ -21,6 +21,11 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   templated and short-inside-long strata), writes reader sheets and instructions outside the repository,
   merges two readers and an adjudicator, and scores precision with its interval, weighted by band. It prints
   "0.98" as met only with no wrong pair in at least 40 above the threshold.
+- Release order: the worker reads the new column from its first article, switch on or off, so the migration
+  must land before the worker restarts; an article handled in between fails and is retried without a second
+  model call.
+- Do not set `shadow` before the threshold is fixed by labels: an origin is written once, at the threshold in
+  force that day.
 
 ## [0.0.141.192] - 2026-12-16
 
