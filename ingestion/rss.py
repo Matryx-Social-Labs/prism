@@ -58,6 +58,9 @@ IST = ZoneInfo("Asia/Kolkata")
 # nobody was told).
 FEED_REFUSED_AFTER = 12
 FEED_REFUSED_RETRY_MINUTES = 30
+# One refused and one recovered email per host a day, and a feed's own telling at most once a day
+# (T-025-g: a flapping feed emailed every cycle).
+FEED_TOLD_EVERY_HOURS = 24
 ERROR_LINE_CHARS = 200  # a feed's last error in the refusal email
 # Feeds that print a 12-hour clock with no AM/PM (T-021-b). Measured on production
 # 2026-12-14: amarujala's printed hours (IST) are only 01-12 (0 of 10,681 items at
@@ -147,13 +150,35 @@ def _slugs(lines: list[str]) -> list[str]:
     return sorted(line.split(":")[0] for line in lines)  # a line starts "slug:"; a resting one is the slug
 
 
+def _aware(value: object) -> datetime | None:
+    """An ISO time with its zone; None when missing, malformed or naive."""
+    try:
+        at = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return at if at.tzinfo else None
+
+
+def _newly_refused(watermark: dict) -> bool:
+    """Not told of this outage and not told inside the day: an email missed in the pass the feed
+    was refused is retried at its next retry, and a flapping feed is told once a day (T-025-g)."""
+    told = _aware(watermark.get("rss_refused_told_at"))
+    if told is None:
+        return True
+    first = _aware(watermark.get("rss_first_failed_at"))
+    if first is None or told >= first:  # told of this outage
+        return False
+    return datetime.now(UTC) - told >= timedelta(hours=FEED_TOLD_EVERY_HOURS)
+
+
 async def _tell_recovered(host: str, recovered: list[str], down: list[str]) -> None:
-    if not down:
-        await alerts.clear(f"feed_refused:{host}")  # the incident is over: a new one is told
+    # The host's refusal window is not cleared: a relapse inside the day stays under it (T-025-g).
     still = f"\n\nStill refused on {host}: {", ".join(_slugs(down))}" if down else ""
-    # Keyed on who recovered: a sibling that comes back later in the hour is told too.
+    # Keyed on who recovered: a sibling that comes back later in the day is told too; a 24 h window,
+    # because a count that cannot be reset recovers on every pass (T-025-g).
     await alerts.notify(f"feed_recovered:{host}:{','.join(_slugs(recovered))}", f"Feeds on {host} answer again",
-                        "These refused feeds fetched again:\n\n" + "\n".join(recovered) + still, every_hours=1)
+                        "These refused feeds fetched again:\n\n" + "\n".join(recovered) + still,
+                        every_hours=FEED_TOLD_EVERY_HOURS)
 
 
 async def _tell_refused(host: str, refused: list[str], resting: list[str], newly: bool) -> None:
@@ -162,12 +187,20 @@ async def _tell_refused(host: str, refused: list[str], resting: list[str], newly
         # refused hours after the first is named now and not when the window runs out (T-025-f).
         await alerts.clear(f"feed_refused:{host}")
     waiting = f"\n\nAlso refused, waiting for their next retry: {", ".join(_slugs(resting))}" if resting else ""
-    await alerts.notify(
+    if not await alerts.notify(
         f"feed_refused:{host}", f"Feeds refused by {host}",
         f"These feeds have failed at least {FEED_REFUSED_AFTER} polls in a row. Each is now asked "
         f"every {FEED_REFUSED_RETRY_MINUTES} minutes, and a recovery is emailed.\n\n" + "\n".join(refused) + waiting,
-        every_hours=24,
-    )
+        every_hours=FEED_TOLD_EVERY_HOURS,
+    ):
+        return
+    # Only once the email went out: a feed not marked is newly refused at its next retry (T-025-g).
+    told = datetime.now(UTC).isoformat()
+    for slug in _slugs(refused + resting):
+        try:
+            await set_watermark(slug, {**await get_watermark(slug), "rss_refused_told_at": told})
+        except Exception:
+            logger.exception("rss_watermark_failed", feed=slug)
 
 
 async def _tell(incidents: list[tuple[str, str, str]]) -> None:
@@ -212,7 +245,7 @@ async def _record_failure(spec: FeedSpec, watermark: dict, exc: Exception) -> tu
     if watermark["rss_fail_count"] >= FEED_REFUSED_AFTER:
         # Newly refused only once the count is stored: a write that keeps failing would
         # count to the same number every pass, and each pass would email.
-        newly = saved and watermark["rss_fail_count"] == FEED_REFUSED_AFTER
+        newly = saved and _newly_refused(watermark)
         return "newly_refused" if newly else "refused", _refused(spec, watermark, exc)
     if isinstance(exc, httpx.HTTPStatusError):
         # The publisher's answer (three feeds 403 every poll), not our fault: no traceback.
