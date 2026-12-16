@@ -216,3 +216,35 @@ def test_a_long_story_that_embeds_an_earlier_flash_is_not_its_copy():
     own, flash = shingles(LONG), _cand(FLASH, 0)
     assert len(flash.shingles) >= MIN_SHINGLES and coverage(own, flash.shingles)[1] == 1.0
     assert pick_origin(own, [flash]) is None
+
+
+def _set(n: int, prefix: str = "s") -> set[str]:
+    return {f"{prefix}{i}" for i in range(n)}
+
+
+def test_cont_dup_exactly_at_the_bar_counts_and_just_under_does_not():
+    own = _set(1000)
+    at = Candidate(uuid.uuid4(), T0, _set(800) | _set(500, "pad"))  # 800 / 1000 = the bar
+    under = Candidate(uuid.uuid4(), T0, _set(799) | _set(500, "pad"))
+    assert ORIGIN_MIN_CONTAINMENT == 0.8 and coverage(own, at.shingles)[0] == ORIGIN_MIN_CONTAINMENT
+    assert pick_origin(own, [at]) == at
+    assert pick_origin(own, [under]) is None
+
+
+def test_exactly_min_shingles_on_either_side_counts_and_one_under_does_not():
+    root = Candidate(uuid.uuid4(), T0, _set(MIN_SHINGLES))
+    assert pick_origin(_set(MIN_SHINGLES), [root]) == root
+    assert pick_origin(_set(MIN_SHINGLES - 1), [root]) is None
+    assert pick_origin(_set(MIN_SHINGLES - 1), [Candidate(uuid.uuid4(), T0, _set(MIN_SHINGLES - 1))]) is None
+    # a long enough text, 39 of its 40 inside a root one shingle too short: cont_dup 0.975, no origin
+    assert pick_origin(_set(MIN_SHINGLES), [Candidate(uuid.uuid4(), T0, _set(MIN_SHINGLES - 1))]) is None
+
+
+def test_the_flag_has_no_on_value_yet():
+    from pydantic import ValidationError
+
+    from common.config import Settings
+
+    assert Settings(prism_origin="shadow").prism_origin == "shadow"
+    with pytest.raises(ValidationError, match="prism_origin"):
+        Settings(prism_origin="on")

@@ -1,8 +1,8 @@
 """One text, many outlets (T-014): is this article another outlet's copy of a text Prism already read?
 
-Pure functions, and `find_candidates`, the one query. The caller strips the dateline,
+Pure functions, and `candidate_heads`, the one query. The caller strips the dateline,
 shingles the text, and hands `pick_origin` the roots (articles with no origin of their
-own) the query found.
+own) the query found, shingled by `shingled` once its session is closed.
 """
 
 import asyncio
@@ -108,48 +108,46 @@ def pick_origin(own: set[str], candidates: list[Candidate]) -> Candidate | None:
     return min(matches, key=lambda c: (c.fetched_at, c.id), default=None)
 
 
-async def find_candidates(
+# The window is joined first and MATERIALIZED: similarity() is priced like `=` with a
+# 1/3 default selectivity, so a flat join let the planner score every raw_item ever
+# ingested. The text is read only for the rows that survive the limit.
+_CANDIDATES = """
+WITH w AS MATERIALIZED (
+    SELECT a.id, a.fetched_at, ri.title
+    FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id
+    WHERE {window}
+      AND a.raw_item_id <> :rid
+      AND a.word_count >= :min_words
+), top AS (
+    SELECT id, fetched_at, similarity(title, :title) AS sim
+    FROM w
+    WHERE similarity(title, :title) >= :min_sim
+    ORDER BY sim DESC, fetched_at, id
+    LIMIT :limit
+)
+SELECT top.id, top.fetched_at, left(a.clean_text, :chars) AS head, top.sim
+FROM top JOIN articles a ON a.id = top.id
+ORDER BY top.sim DESC, top.fetched_at, top.id
+"""
+_WINDOW_NOW = "a.fetched_at >= now() - make_interval(hours => :hours) AND a.origin_id IS NULL"
+_WINDOW_AS_OF = "a.fetched_at >= CAST(:as_of AS timestamptz) - make_interval(hours => :hours) AND a.fetched_at < :as_of"
+
+
+async def candidate_heads(
     session: AsyncSession,
     raw_item_id: uuid.UUID,
     title: str,
     chars: int,
     as_of: datetime | None = None,
-) -> list[Candidate]:
+) -> list:
     """Roots read in the last 48 h whose title is like this one. Best title first, so
     the closest match survives the limit. `chars` bounds the text the way the caller
     bounds its own. ix_articles_fetched_at serves the window; its titles are compared row by row.
 
     `as_of` (tools/gold_origin): the 48 h read before that time instead, roots or not —
     which were roots then is unknown, and no origin_id need exist where it samples."""
-    window = (
-        "a.fetched_at >= now() - make_interval(hours => :hours) AND a.origin_id IS NULL"
-        if as_of is None
-        else "a.fetched_at >= CAST(:as_of AS timestamptz) - make_interval(hours => :hours) AND a.fetched_at < :as_of"
-    )
-    # The window is joined first and MATERIALIZED: similarity() is priced like `=` with a
-    # 1/3 default selectivity, so a flat join let the planner score every raw_item ever
-    # ingested. The text is read only for the rows that survive the limit.
     rows = await session.execute(
-        sa_text(
-            f"""
-            WITH w AS MATERIALIZED (
-                SELECT a.id, a.fetched_at, ri.title
-                FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id
-                WHERE {window}
-                  AND a.raw_item_id <> :rid
-                  AND a.word_count >= :min_words
-            ), top AS (
-                SELECT id, fetched_at, similarity(title, :title) AS sim
-                FROM w
-                WHERE similarity(title, :title) >= :min_sim
-                ORDER BY sim DESC, fetched_at, id
-                LIMIT :limit
-            )
-            SELECT top.id, top.fetched_at, left(a.clean_text, :chars) AS head, top.sim
-            FROM top JOIN articles a ON a.id = top.id
-            ORDER BY top.sim DESC, top.fetched_at, top.id
-            """
-        ),
+        sa_text(_CANDIDATES.format(window=_WINDOW_NOW if as_of is None else _WINDOW_AS_OF)),
         {
             "chars": chars,
             "title": title,
@@ -162,8 +160,18 @@ async def find_candidates(
             **({} if as_of is None else {"as_of": as_of}),
         },
     )
-    heads = rows.all()
-    # Off the event loop: 50 texts of 12,000 chars measured ~67 ms of shingling.
+    return rows.all()
+
+
+async def shingled(heads: list) -> list[Candidate]:
+    """Off the event loop, and outside the session: 50 texts of 12,000 chars measured ~67 ms."""
     return await asyncio.to_thread(
         lambda: [Candidate(r.id, r.fetched_at, shingles(strip_dateline(r.head))) for r in heads]
     )
+
+
+async def find_candidates(
+    session: AsyncSession, raw_item_id: uuid.UUID, title: str, chars: int, as_of: datetime | None = None
+) -> list[Candidate]:
+    """candidate_heads, shingled (tools/gold_origin, tests: no pooled session to free)."""
+    return await shingled(await candidate_heads(session, raw_item_id, title, chars, as_of))

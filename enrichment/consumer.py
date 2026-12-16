@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, update
 from sqlalchemy import text as sa_text
+from sqlalchemy.exc import StatementError
 
 from common import stream, timings
 from common.config import get_settings
@@ -32,9 +33,10 @@ from enrichment.facts import verify_facts
 from enrichment.fulltext import HEAD_CHARS, MIN_HEAD_SHARE, retrieve_fulltext
 from enrichment.origin import (
     MIN_SHINGLES,
+    candidate_heads,
     coverage,
-    find_candidates,
     pick_origin,
+    shingled,
     shingles,
     strip_dateline,
     wire_of,
@@ -45,6 +47,7 @@ logger = get_logger(__name__)
 
 MAX_EXTRACT_CHARS = 12000
 ORIGIN_STATEMENT_TIMEOUT = "3s"  # a shadow signal on the enrichment path: a bad plan must not hold the article
+ORIGIN_ERROR_CHARS = 200
 # A raw item's paid mark outlives any redelivery: XAUTOCLAIM, the stalled-item sweep.
 PAID_MARK_TTL_S = 14 * 86400
 # A claim keeps a twin from paying for the same item. 300 s = the stream's own
@@ -255,9 +258,14 @@ async def handle_classified_item(payload: dict) -> None:
     # Just before the insert, so a copy read during this one's extraction is seen and a
     # root has almost no time to be deleted.
     origin_id = None
-    if settings.prism_origin != "off":
-        origin_id = reused[3] if reused else await _origin_of(raw_item_id, title, clean_text, article_meta)
+    if settings.prism_origin != "off" and reused:
+        origin_id = reused[3]
+        await timings.count("origin.same_url")
+    elif settings.prism_origin != "off":
+        origin_id = await _origin_of(raw_item_id, title, clean_text, article_meta)
     async with session_scope() as session:
+        if origin_id and not await _root_kept(session, origin_id, raw_item_id):
+            origin_id = None
         if (og_image and not has_image) or image_phash:
             item = await session.get(RawItem, raw_item_id)
             if item is not None:
@@ -449,11 +457,10 @@ async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, articl
         if len(own) < MIN_SHINGLES or not title:
             await timings.count("origin.short")
             return None
-        async with (
-            timings.timed("origin.detect"),
-            session_scope(statement_timeout=ORIGIN_STATEMENT_TIMEOUT) as session,
-        ):
-            candidates = await find_candidates(session, raw_item_id, title, MAX_EXTRACT_CHARS)
+        async with timings.timed("origin.detect"):
+            async with session_scope(statement_timeout=ORIGIN_STATEMENT_TIMEOUT) as session:
+                heads = await candidate_heads(session, raw_item_id, title, MAX_EXTRACT_CHARS)
+            candidates = await shingled(heads)  # the pooled connection is back before the CPU work
         origin = pick_origin(own, candidates)
         if origin is None:
             await timings.count("origin.none")
@@ -468,10 +475,24 @@ async def _origin_of(raw_item_id: uuid.UUID, title: str, clean_text: str, articl
         await timings.count("origin.detected")
         return origin.id
     except Exception as exc:  # noqa: BLE001 — a shadow signal never costs the article; CancelledError still propagates
-        logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id),
-                       error_type=type(exc).__name__, error=str(exc)[:300])
+        # A SQLAlchemy error's text carries the SQL and its parameters (titles, ids): the driver's own message only.
+        cause = exc.orig if isinstance(exc, StatementError) else exc
+        logger.warning("origin_detection_failed", raw_item_id=str(raw_item_id), error_type=type(exc).__name__,
+                       error=str(cause).split("\n", 1)[0][:ORIGIN_ERROR_CHARS])
         await timings.count("origin.failed")
         return None
+
+
+async def _root_kept(session, root_id: uuid.UUID, raw_item_id: uuid.UUID) -> bool:
+    """Lock the root against deletion until the insert commits. A root deleted since detection
+    (a repair, a merge) costs the origin, never the article: its FK would fail the insert."""
+    if (await session.execute(
+        sa_text("SELECT 1 FROM articles WHERE id = :id FOR KEY SHARE"), {"id": root_id}
+    )).first():
+        return True
+    logger.info("origin_root_gone", raw_item_id=str(raw_item_id), origin_id=str(root_id))
+    await timings.count("origin.root_gone")
+    return False
 
 
 async def _extraction_for_same_url(url: str | None) -> tuple[str, dict, str, uuid.UUID] | None:

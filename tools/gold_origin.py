@@ -5,21 +5,23 @@ of its own shingles found in an earlier root — is at or above ORIGIN_MIN_CONTA
 These labels set that bar. The protocol is evidence/t014/plan-review.md §2.
 
   set -a; . ~/prism-program/secrets/prod-ro.env; set +a      # PROD_RO_DATABASE_URL, the read-only role
-  uv run python -m tools.gold_origin --sample [--days 7] [--walk 6000] [--seed 7] [--out DIR]
-  uv run python -m tools.gold_origin --score --key DIR/key.json --labels DIR/labels.jsonl
+  uv run python -m tools.gold_origin --sample [--days 7] [--walk 0] [--seed 7] [--out DIR]
   uv run python -m tools.gold_origin --agreement DIR/labels_a.jsonl DIR/labels_b.jsonl
+  uv run python -m tools.gold_origin --merge DIR/labels_a.jsonl DIR/labels_b.jsonl DIR/adjudicated.jsonl --out DIR/labels.jsonl
+  uv run python -m tools.gold_origin --score --key DIR/key.json --labels DIR/labels.jsonl
 
---sample walks a seeded random sample of the window's articles; for each, the
-pipeline's own candidate query as of the moment it was read (find_candidates,
-as_of), cross-publisher pairs only (sub-editions folded to the publisher), cont_dup
-by the pipeline's functions. It draws up to BAND_QUOTA pairs per fixed band and a
-templated stratum, and writes sheet_a.jsonl (A = the new article), sheet_b.jsonl
-(A and B swapped, another order) and key.json (ids, scores, draw probabilities,
-populations: keep it from the readers). DIR defaults outside the repository and
-may not be inside it: the repository is public and the sheets carry article text.
+--sample walks a seeded random sample of the window's articles (--walk 0: all of
+them); for each, the pipeline's own candidate query as of the moment it was read
+(find_candidates, as_of), cross-publisher pairs only (sub-editions folded to the
+publisher), cont_dup by the pipeline's functions. It draws up to BAND_QUOTAS pairs
+per fixed band, then the templated and the asymmetric strata, and writes
+DIR/sheets/ (sheet_a.jsonl: A = the new article; sheet_b.jsonl: A and B swapped,
+another order; instructions.md: the readers' rules) and DIR/key.json (ids, scores,
+draw probabilities, populations). Give a reader the sheets folder alone. DIR
+defaults outside the repository and may not be inside it: the repository is public
+and the sheets carry article text.
 
-Labels are {"pair_id", "label": "yes" | "no" | "unsure"}; "yes" needs the same
-incident AND the same text; unsure counts as no.
+Labels are {"pair_id", "label": "yes" | "no" | "unsure"}, by INSTRUCTIONS.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ import random
 import re
 from collections import defaultdict
 from datetime import timedelta
-from math import sqrt
+from math import prod, sqrt
 from pathlib import Path
 
 from sqlalchemy import text as sa_text
@@ -55,15 +57,37 @@ OUT = Path("~/prism-program/evidence/t014/gold")
 # Fixed before any draw (plan-review §2.3). Half-open; the top band holds 1.0.
 BANDS = ((0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 0.9), (0.9, 1.0))
 BAND_NAMES = [f"{lo}-{hi}" for lo, hi in BANDS]
-BAND_QUOTA = 30
-TEMPLATED_QUOTA = 20
+# Leaning to the top bands, where t will sit (protocol review).
+BAND_QUOTAS = dict(zip(BAND_NAMES, (15, 15, 30, 45, 45), strict=True))
+# Flagged pairs drawn heavily, weighted back; each from the pairs the draws before it left.
+STRATA = {"templated": 20, "asymmetric": 20}
+ASYMMETRIC_RATIO = 3  # a brief inside a longer piece: under a third of the candidate's shingles
 THRESHOLDS = (0.5, 0.6, 0.7, 0.8, 0.9)
 CLAIM_MIN_N = 40  # 0 false positives in at least 40 pairs above t (plan-review §2.1)
-TEXT_CHARS = 4000  # both sides cut the same
-WALK = 6000
+WALK = 0  # every article in the window
 CHUNK = 200
 Z95 = 1.96
 LABELS = {"yes": True, "no": False, "unsure": False}
+INSTRUCTIONS = """# Reading the pairs
+
+Each row of the sheet holds two articles, A and B. For every pair answer yes / no / unsure,
+one row per pair: {"pair_id": "...", "label": "yes"}.
+
+YES needs the same incident and the same text: one was copied from the other, or both come
+from one wire, agency or press-release text. Edits, trims and added paragraphs are allowed.
+
+NO when:
+- the same event is written independently, including two outlets each rewriting one agency
+  item in their own words;
+- the events differ;
+- the same template carries different content: a different day's market close, horoscope,
+  weather or scores.
+
+A short brief wholly lifted from a longer piece is YES only if the longer piece is where its
+text comes from, and UNSURE if it reads as both quoting a third text you cannot see.
+
+Unsure counts as no. Do not use any file other than the sheet.
+"""
 
 DETAILS = """
 SELECT a.id, a.raw_item_id, a.fetched_at, a.clean_text AS text, a.meta ->> 'author' AS author,
@@ -86,6 +110,10 @@ def band_of(cont_dup: float) -> str | None:
                  if lo <= cont_dup < hi or (hi == 1.0 and cont_dup == 1.0)), None)
 
 
+def asymmetric(shingles_own: int, shingles_candidate: int) -> bool:
+    return shingles_own * ASYMMETRIC_RATIO < shingles_candidate
+
+
 def templated(new: dict, candidate: dict) -> bool:
     """Published on different days (IST), or the new text carries numbers the candidate
     lacks: a copy's numbers are all in its origin, a template's next edition's are not."""
@@ -95,24 +123,30 @@ def templated(new: dict, candidate: dict) -> bool:
 
 
 def draw(pairs: list[dict], rng: random.Random) -> tuple[list[dict], dict[str, int]]:
-    """Up to BAND_QUOTA pairs per band, then up to TEMPLATED_QUOTA of the templated pairs
-    the bands did not take. A pair's draw probability is its chance of being in either."""
+    """Up to BAND_QUOTAS pairs per band, then each stratum's quota of its flagged pairs the
+    draws before it left. A pair's draw probability is its chance of being in any of them."""
     by_band: dict[str, list[dict]] = defaultdict(list)
     for p in pairs:
         if band := band_of(p["cont_dup"]):
             by_band[band].append(p | {"band": band})
     populations = {b: len(by_band[b]) for b in BAND_NAMES}
-    in_band = {b: min(BAND_QUOTA, n) / n if n else 0.0 for b, n in populations.items()}
-    drawn = [p | {"stratum": "band"} for b in BAND_NAMES for p in rng.sample(by_band[b], min(BAND_QUOTA, len(by_band[b])))]
-    taken = {(p["new_id"], p["candidate_id"]) for p in drawn}
-    every_templated = [p for b in BAND_NAMES for p in by_band[b] if p["templated"]]
-    left = [p for p in every_templated if (p["new_id"], p["candidate_id"]) not in taken]
-    drawn += [p | {"stratum": "templated"} for p in rng.sample(left, min(TEMPLATED_QUOTA, len(left)))]
-    # shortcut: the templated remainder is taken as fixed (it depends on the band draw); exact enough at these sizes
-    q = min(TEMPLATED_QUOTA, len(left)) / len(left) if left else 0.0
-    out = [p | {"draw_probability": in_band[p["band"]] + (1 - in_band[p["band"]]) * q if p["templated"]
-                else in_band[p["band"]]} for p in drawn]
-    return out, populations | {"templated": len(every_templated), "templated_left": len(left)}
+    in_band = {b: min(BAND_QUOTAS[b], n) / n if n else 0.0 for b, n in populations.items()}
+    drawn = [p | {"stratum": "band"} for b in BAND_NAMES
+             for p in rng.sample(by_band[b], min(BAND_QUOTAS[b], len(by_band[b])))]
+    banded = [p for b in BAND_NAMES for p in by_band[b]]
+    missed = {}  # per stratum: a flagged pair's chance of not being drawn, once the draws before left it
+    for flag, quota in STRATA.items():
+        taken = {(p["new_id"], p["candidate_id"]) for p in drawn}
+        left = [p for p in banded if p[flag] and (p["new_id"], p["candidate_id"]) not in taken]
+        drawn += [p | {"stratum": flag} for p in rng.sample(left, min(quota, len(left)))]
+        # shortcut: a remainder is taken as fixed (it depends on the draws before); exact enough at these sizes
+        missed[flag] = 1 - min(quota, len(left)) / len(left) if left else 1.0
+        populations |= {flag: sum(p[flag] for p in banded), f"{flag}_left": len(left)}
+    out = []
+    for p in drawn:
+        in_b, not_strata = in_band[p["band"]], prod(missed[f] for f in STRATA if p[f])
+        out.append(p | {"draw_probability": in_b + (1 - in_b) * (1 - not_strata)})
+    return out, populations
 
 
 def sheets(drawn: list[dict], rng: random.Random) -> tuple[dict[str, dict], list[dict], list[dict]]:
@@ -124,10 +158,12 @@ def sheets(drawn: list[dict], rng: random.Random) -> tuple[dict[str, dict], list
     # Pairs shuffled before the ids: drawn in band order, sorted ids would encode the band.
     for pid, p in zip(sorted(ids), rng.sample(drawn, len(drawn)), strict=True):
         key[pid] = {k: p[k] for k in ("new_id", "candidate_id", "band", "stratum", "cont_dup", "coverage_candidate",
-                                      "language_new", "language_candidate", "templated", "draw_probability")}
+                                      "language_new", "language_candidate", "templated", "asymmetric",
+                                      "shingles_own", "shingles_candidate", "draw_probability")}
         key[pid]["b_swapped"] = True
-        a.append({"pair_id": pid, "title_a": p["new"]["title"], "text_a": p["new"]["text"][:TEXT_CHARS],
-                  "title_b": p["candidate"]["title"], "text_b": p["candidate"]["text"][:TEXT_CHARS]})
+        # The text the detector scored, both sides (enrichment/consumer._origin_of).
+        a.append({"pair_id": pid, "title_a": p["new"]["title"], "text_a": p["new"]["text"][:MAX_EXTRACT_CHARS],
+                  "title_b": p["candidate"]["title"], "text_b": p["candidate"]["text"][:MAX_EXTRACT_CHARS]})
     b = [{"pair_id": r["pair_id"], "title_a": r["title_b"], "text_a": r["text_b"],
           "title_b": r["title_a"], "text_b": r["text_a"]} for r in a]
     rng.shuffle(a)
@@ -154,7 +190,8 @@ def precision_at(key: dict[str, dict], yes: dict[str, bool], t: float) -> dict:
 
 
 def claim(n: int, k: int) -> str:
-    return f"0.98 claim: {'MET' if n >= CLAIM_MIN_N and k == n else 'NOT MET'}"
+    lower = "-" if not n else f"{wilson(k, n)[0]:.3f}"
+    return f"0.98 claim: {'MET' if n >= CLAIM_MIN_N and k == n else 'NOT MET'} (Wilson 95% lower bound {lower})"
 
 
 def read_labels(path: Path) -> dict[str, bool]:
@@ -198,8 +235,18 @@ def score(key_path: Path, labels_path: Path) -> None:
             lo_hi = "-" if r["wilson"] is None else f"{r['wilson'][0]:.3f}-{r['wilson'][1]:.3f}"
             print(f"t {t}: {r['k']} of {r['n']} yes, raw {_fmt(r['raw'])}, Wilson 95% {lo_hi}, "
                   f"weighted {_fmt(r['weighted'])}; {claim(r['n'], r['k'])}")
+            print(_by_flag(key, part, t))
             if r["false_positives"]:
                 print(f"  false positives: {', '.join(r['false_positives'])}")
+
+
+def _by_flag(key: dict[str, dict], part: dict[str, bool], t: float) -> str:
+    cells = []
+    for flag in STRATA:
+        for value in (True, False):
+            r = precision_at(key, {p: v for p, v in part.items() if key[p].get(flag, False) == value}, t)
+            cells.append(f"{flag} {'yes' if value else 'no'}: {r['k']} of {r['n']} yes ({_fmt(r['raw'])})")
+    return f"  by stratum flag: {'; '.join(cells)}"
 
 
 def agree(a_path: Path, b_path: Path) -> None:
@@ -208,6 +255,21 @@ def agree(a_path: Path, b_path: Path) -> None:
     out = outside_repo(a_path.with_name("disagreements.txt"))
     out.write_text("".join(f"{p}\n" for p in disagree))
     print(f"wrote {out} (for the adjudicator)")
+
+
+def merge(a_path: Path, b_path: Path, adjudicated_path: Path, out: Path) -> None:
+    """Agreeing pairs keep their label; a disagreement takes the adjudicator's. Labels are per
+    pair_id, so reader B's swapped sheet needs no flip."""
+    a, b, adjudicated = read_labels(a_path), read_labels(b_path), read_labels(adjudicated_path)
+    if only_one := sorted(set(a) ^ set(b)):
+        raise SystemExit(f"{len(only_one)} pairs labelled by one reader only: {', '.join(only_one)}")
+    disagree = sorted(p for p in a if a[p] != b[p])
+    if missing := [p for p in disagree if p not in adjudicated]:
+        raise SystemExit(f"{len(missing)} disagreements have no adjudicated label: {', '.join(missing)}")
+    merged = {p: adjudicated[p] if p in disagree else a[p] for p in sorted(a)}
+    out = outside_repo(out)
+    out.write_text("".join(json.dumps({"pair_id": p, "label": "yes" if v else "no"}) + "\n" for p, v in merged.items()))
+    print(f"wrote {len(merged)} labels to {out}: {len(merged) - len(disagree)} agreed, {len(disagree)} adjudicated")
 
 
 async def _details(factory: async_sessionmaker, ids: list) -> dict:
@@ -231,61 +293,81 @@ async def sample(out: Path, days: int, walk: int, seed: int) -> None:
     )
     factory = async_sessionmaker(engine)
     try:
-        async with factory() as s:
-            end = (await s.execute(sa_text("SELECT max(fetched_at) FROM articles"))).scalar_one()
-            if end is None:
-                raise SystemExit("no articles to sample: the articles table is empty")
-            start = end - timedelta(days=days)
-            ids = sorted((await s.execute(sa_text(
-                "SELECT id FROM articles WHERE fetched_at > :start AND fetched_at <= :end"),
-                {"start": start, "end": end})).scalars())
-        walked = await _details(factory, rng.sample(ids, min(walk, len(ids))))
-        found, failed = [], 0
-        for n, art in enumerate(walked.values(), 1):
-            text = (art["text"] or "")[:MAX_EXTRACT_CHARS]  # as enrichment/consumer._origin_of reads it
-            own = shingles(strip_dateline(text))
-            if len(own) < MIN_SHINGLES:
-                continue
-            try:
-                async with factory() as s:
-                    cands = await find_candidates(s, art["raw_item_id"], art["title"] or "", MAX_EXTRACT_CHARS,
-                                                  as_of=art["fetched_at"])
-            except SQLAlchemyError as exc:
-                failed += 1
-                print(f"candidate query failed ({type(exc).__name__}); article skipped")
-                continue
-            for c in cands:
-                if len(c.shingles) >= MIN_SHINGLES and (cov := coverage(own, c.shingles))[0] >= BANDS[0][0]:
-                    found.append((art, c.id, *cov))
-            if n % 500 == 0:
-                print(f"walked {n} of {len(walked)}", flush=True)
-        cand = await _details(factory, sorted({c for _, c, _, _ in found}))
+        window, walked = await _walked(factory, days, walk, rng)
+        found, failed = await _found(factory, walked)
+        cand = await _details(factory, sorted({f[1] for f in found}))
     finally:
         await engine.dispose()
     pairs = [
         {"new_id": str(art["id"]), "candidate_id": str(c), "cont_dup": cd, "coverage_candidate": cc,
          "language_new": art["language"], "language_candidate": cand[c]["language"],
-         "templated": templated(art, cand[c]), "new": art, "candidate": cand[c]}
-        for art, c, cd, cc in found
+         "templated": templated(art, cand[c]), "asymmetric": asymmetric(n_own, n_cand),
+         "shingles_own": n_own, "shingles_candidate": n_cand, "new": art, "candidate": cand[c]}
+        for art, c, cd, cc, n_own, n_cand in found
         if c in cand and art["publisher"] != cand[c]["publisher"]  # cross-publisher only
     ]
     drawn, populations = draw(pairs, rng)
     key, a, b = sheets(drawn, rng)
-    out.mkdir(parents=True, exist_ok=True)
-    for name, rows in (("sheet_a.jsonl", a), ("sheet_b.jsonl", b)):
-        (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-    (out / "key.json").write_text(json.dumps({
-        "seed": seed, "window": [start.isoformat(), end.isoformat()], "walked": len(walked), "failed_queries": failed,
-        "bands": BAND_NAMES, "quotas": {"band": BAND_QUOTA, "templated": TEMPLATED_QUOTA}, "text_chars": TEXT_CHARS,
-        "populations": populations, "pairs": key}, indent=1))
-    print(f"wrote {len(key)} pairs to {out} (sheet_a.jsonl, sheet_b.jsonl, key.json; keep the key from the readers)")
+    _write(out, a, b, {
+        "seed": seed, "window": window, "walked": len(walked), "failed_queries": failed, "bands": BAND_NAMES,
+        "quotas": {"bands": BAND_QUOTAS, **STRATA}, "text_chars": MAX_EXTRACT_CHARS,
+        "populations": populations, "pairs": key})
     print(f"walked {len(walked)}, {failed} failed; cross-publisher pairs by band: {populations}")
+
+
+async def _walked(factory: async_sessionmaker, days: int, walk: int, rng: random.Random) -> tuple[list[str], dict]:
+    """The window ([start, end] ISO) and its walked articles' details; walk 0 = every one."""
+    async with factory() as s:
+        end = (await s.execute(sa_text("SELECT max(fetched_at) FROM articles"))).scalar_one()
+        if end is None:
+            raise SystemExit("no articles to sample: the articles table is empty")
+        start = end - timedelta(days=days)
+        ids = sorted((await s.execute(sa_text(
+            "SELECT id FROM articles WHERE fetched_at > :start AND fetched_at <= :end"),
+            {"start": start, "end": end})).scalars())
+    walked = await _details(factory, rng.sample(ids, min(walk, len(ids)) if walk else len(ids)))
+    return [start.isoformat(), end.isoformat()], walked
+
+
+async def _found(factory: async_sessionmaker, walked: dict) -> tuple[list[tuple], int]:
+    """(article, candidate id, cont_dup, coverage_candidate, shingles own, shingles candidate) at or
+    above the lowest band, as the pipeline would have scored them, and the failed query count."""
+    found, failed = [], 0
+    for n, art in enumerate(walked.values(), 1):
+        text = (art["text"] or "")[:MAX_EXTRACT_CHARS]  # as enrichment/consumer._origin_of reads it
+        own = shingles(strip_dateline(text))
+        if len(own) < MIN_SHINGLES:
+            continue
+        try:
+            async with factory() as s:
+                cands = await find_candidates(s, art["raw_item_id"], art["title"] or "", MAX_EXTRACT_CHARS,
+                                              as_of=art["fetched_at"])
+        except SQLAlchemyError as exc:
+            failed += 1
+            print(f"candidate query failed ({type(exc).__name__}); article skipped")
+            continue
+        for c in cands:
+            if len(c.shingles) >= MIN_SHINGLES and (cov := coverage(own, c.shingles))[0] >= BANDS[0][0]:
+                found.append((art, c.id, *cov, len(own), len(c.shingles)))
+        if n % 500 == 0:
+            print(f"walked {n} of {len(walked)}", flush=True)
+    return found, failed
+
+
+def _write(out: Path, a: list[dict], b: list[dict], key: dict) -> None:
+    """The sheets and the readers' instructions in out/sheets, the key beside that folder, not in it."""
+    (out / "sheets").mkdir(parents=True, exist_ok=True)
+    for name, rows in (("sheet_a.jsonl", a), ("sheet_b.jsonl", b)):
+        (out / "sheets" / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    (out / "sheets" / "instructions.md").write_text(INSTRUCTIONS)
+    (out / "key.json").write_text(json.dumps(key, indent=1))
+    print(f"wrote {len(key['pairs'])} pairs: {out / 'sheets'} for the readers, {out / 'key.json'} kept from them")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sample", action="store_true")
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--out", type=Path)
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--walk", type=int, default=WALK)
     ap.add_argument("--seed", type=int, default=7)
@@ -293,15 +375,19 @@ def main() -> None:
     ap.add_argument("--key", type=Path)
     ap.add_argument("--labels", type=Path)
     ap.add_argument("--agreement", nargs=2, type=Path, metavar=("A", "B"))
+    ap.add_argument("--merge", nargs=3, type=Path, metavar=("A", "B", "ADJUDICATED"))
     a = ap.parse_args()
     if a.sample:
-        asyncio.run(sample(a.out, a.days, a.walk, a.seed))
+        asyncio.run(sample(a.out or OUT, a.days, a.walk, a.seed))
+    elif a.merge and a.out:
+        merge(*a.merge, a.out)
     elif a.score and a.key and a.labels:
         score(a.key, a.labels)
     elif a.agreement:
         agree(*a.agreement)
     else:
-        ap.error("--sample [--out DIR] | --score --key KEY --labels LABELS | --agreement A B")
+        ap.error("--sample [--out DIR] | --score --key KEY --labels LABELS | --agreement A B"
+                 " | --merge A B ADJUDICATED --out LABELS")
 
 
 if __name__ == "__main__":

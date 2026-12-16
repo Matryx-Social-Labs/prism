@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 import enrichment.consumer as ec
 from common import timings
@@ -251,7 +252,7 @@ async def test_off_stores_no_origin_and_runs_no_candidate_query(made, monkeypatc
     async def _never(*_a, **_k):
         raise AssertionError("the candidate query ran with the flag off")
 
-    monkeypatch.setattr(ec, "find_candidates", _never)
+    monkeypatch.setattr(ec, "candidate_heads", _never)
     await ec.handle_classified_item({"raw_item_id": str(rid)})
     assert await _origin_of(rid) is None
     assert seen["extract"] == 1
@@ -264,10 +265,29 @@ async def test_a_same_url_copy_takes_the_root_of_the_article_it_reuses(made, mon
     await _article(made, TITLE, COPY, origin_id=root, url=url, enriched=True)
     rid = await _raw(made, TITLE, url)
     seen = _stub(monkeypatch)
+    monkeypatch.setattr(ec, "candidate_heads", _no_text_detection)
 
     await ec.handle_classified_item({"raw_item_id": str(rid)})
     assert await _origin_of(rid) == root, "a chain, not a star"
     assert seen["extract"] == 0
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.same_url"]
+
+
+async def _no_text_detection(*_a, **_k):
+    raise AssertionError("a same-URL copy ran text detection")
+
+
+async def test_a_same_url_copy_of_an_origin_less_article_takes_that_article_as_root(made, monkeypatch, shadow):
+    await _require_db()
+    url = f"https://example.test/{uuid.uuid4().hex}/buses"
+    reused = await _article(made, TITLE, COPY, url=url, enriched=True)
+    rid = await _raw(made, TITLE, url)
+    seen = _stub(monkeypatch)
+    monkeypatch.setattr(ec, "candidate_heads", _no_text_detection)
+
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+    assert await _origin_of(rid) == reused
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.same_url"]
 
 
 async def test_a_short_article_gets_no_origin(made, monkeypatch, shadow):
@@ -279,7 +299,7 @@ async def test_a_short_article_gets_no_origin(made, monkeypatch, shadow):
     async def _never(*_a, **_k):
         raise AssertionError("a text too short to compare ran the candidate query")
 
-    monkeypatch.setattr(ec, "find_candidates", _never)
+    monkeypatch.setattr(ec, "candidate_heads", _never)
     await ec.handle_classified_item({"raw_item_id": str(rid)})
     assert await _origin_of(rid) is None
     assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.short"]
@@ -293,7 +313,7 @@ async def test_an_article_with_no_title_is_counted_short_and_not_queried(made, m
     async def _never(*_a, **_k):
         raise AssertionError("an empty title ran the candidate query")
 
-    monkeypatch.setattr(ec, "find_candidates", _never)
+    monkeypatch.setattr(ec, "candidate_heads", _never)
     await ec.handle_classified_item({"raw_item_id": str(rid)})
     assert await _origin_of(rid) is None
     assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.short"]
@@ -336,7 +356,7 @@ async def test_a_slow_candidate_query_times_out_and_the_article_is_kept(made, mo
         await session.execute(text("SELECT pg_sleep(5)"))
         return []
 
-    monkeypatch.setattr(ec, "find_candidates", _slow)
+    monkeypatch.setattr(ec, "candidate_heads", _slow)
     await ec.handle_classified_item({"raw_item_id": str(rid)})
 
     assert await _origin_of(rid) is None
@@ -368,16 +388,17 @@ async def test_a_cancelled_detection_is_not_swallowed(made, monkeypatch, shadow)
     """CancelledError is a BaseException: a shutdown must still stop the handler, not store the article."""
     await _require_db()
     rid = await _raw(made, TITLE)
-    _stub(monkeypatch, text=COPY)
+    seen = _stub(monkeypatch, text=COPY)
 
     async def _cancelled(*_a, **_k):
         raise asyncio.CancelledError
 
-    monkeypatch.setattr(ec, "find_candidates", _cancelled)
+    monkeypatch.setattr(ec, "candidate_heads", _cancelled)
     with pytest.raises(asyncio.CancelledError):
         await ec.handle_classified_item({"raw_item_id": str(rid)})
     async with session_scope() as s:
         assert (await s.execute(text("SELECT count(*) FROM articles WHERE raw_item_id = :r"), {"r": str(rid)})).scalar_one() == 0
+    assert "origin.failed" not in seen["counts"]
 
 
 def _log(monkeypatch) -> list:
@@ -393,29 +414,72 @@ def _log(monkeypatch) -> list:
     return logged
 
 
-async def test_a_failed_detection_keeps_the_article_with_no_origin(made, monkeypatch, shadow):
-    """A database error inside detection: logged, and the article is still stored."""
+async def test_a_failed_detection_keeps_the_article_and_logs_no_sql_or_parameters(made, monkeypatch, shadow):
+    """A database error inside detection: logged by the driver's own message only, and the article is still stored."""
     await _require_db()
     await _article(made, TITLE)
     rid = await _raw(made, TITLE)
     seen = _stub(monkeypatch, text=COPY)
-    logged = []
-    monkeypatch.setattr(
-        ec,
-        "logger",
-        SimpleNamespace(
-            info=lambda event, **kw: logged.append((event, kw)),
-            warning=lambda event, **kw: logged.append((event, kw)),
-        ),
-    )
+    logged = _log(monkeypatch)
 
-    async def _fails(session, *_a):
-        await session.execute(text("SELECT 1 / 0"))
+    async def _fails(session, raw_item_id, title, *_a):
+        await session.execute(text("SELECT 1 / 0 WHERE :title <> :rid"), {"title": title, "rid": str(raw_item_id)})
 
-    monkeypatch.setattr(ec, "find_candidates", _fails)
+    monkeypatch.setattr(ec, "candidate_heads", _fails)
     await ec.handle_classified_item({"raw_item_id": str(rid)})
 
     assert await _origin_of(rid) is None
     assert seen["extract"] == 1
     (line,) = [kw for event, kw in logged if event == "origin_detection_failed"]
-    assert "division by zero" in line["error"] and line["error_type"]
+    assert "division by zero" in line["error"] and line["error_type"] == "DBAPIError"
+    for leak in (TITLE, "SELECT", "parameters", "sqlalchemy"):  # the driver's message, not SQLAlchemy's wrapper
+        assert leak not in line["error"]
+    assert "\n" not in line["error"] and len(line["error"]) <= ec.ORIGIN_ERROR_CHARS
+
+
+async def test_a_copy_of_a_copy_points_at_the_root_never_the_copy(made, monkeypatch, shadow):
+    """The star, end to end: A copies R; B, handled after A, points at R."""
+    await _require_db()
+    root = await _article(made, TITLE)
+    first, second = await _raw(made, TITLE), await _raw(made, TITLE)
+    _stub(monkeypatch, text=COPY)
+    await ec.handle_classified_item({"raw_item_id": str(first)})
+    await ec.handle_classified_item({"raw_item_id": str(second)})
+    assert await _origin_of(first) == root
+    assert await _origin_of(second) == root
+
+
+async def test_a_root_deleted_before_the_insert_leaves_the_article_with_no_origin(made, monkeypatch, shadow):
+    await _require_db()
+    root = await _article(made, TITLE)
+    rid = await _raw(made, TITLE)
+    seen = _stub(monkeypatch, text=COPY)
+    logged = _log(monkeypatch)
+    detect = ec._origin_of
+
+    async def _detect_then_delete(*a):
+        found = await detect(*a)
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM articles WHERE id = :i"), {"i": str(root)})
+        return found
+
+    monkeypatch.setattr(ec, "_origin_of", _detect_then_delete)
+    await ec.handle_classified_item({"raw_item_id": str(rid)})
+
+    assert await _origin_of(rid) is None
+    assert [c for c in seen["counts"] if c.startswith("origin.")] == ["origin.detected", "origin.root_gone"]
+    assert [kw["origin_id"] for event, kw in logged if event == "origin_root_gone"] == [str(root)]
+
+
+async def test_an_article_cannot_be_its_own_origin_and_a_deleted_root_frees_its_copy(made):
+    await _require_db()
+    root = await _article(made, TITLE)
+    copy = await _article(made, TITLE, COPY, origin_id=root)
+    with pytest.raises(IntegrityError, match="ck_articles_origin_not_self"):
+        async with session_scope() as s:
+            await s.execute(text("UPDATE articles SET origin_id = id WHERE id = :i"), {"i": str(root)})
+    async with session_scope() as s:
+        await s.execute(text("DELETE FROM articles WHERE id = :i"), {"i": str(root)})
+    async with session_scope() as s:
+        kept = (await s.execute(text("SELECT origin_id FROM articles WHERE id = :i"), {"i": str(copy)})).one()
+    assert kept.origin_id is None
