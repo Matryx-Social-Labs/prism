@@ -371,6 +371,7 @@ async def test_a_refused_feed_that_answers_again_sends_one_recovered_email_with_
     [(key, _subject, body, every)] = feed.alerts
     assert key == "feed_recovered:example.test:test" and every == 1
     assert f"test: down {told}" in body
+    assert "Still refused" not in body
     assert feed.cleared == ["feed_refused:example.test"]  # the incident is over: a new refusal is told
     assert "rss_first_failed_at" not in feed.wm
 
@@ -424,7 +425,8 @@ async def test_a_recovery_keeps_the_refusal_window_while_a_sibling_on_the_host_i
     if sibling == "resting":
         feed.wms["test1"] = {**feed.wms["test1"], "rss_last_checked_at": datetime.now(UTC).isoformat()}
     await feed.poll()
-    assert "feed_recovered:example.test:test" in [a[0] for a in feed.alerts]
+    [body] = [a[2] for a in feed.alerts if a[0] == "feed_recovered:example.test:test"]
+    assert body.splitlines()[-1] == "Still refused on example.test: test1"  # T-025-f: not "all clear"
     assert feed.cleared == []
 
 
@@ -471,3 +473,128 @@ async def test_replay_2026_12_14_three_feeds_of_one_host_send_one_refusal_and_on
     assert [subject for _to, subject in sender.sent] == [
         "[Prism] Feeds refused by example.test", "[Prism] Feeds on example.test answer again"]
     assert "alert:feed_refused:example.test" not in redis.keys
+
+
+# ── A sibling refused later is told (T-025-f): the host's 24-hour window kept feed B silent
+# for up to a day after feed A's email.
+
+def _emails(monkeypatch, feed_kwargs: dict) -> tuple["_Feed", list]:
+    """A _Feed on the real notify and its throttle, and the (key, body) of each email that went out."""
+    feed, _redis, _sender = _real_alerts(monkeypatch, feed_kwargs)
+    real, sent = alerts.notify, []
+
+    async def notify(key, subject, body, **kw):
+        if await real(key, subject, body, **kw):
+            sent.append((key, body))
+
+    monkeypatch.setattr(alerts, "notify", notify)
+    return feed, sent
+
+
+def _due(feed: "_Feed", slug: str) -> None:
+    """This feed's 30-minute rest is over; the others' are not."""
+    checked = datetime.fromisoformat(feed.wms[slug]["rss_last_checked_at"]) - timedelta(
+        minutes=rss.FEED_REFUSED_RETRY_MINUTES + 1)
+    feed.wms[slug] = {**feed.wms[slug], "rss_last_checked_at": checked.isoformat()}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_feed", ["resting", "polled"])
+async def test_a_sibling_refused_later_is_told_once_in_an_email_naming_both(monkeypatch, first_feed):
+    feed, sent = _emails(monkeypatch, {"answer": {HOST_A[0]: 403, HOST_A[1]: 200}, "urls": HOST_A[:2]})
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        await feed.poll()
+    assert len(sent) == 1
+    feed.answer = 403  # hours later the second feed starts failing; the first rests between retries
+    for _ in range(rss.FEED_REFUSED_AFTER - 1):
+        await feed.poll()
+    assert len(sent) == 1
+    if first_feed == "polled":
+        _due(feed, "test")
+    await feed.poll()
+    [_first, (key, body)] = sent
+    assert key == "feed_refused:example.test"
+    named = [line.split(":")[0] for line in body.splitlines() if "polls failed in a row" in line]
+    if first_feed == "polled":
+        assert sorted(named) == ["test", "test1"]
+    else:  # resting: named, not asked
+        assert named == ["test1"] and body.splitlines()[-1] == "Also refused, waiting for their next retry: test"
+    for slug in ("test", "test1", "test"):  # later retries, one feed at a time: nothing new, no email
+        _due(feed, slug)
+        await feed.poll()
+    assert len(sent) == 2
+
+
+@pytest.mark.asyncio
+async def test_the_same_refused_feeds_are_one_email_whichever_of_them_is_resting(monkeypatch):
+    feed, sent = _emails(monkeypatch, {"urls": HOST_A})
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        await feed.poll()
+    for due in (("test",), ("test1", "test2"), ("test", "test1", "test2"), ()):
+        for slug in due:
+            _due(feed, slug)
+        await feed.poll()
+    assert [key for key, _ in sent] == ["feed_refused:example.test"]
+
+
+@pytest.mark.asyncio
+async def test_two_resting_siblings_are_named_in_order(monkeypatch):
+    feed = _Feed(monkeypatch, _refused_long_ago(), urls=HOST_A)
+    for slug in ("test2", "test"):
+        feed.wms[slug] = {**feed.wms[slug], "rss_last_checked_at": datetime.now(UTC).isoformat()}
+    await feed.poll()
+    [(_key, _subject, body, _every)] = feed.alerts
+    assert body.splitlines()[-1] == "Also refused, waiting for their next retry: test, test2"
+
+
+@pytest.mark.asyncio
+async def test_a_feed_refused_again_while_its_sibling_never_recovered_is_told(monkeypatch):
+    """A alone, then A and B, A answers, A is refused again: every change is said, and the
+    recovery beside a refused sibling sends no refusal email of its own."""
+    feed, sent = _emails(monkeypatch, {"watermark": _refused_long_ago(), "urls": HOST_A[:2]})
+    await feed.poll()  # both long refused: the daily email
+    feed.answer = {HOST_A[0]: 200, HOST_A[1]: 403}
+    feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
+    await feed.poll()  # the first answers again
+    feed.answer = 403
+    for _ in range(rss.FEED_REFUSED_AFTER):
+        feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
+        await feed.poll()
+    assert [key for key, _ in sent] == [
+        "feed_refused:example.test", "feed_recovered:example.test:test", "feed_refused:example.test"]
+    assert "test: " in sent[-1][1] and "test1: " in sent[-1][1]
+
+
+@pytest.mark.asyncio
+async def test_a_count_that_cannot_be_stored_does_not_email_on_every_pass(monkeypatch):
+    """The disk-full shape: reads work, writes fail, so the count reads 11 and reaches 12 on every pass."""
+    feed, sent = _emails(monkeypatch, {"watermark": _refused_long_ago(rss.FEED_REFUSED_AFTER - 1)})
+
+    async def full(_slug, _value):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(rss, "set_watermark", full)
+    for _ in range(3):
+        await feed.poll()
+    assert len(sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_recovered_email_that_cannot_go_out_does_not_lose_the_hosts_refusal_email(monkeypatch):
+    feed = _Feed(monkeypatch, _refused_long_ago(), answer={HOST_A[0]: 200, HOST_A[1]: 403}, urls=HOST_A[:2])
+    told = []
+
+    async def notify(key, _subject, _body, *, every_hours):
+        if key.startswith("feed_recovered:"):
+            raise RuntimeError("smtp down")
+        told.append((key, every_hours))
+
+    monkeypatch.setattr(alerts, "notify", notify)
+    with capture_logs() as logs:
+        await feed.poll()
+    assert told == [("feed_refused:example.test", 24)]
+    assert [x["event"] for x in logs if x["log_level"] == "error"] == ["feed_alert_failed"]
+
+
+def test_slugs_are_sorted_so_a_key_does_not_depend_on_which_feed_answered_first():
+    assert rss._slugs(["b: down 1 h", "a"]) == ["a", "b"]
