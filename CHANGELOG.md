@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.192] - 2026-12-16
+
+### Changed — a refused feed is told once the email really went out; a flapping feed emails once a day (T-025-g)
+- A refused feed is marked as told (in its own collector state) only after the "Feeds refused by <host>" email
+  was sent. A feed whose email was missed in the pass it became refused (the worker restarted, or the email
+  could not go out) is told at its next retry, 30 minutes later. Before, a sibling feed's 24-hour window could
+  keep it unsaid for up to a day.
+- A feed that recovers and is refused again and again sends one refused and one "answer again" email a day,
+  not one of each per cycle.
+- A refused feed that answers while its failure count cannot be reset sends one "answer again" email a day,
+  not one an hour, and no longer restarts its host's refusal window.
+- Less email in one case, on purpose: a feed that was told, recovered, and goes down again inside the same 24
+  hours is not emailed again until that window ends, even if it stays down.
+- Once, at the first collection after this release: each host with a feed that is already refused gets one
+  more refusal email, because no feed is marked as told yet.
+
 ## [0.0.141.191] - 2026-12-16
 
 ### Added — the extraction's hard-fact fields are measured and stay off: the bench tools and the result (T-012)
