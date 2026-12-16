@@ -2,7 +2,9 @@
 worker may start first), and exits for a platform restart if it never arrives."""
 
 import asyncio
+import re
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -42,9 +44,24 @@ async def test_the_worker_exits_non_zero_when_the_column_never_arrives():
     assert exited.value.code == 1
 
 
-def test_the_worker_waits_for_the_newest_table_it_writes():
-    """The notify tick writes notification_log (T-036), the newest thing the worker
-    names; migrations apply in order, so waiting for it also waits for the registry
-    columns (sources.enabled) the collector selects, without which every raw item
-    dead-letters on UndefinedColumn."""
-    assert worker_main.SCHEMA_COLUMN == ("notification_log", "dedupe")
+def test_the_worker_waits_for_the_newest_column_it_names():
+    """Every ORM read of an article names articles.origin_id (T-014, 3b8e6d1f0a27), the
+    newest column the worker names; migrations apply in order, so waiting for it also
+    waits for everything older (notification_log, sources.enabled), without which the
+    stages fail on UndefinedColumn."""
+    assert worker_main.SCHEMA_COLUMN == ("articles", "origin_id")
+
+
+def test_the_waited_column_is_one_the_head_migration_adds():
+    # shortcut: fires only when the head migration adds a column; one that adds a column the worker
+    # never names fails here and needs an explicit exemption (its revision id) in this test.
+    texts, downs = {}, set()
+    for path in (Path(__file__).parents[1] / "db" / "versions").glob("*.py"):
+        text_ = path.read_text()
+        ids = dict(re.findall(r"^(revision|down_revision)\b[^=]*=\s*['\"](\w+)['\"]", text_, re.M))
+        texts[ids["revision"]] = text_
+        downs.add(ids.get("down_revision"))
+    (head,) = set(texts) - downs
+    if re.search(r"add column|add_column", texts[head], re.I):
+        table, column = worker_main.SCHEMA_COLUMN
+        assert table in texts[head] and column in texts[head], f"head {head} adds a column the wait skips"

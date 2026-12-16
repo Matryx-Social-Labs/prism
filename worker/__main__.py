@@ -75,7 +75,7 @@ SWEEP_INTERVAL_S = 5
 # commit, so a worker that starts first would name a column that does not exist
 # yet. It waits for the newest column it names; move this with the next migration
 # that adds one the worker writes. Past the ceiling it exits for a platform restart.
-SCHEMA_COLUMN = ("notification_log", "dedupe")  # T-036: the notify tick writes the log
+SCHEMA_COLUMN = ("articles", "origin_id")  # T-014 (3b8e6d1f0a27): every ORM read of an article names it
 SCHEMA_WAIT_S = 600
 SCHEMA_POLL_S = 5
 

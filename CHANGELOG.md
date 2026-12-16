@@ -3,6 +3,14 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.194] - 2026-12-16
+
+### Fixed — the worker waits for the newest column before it starts (T-026-d)
+- The worker's start-up wait now names `articles.origin_id`, the column 0.0.141.193 adds. It still named an
+  older one, so a worker deployed together with that migration could have started before the column existed,
+  and every read of an article would have failed until the API finished migrating.
+- A test now fails when the newest migration adds a column and the wait does not name it.
+
 ## [0.0.141.193] - 2026-12-16
 
 ### Added — wire copy is recognised as it arrives, switched off: the detection, its column and the labelling tool (T-014, phase 1a)
