@@ -78,6 +78,53 @@ def _significant_digits(quantity: float) -> str:
     return re.sub(r"\D", "", format(Decimal(repr(quantity)), "f")).strip("0")
 
 
+# Scale words of an Indian amount, matched at the word's start so an attached
+# suffix passes (லட்சம், కోట్ల); an English word takes only a plural s, then
+# punctuation ("lakhs." is a scale, "hundredth" is not). English plus the bench's 13 languages.
+_SCALES = {
+    10**7: "crore करोड़ करोड कोटि कोटी কোটি କୋଟି કરોડ ਕਰੋੜ ಕೋಟಿ కోట கோடி കോടി کروڑ",
+    10**5: "lakh लाख লাখ লক্ষ ଲକ୍ଷ લાખ ਲੱਖ ಲಕ್ಷ లక్ష லட்ச ലക്ഷ لاکھ",
+    10**3: "thousand हज़ार हजार হাজার হাজাৰ ହଜାର હજાર ਹਜ਼ਾਰ ਹਜਾਰ ಸಾವಿರ వేల వెయ్య ஆயிர ആയിര ہزار",
+    10**2: "hundred",
+}
+_SCALE = {_norm(w).casefold(): scale for scale, words in _SCALES.items() for w in words.split()}
+_BARE_BELOW = 10**3  # the only scale whose remainder is written as a bare number
+_SCALED_PART = re.compile(
+    rf"(\d[\d,]*(?:\.\d+)?)\s*(?:({'|'.join(sorted(map(re.escape, _SCALE), key=len, reverse=True))})([^\s,]*))?"
+)
+
+
+def _scaled_amounts(span: str) -> set[Decimal]:
+    """Amounts written in scale-word parts ("2 crore 75 lakh"): consecutive
+    number+scale parts with only spaces between them, each scale below the last.
+    A larger scale multiplies the parts before it only when they end in a number
+    written below a thousand ("২ হাজার ৯৯২ কোটি" is 2,992 crore); otherwise it starts
+    a new amount ("2 lakh 5 crore" is two). A bare number ends the amount, added
+    only below a thousand ("৭ হাজার ৬৭" is 7,067; "5 lakh 20 people" is not 500,020):
+    above it, Indian numbers give every part its own scale word."""
+    span = _norm(span).casefold()  # as the _SCALE keys are built
+    amounts, total, scale, end = set(), Decimal(0), 0, 0
+    for m in _SCALED_PART.finditer(span):
+        if span[end:m.start()].strip():
+            total, scale = Decimal(0), 0
+        n = Decimal(m[1].replace(",", ""))  # never raises: \d matches only Unicode decimal digits
+        end = m.end()
+        below = total and n < scale <= _BARE_BELOW
+        if m[2] is None or (m[2].isascii() and not re.match(r"s?(?![a-z])", m[3])):
+            if below:
+                amounts.add(total + n)
+            total, scale = Decimal(0), 0
+            continue
+        s = _SCALE[m[2]]
+        if total and s < scale:
+            total += n * s  # the next part down
+        else:
+            total = (total + n) * s if below else n * s
+        scale = s
+        amounts.add(total)
+    return amounts
+
+
 def _identifier_reject(value: str, folded: tuple[str, ...]) -> str | None:
     if not re.search(r"\d", value):
         return "identifier_no_digit"
@@ -121,9 +168,11 @@ def _figure_reject(fig: Figure, hay: tuple[str, ...]) -> str | None:
         return "figure_not_verbatim"
     # The quantity must BE one of the span's numbers, not a piece of one (7 is
     # not in "174"). Magnitude and relevance (2024 in "In 2024, 174 died") are
-    # labelled in phase 2, not checked here.
+    # labelled in phase 2, not checked here. Or it is one amount written in
+    # scale-word parts ("2 crore 75 lakh"); separate counts never add up.
     tokens = {re.sub(r"\D", "", t).strip("0") for t in re.findall(r"\d[\d,.]*", span)}
-    if tokens and _significant_digits(fig.quantity) not in tokens:
+    digits_match = _significant_digits(fig.quantity) in tokens
+    if tokens and not digits_match and Decimal(repr(fig.quantity)) not in _scaled_amounts(span):
         return "figure_quantity_mismatch"
     return None
 
@@ -145,6 +194,7 @@ def _place(shared: SharedExtraction, folded: tuple[str, ...], rejects: Counter):
     if not _place_in(place.name, folded):
         rejects["place_not_verbatim"] += 1
         return None
+    # name_en rides along unchecked: provisional, never shown as fact nor a ledger value until checked (T-016/T-017).
     return place.model_copy(update={
         "level": place.level if place.level in PLACE_LEVELS else None,
         "district": place.district if _place_in(place.district, folded) else None,
