@@ -51,7 +51,7 @@ def _unpriced(row: dict) -> bool:
     """An attempt reported no cost, or a failed call may hold one that never answered: the row is
     left out of every cost figure, never counted as 0."""
     unanswered = not row["ok"] and not (row["error"] or "").startswith(ANSWERED_FAILURES)
-    return unanswered or any(a["cost"] is None for a in row["attempts"])
+    return unanswered or not row["attempts"] or any(a["cost"] is None for a in row["attempts"])
 
 
 def _cost(row: dict) -> float:
@@ -156,6 +156,16 @@ def _every(x: dict, y: dict) -> str | None:
     return "unpriced" if _unpriced(x) or _unpriced(y) else None
 
 
+def _cut(row: dict) -> bool:
+    """A reply cut at the output cap (a runaway), on any attempt."""
+    return any(a["finish_reason"] == "length" for a in row["attempts"])
+
+
+def _no_cut(x: dict, y: dict) -> str | None:
+    """Every priced pair with no reply cut at the cap in either arm: the ratio the T-012 result reads."""
+    return _every(x, y) or ("cut" if _cut(x) or _cut(y) else None)
+
+
 def _both_ok(x: dict, y: dict) -> str | None:
     return None if x["ok"] and y["ok"] else "failed_either"
 
@@ -165,18 +175,20 @@ def paired(calls: list[dict], arm: str, ref: str = "base", metric: Callable[[dic
     """sum(metric of arm) / sum(metric of ref) over the articles both arms ran that `keep` does not
     leave out (`out` counts why); bootstrap-by-article 95% interval. `rows` holds the kept pairs."""
     by = {(r["article"], r["arm"]): r for r in calls}
-    rows, out = [], Counter()
+    rows, out, failed = [], Counter(), Counter()
     for article in sorted({r["article"] for r in calls if r["arm"] == arm}):
         x, y = by.get((article, arm)), by.get((article, ref))
         if not (x and y):
             continue
+        failed.update({arm: not x["ok"], ref: not y["ok"]})
         if reason := keep(x, y):
             out[reason] += 1
             continue
         rows.append((x, y))
     pairs = [(metric(x), metric(y)) for x, y in rows]
     ratio, lo, hi, dropped = ratio_ci(pairs)
-    return {"ratio": ratio, "lo": lo, "hi": hi, "dropped": dropped, "n": len(pairs), "out": out, "rows": rows}
+    return {"ratio": ratio, "lo": lo, "hi": hi, "dropped": dropped, "n": len(pairs), "out": out, "rows": rows,
+            "failed": failed}
 
 
 def ratio_ci(pairs: list[tuple[float, float]]) -> tuple[float | None, float | None, float | None, int]:
@@ -232,13 +244,21 @@ def _cost_table(calls: list[dict]) -> None:
                   f"{_unpriced_note(len(rs) - len(every))}")
         mix = "  unweighted (sample mix, not production's language share)" if scope == "all" else ""
         for arm, ref in COST_PAIRS:
-            p, e = paired(rows, arm, ref), paired(rows, arm, ref, keep=_every)
+            p, e, c = (paired(rows, arm, ref, keep=keep) for keep in (_clean, _every, _no_cut))
             if p["n"] or p["out"]:
+                fx, fy = p["failed"][arm], p["failed"][ref]
                 print(f"  {scope:4} {arm}/{ref} {_ci(p)} (n={p['n']} articles; left out {p['out']['left_out']}: "
-                      f"another model or provider, or no cost; failed in either arm {p['out']['failed_either']}){mix}")
+                      f"another model or provider, or no cost; failed in either arm {p['out']['failed_either']}, "
+                      f"failed: {arm} {fx}, {ref} {fy}){mix}")
+                if fx != fy:
+                    print(f"  WARNING {scope:4} {arm}/{ref}: failures dropped unevenly ({arm} {fx}, {ref} {fy}): "
+                          "the ratio leaves out more of one arm's articles")
             if e["n"] or e["out"]:
                 print(f"  {scope:4} {arm}/{ref} every paired article {_ci(e)} (n={e['n']} articles, ok or failed; "
                       f"left out for an unpriced or unanswered attempt {e['out']['unpriced']}){mix}")
+                cx, cy = sum(_cut(x) for x, _ in e["rows"]), sum(_cut(y) for _, y in e["rows"])
+                print(f"  {scope:4} {arm}/{ref} no reply cut at the cap {_ci(c)} (n={c['n']} articles; "
+                      f"cut: {arm} {cx}, {ref} {cy}){mix}")
 
 
 # --- items ---------------------------------------------------------------------

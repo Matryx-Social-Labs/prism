@@ -14,7 +14,8 @@ Three arms run the production extraction call on the same articles:
 Warm-up calls run on a fixed article outside the sample (its text is this docstring), so no measured
 call reads a cache its own warm-up filled. A call cut off (Ctrl-C, a cancelled task) is written as
 "interrupted": it counts against the budget, runs again on resume and is left out of the report. The
-budget reserves the ceiling per call in flight. After a hard kill (kill -9), read the provider's
+budget reserves the ceiling for every attempt a call in flight may make (extract_call_limits()'s
+max_retries). After a hard kill (kill -9), read the provider's
 activity page before resuming, because calls in flight were paid and never written.
 
 Same model, provider pin, REASONING_OFF and text slice as enrichment/consumer.py, and its
@@ -49,6 +50,7 @@ import functools
 import hashlib
 import itertools
 import json
+import math
 import subprocess
 import sys
 import time
@@ -315,10 +317,10 @@ def interrupted(row: dict) -> bool:
 
 
 def charged(row: dict, ceiling: float) -> float:
-    """What a call counts against the budget: a raised or timed-out call, and an attempt
-    with no reported cost, at the ceiling."""
+    """What a call counts against the budget: a raised or timed-out call, an ok call with no
+    attempt recorded, and an attempt with no reported cost, at the ceiling."""
     known = sum(a["cost"] if a["cost"] is not None else ceiling for a in row["attempts"])
-    return known if row["ok"] else max(ceiling, known)
+    return known if row["ok"] and row["attempts"] else max(ceiling, known)
 
 
 @dataclass
@@ -343,13 +345,14 @@ class Runner:
         """One paid call, or None when the budget forbids starting it (and every one after). A call
         cut off (Ctrl-C, a cancelled task) is still written and counted, ok=False, before the
         interruption goes on: its attempts may already be paid for."""
-        if self.stopped or self.spent + self.in_flight * self.ceiling >= self.budget:
+        limits = extract_call_limits()
+        # A call in flight may still make every attempt its retries allow, each up to the ceiling.
+        if self.stopped or self.spent + self.in_flight * self.ceiling * limits["max_retries"] >= self.budget:
             self.stopped = True
             self.skipped[arm] += 1
             return None
         self.in_flight += 1
         attempts: list[dict] = []
-        limits = extract_call_limits()
         t0 = time.monotonic()
 
         def record(output: dict | None, error: str | None) -> dict:
@@ -367,8 +370,12 @@ class Runner:
         try:
             output, error = await self._extract(arm, article, attempts, limits)
         except BaseException as e:
-            record(None, f"interrupted: {type(e).__name__}")
-            raise
+            try:
+                record(None, f"interrupted: {type(e).__name__}")
+            except BaseException as lost:  # noqa: BLE001 — the interruption, not this, must go on
+                print(f"  ! a paid call could not be recorded ({arm}, {article['id']}): {type(lost).__name__}: {lost}; "
+                      "read the provider's activity page before resuming", file=sys.stderr)
+            raise e
         finally:
             self.in_flight -= 1
         return record(output, error)
@@ -483,8 +490,9 @@ async def run(args: argparse.Namespace) -> int:
 
 
 def _positive(value: str) -> float:
-    if (x := float(value)) <= 0:
-        raise argparse.ArgumentTypeError(f"{value} is not above 0 (the budget reserves it per call in flight)")
+    """A finite USD amount above 0: nan, inf or a negative budget would remove the cap."""
+    if not math.isfinite(x := float(value)) or x <= 0:
+        raise argparse.ArgumentTypeError(f"{value} is not a finite number above 0")
     return x
 
 
@@ -502,7 +510,7 @@ def main() -> int:
     r.add_argument("--per-language", type=int)
     r.add_argument("--languages", nargs="+")
     r.add_argument("--stratum", nargs="+", choices=["feeds", "urls"])
-    r.add_argument("--budget", type=float, required=True, help="USD for everything in --dir, earlier runs included; a hard stop")
+    r.add_argument("--budget", type=_positive, required=True, help="USD for everything in --dir, earlier runs included; a hard stop")
     r.add_argument("--ceiling", type=_positive, default=CEILING_USD, help="USD a failed or unpriced call counts at")
     r.add_argument("--concurrency", type=int, default=4)
     rep = sub.add_parser("report")

@@ -87,6 +87,7 @@ _SCALES = {
     10**2: "hundred",
 }
 _SCALE = {_norm(w).casefold(): scale for scale, words in _SCALES.items() for w in words.split()}
+_BARE_BELOW = 10**3  # the only scale whose remainder is written as a bare number
 _SCALED_PART = re.compile(
     rf"(\d[\d,]*(?:\.\d+)?)\s*(?:({'|'.join(sorted(map(re.escape, _SCALE), key=len, reverse=True))})[^\s,]*)?"
 )
@@ -94,23 +95,31 @@ _SCALED_PART = re.compile(
 
 def _scaled_amounts(span: str) -> set[Decimal]:
     """Amounts written in scale-word parts ("2 crore 75 lakh"): consecutive
-    number+scale parts with only spaces between them. A scale above the running
-    total multiplies it ("২ হাজার ৯৯২ কোটি" is 2,992 crore); a bare number below
-    the last scale ends the amount ("৭ হাজার ৬৭" is 7,067)."""
-    span = span.casefold()
+    number+scale parts with only spaces between them, each scale below the last.
+    A larger scale multiplies the parts before it only when they end in a number
+    written below a thousand ("২ হাজার ৯৯২ কোটি" is 2,992 crore); otherwise it starts
+    a new amount ("2 lakh 5 crore" is two). A bare number ends the amount, added
+    only below a thousand ("৭ হাজার ৬৭" is 7,067; "5 lakh 20 people" is not 500,020):
+    above it, Indian numbers give every part its own scale word."""
+    span = _norm(span).casefold()  # as the _SCALE keys are built
     amounts, total, scale, end = set(), Decimal(0), 0, 0
     for m in _SCALED_PART.finditer(span):
         if span[end:m.start()].strip():
-            total = Decimal(0)
-        n = Decimal(m[1].replace(",", ""))
+            total, scale = Decimal(0), 0
+        n = Decimal(m[1].replace(",", ""))  # never raises: \d matches only Unicode decimal digits
         end = m.end()
+        below = total and n < scale <= _BARE_BELOW
         if m[2] is None:
-            if total and n < scale:
+            if below:
                 amounts.add(total + n)
-            total = Decimal(0)
+            total, scale = Decimal(0), 0
             continue
-        scale = _SCALE[m[2]]
-        total = (total + n) * scale if scale > total else total + n * scale
+        s = _SCALE[m[2]]
+        if total and s < scale:
+            total += n * s  # the next part down
+        else:
+            total = (total + n) * s if below else n * s
+        scale = s
         amounts.add(total)
     return amounts
 

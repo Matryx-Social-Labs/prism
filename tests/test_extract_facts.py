@@ -201,6 +201,10 @@ def test_an_amount_written_in_scale_word_parts_is_kept(quantity, span):
         (27_500_000, "₹2 crore for roads and ₹75 lakh for schools"),
         (7_067, "7 thousand, 67 injured"),
         (12_000, "7 thousand 5000 people"),  # a trailing number at or above the last scale is not a part
+        # Review (PR #309): above a thousand every part carries its own scale word; scales only climb
+        # over a number written below them ("২ হাজার ৯৯২ কোটি"), never over another amount.
+        (500_020, "5 lakh 20 people"),
+        (2_000_050_000_000, "2 lakh 5 crore"),
     ],
 )
 def test_a_quantity_no_number_or_scaled_amount_in_its_span_states_is_dropped(quantity, span):
@@ -561,3 +565,10 @@ def test_a_form_that_is_not_a_string_does_not_fail_the_paid_extraction(form):
 
     assert shared.form is None
     assert shared.event_type == "other"
+
+
+def test_a_scaled_amount_is_read_on_the_normalised_span():
+    # Review (PR #309): the scale words are keyed on _norm; a span with a joiner in the word missed them.
+    from enrichment.facts import _scaled_amounts
+
+    assert _scaled_amounts("5 la\u200bkh") == {500_000}

@@ -288,7 +288,8 @@ async def test_the_budget_counts_what_earlier_runs_spent(tmp_path, fake):
 @pytest.mark.asyncio
 async def test_calls_in_flight_count_against_the_budget(tmp_path, fake):
     fake(_warm_then_raise)
-    runner = _runner(tmp_path, budget=0.015)
+    # the warm-up's 0.001, then one call in flight reserves a ceiling per attempt it may make: room for two
+    runner = _runner(tmp_path, budget=0.001 + 1.5 * bench.CEILING_USD * EXTRACT_MAX_RETRIES_GUARDED)
 
     await bench.execute(runner, [_article(i) for i in range(5)], ["on"], concurrency=3)
 
@@ -348,6 +349,44 @@ async def test_an_interrupted_call_is_written_and_counted_before_the_interruptio
     assert [a["cost"] for a in row["attempts"]] == [0.002]
     assert runner.spent == pytest.approx(bench.CEILING_USD) and runner.in_flight == 0
     assert _runner(tmp_path).spent == pytest.approx(bench.CEILING_USD), "a resumed run still counts it"
+
+
+@pytest.mark.asyncio
+async def test_a_record_that_fails_never_masks_the_interruption(tmp_path, fake, monkeypatch, capsys):
+    # Review (PR #309): an OSError writing the row used to replace the CancelledError.
+    def reply(n, kw):
+        raise asyncio.CancelledError
+
+    def disk_full(path, rows):
+        raise OSError("disk full")
+
+    fake(reply)
+    runner = _runner(tmp_path)
+    monkeypatch.setattr(bench, "_append", disk_full)
+
+    with bench.captured_usage(), pytest.raises(asyncio.CancelledError):
+        await runner.call("on", _article(0))
+
+    assert "a paid call could not be recorded" in capsys.readouterr().err
+    assert runner.in_flight == 0
+
+
+@pytest.mark.asyncio
+async def test_a_call_in_flight_reserves_the_ceiling_for_every_attempt_it_may_make(tmp_path, fake):
+    # Review (PR #309): one ceiling per call in flight let a retrying call overshoot the budget.
+    fake(lambda n, kw: _resp())
+    runner = _runner(tmp_path, budget=bench.CEILING_USD * (EXTRACT_MAX_RETRIES_GUARDED - 0.5))
+
+    with bench.captured_usage():
+        rows = await asyncio.gather(runner.call("on", _article(0)), runner.call("on", _article(1)))
+
+    assert rows[0] is not None and rows[1] is None and runner.skipped == {"on": 1}
+
+
+def test_an_ok_call_with_no_attempt_is_charged_the_ceiling():
+    # Review (PR #309): an ok row with an empty attempts list counted as a free success.
+    assert bench.charged({"ok": True, "attempts": []}, 0.01) == 0.01
+    assert rep._unpriced({"ok": True, "error": None, "attempts": []})
 
 
 @pytest.mark.asyncio
@@ -560,18 +599,21 @@ async def test_sample_tops_each_language_up_to_a_total_and_says_so(monkeypatch, 
     assert "the TOTAL per language" in " ".join(capsys.readouterr().out.split())
 
 
-@pytest.mark.parametrize("ceiling", ["0", "-0.01"])
-def test_run_refuses_a_ceiling_that_is_not_positive(ceiling, monkeypatch, capsys):
-    # F9 (final review): a ceiling of 0 would reserve nothing per call in flight.
+@pytest.mark.parametrize("flag", ["--ceiling", "--budget"])
+@pytest.mark.parametrize("value", ["0", "-0.01", "-1", "nan", "inf", "-inf"])
+def test_run_refuses_a_budget_or_ceiling_that_is_not_a_positive_number(flag, value, monkeypatch, capsys):
+    # F9 (final review): a ceiling of 0 would reserve nothing per call in flight. Review (PR #309):
+    # --budget nan, inf or -1 removed the cap (nan compares false, so nothing ever stopped the run).
     async def no_run(args):
         return 0
 
     monkeypatch.setattr(bench, "run", no_run)
-    monkeypatch.setattr("sys.argv", ["bench", "run", "--arms", "on", "--budget", "1", "--ceiling", ceiling])
+    argv = {"--budget": "1", "--ceiling": "0.01", flag: value}
+    monkeypatch.setattr("sys.argv", ["bench", "run", "--arms", "on", *(x for kv in argv.items() for x in kv)])
 
     with pytest.raises(SystemExit) as e:
         bench.main()
-    assert e.value.code == 2 and "--ceiling" in capsys.readouterr().err
+    assert e.value.code == 2 and flag in capsys.readouterr().err
 
 
 def test_a_urls_line_without_a_language_names_the_line(tmp_path):
@@ -670,8 +712,8 @@ def test_the_cost_table_prints_every_pair_per_call_cost_and_the_cached_share(tmp
     assert "all  off/base 1.000" in out
     # F4 (final review): the overall ratio is the sample's language mix, not production's.
     label = "unweighted (sample mix, not production's language share)"
-    ratio_lines = [x for x in out.splitlines() if "on/base" in x and "entities" not in x]
-    assert [label in x for x in ratio_lines] == [True, True, False, False], "the all lines, not the en lines"
+    ratio_lines = [x for x in out.splitlines() if "on/base" in x and "entities" not in x and "WARNING" not in x]
+    assert [label in x for x in ratio_lines] == [True] * 3 + [False] * 3, "the all lines, not the en lines"
     # C1 (round 3): base2 runs in its own pass, so no cost ratio is printed for it; the served fields keep it.
     assert "base2/base 0." not in out and "base2/base every" not in out and "all  base2/base entities/article" in out
     get_settings.cache_clear()
@@ -814,6 +856,43 @@ def test_ratio_ci_drops_zero_denominator_resamples_and_counts_them():
     assert rep.ratio_ci([]) == (None, None, None, 0)
     assert "(1 resamples with a zero denominator dropped)" in rep._ci(
         {"ratio": 1.0, "lo": 0.5, "hi": 2.0, "dropped": 1})
+
+
+def _cut(row: dict) -> dict:
+    return {**row, "attempts": [{**row["attempts"][0], "finish_reason": "length"}]}
+
+
+def test_the_cost_ratio_says_how_many_failed_in_each_arm_and_warns_when_uneven(tmp_path, capsys):
+    # Review (PR #309): pairs with a failure were dropped from the ratio with no word on which arm failed.
+    bench._append(tmp_path / "articles.jsonl", [_article(i) for i in range(4)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "on", 0.002), _call("a0", "base", 0.001),
+        _call("a1", "on", 0.009, ok=False), _call("a1", "base", 0.001),
+        _call("a2", "on", 0.009, ok=False), _call("a2", "base", 0.001),
+        _call("a3", "on", 0.002), _call("a3", "base", 0.009, ok=False),
+    ])
+
+    rep.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert "failed: on 2, base 1" in out
+    assert "  WARNING all  on/base: failures dropped unevenly (on 2, base 1)" in out
+
+
+def test_the_cost_ratio_on_pairs_with_no_reply_cut_at_the_cap(tmp_path, capsys):
+    # Review (PR #309): the recorded result reads the cut-free ratio; the report now computes it.
+    bench._append(tmp_path / "articles.jsonl", [_article(i) for i in range(3)])
+    bench._append(tmp_path / "calls.jsonl", [
+        _call("a0", "on", 0.002), _call("a0", "off", 0.001),
+        _call("a1", "on", 0.002), _cut(_call("a1", "off", 0.008)),  # a runaway in off
+        _call("a2", "on", 0.002), _call("a2", "off", 0.002),
+    ])
+
+    rep.report(tmp_path)
+
+    out = capsys.readouterr().out
+    assert "all  on/off every paired article 0.545" in out
+    assert "all  on/off no reply cut at the cap 1.333 [1.000, 2.000] (n=2 articles; cut: on 0, off 1)" in out
 
 
 # --- items ---------------------------------------------------------------------
