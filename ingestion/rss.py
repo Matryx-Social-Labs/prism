@@ -143,27 +143,35 @@ def _recovery(spec: FeedSpec, watermark: dict) -> str | None:
     return f"{spec.slug}: down {minutes // 60} h {minutes % 60} min, {fails} polls failed"
 
 
+def _slugs(lines: list[str]) -> str:
+    return ",".join(sorted(line.split(":")[0] for line in lines))  # a line starts "slug:"; a resting one is the slug
+
+
 async def _tell(incidents: list[tuple[str, str, str]]) -> None:
     """One email per host and kind for a pass's (kind, host, line) incidents: 2026-12-14
     sent one per feed for three feeds of one host, and nothing when they came back."""
-    still_refused = {host for kind, host, _ in incidents if kind != "recovered"}
-    for kind, host in sorted({(kind, host) for kind, host, _ in incidents if kind != "resting"}):
-        lines = "\n".join(line for k, h, line in incidents if (k, h) == (kind, host))
+    for host in sorted({host for _, host, _ in incidents}):
+        refused, resting, recovered = (
+            [line for k, h, line in incidents if (k, h) == (kind, host)] for kind in ("refused", "resting", "recovered"))
         try:
-            if kind == "refused":
+            if recovered:
+                # The set that was told has changed: free its key, so the feeds still refused are
+                # named again at their next poll and a relapse is a new email.
+                await alerts.clear(f"feed_refused:{host}:{_slugs(refused + resting + recovered)}")
+                # Keyed on who recovered: a sibling that comes back later in the hour is told too.
+                await alerts.notify(f"feed_recovered:{host}:{_slugs(recovered)}", f"Feeds on {host} answer again",
+                                    "These refused feeds fetched again:\n\n" + "\n".join(recovered), every_hours=1)
+            if refused:
+                waiting = f"\n\nAlso refused, waiting for their next retry: {', '.join(sorted(resting))}" if resting else ""
+                # Keyed on the host's whole refused set, resting feeds included: a sibling refused
+                # later is a new email, and the same set is one email a day whichever feed is asked.
                 await alerts.notify(
-                    f"feed_refused:{host}", f"Feeds refused by {host}",
+                    f"feed_refused:{host}:{_slugs(refused + resting)}", f"Feeds refused by {host}",
                     f"These feeds have failed at least {FEED_REFUSED_AFTER} polls in a row. Each is now asked "
-                    f"every {FEED_REFUSED_RETRY_MINUTES} minutes, and a recovery is emailed.\n\n{lines}",
+                    f"every {FEED_REFUSED_RETRY_MINUTES} minutes, and a recovery is emailed.\n\n"
+                    + "\n".join(refused) + waiting,
                     every_hours=24,
                 )
-                continue
-            if host not in still_refused:
-                await alerts.clear(f"feed_refused:{host}")  # the incident is over: a new one is told
-            slugs = ",".join(sorted(line.split(":")[0] for line in lines.splitlines()))  # a line starts "slug:"
-            # Keyed on who recovered: a sibling that comes back later in the hour is told too.
-            await alerts.notify(f"feed_recovered:{host}:{slugs}", f"Feeds on {host} answer again",
-                                f"These refused feeds fetched again:\n\n{lines}", every_hours=1)
         except Exception:
             logger.exception("feed_alert_failed", host=host)
 

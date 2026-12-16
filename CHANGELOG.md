@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.190] - 2026-12-16
+
+### Changed — a feed refused later on an already-refused host is told (T-025-f)
+- The "Feeds refused by <host>" email is now sent once per 24 hours for each SET of refused feeds on a host,
+  not once per host. A second feed that becomes refused hours after the first gets its own email within one
+  collection pass, naming both. Before, it stayed unsaid until the host's 24-hour window ran out.
+- The email also names the host's refused feeds that were not asked in that pass (each is retried every 30
+  minutes), so the list is the whole host, whichever feed happened to be polled.
+- When one feed answers again and a sibling on the host is still refused, the sibling is named in a new
+  refusal email at its next poll, so "answer again" is never the last word on a host that is still partly
+  down. A feed that recovers and is refused again is told again.
+- More email in one case, on purpose: feeds of one host that become refused in different passes send one
+  email per change of the set, each naming the whole set. Feeds refused in the same pass still send one.
+- On the first deploy, a host with refused feeds sends one new email (the key changed shape).
+
 ## [0.0.141.189] - 2026-12-16
 
 ### Changed — one alert email per cause, and a word when it clears (T-025-e)
