@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.215] - 2026-12-17
+
+### Added — search is limited to 60 a minute for one address, and the page says so (T-037-b)
+- One address may send 60 searches a clock minute. Past that the answer is 429 with `Retry-After: 60` and
+  `Cache-Control: no-store`, decided before any database work. The count is kept in Redis; without Redis, or
+  when it takes longer than 250 ms, the search goes through. An IPv6 address is counted by its /64.
+- `/check`'s daily cap (300) now also counts an IPv6 address by its /64, and its 429 is `no-store`.
+- The search page says "Too many searches just now. Try again in a minute." when a first page or "More
+  results" is refused, instead of "Nothing found" or a connection message.
+- Not in this release: the partial lookup's round trips are unchanged (measured: the statement itself takes
+  about 20 ms at p50 on production's database, read-only, 71 queries).
+
 ## [0.0.141.214] - 2026-12-17
 
 ### Added — the page `/admin/quality`: the four daily pipeline figures, each day with its count (T-019, phase 6)

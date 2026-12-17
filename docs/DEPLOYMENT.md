@@ -783,7 +783,8 @@ switch the proxy on. The settings below are described, not click-by-click; Cloud
    caller who skips Cloudflare can forge `X-Forwarded-For` and pick their own address, which defeats the Ask caps
    and the anonymous lens meter. If the direct request cannot be made to fail, leave the hops as they are and
    accept the trade-off: the anonymous caps then key on Cloudflare's address, not the reader's, so readers who
-   arrive through the same Cloudflare address share one allowance.
+   arrive through the same Cloudflare address share one allowance. The same holds for search and `/check`: the per-address search limit (60 a minute) would then be
+   shared by every reader behind one Cloudflare address.
 
    Do steps 1, 3 and 4 in one sitting. Between the proxy going on and the hops change, the anonymous Ask and
    lens-meter caps key on Cloudflare's address, so all anonymous readers share one cap.
