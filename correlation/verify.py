@@ -324,6 +324,10 @@ async def judge_ledes(*, article_id: uuid.UUID, report: str, record: str) -> tup
             asyncio.gather(_relation(report, record, article_id), _relation(record, report, article_id)),
             VERIFY_TIMEOUT_S,
         )
+    await timings.count("escalate.read")  # both orders answered: a failed reading raised above
+    attach = get_settings().prism_event_escalate_min
+    if (s1 >= attach) != (s2 >= attach):  # the orders fall either side of the attach line
+        await timings.count("escalate.order_split")
     return min(s1, s2), max(f1, f2), model, c1 + c2
 
 

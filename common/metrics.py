@@ -17,6 +17,9 @@ revenue history (subscriptions keep no status history, so MRR is "now" only).
 
 from __future__ import annotations
 
+import re
+from collections import Counter
+from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Any
 
@@ -605,4 +608,28 @@ async def weekly(db: AsyncSession, weeks: int, today: date | None = None) -> lis
             "questions": questions.get(a, 0), "hit_question_limit": u("ask_limit"),
             "subscriptions_started": started.get(a, 0),
         })
+    return out
+
+
+# Watched stories: a name and a title regex over English record titles (October's
+# list; tools/audit_stories reads it too). A coarse net: read the misses.
+WATCH = {
+    "flydubai": r"flydubai|fly dubai|fz ?1073|machch?h?ar|machar|matchar",
+    "iran_war": r"\biran|hormuz|tehran|khamenei|araghchi|pezeshkian|irgc",
+    "asian_games": r"asian games|asiad",
+    "ukraine_war": r"ukrain|zelensk|kyiv|kremlin",
+}
+NOT_IRAN_WAR = r"kabaddi|irani cup|bus crash|lashes|malware|kiran|asian games|flydubai"
+
+
+def watched(rows: Iterable[tuple[str | None, Any]], watch: dict[str, str] = WATCH) -> dict[str, tuple[int, int, int]]:
+    """{name: (records matched, stories they sit in, records in the largest)} over
+    rows of (title, story_id); a name nothing matched is absent."""
+    rows = [(t or "", story) for t, story in rows]
+    out = {}
+    for name, rx in watch.items():
+        counts = Counter(story for t, story in rows if re.search(rx, t, re.I)
+                         and not (name == "iran_war" and re.search(NOT_IRAN_WAR, t, re.I)))
+        if counts:
+            out[name] = (counts.total(), len(counts), counts.most_common(1)[0][1])
     return out
