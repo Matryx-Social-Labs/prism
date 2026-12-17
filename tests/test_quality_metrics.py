@@ -1,4 +1,4 @@
-"""The daily quality figures (common/metrics.py, T-019 phase 5) and the counter
+"""The daily quality figures (common/quality.py, T-019 phase 5) and the counter
 they read on the escalation re-read (correlation/verify.judge_ledes)."""
 
 import uuid
@@ -11,7 +11,7 @@ from sqlalchemy import text
 from structlog.testing import capture_logs
 
 from api.main import app
-from common import auth, metrics, spend, timings
+from common import auth, quality, spend, timings
 from common.config import get_settings
 from common.db import session_scope
 from common.stream import get_redis
@@ -25,23 +25,31 @@ ON_ONE_LOOP = pytest.mark.asyncio(loop_scope="session")  # the database and Redi
 
 def test_an_iran_title_about_kabaddi_is_not_the_war():
     rows = [("Iran beat India in kabaddi final", 1), ("Iran fires missiles at Tel Aviv", 2)]
-    assert metrics.watched(rows)["iran_war"] == (1, 1, 1)
+    assert quality.watched(rows)["iran_war"] == (1, 1, 1)
 
 
 def test_five_matches_over_two_stories_count_the_largest():
     rows = [(f"Kyiv under attack, report {i}", "a") for i in range(3)]
     rows += [(f"Zelensky meets envoys, report {i}", "b") for i in range(2)]
     rows += [("Monsoon floods Kerala", "c")]
-    assert metrics.watched(rows)["ukraine_war"] == (5, 2, 3)
+    assert quality.watched(rows)["ukraine_war"] == (5, 2, 3)
 
 
 def test_a_record_in_no_story_counts_as_matched_but_is_no_story():
     rows = [("Kyiv under attack", "a"), ("Kyiv sirens", None), ("Kyiv again", None)]
-    assert metrics.watched(rows)["ukraine_war"] == (3, 1, 1)
+    assert quality.watched(rows)["ukraine_war"] == (3, 1, 1)
+
+
+def test_a_war_title_about_clashes_is_the_war():
+    assert quality.watched([("Iran and Israel clashes widen", "a")])["iran_war"] == (1, 1, 1)
+
+
+def test_a_missing_or_empty_title_matches_nothing():
+    assert quality.watched([(None, "a"), ("", "b")]) == {}
 
 
 def test_a_watched_story_with_no_match_is_absent():
-    got = metrics.watched([("Kyiv under attack", "a"), ("Monsoon floods Kerala", "c")])
+    got = quality.watched([("Kyiv under attack", "a"), ("Monsoon floods Kerala", "c")])
     assert "flydubai" not in got and "ukraine_war" in got
 
 
@@ -112,7 +120,7 @@ async def test_a_failed_reading_counts_nothing(monkeypatch, counted):
     assert counted == []
 
 
-# ── the daily figures, read from the database and Redis (metrics.quality) ──
+# ── the daily figures, read from the database and Redis (quality.quality) ──
 # Seeded in May 2031, where nothing else lives, and read with `today` fixed there.
 
 TODAY = date(2031, 5, 10)  # the window of 5 UTC days is 6-10 May
@@ -221,6 +229,9 @@ async def seeded(fresh_redis):  # noqa: F811
         await seed.verdict(f4, y_old, floor + 0.1)  # its twin is outside the window: not counted
         _, f5 = await seed.record(_at(D7, 13))
         await seed.verdict(f5, y1, floor)  # exactly at the floor: counted
+        _, f6 = await seed.record(_at(D7, 14))
+        later, _ = await seed.record(_at(D7, 20))
+        await seed.verdict(f6, later, floor + 0.05)  # against a LATER record: not a copy of an earlier one
         # 8 May: the earlier record folded into the later one (more publishers). One copy, not two.
         s8, fs8 = await seed.record(_at(D8, 5))
         await seed.record(_at(D8, 1), merged_into=s8, founder=False)
@@ -233,6 +244,14 @@ async def seeded(fresh_redis):  # noqa: F811
         await seed.story(k[0], k[1])
         await seed.story(k[2])
         await seed.story(k[4], status="shadow")
+        # A sixth whose story was itself merged away (unplaced), a merged Ukraine record (not counted),
+        # and an Asian Games record placed nowhere (none placed: no share, not 0).
+        k5, _ = await seed.record(_at(D9, 13), title="Kyiv rebuilds a bridge")
+        gone = await seed.story(k5)
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT story_id FROM story_events WHERE event_id = :e) "
+                              "WHERE id = :g"), {"e": k[0], "g": gone})
+        await seed.record(_at(D9, 14), title="Kyiv talks resume", merged_into=k[0], founder=False)
+        await seed.record(_at(D9, 15), title="Asian Games open in Hangzhou")
         # The day boundary: a merge at the last second of 9 May (no pair verdict asked that day,
         # but a merge is never hidden), and a copy at the first second of 10 May.
         await seed.record(datetime(2031, 5, 9, 23, 59, 59, tzinfo=UTC), merged_into=y1, founder=False)
@@ -246,6 +265,7 @@ async def seeded(fresh_redis):  # noqa: F811
     # order_split: 9 May four re-reads, one split; 10 May three, none split; 8 May nothing counted.
     await get_redis().hset(timings._key(D9), mapping={"#escalate.read": 4, "#escalate.order_split": 1})
     await get_redis().hset(timings._key(TODAY), mapping={"#escalate.read": 3})
+    await get_redis().hset(timings._key(D7), mapping={"#escalate.read": 1, "#escalate.order_split": 2})  # a lost write
     try:
         yield seed
     finally:
@@ -266,40 +286,41 @@ def _nums(point: dict) -> tuple:
 
 @ON_ONE_LOOP
 async def test_copies_found_counts_copies_and_merges_and_nothing_on_a_day_the_pass_did_not_run(seeded):
-    got = _figure(await metrics.quality(5, TODAY), "copies_found")
+    got = _figure(await quality.quality(5, TODAY), "copies_found")
     assert got["floor"] == get_settings().prism_event_verify_min
-    # r1, the merged record and r5 (at the floor); not r2 (other order low), not r4 (84 h)
-    assert _nums(_day(got, D7)) == (3, 5, 0.6)
+    # r1, the merged record and r5 (at the floor); not r2 (other order low), not r4 (84 h), not r6 (a later twin)
+    assert _nums(_day(got, D7)) == (3, 7, 0.429)
     assert _nums(_day(got, D6)) == (None, None, None)  # no pair verdict asked, and nothing merged
 
 
 @ON_ONE_LOOP
 async def test_a_record_folded_into_a_later_one_is_one_copy_not_two(seeded):
-    got = _figure(await metrics.quality(5, TODAY), "copies_found")
+    got = _figure(await quality.quality(5, TODAY), "copies_found")
     assert _nums(_day(got, D8)) == (1, 2, 0.5)
 
 
 @ON_ONE_LOOP
 async def test_a_merge_is_counted_on_a_day_no_pair_was_asked_and_days_split_at_utc_midnight(seeded):
-    got = _figure(await metrics.quality(5, TODAY), "copies_found")
-    assert _nums(_day(got, D9)) == (1, 6, 0.167)  # five Ukraine records and the 23:59:59 merge
+    got = _figure(await quality.quality(5, TODAY), "copies_found")
+    # seven 9 May records (six Ukraine, one Asian Games), the merged Ukraine one and the 23:59:59 merge
+    assert _nums(_day(got, D9)) == (2, 9, 0.222)
     assert _nums(_day(got, TODAY)) == (1, 1, 1.0)  # the 00:00:00 copy
-    assert "any earlier day" in got["note"]
+    assert "any earlier day" in got["note"] and "judged or not" in got["note"]
 
 
 @ON_ONE_LOOP
 async def test_the_last_two_days_of_copies_are_provisional(seeded):
-    got = _figure(await metrics.quality(5, TODAY), "copies_found")
+    got = _figure(await quality.quality(5, TODAY), "copies_found")
     assert [x["day"] for x in got["days"] if x.get("provisional")] == [D9.isoformat(), TODAY.isoformat()]
 
 
 def test_the_copy_window_is_the_merge_pass_own():
-    assert metrics.COPY_WINDOW == merge.PAIR_WINDOW
+    assert quality.COPY_WINDOW == merge.PAIR_WINDOW
 
 
 @ON_ONE_LOOP
 async def test_cost_per_article_is_null_where_the_ledger_is_absent_never_zero(seeded):
-    got = _figure(await metrics.quality(5, TODAY), "cost_per_article")
+    got = _figure(await quality.quality(5, TODAY), "cost_per_article")
     assert _nums(_day(got, D7)) == (0.5, 4, 0.125)  # 00:00:00 to 03:00; not the 23:59:59 one before
     assert _nums(_day(got, D6)) == (None, None, None)  # articles, but no ledger
     assert "fetched earlier" in got["note"]
@@ -308,20 +329,32 @@ async def test_cost_per_article_is_null_where_the_ledger_is_absent_never_zero(se
 
 @ON_ONE_LOOP
 async def test_order_split_reads_the_counters_and_a_day_without_them_is_null(seeded):
-    got = _figure(await metrics.quality(5, TODAY), "order_split")
+    got = _figure(await quality.quality(5, TODAY), "order_split")
     assert _nums(_day(got, D9)) == (1, 4, 0.25)
     assert _nums(_day(got, TODAY)) == (0, 3, 0.0)
     assert _nums(_day(got, D8)) == (None, None, None)
+    assert _nums(_day(got, D7)) == (None, None, None)  # more splits than reads is not a figure
+    assert "repair tool" in got["note"]
+
+
+@ON_ONE_LOOP
+async def test_one_day_is_today_alone_and_provisional(seeded):
+    body = await quality.quality(1, TODAY)
+    assert body["range"]["start"] == body["range"]["end"] == TODAY.isoformat()
+    (only,) = _figure(body, "copies_found")["days"]
+    assert only["provisional"] and _nums(only) == (1, 1, 1.0)  # the 00:00:00 copy; not the 23:59:59 merge before
 
 
 @ON_ONE_LOOP
 async def test_fragmentation_counts_a_watched_story_split_over_two(seeded):
-    figure = _figure(await metrics.quality(5, TODAY), "fragmentation")
+    figure = _figure(await quality.quality(5, TODAY), "fragmentation")
     assert "largest story" in figure["label"]
     got = {w["name"]: w for w in figure["watched"]}
     ukraine = _day(got["ukraine_war"], D9)
-    # five matched; the unplaced one and the one only in an unserved story are in no story
-    assert (*_nums(ukraine), ukraine["stories"]) == (2, 5, 0.4, 2)
+    # six matched (not the merged one); unplaced, only in an unserved story, or in a merged story: no story
+    assert (*_nums(ukraine), ukraine["stories"]) == (2, 6, 0.333, 2)
+    asian = _day(got["asian_games"], D9)
+    assert (*_nums(asian), asian["stories"]) == (0, 1, None, 0)
     assert _nums(_day(got["flydubai"], D9)) == (None, 0, None)
 
 
@@ -330,9 +363,9 @@ async def test_a_figure_that_fails_is_absent_and_the_others_stand(seeded, monkey
     async def broken(_days):
         raise RuntimeError("statement cancelled")
 
-    monkeypatch.setattr(metrics, "_copies", broken)
+    monkeypatch.setattr(quality, "_copies", broken)
     with capture_logs() as logs:
-        body = await metrics.quality(5, TODAY)
+        body = await quality.quality(5, TODAY)
     failed = _figure(body, "copies_found")
     assert failed["absent"] == "unavailable" and "days" not in failed
     assert "statement cancelled" not in str(body)

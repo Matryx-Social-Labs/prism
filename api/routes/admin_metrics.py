@@ -8,7 +8,7 @@ GET /api/v1/admin/pipeline?days=7        — lock/Jev timings + dead letters (co
                                            queue, and items per hour per stage (common/freshness); each
                                            part is null when its store cannot be read
 GET /api/v1/admin/notifications?days=7   — the notification dry run (notify/run.report, T-036)
-GET /api/v1/admin/quality?days=7         — the pipeline's daily quality figures, UTC days (common/metrics.quality)
+GET /api/v1/admin/quality?days=7         — the pipeline's daily quality figures, UTC days (common/quality)
 
 Founder-only (api/deps.require_admin_user). common/metrics says what every
 number is, where it is counted, and what is deliberately not computed.
@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import require_admin_user
-from common import budget, coverage, freshness, metrics, spend, timings
+from common import budget, coverage, freshness, metrics, quality, spend, timings
 from common.config import get_settings
 from common.db import get_db
 from common.logging import get_logger
@@ -129,7 +129,7 @@ async def notifications(
 
 
 @router.get("/api/v1/admin/quality")
-async def quality(
+async def daily_quality(
     response: Response,
     days: Annotated[int, Query(ge=1, le=timings.KEEP_DAYS)] = 7,
     _: str = Depends(require_admin_user),
@@ -138,4 +138,4 @@ async def quality(
     and watched-story fragmentation, per UTC day, each with its n. A figure that
     cannot be read comes back `absent: "unavailable"`; the rest still answer."""
     response.headers.update(PRIVATE)
-    return await metrics.quality(days)
+    return await quality.quality(days)
