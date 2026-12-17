@@ -64,7 +64,7 @@ async def _event(c, title):
     eid = uuid.uuid4()
     await c.execute("INSERT INTO events (id,title,summary,sector,last_updated_at,embedding,projection) "
                     "VALUES ($1,$2,'The bio.','politics',now(),$3::vector,"
-                    "'{\"source_slugs\": [\"x\"], \"source_count\": 9}'::jsonb)", eid, title, V)
+                    "'{\"source_slugs\": [\"x\"], \"source_count\": 9, \"independent_count\": 9}'::jsonb)", eid, title, V)
     return eid
 
 
@@ -105,6 +105,7 @@ async def test_the_repair_dissolves_a_bio_event_and_keeps_a_real_one():
         ev = await c.fetchrow("SELECT embedding, projection FROM events WHERE id = $1", bio_ev)
         assert ev["embedding"] is None
         assert '"source_slugs": []' in ev["projection"]
+        assert "independent_count" not in ev["projection"], "a stale account count above the outlet count"
         assert await c.fetchval("SELECT count(*) FROM event_memberships WHERE event_id = $1", bio_ev) == 0
         assert await c.fetchval("SELECT count(*) FROM articles WHERE id = $1", good_aid) == 1, (
             "a real report was deleted with the bio event")
@@ -112,6 +113,7 @@ async def test_the_repair_dissolves_a_bio_event_and_keeps_a_real_one():
         real = await c.fetchrow("SELECT summary, projection FROM events WHERE id = $1", real_ev)
         assert real["summary"] == "Metro shuts stations (0)."
         assert '"source_count": 1' in real["projection"], "three reports from one masthead are one outlet"
+        assert "independent_count" not in real["projection"], "a stale account count above the outlet count"
         assert await c.fetchval("SELECT count(*) FROM event_memberships WHERE event_id = $1", real_ev) == 3
     finally:
         arts = "SELECT a.id FROM articles a JOIN raw_items ri ON ri.id = a.raw_item_id WHERE ri.source_id = $1"

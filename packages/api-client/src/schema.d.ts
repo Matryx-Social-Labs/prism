@@ -2369,6 +2369,8 @@ export interface components {
             finance?: components["schemas"]["FinanceFacts"] | null;
             /** Headlines */
             headlines?: components["schemas"]["Headline"][] | null;
+            /** Independent Count */
+            independent_count?: number;
             /** Languages */
             languages?: string[] | null;
             /** Latest Published At */

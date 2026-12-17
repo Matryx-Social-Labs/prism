@@ -1489,6 +1489,15 @@ cross-publisher shadow detections over at least three days of collection, at lea
 small check: 0 in 50 still allows an error rate near 7%. On a false positive the bar goes up one edge, or the rule is fixed, and a
 fresh 50 is drawn; the failed set is never relabelled.
 
+**Where it is counted.** A record's projection carries `independent_count` beside `source_count`: its
+distinct mastheads once each English copy is counted under the outlet Prism first read the text at. Only a
+copy whose own language is English is folded, because the bar above was labelled on English pairs; a copy
+in any other language counts its own outlet until that language has labels. The count is capped at
+`source_count`, since a root need not be a member of the record. A record not rebuilt since this shipped has
+no key, which means unknown, not zero; `tools/repair.py` also removes the key when it rewrites the outlet
+count. Nothing renders it yet, and while `PRISM_ORIGIN` is off no article has an origin, so it equals
+`source_count` everywhere.
+
 ---
 
 ## Open questions

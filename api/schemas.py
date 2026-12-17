@@ -573,6 +573,7 @@ class EventProjection(Stored):
 
     coverage: ProjectionCoverage | None = None
     source_count: int | Absent = None
+    independent_count: int | Absent = None
     role_interests: list[str] | None = None
     event_type: str | None = None
     cyber: CyberFacts | None = None

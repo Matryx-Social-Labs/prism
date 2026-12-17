@@ -629,15 +629,18 @@ async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
         # stays: its id may be in a reader's history or a lens unlock.
         await c.execute(
             """UPDATE events SET embedding = NULL,
-                      projection = coalesce(projection, '{}'::jsonb) || '{"source_slugs": [], "source_count": 0}'
+                      projection = (coalesce(projection, '{}'::jsonb) - 'independent_count')
+                                   || '{"source_slugs": [], "source_count": 0}'
                WHERE id = ANY($1::uuid[])""",
             dissolve,
         )
         # A trimmed event's outlets and count (mastheads, as _rebuild_projection
         # counts them), from who is left; the rest of its projection is rebuilt
         # when its next report arrives.
+        # This and the dissolve above drop independent_count, so it never sits above
+        # the new outlet count: a missing key is unknown, the next rebuild restores it.
         await c.execute(
-            """UPDATE events e SET projection = coalesce(e.projection, '{}'::jsonb) || jsonb_build_object(
+            """UPDATE events e SET projection = (coalesce(e.projection, '{}'::jsonb) - 'independent_count') || jsonb_build_object(
                    'source_slugs', (SELECT coalesce(jsonb_agg(DISTINCT s.slug ORDER BY s.slug), '[]'::jsonb)
                                     FROM event_memberships em JOIN articles a ON a.id = em.article_id
                                     JOIN raw_items ri ON ri.id = a.raw_item_id JOIN sources s ON s.id = ri.source_id

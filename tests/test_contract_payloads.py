@@ -43,11 +43,12 @@ FINANCE = {
     "catalyst": "rate_decision",
     "price_impact": {"direction": "down", "magnitude": "moderate", "confidence": 0.7},
 }
-# Production shape (correlation/consumer.py and correlation/briefs.py): all 14
+# Production shape (correlation/consumer.py and correlation/briefs.py): all 15
 # keys, every optional branch filled.
 PROJECTION = {
     "coverage": {"origins": {"IN": 3, "GB": 1}, "unknown": 1, "single_origin": False},
     "source_count": 4,
+    "independent_count": 3,
     "role_interests": ["cyber", "markets"],
     "event_type": "data_breach",
     "cyber": CYBER,
