@@ -96,12 +96,15 @@ async def search(
     # No `lang` until the languages sit on event_listing: joining events read ~55k projections for a common word.
     since: AwareDatetime | None = None,
     until: AwareDatetime | None = None,
-    # Fill a short page with records holding most of the words, named in `partial_ids`.
-    partial: bool = False,
+    partial: bool = Query(
+        False, description="Fill a short page with records holding most of the words, listed in `partial_ids`."
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     limit = min(max(limit, 1), 50)
     cursor = search_cursor(before)
+    if cursor is not None and cursor[0] >= SEARCH_PARTIAL_TIER and not partial:
+        raise HTTPException(status_code=422, detail="a cursor in the partial matches needs partial=true")
     since, until = _utc(since), _utc(until)
     if since is not None and until is not None and since >= until:
         raise HTTPException(status_code=422, detail="since must be before until")
@@ -114,7 +117,7 @@ async def search(
         return SearchResponse(items=[], lens=active_lens.slug, stories=[])
     # One row past the page says whether there is a next one.
     rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=since, until=until, partial=partial)
-    more, rows = len(rows) > limit, rows[:limit]
+    timed_out, more, rows = rows.partial_timed_out, len(rows) > limit, rows[:limit]
     reg = await outlets.registry(db)
     items = [build_feed_item(row, active_lens, None, registry=reg) for row in rows]
     groups = await _story_groups(db, rows)
@@ -126,6 +129,7 @@ async def search(
                           schema_type=schema_type(p["entity_type"])) for p in people],
         story_matches=await label_stories(db, q, [g.slug for g in groups]) if first else [],
         partial_ids=[str(r["id"]) for r in rows if r["search_tier"] >= SEARCH_PARTIAL_TIER],
+        partial_timed_out=timed_out,
     )
 
 

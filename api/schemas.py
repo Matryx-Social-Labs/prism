@@ -122,6 +122,8 @@ class SearchResponse(FeedResponse):
     story_matches: list[SearchStoryOut] = []
     # With `?partial=true`: the records on this page that hold most of the words, not every one.
     partial_ids: list[str] = []
+    # With `?partial=true`: the partial lookup ran out of time, so this page holds the every-word records only.
+    partial_timed_out: bool = False
 
 
 class CheckResponse(BaseModel):

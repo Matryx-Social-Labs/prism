@@ -44,6 +44,14 @@ RECORD_COLUMNS = """e.id, e.title, e.summary, e.sector, e.subsector, e.subject_p
                        COALESCE(e.first_published_at, e.first_seen_at) AS first_published_at"""
 
 
+class SearchRows(list):
+    """search_rows' rows, and whether its partial lookup was asked for and ran out of time."""
+
+    def __init__(self, rows, partial_timed_out: bool = False) -> None:
+        super().__init__(rows)
+        self.partial_timed_out = partial_timed_out
+
+
 def contains(typed: str) -> str:
     return f"%{like_literal(typed)}%"
 
@@ -143,13 +151,20 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
     if before is None or before[0] == 0:
         rows = await page(f"SELECT e.id, 0 AS tier FROM events e WHERE e.title ILIKE :{phrase}")
         if len(rows) >= limit:
-            return rows
+            return SearchRows(rows)
     if before is None or before[0] < SEARCH_PARTIAL_TIER:
         rows = await page(every_place)
+    # Still run when only the caller's "is there a next page" row is missing: without it a full
+    # page of every-word rows could not say whether partial rows follow.
     some = _some_words(kept) if partial and len(rows) < limit else None
     if some is None:
-        return rows
-    return [*rows, *await _partial_page(db, page, some, limit - len(rows), len(kept))]
+        return SearchRows(rows)
+    more = await _partial_page(db, page, some, limit - len(rows), len(kept))
+    if more is None:
+        return SearchRows(rows, partial_timed_out=True)
+    # Two statements, two snapshots: a record edited between them could be in both.
+    served = {r["id"] for r in rows}
+    return SearchRows([*rows, *(r for r in more if r["id"] not in served)])
 
 
 def partial_k(n: int) -> int:
@@ -176,7 +191,7 @@ def _some_words(kept: list[str]) -> str | None:
 
 
 async def _partial_page(db: AsyncSession, page, some: str, n: int, words: int):
-    """page(some, n) under SEARCH_PARTIAL_TIMEOUT; out of time, nothing (and a warning)."""
+    """page(some, n) under SEARCH_PARTIAL_TIMEOUT; out of time, None (and a warning)."""
     try:
         async with db.begin_nested() as nested:  # a cancel aborts the savepoint, not the request
             await db.execute(text(f"SET LOCAL statement_timeout = '{SEARCH_PARTIAL_TIMEOUT}'"))
@@ -188,7 +203,7 @@ async def _partial_page(db: AsyncSession, page, some: str, n: int, words: int):
         if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
             raise
         logger.warning("search_partial_timed_out", words=words)
-        return []
+        return None
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:

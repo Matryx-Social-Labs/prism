@@ -127,6 +127,7 @@ async def _measure(db: AsyncSession, gold: list[dict], statements: list[int], pa
     runs: dict[str, list] = collections.defaultdict(list)
     walls: list[tuple[float, str, int]] = []  # (seconds, query id, statements issued)
     errors: dict[str, str] = {}
+    timed_out = 0  # runs whose partial lookup ran out of time: scored on the every-word rows alone
     for _ in range(RUNS):
         for row in gold:
             t0, n0 = time.perf_counter(), statements[0]
@@ -134,6 +135,7 @@ async def _measure(db: AsyncSession, gold: list[dict], statements: list[int], pa
                 rows = await search_rows(
                     db, row["query"], search_words(row["query"]), SEARCH_DEFAULT_LIMIT + 1, partial=partial
                 )
+                timed_out += rows.partial_timed_out
                 groups = await _story_groups(db, rows[:SEARCH_DEFAULT_LIMIT])
                 await search_people(db, row["query"], PEOPLE_TYPES)
                 await label_stories(db, row["query"], [g.slug for g in groups])
@@ -165,6 +167,7 @@ async def _measure(db: AsyncSession, gold: list[dict], statements: list[int], pa
         "errors": errors,
         "seeds": {s["id"]: s for s in seeds},
         "partial": partial,
+        "partial_timed_out": timed_out,
     }
 
 
@@ -192,6 +195,8 @@ def _report(gold: list[dict], m: dict, dump: Path | None) -> None:
         f"{len(never)} queries failed in every run (counted as misses): {', '.join(never) or '-'}"
     )
     print(f"failed runs overall: {failed_runs} of {len(gold) * RUNS}")
+    if m["partial"]:
+        print(f"partial lookup out of time (scored on every-word rows only): {m['partial_timed_out']} runs")
     misses = sum(1 for _, rr in scored if rr == 0)
     print(f"no relevant result in top {K}: {misses}/{len(scored)} ({misses / len(scored):.0%})")
     unjudged = [
@@ -291,6 +296,10 @@ def main() -> None:
     ap.add_argument("--judge", help="with --apply-judgements: who judged, stored per judgement in judged_by")
     ap.add_argument("--partial", action="store_true", help="fill a short page with the partial lookup")
     args = ap.parse_args()
+    if args.judge is not None and not args.apply_judgements:
+        ap.error("--judge goes with --apply-judgements")
+    if args.partial and args.apply_judgements:
+        ap.error("--partial measures a search; --apply-judgements runs none")
     gold = _read_jsonl(GOLD)
     if args.apply_judgements:
         if not (args.judge or "").strip():

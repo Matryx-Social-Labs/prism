@@ -965,6 +965,33 @@ async def test_search_ranks_by_words_found_below_every_word_matches():
         await _drop_events([every, four, three, two])
 
 
+async def test_search_four_words_need_three():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    w = [_letters() for _ in range(4)]
+    three = await _seed(f"{w[0]} {w[1]} {w[3]}", "x", "civic")
+    two = await _seed(f"{w[0]} {w[2]}", "x", "civic")
+    try:
+        assert await _ids_tiers(" ".join(w), w, partial=True) == [(three, 5)]
+    finally:
+        await _drop_events([three, two])
+
+
+async def test_search_six_words_need_four_in_fifteen_index_arms():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.search import _some_words
+
+    w = [_letters() for _ in range(6)]
+    assert _some_words(w).count(" OR ") == 14, "C(6, 4) = 15 arms"
+    four = await _seed(f"{w[0]} {w[2]} {w[3]} {w[5]}", "x", "civic")
+    three = await _seed(f"{w[1]} {w[2]} {w[4]}", "x", "civic")
+    try:
+        assert await _ids_tiers(" ".join(w), w, partial=True) == [(four, 6)]
+    finally:
+        await _drop_events([four, three])
+
+
 async def test_search_never_matches_on_one_word_of_several():
     if not await _db_reachable():
         pytest.skip("no database")
@@ -1031,12 +1058,16 @@ async def _seed_tiers(w: list[str]) -> dict[str, uuid.UUID]:
         "four": await _seed_at(" ".join(w[:4]), "x", updated=t0 - 2 * h),
         "three": await _seed_at(" ".join(w[:3]), "x", updated=t0 - 3 * h),
     }
+    await _add_headline(made["headline"], f"Report on {w[4]}")
+    return made
+
+
+async def _add_headline(eid: uuid.UUID, headline: str) -> None:
     async with session_scope() as s:
         await s.execute(
             text("UPDATE events SET projection = projection || CAST(:h AS jsonb) WHERE id = :i"),
-            {"h": json.dumps({"headlines": [{"title": f"Report on {w[4]}"}]}), "i": str(made["headline"])},
+            {"h": json.dumps({"headlines": [{"title": headline}]}), "i": str(eid)},
         )
-    return made
 
 
 async def test_search_pages_on_across_partial_tiers_and_never_repeats_a_row():
@@ -1044,12 +1075,21 @@ async def test_search_pages_on_across_partial_tiers_and_never_repeats_a_row():
         pytest.skip("no database")
     w = [_letters() for _ in range(5)]
     made = await _seed_tiers(w)
-    order = [str(made[k]) for k in ("core", "headline", "four", "three")]
+    # A second tier-4 row (the oldest), and a second tier-5 row at the same time as the first: id breaks the tie.
+    old = dt.datetime.now(dt.UTC).replace(microsecond=0) - dt.timedelta(days=9)
+    made["headline2"] = await _seed_at(" ".join(w[:4]), "x", updated=old)
+    await _add_headline(made["headline2"], f"Report on {w[4]}")
+    made["four2"] = await _seed_at(" ".join(w[:4]), "x", updated=old)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE events SET last_updated_at = (SELECT last_updated_at FROM events WHERE id = :f)"
+                             " WHERE id = :g"), {"f": str(made["four"]), "g": str(made["four2"])})
+    tied = sorted(str(made[k]) for k in ("four", "four2"))
+    order = [str(made[k]) for k in ("core", "headline", "headline2")] + tied + [str(made["three"])]
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
             async def walk(partial: bool) -> tuple[list[str], list[str]]:
                 walked, cursors, before = [], [], None
-                for _ in range(6):
+                for _ in range(len(order) + 2):
                     params = {"q": " ".join(w), "limit": 1, "partial": partial, **({"before": before} if before else {})}
                     body = (await ac.get("/api/v1/search", params=params)).json()
                     walked += [i["id"] for i in body["items"]]
@@ -1061,12 +1101,15 @@ async def test_search_pages_on_across_partial_tiers_and_never_repeats_a_row():
 
             on, cursors = await walk(True)
             assert on == order
-            assert [c.split("~")[0] for c in cursors] == ["3", "4", "5"]
-            off, _ = await walk(False)
-            assert off == order[:2], "partial off: the walk ends at tier 4"
-            for cursor in cursors[1:]:  # a tier-4 or tier-5 cursor, partial off: nothing more
-                body = (await ac.get("/api/v1/search", params={"q": " ".join(w), "before": cursor})).json()
-                assert body["items"] == [] and body["next_before"] is None, cursor
+            assert [c.split("~")[0] for c in cursors] == ["3", "4", "4", "5", "5"]
+            off, off_cursors = await walk(False)
+            assert off == order[:3], "partial off: the walk pages through tier 4 and ends there"
+            assert off_cursors == cursors[:2]
+            body = (await ac.get("/api/v1/search", params={"q": " ".join(w), "before": cursors[2]})).json()
+            assert body["items"] == [] and body["next_before"] is None, "the last tier-4 row, partial off: no more"
+            for cursor in (*cursors[3:], f"6{cursors[3][1:]}"):  # a tier-5 or tier-6 cursor needs partial=true
+                r = await ac.get("/api/v1/search", params={"q": " ".join(w), "before": cursor})
+                assert r.status_code == 422, cursor
     finally:
         await _drop_events(made.values())
 
@@ -1088,6 +1131,15 @@ async def test_search_names_the_partial_rows_on_its_page():
         await _drop_events(made.values())
 
 
+class _Slow(_Statements):
+    """The partial lookup takes 0.2 s."""
+
+    async def execute(self, stmt, params=None):
+        if "AS found" in getattr(stmt, "text", ""):
+            await self.s.execute(text("SELECT pg_sleep(0.2)"))
+        return await super().execute(stmt, params)
+
+
 async def test_search_partial_lookup_out_of_time_returns_the_every_word_rows_and_logs(monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
@@ -1100,12 +1152,6 @@ async def test_search_partial_lookup_out_of_time_returns_the_every_word_rows_and
     every = await _seed("x", q, "civic")
     partial = await _seed(f"{w[0]} {w[1]}", "x", "civic")
 
-    class _Slow(_Statements):
-        async def execute(self, stmt, params=None):
-            if "AS found" in getattr(stmt, "text", ""):  # the partial lookup
-                await self.s.execute(text("SELECT pg_sleep(0.2)"))
-            return await super().execute(stmt, params)
-
     monkeypatch.setattr(queries, "SEARCH_PARTIAL_TIMEOUT", "20ms")
     try:
         async with session_scope() as s:
@@ -1113,7 +1159,8 @@ async def test_search_partial_lookup_out_of_time_returns_the_every_word_rows_and
             with capture_logs() as logs:
                 rows = await queries.search_rows(_Slow(s), q, w, 10, partial=True)
             assert [r["id"] for r in rows] == [every]
-            assert [log["event"] for log in logs] == ["search_partial_timed_out"]
+            assert rows.partial_timed_out is True
+            assert logs == [{"event": "search_partial_timed_out", "log_level": "warning", "words": 3}]
             # the request's transaction is still usable, under its own limit
             assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
     finally:
@@ -1133,7 +1180,81 @@ async def test_search_partial_lookup_leaves_the_requests_time_limit_as_it_was():
 
         async with session_scope() as s:
             await s.execute(text("SET LOCAL statement_timeout = '30s'"))
-            assert [r["id"] for r in await search_rows(s, q, w, 10, partial=True)] == [partial]
+            rows = await search_rows(s, q, w, 10, partial=True)
+            assert [r["id"] for r in rows] == [partial] and rows.partial_timed_out is False
             assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
     finally:
         await _drop_events([partial])
+
+
+async def test_search_partial_lookup_raises_a_database_error_that_is_not_a_timeout():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from sqlalchemy.exc import DBAPIError
+
+    from api.queries.search import search_rows
+
+    class _Broken(_Statements):
+        async def execute(self, stmt, params=None):
+            if "AS found" in getattr(stmt, "text", ""):
+                await self.s.execute(text("SELECT 1/0"))
+            return await super().execute(stmt, params)
+
+    w = [_letters() for _ in range(3)]
+    async with session_scope() as s:
+        with pytest.raises(DBAPIError, match="division by zero"):
+            await search_rows(_Broken(s), " ".join(w), w, 10, partial=True)
+
+
+async def test_search_says_when_its_partial_lookup_ran_out_of_time(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import api.queries.search as queries
+    import api.routes.search as route
+
+    w = [_letters() for _ in range(3)]
+    partial = await _seed(f"{w[0]} {w[1]}", "x", "civic")
+    real = route.search_rows
+
+    async def slow(db, *a, **k):
+        return await real(_Slow(db), *a, **k)
+
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+            async def get(**params) -> dict:
+                return (await ac.get("/api/v1/search", params={"q": " ".join(w), **params})).json()
+
+            on = await get(partial="true")
+            assert on["partial_ids"] == [str(partial)] and on["partial_timed_out"] is False
+            assert (await get())["partial_timed_out"] is False
+            monkeypatch.setattr(queries, "SEARCH_PARTIAL_TIMEOUT", "20ms")
+            monkeypatch.setattr(route, "search_rows", slow)
+            timed = await get(partial="true")
+            assert timed["items"] == [] and timed["partial_timed_out"] is True
+            assert (await get())["partial_timed_out"] is False, "not asked for: never timed out"
+    finally:
+        await _drop_events([partial])
+
+
+async def test_search_serves_a_record_once_when_it_changes_between_its_two_statements():
+    # Each statement reads its own snapshot: a record edited between them can hold every word
+    # for the first and k of n for the partial lookup.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.search import search_rows
+
+    w = [_letters() for _ in range(3)]
+    record = await _seed("x", " ".join(w), "civic")
+
+    class _Edited(_Statements):
+        async def execute(self, stmt, params=None):
+            if "AS found" in getattr(stmt, "text", ""):
+                await self.s.execute(text("UPDATE events SET summary = :s WHERE id = :i"),
+                                     {"s": f"{w[0]} {w[1]}", "i": str(record)})
+            return await super().execute(stmt, params)
+
+    try:
+        async with session_scope() as s:
+            assert [r["id"] for r in await search_rows(_Edited(s), " ".join(w), w, 10, partial=True)] == [record]
+    finally:
+        await _drop_events([record])

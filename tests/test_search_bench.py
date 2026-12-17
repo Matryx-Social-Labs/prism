@@ -135,3 +135,14 @@ def test_engine_accepts_a_libpq_sslmode_url():
     assert engine.url.drivername == "postgresql+asyncpg"
     # tools/_tls.engine_tls hands the mode to asyncpg in connect_args (tests/test_prod_url_tls.py).
     assert dict(engine.url.query) == {}
+
+
+@pytest.mark.parametrize("argv", [["--judge", "someone"], ["--apply-judgements", "x.jsonl", "--judge", "j", "--partial"]])
+def test_bench_refuses_a_judge_without_judgements_and_partial_with_them(argv, monkeypatch, capsys):
+    from tools import search_bench
+
+    monkeypatch.setattr("sys.argv", ["search_bench", *argv])
+    with pytest.raises(SystemExit) as stop:
+        search_bench.main()
+    assert stop.value.code == 2, "an argument error, before the gold file or a database is read"
+    assert "--apply-judgements" in capsys.readouterr().err
