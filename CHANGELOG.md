@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.224] - 2026-12-17
+
+### Changed — the /trending list and the archive pages read by index instead of walking whole tables (T-091-c)
+- The /trending list picked its 3 active stories by reading all 152k: its "pinned while the pin holds" clause
+  could use no index. The clause now has one (migration `a3c9e1f47b20`, a partial index on `stories.pinned_until`,
+  built concurrently), so the list's rule is two small index reads. The worker's summary refresh uses the same rule.
+- An archive day page and the archive index found the first and last article of each day by reading every article.
+  They now read the fetch-time index: on production the index went from a 413 ms walk to 3 ms, and the answers are
+  identical (101 read days and two day windows compared). `fetched_at` and `created_at` are the same insert time on
+  every article.
+- Not changed here: the hourly podcast matcher's per-window `stories` read, the largest source left (about 240 walks
+  in a minute each hour), is replaced by T-028 phase 4 (#466, held); the stories sitemap's read (once an hour).
+
 ## [0.0.141.223] - 2026-12-17
 
 ### Changed — /healthz's freshness read uses indexes instead of walking whole tables (T-091-b)

@@ -148,16 +148,33 @@ async def indexable_slugs(db: AsyncSession, slugs: list[str]):
     ).all()
 
 
+# articles.fetched_at, not created_at: both are the insert's now() (equal on every row on
+# 2026-12-17; nothing writes fetched_at), and only fetched_at is indexed. Aggregating
+# created_at walked every article per uncached archive page (T-091-c).
+
+# From each read day's first fetch to the next day's: two index probes per day read.
+_READ_DAYS = text(
+    """
+    WITH RECURSIVE d(first) AS (
+        SELECT min(fetched_at) FROM articles
+        UNION ALL
+        SELECT (SELECT min(a.fetched_at) FROM articles a
+                WHERE a.fetched_at >= ((d.first AT TIME ZONE 'Asia/Kolkata')::date + 1)::timestamp
+                                      AT TIME ZONE 'Asia/Kolkata')
+        FROM d WHERE d.first IS NOT NULL
+    )
+    SELECT (first AT TIME ZONE 'Asia/Kolkata')::date AS day, first,
+           (SELECT max(a.fetched_at) FROM articles a
+            WHERE a.fetched_at < ((d.first AT TIME ZONE 'Asia/Kolkata')::date + 1)::timestamp
+                                 AT TIME ZONE 'Asia/Kolkata')
+    FROM d WHERE first IS NOT NULL
+    """
+)
+
+
 async def read_days(db: AsyncSession):
     """Per IST day, the first and last article Prism fetched."""
-    return (
-        await db.execute(
-            text(
-                "SELECT (created_at AT TIME ZONE 'Asia/Kolkata')::date AS day, min(created_at), max(created_at) "
-                "FROM articles GROUP BY 1"
-            )
-        )
-    ).all()
+    return (await db.execute(_READ_DAYS)).all()
 
 
 async def first_seen_days(db: AsyncSession):
@@ -173,12 +190,11 @@ async def reading_window(db: AsyncSession, start: dt.datetime, end: dt.datetime)
             await db.execute(
                 text(
                     """
-                SELECT min(created_at) AS first_ever,
-                       min(created_at) FILTER (WHERE created_at >= :start AND created_at < :end) AS first,
-                       max(created_at) FILTER (WHERE created_at >= :start AND created_at < :end) AS last,
-                       max(created_at) FILTER (WHERE created_at < :start) AS prev_read,
-                       min(created_at) FILTER (WHERE created_at >= :end) AS next_read
-                FROM articles
+                SELECT (SELECT min(fetched_at) FROM articles) AS first_ever,
+                       (SELECT min(fetched_at) FROM articles WHERE fetched_at >= :start AND fetched_at < :end) AS first,
+                       (SELECT max(fetched_at) FROM articles WHERE fetched_at >= :start AND fetched_at < :end) AS last,
+                       (SELECT max(fetched_at) FROM articles WHERE fetched_at < :start) AS prev_read,
+                       (SELECT min(fetched_at) FROM articles WHERE fetched_at >= :end) AS next_read
                 """
                 ),
                 {"start": start, "end": end},
