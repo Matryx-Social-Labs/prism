@@ -1231,11 +1231,12 @@ async def test_search_partial_lookup_whose_rollback_round_trip_is_slow_leaves_th
     async def prepare(self, query, *a, **k):
         stmt = await real_prepare(self, query, *a, **k)
         if query.startswith("ROLLBACK TO SAVEPOINT"):
-            await asyncio.sleep(0.3)  # a slow round trip between Parse and Execute
+            await asyncio.sleep(1.5)  # a slow round trip between Parse and Execute, well past the limit
         return stmt
 
     monkeypatch.setattr(asyncpg.Connection, "prepare", prepare)
-    monkeypatch.setattr(queries, "SEARCH_PARTIAL_TIMEOUT", "100ms")
+    # roomy enough for the real lookup on a cold connection of a slow runner (it must not time out)
+    monkeypatch.setattr(queries, "SEARCH_PARTIAL_TIMEOUT", "500ms")
     engine = create_async_engine(engine_url(get_settings().database_url), poolclass=NullPool)  # nothing cached
     w = [_letters() for _ in range(3)]
     partial = await _seed(f"{w[0]} {w[1]}", "x", "civic")
