@@ -206,18 +206,27 @@ def _some_words(kept: list[str]) -> str | None:
 
 async def _partial_page(db: AsyncSession, page, some: str, n: int, words: int):
     """page(some, n) under SEARCH_PARTIAL_TIMEOUT; out of time, None (and a warning)."""
+    await db.execute(text("SAVEPOINT search_partial"))  # a cancel aborts the savepoint, not the request
     try:
-        async with db.begin_nested() as nested:  # a cancel aborts the savepoint, not the request
-            await db.execute(text(f"SET LOCAL statement_timeout = '{SEARCH_PARTIAL_TIMEOUT}'"))
-            rows = await page(some, n)
-            # A RELEASE would keep the SET LOCAL for the rest of the request; a rollback undoes it.
-            await nested.rollback()
-            return rows
+        await db.execute(text(f"SET LOCAL statement_timeout = '{SEARCH_PARTIAL_TIMEOUT}'"))
+        rows = await page(some, n)
     except DBAPIError as exc:
         if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
-            raise
+            raise  # not ours to clean up: a rollback here could only replace this error
         logger.warning("search_partial_timed_out", words=words)
-        return None
+        rows = None
+    await _undo_partial_savepoint(db)
+    return rows
+
+
+async def _undo_partial_savepoint(db: AsyncSession) -> None:
+    """ROLLBACK TO the partial lookup's savepoint: it undoes the SET LOCAL (a RELEASE would keep it for
+    the rest of the request) and, after a timeout, the aborted state. It still runs under the short
+    limit, so it goes as one simple-protocol Query: a prepared statement's Parse starts the server's
+    timer and the client round trip before Execute counts against it (a cancelled rollback left the
+    request's transaction aborted, a 500). A failure here raises (a 57014 is get_db's 503)."""
+    raw = await (await db.connection()).get_raw_connection()
+    await raw.driver_connection.execute("ROLLBACK TO SAVEPOINT search_partial")
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:

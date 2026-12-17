@@ -266,7 +266,7 @@ describe("searchEvents", () => {
 
   it("answers nothing on a 5xx", async () => {
     serve("x", 500);
-    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [], partialIds: [] });
   });
 
   // Past the per-address limit the API answers 429: an empty page would read as "Nothing found".
@@ -277,7 +277,7 @@ describe("searchEvents", () => {
 
   it("asks for the page after a cursor, and passes the next one, the people and the stories by name on", async () => {
     const f = serve({ items: [], stories: [], next_before: "1~t~x", people: [{ slug: "p" }], story_matches: [{ slug: "s" }] });
-    await expect(searchEvents("q", "0~t~a")).resolves.toEqual({ items: [], stories: [], nextBefore: "1~t~x", people: [{ slug: "p" }], storyMatches: [{ slug: "s" }] });
+    await expect(searchEvents("q", "0~t~a")).resolves.toEqual({ items: [], stories: [], nextBefore: "1~t~x", people: [{ slug: "p" }], storyMatches: [{ slug: "s" }], partialIds: [] });
     expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~t~a`);
   });
 
@@ -301,7 +301,30 @@ describe("searchEvents", () => {
 
   it("an older payload without stories answers an empty list", async () => {
     serve({ items: [{ id: "a" }] });
-    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [], nextBefore: null, people: [], storyMatches: [] });
+    await expect(searchEvents("q")).resolves.toEqual({ items: [{ id: "a" }], stories: [], nextBefore: null, people: [], storyMatches: [], partialIds: [] });
+  });
+
+  // T-037 phase 3d: the records holding only some of the words are asked for, and named, apart.
+  it("asks for partial matches only when told to, after the cursor", async () => {
+    const f = serve({ items: [], stories: [] });
+    await searchEvents("q", "0~t~a", true);
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q&before=0~t~a&partial=true`);
+  });
+
+  it("leaves partial off the URL by default", async () => {
+    const f = serve({ items: [], stories: [] });
+    await searchEvents("q", undefined, false);
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/search?q=q`);
+  });
+
+  it("passes the partial ids on", async () => {
+    serve({ items: [{ id: "a" }, { id: "b" }], stories: [], partial_ids: ["b"] });
+    await expect(searchEvents("q", undefined, true)).resolves.toMatchObject({ partialIds: ["b"] });
+  });
+
+  it("answers the every-word page and no partial ids when the partial lookup timed out", async () => {
+    serve({ items: [{ id: "a" }], stories: [], partial_ids: [], partial_timed_out: true });
+    await expect(searchEvents("q", undefined, true)).resolves.toMatchObject({ items: [{ id: "a" }], partialIds: [] });
   });
 });
 

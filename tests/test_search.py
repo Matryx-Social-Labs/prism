@@ -510,8 +510,8 @@ class _Statements:
         self.seen.append((stmt, params or {}))
         return await self.s.execute(stmt, params or {})
 
-    def begin_nested(self):
-        return self.s.begin_nested()
+    def connection(self):
+        return self.s.connection()
 
 
 @pytest.mark.parametrize("more", ["", " dam breach"])
@@ -1203,6 +1203,58 @@ async def test_search_partial_lookup_out_of_time_returns_the_every_word_rows_and
             assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
     finally:
         await _drop_events([every, partial])
+
+
+async def test_search_partial_lookup_whose_rollback_round_trip_is_slow_leaves_the_transaction_usable(monkeypatch):
+    # A lookup that finishes in time leaves the short SET LOCAL in force for the ROLLBACK TO that
+    # ends it. Sent prepared, that rollback's Parse starts the server's timer and the client round
+    # trip before Execute counts against it: on production the server cancelled the rollback, the
+    # search reported a timeout and left the request's transaction aborted, its next statement a
+    # 500 (T-037 phase 3d). Here every prepare of a ROLLBACK TO waits past the limit before Execute.
+    # (After a lookup that timed out, the savepoint is aborted and Postgres runs the rollback with
+    # no timer: that path never failed this way.)
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import asyncio
+
+    import asyncpg
+    from sqlalchemy.exc import DBAPIError
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    import api.queries.search as queries
+    from common.config import get_settings
+    from common.db import QUERY_CANCELED, engine_url, sqlstate_in_chain
+
+    real_prepare = asyncpg.Connection.prepare
+
+    async def prepare(self, query, *a, **k):
+        stmt = await real_prepare(self, query, *a, **k)
+        if query.startswith("ROLLBACK TO SAVEPOINT"):
+            await asyncio.sleep(1.5)  # a slow round trip between Parse and Execute, well past the limit
+        return stmt
+
+    monkeypatch.setattr(asyncpg.Connection, "prepare", prepare)
+    # roomy enough for the real lookup on a cold connection of a slow runner (it must not time out)
+    monkeypatch.setattr(queries, "SEARCH_PARTIAL_TIMEOUT", "500ms")
+    engine = create_async_engine(engine_url(get_settings().database_url), poolclass=NullPool)  # nothing cached
+    w = [_letters() for _ in range(3)]
+    partial = await _seed(f"{w[0]} {w[1]}", "x", "civic")
+    try:
+        async with AsyncSession(engine) as s:  # the harness reproduces the server-side cancel
+            await s.execute(text("SAVEPOINT probe"))
+            await s.execute(text(f"SET LOCAL statement_timeout = '{queries.SEARCH_PARTIAL_TIMEOUT}'"))
+            with pytest.raises(DBAPIError) as cancelled:
+                await s.execute(text("ROLLBACK TO SAVEPOINT probe"))
+            assert sqlstate_in_chain(cancelled.value, {QUERY_CANCELED}), "the harness tested nothing"
+        async with AsyncSession(engine) as s:
+            await s.execute(text("SET LOCAL statement_timeout = '30s'"))
+            rows = await queries.search_rows(s, " ".join(w), w, 10, partial=True)
+            assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
+            assert [r["id"] for r in rows] == [partial] and rows.partial_timed_out is False
+    finally:
+        await engine.dispose()
+        await _drop_events([partial])
 
 
 async def test_search_partial_lookup_leaves_the_requests_time_limit_as_it_was():
