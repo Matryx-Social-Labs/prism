@@ -401,7 +401,7 @@ async def test_resend_is_handed_the_unsubscribe_headers(monkeypatch):
 # ── The daily email (T-036-b phase 2b): the same consent, its own kind ───────
 
 
-def test_a_digest_link_already_mailed_still_verifies_and_kinds_never_cross():
+async def test_a_digest_link_already_mailed_still_verifies_and_kinds_never_cross():
     uid = uuid.uuid4()
     # The formula every digest link in a mailbox was built with, written out, not imported.
     mac = hmac.new(get_settings().prism_admin_token.encode(), b"prism-digest-unsubscribe:" + str(uid).encode(), hashlib.sha256)
@@ -451,7 +451,8 @@ async def test_the_daily_email_toggle_waits_for_the_flag_creates_the_reader_and_
         pytest.skip("no database")
     email = f"wd-d-{uuid.uuid4().hex[:8]}@example.com"
     s = get_settings()
-    assert s.prism_notify_email == "off", "ships off"
+    assert type(s).model_fields["prism_notify_email"].default == "off", "ships off"
+    monkeypatch.setattr(s, "prism_notify_email", "off")  # whatever a developer's .env says
     try:
         async with _client() as c:
             assert (await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())).status_code == 401
@@ -466,6 +467,7 @@ async def test_the_daily_email_toggle_waits_for_the_flag_creates_the_reader_and_
 
             refused = await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())
             assert refused.status_code == 409, "no consent is collected while the email is off"
+            assert refused.headers["cache-control"] == "private, no-store", "one account's answer is never cached"
             row = await _daily(uid)
             assert row["opted"] is None and row["readers"] == 0
             assert (await c.put("/api/v1/me/daily-email", json={"on": False}, headers=_ours())).json() == {"on": False}
@@ -511,6 +513,7 @@ async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
 
             asked = await c.get("/api/v1/daily-email/unsubscribe", params={"t": daily})
             assert asked.status_code == 200 and "Stop the daily email?" in asked.text
+            assert asked.headers["cache-control"] == "no-store", "the page keeps its own header"
             assert 'action="/api/v1/daily-email/unsubscribe?t=' in asked.text
             assert (await _daily(a))["on_"], "opening the link changes nothing"
 
@@ -527,3 +530,27 @@ async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
             assert after["on_"] and not after["digest"], "the digest link leaves the daily email on"
     finally:
         await _drop_users(emails)
+
+
+async def test_the_daily_toggles_refusal_is_documented():
+    from api.main import app
+
+    assert "409" in app.openapi()["paths"]["/api/v1/me/daily-email"]["put"]["responses"]
+
+
+@pytest.mark.parametrize("token", ["", "garbage", "not-a-uuid.sig", f"{uuid.uuid4()}.", f"{uuid.uuid4()}.\u00ff\u00ff"])
+async def test_a_malformed_daily_token_gets_the_400_page_and_changes_nothing(token):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    email = f"wd-dg-{uuid.uuid4().hex[:8]}@example.com"
+    try:
+        uid = await _user(email)
+        async with session_scope() as s:
+            await wd.set_digest(s, uid, True, kind="daily_email")
+        async with _client() as c:
+            for method in ("GET", "POST"):
+                page = await c.request(method, "/api/v1/daily-email/unsubscribe", params={"t": token})
+                assert page.status_code == 400 and "not valid" in page.text, method
+        assert (await _daily(uid))["on_"], "a bad link changes nothing"
+    finally:
+        await _drop_users([email])

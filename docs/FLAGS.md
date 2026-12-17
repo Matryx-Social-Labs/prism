@@ -13,6 +13,9 @@ serves. When one is unset it takes the value of its pipeline flag (`PRISM_QUOTE_
 `PRISM_PODCASTS_ENABLED`) in that same service. So those three pipeline flags must not have their defaults
 changed until the serve settings are set explicitly on the API.
 
+The daily email: `PRISM_NOTIFY_EMAIL` is read by a stage of the notification tick (notify/edition_email.py), so
+nothing is written or sent unless `PRISM_NOTIFY` is `dry_run` and `PRISM_EDITION` is `live`, whatever it says.
+
 Kinds: a rollout flag is an off, shadow or live style mode, meant to be deleted once live; a permanent switch
 is a kill switch or a choice that stays; tuning is a number, interval, model name or threshold.
 

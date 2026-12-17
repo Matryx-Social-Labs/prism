@@ -5431,6 +5431,13 @@ export interface operations {
                     "application/json": components["schemas"]["DigestState"];
                 };
             };
+            /** @description turning it on is refused while PRISM_NOTIFY_EMAIL is off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Client Error */
             "4XX": {
                 headers: {

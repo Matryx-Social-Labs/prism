@@ -15,13 +15,14 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.cache_headers import PrivateRoute
 from api.deps import get_current_user
 from api.routes.me import account_reader
 from common import weekly_digest
 from common.config import get_settings
 from common.db import get_db
 
-router = APIRouter()
+router = APIRouter(route_class=PrivateRoute)  # one account's consent; the pages set their own no-store
 
 
 class DigestState(BaseModel):
@@ -39,7 +40,8 @@ async def put_digest(body: DigestState, user_id: UUID = Depends(get_current_user
     return DigestState(on=await weekly_digest.set_digest(db, user_id, body.on))
 
 
-@router.put("/api/v1/me/daily-email", response_model=DigestState)
+@router.put("/api/v1/me/daily-email", response_model=DigestState,
+            responses={409: {"description": "turning it on is refused while PRISM_NOTIFY_EMAIL is off"}})
 async def put_daily_email(body: DigestState, user_id: UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     if body.on:
         # No consent is collected before the email it consents to can be sent.

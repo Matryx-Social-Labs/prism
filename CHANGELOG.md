@@ -6,7 +6,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ## [0.0.141.208] - 2026-12-17
 
 ### Added — a daily email of the morning edition, behind `PRISM_NOTIFY_EMAIL` (default off: nothing is sent) (T-036-b, phase 2b)
-- An account can turn the daily email on (`PUT /api/v1/me/daily-email`, refused while the flag is off) and off,
+- An account can turn the daily email on (`PUT /api/v1/me/daily-email`, refused with a documented 409 while the
+  flag is off; its answers, like the digest toggle's, are now `private, no-store`) and off,
   and stop it from any copy in one click (`GET`/`POST /api/v1/daily-email/unsubscribe`, RFC 8058). Its consent
   and its links are its own: stopping it leaves the week's stories as they were, and the other way round.
 - A new stage of the notification tick (`notify/edition_email.py`, after the edition trigger, only while
@@ -20,8 +21,10 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - `dry_run` writes what would go to `notification_log` (kind `edition_email`, `email:dry_run:<date>`) and sends
   nothing; it never blocks the live send. `live` claims the day as `sending`, only while consent still holds,
   and the provider's answer makes it `sent` or `failed`; a failed send is retried by later ticks, at most 3
-  attempts a day, and a row left `sending` (the mail may have gone) is not retried. A reader whose edition
-  cannot be read is skipped and logged; the others are mailed. It refuses to send while `PRISM_API_URL` or
+  attempts a day, and a row left `sending` (the mail may have gone) is not retried. At most 250 are sent a
+  tick (150 s of pacing); the rest are counted `deferred` and go at the next tick. A reader whose edition
+  cannot be composed is skipped and logged; the others are mailed. The tick's log names the stage's mode
+  (`dry_run` or `live`). It refuses to send while `PRISM_API_URL` or
   `PRISM_WEB_URL` is localhost, with the placeholder admin token, or with any email provider but Resend.
 - The unsubscribe page of the daily email no longer points to an account setting that does not exist yet.
 - Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log

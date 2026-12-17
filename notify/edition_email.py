@@ -41,6 +41,7 @@ logger = get_logger(__name__)
 
 KIND = "edition_email"
 MAX_ATTEMPTS = 3  # a dead address tried all day would hurt the sender's reputation
+MAX_SENDS_PER_TICK = 250  # x SEND_INTERVAL_S (0.6 s) = 150 s: half the 5-minute tick, so a tick ends before the next
 _ON = consent_sql("daily_email", "u")
 _AUDIENCE = text(f"SELECT r.id::text, u.id::text, u.email FROM readers r JOIN users u ON u.id = r.user_id WHERE {_ON}")
 # Of these (reader, dedupe) pairs, the ones this day is done for: written, claimed ('sending': the mail
@@ -89,7 +90,7 @@ def _assert_sendable(settings: Settings) -> None:
         raise RuntimeError("PRISM_EMAIL_PROVIDER is not resend: the console sender only logs the address and body")
 
 
-async def edition_emails(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> dict[str, int]:
+async def edition_emails(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> dict[str, int | str]:
     settings = get_settings()
     mode = settings.prism_notify_email
     if mode == "off" or settings.prism_edition != "live":
@@ -100,15 +101,17 @@ async def edition_emails(db: AsyncSession, readers: dict[str, Reader], now: dt.d
     if mode == "dry_run":
         from notify.run import _write  # run lists this stage in its STAGES
 
-        return {"dry_run": await _write(db, [m.row for m in mails])} if mails else {}
+        return {"mode": mode, "dry_run": await _write(db, [m.row for m in mails])} if mails else {}
     await db.commit()  # the reads are done: no transaction waits through the paced sends
     sender, counts = get_email_sender(), defaultdict(int)
-    for m in mails:
+    for m in mails[:MAX_SENDS_PER_TICK]:
         outcome = await _deliver(m, sender)
         counts[outcome] += 1
         if outcome != "unclaimed":
             await asyncio.sleep(SEND_INTERVAL_S)
-    return dict(counts)
+    if len(mails) > MAX_SENDS_PER_TICK:  # left unclaimed: still due at the next tick (policy.edition_due)
+        counts["deferred"] = len(mails) - MAX_SENDS_PER_TICK
+    return {"mode": mode, **counts} if counts else {}
 
 
 async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *, live: bool) -> list[Mail]:
@@ -125,8 +128,9 @@ async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *
     for rid, dedupe in due.items():
         if rid in settled:
             continue
+        doc = await read(readers[rid].lang, (local[rid].date(),))  # a database error fails the stage, once
         try:
-            composed = _compose(await read(readers[rid].lang, (local[rid].date(),)), web)
+            composed = _compose(doc, web)
         except Exception as e:  # one reader's malformed edition never costs the others theirs
             logger.warning("edition_email_build_failed", reader=rid, error=type(e).__name__)
             continue

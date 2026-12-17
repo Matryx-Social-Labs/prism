@@ -9740,6 +9740,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "turning it on is refused while PRISM_NOTIFY_EMAIL is off"
+          },
           "4XX": {
             "content": {
               "application/json": {

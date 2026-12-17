@@ -145,9 +145,12 @@ async def test_dry_run_writes_one_row_and_never_sends(w, monkeypatch):
     async with session_scope() as s:
         reader, _ = await w.subscriber(s)
 
-    await run.tick(AT)
+    with capture_logs() as logs:
+        first = await run.tick(AT)
     await run.tick(AT + dt.timedelta(minutes=5))
 
+    assert first["edition_email"] == {"mode": "dry_run", "dry_run": 1}
+    assert [e["edition_email"]["mode"] for e in logs if e["event"] == "notify_tick"] == ["dry_run"]
     [row] = await _mails(reader)
     assert (row["status"], row["dedupe"], row["local_date"]) == ("dry_run", f"email:dry_run:{DAY}", DAY)
     assert row["payload"] == {"subject": "Today: 2 stories · lead reported by 5 outlets in 2 languages",
@@ -334,23 +337,28 @@ async def test_a_day_is_claimed_once_and_a_failed_one_again_while_attempts_remai
     assert (r["status"], r["payload"]["attempts"]) == ("failed", 3)
 
 
-async def test_the_row_says_sending_while_the_provider_is_called_and_no_transaction_waits_on_it(w):
+async def test_the_row_says_sending_while_the_provider_is_called_and_no_transaction_waits_on_it(w, monkeypatch):
     await w.edition(DAY, [_item()])
     async with session_scope() as s:
         reader, _ = await w.subscriber(s)
-    seen = []
+    seen, stage, real_due = [], [], edition_email._due
+
+    async def due(db, *args, **kwargs):
+        stage.append(await db.scalar(text("SELECT pg_backend_pid()")))  # the stage's own connection, no other
+        return await real_due(db, *args, **kwargs)
 
     async def during(_message) -> None:
         async with session_scope() as s:
-            idle = (await s.execute(text(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                "AND state LIKE 'idle in transaction%'"))).scalar_one()
-        seen.append(([r["status"] for r in await _mails(reader)], idle))
+            state = (await s.execute(text("SELECT state FROM pg_stat_activity WHERE pid = :p"),
+                                     {"p": stage[0]})).scalar_one_or_none()
+        # Released, the connection may be this very session's ('active'); held, it would wait 'idle in transaction'.
+        seen.append(([r["status"] for r in await _mails(reader)], (state or "").startswith("idle in transaction")))
 
+    monkeypatch.setattr(edition_email, "_due", due)
     w.spy.during = during
     await run.tick(AT)
 
-    assert seen == [(["sending"], 0)]
+    assert seen == [(["sending"], False)]
     assert [r["status"] for r in await _mails(reader)] == ["sent"]
 
 
@@ -380,7 +388,7 @@ async def test_one_readers_malformed_edition_is_skipped_and_logged_and_the_other
     with capture_logs() as logs:
         result = await run.tick(AT)
 
-    assert result["edition_email"] == {"sent": 1}
+    assert result["edition_email"] == {"mode": "live", "sent": 1}
     assert (await _mails(hindi), [r["status"] for r in await _mails(english)]) == ([], ["sent"])
     assert [(e["reader"], e["error"], e["log_level"]) for e in logs if e["event"] == "edition_email_build_failed"] == [
         (hindi, "KeyError", "warning")]
@@ -397,3 +405,62 @@ async def test_live_refuses_the_console_sender(w, monkeypatch):
     assert refused["edition_email"] == "failed"
     assert await _mails(reader) == []
     assert w.spy.sent == []
+
+
+async def test_consent_withdrawn_after_the_audience_read_is_not_sent_through_the_tick(w, monkeypatch):
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        reader, uid = await w.subscriber(s)
+    real_due = edition_email._due
+
+    async def due(*args, **kwargs):
+        mails = await real_due(*args, **kwargs)
+        async with session_scope() as s:
+            await set_digest(s, uid, False, "daily_email")
+        return mails
+
+    monkeypatch.setattr(edition_email, "_due", due)
+    result = await run.tick(AT)
+
+    assert result["edition_email"] == {"mode": "live", "unclaimed": 1}
+    assert await _mails(reader) == []
+    assert w.spy.sent == []
+
+
+async def test_a_database_error_reading_the_edition_fails_the_stage_once(w, monkeypatch):
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        await w.subscriber(s)
+        await w.subscriber(s)
+
+    def broken(db):
+        async def read(lang, days):
+            return await db.scalar(text("SELECT 1/0"))
+        return read
+
+    monkeypatch.setattr(run, "edition_reader", broken)
+    with capture_logs() as logs:
+        result = await run.tick(AT)
+
+    assert result["edition_email"] == "failed"
+    assert [e["stage"] for e in logs if e["event"] == "notify_stage_failed"].count("edition_email") == 1
+    assert [e for e in logs if e["event"] == "edition_email_build_failed"] == []
+    assert w.spy.sent == []
+
+
+async def test_sends_past_the_ticks_bound_wait_for_the_next_tick(w, monkeypatch):
+    monkeypatch.setattr(edition_email, "MAX_SENDS_PER_TICK", 1)
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        a, _ = await w.subscriber(s)
+        b, _ = await w.subscriber(s)
+
+    first = await run.tick(AT)
+    sent_first = len(w.spy.sent)
+    second = await run.tick(AT + dt.timedelta(minutes=5))
+    await run.tick(AT + dt.timedelta(minutes=10))
+
+    assert first["edition_email"] == {"mode": "live", "sent": 1, "deferred": 1}
+    assert second["edition_email"] == {"mode": "live", "sent": 1}
+    assert sent_first == 1 and len({m["to"] for m in w.spy.sent}) == len(w.spy.sent) == 2
+    assert ([r["status"] for r in await _mails(a)], [r["status"] for r in await _mails(b)]) == (["sent"], ["sent"])
