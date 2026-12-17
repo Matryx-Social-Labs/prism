@@ -27,6 +27,7 @@ import {
   fetchVersions,
   NotFound,
   searchEvents,
+  TooManySearches,
 } from "@/lib/api";
 
 // T-032 phase 2: these five go through the typed client, which hands fetch a Request.
@@ -268,6 +269,12 @@ describe("searchEvents", () => {
     await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [] });
   });
 
+  // Past the per-address limit the API answers 429: an empty page would read as "Nothing found".
+  it("rejects with TooManySearches when the first page is rate limited", async () => {
+    serve("x", 429);
+    await expect(searchEvents("q")).rejects.toBeInstanceOf(TooManySearches);
+  });
+
   it("asks for the page after a cursor, and passes the next one, the people and the stories by name on", async () => {
     const f = serve({ items: [], stories: [], next_before: "1~t~x", people: [{ slug: "p" }], story_matches: [{ slug: "s" }] });
     await expect(searchEvents("q", "0~t~a")).resolves.toEqual({ items: [], stories: [], nextBefore: "1~t~x", people: [{ slug: "p" }], storyMatches: [{ slug: "s" }] });
@@ -283,8 +290,13 @@ describe("searchEvents", () => {
 
   // A later page that fails is an error the reader can retry, never "no more results".
   it("throws when a later page fails", async () => {
-    serve("x", 429);
+    serve("x", 500);
     await expect(searchEvents("q", "0~t~a")).rejects.toThrow();
+  });
+
+  it("rejects with TooManySearches when a later page is rate limited", async () => {
+    serve("x", 429);
+    await expect(searchEvents("q", "0~t~a")).rejects.toBeInstanceOf(TooManySearches);
   });
 
   it("an older payload without stories answers an empty list", async () => {

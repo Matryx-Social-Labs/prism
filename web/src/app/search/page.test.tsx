@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SearchPage from "@/app/search/page";
-import type { FeedItem, SearchResult, SearchStory } from "@/lib/api";
+import { TooManySearches, type FeedItem, type SearchResult, type SearchStory } from "@/lib/api";
 
 const searchEvents = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
@@ -14,7 +14,10 @@ const fetchArchive = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 const params = vi.hoisted(() => ({ get: vi.fn() }));
 
-vi.mock("@/lib/api", () => ({ searchEvents, fetchTrending, fetchFeed, fetchArchive }));
+vi.mock("@/lib/api", async (orig) => ({
+  TooManySearches: (await orig<typeof import("@/lib/api")>()).TooManySearches,
+  searchEvents, fetchTrending, fetchFeed, fetchArchive,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useSearchParams: () => params,
@@ -238,6 +241,30 @@ describe("Search — a failed request", () => {
 
     expect(await screen.findByText(/Nothing found for/)).toBeInTheDocument();
     expect(screen.queryByText(/unreachable/i)).not.toBeInTheDocument();
+  });
+
+  // The API limits searches per address (HTTP 429): "Nothing found" would be a false statement.
+  it("says the reader searched too often when the first page is rate limited", async () => {
+    searchEvents.mockRejectedValue(new TooManySearches());
+    render(<SearchPage />);
+    await userEvent.type(screen.getByRole("searchbox"), "reliance");
+
+    expect(await screen.findByText("Too many searches just now. Try again in a minute.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing found for/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/unreachable/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveValue("reliance");
+  });
+
+  it("replaces the rate-limit line with results when a later search succeeds", async () => {
+    searchEvents.mockRejectedValueOnce(new TooManySearches()).mockResolvedValue(found([item()]));
+    render(<SearchPage />);
+    const box = screen.getByRole("searchbox");
+    await userEvent.type(box, "reliance");
+    await screen.findByText(/Too many searches/);
+
+    await userEvent.type(box, " jio");
+    expect(await screen.findByText("Monsoon freight corridor reopens")).toBeInTheDocument();
+    expect(screen.queryByText(/Too many searches/)).not.toBeInTheDocument();
   });
 
   it("clears the failure when the reader keeps typing, without clearing the box", async () => {
@@ -525,6 +552,26 @@ describe("Search — more results (T-037 phase 5)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     // Ready for the page after: no longer busy.
     expect(screen.getByRole("button", { name: "More results" })).toHaveAttribute("aria-busy", "false");
+  });
+
+  // A rate-limited page is not the reader's connection: retrying at once spends more of the allowance.
+  it("says a rate-limited page was too many searches, keeps the button, and the retry appends", async () => {
+    let calls = 0;
+    searchEvents.mockImplementation((_q: string, before?: string) => {
+      if (!before) return Promise.resolve(found([item({ id: "r1", title: "First page row" })], [], { nextBefore: CURSOR }));
+      calls += 1;
+      return calls === 1 ? Promise.reject(new TooManySearches())
+        : Promise.resolve(found([item({ id: "r2", title: "Second page row" })], [], { nextBefore: "1~t~r2" }));
+    });
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches just now. Try again in a minute.");
+    expect(screen.queryByText(/check your connection/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /First page row/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("leaves no failed-page alert over a new query's results", async () => {

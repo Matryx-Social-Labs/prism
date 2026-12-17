@@ -12,7 +12,7 @@ import { StoryTimeline } from "@/components/StoryTimeline";
 import { Alert, EmptyState, TextField } from "@/components/ui";
 import { DayStrip } from "@/components/DayStrip";
 import { dayStrip, istToday } from "@/lib/archive";
-import { fetchTrending, searchEvents, type EntityRef, type FeedItem, type SearchStory, fetchArchive, fetchFeed, type ArchiveReading } from "@/lib/api";
+import { fetchTrending, searchEvents, TooManySearches, type EntityRef, type FeedItem, type SearchStory, fetchArchive, fetchFeed, type ArchiveReading } from "@/lib/api";
 import { entityHref } from "@/lib/entities";
 import { istTime, shortDate } from "@/lib/dateline";
 import { followRel } from "@/lib/seo";
@@ -40,6 +40,8 @@ import { useScrollRestore } from "@/lib/useScrollRestore";
 const FIELD_ID = "search-q";
 /** What is searched, on the start screen: the API matches headline, summary and cast. */
 const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
+const UNREACHABLE = "Search is unreachable right now: check your connection and try again.";
+const TOO_MANY = "Too many searches just now. Try again in a minute.";
 
 type Block = { item: FeedItem; story?: undefined } | { story: SearchStory; items: FeedItem[]; item?: undefined };
 
@@ -118,15 +120,15 @@ function SearchInner() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [found, setFound] = useState<Found>(NOTHING);
   const { items: results, stories, nextBefore, people } = found;
-  // A page past the first: busy in place, or failed and open to a retry.
-  const [pageState, setPageState] = useState<"idle" | "busy" | "failed">("idle");
+  // A page past the first: busy in place, or failed (or rate limited) and open to a retry.
+  const [pageState, setPageState] = useState<"idle" | "busy" | "failed" | "limited">("idle");
   // Bumped on every change of the box, so a page that lands after the reader moved on is dropped.
   const asking = useRef(0);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   // A rejected search is NOT the same as no results: without this flag every
-  // render branch was false on a failed request and the page went blank.
-  const [failed, setFailed] = useState(false);
+  // render branch was false on a failed request and the page went blank. Holds the line that says why.
+  const [failed, setFailed] = useState<string | null>(null);
   // Which term produced `results`, so a new query never restores the previous
   // query's scroll offset before its own results exist.
   const [resultsTerm, setResultsTerm] = useState("");
@@ -164,14 +166,14 @@ function SearchInner() {
     if (term.length < 2) {
       setFound(NOTHING);
       setSearched(false);
-      setFailed(false);
+      setFailed(null);
       // Clearing the box mid-flight used to strand `loading` at true: the
       // cleanup cancels, and the in-flight finally is guarded by !cancelled.
       setLoading(false);
       return;
     }
     setLoading(true);
-    setFailed(false);
+    setFailed(null);
     // clearTimeout cancels the timer, not an in-flight request: without the
     // flag a slow response for an abandoned query overwrites a newer one.
     let cancelled = false;
@@ -183,11 +185,11 @@ function SearchInner() {
         setResultsTerm(term);
         setSearched(true);
         router.replace(`/search?q=${encodeURIComponent(term)}`, { scroll: false });
-      } catch {
-        // A network failure REJECTS (searchEvents only swallows !res.ok).
+      } catch (e) {
+        // A network failure or the API's rate limit REJECTS (searchEvents swallows any other !res.ok).
         if (!cancelled) {
           setFound(NOTHING);
-          setFailed(true);
+          setFailed(e instanceof TooManySearches ? TOO_MANY : UNREACHABLE);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -216,8 +218,8 @@ function SearchInner() {
         };
       });
       setPageState("idle");
-    } catch {
-      if (asking.current === asked) setPageState("failed");
+    } catch (e) {
+      if (asking.current === asked) setPageState(e instanceof TooManySearches ? "limited" : "failed");
     }
   }
 
@@ -318,7 +320,7 @@ function SearchInner() {
         <section aria-label="Results" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {loading && <p className="p-count py-6" role="status">Searching…</p>}
           {!loading && failed && (
-            <Alert tone="error">Search is unreachable right now: check your connection and try again.</Alert>
+            <Alert tone="error">{failed}</Alert>
           )}
           {settled && !anything && (
             <EmptyState title={<>Nothing found for &ldquo;{term}&rdquo;.</>}>
@@ -344,6 +346,7 @@ function SearchInner() {
           {settled && nextBefore && (
             <div className="grid justify-items-start gap-2.5 pt-2">
               {pageState === "failed" && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
+              {pageState === "limited" && <Alert tone="error">{TOO_MANY}</Alert>}
               {/* aria-disabled, not disabled: a disabled button drops the focus the reader pressed it with. */}
               <button type="button" onClick={loadMore} className="p-btn p-btn--secondary" aria-disabled={pageState === "busy"} aria-busy={pageState === "busy"}>
                 {pageState === "busy" ? "Loading…" : "More results"}
