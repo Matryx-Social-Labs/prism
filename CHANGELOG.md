@@ -10,10 +10,11 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   again the same day was silent for up to 24 hours even when it stayed down. A feed not yet told of its
   present outage is now told once that outage is 6 hours old (`FEED_RELAPSE_TOLD_AFTER_HOURS`), at its next
   retry, once per outage. Outages shorter than that are still under the daily cap: four of them in a day
-  send one refused and one recovered email.
+  send one refused and one recovered email (the first is told as before, at its twelfth failed poll). A
+  feed that alternates outages of 6 hours or more with recoveries sends a pair for each, up to four a day.
 - The recovered email is now sent once per telling: its throttle key carries the time of the newest refusal
   email the recovered feeds were named in, so the recovery of a relapse that was told is emailed, and a flap
-  that was not told stays quiet. A recovery whose count cannot be reset still sends one email a day.
+  that was not told stays quiet for the 24 hours that key lives. A recovery whose count cannot be reset still sends one email a day.
 - On the day of this release a host that recovered earlier in the day may send one more recovered email (the
   old key names are still in Redis). No migration, no flag.
 

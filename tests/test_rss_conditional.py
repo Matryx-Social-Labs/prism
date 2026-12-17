@@ -557,6 +557,7 @@ async def test_a_feed_refused_again_inside_the_day_beside_a_refused_sibling_is_u
     refused sibling sends no refusal email of its own."""
     feed, sent = _emails(monkeypatch, {"watermark": _refused_long_ago(), "urls": HOST_A[:2]})
     await feed.poll()  # both long refused: the daily email
+    told = feed.wm["rss_refused_told_at"]  # the telling, before the recovery that answers it
     feed.answer = {HOST_A[0]: 200, HOST_A[1]: 403}
     feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
     await feed.poll()  # the first answers again
@@ -564,8 +565,8 @@ async def test_a_feed_refused_again_inside_the_day_beside_a_refused_sibling_is_u
     for _ in range(rss.FEED_REFUSED_AFTER):
         feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
         await feed.poll()
-    assert [key for key, _ in sent] == [
-        "feed_refused:example.test", f"feed_recovered:example.test:test:{feed.wm['rss_refused_told_at']}"]
+    assert [key for key, _ in sent] == ["feed_refused:example.test", f"feed_recovered:example.test:test:{told}"]
+    assert feed.wm["rss_refused_told_at"] == told  # the relapse is not told anew
     assert "test: " in sent[0][1] and "test1: " in sent[0][1]
 
 
@@ -644,15 +645,17 @@ async def test_a_refusal_email_missed_in_the_pass_a_feed_reached_twelve_is_sent_
 @pytest.mark.asyncio
 async def test_a_feed_flapping_four_times_in_a_day_sends_one_refused_and_one_recovered_email(monkeypatch):
     feed, sent = _emails(monkeypatch, {})
+    tellings = []
     for _ in range(4):
         feed.answer = 403
         for _ in range(rss.FEED_REFUSED_AFTER):
             await feed.poll()
+        tellings.append(feed.wm["rss_refused_told_at"])  # before the recovery that answers it
         feed.answer = 200
         feed.rewind(rss.FEED_REFUSED_RETRY_MINUTES + 1)
         await feed.poll()
-    assert [key for key, _ in sent] == [
-        "feed_refused:example.test", f"feed_recovered:example.test:test:{feed.wm['rss_refused_told_at']}"]
+    assert len(set(tellings)) == 1 and feed.wm["rss_refused_told_at"] == tellings[0]  # flaps are not told anew
+    assert [key for key, _ in sent] == ["feed_refused:example.test", f"feed_recovered:example.test:test:{tellings[0]}"]
     # A relapse a day after the telling is told again, though the host's window is still in Redis.
     told = datetime.fromisoformat(feed.wm["rss_refused_told_at"]) - timedelta(hours=24)
     feed.wm = {**feed.wm, "rss_refused_told_at": told.isoformat()}
@@ -740,10 +743,21 @@ async def test_four_outages_of_under_six_hours_in_a_day_send_one_refused_and_one
 
 
 @pytest.mark.asyncio
+async def test_feeds_recovering_together_are_keyed_on_their_newest_telling(monkeypatch):
+    feed = _Feed(monkeypatch, _refused_long_ago(rss_refused_told_at="2026-12-08T03:00:00+00:00"), answer=200,
+                 urls=HOST_A[:2])
+    feed.wms["test1"] = {**feed.wms["test1"], "rss_refused_told_at": "2026-12-08T04:00:00+00:00"}
+    await feed.poll()
+    assert [a[0] for a in feed.alerts] == ["feed_recovered:example.test:test,test1:2026-12-08T04:00:00+00:00"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("told", [None, "2026-12-08T04:00:00+00:00"], ids=["untold", "told"])
 async def test_a_recovery_whose_count_cannot_be_reset_is_told_once_a_day_and_keeps_the_refusal_window(
-        monkeypatch):
+        monkeypatch, told):
     """Since T-025-e: the feed answers, the write fails, the count stays, and it recovers every pass."""
-    feed = _Feed(monkeypatch, _refused_long_ago(), answer=200)
+    wm = _refused_long_ago(rss_first_failed_at="2026-12-08T02:00:00+00:00", rss_refused_told_at=told)
+    feed = _Feed(monkeypatch, wm if told else _refused_long_ago(), answer=200)
 
     async def full(_slug, _value):
         raise RuntimeError("disk full")
@@ -751,7 +765,9 @@ async def test_a_recovery_whose_count_cannot_be_reset_is_told_once_a_day_and_kee
     monkeypatch.setattr(rss, "set_watermark", full)
     for _ in range(3):
         await feed.poll()
-    assert {(key, every) for key, _s, _b, every in feed.alerts} == {("feed_recovered:example.test:test", 24)}
+    assert len(feed.alerts) == 3
+    expected = "feed_recovered:example.test:test" + (f":{told}" if told else "")
+    assert {(key, every) for key, _s, _b, every in feed.alerts} == {(expected, 24)}
     assert feed.cleared == []
 
 
