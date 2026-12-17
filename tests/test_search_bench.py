@@ -16,9 +16,11 @@ from tools.search_bench import (
     cross_fit_caps,
     id_parity,
     kept_rows,
+    noise_pass,
     reciprocal_rank,
     rrf,
     tail,
+    unjudged_pairs,
 )
 
 JUDGED = {"a": True, "b": False, "c": True}
@@ -41,25 +43,15 @@ def test_a_judgement_adds_a_relevant_result():
 
 
 def test_a_judgement_adds_an_irrelevant_result():
-    out = apply_judgements(
-        GOLD_ROWS, [{"id": "en-02", "event_id": THIRD, "relevant": False}], JUDGE
-    )
+    out = apply_judgements(GOLD_ROWS, [{"id": "en-02", "event_id": THIRD, "relevant": False}], JUDGE)
     assert out[1]["judged"] == {OTHER: True, THIRD: False}
     assert out[1]["query"] == "r" and [r["id"] for r in out] == ["en-01", "en-02"]
 
 
 def test_each_judgement_records_who_judged_it_and_a_seed_target_never_does():
-    first = apply_judgements(
-        GOLD_ROWS,
-        [
-            {"id": "en-01", "event_id": OTHER, "relevant": True},
-            {"id": "en-01", "event_id": SEED, "relevant": True},
-        ],
-        JUDGE,
-    )
-    out = apply_judgements(
-        first, [{"id": "en-01", "event_id": THIRD, "relevant": False}], "another judge"
-    )
+    first = apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": OTHER, "relevant": True},
+                                         {"id": "en-01", "event_id": SEED, "relevant": True}], JUDGE)
+    out = apply_judgements(first, [{"id": "en-01", "event_id": THIRD, "relevant": False}], "another judge")
     assert out[0]["judged_by"] == {OTHER: JUDGE, THIRD: "another judge"}
     assert "judged_by" not in out[1]
 
@@ -71,17 +63,13 @@ def test_an_unknown_query_id_is_refused():
 
 def test_a_malformed_event_id_is_refused():
     with pytest.raises(ValueError, match="not-an-id"):
-        apply_judgements(
-            GOLD_ROWS, [{"id": "en-01", "event_id": "not-an-id", "relevant": True}], JUDGE
-        )
+        apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": "not-an-id", "relevant": True}], JUDGE)
 
 
 def test_a_non_bool_judgement_is_refused():
     for bad in (None, "true", 1):
         with pytest.raises(ValueError, match="relevant"):
-            apply_judgements(
-                GOLD_ROWS, [{"id": "en-01", "event_id": OTHER, "relevant": bad}], JUDGE
-            )
+            apply_judgements(GOLD_ROWS, [{"id": "en-01", "event_id": OTHER, "relevant": bad}], JUDGE)
 
 
 def test_a_seed_target_is_never_flipped_to_false():
@@ -163,9 +151,7 @@ def test_engine_accepts_a_libpq_sslmode_url():
     assert dict(engine.url.query) == {}
 
 
-@pytest.mark.parametrize(
-    "argv", [["--judge", "someone"], ["--apply-judgements", "x.jsonl", "--judge", "j", "--partial"]]
-)
+@pytest.mark.parametrize("argv", [["--judge", "someone"], ["--apply-judgements", "x.jsonl", "--judge", "j", "--partial"]])
 def test_bench_refuses_a_judge_without_judgements_and_partial_with_them(argv, monkeypatch, capsys):
     from tools import search_bench
 
@@ -219,3 +205,16 @@ def test_rrf_lifts_a_text_row_from_below_ten():
     knn = ["t10"]
     assert rrf(text_list, knn)[0] == "t10"
     assert len(rrf(text_list, knn)) == 10
+
+
+def test_the_blind_dump_order_does_not_depend_on_which_arm_showed_a_row():
+    judged = {"en-01": {"j": True}, "en-02": {}}
+    arms = {"A": {"en-01": ["z", "j", "m"], "en-02": ["b"]}, "B": {"en-01": ["a", "m"], "en-02": ["c", "b"]}}
+    flipped = dict(reversed(arms.items()))
+    want = [("en-01", "a"), ("en-01", "m"), ("en-01", "z"), ("en-02", "b"), ("en-02", "c")]
+    assert unjudged_pairs(arms, judged) == unjudged_pairs(flipped, judged) == want
+
+
+def test_the_noise_clause_needs_twice_as_many_wins_as_losses():
+    assert noise_pass(4, 2) and noise_pass(3, 0) and noise_pass(0, 0)
+    assert not noise_pass(3, 2) and not noise_pass(0, 1)

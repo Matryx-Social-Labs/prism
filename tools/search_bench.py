@@ -165,6 +165,16 @@ def rrf(text_list: list[str], knn: list[str]) -> list[str]:
     return sorted(scores, key=lambda eid: -scores[eid])[:K]
 
 
+def unjudged_pairs(lists: dict[str, dict[str, list[str]]], judged: dict[str, dict]) -> list[tuple[str, str]]:
+    """Every (query id, event id) any arm shows unjudged, once, sorted: the order says nothing of the arm."""
+    return sorted({(q, e) for per_arm in lists.values() for q, top in per_arm.items() for e in top if e not in judged[q]})
+
+
+def noise_pass(wins: int, losses: int) -> bool:
+    """The paired clause: per-query wins at least twice the losses against BASE_P."""
+    return wins >= 2 * losses
+
+
 def apply_judgements(gold: list[dict], judgements: list[dict], judge: str) -> list[dict]:
     """New gold rows with each judgement merged into `judged` and `judge` into `judged_by` under the
     same event id (the file's provenance form, a free string); a seed target stays true and unattributed.
@@ -202,9 +212,7 @@ def _engine(url: str):
         "statement_timeout": str(STATEMENT_TIMEOUT_MS),
         "default_transaction_read_only": "on",
     }
-    return create_async_engine(
-        url, poolclass=NullPool, connect_args={**tls, "server_settings": settings}
-    )
+    return create_async_engine(url, poolclass=NullPool, connect_args={**tls, "server_settings": settings})
 
 
 async def _preamble(db: AsyncSession) -> tuple:
@@ -251,9 +259,7 @@ async def _seeds(db: AsyncSession, gold: list[dict]) -> dict:
     return {s["id"]: s for s in seeds}
 
 
-async def _measure(
-    db: AsyncSession, gold: list[dict], statements: list[int], partial: bool
-) -> dict:
+async def _measure(db: AsyncSession, gold: list[dict], statements: list[int], partial: bool) -> dict:
     """Every search RUNS times; per query the outcome of each run (None = failed)."""
     dated, pings = await _preamble(db)
     runs: dict[str, list] = collections.defaultdict(list)
@@ -309,9 +315,7 @@ def _report(gold: list[dict], m: dict, dump: Path | None) -> None:
     )
     print(f"failed runs overall: {failed_runs} of {len(gold) * RUNS}")
     if m["partial"]:
-        print(
-            f"partial lookup out of time (scored on every-word rows only): {m['partial_timed_out']} runs"
-        )
+        print(f"partial lookup out of time (scored on every-word rows only): {m['partial_timed_out']} runs")
     misses = sum(1 for _, rr in scored if rr == 0)
     print(f"no relevant result in top {K}: {misses}/{len(scored)} ({misses / len(scored):.0%})")
     unjudged = [
@@ -331,8 +335,15 @@ def _report(gold: list[dict], m: dict, dump: Path | None) -> None:
         _dump(dump, unjudged)
 
 
-def _error(exc: Exception) -> str:
-    return f"{type(exc).__name__}: {str(exc).splitlines()[0][:120]}"
+def _error(exc: BaseException) -> str:
+    """The exception's class and SQLSTATE only: a message can carry a host name (the repo is public)."""
+    names, sqlstate, seen = [], None, set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        names.append(type(exc).__name__)
+        sqlstate = sqlstate or getattr(exc, "sqlstate", None)
+        exc = exc.__cause__ or exc.__context__
+    return " <- ".join(names) + (f" (SQLSTATE {sqlstate})" if sqlstate else "")
 
 
 def _unjudged(row: dict, r, seeds: dict) -> dict:
@@ -468,17 +479,22 @@ async def _measure_knn(db: AsyncSession, gold: list[dict], statements: list[int]
         )
     vecs, embed_walls = await _embed_all(gold)
     seed_dist = {}
+    errors: dict[str, str] = {}
     for row in gold:
-        dist = (
-            await db.execute(text(SEED_SQL), {"vec": vecs[row["id"]], "ids": row["targets"]})
-        ).scalar()
+        try:
+            dist = (
+                await db.execute(text(SEED_SQL), {"vec": vecs[row["id"]], "ids": row["targets"]})
+            ).scalar()
+        except Exception as exc:  # noqa: BLE001 — that query has no seed distance; the run goes on
+            await db.rollback()
+            errors[f"SEED {row['id']}"] = _error(exc)
+            continue
         if dist is not None:
             seed_dist[row["id"]] = float(dist)
     runs: dict[str, dict[str, list]] = {
         arm: collections.defaultdict(list) for arm in (*TEXT_ARMS, "KNN")
     }
     walls: dict[str, list[float]] = {arm: [] for arm in runs}
-    errors: dict[str, str] = {}
     order = list(runs)
     for r in range(RUNS):
         for row in gold:
@@ -636,8 +652,8 @@ def _knn_report(gold: list[dict], m: dict, dump: Path | None) -> None:
         for arm in ARMS[1:]
     }
     print(
-        "per query vs BASE_P (wins/losses): "
-        + " · ".join(f"{a} {w}/{lo}" for a, (w, lo) in wins.items())
+        "per query vs BASE_P (wins/losses, wins >= 2 x losses): "
+        + " · ".join(f"{a} {w}/{lo} {'pass' if noise_pass(w, lo) else 'FAIL'}" for a, (w, lo) in wins.items())
     )
     unj = {
         arm: sum(e not in judged[q] for q, top in lists[arm].items() for e in top) for arm in ARMS
@@ -662,7 +678,8 @@ def _knn_report(gold: list[dict], m: dict, dump: Path | None) -> None:
     )
     bands = _bands(knn, lists["BASE_P"], judged)
     print(
-        "kNN-only top-10 rows by distance band (information only): band  relevant/judged  unjudged"
+        "UNCAPPED kNN top 10, rows not in BASE_P's list, by distance band (information only): "
+        "band  relevant/judged  unjudged"
     )
     for lo, (rel, n_judged, n_unj) in bands.items():
         print(f"  {lo:.3f}-{lo + BAND:.3f}  {rel}/{n_judged}  {n_unj}")
@@ -678,12 +695,7 @@ def _knn_report(gold: list[dict], m: dict, dump: Path | None) -> None:
     }
     by_id = {row["id"]: row for row in gold}
     # Blind: one row per (query, record) whichever arms showed it, no arm named.
-    union = [
-        _unjudged(by_id[q], info[e], m["seeds"])
-        for q in by_id
-        for e in dict.fromkeys(e for arm in ARMS for e in lists[arm][q])
-        if e not in judged[q]
-    ]
+    union = [_unjudged(by_id[q], info[e], m["seeds"]) for q, e in unjudged_pairs(lists, judged)]
     print(f"unjudged top-10 rows across all arms: {len(union)}")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out = RESULTS_DIR / f"knn-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
@@ -750,12 +762,8 @@ def main() -> None:
     ap.add_argument(
         "--apply-judgements", type=Path, help="merge a judged dump into the gold set (no database)"
     )
-    ap.add_argument(
-        "--judge", help="with --apply-judgements: who judged, stored per judgement in judged_by"
-    )
-    ap.add_argument(
-        "--partial", action="store_true", help="fill a short page with the partial lookup"
-    )
+    ap.add_argument("--judge", help="with --apply-judgements: who judged, stored per judgement in judged_by")
+    ap.add_argument("--partial", action="store_true", help="fill a short page with the partial lookup")
     ap.add_argument(
         "--knn", action="store_true", help="score the text arms against kNN tails and fusion (3e-1)"
     )
