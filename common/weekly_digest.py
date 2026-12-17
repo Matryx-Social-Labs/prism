@@ -126,6 +126,16 @@ async def unsubscribe(db: AsyncSession, user_id: UUID, kind: str = "digest") -> 
     await set_digest(db, user_id, False, kind)
 
 
+async def withdraw_address(db: AsyncSession, addresses: list[str]) -> list[str]:
+    """Every kind's consent withdrawn, as set_digest(off) stamps it, for the accounts at these addresses
+    (any case): the provider says the address is dead or its owner marked the mail as spam. Their ids."""
+    stamps = ", ".join(f"{k}_unsubscribed_at = CASE WHEN {k}_opted_in_at IS NOT NULL "
+                       f"THEN COALESCE({k}_unsubscribed_at, now()) ELSE {k}_unsubscribed_at END" for k in KINDS)
+    rows = await db.execute(text(f"UPDATE users SET {stamps} WHERE lower(email) = ANY(:a) RETURNING id::text"),
+                            {"a": [a.strip().lower() for a in addresses]})
+    return list(rows.scalars())
+
+
 # ── The week, counted ────────────────────────────────────────────────────────
 
 

@@ -8,9 +8,10 @@ for every valid token. A kind's token stops only that kind.
 """
 
 import html
+import json
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,10 @@ from api.routes.me import account_reader
 from common import weekly_digest
 from common.config import get_settings
 from common.db import get_db
+from common.email import webhook_signed
+from common.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter(route_class=PrivateRoute)  # one account's consent; the pages set their own no-store
 
@@ -139,3 +144,44 @@ async def daily_email_unsubscribe_link(t: str = ""):
 @router.post("/api/v1/daily-email/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
 async def daily_email_unsubscribe_one_click(t: str = "", db: AsyncSession = Depends(get_db)):
     return await _unsubscribe(t, db, "daily_email")
+
+
+# ── The provider's word on an address ────────────────────────────────────────
+
+
+def _withdrawing(event: object) -> tuple[str, list[str]] | None:
+    """(type, addresses) when the event says to stop mailing them: a complaint (marked as spam) or a
+    permanent bounce. None for any other event or shape: a 5xx would make Resend retry, then disable us."""
+    if not isinstance(event, dict) or not isinstance(data := event.get("data"), dict):
+        return None
+    kind, to = event.get("type"), data.get("to")
+    if not (isinstance(to, list) and to and all(isinstance(a, str) for a in to)):
+        return None
+    bounce = data.get("bounce")
+    if kind == "email.complained" or (
+            kind == "email.bounced" and isinstance(bounce, dict) and bounce.get("type") == "Permanent"):
+        return kind, to
+    return None
+
+
+@router.post("/api/v1/email/resend/webhook", include_in_schema=False)
+async def resend_webhook(request: Request, db: AsyncSession = Depends(get_db)):
+    """Bounces and complaints from Resend: the address's bulk email (every consent kind) stops. Sign-in and
+    billing mail are not consent-based and still go. Never logs an address."""
+    secret = get_settings().resend_webhook_secret
+    if not secret:
+        raise HTTPException(status_code=503, detail="email provider webhook not configured")
+    body, h = await request.body(), request.headers
+    if not webhook_signed(secret, h.get("svix-id", ""), h.get("svix-timestamp", ""), h.get("svix-signature", ""), body):
+        raise HTTPException(status_code=401, detail="bad signature")
+    try:
+        event = json.loads(body)
+    except ValueError:
+        event = None
+    withdrawing = _withdrawing(event)
+    if withdrawing is None:
+        return {"ok": True, "ignored": True}
+    kind, to = withdrawing
+    users = await weekly_digest.withdraw_address(db, to)
+    logger.info("email_suppressed", type=kind, users=users)  # `event` is structlog's own name
+    return {"ok": True}
