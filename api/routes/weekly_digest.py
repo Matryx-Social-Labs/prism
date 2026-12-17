@@ -49,20 +49,20 @@ async def put_daily_email(body: DigestState, user_id: UUID = Depends(get_current
     return DigestState(on=await weekly_digest.set_digest(db, user_id, body.on, "daily_email"))
 
 
-# What each kind's pages say: (name in a sentence, the question, the line under it, after it stops).
+# What each kind's pages say: (a link that is not valid, the question, the line under it, after it stops).
+# The daily email has no account toggle yet, so its pages never send a reader to one.
 WORDS = {
     "digest": (
-        "the week's stories",
+        "Nothing was changed. You can turn the week's stories off in your account.",
         "Stop the week's stories?",
         "One press and they stop. You can turn them back on in your account.",
         "The week's stories will not be sent to you again unless you turn them back on in your account.",
     ),
     "daily_email": (
-        "the daily email",
+        "Nothing was changed. The unsubscribe link in any copy of the daily email stops it.",
         "Stop the daily email?",
         "One press and it stops. The week's stories, if you get them, are not affected.",
-        "The daily email will not be sent to you again unless you turn it back on in your account. "
-        "The week's stories, if you get them, are not affected.",
+        "The daily email will not be sent to you again. The week's stories, if you get them, are not affected.",
     ),
 }
 
@@ -90,7 +90,7 @@ def _page(title: str, line: str, status: int, kind: str, confirm: str | None = N
 
 
 def _invalid(kind: str) -> HTMLResponse:
-    return _page("This link is not valid", f"Nothing was changed. You can turn {WORDS[kind][0]} off in your account.", 400, kind)
+    return _page("This link is not valid", WORDS[kind][0], 400, kind)
 
 
 def _ask(t: str, kind: str) -> HTMLResponse:

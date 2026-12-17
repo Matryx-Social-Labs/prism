@@ -35,7 +35,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_MATCH` | `legacy` | not exported yet | not exported yet | rollout flag | correlation/consumer.py |
 | `PRISM_EDITION` | `off` | not exported yet | not exported yet | rollout flag | api/routes/edition.py, notify/run.py, worker/__main__.py |
 | `PRISM_NOTIFY` | `off` | not exported yet | not exported yet | rollout flag | notify/run.py |
-| `PRISM_NOTIFY_EMAIL` | `off` | not exported yet | not exported yet | rollout flag | api/routes/weekly_digest.py |
+| `PRISM_NOTIFY_EMAIL` | `off` | not exported yet | not exported yet | rollout flag | api/routes/weekly_digest.py, notify/edition_email.py |
 | `PRISM_RUNAWAY_GUARD` | `off` | not exported yet | not exported yet | rollout flag | enrichment/consumer.py |
 | `PRISM_CLOCK12_FIX` | `off` | not exported yet | not exported yet | rollout flag | ingestion/rss.py |
 | `PRISM_FETCH_QUALITY` | `off` | not exported yet | not exported yet | rollout flag | enrichment/fulltext.py |

@@ -505,6 +505,7 @@ async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
             # A digest link is not a daily link, on either route.
             crossed = await c.post("/api/v1/daily-email/unsubscribe", params={"t": wd.unsubscribe_token(a)})
             assert crossed.status_code == 400 and "not valid" in crossed.text
+            assert "in your account" not in crossed.text, "the daily email has no account toggle yet"
             assert (await c.get("/api/v1/digest/unsubscribe", params={"t": daily})).status_code == 400
             assert (await _daily(a))["on_"]
 
@@ -517,6 +518,7 @@ async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
                               content="List-Unsubscribe=One-Click",
                               headers={"Content-Type": "application/x-www-form-urlencoded"})
             assert ok.status_code == 200 and "You are unsubscribed" in ok.text
+            assert "in your account" not in ok.text, "the daily email has no account toggle yet"
             after = await _daily(a)
             assert not after["on_"] and after["digest"], "the daily link leaves the week's stories on"
 
