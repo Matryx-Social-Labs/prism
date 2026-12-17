@@ -2,8 +2,8 @@
 tools/gold_search.jsonl, against production through the read-only role.
 
     set -a; . ~/prism-program/secrets/prod-ro.env; set +a
-    uv run python -m tools.search_bench [--dump-unjudged PATH]
-    uv run python -m tools.search_bench --apply-judgements PATH   # no database
+    uv run python -m tools.search_bench [--partial] [--dump-unjudged PATH]
+    uv run python -m tools.search_bench --apply-judgements PATH --judge "model-judged (MODEL) DATE"   # no database
 
 Search runs exactly as the web's request does (api/routes/search.py): the route's word
 split, api.queries.search.search_rows(db, q, kept, SEARCH_DEFAULT_LIMIT + 1) — the web sends no
@@ -12,7 +12,8 @@ the first page's people and story labels, timed together as one search. Only the
 10 rows are scored. The outlet registry the route also reads is a ten-minute cache of a
 forty-row table, so it is left out. A result with no judgement counts as a miss;
 --dump-unjudged writes those with the question a judge answers in `relevant`, and
---apply-judgements merges the answers back into `judged`.
+--apply-judgements merges the answers back into `judged`, and who judged each into `judged_by`.
+--partial asks the search for its partial lookup (records holding most of the words), as the web does not yet.
 """
 
 import argparse
@@ -71,8 +72,9 @@ def kept_rows(runs: list[list | None]) -> list | None:
     return next((rows for rows in reversed(runs) if rows is not None), None)
 
 
-def apply_judgements(gold: list[dict], judgements: list[dict]) -> list[dict]:
-    """New gold rows with each judgement merged into `judged`; a seed target stays true.
+def apply_judgements(gold: list[dict], judgements: list[dict], judge: str) -> list[dict]:
+    """New gold rows with each judgement merged into `judged` and `judge` into `judged_by` under the
+    same event id (the file's provenance form, a free string); a seed target stays true and unattributed.
     Raises ValueError on an unknown query id, a malformed event id or a non-bool `relevant`."""
     known = {row["id"] for row in gold}
     added: dict[str, dict[str, bool]] = collections.defaultdict(dict)
@@ -88,13 +90,14 @@ def apply_judgements(gold: list[dict], judgements: list[dict]) -> list[dict]:
                 f"relevant must be true or false ({j['id']} {event_id}): {j.get('relevant')!r}"
             )
         added[j["id"]][event_id] = j["relevant"]
-    return [
-        {
-            **row,
-            "judged": {**row["judged"], **added[row["id"]], **dict.fromkeys(row["targets"], True)},
-        }
-        for row in gold
-    ]
+
+    def merged(row: dict) -> dict:
+        judged = {**row["judged"], **added[row["id"]], **dict.fromkeys(row["targets"], True)}
+        by = {e: judge for e in added[row["id"]] if e not in row["targets"]}
+        out = {**row, "judged": judged}
+        return {**out, "judged_by": {**row.get("judged_by", {}), **by}} if by else out
+
+    return [merged(row) for row in gold]
 
 
 def _engine(url: str):
@@ -109,7 +112,7 @@ def _engine(url: str):
     return create_async_engine(url, poolclass=NullPool, connect_args={**tls, "server_settings": settings})
 
 
-async def _measure(db: AsyncSession, gold: list[dict], statements: list[int]) -> dict:
+async def _measure(db: AsyncSession, gold: list[dict], statements: list[int], partial: bool) -> dict:
     """Every search RUNS times; per query the outcome of each run (None = failed)."""
     dated = (
         await db.execute(
@@ -129,7 +132,7 @@ async def _measure(db: AsyncSession, gold: list[dict], statements: list[int]) ->
             t0, n0 = time.perf_counter(), statements[0]
             try:
                 rows = await search_rows(
-                    db, row["query"], search_words(row["query"]), SEARCH_DEFAULT_LIMIT + 1
+                    db, row["query"], search_words(row["query"]), SEARCH_DEFAULT_LIMIT + 1, partial=partial
                 )
                 groups = await _story_groups(db, rows[:SEARCH_DEFAULT_LIMIT])
                 await search_people(db, row["query"], PEOPLE_TYPES)
@@ -161,6 +164,7 @@ async def _measure(db: AsyncSession, gold: list[dict], statements: list[int]) ->
         "walls": walls,
         "errors": errors,
         "seeds": {s["id"]: s for s in seeds},
+        "partial": partial,
     }
 
 
@@ -177,7 +181,7 @@ def _report(gold: list[dict], m: dict, dump: Path | None) -> None:
     print(f"search bench · {today} · {live} live events · production read-only")
     print(
         f"{len(gold)} queries · {RUNS} runs · search_rows(limit {SEARCH_DEFAULT_LIMIT + 1}) + groups + people + labels, "
-        f"first {K} scored · outlet registry cached, excluded · entity MRR is a lower bound until judged"
+        f"first {K} scored · outlet registry cached, excluded · partial lookup {'on' if m['partial'] else 'off'}"
     )
     print(f"{'group':<26}{'MRR@10':>8}{'n':>5}")
     print(f"{'overall':<26}{statistics.fmean(rr for _, rr in scored):>8.3f}{len(scored):>5}")
@@ -207,6 +211,8 @@ def _report(gold: list[dict], m: dict, dump: Path | None) -> None:
     ]
     shown = sum(len(rows) for rows in top.values())
     print(f"unjudged results in top {K}: {len(unjudged)} of {shown} shown (counted as misses)")
+    if unjudged:
+        print(f"MRR@10 above is a lower bound: {len(unjudged)} unjudged rows scored as misses")
     _latency(m, failed_runs)
     for qid, err in m["errors"].items():
         print(f"last error {qid}: {err}")
@@ -246,7 +252,7 @@ def _latency(m: dict, failed_runs: int) -> None:
     )
 
 
-async def _run(gold: list[dict], dump: Path | None) -> None:
+async def _run(gold: list[dict], dump: Path | None, partial: bool) -> None:
     url = os.environ.get("PROD_RO_DATABASE_URL")
     if not url:
         sys.exit("PROD_RO_DATABASE_URL is not set (this bench never uses DATABASE_URL)")
@@ -266,7 +272,7 @@ async def _run(gold: list[dict], dump: Path | None) -> None:
                 sys.exit(
                     "the read-only role cannot read event_listing, which search joins: GRANT SELECT first"
                 )
-            measured = await _measure(db, gold, statements)
+            measured = await _measure(db, gold, statements, partial)
     finally:
         await engine.dispose()
     _report(gold, measured, dump)
@@ -282,11 +288,15 @@ def main() -> None:
     ap.add_argument(
         "--apply-judgements", type=Path, help="merge a judged dump into the gold set (no database)"
     )
+    ap.add_argument("--judge", help="with --apply-judgements: who judged, stored per judgement in judged_by")
+    ap.add_argument("--partial", action="store_true", help="fill a short page with the partial lookup")
     args = ap.parse_args()
     gold = _read_jsonl(GOLD)
     if args.apply_judgements:
+        if not (args.judge or "").strip():
+            sys.exit("--apply-judgements needs --judge (which model or person judged)")
         judgements = _read_jsonl(args.apply_judgements)
-        merged = apply_judgements(gold, judgements)
+        merged = apply_judgements(gold, judgements, args.judge.strip())
         GOLD.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in merged))
         seeds = {row["id"]: set(row["targets"]) for row in gold}
         kept = sum(j["relevant"] is False and j["event_id"] in seeds[j["id"]] for j in judgements)
@@ -294,7 +304,7 @@ def main() -> None:
             f"applied {len(judgements)} judgements to {GOLD.name} ({kept} that would unmark a seed target ignored)"
         )
         return
-    asyncio.run(_run(gold, args.dump_unjudged))
+    asyncio.run(_run(gold, args.dump_unjudged, args.partial))
 
 
 if __name__ == "__main__":
