@@ -697,3 +697,46 @@ async def test_an_edition_is_never_from_a_day_after_the_readers_own(w, monkeypat
     told = {who: [(r["dedupe"], r["payload"]["date"]) for r in await _log(who)] for who in (auckland, pago)}
     assert told[auckland] == [(f"edition:{day}", before.isoformat()), (f"edition:{after}", after.isoformat())]
     assert told[pago] == [(f"edition:{before}", before.isoformat()), (f"edition:{day}", before.isoformat())]
+
+
+async def test_a_reader_told_today_is_not_written_again(w, monkeypatch):
+    # Arrange: every row the stages hand to the log is recorded
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    day = NOON.date() + dt.timedelta(days=20)
+    await _stored_edition(w, day, [{"id": "x", "outlets": 2, "languages": 1}])
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+    handed: list[dict] = []
+    write = run._write
+
+    async def spy(db, rows):
+        handed.extend(rows)
+        return await write(db, rows)
+
+    monkeypatch.setattr(run, "_write", spy)
+    await run.tick(dt.datetime.combine(day, dt.time(7, 30), IST))
+    first = [r["r"] for r in handed]
+    handed.clear()
+
+    # Act
+    await run.tick(dt.datetime.combine(day, dt.time(9, 0), IST))
+
+    # Assert: told once, and the next tick does not try again
+    assert first.count(reader) == 1
+    assert [r for r in handed if r["r"] == reader] == []
+    assert len(await _log(reader)) == 1
+
+
+async def test_no_edition_is_told_from_the_next_day(w, monkeypatch):
+    # Arrange: neither today's nor yesterday's edition, only tomorrow's
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    day = NOON.date() + dt.timedelta(days=22)
+    await _stored_edition(w, day + dt.timedelta(days=1), [{"id": "x", "outlets": 2, "languages": 1}])
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+
+    # Act
+    await run.tick(dt.datetime.combine(day, dt.time(9, 0), IST))
+
+    # Assert
+    assert await _log(reader) == []

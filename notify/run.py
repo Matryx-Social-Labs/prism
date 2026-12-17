@@ -104,6 +104,11 @@ _HELD = text(
     GROUP BY n.reader_id
     """
 )
+# Which of these (reader, dedupe) pairs are already in the log: one query, however many readers are due.
+_DONE = text(
+    "SELECT reader_id::text FROM notification_log "
+    "JOIN unnest(CAST(:r AS uuid[]), CAST(:d AS text[])) AS t (reader_id, dedupe) USING (reader_id, dedupe)"
+)
 _LOG = text(
     """
     INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, story_id, event_id, payload, created_at)
@@ -218,13 +223,16 @@ async def edition_triggers(db: AsyncSession, readers: dict[str, Reader], now: dt
             docs[(lang, day)] = await read_edition(db, day, lang)
         return docs[(lang, day)]
 
+    local = {rid: now.astimezone(r.zone) for rid, r in readers.items()}
+    due = {rid: f"edition:{local[rid].date().isoformat()}" for rid, r in readers.items()
+           if edition_due(local[rid], r.edition_time or DEFAULT_EDITION_TIME)}
+    done = set((await db.execute(_DONE, {"r": list(due), "d": list(due.values())})).scalars()) if due else set()
     rows = []
-    for rid, r in readers.items():
-        local = now.astimezone(r.zone)
-        if not edition_due(local, r.edition_time or DEFAULT_EDITION_TIME):
+    for rid, dedupe in due.items():
+        if rid in done:
             continue
-        doc = None
-        for day in (local.date(), local.date() - dt.timedelta(days=1)):
+        r, doc = readers[rid], None
+        for day in (local[rid].date(), local[rid].date() - dt.timedelta(days=1)):
             if doc := await stored(r.lang, day) or await stored("en", day):
                 break
         if not doc or not doc.get("items"):
@@ -234,8 +242,8 @@ async def edition_triggers(db: AsyncSession, readers: dict[str, Reader], now: dt
                    "title": f"Today: {_plural(n, 'story', 'stories')} · lead reported by "
                             f"{_plural(lead['outlets'], 'outlet', 'outlets')} in "
                             f"{_plural(lead['languages'], 'language', 'languages')}"}
-        rows.append(_row(rid, local, "edition", f"edition:{local.date().isoformat()}", "dry_run", payload))
-    return await _write(db, rows)  # a reader told today already keeps its row: (reader, dedupe) is unique
+        rows.append(_row(rid, local[rid], "edition", dedupe, "dry_run", payload))
+    return await _write(db, rows)
 
 
 STAGES = (("follow", follow_alerts), ("digest", digests), ("edition", edition_triggers))

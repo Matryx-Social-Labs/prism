@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.198] - 2026-12-17
+
+### Changed — the notification dry run reads each reader in their own time zone and language (T-036-b, phase 2a)
+- The notification tick, still a dry run that sends nothing, now takes each reader's time zone and language
+  from their newest device that gave one, else the language their account holds, else India time and English.
+- Quiet hours, the morning digest, the edition trigger, the daily cap and the logged local date all follow the
+  reader's own day. The edition is told once a local day, from that day's edition or the day before's, never a
+  later day's.
+- A follow alert's headline and the edition are read in the reader's language where one exists, else English.
+  A device zone the server cannot read falls back to India time and is logged.
+
 ## [0.0.141.197] - 2026-12-17
 
 ### Changed — the API no longer migrates when it starts (T-026 phase 4)
