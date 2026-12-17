@@ -74,6 +74,21 @@ async def _database_revision(settings: Settings) -> str:
         await engine.dispose()
 
 
+async def schema_verdict(settings: Settings) -> tuple[str, str, str]:
+    """("head" | "behind" | "ahead", the database's revision, this code's head). A revision this code
+    does not know is "ahead". A failed read raises; so does a script directory with several heads
+    (CommandError, a code error)."""
+    head = SCRIPTS.get_current_head()
+    current = await _database_revision(settings)
+    if current == head:
+        return "head", current, head
+    try:
+        SCRIPTS.get_revision(current)
+    except CommandError:
+        return "ahead", current, head
+    return "behind", current, head
+
+
 async def assert_schema_at_head(settings: Settings) -> None:
     """Refuse to start on a schema below this code's head (T-026 phase 4).
 
@@ -81,17 +96,16 @@ async def assert_schema_at_head(settings: Settings) -> None:
     that notices. A revision this code does not know means the database is ahead (an older
     container restarting during a newer release): that starts, or every release would take the
     serving API down. A check that cannot run starts too, as the API did before it existed."""
-    head = SCRIPTS.get_current_head()
     try:
-        current = await _database_revision(settings)
+        verdict, current, head = await schema_verdict(settings)
+    except CommandError:  # several heads: a code error, refused at start
+        raise
     except Exception:  # noqa: BLE001 - no verdict without an answer; /healthz reports a dead database
         logger.warning("api_schema_check_skipped", exc_info=True)
         return
-    if current == head:
+    if verdict == "head":
         return
-    try:
-        SCRIPTS.get_revision(current)
-    except CommandError:
+    if verdict == "ahead":
         logger.warning("api_schema_ahead", database_revision=current, code_head=head)
         return
     logger.error("api_schema_behind", database_revision=current, code_head=head)

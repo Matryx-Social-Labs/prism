@@ -399,9 +399,9 @@ Rules:
 - **One api deployment at a time.** Do not promote, and do not change a variable on `api`, while an
   api deployment is in progress: two deployments would run two migrations at once.
 - **A deployment that fails at the pre-deploy step is not retried.** The previous deployment keeps
-  serving (Railway's page says only that the new one "will not proceed"), and the worker from the same commit may already be live on the new code (it waits up to
-  600 s for the column it names, `SCHEMA_COLUMN` in `worker/__main__.py`, then exits). So after every
-  promote check that the api deployment reached SUCCESS and `alembic_version` is at head
+  serving (Railway's page says only that the new one "will not proceed"). The worker from the same
+  commit waits below head with its healthcheck failing (below), so its deployment fails too and the
+  previous worker keeps running. So after every promote check that the api deployment reached SUCCESS and `alembic_version` is at head
   (`RELEASE.md` step 3). Read the step's log. If the migration lost its lock wait
   (`LockNotAvailable`), check for an INVALID index first (db/README.md), then redeploy. If the command
   itself could not start, revert the commit: Railway reads `railway.json` from the commit it deploys.
@@ -416,8 +416,22 @@ Rules:
   only logs `api_schema_ahead`, and a check that cannot reach the database logs
   `api_schema_check_skipped`; both start.
 - No migration between 20:00 and 23:45 UTC (Part 7).
-- The worker waits for the schema it needs at start-up (`SCHEMA_COLUMN`), because Railway may
-  start it before the api's pre-deploy step has finished.
+- **The worker waits for the schema to reach its code's head** (`wait_for_schema_head`,
+  `worker/__main__.py`), because Railway may start it before the api's pre-deploy step has finished.
+  While it waits, its `/healthz` answers 503 with `{"status": "error", "schema": "<why>", "rss_bytes": n}`,
+  so the new worker deployment does not go live and the previous worker keeps working. It never exits,
+  and it logs one line a change of state, not a poll: `worker_schema_behind` (both revisions),
+  `worker_schema_check_failed` (the read failed: the database is unreachable or has no `alembic_version`
+  table; it names the exception's type, and logs again when the type changes, as the 503 text does),
+  `worker_schema_wait_long` (an error after 240 s of waiting, repeated every 240 s while the wait lasts),
+  `worker_schema_ahead` (a revision the code does not know; it starts, as the api does) and
+  `worker_schema_at_head`. Locally, the remedy is `uv run alembic upgrade head`. Railway does not probe a
+  restarted container, so for a worker that restarted into a schema below head or an unreadable database,
+  the repeated `worker_schema_wait_long` line (and its 503) is the only sign.
+- **A migration longer than Railway's 300 s health window fails the worker deployment** (after
+  `worker_schema_wait_long`). The previous worker keeps running on the new schema. Once the api
+  deployment is SUCCESS, redeploy the worker. A longer window is a `healthcheckTimeout` in
+  `railway.json`, which applies to both services.
 
 The variable must be set on every service in every Railway environment: `api` on the `api` service,
 `worker` on the `worker` service. A change to it redeploys the service; make it with no deployment
@@ -436,7 +450,8 @@ starts; a red answer fails that deploy and never restarts a running service. The
 it cannot get a session or `SELECT 1` fails, or when the freshness query fails with SQLSTATE class 08
 or 53100 (disk full); a statement timeout stays 200. The worker's is 503
 `{"status": "error", "stale": {consumer: age_s}, "rss_bytes": N}` when a consumer has not beaten for
-2 × `HEARTBEAT_S` (120 s).
+2 × `HEARTBEAT_S` (120 s), and 503 with `"schema"` in place of `"stale"` while it waits for the schema
+(2.3b).
 - A backlog threshold is deferred until a week of `streams.*.waiting` readings exists.
 - A handler that outlives `HEARTBEAT_MAX_S` (1800 s, the code's own "hung") reads stale.
 - After Redis returns, green takes up to one reclaim interval (`HEARTBEAT_S`, 60 s).

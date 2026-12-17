@@ -57,6 +57,8 @@ line of the `Dockerfile` chooses the role: with `PRISM_SERVICE_ROLE=worker` it r
 deployment's pre-deploy step (`db/predeploy.sh`) runs `alembic upgrade head` on the service whose
 `PRISM_SERVICE_ROLE` is `api`, and skips it on `worker`. A failed migration, or a missing role, stops the
 deployment before it starts and the previous one keeps serving.
+The worker starts its stages only once the schema is at its code's head; until then its `/healthz`
+answers 503, so a worker deployment goes live only on its own schema (docs/DEPLOYMENT.md).
 `railway.json` limits rebuilds to backend directories, so a web-only change does not rebuild Railway.
 Production runs one worker process with every stage in it. The worker can be split by stage
 (`--stages` or `PRISM_STAGES`, `worker/__main__.py`); nothing splits it today (audit, 2026-11).
