@@ -6,15 +6,13 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ## [0.0.141.195] - 2026-12-17
 
 ### Changed — the API no longer migrates when it starts (T-026 phase 4)
-- The api container now starts uvicorn only. Migrations run once, in Railway's pre-deploy step
-  (`db/predeploy.sh`), before the new container starts. The API starts a few seconds sooner, and a failed
-  migration can no longer crash-loop it: the deployment stops and the previous one keeps serving.
-- A missing or empty `PRISM_SERVICE_ROLE` now fails the pre-deploy step and stops the deployment, instead of
-  skipping the migration. Both production services carry the variable (`api`, `worker`), so nothing changes
-  for them. `worker` still skips the step; any other value still fails it.
-- An image built before this release migrates at boot, and cannot boot when the database is ahead of it.
-  Never bring a previous deployment back across a migration (docs/DEPLOYMENT.md §2.3b).
-- A test fails if the Dockerfile's start command runs `alembic` again.
+- The api container starts uvicorn only. Migrations run once, in Railway's pre-deploy step (`db/predeploy.sh`);
+  a failed one stops the deployment and the previous one keeps serving.
+- A missing or empty `PRISM_SERVICE_ROLE` now fails the pre-deploy step instead of skipping the migration.
+- The API refuses to start on a database below its code's head: it logs `api_schema_behind` with both
+  revisions and uvicorn exits, so the deployment fails its healthcheck and the previous one keeps serving.
+  A database ahead of the code (an older container restarting) starts with an `api_schema_ahead` warning.
+- Never bring a previous deployment back across a migration (docs/DEPLOYMENT.md §2.3b).
 
 ## [0.0.141.194] - 2026-12-16
 

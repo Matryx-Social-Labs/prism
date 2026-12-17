@@ -405,12 +405,16 @@ Rules:
   (`RELEASE.md` step 3). Read the step's log. If the migration lost its lock wait
   (`LockNotAvailable`), check for an INVALID index first (db/README.md), then redeploy. If the command
   itself could not start, revert the commit: Railway reads `railway.json` from the commit it deploys.
-- **Never bring a previous deployment back across a migration.** An image built before v0.0.141.195
-  runs `alembic upgrade head` at boot, with its old migration files. When the database is
-  ahead of it, alembic refuses the revision it does not know ("Can't locate revision") and that
-  container cannot boot at all. A newer image does not migrate at boot, but its code meets a
-  schema it was not written for. A migration with an `autocommit_block()` can also leave part of its
+- **Never bring a previous deployment back across a migration.** Its code meets a schema it was not
+  written for (an image older than v0.0.141.195 cannot even boot: it migrates at boot and alembic
+  refuses the newer revision). A migration with an `autocommit_block()` can also leave part of its
   work behind when it fails. Fix forward; do not use the dashboard's rollback across a migration.
+- **The API checks the schema when it starts** (`assert_schema_at_head`, `api/deps.py`). Below the
+  code's head, it logs `api_schema_behind` with both revisions and does not start: the deployment fails
+  its healthcheck and the previous one keeps serving. That means the pre-deploy step did not migrate;
+  check `preDeployCommand` and `PRISM_SERVICE_ROLE=api`, then redeploy. A database ahead of the code
+  only logs `api_schema_ahead`, and a check that cannot reach the database logs
+  `api_schema_check_skipped`; both start.
 - No migration between 20:00 and 23:45 UTC (Part 7).
 - The worker waits for the schema it needs at start-up (`SCHEMA_COLUMN`), because Railway may
   start it before the api's pre-deploy step has finished.

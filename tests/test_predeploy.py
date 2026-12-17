@@ -81,10 +81,13 @@ def test_an_unset_role_fails_the_deploy_without_migrating(tmp_path: Path, role: 
 def test_the_image_does_not_migrate_at_boot():
     """Migrations run once, in the pre-deploy step; a boot-time migrate in CMD would run
     again on every restart and crash-loop the API on a failed migration."""
-    cmd = [ln for ln in (ROOT / "Dockerfile").read_text().splitlines() if ln.startswith("CMD ")]
+    lines = [ln for ln in (ROOT / "Dockerfile").read_text().splitlines() if not ln.lstrip().startswith("#")]
+    instructions = "\n".join(lines).replace("\\\n", " ").splitlines()  # one line per instruction
+    runs = [ln for ln in instructions if ln.split(" ", 1)[0].upper() in {"CMD", "ENTRYPOINT", "RUN"}]
+    [cmd] = [ln for ln in runs if ln.upper().startswith("CMD")]
 
-    assert len(cmd) == 1
-    assert "alembic" not in cmd[0]
+    assert [ln for ln in runs if "alembic" in ln] == []
+    assert "python -m worker" in cmd and "uvicorn" in cmd  # both roles still start
 
 
 @pytest.mark.parametrize("role", ["API", "api ", "web"])
