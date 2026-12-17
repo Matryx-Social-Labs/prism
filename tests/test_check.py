@@ -238,3 +238,51 @@ async def test_a_capped_check_is_never_stored_and_names_no_retry_time(monkeypatc
                          headers={"x-forwarded-for": _address()})
     # The cap lasts until the IST day ends: no single wait is true for every caller.
     assert r.status_code == 429 and r.headers["cache-control"] == "no-store" and "retry-after" not in r.headers
+
+
+@on_session_loop
+async def test_a_text_check_gives_the_request_its_own_limit_back_and_survives_a_slow_round_trip(monkeypatch):
+    # The text check ran in a savepoint that was RELEASEd: its 3 s SET LOCAL then held for the rest of the
+    # request, and the RELEASE went prepared under that limit, so a slow client round trip between Parse and
+    # Execute let the server cancel it and abort the request (the partial lookup's 500, T-037 phase 3d).
+    # Here every prepare of a RELEASE or ROLLBACK TO waits past the limit before its Execute.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import asyncio
+
+    import asyncpg
+    from sqlalchemy.exc import DBAPIError
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from common.config import get_settings
+    from common.db import QUERY_CANCELED, engine_url, sqlstate_in_chain
+
+    real_prepare = asyncpg.Connection.prepare
+
+    async def prepare(self, query, *a, **k):
+        stmt = await real_prepare(self, query, *a, **k)
+        if query.startswith(("RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")):
+            await asyncio.sleep(0.8)  # a slow round trip between Parse and Execute, past the limit below
+        return stmt
+
+    tag = uuid.uuid4().hex[:8]
+    engine = create_async_engine(engine_url(get_settings().database_url), poolclass=NullPool)  # nothing cached
+    try:
+        eid = await _seed(tag, f"Quorvant{tag} pledges laptops", f"https://news.example/{tag}/s")
+        monkeypatch.setattr(asyncpg.Connection, "prepare", prepare)
+        monkeypatch.setattr(search_route, "CHECK_TEXT_TIMEOUT", "500ms")  # roomy for the lookup itself
+        async with AsyncSession(engine) as s:  # the harness reproduces the server-side cancel of a prepared RELEASE
+            await s.execute(text("SAVEPOINT probe"))
+            await s.execute(text(f"SET LOCAL statement_timeout = '{search_route.CHECK_TEXT_TIMEOUT}'"))
+            with pytest.raises(DBAPIError) as cancelled:
+                await s.execute(text("RELEASE SAVEPOINT probe"))
+            assert sqlstate_in_chain(cancelled.value, {QUERY_CANCELED}), "the harness tested nothing"
+        async with AsyncSession(engine) as s:
+            await s.execute(text("SET LOCAL statement_timeout = '30s'"))
+            row = await search_route._by_words(s, f"Quorvant{tag} pledges laptops")
+            assert row is not None and row["id"] == eid
+            assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
+    finally:
+        await engine.dispose()
+        await _cleanup(tag)

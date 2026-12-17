@@ -1469,3 +1469,20 @@ async def test_a_refused_search_is_never_stored(counted, monkeypatch):
         r = await _search(ac, _address())
     assert r.status_code == 429
     assert r.headers["cache-control"] == "no-store" and "etag" not in r.headers
+
+
+async def test_a_limit_inside_a_limit_gives_the_request_its_own_limit_back():
+    # Both savepoints share one name and ROLLBACK TO keeps the savepoint: without its RELEASE the outer undo
+    # went back to the inner one and the outer 3 s limit held for the rest of the request.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.search import under_limit
+
+    async with session_scope() as s:
+        await s.execute(text("SET LOCAL statement_timeout = '30s'"))
+
+        async def inner():
+            return await under_limit(s, "300ms", lambda: s.execute(text("SELECT 1")))
+
+        assert await under_limit(s, "3s", inner) is not None
+        assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"

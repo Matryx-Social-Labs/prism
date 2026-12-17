@@ -264,8 +264,14 @@ describe("searchEvents", () => {
     expect(sent(f).cache).toBe("no-store");
   });
 
-  it("answers nothing on a 5xx", async () => {
+  // A 5xx is the API failing, never "Nothing found": the page reads a rejection as unreachable.
+  it("rejects on a 5xx, the first page too", async () => {
     serve("x", 500);
+    await expect(searchEvents("q")).rejects.toThrow("HTTP 500");
+  });
+
+  it("answers nothing on a 4xx other than the rate limit", async () => {
+    serve("x", 422);
     await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [], partialIds: [] });
   });
 

@@ -2,6 +2,7 @@
 
 import functools
 import itertools
+import time
 import uuid
 from datetime import datetime
 
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.queries.listing import LISTED
 from api.queries.stories import like_literal, story_members_sql
+from api.request_trace import mark
 from api.schemas import SearchStoryOut
 from common.db import QUERY_CANCELED, sqlstate_in_chain
 from common.images import placeholders, report_photo_join
@@ -206,27 +208,47 @@ def _some_words(kept: list[str]) -> str | None:
 
 async def _partial_page(db: AsyncSession, page, some: str, n: int, words: int):
     """page(some, n) under SEARCH_PARTIAL_TIMEOUT; out of time, None (and a warning)."""
-    await db.execute(text("SAVEPOINT search_partial"))  # a cancel aborts the savepoint, not the request
-    try:
-        await db.execute(text(f"SET LOCAL statement_timeout = '{SEARCH_PARTIAL_TIMEOUT}'"))
-        rows = await page(some, n)
-    except DBAPIError as exc:
-        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
-            raise  # not ours to clean up: a rollback here could only replace this error
+    rows = await under_limit(db, SEARCH_PARTIAL_TIMEOUT, lambda: page(some, n))
+    if rows is None:
         logger.warning("search_partial_timed_out", words=words)
-        rows = None
-    await _undo_partial_savepoint(db)
     return rows
 
 
-async def _undo_partial_savepoint(db: AsyncSession) -> None:
-    """ROLLBACK TO the partial lookup's savepoint: it undoes the SET LOCAL (a RELEASE would keep it for
-    the rest of the request) and, after a timeout, the aborted state. It still runs under the short
-    limit, so it goes as one simple-protocol Query: a prepared statement's Parse starts the server's
-    timer and the client round trip before Execute counts against it (a cancelled rollback left the
-    request's transaction aborted, a 500). A failure here raises (a 57014 is get_db's 503)."""
+async def under_limit(db: AsyncSession, timeout: str, run):
+    """await run() under its own statement limit, in a savepoint: its result, or None when the limit
+    cancelled it. Ended by ROLLBACK TO, never RELEASE: that undoes the SET LOCAL (a RELEASE would keep it
+    for the rest of the request) and, after a cancel, the aborted state. Any other database error raises,
+    not ours to clean up: a rollback here could only replace it. `timeout` is a constant of ours."""
+    await db.execute(text("SAVEPOINT under_limit"))  # a cancel aborts the savepoint, not the request
+    try:
+        await db.execute(text(f"SET LOCAL statement_timeout = '{timeout}'"))
+        result = await run()
+    except DBAPIError as exc:
+        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+            raise
+        result = None
+    await _undo_savepoint(db)
+    return result
+
+
+UNDO_SAVEPOINT = "ROLLBACK TO SAVEPOINT under_limit; RELEASE SAVEPOINT under_limit"
+
+
+async def _undo_savepoint(db: AsyncSession) -> None:
+    """ROLLBACK TO under_limit's savepoint, then RELEASE it: ROLLBACK TO keeps the savepoint, and a nested
+    under_limit's undo would otherwise go back to the inner one of the same name and leave the outer limit
+    on. The rollback still runs under the short limit, so both go as one simple-protocol Query: a prepared
+    statement's Parse starts the server's timer and the client round trip before Execute counts against it
+    (a cancelled rollback left the request's transaction aborted, a 500); the RELEASE runs under the limit
+    the rollback put back. A failure here raises (a 57014 on a GET is get_db's 503; on a POST a 500)."""
     raw = await (await db.connection()).get_raw_connection()
-    await raw.driver_connection.execute("ROLLBACK TO SAVEPOINT search_partial")
+    began = time.perf_counter()  # sent past SQLAlchemy, so past request_trace's listeners: marked here
+    try:
+        await raw.driver_connection.execute(UNDO_SAVEPOINT)
+    except Exception:
+        mark(f"sql! {UNDO_SAVEPOINT}", began)
+        raise
+    mark(f"sql {UNDO_SAVEPOINT}", began)
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:

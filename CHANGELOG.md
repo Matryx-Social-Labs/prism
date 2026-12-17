@@ -3,6 +3,24 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.220] - 2026-12-17
+
+### Added — where a search's time goes, one log line per request (T-037-c phase 1)
+- Every request to `/api/v1/search` writes one `request_trace` log line: its status and total, every
+  connection taken from the pool (after its health check), every statement with the start and length of
+  each, the commit, and a few marks inside the route, so a gap between two steps is Python or Redis time.
+  Statement text only, never what was searched. No header and no new route; other routes write nothing.
+
+### Fixed — a pasted message's check gives the request its own time limit back
+- The check's word search ran in a savepoint that kept its 3 s limit for the rest of the request, and the
+  savepoint's end was sent in a way the limit could cancel. It now ends the same way the partial lookup does,
+  through one shared helper, which also releases the savepoint so one limited lookup inside another cannot
+  leave the outer limit on.
+
+### Fixed — a search the API fails no longer reads "Nothing found"
+- A 5xx on the first page of a search now shows that search is unreachable, as a network failure does. A
+  4xx other than the rate limit still reads as no results.
+
 ## [0.0.141.219] - 2026-12-17
 
 ### Changed — stories are read from one place, the judge's (T-028 phase 3)
@@ -41,7 +59,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
 ### Fixed — a search that asks for partial matches could answer 500
 - The partial lookup's 300 ms limit could cancel the rollback of its own savepoint, which left the request's
-  transaction aborted. The rollback is now sent as a single plain statement, outside the limit's reach.
+  transaction aborted. The rollback is now sent as one plain message: still under the limit, but the client's
+  round trip no longer counts against it.
 
 ### Measured — the number of words a partial match needs stays as it is
 - 174 more judged results in `tools/gold_search.jsonl`, judged blind. Asking only 2 of 4 words raised the mean

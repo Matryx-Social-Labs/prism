@@ -530,8 +530,8 @@ export async function searchEvents(q: string, before?: string, partial = false):
   const { data, response } = await api.GET("/api/v1/search", { params: { query: { q, before, partial: partial || undefined } }, cache: "no-store" });
   if (!response.ok || !data) {
     if (response.status === 429) throw new TooManySearches();
-    // A later page that fails is an error the reader can retry, never "no more results".
-    if (before) throw new Error(`search page: HTTP ${response.status}`);
+    // A later page that fails, or any 5xx, is an error the reader can retry, never "no more results" or "Nothing found".
+    if (before || response.status >= 500) throw new Error(`search page: HTTP ${response.status}`);
     return { items: [], stories: [], nextBefore: null, people: [], storyMatches: [], partialIds: [] };
   }
   // An older payload may have none of the lists.

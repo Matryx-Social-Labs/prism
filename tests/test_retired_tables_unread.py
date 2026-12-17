@@ -24,7 +24,7 @@ from api.queries.search import _story_groups, label_stories
 from api.queries.stories import listed_stories
 from api.routes.meta import sitemap_stories
 from api.routes.trending import trending_story
-from common import indexnow
+from common import indexnow, outlets
 from common.config import get_settings
 from common.db import get_session_factory
 from common.freshness import pipeline_freshness
@@ -201,6 +201,7 @@ async def test_serving_reads_a_story_without_member_event_ids(renamed):
                           {"i": str(other), "s": f"retired-{other.hex[:8]}"})
     await session.execute(text("UPDATE raw_items SET source_id = :o FROM articles a "
                                "WHERE a.raw_item_id = raw_items.id AND a.id = :a"), {"o": str(other), "a": str(art_b)})
+    outlets.reset_cache()  # the registry is a 10-minute cache: an earlier test's copy has no "rt-two"
 
     page = await trending_story(slug, limit=30, db=session)
     found = await event_story_slug(session, ev_a)

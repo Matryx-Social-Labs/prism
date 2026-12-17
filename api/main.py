@@ -20,6 +20,7 @@ from api.deps import (
     assert_schema_at_head,
     docs_urls,
 )
+from api.request_trace import RequestTrace
 from api.routes import (
     admin,
     admin_controls,
@@ -106,6 +107,8 @@ app.add_middleware(
 
 # Every response, errors included: the API host is never a page (api/cache_headers.py).
 app.add_middleware(NoIndex)
+# Outermost: one log line of where a search's time went, every middleware and the commit included (T-037-c).
+app.add_middleware(RequestTrace)
 
 # One router per concern, grouped by who may call it (docs/API-CONVENTIONS.md). Paths are
 # absolute in each router; the route-surface test reads this mapping (tests/test_api_routes.py).
