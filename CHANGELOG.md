@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.201] - 2026-12-17
+
+### Changed — a search looks every word up in one document per record (T-037 phase 3b)
+- A search reads `event_search`, the one document per record (title, summary and cast names) that 0.0.141.184
+  added, instead of three lookups a word. What a search finds and the order it comes in are unchanged.
+- Measured on production through the read-only role, the same 100 judged queries in the same hour: the first
+  31 results are identical for all 100; a whole search took p50 207 ms and p95 474 ms, against 395 ms and
+  1,425 ms before. Collection was paused during the measurement, so the database was quiet.
+- A search whose words are all under three characters still scans, as before. Member headlines are in the
+  document but are not matched yet.
+
 ## [0.0.141.200] - 2026-12-17
 
 ### Added — a record keeps a count of its independent accounts beside its outlets, stored and shown nowhere (T-014, phase 2)
