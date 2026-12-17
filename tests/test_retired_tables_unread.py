@@ -236,10 +236,17 @@ async def test_the_worker_reads_a_story_without_member_event_ids_or_perspectives
                           {"i": str(other), "s": f"retired-{other.hex[:8]}"})
     await session.execute(text("UPDATE raw_items SET source_id = :o FROM articles a "
                                "WHERE a.raw_item_id = raw_items.id AND a.id = :a"), {"o": str(other), "a": str(art_b)})
-    shadowed = uuid.uuid4()  # a record of its own whose only story is a shadow
-    await session.execute(text("INSERT INTO events (id, title, summary, last_updated_at) VALUES (:e, 't', 's', now())"),
-                          {"e": str(shadowed)})
+    # Records whose only story is never served: a shadow, a merged one, an anchorless one.
+    shadowed, merged, anchorless = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    for ev in (shadowed, merged, anchorless):
+        await session.execute(text("INSERT INTO events (id, title, summary, last_updated_at) "
+                                   "VALUES (:e, 't', 's', now())"), {"e": str(ev)})
     await _story(session, shadowed, status="shadow")
+    gone = await _story(session, merged)
+    await session.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w) "
+                               "WHERE slug = :g"), {"w": slug, "g": gone})
+    retired = await _story(session, anchorless)
+    await session.execute(text("UPDATE stories SET anchor_event_id = NULL WHERE slug = :r"), {"r": retired})
 
     @asynccontextmanager
     async def _same_session(*_a, **_k):
@@ -249,7 +256,7 @@ async def test_the_worker_reads_a_story_without_member_event_ids_or_perspectives
 
     await refresh_stories(session)
     status = (await session.execute(text("SELECT status FROM stories WHERE slug = :s"), {"s": slug})).scalar_one()
-    found = await story_slugs(session, [ev_a, ev_b, shadowed])
+    found = await story_slugs(session, [ev_a, ev_b, shadowed, merged, anchorless])
     analysed = await cc._analyze_event(ev_a)
 
     assert status == "active"
