@@ -247,7 +247,7 @@ def _clamped(window_hours: int) -> int:
     return max(MIN_WINDOW_HOURS, min(MAX_WINDOW_HOURS, int(window_hours)))
 
 
-# /healthz reads freshness from here: the query scans whole tables, and a probe
+# /healthz reads freshness from here: the query reads the whole pipeline, and a probe
 # every few seconds must not be able to pile copies onto a struggling database.
 CACHE_TTL_S = 60
 # A database-down answer (database_failed) is kept only this long: probes must not hammer a
