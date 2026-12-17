@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.208] - 2026-12-17
+## [0.0.141.211] - 2026-12-17
 
 ### Added — a daily email of the morning edition, behind `PRISM_NOTIFY_EMAIL` (default off: nothing is sent) (T-036-b, phase 2b)
 - An account can turn the daily email on (`PUT /api/v1/me/daily-email`, refused with a documented 409 while the
@@ -32,6 +32,44 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log
   allows kind `edition_email` and statuses `sending` and `failed` (checks added unvalidated, validated after
   the commit; the migration can be re-run). The flag stays off and no account has opted in.
+
+## [0.0.141.210] - 2026-12-17
+
+### Added — the daily quality figures for the founders: `GET /api/v1/admin/quality` (T-019, phase 5)
+- The route answers the founder allowlist only, takes `days` from 1 to 30 (default 7), counts UTC days and is
+  `no-store`. Like every admin route it is not in the public API schema.
+- Cost per article: the model spend ledger for the day over the articles fetched that day. It is a lower bound,
+  and a day's spend includes work on articles fetched earlier.
+- Copies the judges found: records first seen that day that were merged, or whose founding report a stored
+  verdict puts at or above the verified-tier floor against a record first seen at most 72 hours earlier (the
+  lower score when both orders were asked). It sees only pairs the candidate search reached, so it is NOT a
+  duplicate rate. It is null on a day the merge pass asked nothing and nothing was merged; the last two days
+  are marked provisional.
+- Order split: of the escalation re-reads where both orders returned a score, those whose two orders fall on
+  opposite sides of the attach line. It is counted from this release on by two new counters in
+  `correlation/verify.py`; earlier days are null.
+- Watched-story fragmentation: per watched story and day, the matched records, how many sit in the largest
+  story and how many stories. The watch list and its matching moved from `tools/audit_stories.py` to
+  `common/quality.py`, which the tool now imports. Records in no served story count as unplaced.
+- Every figure carries its count beside the rate, and a part not counted is null, never 0. Each figure is read
+  in its own transaction with a 5 second limit; one that cannot be read is returned as unavailable while the
+  others answer.
+- The two sampled precisions (wrong-attach rate, story attach precision) are not in the response until a daily
+  sample exists.
+- The Iran exclusion pattern is now matched on whole words (it used to drop titles containing "clashes"). That
+  also changes `tools/audit_stories.py`'s counts.
+- No page yet (phase 6), no migration, no flag, no model call.
+## [0.0.141.209] - 2026-12-17
+
+### Fixed — the photo fingerprint no longer rests on a call Pillow is removing (T-093-b)
+- `dhash_bytes` read the 72 greyscale pixels with `Image.getdata()`, which Pillow 13 deprecates and Pillow 14
+  (2027-10-15) removes. It now reads them with `tobytes()`. The fingerprint of a picture is unchanged: 12 images
+  of 9 formats hash the same on the old and the new code, and three are pinned in a test that runs with
+  deprecations raised as errors.
+- The function answered `None` for any exception, so the removal would have turned every fingerprint into
+  `None` with no error anywhere (repeated photos back in a story's rail). Bytes that are not a usable image are
+  still a quiet `None`; anything else is now logged as `image_hash_error` with the error's type, and still
+  answers `None`.
 
 ## [0.0.141.207] - 2026-12-17
 
