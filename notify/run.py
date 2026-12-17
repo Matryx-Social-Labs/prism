@@ -12,13 +12,16 @@ audience is every reader (T-036-b narrows it to readers with a device).
 - Edition trigger: once a day from the reader's chosen time, when that day's edition is served.
 - Digest: what quiet hours or the cap held, once, the next morning (notify/policy).
 
-ponytail: every reader is read in IST and English. A reader's own zone and language arrive with
-its devices (T-036-b); notify/policy already works on any aware local time.
+Each reader is read in its own zone and language (T-036-b): its newest device's, else the account's
+first language, else IST and English. Quiet hours, the edition's hour, local_date and the cap are
+that zone's; headlines and the edition are in that language where the data has one.
 """
 
 import datetime as dt
 import json
 from collections import defaultdict
+from typing import NamedTuple
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,11 +40,17 @@ logger = get_logger(__name__)
 
 LOOKBACK = dt.timedelta(hours=24)  # dry run reads `age_minutes` to set the live bound (T-036-b)
 LOG_RETENTION_DAYS = 30
-LANG = "en"
 HELD_HORIZON = dt.timedelta(hours=48)  # a hold older than this with no digest belongs to a reader who has gone
 
-# Every reader, and the edition time its account chose.
-_READERS = text("SELECT r.id::text, u.edition_time FROM readers r LEFT JOIN users u ON u.id = r.user_id")
+# Every reader, the edition time its account chose, and the zone and language of its newest device.
+_READERS = text(
+    """
+    SELECT r.id::text, u.edition_time, d.tz, COALESCE(d.lang, u.languages[1], 'en') AS lang
+    FROM readers r LEFT JOIN users u ON u.id = r.user_id
+    LEFT JOIN LATERAL (SELECT tz, lang FROM push_devices p WHERE p.reader_id = r.id
+                       ORDER BY p.updated_at DESC LIMIT 1) d ON true
+    """
+)
 _FOLLOWED = "a.id IN (SELECT story_id FROM f)"  # a literal: story_members_sql interpolates it
 # MATERIALIZED: the uuid test runs before the cast, whatever the planner would inline.
 _CANDIDATES = text(
@@ -74,9 +83,11 @@ _RECORDS = text(
     FROM events WHERE id = ANY(CAST(:ids AS uuid[])) AND merged_into IS NULL
     """
 )
+# Each reader's count on its own local date.
 _TOLD_TODAY = text(
-    "SELECT reader_id::text, count(*) FROM notification_log WHERE reader_id = ANY(CAST(:r AS uuid[])) "
-    "AND kind = 'follow' AND status IN ('dry_run', 'sent') AND local_date = :d GROUP BY reader_id"
+    "SELECT reader_id::text, count(*) FROM notification_log "
+    "JOIN unnest(CAST(:r AS uuid[]), CAST(:d AS date[])) AS t (reader_id, local_date) USING (reader_id, local_date) "
+    "WHERE kind = 'follow' AND status IN ('dry_run', 'sent') GROUP BY reader_id"
 )
 _HELD = text(
     """
@@ -99,10 +110,26 @@ _LOG = text(
 _PURGE = text("DELETE FROM notification_log WHERE created_at < now() - make_interval(days => :d)")
 
 
-def _row(reader: str, now: dt.datetime, kind: str, dedupe: str, status: str, payload: dict,
+class Reader(NamedTuple):
+    zone: ZoneInfo
+    lang: str
+    edition_time: dt.time | None
+
+
+def _zone(reader: str, tz: str | None) -> ZoneInfo:
+    """The device's zone; one the server cannot read (checked at write, so not expected) is IST."""
+    try:
+        return ZoneInfo(tz) if tz else IST
+    except (ZoneInfoNotFoundError, ValueError):
+        logger.warning("notify_unknown_zone", reader=reader, tz=tz)
+        return IST
+
+
+def _row(reader: str, local: dt.datetime, kind: str, dedupe: str, status: str, payload: dict,
          story: str | None = None, event: str | None = None) -> dict:
-    return {"r": reader, "k": kind, "dd": dedupe, "ld": now.astimezone(IST).date(), "s": status,
-            "story": story, "event": event, "p": json.dumps(payload), "at": now}
+    """`local` is now in the reader's zone: its date is the row's local_date."""
+    return {"r": reader, "k": kind, "dd": dedupe, "ld": local.date(), "s": status,
+            "story": story, "event": event, "p": json.dumps(payload), "at": local}
 
 
 async def _write(db: AsyncSession, rows: list[dict]) -> int:
@@ -136,59 +163,70 @@ def _alert(c: dict, line: dict | None, now: dt.datetime) -> dict:
             "url": f"/story/{c['id']}"}
 
 
-async def follow_alerts(db: AsyncSession, readers: dict, now: dt.datetime) -> dict[str, int]:
+async def follow_alerts(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> dict[str, int]:
     per_reader = {r: cs for r, cs in (await _candidates(db, now)).items() if r in readers}
     ids = sorted({c["id"] for cs in per_reader.values() for c in cs})
     if not ids:
         return {}
     records = {r["id"]: r for r in (await db.execute(_RECORDS, {"ids": ids})).mappings()}
     leads, reg = await _lead_outlets(db, ids), await outlets.registry(db)
-    local = now.astimezone(IST)
-    told = dict((await db.execute(_TOLD_TODAY, {"r": list(per_reader), "d": local.date()})).all())
+    local = {rid: now.astimezone(readers[rid].zone) for rid in per_reader}
+    told = dict((await db.execute(_TOLD_TODAY, {"r": list(local), "d": [t.date() for t in local.values()]})).all())
     rows, counts = [], defaultdict(int)
     for rid, cands in per_reader.items():
-        alerts = []
+        alerts, at = [], local[rid]
         for c in cands:
             rec = records.get(c["id"])
-            payload = _alert(c, headline(LANG, rec, leads.get(c["id"]), reg) if rec else None, now)
+            payload = _alert(c, headline(readers[rid].lang, rec, leads.get(c["id"]), reg) if rec else None, now)
             if "title" in payload:
                 alerts.append((c, payload))
             else:
-                rows.append(_row(rid, now, "follow", f"follow:{c['id']}", "skipped", payload, c["story_id"], c["id"]))
+                rows.append(_row(rid, at, "follow", f"follow:{c['id']}", "skipped", payload, c["story_id"], c["id"]))
                 counts["skipped"] += 1
-        for (c, payload), status in zip(alerts, follow_statuses(local, told.get(rid, 0), len(alerts)), strict=True):
-            rows.append(_row(rid, now, "follow", f"follow:{c['id']}", status, payload, c["story_id"], c["id"]))
+        for (c, payload), status in zip(alerts, follow_statuses(at, told.get(rid, 0), len(alerts)), strict=True):
+            rows.append(_row(rid, at, "follow", f"follow:{c['id']}", status, payload, c["story_id"], c["id"]))
             counts[status] += 1
     await _write(db, rows)
     return dict(counts)
 
 
-async def digests(db: AsyncSession, readers: dict, now: dt.datetime) -> int:
-    local = now.astimezone(IST)
-    rows = [_row(rid, now, "digest", f"digest:{local.date().isoformat()}", "dry_run",
-                 {"held": held, "title": f"{_plural(held, 'update', 'updates')} on stories you follow", "url": "/you"})
-            for rid, earliest, held in (await db.execute(_HELD, {"horizon": now - HELD_HORIZON})).all()
-            if rid in readers and digest_due(local, earliest)]
+async def digests(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> int:
+    rows = []
+    for rid, earliest, held in (await db.execute(_HELD, {"horizon": now - HELD_HORIZON})).all():
+        local = now.astimezone(readers[rid].zone) if rid in readers else None
+        if local and digest_due(local, earliest):
+            rows.append(_row(rid, local, "digest", f"digest:{local.date().isoformat()}", "dry_run",
+                             {"held": held, "title": f"{_plural(held, 'update', 'updates')} on stories you follow",
+                              "url": "/you"}))
     return await _write(db, rows)
 
 
-async def edition_triggers(db: AsyncSession, readers: dict, now: dt.datetime) -> int:
-    """Only while the edition is served: under shadow the link would 404."""
+async def edition_triggers(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> int:
+    """Only while the edition is served: under shadow the link would 404. The edition is India's
+    day's (it is written for IST); the reader's own clock says when it is told."""
     if get_settings().prism_edition != "live":
         return 0
-    local = now.astimezone(IST)
-    due = [rid for rid, chosen in readers.items() if edition_due(local, chosen or DEFAULT_EDITION_TIME)]
-    doc = await read_edition(db, local.date(), LANG) if due else None
-    if not doc or not doc.get("items"):
-        return 0
-    dedupe = f"edition:{local.date().isoformat()}"
+    day = now.astimezone(IST).date()
+    dedupe = f"edition:{day.isoformat()}"
+    due = [rid for rid, r in readers.items()
+           if edition_due(now.astimezone(r.zone), r.edition_time or DEFAULT_EDITION_TIME)]
     done = set((await db.execute(_DONE, {"k": "edition", "d": dedupe, "since": now - dt.timedelta(days=2)})).scalars())
-    n, lead = len(doc["items"]), doc["items"][0]
-    payload = {"date": local.date().isoformat(), "lang": doc["lang"], "stories": n, "url": "/",
-               "title": f"Today: {_plural(n, 'story', 'stories')} · lead reported by "
-                        f"{_plural(lead['outlets'], 'outlet', 'outlets')} in "
-                        f"{_plural(lead['languages'], 'language', 'languages')}"}
-    return await _write(db, [_row(rid, now, "edition", dedupe, "dry_run", payload) for rid in due if rid not in done])
+    docs: dict[str, dict | None] = {}  # one read a language a tick
+    rows = []
+    for rid in (r for r in due if r not in done):
+        lang = readers[rid].lang
+        if lang not in docs:
+            docs[lang] = await read_edition(db, day, lang) or await read_edition(db, day, "en")
+        doc = docs[lang]
+        if not doc or not doc.get("items"):
+            continue
+        n, lead = len(doc["items"]), doc["items"][0]
+        payload = {"date": day.isoformat(), "lang": doc["lang"], "stories": n, "url": "/",
+                   "title": f"Today: {_plural(n, 'story', 'stories')} · lead reported by "
+                            f"{_plural(lead['outlets'], 'outlet', 'outlets')} in "
+                            f"{_plural(lead['languages'], 'language', 'languages')}"}
+        rows.append(_row(rid, now.astimezone(readers[rid].zone), "edition", dedupe, "dry_run", payload))
+    return await _write(db, rows)
 
 
 STAGES = (("follow", follow_alerts), ("digest", digests), ("edition", edition_triggers))
@@ -202,7 +240,8 @@ async def tick(now: dt.datetime | None = None) -> dict:
         return {"skipped": "off"}
     now = now or dt.datetime.now(dt.UTC)
     async with session_scope() as db:
-        readers = dict((await db.execute(_READERS)).all())
+        readers = {rid: Reader(_zone(rid, tz), lang, chosen)
+                   for rid, chosen, tz, lang in (await db.execute(_READERS)).all()}
     result: dict = {}
     for name, stage in STAGES:
         try:
