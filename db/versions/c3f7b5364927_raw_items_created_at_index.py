@@ -29,11 +29,13 @@ def upgrade() -> None:
         # CONCURRENTLY waits out every older transaction: the connection's lock_timeout
         # (migration_connect_args) would fail it. Off for the build, then back.
         op.execute("SET lock_timeout = 0")
+        op.execute("SET statement_timeout = 0")  # nor may a role's statement timeout cancel the build
         for name, on in INDEXES.items():
             # A failed build leaves an INVALID index that IF NOT EXISTS would keep; a valid one is never rebuilt.
             if _invalid(name):
                 op.execute(f"DROP INDEX CONCURRENTLY {name}")
             op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {on}")
+        op.execute("RESET statement_timeout")
         op.execute("RESET lock_timeout")
 
 

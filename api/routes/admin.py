@@ -73,7 +73,7 @@ async def admin_audit_log(
 # (uq_articles_raw_item, migration b8c4f1d20e57) and its membership
 # (uq_event_memberships_article), so plain counts never double. Measured on production 2026-12-12 (7 days, 43k of 448k rows): 0.45 s
 # with no index on created_at; the timeout bounds a bad day. ix_raw_items_created_at
-# (migration c3f7b5364927, for the placeholder block-list) now lets the planner skip older rows.
+# (migration c3f7b5364927, for the placeholder block-list) lets the planner read the window instead of the whole table.
 COUNTERS_TIMEOUT = "10s"
 COST_TIMEOUT_S = 3  # a hung Redis must not hang the page: the cost then reads as unknown
 _COUNTERS = text(

@@ -5,14 +5,16 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
 ## [0.0.141.198] - 2026-12-17
 
-### Fixed — a page no longer fails while the placeholder-photo list is rebuilt (T-096-k)
+### Fixed — an index for the placeholder-photo list, whose rebuild failed pages (T-096-k)
 - The list of repeated pictures (outlet logos, stock shots) that are never shown as a story's photo is
   rebuilt every five minutes from the last 14 days of fetched items. With no index on when an item was
   fetched, each rebuild read the whole table twice, and in production it hit the API's 30 s statement
   timeout 16 times in six days, each a failed page for a reader.
 - A new index on `raw_items (created_at)` (migration `c3f7b5364927`, built concurrently, so ingestion
-  keeps writing) lets the rebuild read only the window. The query text is unchanged, so the list holds
-  exactly the same pictures as before.
+  keeps writing) lets the planner read the 14-day window instead of the whole table. The production
+  plan is read after the release. The query text is unchanged, so the list holds exactly the same
+  pictures as before.
+
 ## [0.0.141.197] - 2026-12-17
 
 ### Changed — the API no longer migrates when it starts (T-026 phase 4)
