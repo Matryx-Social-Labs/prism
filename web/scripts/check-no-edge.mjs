@@ -1,9 +1,9 @@
 // Fails when `next build` wrote anything for the Edge runtime (T-055-b).
 // Vercel deploys the web as a service (vercel.json) and refuses Edge output
 // from one: `vercel build` passes, the deploy step fails, and a release ships
-// the API and the worker with the web left on the old version. Middleware is
-// Edge unless its config says `runtime: "nodejs"`; a route is Edge when it
-// exports `runtime = "edge"`.
+// the API and the worker with the web left on the old version. A middleware
+// (there is none since T-055-e) is Edge unless its config says
+// `runtime: "nodejs"`; a route is Edge when it exports `runtime = "edge"`.
 //
 // Reads what `next build` wrote: .next/server/middleware-manifest.json lists
 // Edge middleware and Edge route functions, and nothing else.

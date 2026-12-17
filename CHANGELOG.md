@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.207] - 2026-12-17
+
+### Changed — the landing is answered with no function in the way: the returning reader's redirect is a routing rule (T-055-e)
+- A returning reader (cookie `prism.returning`) is still sent from `/` to `/feed` with a 307, but by a
+  `redirects()` rule in `web/next.config.ts`, not by a middleware. The middleware ran as a function on every
+  request to `/`. In Vercel's request logs for the 24 hours to 2026-12-17 10:48 UTC, 398 of 475 requests to `/`
+  were a cold start of that function and took 570 to 1,414 ms (median 843); the 77 that met a running one had
+  a median under 100 ms. Most of those requests are link previews and crawlers, each arriving alone.
+- What changes for a reader: every query word on `/` now goes on to `/feed` (the middleware carried `ref`, `s`
+  and `utm_*` and dropped a word given twice). `/feed` reads none of them on the server, and the usage beacon
+  reads a word's first value, as it already does for a first visitor on the landing. A `prism.returning`
+  cookie with an empty value no longer redirects; the site only ever writes `1`.
+- `web/src/middleware.ts` is deleted, and a test fails if one comes back.
+
 ## [0.0.141.205] - 2026-12-17
 
 ### Added — `make eval` scores the live judges against the calibration labels; three rows are gated (T-019, phase 2c)

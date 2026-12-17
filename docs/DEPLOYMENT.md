@@ -622,12 +622,12 @@ gh secret set VERCEL_PROJECT_ID --repo Matryx-Social-Labs/prism   # projectId fr
   passes and `vercel deploy --prebuilt` fails with "Edge Runtime is not
   supported in services", so a promote would ship the API and the worker and
   leave the web on the old release (it happened on `dev`, 2026-12-04, before
-  any promote). Middleware is Edge unless its config says `runtime: "nodejs"`;
-  a route is Edge when it exports `runtime = "edge"`. CI's web job fails on
+  any promote). There is no middleware (T-055-e); one would be Edge unless its
+  config said `runtime: "nodejs"`. A route is Edge when it exports `runtime = "edge"`. CI's web job fails on
   either (`npm run check:edge`, which reads the build's
   `middleware-manifest.json`).
-- **One preview deploy before merge** for a change to `web/src/middleware.ts`,
-  `vercel.json`, `web/next.config.ts` or a route's `runtime`: CI builds with
+- **One preview deploy before merge** for a change to `vercel.json`,
+  `web/next.config.ts` (its `redirects()` included), a new middleware or a route's `runtime`: CI builds with
   `next build` and never runs the deploy step, so only a preview shows what
   Vercel will refuse. (A dispatched run uses the workflow file on `dev` and
   checks out only the code at `ref`: to try an edit to `preview.yml` itself
