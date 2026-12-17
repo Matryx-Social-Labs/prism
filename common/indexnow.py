@@ -87,12 +87,12 @@ async def _stories_to_announce(db, since: datetime) -> list[str]:
     founded dormant and listed only at the next refresh_stories, up to ten minutes after
     its stamp, so a run in that gap would lose a listed-only announcement."""
     # The rule the story page applies; imported here, as common must not import the API at load.
-    from api.queries.stories import indexable_stories
+    from api.queries.stories import indexable_stories, members_sql
 
     rows = (
         await db.execute(
             text(
-                "SELECT slug, member_event_ids, hero_event_id, anchor_event_id, source_count "
+                f"SELECT slug, {members_sql('stories')} AS member_event_ids, hero_event_id, anchor_event_id, source_count "
                 f"FROM stories WHERE {INDEX_CANDIDATE_SQL} "
                 f"AND last_updated_at >= :since ORDER BY last_updated_at DESC LIMIT {STORIES_LIMIT}"
             ),
@@ -104,14 +104,16 @@ async def _stories_to_announce(db, since: datetime) -> list[str]:
 
 
 async def _absorbed_since(db, since: datetime) -> list[str]:
-    """Judge-built stories of two records or more absorbed since `since`: their page answers
-    a permanent redirect. correlation/stories.absorb stamps last_updated_at at the merge and
-    nothing touches the row again, so it goes out once (twice inside the overlap)."""
+    """Judge-built stories absorbed since `since`: their page answers a permanent redirect.
+    correlation/stories.absorb stamps last_updated_at at the merge and nothing touches the
+    row again, so it goes out once (twice inside the overlap). Absorb moves the story's
+    story_events rows to the winner, so what it held cannot be counted: a one-record one goes
+    out too (a few a day; the crawler follows one redirect)."""
     slugs = (
         await db.execute(
             text(
                 "SELECT slug FROM stories WHERE merged_into IS NOT NULL AND anchor_event_id IS NOT NULL "
-                "AND status <> 'shadow' AND last_updated_at >= :since AND jsonb_array_length(member_event_ids) >= 2 "
+                "AND status <> 'shadow' AND last_updated_at >= :since "
                 f"ORDER BY last_updated_at DESC LIMIT {STORIES_LIMIT}"
             ),
             {"since": since},

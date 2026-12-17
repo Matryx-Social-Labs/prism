@@ -83,3 +83,17 @@ it("moves a merged story's address permanently to its canonical one", async () =
   expect(nav.permanentRedirect).toHaveBeenCalledWith("/trending/s");
   expect(nav.redirect).not.toHaveBeenCalled();
 });
+
+// A story that holds no records (grouped before the judge; retired from serving, T-028) is a
+// 404 from the API: the page is not found, never redirected or rendered empty.
+it("is not found when the API says the story does not exist", async () => {
+  fetchTrendingStory.mockResolvedValue(null);
+  nav.notFound.mockReset().mockImplementation(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  });
+  nav.permanentRedirect.mockClear();
+  await expect(TrendingStoryPage({ params: Promise.resolve({ slug: "retired" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+  expect(nav.notFound).toHaveBeenCalledOnce();
+  expect(nav.permanentRedirect).not.toHaveBeenCalled();
+  nav.notFound.mockReset();
+});

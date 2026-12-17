@@ -167,7 +167,7 @@ async def _stories(db: AsyncSession, ids: list[str]) -> dict[str, dict]:
             continue
         try:
             story = await _resolve_story(db, slug)
-        except HTTPException:  # gone, or a broken merge chain: no story rather than no edition
+        except HTTPException:  # gone, retired (no anchor), or a broken merge chain: no story rather than no edition
             continue
         if story["status"] != "shadow":
             found[eid] = story

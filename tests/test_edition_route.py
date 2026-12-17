@@ -214,7 +214,6 @@ async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeyp
     monkeypatch.setattr(db, "session_scope", scope)
     monkeypatch.setattr(stories, "refresh_stories", step("stories"))
     monkeypatch.setattr(story_queries, "refresh_summaries", step("summaries"))
-    monkeypatch.setattr(story_queries, "membership_drift", step("drift", (0, 0)))
     monkeypatch.setattr(stories, "sweep_follows", sweep)
     monkeypatch.setattr(worker_main, "_write_edition", write)
     monkeypatch.setattr(get_settings(), "prism_stories", "live")
@@ -225,7 +224,7 @@ async def test_the_trending_tick_writes_the_edition_after_its_other_work(monkeyp
         await worker_main._trending_reconciler()
 
     # Assert
-    assert order == ["stories", "summaries", "drift", "follows", "edition"]
+    assert order == ["stories", "summaries", "follows", "edition"]
 
 
 # ── The public read ─────────────────────────────────────────────────────────

@@ -337,34 +337,43 @@ async def test_a_running_story_stays_listed_for_three_days_and_a_lone_record_is_
 
 
 async def test_a_judge_built_story_is_served_verified_running_first_and_owns_its_records():
-    """Live: the API reads the judge-built story as verified (an anchorless story
-    stays provisional), a running story leads the list, and a record's page
-    finds its story through story_events."""
+    """Live: the API reads the judge-built story as verified, a running story leads the
+    list, a record's page finds its story through story_events, and an anchorless story
+    (grouped before the judge, retired by T-028 phase 3) is neither listed nor served."""
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
-    ev, sib, run, older = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    ev, sib, oth, run, older, retired = (uuid.uuid4() for _ in range(6))
     try:
         async with session_scope() as s:
             await s.execute(text("INSERT INTO events (id, title, sector) VALUES (:i, 'Strikes on Isfahan', 'other')"),
-                            [{"i": str(ev)}, {"i": str(sib)}])
+                            [{"i": str(ev)}, {"i": str(sib)}, {"i": str(oth)}])
             await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id, "
                                  "anchor_event_id, scope, source_count, velocity, status) VALUES (:i, :sl, 'Iran war', "
                                  "'[]'::jsonb, CAST(:m AS jsonb), :e, :e, 'The 2026 Iran war', 2, 0, 'active')"),
                             {"i": str(run), "sl": f"run-{tag}", "e": str(ev), "m": f'["{ev}", "{sib}"]'})
             await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
                             [{"e": str(ev), "s": str(run)}, {"e": str(sib), "s": str(run)}])
-            # An anchorless story holding the same record, refreshed later: the old lookup's pick.
+            # A hotter judge-built story of its own record: the running one still leads.
+            await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id, "
+                                 "anchor_event_id, source_count, velocity, status, last_updated_at) VALUES (:i, :sl, "
+                                 "'Older', '[]'::jsonb, '[]'::jsonb, :e, :e, 9, 99, 'active', now() + interval '1 minute')"),
+                            {"i": str(older), "sl": f"older-{tag}", "e": str(oth)})
+            await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                            {"e": str(oth), "s": str(older)})
+            # An anchorless story whose old list holds the same record, refreshed later: the old lookup's pick.
             await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, source_count, "
-                                 "velocity, status, last_updated_at) VALUES (:i, :sl, 'Older', '[]'::jsonb, "
+                                 "velocity, status, last_updated_at) VALUES (:i, :sl, 'Retired', '[]'::jsonb, "
                                  "CAST(:m AS jsonb), 9, 99, 'active', now() + interval '1 minute')"),
-                            {"i": str(older), "sl": f"older-{tag}", "m": f'["{ev}"]'})
+                            {"i": str(retired), "sl": f"retired-{tag}", "m": f'["{ev}"]'})
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
             listed = (await ac.get("/api/v1/trending?limit=50")).json()["stories"]
             order = [x["slug"] for x in listed]
             assert order.index(f"run-{tag}") < order.index(f"older-{tag}"), "a running story leads"
+            assert f"retired-{tag}" not in order, "an anchorless story is not listed"
+            assert (await ac.get(f"/api/v1/trending/retired-{tag}")).status_code == 404
             status = {x["slug"]: x["boundary_status"] for x in listed}
-            assert (status[f"run-{tag}"], status[f"older-{tag}"]) == ("verified", "provisional")
+            assert status[f"run-{tag}"] == "verified"
             detail = (await ac.get(f"/api/v1/trending/run-{tag}")).json()
             assert detail["boundary_status"] == "verified" and detail["branches"] is None
             assert (await ac.get(f"/api/v1/events/{ev}")).json()["story_slug"] == f"run-{tag}"
@@ -373,9 +382,12 @@ async def test_a_judge_built_story_is_served_verified_running_first_and_owns_its
             assert (await ac.get(f"/api/v1/events/{ev}")).json()["story_slug"] is None
     finally:
         async with session_scope() as s:
-            await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(run)})
-            await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"), {"i": [str(run), str(older)]})
-            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"), {"e": [str(ev), str(sib)]})
+            await s.execute(text("DELETE FROM story_events WHERE story_id = ANY(CAST(:s AS uuid[]))"),
+                            {"s": [str(run), str(older)]})
+            await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),
+                            {"i": [str(run), str(older), str(retired)]})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:e AS uuid[]))"),
+                            {"e": [str(ev), str(sib), str(oth)]})
 
 
 async def _drop_to_one(ev: uuid.UUID, sid: uuid.UUID) -> None:

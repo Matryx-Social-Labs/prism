@@ -92,11 +92,13 @@ async def test_subject_scope_reads_the_hero_records_subject_path():
             for sid, slug, hero in ((edu, f"edu-{tag}", edu_ev), (civ, f"civ-{tag}", civ_ev)):
                 await s.execute(
                     text(
-                        'INSERT INTO stories (id,slug,label,"cast",member_event_ids,hero_event_id,sector,source_count,velocity,status) '
-                        "VALUES (:i,:sl,'x','[]'::jsonb,'[]'::jsonb,:h,'other',4,1,'active')"
+                        'INSERT INTO stories (id,slug,label,"cast",member_event_ids,hero_event_id,anchor_event_id,sector,'
+                        "source_count,velocity,status) VALUES (:i,:sl,'x','[]'::jsonb,'[]'::jsonb,:h,:h,'other',4,1,'active')"
                     ),
                     {"i": str(sid), "sl": slug, "h": str(hero)},
                 )
+                await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:h, :i)"),
+                                {"h": str(hero), "i": str(sid)})
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
             async def slugs(**p):
                 r = await ac.get("/api/v1/trending", params={"limit": 50, **p})
@@ -128,10 +130,12 @@ async def test_a_subject_is_a_node_name_not_a_like_pattern(subject):
             await s.execute(text("INSERT INTO events (id, title, sector, subject_path) VALUES (:i, 't', 'other', "
                                  "'education.exams.results')"), {"i": str(ev)})
             await s.execute(
-                text('INSERT INTO stories (id,slug,label,"cast",member_event_ids,hero_event_id,sector,source_count,velocity,status) '
-                     "VALUES (:i,:sl,'x','[]'::jsonb,'[]'::jsonb,:h,'other',4,1,'active')"),
+                text('INSERT INTO stories (id,slug,label,"cast",member_event_ids,hero_event_id,anchor_event_id,sector,'
+                     "source_count,velocity,status) VALUES (:i,:sl,'x','[]'::jsonb,'[]'::jsonb,:h,:h,'other',4,1,'active')"),
                 {"i": str(sid), "sl": f"edu-{tag}", "h": str(ev)},
             )
+            await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:h, :i)"),
+                            {"h": str(ev), "i": str(sid)})
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
             async def slugs(**p):
                 r = await ac.get("/api/v1/trending", params={"limit": 50, **p})

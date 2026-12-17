@@ -49,10 +49,16 @@ async def test_the_list_and_the_page_say_whether_the_story_asks_to_be_indexed():
             "unjudged": {"records": ("x", "y"), "judged": False}}
     async with seeded_stories(plan) as slugs:
         listing = await _get("/api/v1/trending?limit=50")
-        pages = {k: await _get(f"/api/v1/trending/{slug}") for k, slug in slugs.items()}
+        # An anchorless story is retired (T-028 phase 3): not listed, and its page is gone.
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+            assert (await c.get(f"/api/v1/trending/{slugs['unjudged']}")).status_code == 404
+        pages = {k: await _get(f"/api/v1/trending/{slug}") for k, slug in slugs.items() if k != "unjudged"}
     served = {s["slug"]: s for s in listing["stories"]}
-    expected = {"yes": True, "one_masthead": False, "unjudged": False}
+    expected = {"yes": True, "one_masthead": False}
+    assert slugs["unjudged"] not in served
     for k, slug in slugs.items():
+        if k == "unjudged":
+            continue
         row, page = served[slug], pages[k]
         assert row["indexable"] is expected[k], k
         assert row["indexable"] == story_indexable(row["boundary_status"], row["developments"], row["source_count"])

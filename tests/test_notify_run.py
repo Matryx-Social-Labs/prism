@@ -162,19 +162,6 @@ async def test_muted_follows_and_old_records_are_not_alerts(w):
     assert (await _log(muted), await _log(early), await _log(late)) == ([], [], [])
 
 
-async def test_one_record_in_two_followed_stories_is_told_once(w):
-    async with session_scope() as s:
-        dev = await w.dev(s, NOON - dt.timedelta(minutes=10), await w.pair(s))
-        # story_events holds a record once: the second story is the anchorless kind that can share it
-        await w.story(s, [dev], status="active", anchored=False)
-        anchorless = w.stories[-1]
-        reader = await w.reader(s, [await w.story_of(s, [dev]), anchorless])
-
-    await run.tick(NOON)
-
-    assert [r["event_id"] for r in await _log(reader)] == [dev]
-
-
 async def test_a_record_with_no_outlets_headline_is_skipped_not_retitled(w):
     # Arrange: Prism wrote the title and no outlet line is stored
     async with session_scope() as s:

@@ -27,18 +27,22 @@ def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
 
 def listed_sql(alias: str) -> str:
     """SQL: the stories /trending lists — active, or pinned by a founder
-    (api/routes/admin_stories.py) while the pin holds, never merged. Never NULL, so
-    `NOT (...)` picks exactly the rest. Read by the list and by refresh_summaries."""
+    (api/routes/admin_stories.py) while the pin holds, never merged, judge-built (a story
+    grouped before the judge is retired, T-028 phase 3). Never NULL, so `NOT (...)` picks
+    exactly the rest. Read by the list and by refresh_summaries."""
     return (f"(({alias}.status = 'active' OR (coalesce({alias}.pinned_until > now(), false) "
-            f"AND {alias}.status <> 'shadow')) AND {alias}.merged_into IS NULL)")
+            f"AND {alias}.status <> 'shadow')) AND {alias}.merged_into IS NULL "
+            f"AND {alias}.anchor_event_id IS NOT NULL)")
 
 
 # SQL over the `stories` table, unaliased: the stories whose page could ask to be indexed,
 # before any counting — the stories sitemap's and IndexNow's candidates. Judge-built,
 # never merged, never shadow; dormant too, as the page's robots do not read the status.
-# Two records at least (story_members): a NULL hero or list leaves the last test unknown,
-# which WHERE drops, since no hero and fewer than two members is one record at most.
+# Two records at least (story_members: its story_events rows plus the hero), so a row that
+# is not the hero; with no hero (none in production) any row passes, and indexable_stories
+# counts again. One EXISTS, so the planner hashes it: probing each story is 10x slower.
 INDEX_CANDIDATE_SQL = (
     "anchor_event_id IS NOT NULL AND merged_into IS NULL AND status <> 'shadow' "
-    "AND (jsonb_array_length(member_event_ids) >= 2 OR NOT (member_event_ids ? hero_event_id::text))"
+    "AND EXISTS (SELECT 1 FROM story_events se WHERE se.story_id = stories.id "
+    "AND se.event_id IS DISTINCT FROM stories.hero_event_id)"
 )

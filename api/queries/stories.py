@@ -106,20 +106,14 @@ def _counts_for(span: tuple | None, per_feed: dict[str, int], reg: dict) -> dict
 
 def story_members_sql(where: str) -> str:
     """SQL, a relation (story_id, event_id, ord): the members of the stories `a` for which
-    `where` holds, the one place serving reads membership from. A judge-built story (an anchor,
-    as membership_drift counts them) is read from its story_events rows, in join order; an
-    anchorless one has none by design and is read from its frozen member_event_ids, in list
-    order, repeats kept. A shadow story keeps that list empty and is never served: the list
-    too. `where` is applied inside both branches so the planner can drive either from its index.
+    `where` holds, the one place serving reads membership from: a judge-built story's
+    story_events rows, in join order. An anchorless story (grouped before the judge) and a
+    shadow story hold nothing: the frozen member_event_ids is never read (T-028 phase 3).
     `where` is interpolated: a literal SQL fragment written in code, never request input."""
     return f"""(
         SELECT se.story_id, se.event_id, se.created_at AS ord
         FROM story_events se JOIN stories a ON a.id = se.story_id
         WHERE a.anchor_event_id IS NOT NULL AND a.status <> 'shadow' AND ({where})
-        UNION ALL
-        SELECT a.id, CAST(x.id AS uuid), timestamptz 'epoch' + x.n * interval '1 microsecond'
-        FROM stories a CROSS JOIN LATERAL jsonb_array_elements_text(a.member_event_ids) WITH ORDINALITY AS x(id, n)
-        WHERE (a.anchor_event_id IS NULL OR a.status = 'shadow') AND ({where})
     )"""
 
 
@@ -131,7 +125,7 @@ def members_sql(alias: str) -> str:
 
 def story_members(story) -> list[str]:
     """A story row's member ids as the timeline, the counts and the facets all read them:
-    `member_event_ids` (selected as members_sql), plus the hero when the list misses it."""
+    `member_event_ids` (selected as members_sql: its story_events rows), plus the hero when they miss it."""
     ids = [str(m) for m in (story["member_event_ids"] or [])]
     hero = story["hero_event_id"]
     return ids if hero is None or str(hero) in ids else [*ids, str(hero)]
@@ -388,7 +382,7 @@ async def _related_stories(db: AsyncSession, story_id, member_ids: list, cast: l
                 FROM stories st
                 LEFT JOIN causal ca ON ca.id = st.id
                 LEFT JOIN shared sh ON sh.id = st.id
-                WHERE st.id <> :sid AND st.status = 'active' AND st.merged_into IS NULL
+                WHERE st.id <> :sid AND st.status = 'active' AND st.merged_into IS NULL AND st.anchor_event_id IS NOT NULL
                   AND (ca.id IS NOT NULL OR sh.weight >= :min_weight)
                 ORDER BY (ca.id IS NOT NULL) DESC, COALESCE(sh.weight, 0) DESC, st.source_count DESC
                 LIMIT 5
@@ -517,7 +511,7 @@ _STORY_SQL = (f'SELECT id, slug, label, "cast" AS cast, {members_sql("st")} AS m
 
 async def _resolve_story(db: AsyncSession, slug: str):
     """The story a slug names, following merges (`merged_into`) to the canonical one so an
-    old share link keeps resolving. 404 for no such story."""
+    old share link keeps resolving. 404 for no such story, and for one grouped before the judge or in shadow."""
     story = (await db.execute(text(_STORY_SQL + "WHERE slug = :slug"), {"slug": slug})).mappings().first()
     if story is None:
         raise HTTPException(status_code=404, detail="no such story")
@@ -534,7 +528,7 @@ async def _resolve_story(db: AsyncSession, slug: str):
     seen: set[str] = set()
     for _ in range(_MAX_MERGE_HOPS):
         if story["merged_into"] is None:
-            return story
+            break
         nxt = str(story["merged_into"])
         if nxt in seen:
             raise HTTPException(status_code=500, detail="merge cycle")
@@ -544,6 +538,10 @@ async def _resolve_story(db: AsyncSession, slug: str):
             raise HTTPException(status_code=404, detail="no such story")
     if story["merged_into"] is not None:
         raise HTTPException(status_code=500, detail="merge chain too deep")
+    # Grouped before the judge (no anchor, no story_events rows): retired from serving, T-028
+    # phase 3, and so is a merged story whose chain ends at one. A shadow story is never served.
+    if story["anchor_event_id"] is None or story["status"] == "shadow":
+        raise HTTPException(status_code=404, detail="no such story")
     return story
 
 
@@ -590,27 +588,6 @@ async def listed_stories(db: AsyncSession, state: str | None, sectors: list[str]
              "subject_under": f"{like_literal(subject or '')}.%", "lim": limit, "summary_keys": list(SUMMARY_KEYS)},
         )
     ).mappings().all()
-
-
-async def membership_drift(db: AsyncSession) -> tuple[int, int]:
-    """(drifted, compared): the listed stories with an anchor, and how many of them have a
-    `story_events` set that is not their `member_event_ids` set (order and repeats ignored).
-    Anchorless stories have no story_events rows by design and are not compared. Serving
-    reads story_events for these (members_sql) while the JSON is still written: this is the gap."""
-    drifted, compared = (await db.execute(text(
-        f"""
-        SELECT count(*) FILTER (WHERE listed IS DISTINCT FROM joined), count(*)
-        FROM (
-            -- Sorted, distinct arrays compared whole: `@>` both ways is a nested loop per story.
-            SELECT ARRAY(SELECT DISTINCT x::uuid FROM jsonb_array_elements_text(st.member_event_ids) x
-                         ORDER BY 1) AS listed,
-                   ARRAY(SELECT se.event_id FROM story_events se WHERE se.story_id = st.id ORDER BY 1) AS joined
-            FROM stories st
-            WHERE {listed_sql("st")} AND st.anchor_event_id IS NOT NULL
-        ) sets
-        """
-    ))).one()
-    return drifted, compared
 
 
 async def _cast_refs(db: AsyncSession, names: list[str]) -> list[dict]:

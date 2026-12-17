@@ -1,7 +1,7 @@
-"""Serving reads a story's members from story_events (T-031 phase 4): a judge-built story
-(an anchor) is served from its story_events rows even where its frozen member_event_ids
-says otherwise, and an anchorless story, which has no story_events rows, from the JSON.
-The two member sets are made to differ so each test fails on the wrong store."""
+"""Serving reads a story's members from story_events only (T-031 phase 4, T-028 phase 3): a
+judge-built story (an anchor) is served from its story_events rows even where its frozen
+member_event_ids says otherwise, and an anchorless story, which has no rows, holds nothing:
+its page is gone. The two member sets are made to differ so each test fails on the wrong store."""
 
 import uuid
 from datetime import timedelta
@@ -93,12 +93,90 @@ async def test_an_anchored_story_is_served_from_story_events_not_its_json(world)
         assert (await event_story_slug(s, r[1]))["slug"] == slug
 
 
-async def test_an_anchorless_story_without_story_events_rows_is_served_from_its_json(world):  # noqa: F811
+async def test_an_anchorless_story_holds_nothing_and_its_page_answers_404(world):  # noqa: F811
+    # Retired from serving, not backfilled (T-028 phase 3): stories grouped before the judge,
+    # all dormant in production. Their JSON is never read again.
     slug, r = await _story(world, joined=0, listed=[0, 3], anchored=False)
-    members = {str(r[0]), str(r[3])}
-    assert await _served(world, slug) == {
-        "page": members, "page_count": 2, "listed_live": 2, "listed_stored": 2, "search": (2, members),
-    }
-    assert await _related_developments(world, slug, r[3]) == 2, "r3 is in the JSON only"
+    assert (await _get(f"/api/v1/trending/{slug}")).status_code == 404
+    assert (await _get(f"/api/v1/trending/{slug}/developments")).status_code == 404
+    found = (await _get("/api/v1/search", q=world.tag)).json()
+    assert slug not in {g["slug"] for g in found["stories"]}, "search groups no record under it"
+    assert slug not in {g["slug"] for g in found["story_matches"]}, "nor offers it by its label"
+    assert await _related_developments(world, slug, r[3]) is None
     async with session_scope() as s:
-        assert (await event_story_slug(s, r[3]))["slug"] == slug
+        assert (await event_story_slug(s, r[3]))["slug"] is None, "the record page offers no grouping"
+
+
+async def test_a_merged_story_that_holds_only_its_json_still_redirects_to_the_winner(world):  # noqa: F811
+    # Merged stories hold no story_events rows (absorb moves them to the winner), so their
+    # members are only in the JSON; their address keeps following the merge, as before.
+    winner, _ = await _story(world, joined=2, listed=[0, 1], anchored=True)
+    loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=True)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
+                             "WHERE slug = :l"), {"w": winner, "l": loser})
+    page = await _get(f"/api/v1/trending/{loser}")
+    assert page.status_code == 200
+    assert page.json()["canonical_slug"] == winner
+
+
+async def test_a_merged_story_whose_chain_ends_at_an_anchorless_one_answers_404(world):  # noqa: F811
+    # Pre-October merges among the anchorless groupings: the destination is retired, so a
+    # redirect would only lead to a 404 (T-028 phase 3; production: 1,946 merged into 64).
+    retired, _ = await _story(world, joined=0, listed=[0, 1], anchored=False)
+    loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=False)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
+                             "WHERE slug = :l"), {"w": retired, "l": loser})
+    assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404
+
+
+async def test_a_shadow_story_and_one_merged_into_it_answer_404(world):  # noqa: F811
+    # A shadow story is never served, also not at the end of a merge chain.
+    shadow, _ = await _story(world, joined=2, listed=[0, 1], anchored=True)
+    loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=True)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET status = 'shadow', pinned_until = NULL WHERE slug = :w"), {"w": shadow})
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
+                             "WHERE slug = :l"), {"w": shadow, "l": loser})
+    assert (await _get(f"/api/v1/trending/{shadow}")).status_code == 404
+    assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404
+
+
+async def test_a_merge_chain_of_the_full_eight_hops_is_checked_at_its_end(world):  # noqa: F811
+    # The 404 is decided where the chain ends, even on its last allowed hop.
+    async with session_scope() as s:
+        chain = [await world.story_row(s) for _ in range(9)]
+        for a, b in zip(chain, chain[1:], strict=False):
+            await s.execute(text("UPDATE stories SET merged_into = :b, status = 'dormant' WHERE id = :a"),
+                            {"a": str(a), "b": str(b)})
+        await s.execute(text("UPDATE stories SET status = 'dormant' WHERE id = :i"), {"i": str(chain[-1])})
+    assert (await _get(f"/api/v1/trending/tmp-{chain[0].hex}")).status_code == 404
+
+
+async def test_related_stories_leave_out_an_anchorless_one_that_shares_the_cast(world):  # noqa: F811
+    name = f"Cast {world.tag}"
+    async with session_scope() as s:
+        anchorless = await world.story_row(s)
+        await s.execute(text("UPDATE stories SET status = 'active', \"cast\" = CAST(:c AS jsonb) WHERE id = :i"),
+                        {"c": f'["{name}"]', "i": str(anchorless)})
+        related = await _related_stories(s, uuid.uuid4(), [], [name])
+    assert f"tmp-{anchorless.hex}" not in {r["slug"] for r in related}
+
+
+@pytest.mark.parametrize("end_anchored", [True, False])
+async def test_a_two_step_chain_redirects_to_a_live_end_and_is_gone_at_a_retired_one(world, end_anchored):  # noqa: F811
+    # The 404 is decided at the END of the chain (ruling 20261217-194220): through a merged
+    # middle story to a live judge-built one is a redirect; to a retired anchorless one, a 404.
+    end, _ = await _story(world, joined=2 if end_anchored else 0, listed=[0, 1], anchored=end_anchored)
+    async with session_scope() as s:
+        middle, first = await world.story_row(s), await world.story_row(s)
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :e), status = 'dormant' "
+                             "WHERE id = :m"), {"e": end, "m": str(middle)})
+        await s.execute(text("UPDATE stories SET merged_into = :m, status = 'dormant' WHERE id = :f"),
+                        {"m": str(middle), "f": str(first)})
+    page = await _get(f"/api/v1/trending/tmp-{first.hex}")
+    if end_anchored:
+        assert (page.status_code, page.json()["canonical_slug"]) == (200, end)
+    else:
+        assert page.status_code == 404
