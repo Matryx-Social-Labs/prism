@@ -207,6 +207,9 @@ class Settings(BaseSettings):
     # would be told is written to notification_log, read at /api/v1/admin/notifications; nothing
     # is sent). `live` comes with the senders (T-036-b).
     prism_notify: Literal["off", "dry_run"] = "off"
+    # The daily email (T-036-b phase 2b), sent from that tick: off (PUT /me/daily-email refuses
+    # to turn it on) | dry_run (logged, not sent) | live. Turning it off always works.
+    prism_notify_email: Literal["off", "dry_run", "live"] = "off"
     # A structured call cut at the output cap (T-012-b; common/llm._structured_chat):
     # off | shadow (logs structured_output_length_cut, retries as off) | on (retries
     # with the same messages, nothing fed back; extraction's cap 6,000 -> 4,000).

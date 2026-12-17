@@ -46,31 +46,48 @@ DIGEST_TOP = 10  # records listed in one email
 DIGEST_MIN_RECORDS = 3  # below this many multi-outlet records the week is not sent
 DIGEST_DAYS = 7
 SEND_INTERVAL_S = 0.6  # Resend's default limit is 2 requests a second
-_TOKEN_PURPOSE = b"prism-digest-unsubscribe:"
 
-_ON = "digest_opted_in_at IS NOT NULL AND digest_unsubscribed_at IS NULL"
+# The emails an account consents to: kind -> (token purpose, unsubscribe path). The kind is
+# the prefix of its two consent columns in SQL, so a lookup here is the only gate on it.
+KINDS = {
+    "digest": (b"prism-digest-unsubscribe:", "/api/v1/digest/unsubscribe"),
+    "daily_email": (b"prism-daily-email-unsubscribe:", "/api/v1/daily-email/unsubscribe"),
+}
+
+
+def consent_sql(kind: str = "digest", alias: str = "") -> str:
+    """The SQL predicate "this account has `kind` on", on `users` (or its alias)."""
+    KINDS[kind]  # KeyError before any SQL is built
+    if alias and not alias.isidentifier():
+        raise ValueError(f"not an SQL alias: {alias!r}")
+    p = f"{alias}." if alias else ""
+    return f"{p}{kind}_opted_in_at IS NOT NULL AND {p}{kind}_unsubscribed_at IS NULL"
+
+
+_ON = consent_sql()
 
 
 # ── Consent ──────────────────────────────────────────────────────────────────
 
 
-async def digest_on(db: AsyncSession, user_id: UUID | str) -> bool:
-    row = (await db.execute(text(f"SELECT {_ON} FROM users WHERE id = :u"), {"u": str(user_id)})).scalar_one_or_none()
-    return bool(row)
+async def digest_on(db: AsyncSession, user_id: UUID | str, kind: str = "digest") -> bool:
+    sql = f"SELECT {consent_sql(kind)} FROM users WHERE id = :u"
+    return bool((await db.execute(text(sql), {"u": str(user_id)})).scalar_one_or_none())
 
 
-async def set_digest(db: AsyncSession, user_id: UUID | str, on: bool) -> bool:
+async def set_digest(db: AsyncSession, user_id: UUID | str, on: bool, kind: str = "digest") -> bool:
     """On stamps the consent (kept, not re-stamped, while it stays on) and clears
     any earlier withdrawal; off stamps the withdrawal and keeps when consent was
     given. Off on an account that never turned it on records nothing."""
+    is_on = consent_sql(kind)
     if on:
-        sql = (f"UPDATE users SET digest_opted_in_at = CASE WHEN {_ON} THEN digest_opted_in_at ELSE now() END, "
-               "digest_unsubscribed_at = NULL WHERE id = :u")
+        sql = (f"UPDATE users SET {kind}_opted_in_at = CASE WHEN {is_on} THEN {kind}_opted_in_at ELSE now() END, "
+               f"{kind}_unsubscribed_at = NULL WHERE id = :u")
     else:
-        sql = ("UPDATE users SET digest_unsubscribed_at = COALESCE(digest_unsubscribed_at, now()) "
-               "WHERE id = :u AND digest_opted_in_at IS NOT NULL")
+        sql = (f"UPDATE users SET {kind}_unsubscribed_at = COALESCE({kind}_unsubscribed_at, now()) "
+               f"WHERE id = :u AND {kind}_opted_in_at IS NOT NULL")
     await db.execute(text(sql), {"u": str(user_id)})
-    return await digest_on(db, user_id)
+    return await digest_on(db, user_id, kind)
 
 
 # ── One-click unsubscribe: an HMAC over the account id ──────────────────────
@@ -80,33 +97,33 @@ async def set_digest(db: AsyncSession, user_id: UUID | str, on: bool) -> bool:
 # still works): rotate it only with that in mind (docs/marketing/MARKETING-PLAN.md).
 
 
-def _sign(user_id: str) -> str:
+def _sign(user_id: str, kind: str) -> str:
     key = get_settings().prism_admin_token.encode()
-    mac = hmac.new(key, _TOKEN_PURPOSE + user_id.encode(), hashlib.sha256).digest()
+    mac = hmac.new(key, KINDS[kind][0] + user_id.encode(), hashlib.sha256).digest()
     return base64.urlsafe_b64encode(mac).rstrip(b"=").decode()
 
 
-def unsubscribe_token(user_id: UUID | str) -> str:
+def unsubscribe_token(user_id: UUID | str, kind: str = "digest") -> str:
     uid = str(UUID(str(user_id)))
-    return f"{uid}.{_sign(uid)}"
+    return f"{uid}.{_sign(uid, kind)}"
 
 
-def verify_unsubscribe_token(token: str) -> UUID | None:
+def verify_unsubscribe_token(token: str, kind: str = "digest") -> UUID | None:
     uid, _, sig = (token or "").partition(".")
     try:
         parsed = UUID(uid)
     except ValueError:
         return None
     # Bytes, not str: compare_digest raises on non-ASCII str, which was a 500.
-    return parsed if sig and hmac.compare_digest(sig.encode(), _sign(str(parsed)).encode()) else None
+    return parsed if sig and hmac.compare_digest(sig.encode(), _sign(str(parsed), kind).encode()) else None
 
 
-def unsubscribe_url(user_id: UUID | str) -> str:
-    return f"{get_settings().prism_api_url.rstrip('/')}/api/v1/digest/unsubscribe?t={unsubscribe_token(user_id)}"
+def unsubscribe_url(user_id: UUID | str, kind: str = "digest") -> str:
+    return f"{get_settings().prism_api_url.rstrip('/')}{KINDS[kind][1]}?t={unsubscribe_token(user_id, kind)}"
 
 
-async def unsubscribe(db: AsyncSession, user_id: UUID) -> None:
-    await set_digest(db, user_id, False)
+async def unsubscribe(db: AsyncSession, user_id: UUID, kind: str = "digest") -> None:
+    await set_digest(db, user_id, False, kind)
 
 
 # ── The week, counted ────────────────────────────────────────────────────────

@@ -40,6 +40,7 @@ PUBLISHED = [
 # A published GET not requested here, and why. (Ask streams, but it is a POST.)
 SKIPPED = {
     "weekly_digest_unsubscribe_link": "the email's one-click unsubscribe: an HTML page, not JSON",
+    "weekly_digest_daily_email_unsubscribe_link": "the daily email's one-click unsubscribe: an HTML page, not JSON",
 }
 ROUTES = [route for route in PUBLISHED if unique_id(route) not in SKIPPED]
 

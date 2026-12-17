@@ -9,6 +9,9 @@ sign and the link withdraws consent without a sign-in; every copy carries
 List-Unsubscribe and its one-click twin, and Resend is handed them.
 """
 
+import base64
+import hashlib
+import hmac
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -393,3 +396,132 @@ async def test_resend_is_handed_the_unsubscribe_headers(monkeypatch):
     sent.clear()
     await email_mod.ResendEmailSender().send(to="r@example.com", subject="s", body="b")
     assert "headers" not in sent, "no header block on the emails that carry none"
+
+
+# ── The daily email (T-036-b phase 2b): the same consent, its own kind ───────
+
+
+def test_a_digest_link_already_mailed_still_verifies_and_kinds_never_cross():
+    uid = uuid.uuid4()
+    # The formula every digest link in a mailbox was built with, written out, not imported.
+    mac = hmac.new(get_settings().prism_admin_token.encode(), b"prism-digest-unsubscribe:" + str(uid).encode(), hashlib.sha256)
+    mailed = f"{uid}.{base64.urlsafe_b64encode(mac.digest()).rstrip(b'=').decode()}"
+    assert wd.unsubscribe_token(uid) == mailed
+    assert wd.verify_unsubscribe_token(mailed) == uid
+    daily = wd.unsubscribe_token(uid, "daily_email")
+    assert wd.verify_unsubscribe_token(daily, "daily_email") == uid
+    assert wd.verify_unsubscribe_token(mailed, "daily_email") is None, "a digest link cannot stop the daily email"
+    assert wd.verify_unsubscribe_token(daily) is None, "a daily link cannot stop the digest"
+    assert wd.unsubscribe_url(uid).endswith(f"/api/v1/digest/unsubscribe?t={mailed}")
+    assert wd.unsubscribe_url(uid, "daily_email").endswith(f"/api/v1/daily-email/unsubscribe?t={daily}")
+
+
+async def test_an_unknown_kind_raises_before_any_sql_is_built():
+    class _Db:
+        calls = 0
+
+        async def execute(self, *_):
+            self.calls += 1
+
+    db = _Db()
+    # The kind is a column prefix in SQL: the whitelist is its only gate.
+    for bad in ("weekly", "digest_opted_in_at IS NOT NULL OR true --"):
+        with pytest.raises(KeyError):
+            wd.consent_sql(bad)
+        with pytest.raises(KeyError):
+            await wd.set_digest(db, uuid.uuid4(), True, kind=bad)
+        with pytest.raises(KeyError):
+            wd.unsubscribe_token(uuid.uuid4(), bad)
+    assert db.calls == 0
+    with pytest.raises(ValueError):
+        wd.consent_sql("daily_email", "u; DROP TABLE users")
+    assert wd.consent_sql("daily_email", "u") == "u.daily_email_opted_in_at IS NOT NULL AND u.daily_email_unsubscribed_at IS NULL"
+
+
+async def _daily(uid: str):
+    async with session_scope() as s:
+        return (await s.execute(text(
+            f"SELECT daily_email_opted_in_at AS opted, daily_email_unsubscribed_at AS unsub, {wd.consent_sql('daily_email')} AS on_, "
+            f"{wd.consent_sql('digest')} AS digest, (SELECT count(*) FROM readers WHERE user_id = :u) AS readers "
+            "FROM users WHERE id = :u"), {"u": uid})).mappings().one()
+
+
+async def test_the_daily_email_toggle_waits_for_the_flag_creates_the_reader_and_resumes(monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    email = f"wd-d-{uuid.uuid4().hex[:8]}@example.com"
+    s = get_settings()
+    assert s.prism_notify_email == "off", "ships off"
+    try:
+        async with _client() as c:
+            assert (await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())).status_code == 401
+            async with session_scope() as db:
+                raw = await auth.request_magic_link(db, email)
+            assert (await c.post("/api/v1/auth/verify", json={"token": raw})).status_code == 200
+            uid = (await c.get("/api/v1/auth/me")).json()["user_id"]
+            # Signed in, but not from our origin: refused as the digest toggle is.
+            foreign = {"Origin": "https://evil.example.com"}
+            assert (await c.put("/api/v1/me/daily-email", json={"on": True}, headers=foreign)).status_code == 401
+            assert (await c.put("/api/v1/me/daily-email", json={"on": "yes"}, headers=_ours())).status_code == 422
+
+            refused = await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())
+            assert refused.status_code == 409, "no consent is collected while the email is off"
+            row = await _daily(uid)
+            assert row["opted"] is None and row["readers"] == 0
+            assert (await c.put("/api/v1/me/daily-email", json={"on": False}, headers=_ours())).json() == {"on": False}
+
+            monkeypatch.setattr(s, "prism_notify_email", "dry_run")
+            assert (await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())).json() == {"on": True}
+            first = await _daily(uid)
+            assert first["on_"] and first["readers"] == 1, "turning it on gives the account its reader"
+            assert not first["digest"], "the daily email is not the digest"
+            await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())
+            assert (await _daily(uid))["opted"] == first["opted"], "consent is stamped once while it stays on"
+
+            monkeypatch.setattr(s, "prism_notify_email", "off")
+            assert (await c.put("/api/v1/me/daily-email", json={"on": False}, headers=_ours())).json() == {"on": False}
+            off = await _daily(uid)
+            assert off["unsub"] is not None and not off["on_"] and off["opted"] == first["opted"]
+
+            monkeypatch.setattr(s, "prism_notify_email", "live")
+            assert (await c.put("/api/v1/me/daily-email", json={"on": True}, headers=_ours())).json() == {"on": True}
+            again = await _daily(uid)
+            assert again["on_"] and again["unsub"] is None and again["readers"] == 1, "re-opting in resumes"
+    finally:
+        await _drop_users([email])
+
+
+async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    emails = [f"wd-dl-{uuid.uuid4().hex[:8]}@example.com" for _ in range(2)]
+    try:
+        a, b = [await _user(e, on=True) for e in emails]
+        async with session_scope() as s:
+            for uid in (a, b):
+                await wd.set_digest(s, uid, True, kind="daily_email")
+        daily = wd.unsubscribe_token(a, "daily_email")
+        async with _client() as c:
+            # A digest link is not a daily link, on either route.
+            crossed = await c.post("/api/v1/daily-email/unsubscribe", params={"t": wd.unsubscribe_token(a)})
+            assert crossed.status_code == 400 and "not valid" in crossed.text
+            assert (await c.get("/api/v1/digest/unsubscribe", params={"t": daily})).status_code == 400
+            assert (await _daily(a))["on_"]
+
+            asked = await c.get("/api/v1/daily-email/unsubscribe", params={"t": daily})
+            assert asked.status_code == 200 and "Stop the daily email?" in asked.text
+            assert 'action="/api/v1/daily-email/unsubscribe?t=' in asked.text
+            assert (await _daily(a))["on_"], "opening the link changes nothing"
+
+            ok = await c.post("/api/v1/daily-email/unsubscribe", params={"t": daily},
+                              content="List-Unsubscribe=One-Click",
+                              headers={"Content-Type": "application/x-www-form-urlencoded"})
+            assert ok.status_code == 200 and "You are unsubscribed" in ok.text
+            after = await _daily(a)
+            assert not after["on_"] and after["digest"], "the daily link leaves the week's stories on"
+
+            await c.post("/api/v1/digest/unsubscribe", params={"t": wd.unsubscribe_token(b)})
+            after = await _daily(b)
+            assert after["on_"] and not after["digest"], "the digest link leaves the daily email on"
+    finally:
+        await _drop_users(emails)
