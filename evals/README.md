@@ -63,7 +63,7 @@ draw, so the first red run after one is expected.
 The snapshot is the ids of the label sets, their labels and what production stores for them (no
 title, headline or text), and the band label sets' answers from the `label_answers` view as
 aggregates only: per 0.05 cell, the band, the band's share of its set (a ratio, to three places,
-so the populations cannot be worked back from it), and counts of items drawn and answered same,
+never the population itself), and counts of items drawn and answered same,
 follow_up, different, unsure, skipped and audited by a person. No id, no answer and no population
 is written. A person's answer replaces the model's, two people who differ make an item unsure, a
 skip replaces nothing; a merge pair asked in both orders is one item at the lower score. A merge

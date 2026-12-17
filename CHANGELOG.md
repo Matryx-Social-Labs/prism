@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.205] - 2026-12-17
+
+### Added — `make eval` scores the live judges against the calibration labels; three rows are gated (T-019, phase 2c)
+- `evals/snapshot.py` reads the view `label_answers` through the read-only role and writes aggregates only: per
+  0.05 score cell of each label set, the counts answered same, follow-up, different, unsure and skipped, and the
+  band's share of its set. No id, no text and no population is written.
+- `evals/quality.py` prints a second table: for each set and score range the rate weighted by band (the draw is
+  even per band, not proportional), the effective number of labels, a Wilson lower bound and a verdict
+  (holds / does not hold / not enough labels). A figure is the precision INSIDE its range, not above the threshold.
+- Gated in `evals/baseline.json` (exit 1 when k, n or the range moves): the verified-tier floor, the record merge
+  floor and the story placement floor. The attach band is printed only: the attach decision reads scores the
+  label set does not carry.
+- What counts as right follows the judge's own question: for records only "same" (a follow-up founds its own
+  record); for stories "same" or "follow-up". A person's answer replaces the model labeller's.
+- The labels are one model labeller's and unaudited; the rules of the scoring were fixed in writing before any
+  label was joined to a score. No threshold changes with this release, and nothing production runs changes.
+
 ## [0.0.141.204] - 2026-12-17
 
 ### Fixed — a feed that is refused again and stays down is told within hours, and so is its recovery (T-025-h)
