@@ -17,20 +17,12 @@ import argparse
 import asyncio
 import collections
 import random
-import re
 import sys
 
 from sqlalchemy import text
 
 from common.db import session_scope
-
-WATCH = {
-    "flydubai": r"flydubai|fly dubai|fz ?1073|machch?h?ar|machar|matchar",
-    "iran_war": r"\biran|hormuz|tehran|khamenei|araghchi|pezeshkian|irgc",
-    "asian_games": r"asian games|asiad",
-    "ukraine_war": r"ukrain|zelensk|kyiv|kremlin",
-}
-NOT_IRAN_WAR = r"kabaddi|irani cup|bus crash|lashes|malware|kiran|asian games|flydubai"
+from common.quality import WATCH, matches
 
 
 async def main(argv: list[str] | None = None) -> int:
@@ -75,17 +67,12 @@ async def main(argv: list[str] | None = None) -> int:
         name = mem[0].scope or mem[0].anchor_title or "?"
         print(f"  [{len(mem):3d}] {name[:80]}\n        " + " · ".join(f"{f} {n}" for f, n in facets.most_common()))
     print("\nWATCHED (share of the matching records in their largest story)")
-    story_of = {r.event_id: r.story_id for r in rows}
-    title_of = {r.event_id: r.title or "" for r in rows}
-    for name, rx in watch.items():
-        hit = {e for e, t in title_of.items() if re.search(rx, t, re.I)
-               and not (name == "iran_war" and re.search(NOT_IRAN_WAR, t, re.I))}
-        if not hit:
-            continue
-        counts = collections.Counter(story_of[e] for e in hit)
-        big, n = counts.most_common(1)[0]
-        print(f"  {name:12s} {len(hit):4d} records in {len(counts):3d} stories; largest holds {n / len(hit):.0%} "
-              f"(story size {len(members[big])})")
+    for name in watch:
+        counts = collections.Counter(r.story_id for r in rows if matches(name, r.title, watch))  # every row has a story
+        if counts:
+            (big, largest), n = counts.most_common(1)[0], counts.total()
+            print(f"  {name:12s} {n:4d} records in {len(counts):3d} stories; largest holds {largest / n:.0%} "
+                  f"(story size {len(members[big])})")
     attaches = [r for r in rows if not r.is_anchor and r.noul is not None]
     random.seed(7)
     sample = random.sample(attaches, min(args.sample, len(attaches)))
