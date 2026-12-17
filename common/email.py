@@ -9,10 +9,10 @@ backend (a ~10-line adapter) once Resend/SES/Postmark is chosen.
 
 import asyncio
 import base64
-import binascii
 import hashlib
 import hmac
 import json
+import re
 import time
 from typing import Protocol
 
@@ -23,6 +23,8 @@ from common.logging import get_logger
 
 logger = get_logger(__name__)
 
+_ADDRESS = re.compile(r"\S+@\S+")
+_TIMESTAMP = re.compile(r"[0-9]{1,12}")  # unix seconds; a 400-digit one overflowed float into a 500
 WEBHOOK_TOLERANCE_S = 300  # a signed delivery older or newer than this is refused (replay)
 MAX_RETRY_WAIT_S = 5.0  # a rate limit asks for about a second; longer is a quota, and sign-in awaits this inline
 
@@ -70,7 +72,8 @@ class ResendEmailSender:
                 resp = await client.post("https://api.resend.com/emails", headers=auth, json=message)
         # Never the address: not in the log line, nor in the error (callers log it), nor Resend's message.
         if resp.status_code >= 300:
-            raise RuntimeError(f"resend send failed ({resp.status_code} {_field(resp, 'name')})")
+            reason = _ADDRESS.sub("<address>", _field(resp, "message"))[:200]
+            raise RuntimeError(f"resend send failed ({resp.status_code} {_field(resp, 'name')}): {reason}")
         logger.info("email_sent", provider="resend", id=_field(resp, "id"), subject=subject)
 
 
@@ -95,12 +98,10 @@ def _retry_wait(resp: httpx.Response) -> float | None:
 
 def webhook_signed(secret: str, msg_id: str, timestamp: str, signatures: str, body: bytes) -> bool:
     """Resend's webhooks are Svix-signed: HMAC-SHA256 of `id.timestamp.body` under the base64 key after
-    `whsec_`, sent as space-separated `v1,<base64>` entries, any one of which may match."""
-    try:
-        if abs(time.time() - int(timestamp)) > WEBHOOK_TOLERANCE_S:
-            return False
-        key = base64.b64decode(secret.removeprefix("whsec_"), validate=True)
-    except (ValueError, binascii.Error):
+    `whsec_`, sent as space-separated `v1,<base64>` entries, any one of which may match. A secret that is
+    not base64 raises ValueError: our configuration, not the caller's fault."""
+    key = base64.b64decode(secret.removeprefix("whsec_"), validate=True)
+    if not _TIMESTAMP.fullmatch(timestamp) or abs(time.time() - int(timestamp)) > WEBHOOK_TOLERANCE_S:
         return False
     mac = hmac.new(key, f"{msg_id}.{timestamp}.".encode() + body, hashlib.sha256).digest()
     expected = base64.b64encode(mac)

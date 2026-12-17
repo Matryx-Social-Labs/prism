@@ -128,7 +128,9 @@ async def unsubscribe(db: AsyncSession, user_id: UUID, kind: str = "digest") -> 
 
 async def withdraw_address(db: AsyncSession, addresses: list[str]) -> list[str]:
     """Every kind's consent withdrawn, as set_digest(off) stamps it, for the accounts at these addresses
-    (any case): the provider says the address is dead or its owner marked the mail as spam. Their ids."""
+    (any case): the provider says the address is dead or its owner marked the mail as spam. Their ids.
+    shortcut: the account can turn the mail back on, and nothing remembers the bounce; Resend keeps its own
+    suppression list, so a dead address bounces (and is withdrawn) again. Add a suppression column if it recurs."""
     stamps = ", ".join(f"{k}_unsubscribed_at = CASE WHEN {k}_opted_in_at IS NOT NULL "
                        f"THEN COALESCE({k}_unsubscribed_at, now()) ELSE {k}_unsubscribed_at END" for k in KINDS)
     rows = await db.execute(text(f"UPDATE users SET {stamps} WHERE lower(email) = ANY(:a) RETURNING id::text"),

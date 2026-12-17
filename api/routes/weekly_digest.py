@@ -27,6 +27,8 @@ from common.logging import get_logger
 
 logger = get_logger(__name__)
 
+MAX_WEBHOOK_BYTES = 64 * 1024  # a Resend event is a few KB; read no more than this before the signature
+
 router = APIRouter(route_class=PrivateRoute)  # one account's consent; the pages set their own no-store
 
 
@@ -171,8 +173,18 @@ async def resend_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     secret = get_settings().resend_webhook_secret
     if not secret:
         raise HTTPException(status_code=503, detail="email provider webhook not configured")
-    body, h = await request.body(), request.headers
-    if not webhook_signed(secret, h.get("svix-id", ""), h.get("svix-timestamp", ""), h.get("svix-signature", ""), body):
+    body, h = b"", request.headers
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_WEBHOOK_BYTES:
+            raise HTTPException(status_code=413, detail="too large")
+    try:
+        signed = webhook_signed(secret, h.get("svix-id", ""), h.get("svix-timestamp", ""),
+                                h.get("svix-signature", ""), body)
+    except ValueError:  # every delivery would be refused: say so, and answer as unconfigured
+        logger.error("resend_webhook_secret_invalid")
+        raise HTTPException(status_code=503, detail="email provider webhook not configured") from None
+    if not signed:
         raise HTTPException(status_code=401, detail="bad signature")
     try:
         event = json.loads(body)

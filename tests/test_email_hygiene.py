@@ -84,7 +84,7 @@ async def test_a_refusal_raises_with_the_status_and_error_name_but_not_the_provi
     _resend(monkeypatch, [_answer(422, {"name": "validation_error", "message": f"Invalid `to`: {ADDRESS}"})])
     with pytest.raises(RuntimeError) as e:
         await _send()
-    assert "422" in str(e.value) and "validation_error" in str(e.value)
+    assert "422" in str(e.value) and "validation_error" in str(e.value) and "Invalid `to`" in str(e.value)
     assert ADDRESS not in str(e.value)
 
 
@@ -157,6 +157,8 @@ async def test_unsigned_forged_stale_or_garbled_signatures_answer_401(secret):
         _signed(body, at=int(time.time()) - 600),
         _signed(body, at=int(time.time()) + 600),
         {**_signed(body), "svix-timestamp": "yesterday"},
+        {**_signed(body), "svix-timestamp": "9" * 400},  # overflowed float: a 500
+        {**_signed(body), "svix-timestamp": "١٧٦٦٠٠٠٠٠٠".encode()},  # non-ASCII digits that int() accepts
         {**_signed(body), "svix-signature": "v1,ünïcode".encode()},  # raw bytes on the wire
         {**_signed(body), "svix-signature": "garbage"},
         _signed(body + b" "),  # signed a different body than the one sent
@@ -165,6 +167,21 @@ async def test_unsigned_forged_stale_or_garbled_signatures_answer_401(secret):
         for i, headers in enumerate(cases):
             r = await c.post(HOOK, content=body, headers=headers)
             assert r.status_code == 401, (i, r.status_code)
+
+
+async def test_a_malformed_secret_answers_503_and_says_so(monkeypatch):
+    monkeypatch.setattr(get_settings(), "resend_webhook_secret", "whsec_not base64!")
+    body = _event("email.complained", [ADDRESS])
+    async with _client() as c:
+        with capture_logs() as logs:
+            assert (await c.post(HOOK, content=body, headers=_signed(body))).status_code == 503
+    assert any(entry["event"] == "resend_webhook_secret_invalid" for entry in logs)
+
+
+async def test_a_body_past_the_cap_is_refused_before_the_signature(secret):
+    body = b"x" * (64 * 1024 + 1)
+    async with _client() as c:
+        assert (await c.post(HOOK, content=body, headers=_signed(body))).status_code == 413
 
 
 async def test_one_valid_signature_among_several_is_enough(secret):
