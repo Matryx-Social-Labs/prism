@@ -11,6 +11,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   with a third settling disagreements, all 132 pairs at or above 0.7 were copies (lower bound 0.972); the
   four that were not sat between 0.51 and 0.61. The figures and their limits are in `docs/ML-EVALUATION.md`.
 - The draw was English except one pair, so the bar is claimed for English only.
+- Before any count uses an origin, 50 detections from shadow are read the same blind way and must hold no
+  false positive.
 - Nothing changes in production: `PRISM_ORIGIN` is still `off`, and nothing a reader sees uses an origin.
 
 ## [0.0.141.194] - 2026-12-16

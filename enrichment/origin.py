@@ -18,7 +18,7 @@ from common.text import _words
 
 MIN_SHINGLES = 40  # both sides, after stripping: shorter texts are never compared
 # On cont_dup, the share of the NEW text found in the root. Set by the labelled draw of 2026-12-16
-# (docs/ML-EVALUATION.md, "Origin detection"): English only; a held-out read of shadow detections confirms it.
+# (docs/ML-EVALUATION.md, "Origin detection"): English only; a held-out read of shadow detections must confirm it before any count uses an origin.
 ORIGIN_MIN_CONTAINMENT = 0.7
 SHINGLE_WORDS = 5
 DATELINE_MAX_CHARS = 120
