@@ -344,6 +344,7 @@ async def test_the_survivor_of_a_merge_is_not_a_second_alert(w):
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
                         {"m": json.dumps([b]), "s": sid})
         await s.execute(text("UPDATE story_events SET event_id = :b WHERE event_id = :a"), {"a": a, "b": b})  # as merge.py
+        await s.execute(text("UPDATE stories SET anchor_event_id = :b WHERE anchor_event_id = :a"), {"a": a, "b": b})
 
     # Act
     await run.tick(NOON + dt.timedelta(minutes=5))
@@ -366,6 +367,7 @@ async def test_a_merge_survivor_is_told_when_the_merged_record_was_only_skipped(
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
                         {"m": json.dumps([b]), "s": sid})
         await s.execute(text("UPDATE story_events SET event_id = :b WHERE event_id = :a"), {"a": a, "b": b})  # as merge.py
+        await s.execute(text("UPDATE stories SET anchor_event_id = :b WHERE anchor_event_id = :a"), {"a": a, "b": b})
 
     await run.tick(NOON + dt.timedelta(minutes=5))
 

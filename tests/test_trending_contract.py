@@ -144,6 +144,7 @@ async def test_a_served_story_carries_every_declared_key():
         assert detail.status_code == 200, detail.text
         assert set(detail.json()) == ts_fields("TrendingStoryDetail")
         assert detail.json()["canonical_slug"] == slug
+        # anchored, so verified (common.stories.boundary_status keys off anchor_event_id; anchorless is phase 3's)
         assert detail.json()["boundary_status"] == "verified"
         assert detail.json()["branches"] is None
 
@@ -151,7 +152,7 @@ async def test_a_served_story_carries_every_declared_key():
         served = {s["slug"]: s for s in listing.json()["stories"]}
         if slug in served:  # ranked list; a busy dev DB may push it past the limit
             assert set(served[slug]) == ts_fields("TrendingStory")
-            assert served[slug]["boundary_status"] == "verified"
+            assert served[slug]["boundary_status"] == "verified"  # anchored, as above
             assert served[slug]["route"] is None
     finally:
         async with session_scope() as s:

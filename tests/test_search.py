@@ -896,16 +896,17 @@ async def test_search_names_people_and_organisations_exact_then_prefix_then_shor
 async def _story(slug: str, label: str, members: list[uuid.UUID], *, status: str = "active",
                  merged_into: uuid.UUID | None = None, updated: dt.datetime) -> uuid.UUID:
     sid = uuid.uuid4()
+    held = [] if merged_into else members  # absorb moves a merged story's rows and anchor to the survivor
     async with session_scope() as s:
         await s.execute(
             text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, anchor_event_id, '
                  "sector, regions, source_count, velocity, status, merged_into, first_seen_at, last_updated_at) "
-                 "VALUES (:i, :s, :l, '[]', CAST(:m AS jsonb), :h, :h, 'civic', '{}', 2, 0, :st, :mi, :w, :w)"),
+                 "VALUES (:i, :s, :l, '[]', CAST(:m AS jsonb), :h, :a, 'civic', '{}', 2, 0, :st, :mi, :w, :w)"),
             {"i": str(sid), "s": slug, "l": label, "m": json.dumps([str(m) for m in members]),
-             "h": str(members[0]) if members else None, "st": status,
+             "h": str(members[0]) if members else None, "a": str(held[0]) if held else None, "st": status,
              "mi": str(merged_into) if merged_into else None, "w": updated},
         )
-        for m in members:
+        for m in held:
             await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
                             {"e": str(m), "s": str(sid)})
     return sid

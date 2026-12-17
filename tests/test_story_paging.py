@@ -312,14 +312,13 @@ async def test_latest_and_first_carry_their_own_record_and_counts(world):
 
 
 async def test_one_member_set_for_the_list_the_counts_and_the_pages(world):
-    """The hero is part of its story even when member_event_ids misses it, and a member
-    whose record is gone is not: the list, the header and the pages all agree."""
+    """The story's members are its story_events rows (the hero's included, though the JSON
+    member_event_ids lists only `kept`): the list, the header and the pages all agree."""
     async with session_scope() as s:
         sid = await world.story_row(s)
         kept = await world.record(s, T0, story=sid, facet="event")
         hero = await world.record(s, T0 + timedelta(hours=5), story=sid, facet="reactions")
-        # Two members whose records never existed: three listed, two real once the hero joins.
-        slug = await world.attach(s, sid, [kept, uuid.uuid4(), uuid.uuid4()], hero=hero)
+        slug = await world.attach(s, sid, [kept], hero=hero)
     detail = (await _get(f"/api/v1/trending/{slug}", limit=1)).json()
     listed = {x["slug"]: x for x in (await _get("/api/v1/trending", limit=50)).json()["stories"]}
     walked = await _walk(slug, limit=1)
