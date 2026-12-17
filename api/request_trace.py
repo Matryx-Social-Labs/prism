@@ -21,7 +21,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 logger = structlog.get_logger()
 
 TRACED_PATHS = frozenset({"/api/v1/search"})
-# Enough of a statement's text to tell the search's statements apart.
+# A statement's head. The search's page statements (title, every word, partial) share theirs: tell them apart
+# by position (title first, every word next, partial between SAVEPOINT under_limit and its undo).
 SQL_HEAD_CHARS = 60
 _BEGAN = "request_trace_began"
 
@@ -75,6 +76,11 @@ def _checkout(dbapi_connection, record, proxy) -> None:
     mark("checkout")
 
 
+@event.listens_for(Pool, "connect")
+def _connect(dbapi_connection, record) -> None:
+    mark("connect")  # a new connection (6-9 ms): the gap before its checkout is not the pre-ping alone
+
+
 @event.listens_for(Pool, "checkin")
 def _checkin(dbapi_connection, record) -> None:
     mark("checkin")
@@ -115,7 +121,7 @@ class RequestTrace:
             _steps.reset(token)
             sql = [(began, at) for label, began, at in steps if label.startswith("sql")]
             logger.info(
-                "request_trace", path=scope["path"], status=status, total_ms=round(total * 1000, 1),
+                "request_trace", method=scope["method"], path=scope["path"], status=status, total_ms=round(total * 1000, 1),
                 sql=len(sql), sql_ms=round(sum(at - began for began, at in sql) * 1000, 1),
                 checkouts=sum(label == "checkout" for label, _, _ in steps),
                 steps=[_step(label, began, at, start) for label, began, at in steps],

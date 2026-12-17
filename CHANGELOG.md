@@ -20,6 +20,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ### Fixed — a search the API fails no longer reads "Nothing found"
 - A 5xx on the first page of a search now shows that search is unreachable, as a network failure does. A
   4xx other than the rate limit still reads as no results.
+
 ## [0.0.141.219] - 2026-12-17
 
 ### Changed — stories are read from one place, the judge's (T-028 phase 3)

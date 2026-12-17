@@ -52,7 +52,7 @@ async def test_a_search_logs_one_line_of_every_checkout_statement_and_commit_in_
             r = await c.get("/api/v1/search", params={"q": "zqxvq wplkw mrtnm", "partial": "true"})
     assert r.status_code == 200
     [trace] = _traces(logs)
-    assert trace["path"] == "/api/v1/search" and trace["status"] == 200
+    assert trace["method"] == "GET" and trace["path"] == "/api/v1/search" and trace["status"] == 200
     labels = _labels(trace)
     sql = [i for i, label in enumerate(labels) if label.startswith("sql ")]
     # the session is checked out (after its pre-ping), then get_db's limit is the first statement
@@ -119,7 +119,7 @@ async def test_the_trace_ends_with_its_request_in_the_same_task():
         request_trace.mark("inside")
 
     with capture_logs() as logs:
-        await request_trace.RequestTrace(app_)({"type": "http", "path": "/api/v1/search"}, None, None)
+        await request_trace.RequestTrace(app_)({"type": "http", "method": "GET", "path": "/api/v1/search"}, None, None)
     assert request_trace._steps.get() is None
     [trace] = _traces(logs)
     assert _labels(trace) == ["inside"] and trace["status"] is None and trace["sql"] == 0
