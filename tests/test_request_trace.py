@@ -60,7 +60,7 @@ async def test_a_search_logs_one_line_of_every_checkout_statement_and_commit_in_
     assert labels[sql[0]].startswith("sql SET LOCAL statement_timeout")
     # the partial lookup's savepoint and its rollback, sent outside SQLAlchemy, are both there
     assert "sql SAVEPOINT under_limit" in labels
-    assert "sql ROLLBACK TO SAVEPOINT under_limit" in labels
+    assert "sql ROLLBACK TO SAVEPOINT under_limit; RELEASE SAVEPOINT under_limit" in labels
     # the dependency's commit and the checkin come inside the traced request, after every statement
     assert sql[-1] < labels.index("commit") < labels.index("checkin")
     assert {"searched", "items", "groups", "people", "response"} <= set(labels)

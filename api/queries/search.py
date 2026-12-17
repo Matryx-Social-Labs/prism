@@ -231,19 +231,24 @@ async def under_limit(db: AsyncSession, timeout: str, run):
     return result
 
 
+UNDO_SAVEPOINT = "ROLLBACK TO SAVEPOINT under_limit; RELEASE SAVEPOINT under_limit"
+
+
 async def _undo_savepoint(db: AsyncSession) -> None:
-    """ROLLBACK TO under_limit's savepoint. It still runs under the short limit, so it goes as one
-    simple-protocol Query: a prepared statement's Parse starts the server's timer and the client round
-    trip before Execute counts against it (a cancelled rollback left the request's transaction aborted,
-    a 500). A failure here raises (a 57014 is get_db's 503)."""
+    """ROLLBACK TO under_limit's savepoint, then RELEASE it: ROLLBACK TO keeps the savepoint, and a nested
+    under_limit's undo would otherwise go back to the inner one of the same name and leave the outer limit
+    on. The rollback still runs under the short limit, so both go as one simple-protocol Query: a prepared
+    statement's Parse starts the server's timer and the client round trip before Execute counts against it
+    (a cancelled rollback left the request's transaction aborted, a 500); the RELEASE runs under the limit
+    the rollback put back. A failure here raises (a 57014 on a GET is get_db's 503; on a POST a 500)."""
     raw = await (await db.connection()).get_raw_connection()
     began = time.perf_counter()  # sent past SQLAlchemy, so past request_trace's listeners: marked here
     try:
-        await raw.driver_connection.execute("ROLLBACK TO SAVEPOINT under_limit")
+        await raw.driver_connection.execute(UNDO_SAVEPOINT)
     except Exception:
-        mark("sql! ROLLBACK TO SAVEPOINT under_limit", began)
+        mark(f"sql! {UNDO_SAVEPOINT}", began)
         raise
-    mark("sql ROLLBACK TO SAVEPOINT under_limit", began)
+    mark(f"sql {UNDO_SAVEPOINT}", began)
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
