@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.219] - 2026-12-17
+
+### Changed — stories are read from one place, the judge's (T-028 phase 3)
+- Every page, list and feed that shows a story now reads its records from the story's own record table only. The
+  older stored list of records is no longer read anywhere a reader or a crawler can see (it is still written until
+  a later phase stops it, and is dropped after that).
+- Old groupings made before stories were judged (288, all dormant and never listed or indexed) are retired: their
+  pages answer 404, they leave the story list, search and related stories, and about 1,264 old record pages lose
+  their "Provisional grouping" link. No reader followed any of them.
+- 1,946 stories merged into one of those groupings also answer 404 instead of redirecting to a page that is gone.
+  The other 2,468 merged stories keep their permanent redirect to the story that absorbed them. Whether a story
+  answers 404 is decided where its merge chain ends, so a chain that ends at a live story always redirects.
+- The stories sitemap and IndexNow pick their stories from the same record table. The same 18,628 stories qualify
+  as before, and the sitemap's query is about twice as fast. IndexNow now announces every story absorbed into
+  another (a few dozen addresses a day, each a redirect), since what an absorbed story held moves with it.
+- A shadow story is never served, also at the end of a merge chain.
+
+### Removed
+- The worker's hourly `story_membership_drift` log line and its check: there is one list of records now, so there
+  is nothing to compare.
+- No migration, no flag, no model call, no API schema change.
+
 ## [0.0.141.218] - 2026-12-17
 
 ### Added — search shows records that hold most of your words, under their own label (T-037 phase 3d)

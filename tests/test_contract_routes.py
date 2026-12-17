@@ -145,11 +145,12 @@ async def world(monkeypatch):
             # The person is the story's cast; a second story casting them is its related story.
             await s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, anchor_event_id, hero_event_id, status) '
                                  "VALUES (:i, :sl, 'Contract story', CAST(:c AS jsonb), CAST(:m AS jsonb), :a, :a, 'active'), "
-                                 "(:r, :rsl, 'Contract related story', CAST(:c AS jsonb), '[]'::jsonb, NULL, NULL, 'active')"),
+                                 "(:r, :rsl, 'Contract related story', CAST(:c AS jsonb), '[]'::jsonb, :ra, :ra, 'active')"),
                             {"i": str(story), "sl": names["story"], "c": json.dumps([person]), "m": json.dumps([str(event), str(sibling)]),
-                             "a": str(event), "r": str(related), "rsl": f"cr-{related.hex[:12]}"})
+                             "a": str(event), "r": str(related), "rsl": f"cr-{related.hex[:12]}", "ra": str(extra[0])})
+            # Judge-built, both (an anchorless story is retired, T-028 phase 3): the related one holds an older record.
             await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
-                            [{"e": str(e), "s": str(story)} for e in (event, sibling)])
+                            [{"e": str(e), "s": str(story)} for e in (event, sibling)] + [{"e": str(extra[0]), "s": str(related)}])
             # An article read yesterday makes yesterday an archive day; it quotes the person word for word.
             await s.execute(text("INSERT INTO sources (id, slug, name, source_type, publisher, country, language) "
                                  "VALUES (:i, :s, 'Contract outlet', 'rss', :s, 'IN', 'en')"), [{"i": o, "s": f"cr-{o.hex[:10]}"} for o, *_ in reports])
@@ -208,7 +209,7 @@ async def world(monkeypatch):
             await s.execute(text("DELETE FROM editions WHERE date = :d"), {"d": dt.date.fromisoformat(names["edition_day"])})
             await s.execute(text("DELETE FROM podcast_shows WHERE slug = :t"), {"t": tag})  # cascades to the clip
             await s.execute(text("DELETE FROM x_accounts WHERE handle = :t"), {"t": tag})  # and to the post
-            await s.execute(text("DELETE FROM story_events WHERE story_id = :s"), {"s": str(story)})
+            await s.execute(text("DELETE FROM story_events WHERE story_id IN (:s, :r)"), {"s": str(story), "r": str(related)})
             await s.execute(text("DELETE FROM stories WHERE id IN (:s, :r)"), {"s": str(story), "r": str(related)})
             for table in ("event_entities", "event_memberships", "perspectives", "impacts", "event_corrections"):
                 await s.execute(text(f"DELETE FROM {table} WHERE event_id = ANY(CAST(:e AS uuid[]))"), {"e": record_ids})
