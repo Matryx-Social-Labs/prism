@@ -3,6 +3,14 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.225] - 2026-12-17
+
+### Fixed — the readers-and-follows migration's downgrade says what it now does (T-035-e)
+- `aca68aec92c6`'s `downgrade()` said the watchlist table would be left behind as a snapshot. Since `3a7538dd9a80`
+  dropped that table (its downgrade recreates it empty), downgrading past both loses every follow. Comment only.
+- The check of the 2026-12-14 backup found every watch the old table held in `follows` (3 watches, 2 accounts), so
+  nothing is restored.
+
 ## [0.0.141.224] - 2026-12-17
 
 ### Changed — the /trending list and the archive pages read by index instead of walking whole tables (T-091-c)

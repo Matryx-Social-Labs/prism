@@ -11,7 +11,7 @@ exactly one of the two is set. A follow is one row per (reader, kind, value).
 `watchlist` is copied into follows (a reader per user that has rows) and left in
 place as a frozen snapshot: no table is dropped without a founder-confirmed
 backup. Its routes move onto follows in the same pull request. Dropping it is
-T-035-b. The downgrade drops only the two new tables.
+T-035-b (3a7538dd9a80). The downgrade drops only the two new tables.
 """
 
 from collections.abc import Sequence
@@ -64,7 +64,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Drops readers and follows, so it discards every follow made since the upgrade:
-    the watchlist table left behind is the stale snapshot taken at the upgrade."""
+    """Drops readers and follows, so it discards every follow. The watchlist snapshot no
+    longer survives: 3a7538dd9a80 dropped it and its downgrade recreates the table empty."""
     op.drop_table("follows")
     op.drop_table("readers")
