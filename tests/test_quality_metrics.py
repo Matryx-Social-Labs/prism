@@ -35,6 +35,11 @@ def test_five_matches_over_two_stories_count_the_largest():
     assert metrics.watched(rows)["ukraine_war"] == (5, 2, 3)
 
 
+def test_a_record_in_no_story_counts_as_matched_but_is_no_story():
+    rows = [("Kyiv under attack", "a"), ("Kyiv sirens", None), ("Kyiv again", None)]
+    assert metrics.watched(rows)["ukraine_war"] == (3, 1, 1)
+
+
 def test_a_watched_story_with_no_match_is_absent():
     got = metrics.watched([("Kyiv under attack", "a"), ("Monsoon floods Kerala", "c")])
     assert "flydubai" not in got and "ukraine_war" in got
@@ -80,6 +85,18 @@ async def test_orders_either_side_of_the_attach_line_count_a_split(monkeypatch, 
     _readings(monkeypatch, 0.9, 0.7)
     await _judge()
     assert counted == ["escalate.read", "escalate.order_split"]
+
+
+async def test_a_reading_exactly_at_the_line_is_above_it(monkeypatch, counted):
+    _readings(monkeypatch, 0.8, 0.7)
+    await _judge()
+    assert counted == ["escalate.read", "escalate.order_split"]
+
+
+async def test_a_reading_at_the_line_beside_one_above_is_no_split(monkeypatch, counted):
+    _readings(monkeypatch, 0.8, 0.85)
+    await _judge()
+    assert counted == ["escalate.read"]
 
 
 async def test_orders_on_one_side_count_a_read_only(monkeypatch, counted):
@@ -152,11 +169,11 @@ class _Seed:
         await self.s.execute(text("INSERT INTO event_match_verdicts (article_id, event_id, noul, gist_distance, model, mode) "
                                   "VALUES (:a, :e, :n, 0.05, 'test', :m)"), {"a": article, "e": event, "n": noul, "m": mode})
 
-    async def story(self, *events: uuid.UUID) -> uuid.UUID:
+    async def story(self, *events: uuid.UUID, status: str = "active") -> uuid.UUID:
         sid = uuid.uuid4()
         await self.s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, status) '
-                                  "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, 'shadow')"),
-                             {"i": sid, "sl": f"q-{sid.hex[:12]}"})
+                                  "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, :st)"),
+                             {"i": sid, "sl": f"q-{sid.hex[:12]}", "st": status})
         for e in events:
             await self.s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
                                  {"e": e, "s": sid})
@@ -202,13 +219,27 @@ async def seeded(fresh_redis):  # noqa: F811
         await seed.record(_at(D7, 12), merged_into=y1, founder=False)  # merged: counted
         _, f4 = await seed.record(_at(D7, 12))
         await seed.verdict(f4, y_old, floor + 0.1)  # its twin is outside the window: not counted
-        # fragmentation, 9 May: three Ukraine records in two stories.
+        _, f5 = await seed.record(_at(D7, 13))
+        await seed.verdict(f5, y1, floor)  # exactly at the floor: counted
+        # 8 May: the earlier record folded into the later one (more publishers). One copy, not two.
+        s8, fs8 = await seed.record(_at(D8, 5))
+        await seed.record(_at(D8, 1), merged_into=s8, founder=False)
+        await seed.verdict(fs8, seed.events[-1], floor + 0.05)
+        # fragmentation, 9 May: five Ukraine records, two in one served story, one in another,
+        # one in no story, one only in a story readers are not served.
         k = [(await seed.record(_at(D9, h), title=t))[0]
-             for h, t in ((8, "Kyiv under attack"), (9, "Kyiv sirens again"), (10, "Zelensky meets envoys"))]
+             for h, t in ((8, "Kyiv under attack"), (9, "Kyiv sirens again"), (10, "Zelensky meets envoys"),
+                          (11, "Kyiv counts the damage"), (12, "Kremlin answers"))]
         await seed.story(k[0], k[1])
         await seed.story(k[2])
+        await seed.story(k[4], status="shadow")
+        # The day boundary: a merge at the last second of 9 May (no pair verdict asked that day,
+        # but a merge is never hidden), and a copy at the first second of 10 May.
+        await seed.record(datetime(2031, 5, 9, 23, 59, 59, tzinfo=UTC), merged_into=y1, founder=False)
+        _, fz = await seed.record(_at(TODAY, 0))
+        await seed.verdict(fz, k[0], floor + 0.05)
         # cost_per_article: 6 May has articles and no ledger; 7 May both; 8 May a ledger and no article.
-        for f in (_at(D6), _at(D6), *(_at(D7, h) for h in (1, 2, 3, 4))):
+        for f in (_at(D6), datetime(2031, 5, 6, 23, 59, 59, tzinfo=UTC), *(_at(D7, h) for h in (0, 1, 2, 3))):
             await seed.article(f)
     await spend.record("extract", "m", cost=0.5, when=_at(D7))
     await spend.record("extract", "m", cost=0.2, when=_at(D8))
@@ -237,8 +268,23 @@ def _nums(point: dict) -> tuple:
 async def test_copies_found_counts_copies_and_merges_and_nothing_on_a_day_the_pass_did_not_run(seeded):
     got = _figure(await metrics.quality(5, TODAY), "copies_found")
     assert got["floor"] == get_settings().prism_event_verify_min
-    assert _nums(_day(got, D7)) == (2, 4, 0.5)  # r1 and the merged record; not r2 (other order low), not r4 (84 h)
-    assert _nums(_day(got, D6)) == (None, None, None)  # no pair verdict asked by that day's records
+    # r1, the merged record and r5 (at the floor); not r2 (other order low), not r4 (84 h)
+    assert _nums(_day(got, D7)) == (3, 5, 0.6)
+    assert _nums(_day(got, D6)) == (None, None, None)  # no pair verdict asked, and nothing merged
+
+
+@ON_ONE_LOOP
+async def test_a_record_folded_into_a_later_one_is_one_copy_not_two(seeded):
+    got = _figure(await metrics.quality(5, TODAY), "copies_found")
+    assert _nums(_day(got, D8)) == (1, 2, 0.5)
+
+
+@ON_ONE_LOOP
+async def test_a_merge_is_counted_on_a_day_no_pair_was_asked_and_days_split_at_utc_midnight(seeded):
+    got = _figure(await metrics.quality(5, TODAY), "copies_found")
+    assert _nums(_day(got, D9)) == (1, 6, 0.167)  # five Ukraine records and the 23:59:59 merge
+    assert _nums(_day(got, TODAY)) == (1, 1, 1.0)  # the 00:00:00 copy
+    assert "any earlier day" in got["note"]
 
 
 @ON_ONE_LOOP
@@ -254,8 +300,9 @@ def test_the_copy_window_is_the_merge_pass_own():
 @ON_ONE_LOOP
 async def test_cost_per_article_is_null_where_the_ledger_is_absent_never_zero(seeded):
     got = _figure(await metrics.quality(5, TODAY), "cost_per_article")
-    assert _nums(_day(got, D7)) == (0.5, 4, 0.125)
+    assert _nums(_day(got, D7)) == (0.5, 4, 0.125)  # 00:00:00 to 03:00; not the 23:59:59 one before
     assert _nums(_day(got, D6)) == (None, None, None)  # articles, but no ledger
+    assert "fetched earlier" in got["note"]
     assert _nums(_day(got, D8)) == (0.2, 0, None)  # a ledger, no article
 
 
@@ -269,9 +316,12 @@ async def test_order_split_reads_the_counters_and_a_day_without_them_is_null(see
 
 @ON_ONE_LOOP
 async def test_fragmentation_counts_a_watched_story_split_over_two(seeded):
-    got = {w["name"]: w for w in _figure(await metrics.quality(5, TODAY), "fragmentation")["watched"]}
+    figure = _figure(await metrics.quality(5, TODAY), "fragmentation")
+    assert "largest story" in figure["label"]
+    got = {w["name"]: w for w in figure["watched"]}
     ukraine = _day(got["ukraine_war"], D9)
-    assert (*_nums(ukraine), ukraine["stories"]) == (2, 3, 0.667, 2)
+    # five matched; the unplaced one and the one only in an unserved story are in no story
+    assert (*_nums(ukraine), ukraine["stories"]) == (2, 5, 0.4, 2)
     assert _nums(_day(got["flydubai"], D9)) == (None, 0, None)
 
 

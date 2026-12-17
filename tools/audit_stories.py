@@ -68,7 +68,9 @@ async def main(argv: list[str] | None = None) -> int:
         print(f"  [{len(mem):3d}] {name[:80]}\n        " + " · ".join(f"{f} {n}" for f, n in facets.most_common()))
     print("\nWATCHED (share of the matching records in their largest story)")
     for name, (n, stories, largest) in watched([(r.title, r.story_id) for r in rows], watch).items():
-        print(f"  {name:12s} {n:4d} records in {stories:3d} stories; largest holds {largest / n:.0%}")
+        big = collections.Counter(r.story_id for r in rows if watched([(r.title, None)], {name: watch[name]})).most_common(1)[0][0]
+        print(f"  {name:12s} {n:4d} records in {stories:3d} stories; largest holds {largest / n:.0%} "
+              f"(story size {len(members[big])})")
     attaches = [r for r in rows if not r.is_anchor and r.noul is not None]
     random.seed(7)
     sample = random.sample(attaches, min(args.sample, len(attaches)))

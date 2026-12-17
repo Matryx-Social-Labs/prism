@@ -630,14 +630,16 @@ NOT_IRAN_WAR = r"kabaddi|irani cup|bus crash|lashes|malware|kiran|asian games|fl
 
 def watched(rows: Iterable[tuple[str | None, Any]], watch: dict[str, str] = WATCH) -> dict[str, tuple[int, int, int]]:
     """{name: (records matched, stories they sit in, records in the largest)} over
-    rows of (title, story_id); a name nothing matched is absent."""
+    rows of (title, story_id); a story_id of None is a record in no story, matched
+    but never a story. A name nothing matched is absent."""
     rows = [(t or "", story) for t, story in rows]
     out = {}
     for name, rx in watch.items():
-        counts = Counter(story for t, story in rows if re.search(rx, t, re.I)
-                         and not (name == "iran_war" and re.search(NOT_IRAN_WAR, t, re.I)))
-        if counts:
-            out[name] = (counts.total(), len(counts), counts.most_common(1)[0][1])
+        hits = [story for t, story in rows if re.search(rx, t, re.I)
+                and not (name == "iran_war" and re.search(NOT_IRAN_WAR, t, re.I))]
+        if hits:
+            placed = Counter(story for story in hits if story is not None)
+            out[name] = (len(hits), len(placed), max(placed.values(), default=0))
     return out
 
 
@@ -652,27 +654,30 @@ QUALITY_FIGURES = (
     {"key": "cost_per_article", "label": "Model cost per article", "unit": "usd",
      "source": "spend ledger (Redis, per UTC day) · articles.fetched_at",
      "note": "All model spend the ledger recorded that day, every stage and refused calls included, over the "
-             "articles fetched that day; a call with no price is recorded at $0, so this is a lower bound, and it "
-             "does not say which stage the money went to."},
+             "articles fetched that day; a call with no price is recorded at $0, so this is a lower bound, a day's "
+             "spend includes work on articles fetched earlier (late stages, backfills, work that is not per "
+             "article), and it does not say which stage the money went to."},
     {"key": "copies_found", "label": "copies the judges found", "unit": "ratio",
      "source": "events · event_memberships · event_match_verdicts",
      "note": "Records first seen that day that were merged into another, or whose founding report the judge read "
              "as the same happening as a record first seen up to 72 hours before (the lower of both orders when "
              "both were asked, at or above the floor), over all records first seen that day; it counts only pairs "
              "the judges were asked about, so it is not the duplicate rate: copies the candidate search never "
-             "reached, most cross-language ones among them, are not counted, and the last two days are still "
-             "being judged."},
+             "reached, most cross-language ones among them, are not counted; the last two days are still being "
+             "judged, and since a merge (a repair tool's included) has no 72-hour limit, any earlier day can "
+             "still move."},
     {"key": "order_split", "label": "Re-reads whose two orders disagree", "unit": "ratio",
      "source": "timings counters escalate.read and escalate.order_split (Redis, per UTC day)",
      "note": "Of the escalation re-reads that day, which read a report and a record in both orders, those whose "
              "two readings fell on opposite sides of the attach line; it does not measure the first reading, the "
              "story judge, or a disagreement that stays on one side of the line."},
-    {"key": "fragmentation", "label": "Watched stories split across stories", "unit": "ratio",
-     "source": "story_events · stories · events.title",
-     "note": "For each watched story (a title pattern from the October 2026 watch list), the records first seen "
-             "that day whose title matches, the stories they sit in, and how many sit in the largest; it is read "
-             "as of now, not as a reader saw it that day, and it does not see splits across days or records the "
-             "pattern misses or wrongly catches."},
+    {"key": "fragmentation", "label": "Share of a watched story's records in its largest story", "unit": "ratio",
+     "source": "events.title · story_events · stories (served only)",
+     "note": "For each watched story (a title pattern from the October 2026 watch list), the share of the records "
+             "first seen that day whose title matches that sit in the one story holding most of them (1 means not "
+             "split; a record in no story, or only in a story readers are not served, counts in n and in no "
+             "story); it is read as of now, not as a reader saw it that day, and it does not see splits across "
+             "days or records the pattern misses or wrongly catches."},
 )
 COPIES_SQL = f"""
 WITH r AS (
@@ -685,7 +690,9 @@ WITH r AS (
 SELECT {UTC_DAY.format(col="r.first_seen_at")} AS d, count(*) AS n,
        count(*) FILTER (WHERE r.merged_into IS NOT NULL OR EXISTS (
            SELECT 1 FROM event_match_verdicts v JOIN events y ON y.id = v.event_id
-           WHERE v.article_id = r.founder AND v.noul >= :floor
+           -- not a record folded into r itself: counted once, through its own merged_into (chains are
+           -- flattened to the survivor, correlation/merge.apply)
+           WHERE v.article_id = r.founder AND v.noul >= :floor AND y.merged_into IS DISTINCT FROM r.id
              AND y.first_seen_at >= r.first_seen_at - CAST(:window AS interval) AND y.first_seen_at < r.first_seen_at
              -- asked both ways, the lower counts (correlation/merge._known)
              AND coalesce((SELECT min(w.noul) FROM event_match_verdicts w
@@ -694,11 +701,12 @@ SELECT {UTC_DAY.format(col="r.first_seen_at")} AS d, count(*) AS n,
        bool_or(EXISTS (SELECT 1 FROM event_match_verdicts p WHERE p.article_id = r.founder AND p.mode = 'pair')) AS ran
 FROM r GROUP BY 1"""
 FRAGMENTS_SQL = f"""
-SELECT {UTC_DAY.format(col="e.first_seen_at")} AS d, e.title, se.story_id
-FROM story_events se
-JOIN stories st ON st.id = se.story_id AND st.merged_into IS NULL
-JOIN events e ON e.id = se.event_id AND e.merged_into IS NULL
-WHERE e.last_updated_at >= :a AND e.first_seen_at >= :a AND e.first_seen_at < :b"""
+SELECT {UTC_DAY.format(col="e.first_seen_at")} AS d, e.title, st.id AS story_id
+FROM events e
+LEFT JOIN story_events se ON se.event_id = e.id
+-- served stories only (the reader's queries skip shadow ones); a record in none is in no story
+LEFT JOIN stories st ON st.id = se.story_id AND st.merged_into IS NULL AND st.status <> 'shadow'
+WHERE e.merged_into IS NULL AND e.last_updated_at >= :a AND e.first_seen_at >= :a AND e.first_seen_at < :b"""
 
 
 def _point(d: date, num: float | None, n: int | None, digits: int = 3) -> dict[str, Any]:
@@ -729,7 +737,8 @@ async def _copies(ds: list[date]) -> dict[str, Any]:
                                                  {**_bounds(ds), "floor": floor, "window": COPY_WINDOW})).all()}
     late = ds[-1] - timedelta(days=1)  # the merge pass looks back two days: these may still change
     return {"floor": floor, "days": [
-        {**(_point(d, r.num, r.n) if (r := rows.get(d)) and r.ran else _point(d, None, None)),
+        # Null only when the pass asked nothing that day and nothing was merged: a merge is never hidden.
+        {**(_point(d, r.num, r.n) if (r := rows.get(d)) and (r.ran or r.num) else _point(d, None, None)),
          **({"provisional": True} if d >= late else {})} for d in ds]}
 
 
@@ -744,7 +753,10 @@ async def _fragmentation(ds: list[date]) -> dict[str, Any]:
     async with session_scope(QUALITY_TIMEOUT) as s:
         rows = (await s.execute(text(FRAGMENTS_SQL), _bounds(ds))).all()
     # The regexes run here: the watch list's \b is a backspace in a Postgres regex.
-    by_day = {d: watched((r.title, r.story_id) for r in rows if r.d == d) for d in ds}
+    titles: dict[date, list] = {}
+    for r in rows:
+        titles.setdefault(r.d, []).append((r.title, r.story_id))
+    by_day = {d: watched(titles.get(d, ())) for d in ds}
 
     def point(d: date, got: tuple[int, int, int] | None) -> dict[str, Any]:
         n, stories, largest = got or (0, 0, None)
