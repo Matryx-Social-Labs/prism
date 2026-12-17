@@ -65,11 +65,10 @@ def test_a_model_named_twice_is_run_twice_under_its_own_label():
                                                                ("g/flash#2", "g/flash")]
 
 
-def test_provider_pins_parse_and_refuse_a_spec_without_a_model():
-    assert bake.provider_pins(["o/luna=openai/flex", "z/glm=fireworks/flex, z-ai"]) == {
-        "o/luna": ["openai/flex"], "z/glm": ["fireworks/flex", "z-ai"]}
+def test_a_provider_pin_parses_and_a_spec_without_a_model_is_a_usage_error():
+    assert bake.provider_pin("z/glm=fireworks/flex, z-ai") == ("z/glm", ["fireworks/flex", "z-ai"])
     with pytest.raises(argparse.ArgumentTypeError):
-        bake.provider_pins(["openai/flex"])
+        bake.provider_pin("openai/flex")
 
 
 def test_the_budget_counts_every_models_calls_in_the_folder(tmp_path):
@@ -101,7 +100,7 @@ def test_the_fallback_model_is_off_while_the_bakeoff_runs(tmp_path, monkeypatch)
     monkeypatch.setattr(get_settings(), "prism_model_fallback", "z-ai/glm-5.3-flash")
     monkeypatch.setattr(get_settings(), "prism_extract_providers", "google-ai-studio/flex")
     inc = get_settings().prism_model_extract
-    args = argparse.Namespace(dir=tmp_path, models=[inc, "o/luna", inc], provider=["o/luna=openai/flex"],
+    args = argparse.Namespace(dir=tmp_path, models=[inc, "o/luna", inc], provider=[("o/luna", ["openai/flex"])],
                               budget=1.0, ceiling=0.01, concurrency=2, languages=None)
     assert asyncio.run(bake.run(args)) == 0
     assert seen == [(inc, ["google-ai-studio/flex"], "", ["off"]), ("o/luna", ["openai/flex"], "", ["off"]),
@@ -109,17 +108,37 @@ def test_the_fallback_model_is_off_while_the_bakeoff_runs(tmp_path, monkeypatch)
     assert get_settings().prism_model_fallback == "z-ai/glm-5.3-flash"  # put back afterwards
 
 
-def test_run_refuses_unless_the_incumbent_comes_first(tmp_path, monkeypatch):
-    """Every agreement figure is read against the incumbent: a candidate first would compare to nothing."""
+def test_run_refuses_a_candidate_without_a_pinned_endpoint(tmp_path, monkeypatch):
+    """Unpinned, OpenRouter picks any host: GLM's differ 4x in price, Haiku's Bedrock hosts have no
+    structured output — a schema failure would be the host's, not the model's."""
     monkeypatch.setattr(get_settings(), "openrouter_api_key", "k")
     monkeypatch.setattr(bake, "execute", pytest.fail)
-    args = argparse.Namespace(dir=tmp_path, models=["o/luna"], provider=None, budget=1.0, ceiling=0.01,
+    inc = get_settings().prism_model_extract
+    args = argparse.Namespace(dir=tmp_path, models=[inc, "a/haiku"], provider=None, budget=1.0, ceiling=0.01,
                               concurrency=1, languages=None)
     assert asyncio.run(bake.run(args)) == 2
 
 
+def test_run_refuses_unless_the_incumbent_comes_first(tmp_path, monkeypatch):
+    """Every agreement figure is read against the incumbent: a candidate first would compare to nothing."""
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "k")
+    monkeypatch.setattr(bake, "execute", pytest.fail)
+    args = argparse.Namespace(dir=tmp_path, models=["o/luna"], provider=[("o/luna", ["openai/flex"])], budget=1.0,
+                              ceiling=0.01, concurrency=1, languages=None)
+    assert asyncio.run(bake.run(args)) == 2
+
+
 def _call(article: str, claims: list[dict], ok: bool = True) -> dict:
-    return {"article": article, "ok": ok, "output": {"shared": {"claims": claims}} if ok else None}
+    shared = {"headline_summary": "S.", "claims": [{"claim_text": c["quote_text"], **c} for c in claims]}
+    return {"article": article, "ok": ok, "output": {"shared": shared} if ok else None}
+
+
+ARTS = {
+    "art-1": {"language": "en", "text": 'M. Vijay Bhaskar said: "A preliminary report has already been submitted to '
+                                        'the government and a final one follows." Anita Dipke said nothing.'},
+    "art-2": {"language": "en", "text": "x"},
+    "art-3": {"language": "en", "text": "x"},
+}
 
 
 GOLD = {
@@ -130,24 +149,41 @@ GOLD = {
 }
 
 
-def test_gold_counts_a_quote_found_with_its_speaker_and_only_articles_this_model_answered():
+QUOTE = "A preliminary report has already been submitted to the government and a final one follows."
+
+
+def test_gold_counts_a_kept_quote_with_its_speaker_and_a_failed_call_as_a_miss():
     calls = [
-        _call("art-1", [{"speaker": "Vijay Bhaskar", "quote_text": "A preliminary report has  already been submitted to "
-                                                                    "the Government and a final one follows."}]),
-        _call("art-2", [], ok=False),  # failed: its gold item is not in n
+        _call("art-1", [{"speaker": "Vijay Bhaskar", "quote_text": QUOTE}]),
+        _call("art-2", [], ok=False),  # a refusal is a miss, not a smaller n
     ]
-    assert bake.gold_found(calls, GOLD) == (1, 2)
+    assert bake.gold_found(calls, GOLD, ARTS) == (1, 1, 3)
 
 
-def test_gold_does_not_count_the_right_words_under_the_wrong_speaker():
-    calls = [_call("art-1", [{"speaker": "Anita Dipke", "quote_text": "A preliminary report has already been "
-                                                                       "submitted to the government and a final"}])]
-    assert bake.gold_found(calls, GOLD) == (0, 2)
+def test_gold_counts_the_words_under_the_wrong_speaker_as_found_but_not_attributed():
+    calls = [_call("art-1", [{"speaker": "Anita Dipke", "quote_text": QUOTE}])]
+    assert bake.gold_found(calls, GOLD, ARTS) == (1, 0, 2)
+
+
+def test_gold_does_not_count_a_quote_verify_claims_would_drop():
+    """Production never shows a span that is not in the article: proposing it is not finding it."""
+    calls = [_call("art-1", [{"speaker": "Vijay Bhaskar", "quote_text": "A preliminary report has already been "
+                                                                         "submitted to the government and a final plan"}])]
+    assert bake.gold_found(calls, GOLD, ARTS) == (0, 0, 2)
 
 
 def test_gold_leaves_out_the_items_the_labellers_said_no_to():
     calls = [_call("art-3", [{"speaker": "Unit 42", "quote_text": "narration, not a quote at all"}])]
-    assert bake.gold_found(calls, GOLD) == (0, 0)
+    assert bake.gold_found(calls, GOLD, ARTS) == (0, 0, 0)
+
+
+def test_a_speaker_matches_on_most_of_its_name_and_keeps_indic_vowel_signs():
+    assert bake.same_speaker("senior forest official", "a senior forest official")
+    assert bake.same_speaker("M. Vijay Bhaskar", "Vijay Bhaskar")
+    assert not bake.same_speaker("Delhi Government", "Delhi Police")
+    assert bake.same_speaker("सिद्धारमैया", "मुख्यमंत्री सिद्धारमैया")
+    assert not bake.same_speaker("सिद्धारमैया", "सिद्धू")
+    assert not bake.same_speaker("सिद्धारमैया", "रमेश")  # with its vowel signs gone both hold "रम"
 
 
 def test_monthly_weights_each_language_by_production_share_not_the_sample_share():
@@ -165,6 +201,7 @@ def test_monthly_spreads_over_the_measured_languages_only_and_is_none_without_an
 def test_cosine():
     assert bake.cosine([1.0, 0.0], [1.0, 0.0]) == pytest.approx(1.0)
     assert bake.cosine([1.0, 0.0], [0.0, 2.0]) == pytest.approx(0.0)
+    assert bake.cosine([0.0, 0.0], [1.0, 0.0]) == 0.0
 
 
 def _row(article: str, lang: str, names: list[str], cost: float, *, ok: bool = True, error: str | None = None) -> dict:
@@ -186,8 +223,8 @@ def test_report_reads_every_model_against_the_incumbent_and_prices_the_mix(tmp_p
     files = {
         inc: [_row("a1", "en", ["Kerala", "Idukki"], 0.002), _row("a2", "hi", ["Kerala"], 0.004)],
         f"{inc}#2": [_row("a1", "en", ["Kerala", "Idukki"], 0.002), _row("a2", "hi", ["Kerala"], 0.004)],
-        "o/luna": [_row("a1", "en", ["Kerala"], 0.001),
-                   _row("a2", "hi", [], 0.001, ok=False, error="LlmContentBlocked: o/luna refused")],
+        "a/haiku": [_row("a1", "en", ["Kerala"], 0.001),
+                   _row("a2", "hi", [], 0.001, ok=False, error="LlmContentBlocked: a/haiku refused")],
     }
     for label, rows in files.items():
         bake.calls_path(tmp_path, label).write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -195,12 +232,42 @@ def test_report_reads_every_model_against_the_incumbent_and_prices_the_mix(tmp_p
     out = capsys.readouterr().out
     assert "gist cosine left out" in out
     quality = [ln.strip() for ln in out.splitlines() if "jaccard" in ln]
-    luna = [ln for ln in quality if ln.startswith("all  o/luna")][0]
-    assert "refused 1 of 2" in luna and "jaccard 0.500 (n=1)" in luna
+    haiku = [ln for ln in quality if ln.startswith("all  a/haiku")][0]
+    assert "refused 1 of 2" in haiku and "jaccard 0.500 (n=1)" in haiku and "USD/art 0.00100 (n=1)" in haiku  # the refusal is left out of cost
     floor = [ln for ln in quality if ln.startswith(f"all  {inc}#2")][0]
     assert "jaccard 1.000 (n=2)" in floor
     own = [ln for ln in quality if ln.startswith(f"all  {inc} ")][0]
     assert "jaccard -" in own  # the incumbent is not scored against itself
-    money = [ln for ln in out.splitlines() if ln.strip().startswith("o/luna") and "/day" in ln][0]
-    # luna: 0.001 an article in both languages; incumbent 0.9 * 0.002 + 0.1 * 0.004 = 0.0022 -> 330 vs 150 a month at 5k
-    assert "5,000/day 150.00" in money and "vs incumbent -180.00" in money
+    money = [ln for ln in out.splitlines() if ln.strip().startswith("a/haiku") and "/day" in ln][0]
+    # haiku (sorts before the incumbent): 0.001 an article in both languages; incumbent 0.9 * 0.002 + 0.1 * 0.004 = 0.0022 -> 330 vs 150 a month at 5k
+    assert "5,000/day 150.00" in money and "vs incumbent -180.00" in money and "left out 1 of 2" in money
+
+
+def test_report_scores_gist_agreement_with_the_embedder(tmp_path, monkeypatch, capsys):
+    import common.embeddings
+
+    inc = get_settings().prism_model_extract
+    arts = [{"id": "a1", "language": "en", "stratum": "sample", "title": "t", "text": "x"}]
+    (tmp_path / "articles.jsonl").write_text(json.dumps(arts[0]) + "\n")
+    (tmp_path / "mix.json").write_text(json.dumps({"languages": {"en": 1}}))
+    same, other = _row("a1", "en", ["K"], 0.001), _row("a1", "en", ["K"], 0.001)
+    other["output"]["shared"]["headline_summary"] = "Something else entirely."
+    for label, row in ((inc, same), (f"{inc}#2", same), ("o/luna", other)):
+        bake.calls_path(tmp_path, label).write_text(json.dumps(row) + "\n")
+    vec = {"Gates opened at dawn.": [1.0, 0.0], "Something else entirely.": [0.0, 1.0]}
+    monkeypatch.setattr(common.embeddings, "embed_texts_sync",
+                        lambda texts: [vec[t.split(". ", 1)[1]] for t in texts])
+    assert bake.report(tmp_path) == 0
+    quality = [ln.strip() for ln in capsys.readouterr().out.splitlines() if "gist cos" in ln]
+    assert "gist cos 1.000 (n=1)" in [ln for ln in quality if ln.startswith(f"all  {inc}#2")][0]
+    assert "gist cos 0.000 (n=1)" in [ln for ln in quality if ln.startswith("all  o/luna")][0]
+
+
+def test_report_refuses_when_the_incumbent_never_ran(tmp_path, monkeypatch):
+    """Otherwise every agreement figure prints "-" and reads as "nothing to compare"."""
+    (tmp_path / "articles.jsonl").write_text(json.dumps({"id": "a1", "language": "en", "stratum": "sample",
+                                                         "title": "t", "text": "x"}) + "\n")
+    (tmp_path / "mix.json").write_text(json.dumps({"languages": {"en": 1}}))
+    bake.calls_path(tmp_path, "o/luna").write_text(json.dumps(_row("a1", "en", [], 0.001)) + "\n")
+    with pytest.raises(SystemExit, match="incumbent"):
+        bake.report(tmp_path)

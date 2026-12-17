@@ -17,17 +17,20 @@ answer to the same article on the same day:
              (59 September claims, mostly English: never read per language)
   tokens     prompt, cached, output and USD per call, from each call's own usage (bench report tables)
   monthly    USD a month at 5k and 50k articles a day, the language mix weighted by production's own
-             14-day counts (the sample is equal parts per language; production is not)
+             14-day counts of >=120-word articles (the sample is equal parts per language; production is
+             not); refusals and unanswered calls are left out of cost and counted beside it
 
   set -a; . ~/prism-program/secrets/prod-ro.env; set +a      # PROD_RO_DATABASE_URL, the read-only role
   uv run python -m tools.bakeoff_extract sample --per-language 75 --languages en hi kn ta te bn mr ml
   uv run python -m tools.bakeoff_extract run --budget 5 \
       --models google/gemini-3.1-flash-lite openai/gpt-6-luna anthropic/claude-haiku-5.5 \
-               google/gemini-3.1-flash-lite --provider openai/gpt-6-luna=openai/flex
+               google/gemini-3.1-flash-lite \
+      --provider openai/gpt-6-luna=openai/flex anthropic/claude-haiku-5.5=anthropic
   uv run python -m tools.bakeoff_extract report
 
 `--models` starts with the incumbent (PRISM_MODEL_EXTRACT, which keeps PRISM_EXTRACT_PROVIDERS' pin);
-naming it again, last, runs the noise floor. `--budget` is USD for the whole folder, every model's
+naming it again, last, runs the noise floor. Every candidate is pinned to one endpoint with `--provider`
+(the calls table prints which provider served each call: OpenRouter may still fall back to another). `--budget` is USD for the whole folder, every model's
 earlier calls included. The sample comes from production (the local database is synthetic): articles
 fetched in the last 14 days with at least 120 words, equal parts per language, each language spread
 over its outlets and then over its short, middle and long thirds; plus the gold-claim articles.
@@ -47,6 +50,7 @@ import math
 import random
 import re
 import sys
+import unicodedata
 from collections import Counter
 from datetime import UTC, datetime
 from itertools import zip_longest
@@ -152,9 +156,10 @@ async def sample(per_language: int, languages: list[str], seed: int, out_dir: Pa
     try:
         cands = [dict(r) for r in await conn.fetch(CANDIDATES, DAYS)]
         picked = pick(cands, per_language, languages, seed)
-        gold_ids = sorted({c[0] for c in gold_claims.CLAIMS.values()})
-        texts = {r["id"]: dict(r) for r in await conn.fetch(TEXTS, [r["id"] for r in picked] + gold_ids,
-                                                             MAX_EXTRACT_CHARS)}
+        drawn = {r["id"] for r in picked}
+        # A gold article drawn into the sample stays one row: the report scores gold claims by article id.
+        gold_ids = sorted({c[0] for c in gold_claims.CLAIMS.values()} - drawn)
+        texts = {r["id"]: dict(r) for r in await conn.fetch(TEXTS, sorted(drawn) + gold_ids, MAX_EXTRACT_CHARS)}
     finally:
         await conn.close()
     rows = [{**_article(texts[r["id"]]), "stratum": "sample", "words": r["words"]} for r in picked
@@ -163,11 +168,12 @@ async def sample(per_language: int, languages: list[str], seed: int, out_dir: Pa
     if not any(r["stratum"] == "sample" for r in rows):
         raise SystemExit(f"no article drawn ({len(cands)} candidates in {DAYS} days): nothing written")
     _append(out_dir / "articles.jsonl", rows)
-    mix = Counter(r["language"] for r in cands)
+    mix = Counter(r["language"] for r in cands if r["language"])
     (out_dir / "mix.json").write_text(json.dumps({"days": DAYS, "drawn_at": datetime.now(UTC).isoformat(
         timespec="seconds"), "seed": seed, "languages": dict(mix.most_common())}, indent=1))
     print(f"  {len(cands)} candidates in {DAYS} days; drew {dict(Counter(r['language'] for r in rows if r['stratum'] == 'sample'))}")
-    print(f"  gold-claim articles still in production: {sum(r['stratum'] == 'gold' for r in rows)} of {len(gold_ids)}")
+    print(f"  gold-claim articles still in production (beside any drawn): {sum(r['stratum'] == 'gold' for r in rows)} "
+          f"of {len(gold_ids)}")
     return 0
 
 
@@ -190,14 +196,13 @@ def labelled(models: list[str]) -> list[tuple[str, str]]:
     return out
 
 
-def provider_pins(specs: list[str]) -> dict[str, list[str]]:
-    out = {}
-    for spec in specs:
-        model, sep, tags = spec.partition("=")
-        if not sep or not model.strip() or not tags.strip():
-            raise argparse.ArgumentTypeError(f"{spec!r} is not model=provider[,provider]")
-        out[model.strip()] = [t.strip() for t in tags.split(",") if t.strip()]
-    return out
+def provider_pin(spec: str) -> tuple[str, list[str]]:
+    """argparse type= for --provider: model=provider[,provider]."""
+    model, sep, tags = spec.partition("=")
+    pins = [t.strip() for t in tags.split(",") if t.strip()]
+    if not sep or not model.strip() or not pins:
+        raise argparse.ArgumentTypeError(f"{spec!r} is not model=provider[,provider]")
+    return model.strip(), pins
 
 
 def calls_path(out_dir: Path, label: str) -> Path:
@@ -221,14 +226,19 @@ async def run(args: argparse.Namespace) -> int:
     if args.models[0] != s.prism_model_extract:
         print(f"  --models must start with the incumbent, PRISM_MODEL_EXTRACT ({s.prism_model_extract})")
         return 2
-    articles = [a for a in _read(args.dir / "articles.jsonl") if not args.languages or a["language"] in args.languages]
-    pins = provider_pins(args.provider or [])
+    pins = dict(args.provider or [])
     production_pin = [p.strip() for p in s.prism_extract_providers.split(",") if p.strip()] or None
+    # Unpinned, OpenRouter picks any host: prices differ 4x between GLM's, and Haiku's Bedrock hosts have
+    # no structured output, so a schema failure would be the host's and not the model's.
+    if unpinned := sorted({m for m in args.models if m != s.prism_model_extract and m not in pins}):
+        print(f"  pin every candidate to one endpoint with --provider model=tag: {unpinned}")
+        return 2
+    articles = [a for a in _read(args.dir / "articles.jsonl") if not args.languages or a["language"] in args.languages]
     fallback, s.prism_model_fallback = s.prism_model_fallback, ""  # a refusal reaches the table as a refusal
     try:
         for label, model in labelled(args.models):
             path = calls_path(args.dir, label)
-            providers = pins.get(model) or (production_pin if model == s.prism_model_extract else None)
+            providers = pins.get(model) or production_pin
             runner = Runner(path, model, providers, args.budget, args.ceiling,
                             spent=spent_elsewhere(args.dir, path, args.ceiling))
             print(f"  {label} on {providers or 'any provider'}")
@@ -246,30 +256,44 @@ async def run(args: argparse.Namespace) -> int:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
-    return sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))
+    norm = math.hypot(*a) * math.hypot(*b)
+    return sum(x * y for x, y in zip(a, b, strict=True)) / norm if norm else 0.0
 
 
 def _norm(s: str) -> str:
-    return " ".join(re.sub(r"[^\w\s]", " ", s.casefold()).split())
+    """Casefolded words with punctuation and symbols spaced out — vowel signs (marks) kept: a regex
+    \\W strips them, and "सिद्धारमैया" would fall apart into one-letter words."""
+    return " ".join("".join(" " if unicodedata.category(ch)[0] in "PSZ" else ch for ch in s.casefold()).split())
 
 
-def _same_speaker(gold: str, said: str) -> bool:
-    return bool({w for w in _norm(gold).split() if len(w) > 2} & set(_norm(said).split()))
+def same_speaker(gold: str, said: str) -> bool:
+    """More than half of the gold name's words (initials left out) appear in the speaker the model wrote:
+    "Delhi Government" is not "Delhi Police"."""
+    words = {w for w in _norm(gold).split() if len(w) > 1}
+    return bool(words) and 2 * len(words & set(_norm(said).split())) > len(words)
 
 
-def gold_found(calls: list[dict], gold: dict) -> tuple[int, int]:
-    """(found, n) over the gold claims the labellers said yes to, on articles this model answered: a claim
-    whose quote holds the gold quote's opening words (the gold text is cut at "[...]") under the same speaker."""
-    answered = {c["article"]: (c["output"]["shared"].get("claims") or []) for c in calls if c["ok"]}
-    k = n = 0
+def gold_found(calls: list[dict], gold: dict, articles: dict[str, dict]) -> tuple[int, int, int]:
+    """(found, found under the same speaker, n) over the gold claims the labellers said yes to, on every
+    article this model was called on — a failed call is a miss, not a smaller n. Found: a claim
+    verify_claims keeps whose quote holds the gold quote's opening words (the gold text is cut at "[...]")."""
+    from enrichment.claims import verify_claims
+    from tools.bench_extract_facts_report import _shared_of
+
+    kept: dict[str, list] = {}
+    for c in calls:
+        art = articles[c["article"]]
+        kept[c["article"]] = verify_claims(_shared_of(c).claims, art["text"] or "", art["language"])[0] if c["ok"] else []
+    k = k_speaker = n = 0
     for article, speaker, quote, attributed, _ in gold.values():
-        if not attributed or article not in answered:
+        opening = _norm(quote.split("[...]")[0])[:40]
+        if not attributed or article not in kept or not opening:
             continue
         n += 1
-        opening = _norm(quote.split("[...]")[0])[:40]
-        k += any(opening in _norm(c.get("quote_text") or "") and _same_speaker(speaker, c.get("speaker") or "")
-                 for c in answered[article])
-    return k, n
+        hits = [c for c in kept[article] if opening in _norm(c.quote_text)]
+        k += bool(hits)
+        k_speaker += any(same_speaker(speaker, c.speaker) for c in hits)
+    return k, k_speaker, n
 
 
 def monthly(cost_by_language: dict[str, float], mix: dict[str, int], per_day: int) -> float | None:
@@ -305,6 +329,8 @@ def _gists(rows: list[dict], articles: dict[str, dict]) -> dict[tuple[str, str],
     texts = {(r["arm"], r["article"]): gist_text(r["output"]["shared"], articles[r["article"]]["title"] or "")
              for r in rows if r["ok"] and r["article"] in articles}
     texts = {k: v for k, v in texts.items() if v}
+    if not texts:
+        return {}
     vectors = embed_texts_sync(list(texts.values()))
     return dict(zip(texts, vectors, strict=True))
 
@@ -327,6 +353,7 @@ def _quality_line(scope: str, label: str, rs: list[dict], inc: dict[str, dict], 
         m["native"] += sum(native_script(c.quote_text) for c in kept)
         mine = slugs(r["output"]["shared"].get("entities"))
         m["entities"] += len(mine)
+        m["native_names"] += sum(native_script(s) for s in mine)
         other = inc.get(r["article"])
         if other is not None and other is not r:
             theirs = slugs(other["output"]["shared"].get("entities"))
@@ -338,13 +365,14 @@ def _quality_line(scope: str, label: str, rs: list[dict], inc: dict[str, dict], 
     n = max(1, len(ok))
     priced = [_cost(r) for r in rs if not _unpriced(r)]
     refused = sum((r["error"] or "").startswith("LlmContentBlocked") for r in rs)
-    mean = lambda v: f"{sum(v) / len(v):.3f} (n={len(v)})" if v else "-"  # noqa: E731
+    mean = lambda v, places=3: f"{sum(v) / len(v):.{places}f} (n={len(v)})" if v else "-"  # noqa: E731
+    secs = [r["secs"] for r in ok]
     return (f"  {scope:4} {label:38} ok {share(len(ok), len(rs))}  refused {share(refused, len(rs))}  "
             f"headline {share(m['headline'], len(ok))}  brief {share(m['brief'], len(ok))}  "
-            f"entities/art {m['entities'] / n:.1f}  jaccard {mean(jacc)}  gist cos {mean(cos)}  "
+            f"entities/art {m['entities'] / n:.1f} in own script {share(m['native_names'], m['entities'])}  jaccard {mean(jacc)}  gist cos {mean(cos)}  "
             f"claims/art {m['claims'] / n:.2f} kept {m['kept'] / n:.2f} not-verbatim {m['not_verbatim'] / n:.2f} "
-            f"native {share(m['native'], m['kept'])}  USD/art {mean(priced)}  "
-            f"secs p50 {pctl([r['secs'] for r in rs], .5)} p95 {pctl([r['secs'] for r in rs], .95)}")
+            f"native {share(m['native'], m['kept'])}  USD/art {mean(priced, 5)}  "
+            f"secs (answered) p50 {pctl(secs, .5)} p95 {pctl(secs, .95)}")
 
 
 def _quality_table(rows: list[dict], articles: dict[str, dict], incumbent: str) -> None:
@@ -352,6 +380,8 @@ def _quality_table(rows: list[dict], articles: dict[str, dict], incumbent: str) 
 
     print(f"\n  QUALITY (stratum sample; agreement against {incumbent} on the same article; "
           f"{incumbent}#2 against it is the noise floor)")
+    if not any(r["arm"] == f"{incumbent}#2" for r in rows):
+        print(f"  NO NOISE FLOOR: {incumbent}#2 did not run; agreement figures have nothing to be read against")
     gists = _gists(rows, articles)
     inc = {r["article"]: r for r in rows if r["arm"] == incumbent and r["ok"]}
     for scope, rs in _scopes(rows):
@@ -360,26 +390,32 @@ def _quality_table(rows: list[dict], articles: dict[str, dict], incumbent: str) 
 
 
 def _money_table(rows: list[dict], mix: dict[str, int], incumbent: str) -> None:
-    from tools.bench_extract_facts_report import _by_arm, _cost, _unpriced
+    from tools.bench_extract_facts_report import _by_arm, _unpriced
 
-    measured = {r["language"] for r in rows}
-    cover = sum(n for lang, n in mix.items() if lang in measured) / max(1, sum(mix.values()))
-    print(f"\n  MONTHLY USD (production's {DAYS}-day language mix over the measured languages, "
-          f"{cover:.0%} of its articles; failed calls' spend included)")
-    base = {}
-    for label, rs in _by_arm(rows).items():
-        by_lang: dict[str, list[float]] = {}
-        for r in rs:
-            if not _unpriced(r):
-                by_lang.setdefault(r["language"], []).append(_cost(r))
-        cost = {lang: sum(v) / len(v) for lang, v in by_lang.items()}
-        figures = {d: monthly(cost, mix, d) for d in PER_DAY}
-        if label == incumbent:
-            base = figures
+    print(f"\n  MONTHLY USD (production's {DAYS}-day mix of >=120-word articles, over the languages each model was "
+          "priced in; answered failures' spend included, refusals and unanswered calls left out and counted)")
+    arms = _by_arm(rows)
+    costs = {label: _costs_by_language(rs) for label, rs in arms.items()}
+    base = {d: monthly(costs[incumbent], mix, d) for d in PER_DAY}
+    total = max(1, sum(mix.values()))
+    for label, rs in arms.items():
+        figures = {d: monthly(costs[label], mix, d) for d in PER_DAY}
         cells = "  ".join(f"{d:,}/day {f:,.2f}" if f is not None else f"{d:,}/day -" for d, f in figures.items())
         delta = "  ".join(f"vs incumbent {f - base[d]:+,.2f}" for d, f in figures.items()
-                          if f is not None and base.get(d) is not None and label != incumbent)
-        print(f"  {label:38} {cells}  {delta}")
+                          if f is not None and base[d] is not None and label != incumbent)
+        cover = sum(n for lang, n in mix.items() if lang in costs[label]) / total
+        print(f"  {label:38} {cells}  {delta}  covers {cover:.0%} of the mix  left out "
+              f"{sum(map(_unpriced, rs))} of {len(rs)}")
+
+
+def _costs_by_language(rs: list[dict]) -> dict[str, float]:
+    from tools.bench_extract_facts_report import _cost, _unpriced
+
+    by_lang: dict[str, list[float]] = {}
+    for r in rs:
+        if not _unpriced(r):
+            by_lang.setdefault(r["language"], []).append(_cost(r))
+    return {lang: sum(v) / len(v) for lang, v in by_lang.items()}
 
 
 def report(out_dir: Path) -> int:
@@ -391,9 +427,14 @@ def report(out_dir: Path) -> int:
     )
 
     articles = {a["id"]: a for a in _read(out_dir / "articles.jsonl")}
+    if not (out_dir / "mix.json").exists():
+        raise SystemExit(f"{out_dir / 'mix.json'} is missing: it is written by `sample`")
     mix = json.loads((out_dir / "mix.json").read_text())["languages"]
     rows = [r for r in _calls(out_dir) if r["article"] in articles]
     incumbent = get_settings().prism_model_extract
+    if not any(r["arm"] == incumbent for r in rows):
+        raise SystemExit(f"no calls for the incumbent PRISM_MODEL_EXTRACT={incumbent}: set it to the model the run "
+                         "started with")
     sample_rows = [r for r in rows if r["stratum"] == "sample"]
     print(f"  {len(rows)} calls over {len(articles)} articles; sample by language "
           f"{dict(Counter(a['language'] for a in articles.values() if a['stratum'] == 'sample'))}")
@@ -402,10 +443,11 @@ def report(out_dir: Path) -> int:
     _tokens_table(sample_rows)
     _cache_table(sample_rows)
     _quality_table(sample_rows, articles, incumbent)
-    print("\n  GOLD CLAIMS (tools/gold_claims, adjudicated; found with the same speaker; all languages together)")
+    print("\n  GOLD CLAIMS (tools/gold_claims, adjudicated; a kept quote holding the gold opening; all languages "
+          "together, never per language; a failed call is a miss)")
     for label in sorted({r["arm"] for r in rows}):
-        k, n = gold_found([r for r in rows if r["arm"] == label and r["stratum"] == "gold"], gold_claims.CLAIMS)
-        print(f"  {label:38} {k} of {n}")
+        k, k_speaker, n = gold_found([r for r in rows if r["arm"] == label], gold_claims.CLAIMS, articles)
+        print(f"  {label:38} found {k} of {n}, under the same speaker {k_speaker} of {n}")
     _money_table(sample_rows, mix, incumbent)
     return 0
 
@@ -419,7 +461,7 @@ def main() -> int:
     s.add_argument("--seed", type=int, default=SEED)
     r = sub.add_parser("run")
     r.add_argument("--models", nargs="+", required=True)
-    r.add_argument("--provider", nargs="*", help="model=provider[,provider]: the OpenRouter endpoint a candidate is pinned to")
+    r.add_argument("--provider", nargs="*", type=provider_pin, help="model=provider[,provider]: the OpenRouter endpoint a candidate is pinned to")
     r.add_argument("--languages", nargs="+")
     r.add_argument("--budget", type=_positive, required=True, help="USD for everything in --dir, every model's earlier calls included")
     r.add_argument("--ceiling", type=_positive, default=0.01, help="USD a failed or unpriced call counts at")
