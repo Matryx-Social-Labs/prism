@@ -279,14 +279,31 @@ def test_two_copies_at_one_masthead_of_two_roots_outside_are_capped_at_one_outle
     assert independent_count([_m("x", uuid.uuid4()), _m("x", uuid.uuid4())]) == 1
 
 
-def test_a_non_english_copy_counts_itself():
+@pytest.mark.parametrize("lang", ["hi", None])
+def test_a_copy_in_an_unlabelled_language_or_none_counts_itself(lang):
     a = _m("a")
-    assert independent_count([a, _m("b", a[0], lang="hi")]) == 2
+    assert independent_count([a, _m("b", a[0], lang=lang)]) == 2
 
 
-def test_a_copy_with_no_language_counts_itself():
+def test_a_root_with_a_hindi_and_an_english_copy_is_two_accounts():
     a = _m("a")
-    assert independent_count([a, _m("b", a[0], lang=None)]) == 2
+    assert independent_count([a, _m("b", a[0], lang="hi"), _m("c", a[0])]) == 2
+
+
+def test_a_root_copied_only_in_hindi_is_keyed_by_its_masthead_beside_its_refile():
+    """The language gate decides which roots are keyed by text, not only which copies fold."""
+    a, x = _m("a"), uuid.uuid4()
+    members = [a, _m("b", a[0], lang="hi"), _m("a"), _m("c", x), _m("d", x)]
+    assert independent_count(members) == 3
+
+
+def test_a_copy_of_a_copy_is_not_expected_from_the_detector_and_counts_two():
+    """Roots have no origin (a star), so the detector never writes this; pinned as it stands."""
+    r = _m("a")
+    x = _m("b", r[0])
+    members = [r, x, _m("c", x[0])]
+    assert independent_count(members) == 2
+    assert 1 <= independent_count(members) <= 3
 
 
 def test_a_mastheads_refile_of_its_own_text_is_one_account():

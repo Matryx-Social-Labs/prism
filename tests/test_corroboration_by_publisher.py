@@ -159,4 +159,3 @@ async def test_a_non_english_copy_counts_itself():
         assert await _counts(eid) == (2, 2), "the copy bar was labelled on English only"
     finally:
         await _drop(eid, srcs, created)
-

@@ -644,7 +644,7 @@ async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
         )
         # A trimmed event's outlets and count (mastheads, as _rebuild_projection
         # counts them), from who is left; the rest of its projection is rebuilt
-        # when its next report arrives. Both drop independent_count: a missing key is unknown.
+        # when its next report arrives.
         await c.execute(
             """UPDATE events e SET projection = (coalesce(e.projection, '{}'::jsonb) - 'independent_count')
                                                 || jsonb_build_object(
@@ -757,7 +757,6 @@ async def drop_cve(c: asyncpg.Connection, *, write: bool) -> None:
         await c.execute(f"DELETE FROM enrichments WHERE article_id IN ({art})")
         for t in _CVE_ARTICLE_CHILDREN:
             await c.execute(f"DELETE FROM {t} WHERE article_id IN ({art})")
-        await c.execute(_DROP_FREED_COUNTS.format(roots=art))
         await c.execute(f"DELETE FROM articles WHERE id IN ({art})")
         await c.execute(f"DELETE FROM raw_items WHERE id IN ({raw})")
         # Now the orphans: events whose every member has just gone.
