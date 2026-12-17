@@ -1436,7 +1436,7 @@ uv run python -m tools.label_qualify --check KEY && uv run python -m tools.label
 runs found in the earlier text (`cont_dup`) is at or above `ORIGIN_MIN_CONTAINMENT`. The bar is **0.7**,
 set from one labelled draw. `PRISM_ORIGIN` is still `off` in production.
 
-**The draw.** `tools/gold_origin.py --sample --days 7 --seed 7`: every article of a seven-day window,
+**The draw.** `python -m tools.gold_origin --sample --days 7 --seed 7`: every article of a seven-day window,
 the pipeline's own candidate query as of the moment each was read, cross-publisher pairs only, 172 pairs
 drawn by fixed bands of `cont_dup` (plus a templated and a short-inside-long stratum). Two model readers
 labelled blind (Opus; Sonnet with A and B swapped), each given the sheets alone; a third adjudicated the
@@ -1449,7 +1449,7 @@ independent audit trail.
 **The rule, written before any score was read:** the lowest band edge at which every labelled pair at or
 above it is a yes, with at least 40 such pairs.
 
-| `cont_dup` at or above | yes of n | Wilson 95% lower bound | weighted to the band populations |
+| `cont_dup` at or above | yes of n | Wilson 95% lower bound | weighted (each pair by 1 / its draw probability) |
 |---|---|---|---|
 | 0.5 | 168 of 172 | 0.942 | 0.986 |
 | 0.6 | 152 of 153 | 0.964 | 0.991 |
@@ -1458,15 +1458,16 @@ above it is a yes, with at least 40 such pairs.
 | 0.9 | 47 of 47 | 0.924 | 1.000 |
 
 **What may be said:** 0 false positives in 132 pairs at or above 0.7 (Wilson 95% lower bound 0.972). That
-is a point reading of 1.0, not a 0.98 bound, and the bar was chosen on the labels it is read from. The move
+is a point reading of 1.0 with that lower bound, not proof of the task's 0.98 target, and the bar was chosen on the labels it is read from. The move
 from 0.8 to 0.7 rests on the 33 pairs between them (33 of 33, lower bound 0.90). 0.6 is refused on one
 pair, at 0.605.
 
 **Limits.**
 - **English only.** 171 of the 172 pairs are English and one is Odia: the bar is claimed for English and
   for no Indian language; the Odia pair is n = 1 and no claim. Cross-publisher pairs in Indian languages
-  were almost absent from the drawn pairs. Why is not measured: the title gate does work on Indian scripts
-  in production (trigrams are built for Kannada, Devanagari and Tamil titles), translated wire copy has no
+  were almost absent from the drawn pairs. Why is not measured: production builds trigrams for Kannada,
+  Devanagari and Tamil titles, so the title gate is not blind to those scripts (whether it finds a reworded
+  headline is not measured, nor Odia); translated wire copy has no
   shared text by design, and same-publisher pairs are left out. The detector still stores an origin in
   every language, so later phases count origins in English only until a language has its own labels.
 - The four non-copies sit at 0.51 to 0.61. Three are a short item inside a much longer piece that shares
