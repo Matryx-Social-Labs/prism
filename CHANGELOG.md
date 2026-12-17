@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.209] - 2026-12-17
+
+### Fixed — the photo fingerprint no longer rests on a call Pillow is removing (T-093-b)
+- `dhash_bytes` read the 72 greyscale pixels with `Image.getdata()`, which Pillow 13 deprecates and Pillow 14
+  (2027-10-15) removes. It now reads them with `tobytes()`. The fingerprint of a picture is unchanged: 12 images
+  of 9 formats hash the same on the old and the new code, and three are pinned in a test that runs with
+  deprecations raised as errors.
+- The function answered `None` for any exception, so the removal would have turned every fingerprint into
+  `None` with no error anywhere (repeated photos back in a story's rail). Bytes that are not a usable image are
+  still a quiet `None`; anything else is now logged as `image_hash_error` with the error's type, and still
+  answers `None`.
+
 ## [0.0.141.207] - 2026-12-17
 
 ### Changed — the landing is answered with no function in the way: the returning reader's redirect is a routing rule (T-055-e)
