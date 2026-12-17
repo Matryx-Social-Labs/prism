@@ -27,6 +27,7 @@ import {
   fetchVersions,
   NotFound,
   searchEvents,
+  TooManySearches,
 } from "@/lib/api";
 
 // T-032 phase 2: these five go through the typed client, which hands fetch a Request.
@@ -266,6 +267,12 @@ describe("searchEvents", () => {
   it("answers nothing on a 5xx", async () => {
     serve("x", 500);
     await expect(searchEvents("q")).resolves.toEqual({ items: [], stories: [], nextBefore: null, people: [], storyMatches: [] });
+  });
+
+  // Past the per-address limit the API answers 429: an empty page would read as "Nothing found".
+  it("rejects with TooManySearches when the first page is rate limited", async () => {
+    serve("x", 429);
+    await expect(searchEvents("q")).rejects.toBeInstanceOf(TooManySearches);
   });
 
   it("asks for the page after a cursor, and passes the next one, the people and the stories by name on", async () => {

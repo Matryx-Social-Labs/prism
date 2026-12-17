@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SearchPage from "@/app/search/page";
-import type { FeedItem, SearchResult, SearchStory } from "@/lib/api";
+import { TooManySearches, type FeedItem, type SearchResult, type SearchStory } from "@/lib/api";
 
 const searchEvents = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
@@ -14,7 +14,10 @@ const fetchArchive = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 const params = vi.hoisted(() => ({ get: vi.fn() }));
 
-vi.mock("@/lib/api", () => ({ searchEvents, fetchTrending, fetchFeed, fetchArchive }));
+vi.mock("@/lib/api", async (orig) => ({
+  TooManySearches: (await orig<typeof import("@/lib/api")>()).TooManySearches,
+  searchEvents, fetchTrending, fetchFeed, fetchArchive,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useSearchParams: () => params,
@@ -238,6 +241,30 @@ describe("Search — a failed request", () => {
 
     expect(await screen.findByText(/Nothing found for/)).toBeInTheDocument();
     expect(screen.queryByText(/unreachable/i)).not.toBeInTheDocument();
+  });
+
+  // The API limits searches per address (HTTP 429): "Nothing found" would be a false statement.
+  it("says the reader searched too often when the first page is rate limited", async () => {
+    searchEvents.mockRejectedValue(new TooManySearches());
+    render(<SearchPage />);
+    await userEvent.type(screen.getByRole("searchbox"), "reliance");
+
+    expect(await screen.findByText("Too many searches just now. Try again in a minute.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing found for/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/unreachable/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveValue("reliance");
+  });
+
+  it("replaces the rate-limit line with results when a later search succeeds", async () => {
+    searchEvents.mockRejectedValueOnce(new TooManySearches()).mockResolvedValue(found([item()]));
+    render(<SearchPage />);
+    const box = screen.getByRole("searchbox");
+    await userEvent.type(box, "reliance");
+    await screen.findByText(/Too many searches/);
+
+    await userEvent.type(box, " jio");
+    expect(await screen.findByText("Monsoon freight corridor reopens")).toBeInTheDocument();
+    expect(screen.queryByText(/Too many searches/)).not.toBeInTheDocument();
   });
 
   it("clears the failure when the reader keeps typing, without clearing the box", async () => {
