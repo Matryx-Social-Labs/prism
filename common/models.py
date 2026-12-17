@@ -79,7 +79,10 @@ class Source(TimestampMixin, Base):
 
 class RawItem(TimestampMixin, Base):
     __tablename__ = "raw_items"
-    __table_args__ = (UniqueConstraint("source_id", "external_id", name="uq_raw_items_source_external"),)
+    __table_args__ = (
+        UniqueConstraint("source_id", "external_id", name="uq_raw_items_source_external"),
+        Index("ix_raw_items_created_at", "created_at"),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), nullable=False)
