@@ -5619,6 +5619,19 @@
             ],
             "title": "Next Before"
           },
+          "partial_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Partial Ids",
+            "type": "array"
+          },
+          "partial_timed_out": {
+            "default": false,
+            "title": "Partial Timed Out",
+            "type": "boolean"
+          },
           "people": {
             "default": [],
             "items": {
@@ -10765,6 +10778,18 @@
                 }
               ],
               "title": "Until"
+            }
+          },
+          {
+            "description": "Fill a short page with records holding most of the words, listed in `partial_ids`.",
+            "in": "query",
+            "name": "partial",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Fill a short page with records holding most of the words, listed in `partial_ids`.",
+              "title": "Partial",
+              "type": "boolean"
             }
           }
         ],

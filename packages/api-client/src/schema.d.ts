@@ -3314,6 +3314,16 @@ export interface components {
             /** Next Before */
             next_before?: string | null;
             /**
+             * Partial Ids
+             * @default []
+             */
+            partial_ids: string[];
+            /**
+             * Partial Timed Out
+             * @default false
+             */
+            partial_timed_out: boolean;
+            /**
              * People
              * @default []
              */
@@ -6097,6 +6107,8 @@ export interface operations {
                 before?: string | null;
                 since?: string | null;
                 until?: string | null;
+                /** @description Fill a short page with records holding most of the words, listed in `partial_ids`. */
+                partial?: boolean;
             };
             header?: never;
             path?: never;

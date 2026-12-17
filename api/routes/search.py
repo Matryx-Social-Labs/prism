@@ -15,6 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import client_ip
 from api.queries.search import (
+    SEARCH_HEADLINE_TIER,
+    SEARCH_MAX_TIER,
+    SEARCH_PARTIAL_TIER,
     Cursor,
     _story_groups,
     label_stories,
@@ -36,7 +39,7 @@ logger = structlog.get_logger()
 
 router = APIRouter()
 
-# Words beyond this are ignored: each one adds a clause and a cast subquery.
+# Words beyond this are ignored: each one adds a clause (and the partial lookup's OR, 15 arms at six).
 SEARCH_MAX_WORDS = 6
 # What the web gets: it sends no limit (also the page tools/search_bench times).
 SEARCH_DEFAULT_LIMIT = 30
@@ -67,7 +70,7 @@ def search_cursor(before: str | None) -> Cursor | None:
     if before is None:
         return None
     tier, _, rest = before.partition("~")
-    if tier not in {"0", "1", "2", "3"}:  # the four tiers of api/queries/search.search_rows
+    if tier not in {str(t) for t in range(SEARCH_MAX_TIER + 1)}:  # the tiers of api/queries/search.search_rows
         raise HTTPException(status_code=422, detail="malformed cursor")
     at, eid = _parse_cursor(rest)
     return int(tier), at, eid
@@ -94,10 +97,15 @@ async def search(
     # No `lang` until the languages sit on event_listing: joining events read ~55k projections for a common word.
     since: AwareDatetime | None = None,
     until: AwareDatetime | None = None,
+    partial: bool = Query(
+        False, description="Fill a short page with records holding most of the words, listed in `partial_ids`."
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     limit = min(max(limit, 1), 50)
     cursor = search_cursor(before)
+    if cursor is not None and cursor[0] >= SEARCH_PARTIAL_TIER and not partial:
+        raise HTTPException(status_code=422, detail="a cursor in the partial matches needs partial=true")
     since, until = _utc(since), _utc(until)
     if since is not None and until is not None and since >= until:
         raise HTTPException(status_code=422, detail="since must be before until")
@@ -109,8 +117,8 @@ async def search(
     if not kept:  # spaces only: nothing was asked
         return SearchResponse(items=[], lens=active_lens.slug, stories=[])
     # One row past the page says whether there is a next one.
-    rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=since, until=until)
-    more, rows = len(rows) > limit, rows[:limit]
+    rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=since, until=until, partial=partial)
+    timed_out, more, rows = rows.partial_timed_out, len(rows) > limit, rows[:limit]
     reg = await outlets.registry(db)
     items = [build_feed_item(row, active_lens, None, registry=reg) for row in rows]
     groups = await _story_groups(db, rows)
@@ -121,6 +129,8 @@ async def search(
         people=[EntityRef(slug=p["slug"], name=p["name"], entity_type=p["entity_type"],
                           schema_type=schema_type(p["entity_type"])) for p in people],
         story_matches=await label_stories(db, q, [g.slug for g in groups]) if first else [],
+        partial_ids=[str(r["id"]) for r in rows if r["search_tier"] >= SEARCH_PARTIAL_TIER],
+        partial_timed_out=timed_out,
     )
 
 
@@ -204,4 +214,5 @@ async def _by_words(db: AsyncSession, message: str):
             raise
         logger.warning("check_text_timed_out", words=len(kept))
         return None
-    return rows[0] if rows else None
+    # "Reported" on every word in the title, summary or cast: a headline-only row sorts below every such one.
+    return rows[0] if rows and rows[0]["search_tier"] < SEARCH_HEADLINE_TIER else None

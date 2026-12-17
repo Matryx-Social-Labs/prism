@@ -3,6 +3,26 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.213] - 2026-12-17
+
+### Changed — a search also finds a record through its member headlines (T-037 phase 3c)
+- A record now matches when every word of the search is somewhere in its search document, member headlines
+  included. A match that needs a headline ranks below every match of today (a new tier 4), so nothing a
+  search returned before moves down. "Check a forward" is unchanged: it still needs every word in the title,
+  summary or cast.
+- New, off unless asked for: `partial=true` on `GET /api/v1/search` adds, when a page is short, records holding
+  most of the words (all but one for up to four words, all but two for five or six), ranked by words found,
+  below every full match. The response names them in `partial_ids` and says in `partial_timed_out` when that
+  lookup gave up at its 300 ms limit. The site does not ask for them yet: they will be labelled first.
+- Measured on production through the read-only role, 100 judged queries, the same hour for both: every result
+  the old search returned keeps its order for all 100, and 20 of them gain headline matches below; the lookup
+  itself took p95 174 ms against 179 ms. MRR@10 0.287 before, 0.417 now, 0.560 with partial matches on (the
+  five Indian languages: 0, 0.240, 0.414). The bar of 0.6 is not met yet.
+- 274 more results were judged for the bench by a model that did not write the queries, blind, with 40 hidden
+  controls (39 agreed; a first round at 35 of 40 was thrown away). Each judgement records who judged it.
+- Known and open: the search route has no rate limit, and a `partial=true` request can spend up to 300 ms more
+  database time.
+
 ## [0.0.141.211] - 2026-12-17
 
 ### Added — a daily email of the morning edition, behind `PRISM_NOTIFY_EMAIL` (default off: nothing is sent) (T-036-b, phase 2b)
