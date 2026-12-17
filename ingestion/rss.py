@@ -61,6 +61,8 @@ FEED_REFUSED_RETRY_MINUTES = 30
 # One refused and one recovered email per host a day, and a feed's own telling at most once a day
 # (T-025-g: a flapping feed emailed every cycle).
 FEED_TOLD_EVERY_HOURS = 24
+# A relapse still down this long is a second outage, not a flap: told inside the day (T-025-h).
+FEED_RELAPSE_TOLD_AFTER_HOURS = 6
 ERROR_LINE_CHARS = 200  # a feed's last error in the refusal email
 # Feeds that print a 12-hour clock with no AM/PM (T-021-b). Measured on production
 # 2026-12-14: amarujala's printed hours (IST) are only 01-12 (0 of 10,681 items at
@@ -160,23 +162,30 @@ def _aware(value: object) -> datetime | None:
 
 
 def _newly_refused(watermark: dict) -> bool:
-    """Not told of this outage and not told inside the day: an email missed in the pass the feed
-    was refused is retried at its next retry, and a flapping feed is told once a day (T-025-g)."""
+    """Not told of this outage, and either not told inside the day or down FEED_RELAPSE_TOLD_AFTER_HOURS:
+    an email missed in the pass the feed was refused is retried at its next retry, a flapping feed is
+    told once a day (T-025-g), and a relapse that stays down is told within hours (T-025-h)."""
     told = _aware(watermark.get("rss_refused_told_at"))
     if told is None:
         return True
     first = _aware(watermark.get("rss_first_failed_at"))
     if first is None or told >= first:  # told of this outage
         return False
-    return datetime.now(UTC) - told >= timedelta(hours=FEED_TOLD_EVERY_HOURS)
+    now = datetime.now(UTC)
+    return (now - told >= timedelta(hours=FEED_TOLD_EVERY_HOURS)
+            or now - first >= timedelta(hours=FEED_RELAPSE_TOLD_AFTER_HOURS))
 
 
-async def _tell_recovered(host: str, recovered: list[str], down: list[str]) -> None:
+async def _tell_recovered(host: str, recovered: list[str], down: list[str], told: list[str]) -> None:
     # The host's refusal window is not cleared: a relapse inside the day stays under it (T-025-g).
     still = f"\n\nStill refused on {host}: {", ".join(_slugs(down))}" if down else ""
-    # Keyed on who recovered: a sibling that comes back later in the day is told too; a 24 h window,
-    # because a count that cannot be reset recovers on every pass (T-025-g).
-    await alerts.notify(f"feed_recovered:{host}:{','.join(_slugs(recovered))}", f"Feeds on {host} answer again",
+    # Keyed on who recovered, so a sibling that comes back later in the day is told too, and on the newest
+    # telling they answer, so one recovered email per telling: a flap keeps its telling and stays muted, a
+    # relapse told anew is told when it answers (T-025-h). A 24 h window, because a count that cannot be
+    # reset recovers on every pass with the same telling (T-025-g).
+    telling = f":{max(told, key=datetime.fromisoformat)}" if told else ""
+    await alerts.notify(f"feed_recovered:{host}:{','.join(_slugs(recovered))}{telling}",
+                        f"Feeds on {host} answer again",
                         "These refused feeds fetched again:\n\n" + "\n".join(recovered) + still,
                         every_hours=FEED_TOLD_EVERY_HOURS)
 
@@ -207,13 +216,13 @@ async def _tell(incidents: list[tuple[str, str, str]]) -> None:
     """One email per host and kind for a pass's (kind, host, line) incidents: 2026-12-14
     sent one per feed for three feeds of one host, and nothing when they came back."""
     for host in sorted({host for _, host, _ in incidents}):
-        newly, refused, resting, recovered = (
+        newly, refused, resting, recovered, told = (
             [line for k, h, line in incidents if (k, h) == (kind, host)]
-            for kind in ("newly_refused", "refused", "resting", "recovered"))
+            for kind in ("newly_refused", "refused", "resting", "recovered", "told"))
         refused = newly + refused
         emails = []
         if recovered:
-            emails.append(_tell_recovered(host, recovered, refused + resting))
+            emails.append(_tell_recovered(host, recovered, refused + resting, told))
         if refused:
             emails.append(_tell_refused(host, refused, resting, bool(newly)))
         for email in emails:
@@ -288,6 +297,8 @@ async def _collect_one(
             return 0
         if line := _recovery(spec, watermark):
             incidents.append(("recovered", _host(spec), line))
+            if _aware(told := watermark.get("rss_refused_told_at")):  # the telling it answers (T-025-h)
+                incidents.append(("told", _host(spec), told))
         if response.status_code == 304:
             try:
                 await set_watermark(spec.slug, _response_watermark(watermark, response))
@@ -386,7 +397,7 @@ async def collect() -> int:
             every_hours=24,
         )
         return 0
-    incidents: list[tuple[str, str, str]] = []  # (newly_refused | refused | resting | recovered, host, line)
+    incidents: list[tuple[str, str, str]] = []  # (newly_refused | refused | resting | recovered | told, host, line)
     async with _client() as client:
         semaphore = asyncio.Semaphore(RSS_CONCURRENCY)
         inserted = await asyncio.gather(

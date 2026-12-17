@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.204] - 2026-12-17
+
+### Fixed — a feed that is refused again and stays down is told within hours, and so is its recovery (T-025-h)
+- Since 0.0.141.191 a feed's own refusal email is capped at one a day, so a feed told, recovered and down
+  again the same day was silent for up to 24 hours even when it stayed down. A feed not yet told of its
+  present outage is now told once that outage is 6 hours old (`FEED_RELAPSE_TOLD_AFTER_HOURS`), at its next
+  retry, once per outage. Outages shorter than that are still under the daily cap: four of them in a day
+  send one refused and one recovered email.
+- The recovered email is now sent once per telling: its throttle key carries the time of the newest refusal
+  email the recovered feeds were named in, so the recovery of a relapse that was told is emailed, and a flap
+  that was not told stays quiet. A recovery whose count cannot be reset still sends one email a day.
+- On the day of this release a host that recovered earlier in the day may send one more recovered email (the
+  old key names are still in Redis). No migration, no flag.
+
 ## [0.0.141.202] - 2026-12-17
 
 ### Changed — the worker starts only on a schema at its code's head, and fails its deployment until then (T-026, phase 5)
