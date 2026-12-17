@@ -14,7 +14,7 @@ describe("/ — landing for a first visitor, chart for a returning reader", () =
   // A middleware on `/` puts a function back on every request to the landing (T-055-e).
   it("has no middleware", () => {
     for (const dir of [__dirname, path.join(__dirname, "..")]) {
-      for (const f of ["middleware.ts", "middleware.js"]) expect(existsSync(path.join(dir, f))).toBe(false);
+      for (const f of ["middleware.ts", "middleware.js", "proxy.ts"]) expect(existsSync(path.join(dir, f))).toBe(false);
     }
   });
 });

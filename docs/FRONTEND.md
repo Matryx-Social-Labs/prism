@@ -85,7 +85,7 @@ Root layout (`web/src/app/layout.tsx`, Server Component): loads every font (`nex
 
 | Path | Shows | Data fetched | Component | Auth |
 |---|---|---|---|---|
-| `/` | Landing page (first-time visitors only) | none directly | Server, async | Public. Prerendered (60 s). the `redirects()` rule in `web/next.config.ts` sends a request carrying `prism.returning` to `/feed` before it reaches the page; the page itself reads no cookie and renders `Landing()`. |
+| `/` | Landing page (first-time visitors only) | none directly | Server, async | Public. Prerendered (60 s). The `redirects()` rule in `web/next.config.ts` sends a request carrying `prism.returning` to `/feed` before it reaches the page; the page itself reads no cookie and renders `Landing()`. |
 | `/about` | "How it works" explainer, worked example | delegated to `HowItWorks()` | Server, async, `revalidate=60` (was force-dynamic until 2026-09-27; needs `fetchQuestions` cacheable when anonymous) | Public |
 | `/account` | Plan/payments, profile/watchlist links, theme toggle, sign-out | `PlanCard`/`Payments` fetch their own data | Client (`"use client"`) | Requires session — client-side `useSession()`/`localStorage["prism.session.v1"]` check; `router.replace("/signin?next=/account")` if absent; renders `null` until confirmed |
 | `/admin` | Founders' dashboard: KPI tiles, "Needs you" list, section charts | `fetchMetrics`, `fetchLabellers`, `fetchBatches` (`lib/admin.ts`) | Client | `require_admin_user`-equivalent client gate: `AdminShell` calls `GET /api/v1/admin/me`; states `checking`/`ok`/`signed-out`/`forbidden`/`error`. This gate is UX only — the API re-checks admin on every call. |

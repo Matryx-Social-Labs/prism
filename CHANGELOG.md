@@ -13,8 +13,9 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   a median under 100 ms. Most of those requests are link previews and crawlers, each arriving alone.
 - What changes for a reader: every query word on `/` now goes on to `/feed` (the middleware carried `ref`, `s`
   and `utm_*` and dropped a word given twice). `/feed` reads none of them on the server, and the usage beacon
-  reads a word's first value, as it already does for a first visitor on the landing. A `prism.returning`
-  cookie with an empty value no longer redirects; the site only ever writes `1`.
+  reads a word's first value, as it already does for a first visitor on the landing.
+- Checked on a preview deployment: with the cookie `/` answers 307 to `/feed` with its words; without it the
+  prerendered landing is served, and the request log shows no function event for `/`.
 - `web/src/middleware.ts` is deleted, and a test fails if one comes back.
 
 ## [0.0.141.205] - 2026-12-17
