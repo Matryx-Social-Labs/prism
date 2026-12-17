@@ -121,8 +121,9 @@ const ROW_HEAD: React.CSSProperties = {
   borderBottom: "1px solid var(--line)",
 };
 
-/** `fit`: a short table shown whole (no height cap, so no inner vertical scroll), its row names
- *  on one line; with a `caption` its sideways scroll is a named region a keyboard can reach. */
+/** `fit`: a short table shown whole (no height cap, so no inner vertical scroll); a row name wraps
+ *  only between words, never mid-word (the caller keeps a date whole in a nowrap span); with a
+ *  `caption` its sideways scroll is a named region a keyboard can reach. */
 export function DataTable({ table, fit = false, caption }: { table: TableData; fit?: boolean; caption?: string }) {
   const reachable = fit && caption ? { tabIndex: 0, role: "region", "aria-label": caption } : {};
   return (
@@ -143,7 +144,7 @@ export function DataTable({ table, fit = false, caption }: { table: TableData; f
             <tr key={i}>
               {r.map((v, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row" className={fit ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"} style={ROW_HEAD}>
+                  <th key={j} scope="row" className={fit ? undefined : "[overflow-wrap:anywhere]"} style={ROW_HEAD}>
                     {v ?? "—"}
                   </th>
                 ) : (

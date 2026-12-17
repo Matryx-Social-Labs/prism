@@ -141,19 +141,21 @@ describe("the panel", () => {
 describe("the data table", () => {
   const table = { columns: ["Day", "Views"], rows: [["2026-12-17", 4]] };
 
-  it("fit: shows every row (no height cap), keeps the day on one line, and scrolls sideways by keyboard under its caption", () => {
+  it("fit: shows every row (no height cap), never splits a row name mid-word, and scrolls sideways by keyboard under its caption", () => {
     render(<DataTable fit caption="Views by day" table={table} />);
     expect(screen.getByRole("table", { name: "Views by day" })).toBeInTheDocument();
     const box = screen.getByRole("region", { name: "Views by day" });
     expect(box).toHaveAttribute("tabindex", "0");
     expect(box.className).not.toMatch(/max-h-/);
-    expect(screen.getByRole("rowheader")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByRole("rowheader")).not.toHaveClass("[overflow-wrap:anywhere]");
+    // Wrapping is left to the caller: forcing the whole name onto one line widened tables past a phone.
+    expect(screen.getByRole("rowheader")).not.toHaveClass("whitespace-nowrap");
   });
 
   it("without fit: capped, the day may wrap, and no scroll region of its own", () => {
     render(<DataTable table={table} />);
     expect(screen.getByRole("table").parentElement).toHaveClass("max-h-[320px]");
-    expect(screen.getByRole("rowheader")).not.toHaveClass("whitespace-nowrap");
+    expect(screen.getByRole("rowheader")).toHaveClass("[overflow-wrap:anywhere]");
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(screen.getByRole("table").querySelector("caption")).toBeNull();
   });

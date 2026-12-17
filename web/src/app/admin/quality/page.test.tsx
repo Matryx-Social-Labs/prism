@@ -201,6 +201,10 @@ describe("the quality page", () => {
     expect(await dayCell(COPIES, DAYS[6])).toHaveTextContent(/^2026-12-17 · provisional · so far$/);
     expect(await dayCell(COPIES, DAYS[5])).toHaveTextContent(/^2026-12-16 · provisional$/);
     expect(await dayCell(COPIES, DAYS[4])).toHaveTextContent(/^2026-12-15$/);
+    // Only the date is kept on one line; the marks after it may wrap under it at 390.
+    const date = within(await dayCell(COPIES, DAYS[6])).getByText("2026-12-17");
+    expect(date).toHaveClass("whitespace-nowrap");
+    expect(date).toHaveTextContent(/^2026-12-17$/);
     expect((await cells(COPIES, DAYS[6]))[0]).toHaveTextContent(/^2 of 6$/);
     const sub = (await panel(COPIES)).getByText(/0\.65/);
     expect(sub).toHaveTextContent(/^judge score 0\.65 or above · last two days provisional$/i);

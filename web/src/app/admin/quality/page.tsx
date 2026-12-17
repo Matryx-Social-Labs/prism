@@ -52,7 +52,14 @@ const watchedCells = (d: QualityWatchedDay) => [
 
 /** Day | counts, newest first; the day cell carries "provisional" and "so far"; a key line names each dash. */
 function DaysTable<D extends QualityDay>(p: { caption: string; columns: string[]; days: D[]; end: string; cells: (d: D) => React.ReactNode[]; keys: Array<string | false> }) {
-  const day = (d: D) => [d.day, d.provisional && "provisional", d.day === p.end && "so far"].filter(Boolean).join(" · ");
+  // Only the date stays on one line; the marks may wrap under it, so four columns fit 390.
+  const day = (d: D) => (
+    <>
+      <span className="whitespace-nowrap">{d.day}</span>
+      {d.provisional && " · provisional"}
+      {d.day === p.end && " · so far"}
+    </>
+  );
   const rows = [...p.days].reverse().map((d) => [day(d), ...p.cells(d)]);
   const keys = p.keys.filter(Boolean);
   return (
