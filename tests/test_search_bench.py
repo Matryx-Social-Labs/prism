@@ -7,7 +7,21 @@ from pathlib import Path
 import pytest
 
 from api.routes.search import search_words
-from tools.search_bench import GOLD, _engine, apply_judgements, by_group, kept_rows, reciprocal_rank
+from tools.search_bench import (
+    GOLD,
+    _engine,
+    apply_judgements,
+    by_group,
+    capped,
+    cross_fit_caps,
+    id_parity,
+    kept_rows,
+    noise_pass,
+    reciprocal_rank,
+    rrf,
+    tail,
+    unjudged_pairs,
+)
 
 JUDGED = {"a": True, "b": False, "c": True}
 
@@ -146,3 +160,61 @@ def test_bench_refuses_a_judge_without_judgements_and_partial_with_them(argv, mo
         search_bench.main()
     assert stop.value.code == 2, "an argument error, before the gold file or a database is read"
     assert "--apply-judgements" in capsys.readouterr().err
+
+
+def test_id_parity_reads_the_gold_number():
+    assert [id_parity(q) for q in ("en-01", "en-02", "hi-10", "ta-07")] == [1, 0, 0, 1]
+
+
+def test_each_half_is_capped_by_the_other_halfs_90th_percentile():
+    # odd ids hold 0.10..0.19 (p90 nearest rank = 0.18), even ids 0.30..0.39 (p90 = 0.38)
+    dists = {f"en-{2 * i + 1:02d}": 0.10 + i / 100 for i in range(10)}
+    dists |= {f"en-{2 * i + 2:02d}": 0.30 + i / 100 for i in range(10)}
+    caps = cross_fit_caps(dists)
+    assert caps[1] == pytest.approx(0.38)  # odd queries capped by the EVEN half
+    assert caps[0] == pytest.approx(0.18)
+
+
+def test_a_half_with_no_seed_distances_leaves_the_other_uncapped_by_none():
+    assert cross_fit_caps({"en-01": 0.2}) == {0: 0.2, 1: None}
+
+
+def test_capped_keeps_order_and_drops_rows_past_the_cap():
+    assert capped([("a", 0.1), ("b", 0.25), ("c", 0.2), ("d", 0.3)], 0.25) == ["a", "b", "c"]
+    assert capped([("a", 0.1)], None) == []
+
+
+def test_tail_fills_the_text_list_with_unlisted_knn_records_to_ten():
+    base = [f"t{i}" for i in range(7)]
+    assert tail(base, ["t3", "k1", "k1", "k2", "k3", "k4"]) == [*base, "k1", "k2", "k3"]
+
+
+def test_tail_never_reorders_or_cuts_a_full_text_list():
+    base = [f"t{i}" for i in range(11)]
+    assert tail(base, ["k1"]) == base[:10]
+
+
+def test_rrf_sums_both_lists_and_breaks_ties_by_first_appearance():
+    # a: 1/61 + 1/62; b: 1/62; k: 1/61 (text first, so a tie with b's rank goes to the text row)
+    assert rrf(["a", "b"], ["k", "a"]) == ["a", "k", "b"]
+    assert rrf(["x"], ["y"]) == ["x", "y"] and rrf(["x"], ["x"]) == ["x"]
+
+
+def test_rrf_lifts_a_text_row_from_below_ten():
+    text_list = [f"t{i}" for i in range(11)]
+    knn = ["t10"]
+    assert rrf(text_list, knn)[0] == "t10"
+    assert len(rrf(text_list, knn)) == 10
+
+
+def test_the_blind_dump_order_does_not_depend_on_which_arm_showed_a_row():
+    judged = {"en-01": {"j": True}, "en-02": {}}
+    arms = {"A": {"en-01": ["z", "j", "m"], "en-02": ["b"]}, "B": {"en-01": ["a", "m"], "en-02": ["c", "b"]}}
+    flipped = dict(reversed(arms.items()))
+    want = [("en-01", "a"), ("en-01", "m"), ("en-01", "z"), ("en-02", "b"), ("en-02", "c")]
+    assert unjudged_pairs(arms, judged) == unjudged_pairs(flipped, judged) == want
+
+
+def test_the_noise_clause_needs_twice_as_many_wins_as_losses():
+    assert noise_pass(4, 2) and noise_pass(3, 0) and noise_pass(0, 0)
+    assert not noise_pass(3, 2) and not noise_pass(0, 1)
