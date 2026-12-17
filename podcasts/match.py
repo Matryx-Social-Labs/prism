@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.config import get_settings
 from common.db import session_scope
@@ -78,7 +79,7 @@ def one_event_per_story(hits: list[Hit]) -> list[Hit]:
     return list(best.values())
 
 
-async def story_slugs(s, event_ids: list[uuid.UUID]) -> dict[str, str]:
+async def story_slugs(s: AsyncSession, event_ids: list[uuid.UUID]) -> dict[str, str]:
     """Each record's served story, by record id: the judge-built story whose story_events
     holds it (one at most: event_id is the key), unmerged, anchored, not a shadow. A record
     with none is missing from the result; callers group it as a story of its own."""

@@ -254,4 +254,6 @@ async def test_the_worker_reads_a_story_without_member_event_ids_or_perspectives
 
     assert status == "active"
     assert found == {str(ev_a): slug, str(ev_b): slug}
-    assert analysed == (False, False)  # no enriched report: nothing to analyse, after the marker was read
+    # No enriched report, so nothing is analysed: what this proves is that the marker read,
+    # which runs before that return, touches no retired table (test_analysis_marker has the rest).
+    assert analysed == (False, False)
