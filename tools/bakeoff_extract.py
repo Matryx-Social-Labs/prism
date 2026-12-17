@@ -59,6 +59,7 @@ from pathlib import Path
 import asyncpg
 
 from common.config import get_settings
+from common.llm import _BLOCKED_NATIVE_REASONS
 from common.text import entity_slug
 from enrichment.consumer import MAX_EXTRACT_CHARS
 from tools import gold_claims
@@ -255,6 +256,16 @@ async def run(args: argparse.Namespace) -> int:
 # --- figures -------------------------------------------------------------------
 
 
+def refused(row: dict) -> bool:
+    """A refusal by any provider's signal: LlmContentBlocked (Gemini, an OpenRouter 403), or an attempt that
+    finished on content_filter, carried a refusal message, or a blocked native finish reason."""
+    if (row.get("error") or "").startswith("LlmContentBlocked"):
+        return True
+    return any(a.get("finish_reason") == "content_filter" or a.get("refusal")
+               or str(a.get("native_finish_reason") or "").upper() in _BLOCKED_NATIVE_REASONS | {"REFUSAL"}
+               for a in row.get("attempts") or [])
+
+
 def cosine(a: list[float], b: list[float]) -> float:
     norm = math.hypot(*a) * math.hypot(*b)
     return sum(x * y for x, y in zip(a, b, strict=True)) / norm if norm else 0.0
@@ -364,10 +375,10 @@ def _quality_line(scope: str, label: str, rs: list[dict], inc: dict[str, dict], 
                 cos.append(cosine(a, b))
     n = max(1, len(ok))
     priced = [_cost(r) for r in rs if not _unpriced(r)]
-    refused = sum((r["error"] or "").startswith("LlmContentBlocked") for r in rs)
+    refusals = sum(map(refused, rs))
     mean = lambda v, places=3: f"{sum(v) / len(v):.{places}f} (n={len(v)})" if v else "-"  # noqa: E731
     secs = [r["secs"] for r in ok]
-    return (f"  {scope:4} {label:38} ok {share(len(ok), len(rs))}  refused {share(refused, len(rs))}  "
+    return (f"  {scope:4} {label:38} ok {share(len(ok), len(rs))}  refused {share(refusals, len(rs))}  "
             f"headline {share(m['headline'], len(ok))}  brief {share(m['brief'], len(ok))}  "
             f"entities/art {m['entities'] / n:.1f} in own script {share(m['native_names'], m['entities'])}  jaccard {mean(jacc)}  gist cos {mean(cos)}  "
             f"claims/art {m['claims'] / n:.2f} kept {m['kept'] / n:.2f} not-verbatim {m['not_verbatim'] / n:.2f} "
@@ -401,21 +412,42 @@ def _money_table(rows: list[dict], mix: dict[str, int], incumbent: str) -> None:
     for label, rs in arms.items():
         figures = {d: monthly(costs[label], mix, d) for d in PER_DAY}
         cells = "  ".join(f"{d:,}/day {f:,.2f}" if f is not None else f"{d:,}/day -" for d, f in figures.items())
+        # The rerun can read its own article from cache: a "saving" there is the cache, not a model.
         delta = "  ".join(f"vs incumbent {f - base[d]:+,.2f}" for d, f in figures.items()
-                          if f is not None and base[d] is not None and label != incumbent)
+                          if f is not None and base[d] is not None and label != incumbent and "#" not in label)
         cover = sum(n for lang, n in mix.items() if lang in costs[label]) / total
         print(f"  {label:38} {cells}  {delta}  covers {cover:.0%} of the mix  left out "
               f"{sum(map(_unpriced, rs))} of {len(rs)}")
+    _saving_by_language(arms, mix, incumbent)
 
 
-def _costs_by_language(rs: list[dict]) -> dict[str, float]:
+def _priced_by_language(rs: list[dict]) -> dict[str, list[float]]:
     from tools.bench_extract_facts_report import _cost, _unpriced
 
     by_lang: dict[str, list[float]] = {}
     for r in rs:
         if not _unpriced(r):
             by_lang.setdefault(r["language"], []).append(_cost(r))
-    return {lang: sum(v) / len(v) for lang, v in by_lang.items()}
+    return by_lang
+
+
+def _costs_by_language(rs: list[dict]) -> dict[str, float]:
+    return {lang: sum(v) / len(v) for lang, v in _priced_by_language(rs).items()}
+
+
+def _saving_by_language(arms: dict[str, list[dict]], mix: dict[str, int], incumbent: str) -> None:
+    """Each language's own monthly change on a switch: its share of production x the cost difference."""
+    print("\n  SAVING BY LANGUAGE (USD a month if this language alone switches; n = priced calls, model vs incumbent)")
+    total = max(1, sum(mix.values()))
+    inc = _priced_by_language(arms.get(incumbent, []))
+    for label, rs in arms.items():
+        if label == incumbent or "#" in label:
+            continue
+        mine = _priced_by_language(rs)
+        for lang in sorted(set(mine) & set(inc)):
+            delta = sum(mine[lang]) / len(mine[lang]) - sum(inc[lang]) / len(inc[lang])
+            cells = "  ".join(f"{d:,}/day {d * 30 * mix.get(lang, 0) / total * delta:+,.2f}" for d in PER_DAY)
+            print(f"  {lang:4} {label:38} {cells}  n={len(mine[lang])} vs {len(inc[lang])}  a month")
 
 
 def report(out_dir: Path) -> int:

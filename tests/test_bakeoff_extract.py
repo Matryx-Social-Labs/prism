@@ -271,3 +271,54 @@ def test_report_refuses_when_the_incumbent_never_ran(tmp_path, monkeypatch):
     bake.calls_path(tmp_path, "o/luna").write_text(json.dumps(_row("a1", "en", [], 0.001)) + "\n")
     with pytest.raises(SystemExit, match="incumbent"):
         bake.report(tmp_path)
+
+
+def test_an_attempt_keeps_the_providers_own_refusal_signals():
+    """Claude and OpenAI refusals do not raise LlmContentBlocked (an empty answer, a schema failure): the
+    paid run must store the signals, or the report cannot tell a refusal from a broken reply afterwards."""
+    from types import SimpleNamespace
+
+    from tools import bench_extract_facts as bench
+
+    usage = SimpleNamespace(prompt_tokens=10, completion_tokens=0, prompt_tokens_details=SimpleNamespace(cached_tokens=0),
+                            model_extra={"cost": 0.0001})
+    choice = SimpleNamespace(message=SimpleNamespace(content=None, refusal="I can't help with that."),
+                             finish_reason="content_filter", model_extra={"native_finish_reason": "refusal"})
+    attempts: list[dict] = []
+    bench._ATTEMPTS.set(attempts)
+    asyncio.run(bench._capture(SimpleNamespace(choices=[choice], usage=usage, model="m", model_extra={}), "s", "m"))
+    assert attempts[0]["native_finish_reason"] == "refusal" and attempts[0]["refusal"] is True
+
+
+@pytest.mark.parametrize(("error", "attempt", "expected"), [
+    ("LlmContentBlocked: m refused", {}, True),
+    ("LlmEmptyResponse: empty response (finish_reason=content_filter)", {"finish_reason": "content_filter"}, True),
+    ("ValueError: structured_chat failed after 2", {"refusal": True}, True),
+    ("LlmEmptyResponse: empty response (finish_reason=error)", {"native_finish_reason": "SAFETY"}, True),
+    ("ValueError: structured_chat failed after 2", {"finish_reason": "length"}, False),
+    (None, {"finish_reason": "stop"}, False),
+])
+def test_a_refusal_is_read_from_the_error_or_any_attempts_signals(error, attempt, expected):
+    assert bake.refused({"error": error, "attempts": [attempt]}) is expected
+
+
+def test_each_language_gets_its_own_saving_and_the_rerun_none(tmp_path, monkeypatch, capsys):
+    inc = get_settings().prism_model_extract
+    monkeypatch.setattr(get_settings(), "prism_embed_model", "not-production")
+    arts = [{"id": "a1", "language": "en", "stratum": "sample", "title": "t", "text": "x"},
+            {"id": "a2", "language": "hi", "stratum": "sample", "title": "t", "text": "x"}]
+    (tmp_path / "articles.jsonl").write_text("".join(json.dumps(a) + "\n" for a in arts))
+    (tmp_path / "mix.json").write_text(json.dumps({"languages": {"en": 900, "hi": 100}}))
+    files = {inc: [_row("a1", "en", [], 0.002), _row("a2", "hi", [], 0.004)],
+             f"{inc}#2": [_row("a1", "en", [], 0.0001), _row("a2", "hi", [], 0.0001)],  # read its own cache
+             "a/haiku": [_row("a1", "en", [], 0.001), _row("a2", "hi", [], 0.001)]}
+    for label, rows in files.items():
+        bake.calls_path(tmp_path, label).write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert bake.report(tmp_path) == 0
+    lines = [ln.strip() for ln in capsys.readouterr().out.splitlines()]
+    # hi: 10% of production x (0.001 - 0.004) x 5,000 a day x 30 = -45.00 a month
+    hi = [ln for ln in lines if ln.startswith("hi   a/haiku") and "a month" in ln][0]
+    assert "5,000/day -45.00" in hi and "n=1 vs 1" in hi
+    assert not any(ln.startswith(("en   " + inc + "#2", "hi   " + inc + "#2")) and "a month" in ln for ln in lines)
+    rerun = [ln for ln in lines if ln.startswith(f"{inc}#2") and "/day" in ln][0]
+    assert "vs incumbent" not in rerun

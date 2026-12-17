@@ -298,6 +298,10 @@ async def _capture(response: Any, stage: str, model: str, **_: Any) -> None:  # 
         "provider": (getattr(response, "model_extra", None) or {}).get("provider"),
         "served_model": getattr(response, "model", None) or model,
         "finish_reason": choices[0].finish_reason if choices else None,
+        # A refusal that is not Gemini's (Claude, OpenAI) arrives as an empty answer or a schema failure:
+        # these two are how tools/bakeoff_extract tells it from a broken reply after the run is paid.
+        "native_finish_reason": (getattr(choices[0], "model_extra", None) or {}).get("native_finish_reason") if choices else None,
+        "refusal": bool(getattr(getattr(choices[0], "message", None), "refusal", None)) if choices else False,
     })
 
 
