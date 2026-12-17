@@ -264,9 +264,9 @@ def test_one_wire_text_at_three_mastheads_is_one_account():
 
 
 def test_a_masthead_running_the_wire_first_and_its_own_story_is_two_accounts():
-    toi_wire = _m("toi")  # the wire text, read first at TOI: the root
-    assert independent_count([toi_wire, _m("ht", toi_wire[0]), _m("toi")]) == 2, (
-        "HT's copy is the wire's account, TOI's own story is TOI's"
+    wire = _m("a")  # the wire text, read first at masthead a: the root
+    assert independent_count([wire, _m("b", wire[0]), _m("a")]) == 2, (
+        "b's copy is the wire's account, a's own story is a's"
     )
 
 

@@ -20,6 +20,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from api.main import app
+from api.schemas import PROJECTION_NOT_SERVED as NOT_SERVED
 from common import auth
 from common.db import session_scope
 from common.lenses import PAID_LENS_FIELDS
@@ -68,8 +69,6 @@ PROJECTION = {
         "cyber": [{"text": "The cyber read.", "cites": [str(uuid.UUID(int=2))], "method": "single", "supported": False}],
     },
 }
-# Stored, never served: the account count waits for its held-out read (T-014 phase 3).
-NOT_SERVED = {"independent_count"}
 # A projection the writers left half-built: most keys absent, and absent inside
 # the lens facts too.
 SPARSE = {"source_slugs": ["zz_cp_a"], "cyber": {"cve_ids": ["CVE-2099-0003"]}, "finance": None}

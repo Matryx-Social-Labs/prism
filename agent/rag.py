@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from sqlalchemy import text
 
 from agent.structure import TailSplitter
+from api.schemas import PROJECTION_NOT_SERVED
 from common import spend
 from common.config import get_settings
 from common.db import session_scope
@@ -110,7 +111,8 @@ async def retrieve_grounding(event_id: uuid.UUID, question: str, *, story_wide: 
         )
         for i, row in enumerate(rows)
     ]
-    projection = (event_row or {}).get("projection") or {}
+    stored = (event_row or {}).get("projection") or {}
+    projection = {k: v for k, v in stored.items() if k not in PROJECTION_NOT_SERVED}
     title = (event_row or {}).get("title") or ""
     return chunks, projection, title
 

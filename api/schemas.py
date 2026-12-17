@@ -566,6 +566,11 @@ class LensCite(Stored):
     supported: bool | None = None
 
 
+# Projection keys the writers store but no reader gets, the record's API or Ask: the account
+# count waits for its held-out read (T-014 phase 3). Not fields of EventProjection.
+PROJECTION_NOT_SERVED = frozenset({"independent_count"})
+
+
 class EventProjection(Stored):
     """events.projection as stored. Written by correlation/consumer.py (the
     computed keys, and analysed_members after an analysis) and

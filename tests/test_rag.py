@@ -255,3 +255,38 @@ async def test_only_cited_articles_are_persisted(monkeypatch):
 
 async def _grounded(chunks):
     return chunks, {}, "A title"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_ask_is_never_given_a_stored_key_the_record_does_not_serve(monkeypatch):
+    """`independent_count` is stored but not served until its held-out read has passed
+    (T-014 phase 3); the projection Ask hands the model must not carry it either."""
+    import json
+
+    from sqlalchemy import text
+
+    import agent.rag as rag
+    from common.db import session_scope
+    from common.models import EMBED_DIM
+    from tests.test_projection_summary import _db_reachable
+
+    if not await _db_reachable():
+        pytest.skip("no database")
+
+    async def _vector(_q):
+        return [0.0] * EMBED_DIM
+
+    monkeypatch.setattr(rag, "embed_query", _vector)
+    eid = uuid.uuid4()
+    async with session_scope() as s:
+        await s.execute(
+            text("INSERT INTO events (id, title, summary, sector, last_updated_at, projection) "
+                 "VALUES (:i, 'Ask record', 's', 'politics', now(), CAST(:p AS jsonb))"),
+            {"i": str(eid), "p": json.dumps({"source_count": 2, "independent_count": 1})},
+        )
+    try:
+        _chunks, projection, _title = await rag.retrieve_grounding(eid, "how many outlets?")
+        assert projection == {"source_count": 2}, "Ask would put an unserved key in the prompt"
+    finally:
+        async with session_scope() as s:
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(eid)})
