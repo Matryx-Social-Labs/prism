@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.217] - 2026-12-17
+
+### Changed — tests seed stories the way production holds them (T-028 phase 2)
+- Tests that built a story with its members only in the old `stories.member_event_ids` list now give it an
+  anchor and `story_events` rows, as every live story has. A later phase removes the code that reads the old
+  list; these tests would otherwise have broken with it.
+- Merged stories in the seeds hold no `story_events` rows, and a simulated merge moves the anchor as
+  `correlation/merge.py` does. The story-paging test now also fails if an anchored story ever counts its old list.
+- Tests about stories with no anchor are unchanged; that later phase decides them.
+- Tests only: no product file, no migration, no flag, nothing to release.
+
 ## [0.0.141.216] - 2026-12-17
 
 ### Changed — a story's old member list gets a default, and five retired columns leave the ORM (T-028 phase 1)
