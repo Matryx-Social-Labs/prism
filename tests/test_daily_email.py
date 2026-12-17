@@ -488,3 +488,39 @@ async def test_sends_past_the_ticks_bound_wait_for_the_next_tick(w, monkeypatch)
     assert sent_first == composed_first == 1, "only what this tick sends is composed"
     assert len({m["to"] for m in w.spy.sent}) == len(w.spy.sent) == 2
     assert ([r["status"] for r in await _mails(a)], [r["status"] for r in await _mails(b)]) == (["sent"], ["sent"])
+
+
+async def test_the_bound_counts_mails_not_readers_so_one_with_nothing_to_send_takes_no_place(w, monkeypatch):
+    monkeypatch.setattr(edition_email, "MAX_SENDS_PER_TICK", 1)
+    await w.edition(DAY, [_item()])
+    await w.edition(DAY, [_item(None)], lang="hi")  # nothing listable in Hindi
+    async with session_scope() as s:
+        first, second = sorted([(await w.subscriber(s))[0], (await w.subscriber(s))[0]])  # the audience's order
+        await w.device(s, first, "Asia/Kolkata", "hi")
+
+    result = await run.tick(AT)
+
+    assert result["edition_email"] == {"mode": "live", "sent": 1}
+    assert (await _mails(first), [r["status"] for r in await _mails(second)]) == ([], ["sent"])
+
+
+async def test_a_provider_outage_stops_the_tick_after_three_failures_in_a_row_and_spends_no_other_attempt(w):
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        readers = [(await w.subscriber(s))[0] for _ in range(4)]
+    async with session_scope() as s:
+        w.spy.failing |= set((await s.execute(text(
+            "SELECT u.email FROM readers r JOIN users u ON u.id = r.user_id WHERE r.id = ANY(CAST(:r AS uuid[]))"),
+            {"r": readers})).scalars())
+
+    result = await run.tick(AT)
+
+    assert result["edition_email"] == {"mode": "live", "failed": 3, "stopped": 1}
+    assert len(w.spy.sent) == 3
+    rows = [await _mails(r) for r in readers]
+    assert sorted(len(r) for r in rows) == [0, 1, 1, 1], "the reader after the stop is left unclaimed"
+
+
+async def test_the_pacing_leaves_room_for_sign_in_mail_and_ends_inside_half_a_tick():
+    assert edition_email.SEND_INTERVAL_S >= 1, "Resend allows 2 requests a second, shared with sign-in emails"
+    assert edition_email.MAX_SENDS_PER_TICK * edition_email.SEND_INTERVAL_S <= 150

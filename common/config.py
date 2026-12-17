@@ -204,8 +204,8 @@ class Settings(BaseSettings):
     # GET /api/v1/edition 404s) | live (served).
     prism_edition: Literal["off", "shadow", "live"] = "off"
     # Notifications (notify/, T-036), on the worker's 5-minute tick: off | dry_run (what each reader
-    # would be told is written to notification_log, read at /api/v1/admin/notifications; nothing
-    # is sent). `live` comes with the senders (T-036-b).
+    # would be told is written to notification_log, read at /api/v1/admin/notifications; no alert
+    # is sent; the daily email below is sent from this tick only while PRISM_NOTIFY_EMAIL=live).
     prism_notify: Literal["off", "dry_run"] = "off"
     # The daily email (T-036-b phase 2b), sent from that tick: off (PUT /me/daily-email refuses
     # to turn it on) | dry_run (logged, not sent) | live. Turning it off always works.

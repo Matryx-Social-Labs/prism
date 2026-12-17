@@ -41,8 +41,10 @@ def _validate() -> None:
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE users ADD COLUMN daily_email_opted_in_at timestamptz, "
-               "ADD COLUMN daily_email_unsubscribed_at timestamptz")
+    # Re-runnable: a VALIDATE that failed after the commit leaves the columns and the swapped checks; the
+    # swap below then adds the definition again as _new, drops the one in place and renames.
+    op.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_email_opted_in_at timestamptz, "
+               "ADD COLUMN IF NOT EXISTS daily_email_unsubscribed_at timestamptz")
     _swap_check("kind", (*KIND, "edition_email"))
     _swap_check("status", (*STATUS, "sending", "failed"))
     _validate()
@@ -55,5 +57,6 @@ def downgrade() -> None:
     op.execute("DELETE FROM notification_log WHERE kind = 'edition_email' OR status IN ('sending', 'failed')")
     _swap_check("status", STATUS)
     _swap_check("kind", KIND)
-    op.execute("ALTER TABLE users DROP COLUMN daily_email_unsubscribed_at, DROP COLUMN daily_email_opted_in_at")
+    op.execute("ALTER TABLE users DROP COLUMN IF EXISTS daily_email_unsubscribed_at, "
+               "DROP COLUMN IF EXISTS daily_email_opted_in_at")
     _validate()

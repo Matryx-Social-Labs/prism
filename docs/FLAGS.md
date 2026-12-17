@@ -172,7 +172,7 @@ recommendations:
 - `PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_RECORD_MERGE`, `PRISM_EDITION`, `PRISM_ENTITY_VARIANTS` (each off,
   shadow, live).
 - `PRISM_STORY_LOOP`, `PRISM_RUNAWAY_GUARD`, `PRISM_CLOCK12_FIX`, `PRISM_FETCH_QUALITY` (each off, shadow, on),
-  `PRISM_ORIGIN` (off or shadow), `PRISM_STORY_NEAR` (exact or ann), `PRISM_MATCH` (legacy or optimistic) `PRISM_NOTIFY` (off or dry_run) and `PRISM_NOTIFY_EMAIL` (off, dry_run, live).
+  `PRISM_ORIGIN` (off or shadow), `PRISM_STORY_NEAR` (exact or ann), `PRISM_MATCH` (legacy or optimistic), `PRISM_NOTIFY` (off or dry_run) and `PRISM_NOTIFY_EMAIL` (off, dry_run, live).
 - `PRISM_DECISIONS_MODE` (off, shadow, live) and `PRISM_JUDGE_BACKEND` (llm or decide).
 - `PRISM_PODCASTS_ENABLED`, `PRISM_X_ENABLED`, `PRISM_QUOTE_VERDICTS`, with their three `*_SERVE` gates, which
   would go together with them once the shadow pattern is no longer used.
