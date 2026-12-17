@@ -117,3 +117,14 @@ async def test_a_merged_story_that_holds_only_its_json_still_redirects_to_the_wi
     page = await _get(f"/api/v1/trending/{loser}")
     assert page.status_code == 200
     assert page.json()["canonical_slug"] == winner
+
+
+async def test_a_merged_story_whose_chain_ends_at_an_anchorless_one_answers_404(world):  # noqa: F811
+    # Pre-October merges among the anchorless groupings: the destination is retired, so a
+    # redirect would only lead to a 404 (T-028 phase 3; production: 1,946 merged into 64).
+    retired, _ = await _story(world, joined=0, listed=[0, 1], anchored=False)
+    loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=False)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
+                             "WHERE slug = :l"), {"w": retired, "l": loser})
+    assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404

@@ -192,9 +192,15 @@ async def test_the_orm_reads_an_event_without_a_retired_column(renamed):
 async def test_serving_reads_a_story_without_member_event_ids(renamed):
     # The story page, the record page's story, search's groups and labels, the list, the
     # stories sitemap and IndexNow: every reader of a story's members, on story_events alone.
-    session, [(ev_a, _), (ev_b, _)] = renamed
+    session, [(ev_a, _), (ev_b, art_b)] = renamed
     slug = await _story(session, ev_a, ev_b)
     since = datetime.now(UTC) - timedelta(hours=1)
+    other = uuid.uuid4()  # a second masthead reports ev_b: two developments, two outlets, so indexable
+    await session.execute(text("INSERT INTO sources (id, slug, name, source_type, publisher, country, language) "
+                               "VALUES (:i, :s, 'Retired two', 'rss', 'rt-two', 'IN', 'en')"),
+                          {"i": str(other), "s": f"retired-{other.hex[:8]}"})
+    await session.execute(text("UPDATE raw_items SET source_id = :o FROM articles a "
+                               "WHERE a.raw_item_id = raw_items.id AND a.id = :a"), {"o": str(other), "a": str(art_b)})
 
     page = await trending_story(slug, limit=30, db=session)
     found = await event_story_slug(session, ev_a)
@@ -210,4 +216,5 @@ async def test_serving_reads_a_story_without_member_event_ids(renamed):
     assert [(g.slug, g.developments) for g in groups] == [(slug, 2)]
     assert (slug, 2) in [(g.slug, g.developments) for g in labelled]
     assert slug in {r["slug"] for r in listed}
-    assert isinstance(sitemap["stories"], list) and isinstance(announced, list)  # one masthead: not indexable
+    assert slug in {r["slug"] for r in sitemap["stories"]}
+    assert any(u.endswith(f"/trending/{slug}") for u in announced)

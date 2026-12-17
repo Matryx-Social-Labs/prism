@@ -511,7 +511,7 @@ _STORY_SQL = (f'SELECT id, slug, label, "cast" AS cast, {members_sql("st")} AS m
 
 async def _resolve_story(db: AsyncSession, slug: str):
     """The story a slug names, following merges (`merged_into`) to the canonical one so an
-    old share link keeps resolving. 404 for no such story, and for one that holds no records."""
+    old share link keeps resolving. 404 for no such story, and for one grouped before the judge."""
     story = (await db.execute(text(_STORY_SQL + "WHERE slug = :slug"), {"slug": slug})).mappings().first()
     if story is None:
         raise HTTPException(status_code=404, detail="no such story")
@@ -528,8 +528,9 @@ async def _resolve_story(db: AsyncSession, slug: str):
     seen: set[str] = set()
     for _ in range(_MAX_MERGE_HOPS):
         if story["merged_into"] is None:
-            # No story_events rows: grouped before the judge, retired from serving (T-028 phase 3).
-            if not story["member_event_ids"]:
+            # Grouped before the judge (no anchor, no story_events rows): retired from serving, T-028
+            # phase 3; so is a merged story whose chain ends at one.
+            if story["anchor_event_id"] is None:
                 raise HTTPException(status_code=404, detail="no such story")
             return story
         nxt = str(story["merged_into"])
