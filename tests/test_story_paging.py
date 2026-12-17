@@ -312,13 +312,15 @@ async def test_latest_and_first_carry_their_own_record_and_counts(world):
 
 
 async def test_one_member_set_for_the_list_the_counts_and_the_pages(world):
-    """The story's members are its story_events rows (the hero's included, though the JSON
-    member_event_ids lists only `kept`): the list, the header and the pages all agree."""
+    """The story's members are its story_events rows (the hero's included); the JSON
+    member_event_ids (`kept` and a real record outside the story) is never read: the list, the header and
+    the pages all agree."""
     async with session_scope() as s:
         sid = await world.story_row(s)
         kept = await world.record(s, T0, story=sid, facet="event")
         hero = await world.record(s, T0 + timedelta(hours=5), story=sid, facet="reactions")
-        slug = await world.attach(s, sid, [kept], hero=hero)
+        stray = await world.record(s, T0 + timedelta(hours=1))  # a real event: counts skip ids that don't exist
+        slug = await world.attach(s, sid, [kept, stray], hero=hero)
     detail = (await _get(f"/api/v1/trending/{slug}", limit=1)).json()
     listed = {x["slug"]: x for x in (await _get("/api/v1/trending", limit=50)).json()["stories"]}
     walked = await _walk(slug, limit=1)
