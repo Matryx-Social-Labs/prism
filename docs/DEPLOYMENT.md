@@ -421,10 +421,13 @@ Rules:
   While it waits, its `/healthz` answers 503 with `{"status": "error", "schema": "<why>", "rss_bytes": n}`,
   so the new worker deployment does not go live and the previous worker keeps working. It never exits,
   and it logs one line a change of state, not a poll: `worker_schema_behind` (both revisions),
-  `worker_schema_check_failed` (the read failed, with the exception: the database is unreachable or has no
-  `alembic_version` table), `worker_schema_wait_long` (an error, once, after 240 s of waiting),
+  `worker_schema_check_failed` (the read failed: the database is unreachable or has no `alembic_version`
+  table; it names the exception's type, and logs again when the type changes, as the 503 text does),
+  `worker_schema_wait_long` (an error after 240 s of waiting, repeated every 240 s while the wait lasts),
   `worker_schema_ahead` (a revision the code does not know; it starts, as the api does) and
-  `worker_schema_at_head`. Locally, the remedy is `uv run alembic upgrade head`.
+  `worker_schema_at_head`. Locally, the remedy is `uv run alembic upgrade head`. Railway does not probe a
+  restarted container, so for a worker that restarted into a schema below head or an unreadable database,
+  the repeated `worker_schema_wait_long` line (and its 503) is the only sign.
 - **A migration longer than Railway's 300 s health window fails the worker deployment** (after
   `worker_schema_wait_long`). The previous worker keeps running on the new schema. Once the api
   deployment is SUCCESS, redeploy the worker. A longer window is a `healthcheckTimeout` in

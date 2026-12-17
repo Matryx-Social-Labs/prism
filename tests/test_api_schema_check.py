@@ -2,6 +2,7 @@
 at boot any more, so a skipped pre-deploy step would otherwise serve new code on an old schema."""
 
 import pytest
+from alembic.util import CommandError
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
@@ -77,3 +78,14 @@ async def test_schema_verdict(monkeypatch, revision, verdict):
     _database_at(monkeypatch, revision)
 
     assert await deps.schema_verdict(get_settings()) == (verdict, revision, HEAD)
+
+
+async def test_several_script_heads_stop_the_api_starting(monkeypatch):
+    """A code error, not a check that cannot run: it must not start with a warning."""
+    def several():
+        raise CommandError("The script directory has multiple heads")
+
+    monkeypatch.setattr(deps.SCRIPTS, "get_current_head", several)
+
+    with pytest.raises(CommandError):
+        await deps.assert_schema_at_head(get_settings())

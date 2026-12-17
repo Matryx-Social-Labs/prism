@@ -76,7 +76,9 @@ SWEEP_INTERVAL_S = 5
 # answering 503, so a new deployment goes live only on its own schema while the old worker keeps
 # working. No deadline: an exit would spend the platform's five restarts.
 SCHEMA_POLL_S = 5
-SCHEMA_WAIT_LONG_S = 240  # said before Railway's 300 s health window fails the deployment silently
+# Said before Railway's 300 s health window fails the deployment silently, and again every 240 s: Railway
+# never probes a restarted container, so this line is the only sign of one waiting.
+SCHEMA_WAIT_LONG_S = 240
 SCHEMA_REMEDY = "the api's pre-deploy step migrates; locally, run `uv run alembic upgrade head`"
 _schema_wait: str | None = None  # why /healthz is 503 while the schema is not at head
 
@@ -84,22 +86,28 @@ _schema_wait: str | None = None  # why /healthz is 503 while the schema is not a
 async def wait_for_schema_head(settings, *, poll_s: float = SCHEMA_POLL_S,
                                long_s: float = SCHEMA_WAIT_LONG_S) -> None:
     """Return once the database is at this code's head, or ahead of it (an older container restarting
-    during a newer release, which the API starts on too). One log line a change of state, not a poll."""
+    during a newer release, which the API starts on too). One log line a change of state, not a poll.
+    When it raises, _schema_wait stays set on purpose: the process is exiting and 503 is the safe answer."""
     global _schema_wait
     from alembic.util import CommandError
+    from sqlalchemy.exc import ArgumentError
 
     from api.deps import schema_verdict
 
-    started, told_long = time.monotonic(), False
+    started = time.monotonic()
+    next_long = started + long_s
     while True:
         try:
             verdict, current, head = await schema_verdict(settings)
         except CommandError:  # several heads: a code error, refused at start
             raise
         except Exception as exc:  # noqa: BLE001 - unreachable, or no alembic_version table: wait
-            wait = "schema unchecked: alembic_version could not be read"
+            wait = f"schema unchecked: alembic_version could not be read ({type(exc).__name__})"
             if _schema_wait != wait:
-                logger.warning("worker_schema_check_failed", error=repr(exc), remedy=SCHEMA_REMEDY)
+                # An unparsable URL's message quotes the URL, password and all.
+                detail = {} if isinstance(exc, ArgumentError) else {"detail": str(exc)[:200]}
+                logger.warning("worker_schema_check_failed", error=type(exc).__name__, remedy=SCHEMA_REMEDY,
+                               **detail)
         else:
             if verdict != "behind":
                 _schema_wait = None
@@ -113,9 +121,9 @@ async def wait_for_schema_head(settings, *, poll_s: float = SCHEMA_POLL_S,
                 logger.warning("worker_schema_behind", database_revision=current, code_head=head,
                                remedy=SCHEMA_REMEDY)
         _schema_wait = wait
-        if not told_long and time.monotonic() - started >= long_s:
-            logger.error("worker_schema_wait_long", waited_s=round(time.monotonic() - started), schema=wait)
-            told_long = True
+        if (now := time.monotonic()) >= next_long:
+            logger.error("worker_schema_wait_long", waited_s=round(now - started), schema=wait)
+            next_long = now + long_s
         await asyncio.sleep(poll_s)
 
 
@@ -385,6 +393,7 @@ async def _health_server() -> None:
 
 
 async def main(stages: list[str]) -> None:
+    global _schema_wait
     from api.deps import assert_email_provider_configured
     from common.config import get_settings
 
@@ -393,7 +402,6 @@ async def main(stages: list[str]) -> None:
     set_default_statement_timeout(statement_timeout)
     logger.info("worker_starting", stages=stages, consumer=CONSUMER_NAME, statement_timeout=statement_timeout)
 
-    global _schema_wait
     _schema_wait = "checking schema"  # before the server: Railway's first probe must not read 200 mid-read
     tasks = [asyncio.create_task(_health_server())]
     await wait_for_schema_head(get_settings())

@@ -7,6 +7,8 @@ import json
 
 import pytest
 import structlog
+from alembic.util import CommandError
+from sqlalchemy.exc import ArgumentError
 from structlog.testing import capture_logs
 
 from api import deps
@@ -78,7 +80,7 @@ async def test_many_polls_behind_never_exit_and_log_one_line(monkeypatch):
     with capture_logs() as logs:
         task = await _waiting(monkeypatch)
         await asyncio.sleep(POLL * 20)
-        assert not task.done()  # a SystemExit would have ended it
+        assert not task.done()  # an exit or a deadline would have ended it
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -101,7 +103,7 @@ async def test_a_failing_read_waits_with_503_unchecked_and_starts_once_it_reads(
         task = await _waiting(monkeypatch)
         assert not task.done()
         status, body = _health()
-        assert status == 503 and body["schema"].startswith("schema unchecked")
+        assert status == 503 and body["schema"].startswith("schema unchecked") and "(OSError)" in body["schema"]
         assert "unreachable" not in body["schema"]  # a missing alembic_version lands here too
 
         _database(monkeypatch, HEAD)
@@ -110,20 +112,59 @@ async def test_a_failing_read_waits_with_503_unchecked_and_starts_once_it_reads(
     assert _health()[0] == 200
     assert _events(logs) == ["worker_schema_check_failed", "worker_schema_at_head"]
     [failed] = [e for e in logs if e["event"] == "worker_schema_check_failed"]
-    assert "alembic_version" in failed["error"] and "uv run alembic upgrade head" in failed["remedy"]
+    assert failed["error"] == "OSError" and "alembic_version" in failed["detail"]
+    assert "uv run alembic upgrade head" in failed["remedy"]
 
 
-async def test_a_long_wait_logs_one_error(monkeypatch):
-    """A migration past Railway's 300 s health window fails the worker deployment with nothing else said."""
+async def _cancel(task: asyncio.Task) -> None:
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+async def test_a_different_failure_logs_again_and_the_same_one_does_not(monkeypatch):
+    """A lasting failure must not hide a later, different one."""
+    _database(monkeypatch, OSError("x" * 300), OSError("x" * 300), OSError("x" * 300), RuntimeError("other"))
+    with capture_logs() as logs:
+        task = await _waiting(monkeypatch)
+        await _cancel(task)
+    failed = [e for e in logs if e["event"] == "worker_schema_check_failed"]
+    assert [e["error"] for e in failed] == ["OSError", "RuntimeError"]
+    assert failed[0]["detail"] == "x" * 200
+    assert _health()[1]["schema"].endswith("(RuntimeError)")
+
+
+async def test_an_unparsable_url_is_logged_without_its_text(monkeypatch):
+    """SQLAlchemy quotes the URL string it could not parse, password and all; the repo's logs are not the place."""
+    _database(monkeypatch, ArgumentError("Could not parse SQLAlchemy URL from string 'postgresql://u:hunter2@db/prism'"))
+    with capture_logs() as logs:
+        task = await _waiting(monkeypatch)
+        await _cancel(task)
+    [failed] = [e for e in logs if e["event"] == "worker_schema_check_failed"]
+    assert failed["error"] == "ArgumentError" and "detail" not in failed
+    assert "hunter2" not in repr(logs) + repr(_health())
+
+
+async def test_several_script_heads_end_the_wait_with_the_error(monkeypatch):
+    """A code error, refused at start: waiting would hide it behind a 503."""
+    def several():
+        raise CommandError("The script directory has multiple heads")
+
+    monkeypatch.setattr(deps.SCRIPTS, "get_current_head", several)
+    with pytest.raises(CommandError):
+        await asyncio.wait_for(worker_main.wait_for_schema_head(get_settings(), poll_s=POLL), 1)
+
+
+async def test_a_long_wait_logs_an_error_every_long_s_not_every_poll(monkeypatch):
+    """A migration past Railway's 300 s health window fails the worker deployment with nothing else said,
+    and Railway never probes a restarted container: this line is the only sign, so it repeats."""
     _database(monkeypatch, BEHIND)
     with capture_logs() as logs:
-        task = await _waiting(monkeypatch, long_s=POLL * 3)
-        await asyncio.sleep(POLL * 10)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        task = await _waiting(monkeypatch, long_s=POLL * 5)  # ~30 polls in ~0.3 s: ~5 windows
+        await asyncio.sleep(POLL * 20)
+        await _cancel(task)
     long_ = [e for e in logs if e["event"] == "worker_schema_wait_long"]
-    assert len(long_) == 1 and long_[0]["log_level"] == "error"
+    assert 3 <= len(long_) <= 8 and {e["log_level"] for e in long_} == {"error"}
     assert worker_main.SCHEMA_WAIT_LONG_S < 300  # said before the health window closes
 
 

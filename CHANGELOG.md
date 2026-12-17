@@ -13,10 +13,12 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   new worker deployment goes live only on its own schema and the previous worker keeps working meanwhile. The
   503 starts before the health endpoint opens, so the first probe cannot read 200 during the first read.
 - It logs one line a change of state, not a poll: `worker_schema_behind`, `worker_schema_check_failed` (with the
-  exception, since a database with no `alembic_version` table lands here as well as an unreachable one),
-  `worker_schema_ahead` (it starts, as the API does), `worker_schema_at_head`, and one `worker_schema_wait_long`
-  error after 240 s, before Railway's 300 s health window fails the deployment. The lines carry the local
-  remedy, `uv run alembic upgrade head`.
+  exception's type, since a database with no `alembic_version` table lands here as well as an unreachable one;
+  a different type logs again, and an unparsable database URL is logged without its text),
+  `worker_schema_ahead` (it starts, as the API does) and `worker_schema_at_head`. A `worker_schema_wait_long`
+  error comes after 240 s, before Railway's 300 s health window fails the deployment, and again every 240 s:
+  Railway does not probe a restarted container, so that line is the only sign of one waiting. The lines carry
+  the local remedy, `uv run alembic upgrade head`.
 - A migration longer than 300 s fails the worker deployment and leaves the previous worker on the new schema;
   docs/DEPLOYMENT.md says to redeploy the worker once the api is SUCCESS. The API's own start-up check is
   unchanged. No migration, no flag.
