@@ -8,6 +8,7 @@ GET /api/v1/admin/pipeline?days=7        — lock/Jev timings + dead letters (co
                                            queue, and items per hour per stage (common/freshness); each
                                            part is null when its store cannot be read
 GET /api/v1/admin/notifications?days=7   — the notification dry run (notify/run.report, T-036)
+GET /api/v1/admin/quality?days=7         — the pipeline's daily quality figures, UTC days (common/metrics.quality)
 
 Founder-only (api/deps.require_admin_user). common/metrics says what every
 number is, where it is counted, and what is deliberately not computed.
@@ -125,3 +126,16 @@ async def notifications(
 ):
     response.headers.update(PRIVATE)
     return await notify.report(db, days)
+
+
+@router.get("/api/v1/admin/quality")
+async def quality(
+    response: Response,
+    days: Annotated[int, Query(ge=1, le=timings.KEEP_DAYS)] = 7,
+    _: str = Depends(require_admin_user),
+):
+    """Cost per article, copies the judges found, re-reads whose orders disagree
+    and watched-story fragmentation, per UTC day, each with its n. A figure that
+    cannot be read comes back `absent: "unavailable"`; the rest still answer."""
+    response.headers.update(PRIVATE)
+    return await metrics.quality(days)
