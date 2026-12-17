@@ -504,7 +504,7 @@ describe("Search — more results (T-037 phase 5)", () => {
     expect(await screen.findByText("1+ results")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "More results" }));
     expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
-    expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR);
+    expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR, ASKED);
     expect(screen.getByRole("link", { name: /First page row/ })).toBeInTheDocument();
     expect(screen.getByText("2 results")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("2 results shown");
@@ -706,7 +706,7 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     expect(screen.getByText("1 result")).toBeInTheDocument();
   });
 
-  it("asks for partial rows on the first page only", async () => {
+  it("asks for partial rows on every page it asks for", async () => {
     searchEvents.mockImplementation((_q: string, before?: string) =>
       Promise.resolve(before ? found([item({ id: "w2", title: "Second every row" })]) : found([every], [], { nextBefore: CURSOR })));
     render(<SearchPage />);
@@ -714,19 +714,38 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     await userEvent.click(await screen.findByRole("button", { name: "More results" }));
     await screen.findByRole("link", { name: /Second every row/ });
     const [first, more] = searchEvents.mock.calls;
-    expect(first).toEqual(["freight", undefined, ASKED]);
-    expect(more).toEqual(["freight", CURSOR]);
+    expect(first).toEqual(["freight", undefined, true]);
+    expect(more).toEqual(["freight", CURSOR, true]);
   });
 
-  // A cursor in the partial tier needs partial=true, which only the first page sends: no further page is offered.
-  it("offers no More results once a partial row has arrived, and no + on the every-word count", async () => {
+  // Exactly 30 every-word matches: the server's partial lookup only fills the 31st lookahead row, so page 1
+  // carries no partial ids and a cursor; the partial rows come with More results or never.
+  it("shows the partial rows More results brings after a full every-word first page", async () => {
+    const thirty = Array.from({ length: 30 }, (_, i) => item({ id: `w${i}`, title: `Every row ${i}` }));
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      Promise.resolve(before ? found([some], [], { partialIds: ["p1"], nextBefore: "5~2026-12-09T00:00:00+00:00~p2" })
+        : found(thirty, [], { nextBefore: CURSOR })));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    expect(await screen.findByText("30+ results")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More results" }));
+    expect(within(await screen.findByRole("region", { name: LABEL })).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
+    expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR, true);
+    // The every-word list is complete and no further page is asked: counts without a +.
+    expect(screen.getByText("30 results")).toBeInTheDocument();
+    expect(within(region()).getByText("1 result")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More results" })).toBeNull();
+  });
+
+  // A cursor in the partial tier needs partial=true; once a partial row has arrived no further page is asked.
+  it("offers no More results once a partial row has arrived, and no + on either count", async () => {
     searchEvents.mockResolvedValue(found([every, some], [], { partialIds: ["p1"], nextBefore: CURSOR }));
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     await screen.findByRole("region", { name: LABEL });
     expect(screen.queryByRole("button", { name: "More results" })).toBeNull();
-    expect(screen.getByText("1 result")).toBeInTheDocument();
-    expect(within(region()).getByText("1+ results")).toBeInTheDocument();
+    expect(screen.getAllByText("1 result")).toHaveLength(2);
+    expect(screen.queryByText(/\+ result/)).toBeNull();
   });
 
   it("never groups a story across the label: one of each is two plain rows", async () => {
@@ -766,6 +785,9 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     expect(await screen.findByText("No story has every word of “freight rail”.")).toBeInTheDocument();
     expect(within(region()).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
     expect(screen.queryByText(/Nothing found for/)).toBeNull();
+    // The line above says it: the Results head prints no "0 results" over a list of results.
+    expect(screen.queryByText("0 results")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/^0 results, 1 matching most of your words$/);
   });
 
   // The strip emptying the every-word list reads as it does with no partial rows: the subject holds none of them.

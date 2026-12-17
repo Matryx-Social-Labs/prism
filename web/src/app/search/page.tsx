@@ -42,8 +42,9 @@ const FIELD_ID = "search-q";
 const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
 const UNREACHABLE = "Search is unreachable right now: check your connection and try again.";
 const TOO_MANY = "Too many searches just now. Try again in a minute.";
-/** The first page asks for the records holding most of the words, listed apart under PARTIAL (T-037 phase 3d).
- *  More results never asks: once a partial row has arrived no further page is offered. */
+/** Every page asks for the records holding most of the words, listed apart under PARTIAL (T-037 phase 3d):
+ *  with exactly a page of every-word rows they come with More results. Once a partial row has arrived no
+ *  further page is offered, so a cursor never runs past the partial rows asked for. */
 const ASK_PARTIAL = true;
 const PARTIAL = "Matching most of your words";
 
@@ -212,7 +213,7 @@ function SearchInner() {
     if (pageState === "busy" || !nextBefore) return;
     setPageState("busy");
     try {
-      const page = await searchEvents(resultsTerm, nextBefore);
+      const page = await searchEvents(resultsTerm, nextBefore, ASK_PARTIAL);
       if (asking.current !== asked) return;
       setFound((held) => {
         const ids = new Set(held.items.map((i) => i.id));
@@ -221,6 +222,7 @@ function SearchInner() {
           items: [...held.items, ...page.items.filter((i) => !ids.has(i.id))],
           stories: mergeStories(held.stories, page.stories),
           nextBefore: page.nextBefore,
+          partialIds: [...held.partialIds, ...page.partialIds],
         };
       });
       setPageState("idle");
@@ -254,8 +256,10 @@ function SearchInner() {
   const settled = searched && !loading && !failed;
 
   const more = !group && Boolean(nextBefore);
-  // Once a partial row has arrived, every every-word row has.
-  const count = settled ? counted(every.length, more && partialIds.length === 0) : null;
+  // Once a partial row has arrived, every every-word row has and no further page is asked: no "+".
+  const ended = partialIds.length > 0;
+  // With no every-word row at all the line below the head says so; a "0 results" head would sit over results.
+  const count = settled && !noEvery ? counted(every.length, more && !ended) : null;
   const outlets = new Set(every.flatMap((i) => (i.outlets ?? []).map((o) => o.publisher)));
   const strip = count ? `${count}${outlets.size ? ` · ${outlets.size} ${outlets.size === 1 ? "outlet" : "outlets"}` : ""}` : null;
 
@@ -365,7 +369,7 @@ function SearchInner() {
           )}
           {some.length > 0 && (
             <section aria-labelledby="partial-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-              <SectionHead id="partial-title" title={PARTIAL} sub={settled ? counted(some.length, more) : undefined} />
+              <SectionHead id="partial-title" title={PARTIAL} sub={settled ? counted(some.length, false) : undefined} />
               <ol className="p-print grid gap-2.5">
                 {someBlocks.map((b) =>
                   b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
@@ -373,7 +377,7 @@ function SearchInner() {
               </ol>
             </section>
           )}
-          {settled && nextBefore && partialIds.length === 0 && (
+          {settled && nextBefore && !ended && (
             <div className="grid justify-items-start gap-2.5 pt-2">
               {pageState === "failed" && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
               {pageState === "limited" && <Alert tone="error">{TOO_MANY}</Alert>}
