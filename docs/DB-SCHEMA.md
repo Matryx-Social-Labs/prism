@@ -150,7 +150,7 @@ it leaves before retrying.
 ### `enrichments`
 ORM `common/models.py`. `enrichments`: one row per article's LLM extraction — `id` PK,
 `article_id` FK→articles, `event_type` nullable (a general happening type since T-012; older rows hold
-cyber incident kinds), `summary`, `occurred_at` date, `sentiment` float (no longer written since T-012),
+cyber incident kinds), `summary`, `occurred_at` date, `sentiment` float (no longer written since T-012, nor in the ORM),
 `shared_fields` JSONB (claims/entities/regions, and — when `PRISM_EXTRACT_FACTS=on` — the verified
 `identifiers`, `figures`, `place` and `form`; `enrichment/facts.py`), `lens_fields` JSONB (keyed by lens),
 `raw_model_output` JSONB (reproducibility), `model` (provider+model id, for audit).
@@ -269,7 +269,7 @@ for audit). Created alongside `entities.qid` in `a4d1e9c7b330`.
 
 ORM `common/models.py` (`stories` only). `stories`: a durable, shareable story identity (the
 `/trending/<slug>` surface). Columns: `id` PK, `slug` unique (frozen at creation), `label` (extractive
-cast, refines over time), `cast_` JSONB (column `cast`), `member_event_ids` JSONB (**not a
+cast, refines over time), `cast_` JSONB (column `cast`), `member_event_ids` JSONB (server default `[]` since `72a5d08d9acb`; **not a
 foreign-keyed join table** — membership is a JSON array of event ids), `hero_event_id` nullable,
 `sector`, `regions` text[], `source_count`, `velocity`, `status` (active\|dormant\|shadow),
 `merged_into` (self-referential redirect, **no FK constraint** — same pattern `entities.merged_into`
