@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.195] - 2026-12-17
+
+### Changed — the overlap that makes an article a copy is 0.7, set from labelled pairs (T-014, phase 1b)
+- An article is stored as a copy when at least 0.7 of its own five-word runs are found in an earlier
+  article (was a starting 0.8). In a labelled draw of 172 cross-publisher pairs, read blind by two models
+  with a third settling disagreements, all 132 pairs at or above 0.7 were copies (lower bound 0.972); the
+  four that were not sat between 0.51 and 0.61. The figures and their limits are in `docs/ML-EVALUATION.md`.
+- The draw was English except one pair, so the bar is claimed for English only.
+- Nothing changes in production: `PRISM_ORIGIN` is still `off`, and nothing a reader sees uses an origin.
+
 ## [0.0.141.194] - 2026-12-16
 
 ### Fixed — the worker waits for the newest column before it starts (T-026-d)

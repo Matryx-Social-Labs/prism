@@ -224,9 +224,9 @@ def _set(n: int, prefix: str = "s") -> set[str]:
 
 def test_cont_dup_exactly_at_the_bar_counts_and_just_under_does_not():
     own = _set(1000)
-    at = Candidate(uuid.uuid4(), T0, _set(800) | _set(500, "pad"))  # 800 / 1000 = the bar
-    under = Candidate(uuid.uuid4(), T0, _set(799) | _set(500, "pad"))
-    assert ORIGIN_MIN_CONTAINMENT == 0.8 and coverage(own, at.shingles)[0] == ORIGIN_MIN_CONTAINMENT
+    at = Candidate(uuid.uuid4(), T0, _set(700) | _set(500, "pad"))  # 700 / 1000 = the bar
+    under = Candidate(uuid.uuid4(), T0, _set(699) | _set(500, "pad"))
+    assert ORIGIN_MIN_CONTAINMENT == 0.7 and coverage(own, at.shingles)[0] == ORIGIN_MIN_CONTAINMENT
     assert pick_origin(own, [at]) == at
     assert pick_origin(own, [under]) is None
 
