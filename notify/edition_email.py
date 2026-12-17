@@ -3,8 +3,9 @@ day from its edition time to an account that turned it on (consent: common/weekl
 
 A stage of the notification tick, after the edition trigger and under its conditions (PRISM_EDITION live).
 PRISM_NOTIFY_EMAIL: off does nothing; dry_run writes what would go (`email:dry_run:<date>`, so it never
-blocks the live send) and sends nothing; live claims the day (`email:<date>`, only while consent holds)
-before it sends, and a failed send is retried by later ticks at most MAX_ATTEMPTS times that day.
+blocks the live send) and sends nothing; live claims the day as 'sending' (`email:<date>`, only while
+consent holds), and only the provider's answer makes it 'sent' or 'failed'. A failed send is retried by
+later ticks at most MAX_ATTEMPTS times that day; one left 'sending' (the mail may have gone) never is.
 Never the day before's edition: it would mail a stale one, and its claim would block the real one.
 """
 
@@ -42,7 +43,8 @@ KIND = "edition_email"
 MAX_ATTEMPTS = 3  # a dead address tried all day would hurt the sender's reputation
 _ON = consent_sql("daily_email", "u")
 _AUDIENCE = text(f"SELECT r.id::text, u.id::text, u.email FROM readers r JOIN users u ON u.id = r.user_id WHERE {_ON}")
-# Of these (reader, dedupe) pairs, the ones this day is done for: written, sent, or failed MAX_ATTEMPTS times.
+# Of these (reader, dedupe) pairs, the ones this day is done for: written, claimed ('sending': the mail
+# may have gone), sent, or failed MAX_ATTEMPTS times.
 _SETTLED = text(
     "SELECT reader_id::text FROM notification_log "
     "JOIN unnest(CAST(:r AS uuid[]), CAST(:d AS text[])) AS t (reader_id, dedupe) USING (reader_id, dedupe) "
@@ -62,10 +64,12 @@ _CLAIM = text(
     RETURNING reader_id
     """
 )
+_CLAIMED = "WHERE reader_id = CAST(:r AS uuid) AND dedupe = :dd AND status = 'sending'"
+_SENT = text(f"UPDATE notification_log SET status = 'sent' {_CLAIMED}")
 _FAILED = text(
     "UPDATE notification_log SET status = 'failed', "
     "payload = jsonb_set(payload, '{attempts}', to_jsonb(COALESCE((payload->>'attempts')::int, 0) + 1)) "
-    "WHERE reader_id = CAST(:r AS uuid) AND dedupe = :dd"
+    f"{_CLAIMED} RETURNING (payload->>'attempts')::int"
 )
 
 
@@ -81,6 +85,8 @@ def _assert_sendable(settings: Settings) -> None:
     assert_admin_token_configured(settings)  # the unsubscribe link is signed with it
     if _is_local(settings.prism_api_url) or _is_local(settings.prism_web_url):
         raise RuntimeError("PRISM_API_URL or PRISM_WEB_URL is localhost: the daily email's links would not open")
+    if settings.prism_email_provider != "resend":
+        raise RuntimeError("PRISM_EMAIL_PROVIDER is not resend: the console sender only logs the address and body")
 
 
 async def edition_emails(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> dict[str, int]:
@@ -95,15 +101,19 @@ async def edition_emails(db: AsyncSession, readers: dict[str, Reader], now: dt.d
         from notify.run import _write  # run lists this stage in its STAGES
 
         return {"dry_run": await _write(db, [m.row for m in mails])} if mails else {}
+    await db.commit()  # the reads are done: no transaction waits through the paced sends
     sender, counts = get_email_sender(), defaultdict(int)
     for m in mails:
-        counts[await _deliver(m, sender)] += 1
+        outcome = await _deliver(m, sender)
+        counts[outcome] += 1
+        if outcome != "unclaimed":
+            await asyncio.sleep(SEND_INTERVAL_S)
     return dict(counts)
 
 
 async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *, live: bool) -> list[Mail]:
     """Each consenting account's mail for its local day, from its edition time, not yet settled."""
-    from notify.run import _row, edition_reader, edition_title  # run lists this stage in its STAGES
+    from notify.run import _row, edition_reader  # run lists this stage in its STAGES
 
     audience = {rid: (uid, email) for rid, uid, email in (await db.execute(_AUDIENCE)).all() if rid in readers}
     local = {rid: now.astimezone(readers[rid].zone) for rid in audience}
@@ -113,19 +123,34 @@ async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *
     settled = set((await db.execute(_SETTLED, {"r": list(due), "d": list(due.values())})).scalars()) if due else set()
     read, web, mails = edition_reader(db), get_settings().prism_web_url.rstrip("/"), []
     for rid, dedupe in due.items():
-        doc = None if rid in settled else await read(readers[rid].lang, (local[rid].date(),))
-        if not doc or not doc.get("items"):
+        if rid in settled:
             continue
-        records = [(i["headline"]["text"], monitored_text(i["outlets"], doc.get("outlets_read")), f"{web}/story/{i['id']}")
-                   for i in doc["items"] if (i.get("headline") or {}).get("text")]
-        if not records:
+        try:
+            composed = _compose(await read(readers[rid].lang, (local[rid].date(),)), web)
+        except Exception as e:  # one reader's malformed edition never costs the others theirs
+            logger.warning("edition_email_build_failed", reader=rid, error=type(e).__name__)
             continue
-        subject = edition_title(doc)
-        payload = {"subject": subject, "items": len(records), "dropped": len(doc["items"]) - len(records),
-                   **({"attempts": 0} if live else {})}
-        row = _row(rid, local[rid], KIND, dedupe, "sent" if live else "dry_run", payload)
-        mails.append(Mail(row, *audience[rid], subject, records))
+        if composed is None:
+            continue
+        subject, records, dropped = composed
+        payload = {"subject": subject, "items": len(records), "dropped": dropped, **({"attempts": 0} if live else {})}
+        mails.append(Mail(_row(rid, local[rid], KIND, dedupe, "sending" if live else "dry_run", payload),
+                          *audience[rid], subject, records))
     return mails
+
+
+def _compose(doc: dict | None, web: str) -> tuple[str, list[tuple[str, str, str]], int] | None:
+    """(subject, records, dropped) from the items with an outlet's headline; None when none has one.
+    The subject is titled from the items listed, so a dropped lead is not in it."""
+    from notify.run import edition_title  # run lists this stage in its STAGES
+
+    items = (doc or {}).get("items") or []
+    kept = [i for i in items if (i.get("headline") or {}).get("text")]
+    if not kept:
+        return None
+    records = [(i["headline"]["text"], monitored_text(i["outlets"], doc.get("outlets_read")), f"{web}/story/{i['id']}")
+               for i in kept]
+    return edition_title({**doc, "items": kept}), records, len(items) - len(kept)
 
 
 def _email(m: Mail, unsubscribe: str) -> tuple[str, str]:
@@ -139,9 +164,18 @@ async def _claim(row: dict) -> bool:
         return (await s.execute(_CLAIM, row)).first() is not None
 
 
+async def _failed(m: Mail, e: Exception) -> None:
+    """Logged without the provider's message: it can carry the address."""
+    logger.warning("edition_email_send_failed", reader=m.row["r"], error=type(e).__name__)
+    async with session_scope() as s:
+        attempts = (await s.execute(_FAILED, m.row)).scalar_one_or_none()
+    if attempts == MAX_ATTEMPTS:
+        logger.warning("edition_email_gave_up", reader=m.row["r"], attempts=attempts)
+
+
 async def _deliver(m: Mail, sender: EmailSender) -> str:
-    """'sent', 'failed' or 'unclaimed' (consent withdrawn since the read, or the day is done). Never raises:
-    one reader's failure is logged and the next is mailed."""
+    """'sent', 'failed', 'unclaimed' (consent withdrawn since the read, or the day is done) or 'error' (the
+    claim or the outcome not written; a row left 'sending' is never retried). Never raises."""
     try:
         url = unsubscribe_url(m.user, "daily_email")
         body, html = _email(m, url)
@@ -152,14 +186,16 @@ async def _deliver(m: Mail, sender: EmailSender) -> str:
                 "List-Unsubscribe": f"<{url}>",
                 "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
             })
-            return "sent"
-        except Exception:  # the sender's contract: it raises on any failure
-            logger.warning("edition_email_send_failed", reader=m.row["r"], exc_info=True)
-            async with session_scope() as s:
-                await s.execute(_FAILED, m.row)
+        except Exception as e:  # the sender's contract: it raises on any failure
+            # shortcut: a provider that accepted the mail but answered with an error (a timeout, a 5xx) is
+            # retried, so the reader can get a second copy (at most MAX_ATTEMPTS a day). Resend's
+            # Idempotency-Key (24 h) would stop that, but its docs do not say a key survives a genuinely
+            # failed first attempt; add it once they do (resend.com/docs/dashboard/emails/idempotency-keys).
+            await _failed(m, e)
             return "failed"
-        finally:
-            await asyncio.sleep(SEND_INTERVAL_S)
-    except Exception:  # the claim or the failure's record: the row stays as it is, never sent twice
-        logger.exception("edition_email_failed", reader=m.row["r"])
-        return "failed"
+        async with session_scope() as s:
+            await s.execute(_SENT, m.row)
+        return "sent"
+    except Exception as e:
+        logger.warning("edition_email_error", reader=m.row["r"], error=type(e).__name__)
+        return "error"

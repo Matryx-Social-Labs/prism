@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from structlog.testing import capture_logs
 
 from common.config import get_settings
 from common.db import session_scope
@@ -35,9 +36,12 @@ class Spy:
     def __init__(self) -> None:
         self.sent: list[dict] = []
         self.failing: set[str] = set()
+        self.during = None  # an async callable run inside the send, as the provider is called
 
     async def send(self, **message) -> None:
         self.sent.append(message)
+        if self.during:
+            await self.during(message)
         if message["to"] in self.failing:
             raise RuntimeError("provider down")
 
@@ -75,7 +79,7 @@ async def w(monkeypatch):
     settings = get_settings()
     for name, value in {"prism_notify": "dry_run", "prism_edition": "live", "prism_notify_email": "live",
                         "prism_api_url": "https://api.example.com", "prism_web_url": "https://example.com",
-                        "prism_admin_token": "test-only-token-not-a-secret"}.items():
+                        "prism_admin_token": "test-only-token-not-a-secret", "prism_email_provider": "resend"}.items():
         monkeypatch.setattr(settings, name, value)
     world = Mail()
     monkeypatch.setattr(edition_email, "get_email_sender", lambda: world.spy)
@@ -189,16 +193,18 @@ async def test_the_sent_email_carries_the_edition_its_counts_links_and_one_click
     assert "/api/v1/daily-email/unsubscribe?t=" in url
 
 
-async def test_an_item_without_an_outlets_headline_is_dropped_and_counted(w):
-    await w.edition(DAY, [_item("Bridge reopens"), _item(None)])
+async def test_an_item_without_an_outlets_headline_is_dropped_counted_and_not_in_the_subject(w):
+    await w.edition(DAY, [_item(None, outlets=5), _item("Bridge reopens", outlets=3), _item(None)])
     async with session_scope() as s:
         reader, _ = await w.subscriber(s)
 
     await run.tick(AT)
 
     [row] = await _mails(reader)
-    assert (row["payload"]["items"], row["payload"]["dropped"]) == (1, 1)
-    assert w.spy.sent[0]["body"].count("https://example.com/story/") == 1
+    assert (row["payload"]["items"], row["payload"]["dropped"]) == (1, 2)
+    [mail] = w.spy.sent
+    assert mail["body"].count("https://example.com/story/") == 1
+    assert mail["subject"] == row["payload"]["subject"] == "Today: 1 story · lead reported by 3 outlets in 2 languages"
 
 
 async def test_an_edition_of_only_headline_less_items_is_not_mailed(w):
@@ -250,12 +256,19 @@ async def test_a_failed_send_is_retried_and_stops_after_max_attempts_without_sto
     async with session_scope() as s:
         failing, uid = await w.subscriber(s)
         fine, _ = await w.subscriber(s)
-    w.spy.failing.add(f"n-{uid[:10]}@example.com")
+    address = f"n-{uid[:10]}@example.com"
+    w.spy.failing.add(address)
 
-    await run.tick(AT)
-    [first] = await _mails(failing)
-    for minutes in range(5, 30, 5):
-        await run.tick(AT + dt.timedelta(minutes=minutes))
+    with capture_logs() as logs:
+        await run.tick(AT)
+        [first] = await _mails(failing)
+        for minutes in range(5, 30, 5):
+            await run.tick(AT + dt.timedelta(minutes=minutes))
+
+    failed = [e for e in logs if e["event"] == "edition_email_send_failed"]
+    assert [(e["reader"], e["error"]) for e in failed] == [(failing, "RuntimeError")] * 3
+    assert not any("exc_info" in e or address in str(e) for e in failed), "the provider's error can carry the address"
+    assert [(e["reader"], e["attempts"]) for e in logs if e["event"] == "edition_email_gave_up"] == [(failing, 3)]
 
     assert (first["status"], first["payload"]["attempts"]) == ("failed", 1)
     [last] = await _mails(failing)
@@ -284,7 +297,7 @@ async def test_links_on_localhost_refuse_the_send_and_leave_nothing_that_blocks_
 
 
 def _claim_row(reader: str) -> dict:
-    return run._row(reader, AT, "edition_email", f"email:{DAY}", "sent",
+    return run._row(reader, AT, "edition_email", f"email:{DAY}", "sending",
                     {"subject": "s", "items": 1, "dropped": 0, "attempts": 0})
 
 
@@ -319,3 +332,68 @@ async def test_a_day_is_claimed_once_and_a_failed_one_again_while_attempts_remai
     assert (first, again, retried, spent) == (True, False, True, False)
     [r] = await _mails(reader)
     assert (r["status"], r["payload"]["attempts"]) == ("failed", 3)
+
+
+async def test_the_row_says_sending_while_the_provider_is_called_and_no_transaction_waits_on_it(w):
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        reader, _ = await w.subscriber(s)
+    seen = []
+
+    async def during(_message) -> None:
+        async with session_scope() as s:
+            idle = (await s.execute(text(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                "AND state LIKE 'idle in transaction%'"))).scalar_one()
+        seen.append(([r["status"] for r in await _mails(reader)], idle))
+
+    w.spy.during = during
+    await run.tick(AT)
+
+    assert seen == [(["sending"], 0)]
+    assert [r["status"] for r in await _mails(reader)] == ["sent"]
+
+
+async def test_a_row_left_sending_is_not_retried_that_day(w):
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        reader, _ = await w.subscriber(s)
+    row = _claim_row(reader)
+
+    claimed = await edition_email._claim(row)  # a send that died before its outcome was written
+    again = await edition_email._claim(row)
+    await run.tick(AT)
+
+    assert (claimed, again) == (True, False)
+    assert [r["status"] for r in await _mails(reader)] == ["sending"]
+    assert w.spy.sent == []
+
+
+async def test_one_readers_malformed_edition_is_skipped_and_logged_and_the_others_are_mailed(w):
+    await w.edition(DAY, [_item()])
+    await w.edition(DAY, [{"id": str(uuid.uuid4()), "headline": {"text": "No counts"}}], lang="hi")
+    async with session_scope() as s:
+        hindi, _ = await w.subscriber(s)
+        await w.device(s, hindi, "Asia/Kolkata", "hi")
+        english, _ = await w.subscriber(s)
+
+    with capture_logs() as logs:
+        result = await run.tick(AT)
+
+    assert result["edition_email"] == {"sent": 1}
+    assert (await _mails(hindi), [r["status"] for r in await _mails(english)]) == ([], ["sent"])
+    assert [(e["reader"], e["error"], e["log_level"]) for e in logs if e["event"] == "edition_email_build_failed"] == [
+        (hindi, "KeyError", "warning")]
+
+
+async def test_live_refuses_the_console_sender(w, monkeypatch):
+    await w.edition(DAY, [_item()])
+    async with session_scope() as s:
+        reader, _ = await w.subscriber(s)
+    monkeypatch.setattr(get_settings(), "prism_email_provider", "console")
+
+    refused = await run.tick(AT)
+
+    assert refused["edition_email"] == "failed"
+    assert await _mails(reader) == []
+    assert w.spy.sent == []

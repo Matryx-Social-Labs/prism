@@ -13,17 +13,20 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   `PRISM_EDITION` is live) mails each account that turned it on the stored edition of its OWN local day, from
   its edition time in its own zone and language. Never the day before's: with no edition yet for that day,
   nothing is written and the next tick tries again.
-- The email's subject is the edition trigger's title; each item is an outlet's own headline, its count of
+- The email's subject is the edition trigger's title, counted from the items it lists; each item is an outlet's own headline, its count of
   outlets as the story page prints it, and the story's link. An item with no outlet headline is left out and
   counted; an edition with none left is not mailed. The footer says who sends it and carries the one-click
   unsubscribe, also sent as List-Unsubscribe headers.
 - `dry_run` writes what would go to `notification_log` (kind `edition_email`, `email:dry_run:<date>`) and sends
-  nothing; it never blocks the live send. `live` claims the day first, only while consent still holds, then
-  sends; a failed send is marked `failed` and retried by later ticks, at most 3 attempts a day. It refuses to
-  send while `PRISM_API_URL` or `PRISM_WEB_URL` is localhost, or with the placeholder admin token.
+  nothing; it never blocks the live send. `live` claims the day as `sending`, only while consent still holds,
+  and the provider's answer makes it `sent` or `failed`; a failed send is retried by later ticks, at most 3
+  attempts a day, and a row left `sending` (the mail may have gone) is not retried. A reader whose edition
+  cannot be read is skipped and logged; the others are mailed. It refuses to send while `PRISM_API_URL` or
+  `PRISM_WEB_URL` is localhost, with the placeholder admin token, or with any email provider but Resend.
 - The unsubscribe page of the daily email no longer points to an account setting that does not exist yet.
 - Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log
-  allows kind `edition_email` and status `failed`. The flag stays off and no account has opted in.
+  allows kind `edition_email` and statuses `sending` and `failed` (checks added unvalidated, then validated
+  after the commit). The flag stays off and no account has opted in.
 
 ## [0.0.141.207] - 2026-12-17
 
