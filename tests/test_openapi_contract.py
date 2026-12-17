@@ -207,7 +207,7 @@ ALWAYS_SENT = {
 }
 # Stored keys stay optional (a key the writer left out stays out), but none is ever a stored null.
 NEVER_NULL = {
-    "EventProjection": ("source_count", "independent_count"),
+    "EventProjection": ("source_count",),
     "CyberFacts": ("cve_ids", "cvss", "affected", "exploitation", "weakness", "remediation", "control_mapping"),
     "FinanceFacts": ("tickers", "sector", "catalyst", "price_impact"),
 }

@@ -600,6 +600,13 @@ async def report_fulltext(c: asyncpg.Connection) -> dict:
     return {"articles": sorted(bad), "dissolve": dissolve, "trim": trim, "refound": refound}
 
 
+# Before roots are deleted: their copies are freed (origin_id SET NULL), so the account
+# count stored on each record holding one is stale; a missing key is unknown.
+_DROP_FREED_COUNTS = """UPDATE events SET projection = projection - 'independent_count'
+    WHERE id IN (SELECT em.event_id FROM event_memberships em JOIN articles a ON a.id = em.article_id
+                 WHERE a.origin_id IN ({roots}))"""
+
+
 async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
     """Delete the bad articles, detach dissolved events' members, hide those events.
 
@@ -616,6 +623,7 @@ async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
         await c.execute("DELETE FROM enrichments WHERE article_id = ANY($1::uuid[])", arts)
         await c.execute("DELETE FROM article_chunks WHERE article_id = ANY($1::uuid[])", arts)
         # article_entities and event_match_verdicts go with the article (ON DELETE CASCADE).
+        await c.execute(_DROP_FREED_COUNTS.format(roots="SELECT unnest($1::uuid[])"), arts)
         await c.execute("DELETE FROM articles WHERE id = ANY($1::uuid[])", arts)
         # An actor none of an event's remaining articles names is not its actor.
         await c.execute(
@@ -636,11 +644,10 @@ async def apply_fulltext(c: asyncpg.Connection, plan: dict) -> None:
         )
         # A trimmed event's outlets and count (mastheads, as _rebuild_projection
         # counts them), from who is left; the rest of its projection is rebuilt
-        # when its next report arrives.
-        # This and the dissolve above drop independent_count, so it never sits above
-        # the new outlet count: a missing key is unknown, the next rebuild restores it.
+        # when its next report arrives. Both drop independent_count: a missing key is unknown.
         await c.execute(
-            """UPDATE events e SET projection = (coalesce(e.projection, '{}'::jsonb) - 'independent_count') || jsonb_build_object(
+            """UPDATE events e SET projection = (coalesce(e.projection, '{}'::jsonb) - 'independent_count')
+                                                || jsonb_build_object(
                    'source_slugs', (SELECT coalesce(jsonb_agg(DISTINCT s.slug ORDER BY s.slug), '[]'::jsonb)
                                     FROM event_memberships em JOIN articles a ON a.id = em.article_id
                                     JOIN raw_items ri ON ri.id = a.raw_item_id JOIN sources s ON s.id = ri.source_id
@@ -750,6 +757,7 @@ async def drop_cve(c: asyncpg.Connection, *, write: bool) -> None:
         await c.execute(f"DELETE FROM enrichments WHERE article_id IN ({art})")
         for t in _CVE_ARTICLE_CHILDREN:
             await c.execute(f"DELETE FROM {t} WHERE article_id IN ({art})")
+        await c.execute(_DROP_FREED_COUNTS.format(roots=art))
         await c.execute(f"DELETE FROM articles WHERE id IN ({art})")
         await c.execute(f"DELETE FROM raw_items WHERE id IN ({raw})")
         # Now the orphans: events whose every member has just gone.

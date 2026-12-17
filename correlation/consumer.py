@@ -50,6 +50,7 @@ from correlation.stories import assign_story, decide_in_shadow
 from correlation.threads import link_event_threads
 from correlation.variants import reconcile_on_attach
 from correlation.verify import Candidate, article_block, event_blocks, judge_story, record
+from enrichment.origin import independent_count
 
 logger = get_logger(__name__)
 
@@ -903,16 +904,13 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
                            s.publisher AS source_publisher,
                            ri.title AS article_title, ri.published_at AS published_at,
                            ri.raw ->> 'sourcecountry' AS gdelt_country,
-                           ri.classification AS classification, ri.language AS article_language,
-                           rs.publisher AS root_publisher, rs.slug AS root_slug
+                           ri.classification AS classification,
+                           a.id AS article_id, a.origin_id, ri.language AS article_language
                     FROM event_memberships em
                     JOIN articles a ON a.id = em.article_id
                     JOIN enrichments e ON e.article_id = a.id
                     JOIN raw_items ri ON ri.id = a.raw_item_id
                     JOIN sources s ON s.id = ri.source_id
-                    LEFT JOIN articles ra ON ra.id = a.origin_id
-                    LEFT JOIN raw_items rri ON rri.id = ra.raw_item_id
-                    LEFT JOIN sources rs ON rs.id = rri.source_id
                     WHERE em.event_id = :eid
                     -- em.id breaks the tie, and the tie is REAL: created_at
                     -- defaults to now(), which Postgres evaluates as the
@@ -957,8 +955,6 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
         # one newsroom telling this, nobody corroborating it. Publisher rather
         # than source slug so The Hindu's six regional feeds count once.
         publishers: set[str] = set()
-        # The same mastheads, a copied text counted under the outlet Prism first read it at (T-014).
-        roots: set[str] = set()
         # When the NEWS happened, as distinct from when Prism noticed it.
         latest_published: object = None
         languages: set[str] = set()
@@ -986,12 +982,7 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
                             "published_at": pub.isoformat() if pub else None,
                             "_pub": pub,
                         }
-            own = row["source_publisher"] or row["source_slug"]
-            publishers.add(own)
-            # English copies only: the copy bar was labelled on English pairs (docs/ML-EVALUATION.md
-            # "Origin detection"); another language counts itself until it has labels of its own.
-            english_copy = row["root_slug"] is not None and row["article_language"] == "en"
-            roots.add((row["root_publisher"] or row["root_slug"]) if english_copy else own)
+            publishers.add(row["source_publisher"] or row["source_slug"])
             if row["published_at"] and (
                 latest_published is None or row["published_at"] > latest_published
             ):
@@ -1098,8 +1089,11 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
             # the front page (audit P0 #8). Ranking, chart order, the one-source
             # style and Top of the record all read this.
             "source_count": len(publishers),
-            # Capped: a root need not be a member, so roots can outnumber the record's own outlets.
-            "independent_count": min(len(roots), len(publishers)),
+            # Stored only: the API serves it from phase 3, once the held-out read has passed.
+            "independent_count": independent_count([
+                (r["article_id"], r["origin_id"], r["article_language"], r["source_publisher"] or r["source_slug"])
+                for r in rows
+            ]),
             # The newest member's publication time. events.last_updated_at is
             # set to now() on every projection rebuild, so it records when the
             # INGEST ran, not when the news happened — the feed printed one

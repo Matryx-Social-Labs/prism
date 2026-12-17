@@ -55,7 +55,9 @@ async def recount(session, *, apply: bool) -> list[tuple[uuid.UUID, int, int]]:
     if apply and rows:
         await session.execute(
             text(
-                "UPDATE events e SET projection = e.projection || jsonb_build_object('source_count', c.new) "
+                # Its account count was capped at the old outlet count: dropped, the next rebuild restores it.
+                "UPDATE events e SET projection = (e.projection - 'independent_count') "
+                "|| jsonb_build_object('source_count', c.new) "
                 f"FROM ({RECOUNT}) c WHERE e.id = c.id"
             )
         )

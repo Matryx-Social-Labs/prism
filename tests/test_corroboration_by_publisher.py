@@ -99,7 +99,7 @@ async def test_source_count_is_distinct_publishers_not_articles(feeds, per_feed,
 async def test_backfill_recounts_a_stale_article_count_only_with_apply():
     if not await _db_reachable():
         pytest.skip("no database")
-    stale = {"source_count": 5, "lens_briefs": {"reader": "Kept."}}
+    stale = {"source_count": 5, "independent_count": 5, "lens_briefs": {"reader": "Kept."}}
     eid, srcs, created = await _event_from([("indianexpress", "indianexpress")], 5, projection=stale)
     try:
         async with session_scope() as s:
@@ -112,6 +112,7 @@ async def test_backfill_recounts_a_stale_article_count_only_with_apply():
         proj = await _projection(eid)
         assert proj["source_count"] == 1
         assert proj["lens_briefs"] == {"reader": "Kept."}, "the backfill writes one key, nothing else"
+        assert "independent_count" not in proj, "an account count left above the new outlet count"
 
         async with session_scope() as s:
             assert [c for c in await recount(s, apply=False) if c[0] == eid] == [], "a rerun has nothing to do"
@@ -148,21 +149,6 @@ async def test_wire_copies_across_mastheads_count_once():
         await _drop(eid, srcs, created)
 
 
-async def test_independent_count_is_capped_at_source_count():
-    if not await _db_reachable():
-        pytest.skip("no database")
-    # Two reports from one masthead, each copying a root at a different masthead outside this record.
-    eid, srcs, created = await _event_from([("cx1", "cap-x"), ("cx2", "cap-x")], 1)
-    other, other_srcs, roots = await _event_from([("cra", "cap-a"), ("crd", "cap-d")], 1)
-    try:
-        await _copy(created[0], roots[0])
-        await _copy(created[1], roots[1])
-        assert await _counts(eid) == (1, 1), "two roots outside the record cannot outnumber its one outlet"
-    finally:
-        await _drop(eid, srcs, created)
-        await _drop(other, other_srcs, roots)
-
-
 async def test_a_non_english_copy_counts_itself():
     if not await _db_reachable():
         pytest.skip("no database")
@@ -174,13 +160,3 @@ async def test_a_non_english_copy_counts_itself():
     finally:
         await _drop(eid, srcs, created)
 
-
-async def test_two_roots_from_one_masthead_are_one_account():
-    if not await _db_reachable():
-        pytest.skip("no database")
-    eid, srcs, created = await _event_from([("ta1", "two-a"), ("ta2", "two-a"), ("tb", "two-b")], 1)
-    try:
-        await _copy(created[2], created[0])
-        assert await _counts(eid) == (2, 1), "roots are counted by masthead, not by article"
-    finally:
-        await _drop(eid, srcs, created)

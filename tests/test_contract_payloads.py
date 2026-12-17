@@ -68,6 +68,8 @@ PROJECTION = {
         "cyber": [{"text": "The cyber read.", "cites": [str(uuid.UUID(int=2))], "method": "single", "supported": False}],
     },
 }
+# Stored, never served: the account count waits for its held-out read (T-014 phase 3).
+NOT_SERVED = {"independent_count"}
 # A projection the writers left half-built: most keys absent, and absent inside
 # the lens facts too.
 SPARSE = {"source_slugs": ["zz_cp_a"], "cyber": {"cve_ids": ["CVE-2099-0003"]}, "finance": None}
@@ -115,7 +117,8 @@ async def _get(path: str, token: str) -> dict:
 
 def _public(stored: dict) -> dict:
     """The stored projection as the record serves it: paid facts null, lens prose the Reader's only."""
-    out = {**stored, **{k: None for k in PAID_LENS_FIELDS.values() if k in stored}}
+    out = {k: v for k, v in stored.items() if k not in NOT_SERVED}
+    out |= {k: None for k in PAID_LENS_FIELDS.values() if k in stored}
     for k in ("lens_briefs", "lens_points", "lens_cites"):
         if k in stored:
             out[k] = {"reader": stored[k]["reader"]} if "reader" in stored[k] else {}
@@ -126,6 +129,7 @@ async def test_the_record_serves_the_stored_projection_with_paid_lenses_held_bac
     events, token = world
     body = await _get(f"/api/v1/events/{events['full']}", token)
     assert body["projection"] == _public(PROJECTION)
+    assert NOT_SERVED <= set(PROJECTION) and not NOT_SERVED & set(body["projection"]), "served before phase 3"
 
 
 async def test_a_key_the_writer_left_out_stays_out(world):
@@ -171,7 +175,8 @@ async def test_the_projection_names_every_key_its_writers_store():
     seen: add its key to PROJECTION and EventProjection by hand."""
     from api.schemas import EventProjection
 
-    assert set(EventProjection.model_fields) == _writer_keys() == set(PROJECTION)
+    assert set(EventProjection.model_fields) | NOT_SERVED == _writer_keys() == set(PROJECTION)
+    assert not NOT_SERVED & set(EventProjection.model_fields)
 
 
 async def test_a_lens_that_is_not_served_is_still_a_422(world):

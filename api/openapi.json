@@ -2762,10 +2762,6 @@
             ],
             "title": "Headlines"
           },
-          "independent_count": {
-            "title": "Independent Count",
-            "type": "integer"
-          },
           "languages": {
             "anyOf": [
               {
