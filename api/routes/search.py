@@ -2,7 +2,7 @@
 the matches that share a story collapsed under it."""
 
 import string
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Annotated, Self
 from urllib.parse import urlsplit
 
@@ -54,6 +54,9 @@ CHECK_MAX_WORD_CHARS = 30
 CHECK_TEXT_TIMEOUT = "3s"
 # Checks one address may run a day (a text check is a search); Redis away → not counted.
 CHECKS_PER_ADDRESS_PER_DAY = 300
+# The page sends one search per 250 ms pause: 60 a minute is a search a second, and bounds partial lookups to
+# 60 x 300 ms an address a minute.
+SEARCHES_PER_ADDRESS_PER_MINUTE = 60
 # Stripped from a word's ends: ASCII, the danda, curly quotes and the ellipsis a forward carries.
 EDGE_PUNCTUATION = string.punctuation + "।॥“”‘’…«»"
 
@@ -88,7 +91,34 @@ def _next_page(row) -> str:
     return f"{row['search_tier']}~{row['listed_at'].isoformat()}~{row['id']}"
 
 
-@router.get("/api/v1/search", response_model=SearchResponse)
+async def _over_cap(scope: str, ip: str | None, bucket: str, limit: int, ttl_s: int) -> bool:
+    """Count one request against this address in the `bucket` (a strftime of IST now) window, under a salted
+    hash as grievances. Redis away → allowed: a read."""
+    if not ip:
+        return False
+    try:
+        r = get_redis()
+        now = datetime.now(usage.IST)
+        salt = await usage.day_salt(r, now.date().isoformat())
+        key = f"prism:{scope}:ip:{now.strftime(bucket)}:{usage.visitor(salt, ip, '')}"
+        n = await r.incr(key)
+        if n == 1:
+            await r.expire(key, ttl_s)
+        return n > limit
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        logger.warning(f"{scope}_limit_unavailable", error_type=type(exc).__name__)
+        return False
+
+
+async def _search_limit(request: Request) -> None:
+    # Before get_db (its SET LOCAL is database work). The address decides only 200 or an uncached 429, never the
+    # body, so the public cache (api/cache_headers.py) still holds.
+    if await _over_cap("search", client_ip(request), "%Y-%m-%dT%H:%M", SEARCHES_PER_ADDRESS_PER_MINUTE, 120):
+        raise HTTPException(status_code=429, detail="Too many searches from this connection. Try again in a minute.",
+                            headers={"Retry-After": "60"})
+
+
+@router.get("/api/v1/search", response_model=SearchResponse, dependencies=[Depends(_search_limit)])
 async def search(
     q: str = Query(..., min_length=2, max_length=100),
     limit: int = SEARCH_DEFAULT_LIMIT,
@@ -168,29 +198,13 @@ class CheckIn(BaseModel):
         return self
 
 
-async def _over_check_cap(ip: str | None) -> bool:
-    """Count one check against this address today (a salted hash, as grievances). Redis away → allowed: a read."""
-    if not ip:
-        return False
-    try:
-        r = get_redis()
-        day = usage.today().isoformat()
-        key = f"prism:check:ip:{day}:{usage.visitor(await usage.day_salt(r, day), ip, '')}"
-        n = await r.incr(key)
-        if n == 1:
-            await r.expire(key, usage.TWO_DAYS_S)
-        return n > CHECKS_PER_ADDRESS_PER_DAY
-    except Exception as exc:  # noqa: BLE001 — see the docstring
-        logger.warning("check_limit_unavailable", error_type=type(exc).__name__)
-        return False
-
-
 @router.post("/api/v1/check", response_model=CheckResponse)
 async def check(body: CheckIn, request: Request, db: AsyncSession = Depends(get_db)):
     """A pasted forward → the record that reported it, or nothing. A link is matched against the reports'
     stored addresses, never fetched; a message by its longest words through the search (top row)."""
-    if await _over_check_cap(client_ip(request)):
-        raise HTTPException(status_code=429, detail="Too many checks from this connection today.")
+    if await _over_cap("check", client_ip(request), "%Y-%m-%d", CHECKS_PER_ADDRESS_PER_DAY, usage.TWO_DAYS_S):
+        raise HTTPException(status_code=429, detail="Too many checks from this connection today.",
+                            headers={"Retry-After": "3600"})
     # Read before the lookup: a text check's 3 s limit outlives its savepoint (SET LOCAL lasts the transaction).
     reg = await outlets.registry(db)
     row = await record_by_url(db, canonicalize_url(body.url)) if body.url is not None else await _by_words(db, body.text)
