@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.195] - 2026-12-17
+## [0.0.141.197] - 2026-12-17
 
 ### Changed — the API no longer migrates when it starts (T-026 phase 4)
 - The api container starts uvicorn only. Migrations run once, in Railway's pre-deploy step (`db/predeploy.sh`);
@@ -13,6 +13,17 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   revisions and uvicorn exits, so the deployment fails its healthcheck and the previous one keeps serving.
   A database ahead of the code (an older container restarting) starts with an `api_schema_ahead` warning.
 - Never bring a previous deployment back across a migration (docs/DEPLOYMENT.md §2.3b).
+## [0.0.141.196] - 2026-12-17
+
+### Changed — the overlap that makes an article a copy is 0.7, set from labelled pairs (T-014, phase 1b)
+- An article is stored as a copy when at least 0.7 of its own five-word runs are found in an earlier
+  article (was a starting 0.8). In a labelled draw of 172 cross-publisher pairs, read blind by two models
+  with a third settling disagreements, all 132 pairs at or above 0.7 were copies (Wilson 95% lower bound 0.972); the
+  four that were not sat between 0.51 and 0.61. The figures and their limits are in `docs/ML-EVALUATION.md`.
+- The draw was English except one pair, so the bar is claimed for English only.
+- Before any count uses an origin, 50 detections from shadow are read the same blind way and must hold no
+  false positive.
+- Nothing changes in production: `PRISM_ORIGIN` is still `off`, and nothing a reader sees uses an origin.
 
 ## [0.0.141.194] - 2026-12-16
 

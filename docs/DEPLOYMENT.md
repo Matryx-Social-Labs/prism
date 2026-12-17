@@ -406,7 +406,7 @@ Rules:
   (`LockNotAvailable`), check for an INVALID index first (db/README.md), then redeploy. If the command
   itself could not start, revert the commit: Railway reads `railway.json` from the commit it deploys.
 - **Never bring a previous deployment back across a migration.** Its code meets a schema it was not
-  written for (an image older than v0.0.141.195 cannot even boot: it migrates at boot and alembic
+  written for (an image older than v0.0.141.197 cannot even boot: it migrates at boot and alembic
   refuses the newer revision). A migration with an `autocommit_block()` can also leave part of its
   work behind when it fails. Fix forward; do not use the dashboard's rollback across a migration.
 - **The API checks the schema when it starts** (`assert_schema_at_head`, `api/deps.py`). Below the
