@@ -70,3 +70,10 @@ async def test_a_check_that_cannot_run_starts_with_a_warning(monkeypatch):
         await deps.assert_schema_at_head(get_settings())
 
     assert [e["event"] for e in logs if e["log_level"] in ("warning", "error")] == ["api_schema_check_skipped"]
+
+
+@pytest.mark.parametrize(("revision", "verdict"), [(HEAD, "head"), (BEHIND, "behind"), ("f0f0f0f0f0f0", "ahead")])
+async def test_schema_verdict(monkeypatch, revision, verdict):
+    _database_at(monkeypatch, revision)
+
+    assert await deps.schema_verdict(get_settings()) == (verdict, revision, HEAD)

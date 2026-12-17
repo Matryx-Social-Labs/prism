@@ -72,35 +72,50 @@ def parse_stages() -> list[str]:
 SWEEP_INTERVAL_S = 5
 
 # The API migrates in its pre-deploy step (db/predeploy.sh) while the worker deploys from the same
-# commit, so a worker that starts first would name a column that does not exist
-# yet. It waits for the newest column it names; move this with the next migration
-# that adds one the worker writes. Past the ceiling it exits for a platform restart.
-SCHEMA_COLUMN = ("articles", "origin_id")  # T-014 (3b8e6d1f0a27): every ORM read of an article names it
-SCHEMA_WAIT_S = 600
+# commit, so the worker may start first. It waits for the schema to reach its code's head, /healthz
+# answering 503, so a new deployment goes live only on its own schema while the old worker keeps
+# working. No deadline: an exit would spend the platform's five restarts.
 SCHEMA_POLL_S = 5
+SCHEMA_WAIT_LONG_S = 240  # said before Railway's 300 s health window fails the deployment silently
+SCHEMA_REMEDY = "the api's pre-deploy step migrates; locally, run `uv run alembic upgrade head`"
+_schema_wait: str | None = None  # why /healthz is 503 while the schema is not at head
 
 
-async def wait_for_schema(table: str, column: str, *, wait_s: float = SCHEMA_WAIT_S,
-                          poll_s: float = SCHEMA_POLL_S) -> None:
-    """Return once `table.column` exists; exit non-zero after `wait_s`."""
-    from sqlalchemy import text
+async def wait_for_schema_head(settings, *, poll_s: float = SCHEMA_POLL_S,
+                               long_s: float = SCHEMA_WAIT_LONG_S) -> None:
+    """Return once the database is at this code's head, or ahead of it (an older container restarting
+    during a newer release, which the API starts on too). One log line a change of state, not a poll."""
+    global _schema_wait
+    from alembic.util import CommandError
 
-    from common.db import session_scope
+    from api.deps import schema_verdict
 
-    deadline = time.monotonic() + wait_s
-    waiting = False
+    started, told_long = time.monotonic(), False
     while True:
-        async with session_scope() as s:
-            if (await s.execute(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns "
-                                     "WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c)"),
-                                {"t": table, "c": column})).scalar():
+        try:
+            verdict, current, head = await schema_verdict(settings)
+        except CommandError:  # several heads: a code error, refused at start
+            raise
+        except Exception as exc:  # noqa: BLE001 - unreachable, or no alembic_version table: wait
+            wait = "schema unchecked: alembic_version could not be read"
+            if _schema_wait != wait:
+                logger.warning("worker_schema_check_failed", error=repr(exc), remedy=SCHEMA_REMEDY)
+        else:
+            if verdict != "behind":
+                _schema_wait = None
+                if verdict == "ahead":
+                    logger.warning("worker_schema_ahead", database_revision=current, code_head=head)
+                else:
+                    logger.info("worker_schema_at_head", revision=head)
                 return
-        if time.monotonic() >= deadline:
-            logger.error("worker_schema_missing", table=table, column=column, waited_s=wait_s)
-            raise SystemExit(1)
-        if not waiting:
-            logger.info("worker_waiting_for_schema", table=table, column=column)
-            waiting = True
+            wait = f"below head: database {current}, code {head}"
+            if _schema_wait != wait:
+                logger.warning("worker_schema_behind", database_revision=current, code_head=head,
+                               remedy=SCHEMA_REMEDY)
+        _schema_wait = wait
+        if not told_long and time.monotonic() - started >= long_s:
+            logger.error("worker_schema_wait_long", waited_s=round(time.monotonic() - started), schema=wait)
+            told_long = True
         await asyncio.sleep(poll_s)
 
 
@@ -328,11 +343,12 @@ def resident_bytes() -> int | None:
 
 
 def _health_reply() -> bytes:
-    """200 {"status": "ok", "rss_bytes"}, or 503 {"status": "error", "stale", "rss_bytes"} naming
-    each consumer silent past 2 x HEARTBEAT_S with its age. No network I/O: a paused Redis must
-    not hang the answer."""
-    stale = stream.stale_consumers()
-    if stale:
+    """200 {"status": "ok", "rss_bytes"}; 503 {"status": "error", "schema", "rss_bytes"} while the
+    schema is not at head; or 503 {"status": "error", "stale", "rss_bytes"} naming each consumer
+    silent past 2 x HEARTBEAT_S with its age. No network I/O: a paused Redis must not hang the answer."""
+    if _schema_wait:
+        head, answer = b"503 Service Unavailable", {"status": "error", "schema": _schema_wait}
+    elif stale := stream.stale_consumers():
         logger.warning("worker_consumers_stale", stale=stale)
         head, answer = b"503 Service Unavailable", {"status": "error", "stale": stale}
     else:
@@ -377,8 +393,10 @@ async def main(stages: list[str]) -> None:
     set_default_statement_timeout(statement_timeout)
     logger.info("worker_starting", stages=stages, consumer=CONSUMER_NAME, statement_timeout=statement_timeout)
 
+    global _schema_wait
+    _schema_wait = "checking schema"  # before the server: Railway's first probe must not read 200 mid-read
     tasks = [asyncio.create_task(_health_server())]
-    await wait_for_schema(*SCHEMA_COLUMN)
+    await wait_for_schema_head(get_settings())
 
     # The nightly database backup has its own scheduler, outside every stage block: the
     # ingestion one below goes with `--stages`, and backups must not stop when collecting
