@@ -99,8 +99,9 @@ async def test_an_anchorless_story_holds_nothing_and_its_page_answers_404(world)
     slug, r = await _story(world, joined=0, listed=[0, 3], anchored=False)
     assert (await _get(f"/api/v1/trending/{slug}")).status_code == 404
     assert (await _get(f"/api/v1/trending/{slug}/developments")).status_code == 404
-    groups = {g["slug"] for g in (await _get("/api/v1/search", q=world.tag)).json()["stories"]}
-    assert slug not in groups, "search groups no record under it"
+    found = (await _get("/api/v1/search", q=world.tag)).json()
+    assert slug not in {g["slug"] for g in found["stories"]}, "search groups no record under it"
+    assert slug not in {g["slug"] for g in found["story_matches"]}, "nor offers it by its label"
     assert await _related_developments(world, slug, r[3]) is None
     async with session_scope() as s:
         assert (await event_story_slug(s, r[3]))["slug"] is None, "the record page offers no grouping"

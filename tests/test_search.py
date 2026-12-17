@@ -470,19 +470,21 @@ async def test_matches_that_share_a_story_collapse_under_it_in_the_order_first_r
             )
         for (sid, slug), members in ((story, ["award_a", "rescue", "award_b", "newest"]), (lone, ["alone"])):
             await s.execute(
-                text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, sector, regions, '
-                     "source_count, velocity, status, first_seen_at, last_updated_at) "
-                     "VALUES (:i, :s, :s, '[]', CAST(:m AS jsonb), :h, 'civic', '{}', 2, 0, 'active', :w, :w)"),
-                {"i": str(sid), "s": slug, "m": json.dumps([str(ids[m]) for m in members]), "h": str(ids[members[0]]),
-                 "w": t0},
+                text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, anchor_event_id, '
+                     "sector, regions, source_count, velocity, status, first_seen_at, last_updated_at) "
+                     "VALUES (:i, :s, :s, '[]', '[]', :h, :h, 'civic', '{}', 2, 0, 'active', :w, :w)"),
+                {"i": str(sid), "s": slug, "h": str(ids[members[0]]), "w": t0},
             )
+            for m in members:  # a judge-built story's members are its story_events rows
+                await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                                {"e": str(ids[m]), "s": str(sid)})
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
             body = (await ac.get("/api/v1/search", params={"q": f"Pilot-{tag}"})).json()
         assert [i["id"] for i in body["items"]] == [str(ids[k]) for k in ("alone", "award_b", "award_a", "unstoried", "rescue")]
         assert body["stories"] == [{
             "slug": story[1], "label": story[1], "developments": 4, "latest_published_at": t0.isoformat(),
-            "event_ids": [str(ids[k]) for k in ("rescue", "award_b", "award_a")], "boundary_status": "provisional",
+            "event_ids": [str(ids[k]) for k in ("rescue", "award_b", "award_a")], "boundary_status": "verified",
         }]
         assert body["items"][0]["first_published_at"] == (t0 - 2 * h).isoformat()
     finally:

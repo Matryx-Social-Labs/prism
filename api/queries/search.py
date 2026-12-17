@@ -234,9 +234,9 @@ async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
     order they were first reported; groups in the order of their best match.
 
     A record's story is resolved as the record page resolves it
-    (api/routes/events.get_event): a judge-built story first, else the newest
-    unmerged story whose frozen member set holds it. One pass over the unmerged stories' members (343 stories,
-    ~8k members on 2026-10-01), not a containment scan per match."""
+    (api/routes/events.get_event): the judge-built story whose story_events holds it
+    (T-028 phase 3 retired the anchorless groupings). One pass over the unmerged
+    stories' members, not a lookup per match."""
     if not rows:
         return []
     owners = (
@@ -294,7 +294,7 @@ def _story_out(o, event_ids: list[str]) -> SearchStoryOut:
 
 async def label_stories(db: AsyncSession, q: str, shown: list[str]) -> list[SearchStoryOut]:
     """The stories whose own label holds the phrase (ix_stories_label_trgm), newest first, none
-    in `shown`; served as api/routes/me._SERVED_STORY: never merged, never shadow."""
+    in `shown`; served as the story page serves them: never merged, never shadow, judge-built."""
     rows = (
         await db.execute(
             text(
@@ -302,7 +302,7 @@ async def label_stories(db: AsyncSession, q: str, shown: list[str]) -> list[Sear
                 SELECT st.slug, st.label, st.anchor_event_id, {_story_size_sql("st")}
                 FROM (
                     SELECT id, slug, label, anchor_event_id, last_updated_at FROM stories
-                    WHERE label ILIKE :q AND merged_into IS NULL AND status <> 'shadow'
+                    WHERE label ILIKE :q AND merged_into IS NULL AND status <> 'shadow' AND anchor_event_id IS NOT NULL
                       AND slug <> ALL(CAST(:shown AS text[]))
                     ORDER BY last_updated_at DESC, id
                     LIMIT :n
