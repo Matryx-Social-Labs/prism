@@ -62,7 +62,7 @@ class Readers(World):
         return rid
 
     async def story_of(self, s, members: list[str]) -> str:
-        await self.story(s, members, status="active", anchored=False)
+        await self.story(s, members, status="active", anchored=True)
         return self.stories[-1]
 
     async def user(self, s, edition_time: dt.time | None = None, languages: list[str] | None = None) -> str:
@@ -165,7 +165,10 @@ async def test_muted_follows_and_old_records_are_not_alerts(w):
 async def test_one_record_in_two_followed_stories_is_told_once(w):
     async with session_scope() as s:
         dev = await w.dev(s, NOON - dt.timedelta(minutes=10), await w.pair(s))
-        reader = await w.reader(s, [await w.story_of(s, [dev]), await w.story_of(s, [dev])])
+        # story_events holds a record once: the second story is the anchorless kind that can share it
+        await w.story(s, [dev], status="active", anchored=False)
+        anchorless = w.stories[-1]
+        reader = await w.reader(s, [await w.story_of(s, [dev]), anchorless])
 
     await run.tick(NOON)
 
@@ -250,6 +253,8 @@ async def test_the_cap_holds_across_ticks(w):
         later = [await w.dev(s, NOON + dt.timedelta(minutes=n + 1), two, title=f"B{n}") for n in range(2)]
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
                         {"m": json.dumps([*first, *later]), "s": sid})
+        await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                        [{"e": e, "s": sid} for e in later])
 
     # Act
     await run.tick(NOON + dt.timedelta(minutes=10))
@@ -290,6 +295,7 @@ async def test_a_digest_counts_only_what_was_held_since_the_last_one(w):
         late = await w.dev(s, NOON.replace(day=11, hour=23) - dt.timedelta(minutes=1), two, title="H2")
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
                         {"m": json.dumps([*devs, late]), "s": sid})
+        await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"), {"e": late, "s": sid})
 
     # Act
     await run.tick(NOON.replace(day=11, hour=23))
@@ -337,6 +343,7 @@ async def test_the_survivor_of_a_merge_is_not_a_second_alert(w):
         await s.execute(text("UPDATE events SET merged_into = :b WHERE id = :a"), {"a": a, "b": b})
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
                         {"m": json.dumps([b]), "s": sid})
+        await s.execute(text("UPDATE story_events SET event_id = :b WHERE event_id = :a"), {"a": a, "b": b})  # as merge.py
 
     # Act
     await run.tick(NOON + dt.timedelta(minutes=5))
@@ -358,6 +365,7 @@ async def test_a_merge_survivor_is_told_when_the_merged_record_was_only_skipped(
         await s.execute(text("UPDATE events SET merged_into = :b WHERE id = :a"), {"a": a, "b": b})
         await s.execute(text("UPDATE stories SET member_event_ids = CAST(:m AS jsonb) WHERE id = :s"),
                         {"m": json.dumps([b]), "s": sid})
+        await s.execute(text("UPDATE story_events SET event_id = :b WHERE event_id = :a"), {"a": a, "b": b})  # as merge.py
 
     await run.tick(NOON + dt.timedelta(minutes=5))
 

@@ -49,10 +49,14 @@ async def test_causal_links_in_either_direction_relate_active_stories_only():
             )
         for k, (status, members) in stories.items():
             await s.execute(
-                text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, status) '
-                     "VALUES (:i, :s, :s, '[]'::jsonb, CAST(:m AS jsonb), :st)"),
-                {"i": str(sid[k]), "s": f"{k}-{tag}", "m": json.dumps([str(ev[m]) for m in members]), "st": status},
+                text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, anchor_event_id, status) '
+                     "VALUES (:i, :s, :s, '[]'::jsonb, CAST(:m AS jsonb), :a, :st)"),
+                {"i": str(sid[k]), "s": f"{k}-{tag}", "m": json.dumps([str(ev[m]) for m in members]),
+                 "a": str(ev[members[0]]), "st": status},
             )
+            for m in members:
+                await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                                {"e": str(ev[m]), "s": str(sid[k])})
     try:
         async with session_scope() as s:
             related = await _related_stories(s, sid["subject"], [ev["a1"], ev["a2"]], [])

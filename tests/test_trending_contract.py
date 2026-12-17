@@ -121,14 +121,16 @@ async def test_a_served_story_carries_every_declared_key():
             await s.execute(
                 text(
                     'INSERT INTO stories (id, slug, label, "cast", member_event_ids, '
-                    "hero_event_id, sector, regions, source_count, velocity, status, "
+                    "hero_event_id, anchor_event_id, sector, regions, source_count, velocity, status, "
                     "first_seen_at, last_updated_at) "
                     "VALUES (:i, :s, 'A contract story', CAST('[\"Someone\"]' AS jsonb), "
-                    "CAST(:m AS jsonb), :e, 'politics', '{}', 2, 1, 'active', "
+                    "CAST(:m AS jsonb), :e, :e, 'politics', '{}', 2, 1, 'active', "
                     "'2019-01-01', '2019-01-01')"
                 ),
                 {"i": str(sid), "s": slug, "m": f'["{eid}"]', "e": str(eid)},
             )
+            await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                            {"e": str(eid), "s": str(sid)})
 
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as c:
@@ -142,14 +144,14 @@ async def test_a_served_story_carries_every_declared_key():
         assert detail.status_code == 200, detail.text
         assert set(detail.json()) == ts_fields("TrendingStoryDetail")
         assert detail.json()["canonical_slug"] == slug
-        assert detail.json()["boundary_status"] == "provisional"
+        assert detail.json()["boundary_status"] == "verified"
         assert detail.json()["branches"] is None
 
         assert listing.status_code == 200
         served = {s["slug"]: s for s in listing.json()["stories"]}
         if slug in served:  # ranked list; a busy dev DB may push it past the limit
             assert set(served[slug]) == ts_fields("TrendingStory")
-            assert served[slug]["boundary_status"] == "provisional"
+            assert served[slug]["boundary_status"] == "verified"
             assert served[slug]["route"] is None
     finally:
         async with session_scope() as s:

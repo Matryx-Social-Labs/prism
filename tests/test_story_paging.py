@@ -87,15 +87,16 @@ class World:
 
     async def attach(self, s, sid: uuid.UUID, members: list[uuid.UUID], source_count: int = 47,
                      hero: uuid.UUID | None = None) -> str:
-        """Fill the story row in: listed, pinned so it leads the list, the last member its hero."""
+        """Fill the story row in: listed, pinned so it leads the list, anchored on the first member (its
+        story_events rows are written by `record`), the last member its hero."""
         ids = "[" + ",".join(f'"{m}"' for m in members) + "]"
         slug = f"paging-{self.tag}-{len(self.stories)}"
         await s.execute(
             text("UPDATE stories SET slug = :s, label = 'Paging story', member_event_ids = CAST(:m AS jsonb), "
-                 "hero_event_id = :h, sector = 'politics', regions = '{}', source_count = :sc, velocity = 1, "
+                 "anchor_event_id = :a, hero_event_id = :h, sector = 'politics', regions = '{}', source_count = :sc, velocity = 1, "
                  "status = 'active', pinned_until = now() + interval '1 hour', "
                  "first_seen_at = '2019-01-01', last_updated_at = '2019-01-01' WHERE id = :i"),
-            {"i": str(sid), "s": slug, "m": ids, "h": str(hero or members[-1]), "sc": source_count},
+            {"i": str(sid), "s": slug, "m": ids, "a": str(members[0]), "h": str(hero or members[-1]), "sc": source_count},
         )
         return slug
 

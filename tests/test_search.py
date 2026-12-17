@@ -898,13 +898,16 @@ async def _story(slug: str, label: str, members: list[uuid.UUID], *, status: str
     sid = uuid.uuid4()
     async with session_scope() as s:
         await s.execute(
-            text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, sector, regions, '
-                 "source_count, velocity, status, merged_into, first_seen_at, last_updated_at) "
-                 "VALUES (:i, :s, :l, '[]', CAST(:m AS jsonb), :h, 'civic', '{}', 2, 0, :st, :mi, :w, :w)"),
+            text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, hero_event_id, anchor_event_id, '
+                 "sector, regions, source_count, velocity, status, merged_into, first_seen_at, last_updated_at) "
+                 "VALUES (:i, :s, :l, '[]', CAST(:m AS jsonb), :h, :h, 'civic', '{}', 2, 0, :st, :mi, :w, :w)"),
             {"i": str(sid), "s": slug, "l": label, "m": json.dumps([str(m) for m in members]),
              "h": str(members[0]) if members else None, "st": status,
              "mi": str(merged_into) if merged_into else None, "w": updated},
         )
+        for m in members:
+            await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                            {"e": str(m), "s": str(sid)})
     return sid
 
 
@@ -916,10 +919,12 @@ async def test_search_lists_stories_by_their_own_label_newest_first_once():
     h = dt.timedelta(hours=1)
     # Two matched records in one story: it is a group in `stories`, so not repeated below.
     pair = [await _seed_at(f"Varnak{tag} flood {n}", "x", updated=t0) for n in range(2)]
-    plain = await _seed_at("Water levels", "x", updated=t0)
+    # One unmatched record per story: a record sits in one story's story_events.
+    plain = [await _seed_at("Water levels", "x", updated=t0) for _ in range(7)]
     grouped = await _story(f"grouped-{tag}", f"Varnak{tag} floods", pair, updated=t0 + 9 * h)
-    stories = [await _story(f"s{n}-{tag}", f"The Varnak{tag} story {n}", [plain], updated=t0 + n * h) for n in range(6)]
-    merged = await _story(f"merged-{tag}", f"Varnak{tag} merged", [plain], merged_into=stories[0], updated=t0 + 8 * h)
+    stories = [await _story(f"s{n}-{tag}", f"The Varnak{tag} story {n}", [plain[n]], updated=t0 + n * h)
+               for n in range(6)]
+    merged = await _story(f"merged-{tag}", f"Varnak{tag} merged", [plain[6]], merged_into=stories[0], updated=t0 + 8 * h)
     shadow = await _story(f"shadow-{tag}", f"Varnak{tag} shadow", [], status="shadow", updated=t0 + 7 * h)
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
@@ -932,7 +937,7 @@ async def test_search_lists_stories_by_their_own_label_newest_first_once():
         async with session_scope() as s:
             await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),
                             {"i": [str(x) for x in (merged, shadow, grouped, *stories)]})
-        await _drop_events([*pair, plain])
+        await _drop_events([*pair, *plain])
 
 
 async def test_story_labels_have_a_trigram_index():
