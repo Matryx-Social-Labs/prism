@@ -191,7 +191,7 @@ def _snapshot() -> tuple[str, dict[str, list[dict]]]:
     if taken is None:
         raise SystemExit(f"evals.quality: {PROD_SNAPSHOT} has no meta row, so its date is unknown")
     kinds = {kind: [r for r in snap if r["kind"] == kind] for kind in ("pair", "cluster", "clip", "band_cell")}
-    if not any(kinds.values()):
+    if not (kinds["pair"] or kinds["cluster"] or kinds["clip"]):  # band cells alone are not a snapshot
         raise SystemExit(
             f"evals.quality: {PROD_SNAPSHOT} has no pair, cluster or clip rows; run {SNAPSHOT_CMD}"
         )
@@ -340,10 +340,9 @@ def _band_line(r: dict) -> str:
     counts = r["n_eff"] < SMALL_N
     fig = f"{r['k']} of {r['n']}" if counts else f"{r['rate']:.3f}"
     lb = "-" if counts or r["lower"] is None else f"{r['lower']:.3f}"
-    verdict = f"{r['verdict']}, " if r["verdict"] else ""
     return (
         f"{r['decision']:<24} {r['threshold']:>9} {r['k']:>4} {r['n']:>4} {fig:>9} {lb:>8} {r['n_eff']:>6.1f}"
-        f"  {r['unsure']} unsure {r['skipped']} skipped  {verdict}{'gated' if r['gated'] else 'not gated'}"
+        f"  {r['unsure']} unsure {r['skipped']} skipped  {r['verdict']}, {'gated' if r['gated'] else 'not gated'}"
         f"  {r['labels']}"
     )
 

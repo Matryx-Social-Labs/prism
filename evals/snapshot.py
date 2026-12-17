@@ -256,7 +256,8 @@ def band_cells(answers: list[dict], drawn: dict[str, str]) -> list[dict]:
 
 
 async def _band_cells(conn) -> tuple[list[dict], int]:
-    """The band cells, and how many merge_band items have an article with no membership row."""
+    """The band cells, and how many merge_band items have an article with no membership row, or
+    with more than one not 'merged'."""
     answers = [dict(r) for r in await conn.fetch(BANDS_SQL)]
     if not answers:
         raise SystemExit(
@@ -268,8 +269,10 @@ async def _band_cells(conn) -> tuple[list[dict], int]:
         raise SystemExit(f"evals.snapshot: no answer on the band label set {', '.join(empty)}")
     merge = [a for a in answers if a["set"] == MERGE_SET]
     rows = await conn.fetch(MEMBERS_SQL, sorted({a["article_id"] for a in merge if a["article_id"]}))
-    drawn = {a: e for a, e, kind in rows if kind != "merged"}
-    held = {r[0] for r in rows}
+    # Two unmerged rows for one article: which is "as drawn" would hang on row order, so neither.
+    unmerged = Counter(a for a, _, kind in rows if kind != "merged")
+    drawn = {a: e for a, e, kind in rows if kind != "merged" and unmerged[a] == 1}
+    held = {r[0] for r in rows} - {a for a, n in unmerged.items() if n > 1}
     unresolved = len({(a["article_id"], a["event_id"]) for a in merge if a["article_id"] not in held})
     return band_cells(answers, drawn), unresolved
 

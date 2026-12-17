@@ -501,6 +501,46 @@ def test_a_set_with_human_answers_prints_audited_k_of_n(snapshot, defaults):
     assert "model-labelled, unaudited" in line and " audited" not in line
 
 
+def test_a_changed_band_count_or_range_exits_1(snapshot, defaults, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "baseline.json"
+    _bands(snapshot, STORY)
+    assert quality.main(["--write-baseline", str(path)]) == 0
+    assert quality.main(["--baseline", str(path)]) == 0
+    one_more = [*STORY[:-1], {**STORY[-1], "same": 6, "drawn": 6}]  # one more decided item at 0.80
+    _bands(snapshot, one_more)
+    capsys.readouterr()
+    assert quality.main(["--baseline", str(path)]) == 1
+    assert "MOVED story_band (k/n at threshold): 15/15 at 0.70-0.85 -> 16/16 at 0.70-0.85" in capsys.readouterr().out
+    _bands(snapshot, STORY)
+    monkeypatch.setattr(defaults, "prism_story_min", 0.75)  # the floor moves; the range shows it
+    assert quality.main(["--baseline", str(path)]) == 1
+    assert "MOVED story_band" in capsys.readouterr().out
+
+
+def test_the_bound_uses_effective_n(snapshot, defaults):
+    # 0.9 and 0.1 of the population over 40 and 60 decided, 95 of 100 same in each band's ratio:
+    # weights 0.9/40 and 0.1/60, n_eff = 1 / (40 (0.9/40)^2 + 60 (0.1/60)^2) = 2400/49 = 48.98,
+    # rate 0.95, Wilson at (0.95 x 48.98, 48.98) = 0.8500; unweighted Wilson(95, 100) = 0.8882.
+    r = _band(_bands(snapshot, [_cell("gist_floor", 0.85, "0.85-0.90", 0.9, same=38, diff=2),
+                                _cell("gist_floor", 0.90, "0.90-0.95", 0.1, same=57, diff=3)]), "gist_floor")
+    assert (r["k"], r["n"]) == (95, 100)
+    assert r["n_eff"] == pytest.approx(2400 / 49) and r["rate"] == pytest.approx(0.95)
+    assert r["lower"] == pytest.approx(0.8500, abs=5e-5) and r["lower"] < 0.8882
+    assert " 0.850 " in quality._line(r)
+
+
+@pytest.mark.parametrize(("n", "verdict"), [(72, "not enough labels"), (74, "holds")])
+def test_a_perfect_row_reaches_0_95_between_72_and_74(snapshot, defaults, n, verdict):
+    # Wilson's bound with every label right is n / (n + 1.96^2): 72 -> 0.9493, 74 -> 0.9506.
+    assert _band(_bands(snapshot, [_cell("gist_floor", 0.85, "0.85-0.90", 1.0, same=n)]), "gist_floor")["verdict"] == verdict
+
+
+def test_band_cells_alone_are_not_a_snapshot(snapshot):
+    _write(snapshot, [META, _cell("gist_floor", 0.85, "0.85-0.90", 1.0, same=5)])
+    with pytest.raises(SystemExit, match="no pair, cluster or clip rows"):
+        quality.stored_rows()
+
+
 def test_a_snapshot_without_band_cells_prints_no_band_row(defaults, capsys):
     assert quality.band_rows() == []
     assert quality.main([]) == 0

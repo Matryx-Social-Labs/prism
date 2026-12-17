@@ -315,6 +315,13 @@ async def test_an_article_with_no_membership_is_its_own_item_and_counted():
     assert await _merge_items(answers, []) == (2, 2)
 
 
+async def test_an_article_with_two_unmerged_rows_is_unresolved_whatever_their_order():
+    rows = [("a1", "R1", "new_event"), ("a1", "R3", "entity_overlap"), ("a2", "R2", "new_event")]
+    answers = [_merge("same", "a1", "R2", 0.91), _merge("same", "a2", "R1", 0.86)]
+    assert await _merge_items(answers, rows) == (2, 1)
+    assert await _merge_items(answers, rows[::-1]) == (2, 1)
+
+
 async def test_a_band_set_with_no_answer_stops_the_snapshot():
     with pytest.raises(SystemExit, match="merge_band"):
         await snapshot._band_cells(_Bands(OTHERS, []))
@@ -336,6 +343,19 @@ def test_a_decided_answer_off_the_three_choices_stops():
     with pytest.raises(SystemExit, match="gist_floor chose none"):
         snapshot.band_cells([_ans("maybe")], {})
     assert snapshot.band_cells([_ans(unsure=True), _ans(skipped=True, art="a2")], {})  # no choice needed
+
+
+def test_a_share_is_over_its_own_sets_population():
+    # Two sets share the band label 0.85-0.90 with different populations: each set's own total.
+    cells = snapshot.band_cells(
+        [_ans(band_n=10), _ans(set_="attach_band", band_n=30), _ans(set_="attach_band", band="0.90-0.95", band_n=10, art="a2")],
+        {},
+    )
+    assert {(c["set"], c["band"]): c["share"] for c in cells} == {
+        ("gist_floor", "0.85-0.90"): 1.0,
+        ("attach_band", "0.85-0.90"): 0.75,
+        ("attach_band", "0.90-0.95"): 0.25,
+    }
 
 
 def test_a_band_with_two_populations_stops():
@@ -582,7 +602,9 @@ async def _task(c, payload: dict) -> tuple[uuid.UUID, uuid.UUID]:
     return bid, tid
 
 
-async def _answer(c, bid: uuid.UUID, tid: uuid.UUID, email: str | None, choice: str) -> None:
+async def _answer(
+    c, bid: uuid.UUID, tid: uuid.UUID, email: str | None, choice: str | None, unsure=False, skipped=False
+) -> None:
     """email None: an invite with no user (an anonymous auditor)."""
     uid, inv = (uuid.uuid4() if email else None), uuid.uuid4()
     if email:
@@ -595,12 +617,14 @@ async def _answer(c, bid: uuid.UUID, tid: uuid.UUID, email: str | None, choice: 
         uid,
     )
     await c.execute(
-        "INSERT INTO label_responses (id, task_id, invite_id, labeller, selected, ms_spent) "
-        "VALUES ($1, $2, $3, 'A Person', $4::jsonb, 4000)",
+        "INSERT INTO label_responses (id, task_id, invite_id, labeller, selected, ms_spent, unsure, skipped) "
+        "VALUES ($1, $2, $3, 'A Person', $4::jsonb, 4000, $5, $6)",
         uuid.uuid4(),
         tid,
         inv,
-        json.dumps([choice]),
+        json.dumps([choice] if choice else []),
+        unsure,
+        skipped,
     )
 
 
@@ -637,6 +661,25 @@ async def test_an_invite_with_no_user_is_a_person_whose_answer_replaces_the_mode
     ]
 
 
+async def test_unsure_and_skipped_through_the_view_land_in_their_counts():
+    c = await _connect()
+    tr = c.transaction()
+    await tr.start()
+    set_ = f"snap_{uuid.uuid4().hex[:8]}"
+    try:
+        await _the_four_sets(c)
+        for unsure, skipped in ((True, False), (False, True)):
+            hidden = {"_set": set_, "_band": "0.85-0.90", "_band_n": 7, "_noul": 0.86,
+                      "_article_id": str(uuid.uuid4()), "_event_id": str(uuid.uuid4())}
+            email = f"m-{uuid.uuid4().hex[:8]}@labeller.invalid"
+            await _answer(c, *await _task(c, hidden), email, None, unsure=unsure, skipped=skipped)
+        cells, _ = await snapshot._band_cells(c)
+    finally:
+        await tr.rollback()
+        await c.close()
+    assert [(x["drawn"], x["same"], x["unsure"], x["skipped"]) for x in cells if x["set"] == set_] == [(2, 0, 1, 1)]
+
+
 async def test_band_cells_from_label_answers_carry_no_id_or_text_and_tell_the_model_from_a_person():
     c = await _connect()
     tr = c.transaction()
@@ -658,6 +701,9 @@ async def test_band_cells_from_label_answers_carry_no_id_or_text_and_tell_the_mo
         await _answer(c, bid, tid, f"p-{uuid.uuid4().hex[:8]}@example.test", "different")
         lone = await _task(c, {**shown, **hidden, "_article_id": str(uuid.uuid4())})
         await _answer(c, *lone, f"m-{uuid.uuid4().hex[:8]}@labeller.invalid", "same")
+        # A second band of 13: each share is under 1 (0.35, 0.65), and neither population is written.
+        other = {**hidden, "_band": "0.90-0.95", "_band_n": 13, "_noul": 0.91, "_article_id": str(uuid.uuid4())}
+        await _answer(c, *await _task(c, {**shown, **other}), f"m-{uuid.uuid4().hex[:8]}@labeller.invalid", "same")
         unset = {k: v for k, v in hidden.items() if k != "_set"}
         await _answer(
             c,
@@ -671,9 +717,11 @@ async def test_band_cells_from_label_answers_carry_no_id_or_text_and_tell_the_mo
         await c.close()
     # The person's "different" replaced the model's "same"; the lone task stays the model's; the
     # task with no _set is no set's.
-    assert [(x["drawn"], x["same"], x["different"], x["audited"]) for x in cells] == [(2, 1, 1, 1)]
-    written = json.dumps(cells)
-    assert art not in written and ev not in written and "7" not in written.replace(set_, "")
+    assert [(x["drawn"], x["same"], x["different"], x["audited"]) for x in cells] == [(2, 1, 1, 1), (1, 1, 0, 0)]
+    assert [x["share"] for x in cells] == [0.35, 0.65]
+    written = json.dumps(cells).replace(set_, "")
+    assert art not in written and ev not in written
+    assert not [n for n in ("7", "13", "20") if n in written]
     assert not [t for t in PLANTED_TEXT if t in written]
 
 

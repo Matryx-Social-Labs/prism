@@ -56,7 +56,9 @@ The stored rows are not gated (production moves without a PR), but
 `tests/test_eval_quality.py::test_checked_in_snapshot_scores_exactly` pins every stored row's
 (k, n), and every band row's (k, n), rate to three places, effective n to one and verdict, on the
 checked-in snapshot, so a scorer change that moves one fails CI. Edit those numbers
-in the same pull request as a re-snapshot.
+in the same pull request as a re-snapshot. The three gated band rows are re-pinned
+(`--write-baseline` and `PINNED_BANDS`) after every label round, the founder's audit or a top-up
+draw, so the first red run after one is expected.
 
 The snapshot is the ids of the label sets, their labels and what production stores for them (no
 title, headline or text), and the band label sets' answers from the `label_answers` view as
