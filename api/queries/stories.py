@@ -125,7 +125,7 @@ def members_sql(alias: str) -> str:
 
 def story_members(story) -> list[str]:
     """A story row's member ids as the timeline, the counts and the facets all read them:
-    `member_event_ids` (selected as members_sql), plus the hero when the list misses it."""
+    `member_event_ids` (selected as members_sql: its story_events rows), plus the hero when they miss it."""
     ids = [str(m) for m in (story["member_event_ids"] or [])]
     hero = story["hero_event_id"]
     return ids if hero is None or str(hero) in ids else [*ids, str(hero)]
@@ -511,7 +511,7 @@ _STORY_SQL = (f'SELECT id, slug, label, "cast" AS cast, {members_sql("st")} AS m
 
 async def _resolve_story(db: AsyncSession, slug: str):
     """The story a slug names, following merges (`merged_into`) to the canonical one so an
-    old share link keeps resolving. 404 for no such story, and for one grouped before the judge."""
+    old share link keeps resolving. 404 for no such story, and for one grouped before the judge or in shadow."""
     story = (await db.execute(text(_STORY_SQL + "WHERE slug = :slug"), {"slug": slug})).mappings().first()
     if story is None:
         raise HTTPException(status_code=404, detail="no such story")
@@ -530,7 +530,7 @@ async def _resolve_story(db: AsyncSession, slug: str):
         if story["merged_into"] is None:
             # Grouped before the judge (no anchor, no story_events rows): retired from serving, T-028
             # phase 3; so is a merged story whose chain ends at one.
-            if story["anchor_event_id"] is None:
+            if story["anchor_event_id"] is None or story["status"] == "shadow":  # shadow: never served
                 raise HTTPException(status_code=404, detail="no such story")
             return story
         nxt = str(story["merged_into"])

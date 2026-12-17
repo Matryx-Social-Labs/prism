@@ -27,10 +27,12 @@ def story_indexable(boundary: str, developments: int, outlets: int) -> bool:
 
 def listed_sql(alias: str) -> str:
     """SQL: the stories /trending lists — active, or pinned by a founder
-    (api/routes/admin_stories.py) while the pin holds, never merged. Never NULL, so
-    `NOT (...)` picks exactly the rest. Read by the list and by refresh_summaries."""
+    (api/routes/admin_stories.py) while the pin holds, never merged, judge-built (a story
+    grouped before the judge is retired, T-028 phase 3). Never NULL, so `NOT (...)` picks
+    exactly the rest. Read by the list and by refresh_summaries."""
     return (f"(({alias}.status = 'active' OR (coalesce({alias}.pinned_until > now(), false) "
-            f"AND {alias}.status <> 'shadow')) AND {alias}.merged_into IS NULL)")
+            f"AND {alias}.status <> 'shadow')) AND {alias}.merged_into IS NULL "
+            f"AND {alias}.anchor_event_id IS NOT NULL)")
 
 
 # SQL over the `stories` table, unaliased: the stories whose page could ask to be indexed,

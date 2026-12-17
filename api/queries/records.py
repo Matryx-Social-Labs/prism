@@ -469,7 +469,7 @@ async def event_entities(db: AsyncSession, event_id: uuid.UUID):
 
 async def event_story_slug(db: AsyncSession, event_id: uuid.UUID):
     # No story_timeline() call here: the arc belongs to /trending/{slug}, which
-    # builds it from the story's frozen member set. Serving it from here as well
+    # builds it from the story's story_events rows. Serving it from here as well
     # meant two member sets for one story. Dropping it also takes a Redis lookup
     # and a timeline assembly off the most-viewed route.
     #
@@ -477,7 +477,8 @@ async def event_story_slug(db: AsyncSession, event_id: uuid.UUID):
     # holds this record (a primary-key lookup), and only when it holds two or more records: a
     # story of one is the record itself, and its page would print an empty "verified" section.
     # A record no judge-built story holds has no story (T-028 phase 3 retired the anchorless
-    # groupings and their frozen member_event_ids): one row, slug NULL.
+    # groupings and their frozen member_event_ids): one row, slug NULL. story_events' primary key
+    # is event_id, so the subquery meets one row at most.
     return (
         await db.execute(
             text(

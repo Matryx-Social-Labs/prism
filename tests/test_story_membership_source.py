@@ -128,3 +128,15 @@ async def test_a_merged_story_whose_chain_ends_at_an_anchorless_one_answers_404(
         await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
                              "WHERE slug = :l"), {"w": retired, "l": loser})
     assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404
+
+
+async def test_a_shadow_story_and_one_merged_into_it_answer_404(world):  # noqa: F811
+    # A shadow story is never served, also not at the end of a merge chain.
+    shadow, _ = await _story(world, joined=2, listed=[0, 1], anchored=True)
+    loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=True)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET status = 'shadow', pinned_until = NULL WHERE slug = :w"), {"w": shadow})
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
+                             "WHERE slug = :l"), {"w": shadow, "l": loser})
+    assert (await _get(f"/api/v1/trending/{shadow}")).status_code == 404
+    assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404
