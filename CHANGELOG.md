@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.198] - 2026-12-17
+## [0.0.141.199] - 2026-12-17
 
 ### Fixed — an index for the placeholder-photo list, whose rebuild failed pages (T-096-k)
 - The list of repeated pictures (outlet logos, stock shots) that are never shown as a story's photo is
