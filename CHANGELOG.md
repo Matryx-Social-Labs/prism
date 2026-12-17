@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.223] - 2026-12-17
+
+### Changed — /healthz's freshness read uses indexes instead of walking whole tables (T-091-b)
+- Three indexes, built concurrently (migration `c5a89f55cbb7`): `raw_items(observed_at)`, the pending items'
+  `raw_items(observed_at) WHERE relevance = 'pending'`, and `articles(fetched_at) INCLUDE (id, raw_item_id)`. The
+  freshness window, the newest observation and the oldest pending classification now read an index, and the
+  correlation age reads articles through the covering index. Measured on a copy shaped like production: one read
+  went from about 730k buffers to 279k, and from 3 full passes of `raw_items` to 1 (4 to 1 when the window is
+  empty); `articles` from 1 to 0. The figures are unchanged: the SQL is the same.
+- Not yet: the oldest pending enrichment (relevant items with no article, of any age) still walks `raw_items` once
+  per read, and the correlation age `event_memberships` once; exact figures need both.
+
 ## [0.0.141.222] - 2026-12-17
 
 ### Added — the search bench measures meaning matches (T-037 phase 3e-1)
