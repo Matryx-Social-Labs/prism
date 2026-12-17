@@ -380,6 +380,33 @@ export interface Pipeline {
 
 export const fetchPipeline = (s: Session, days: number) => adminCall<Pipeline>(s, `/api/v1/admin/pipeline?days=${days}`);
 
+// ── Daily quality figures (common/quality.py, UTC days, oldest first) ───────
+
+/** num and n null: not counted that day, never 0. value is num/n, null when n is 0. */
+export interface QualityDay {
+  day: string;
+  num: number | null;
+  n: number | null;
+  value: number | null;
+  /** The judges may still change this day. */
+  provisional?: true;
+}
+
+/** A figure that could not be read is absent; the others still answer. */
+export type QualityFigure = { key: string; label: string; unit: "usd" | "ratio"; source: string; note: string } & (
+  | { absent: "unavailable" }
+  | { days: QualityDay[]; floor?: number }
+  /** Per watched story: n records matched, num in the largest served story (0 when none placed). */
+  | { watched: Array<{ name: string; days: Array<QualityDay & { stories: number }> }> }
+);
+
+export interface Quality {
+  range: { days: number; start: string; end: string; tz: "UTC" };
+  figures: QualityFigure[];
+}
+
+export const fetchQuality = (s: Session, days: number) => adminCall<Quality>(s, `/api/v1/admin/quality?days=${days}`);
+
 const trim = (v: number) => String(Number(v.toFixed(1)));
 
 /** 700 ms · 1.5 s · 5 min · 2 h. */

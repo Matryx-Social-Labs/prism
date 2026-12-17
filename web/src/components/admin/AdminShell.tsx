@@ -49,6 +49,7 @@ export const ADMIN_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/admin/coverage", label: "Coverage" },
   { href: "/admin/spend", label: "Spend" },
   { href: "/admin/pipeline", label: "Pipeline" },
+  { href: "/admin/quality", label: "Quality" },
   { href: "/admin/sources", label: "Sources" },
   { href: "/admin/labellers", label: "Labellers" },
   { href: "/admin/batches", label: "Batches" },
