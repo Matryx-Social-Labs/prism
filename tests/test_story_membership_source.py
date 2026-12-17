@@ -161,3 +161,21 @@ async def test_related_stories_leave_out_an_anchorless_one_that_shares_the_cast(
                         {"c": f'["{name}"]', "i": str(anchorless)})
         related = await _related_stories(s, uuid.uuid4(), [], [name])
     assert f"tmp-{anchorless.hex}" not in {r["slug"] for r in related}
+
+
+@pytest.mark.parametrize("end_anchored", [True, False])
+async def test_a_two_step_chain_redirects_to_a_live_end_and_is_gone_at_a_retired_one(world, end_anchored):  # noqa: F811
+    # The 404 is decided at the END of the chain (ruling 20261217-194220): through a merged
+    # middle story to a live judge-built one is a redirect; to a retired anchorless one, a 404.
+    end, _ = await _story(world, joined=2 if end_anchored else 0, listed=[0, 1], anchored=end_anchored)
+    async with session_scope() as s:
+        middle, first = await world.story_row(s), await world.story_row(s)
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :e), status = 'dormant' "
+                             "WHERE id = :m"), {"e": end, "m": str(middle)})
+        await s.execute(text("UPDATE stories SET merged_into = :m, status = 'dormant' WHERE id = :f"),
+                        {"m": str(middle), "f": str(first)})
+    page = await _get(f"/api/v1/trending/tmp-{first.hex}")
+    if end_anchored:
+        assert (page.status_code, page.json()["canonical_slug"]) == (200, end)
+    else:
+        assert page.status_code == 404
