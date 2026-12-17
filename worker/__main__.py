@@ -90,7 +90,7 @@ async def wait_for_schema_head(settings, *, poll_s: float = SCHEMA_POLL_S,
     When it raises, _schema_wait stays set on purpose: the process is exiting and 503 is the safe answer."""
     global _schema_wait
     from alembic.util import CommandError
-    from sqlalchemy.exc import ArgumentError
+    from sqlalchemy.exc import DBAPIError
 
     from api.deps import schema_verdict
 
@@ -104,8 +104,8 @@ async def wait_for_schema_head(settings, *, poll_s: float = SCHEMA_POLL_S,
         except Exception as exc:  # noqa: BLE001 - unreachable, or no alembic_version table: wait
             wait = f"schema unchecked: alembic_version could not be read ({type(exc).__name__})"
             if _schema_wait != wait:
-                # An unparsable URL's message quotes the URL, password and all.
-                detail = {} if isinstance(exc, ArgumentError) else {"detail": str(exc)[:200]}
+                # Only types whose message is the database's or the network's: a URL's parser may quote the URL.
+                detail = {"detail": str(exc)[:200]} if isinstance(exc, OSError | DBAPIError) else {}
                 logger.warning("worker_schema_check_failed", error=type(exc).__name__, remedy=SCHEMA_REMEDY,
                                **detail)
         else:

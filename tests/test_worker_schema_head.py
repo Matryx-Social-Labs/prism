@@ -8,11 +8,11 @@ import json
 import pytest
 import structlog
 from alembic.util import CommandError
-from sqlalchemy.exc import ArgumentError
+from sqlalchemy.exc import ArgumentError, OperationalError
 from structlog.testing import capture_logs
 
 from api import deps
-from common import stream
+from common import backup, stream
 from common.config import get_settings
 from worker import __main__ as worker_main
 
@@ -134,15 +134,56 @@ async def test_a_different_failure_logs_again_and_the_same_one_does_not(monkeypa
     assert _health()[1]["schema"].endswith("(RuntimeError)")
 
 
-async def test_an_unparsable_url_is_logged_without_its_text(monkeypatch):
-    """SQLAlchemy quotes the URL string it could not parse, password and all; the repo's logs are not the place."""
-    _database(monkeypatch, ArgumentError("Could not parse SQLAlchemy URL from string 'postgresql://u:hunter2@db/prism'"))
+@pytest.mark.parametrize("exc", [
+    ArgumentError("Could not parse SQLAlchemy URL from string 'postgresql://u:hunter2@db/prism'"),
+    ValueError("invalid port in postgresql://u:hunter2@h/prism"),  # what a bad port raises
+])
+async def test_a_failure_outside_the_allowlist_is_logged_by_type_only(monkeypatch, exc):
+    """A URL's parser may quote it, password and all; the repo's logs are not the place."""
+    _database(monkeypatch, exc)
     with capture_logs() as logs:
         task = await _waiting(monkeypatch)
         await _cancel(task)
     [failed] = [e for e in logs if e["event"] == "worker_schema_check_failed"]
-    assert failed["error"] == "ArgumentError" and "detail" not in failed
+    assert failed["error"] == type(exc).__name__ and "detail" not in failed
     assert "hunter2" not in repr(logs) + repr(_health())
+
+
+async def test_a_database_error_keeps_its_detail(monkeypatch):
+    _database(monkeypatch, OperationalError("SELECT version_num FROM alembic_version", {},
+                                            Exception('relation "alembic_version" does not exist')))
+    with capture_logs() as logs:
+        task = await _waiting(monkeypatch)
+        await _cancel(task)
+    [failed] = [e for e in logs if e["event"] == "worker_schema_check_failed"]
+    assert failed["error"] == "OperationalError" and "does not exist" in failed["detail"]
+
+
+class _Stop(Exception):
+    pass
+
+
+async def test_main_answers_503_before_the_health_server_and_waits_before_starting_anything(monkeypatch):
+    seen = {}
+
+    async def health_server():
+        seen["health"] = worker_main._schema_wait
+
+    async def wait(_settings):
+        seen["wait"] = worker_main._schema_wait
+        await asyncio.sleep(0)  # the health server's task runs here
+        raise _Stop
+
+    def scheduler():
+        raise AssertionError("the backup scheduler started before the schema wait")
+
+    monkeypatch.setattr(worker_main, "_health_server", health_server)
+    monkeypatch.setattr(worker_main, "wait_for_schema_head", wait)
+    monkeypatch.setattr(worker_main, "set_default_statement_timeout", lambda v: None)
+    monkeypatch.setattr(backup, "start_scheduler", scheduler)
+    with pytest.raises(_Stop):
+        await worker_main.main(["classification"])
+    assert seen == {"health": "checking schema", "wait": "checking schema"}
 
 
 async def test_several_script_heads_end_the_wait_with_the_error(monkeypatch):

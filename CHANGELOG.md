@@ -14,7 +14,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   503 starts before the health endpoint opens, so the first probe cannot read 200 during the first read.
 - It logs one line a change of state, not a poll: `worker_schema_behind`, `worker_schema_check_failed` (with the
   exception's type, since a database with no `alembic_version` table lands here as well as an unreachable one;
-  a different type logs again, and an unparsable database URL is logged without its text),
+  a different type logs again, and its message is logged only for a network or database error, never a URL
+  parser's, which may quote the URL),
   `worker_schema_ahead` (it starts, as the API does) and `worker_schema_at_head`. A `worker_schema_wait_long`
   error comes after 240 s, before Railway's 300 s health window fails the deployment, and again every 240 s:
   Railway does not probe a restarted container, so that line is the only sign of one waiting. The lines carry
