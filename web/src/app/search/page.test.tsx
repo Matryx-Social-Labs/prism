@@ -731,21 +731,39 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     await userEvent.click(screen.getByRole("button", { name: "More results" }));
     expect(within(await screen.findByRole("region", { name: LABEL })).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
     expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR, true);
-    // The every-word list is complete and no further page is asked: counts without a +.
+    // The every-word list is complete and no further page is asked: no +. The partial tier's cursor keeps one.
     expect(screen.getByText("30 results")).toBeInTheDocument();
-    expect(within(region()).getByText("1 result")).toBeInTheDocument();
+    expect(within(region()).getByText("1+ results")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "More results" })).toBeNull();
   });
 
   // A cursor in the partial tier needs partial=true; once a partial row has arrived no further page is asked.
-  it("offers no More results once a partial row has arrived, and no + on either count", async () => {
+  // The every-word list is then complete (no +), but the cursor says more partial rows exist (+).
+  it("offers no More results once a partial row has arrived; only the partial count keeps its +", async () => {
     searchEvents.mockResolvedValue(found([every, some], [], { partialIds: ["p1"], nextBefore: CURSOR }));
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     await screen.findByRole("region", { name: LABEL });
     expect(screen.queryByRole("button", { name: "More results" })).toBeNull();
-    expect(screen.getAllByText("1 result")).toHaveLength(2);
-    expect(screen.queryByText(/\+ result/)).toBeNull();
+    expect(screen.getByText("1 result")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Results" })).queryByText(/\+/)).toBeNull();
+    expect(within(region()).getByText("1+ results")).toBeInTheDocument();
+  });
+
+  // The ruling: a labelled divider (the section rule, an Anek eyebrow), never the display head full matches get.
+  it("labels the partial rows with an eyebrow under the section rule, not a Results-style head", async () => {
+    searchEvents.mockResolvedValue(found([every, some], [], { partialIds: ["p1"] }));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await screen.findByRole("region", { name: LABEL });
+    const head = screen.getByRole("heading", { level: 2, name: LABEL });
+    expect(head).toHaveClass("p-eyebrow");
+    expect(head).not.toHaveClass("p-sechead__title");
+    expect(head.parentElement).toHaveClass("p-sechead");
+    expect(screen.getByRole("heading", { name: "Results" })).toHaveClass("p-sechead__title");
+    const count = within(region()).getByText("1 result");
+    expect(count).toHaveClass("p-count");
+    expect(head.contains(count)).toBe(false);
   });
 
   it("never groups a story across the label: one of each is two plain rows", async () => {

@@ -239,10 +239,7 @@ function SearchInner() {
   useEffect(() => {
     if (!focusPartial.current) return;
     focusPartial.current = false;
-    // SectionHead takes no tabIndex: the heading is made focusable here, only when it receives the focus.
-    const head = document.getElementById("partial-title");
-    head?.setAttribute("tabindex", "-1");
-    head?.focus();
+    document.getElementById("partial-title")?.focus();
   }, [partialIds]);
 
   const term = q.trim();
@@ -400,10 +397,14 @@ function SearchInner() {
             </div>
           )}
         </section>
-        {/* Beside Results, not inside it: its head is an h2 like Results' own. More results never shows with it. */}
+        {/* Beside Results, not inside it, an h2 like Results' own but a labelled divider (section rule + eyebrow), never
+            the full matches' display head. More results never shows with it; a cursor still means more partial rows (+). */}
         {some.length > 0 && (
           <section aria-labelledby="partial-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-            <SectionHead id="partial-title" title={PARTIAL} sub={settled ? counted(some.length, false) : undefined} />
+            <div className="p-sechead">
+              <h2 id="partial-title" tabIndex={-1} className="p-eyebrow">{PARTIAL}</h2>
+              {settled && <span className="p-count">{counted(some.length, more)}</span>}
+            </div>
             <ol className="p-print grid gap-2.5">
               {someBlocks.map((b) =>
                 b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
