@@ -14,7 +14,7 @@ forty-row table, so it is left out. A result with no judgement counts as a miss;
 --dump-unjudged writes those with the question a judge answers in `relevant`, and
 --apply-judgements merges the answers back into `judged`, and who judged each into `judged_by`.
 --partial asks the search for its partial lookup (records holding most of the words), as the web
-does on the first page; off by default.
+does on every page until partial rows arrive; off by default.
 """
 
 import argparse

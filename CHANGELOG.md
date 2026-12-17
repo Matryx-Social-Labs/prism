@@ -41,7 +41,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
 ### Fixed — a search that asks for partial matches could answer 500
 - The partial lookup's 300 ms limit could cancel the rollback of its own savepoint, which left the request's
-  transaction aborted. The rollback is now sent as a single plain statement, outside the limit's reach.
+  transaction aborted. The rollback is now sent as one plain message: still under the limit, but the client's
+  round trip no longer counts against it.
 
 ### Measured — the number of words a partial match needs stays as it is
 - 174 more judged results in `tools/gold_search.jsonl`, judged blind. Asking only 2 of 4 words raised the mean

@@ -195,7 +195,7 @@ function SearchInner() {
         setSearched(true);
         router.replace(`/search?q=${encodeURIComponent(term)}`, { scroll: false });
       } catch (e) {
-        // A network failure or the API's rate limit REJECTS (searchEvents swallows any other !res.ok).
+        // A network failure, a 5xx or the API's rate limit REJECTS (searchEvents swallows any other !res.ok).
         if (!cancelled) {
           setFound(NOTHING);
           setFailed(e instanceof TooManySearches ? TOO_MANY : UNREACHABLE);

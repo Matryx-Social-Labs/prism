@@ -10,8 +10,6 @@ from urllib.parse import urlsplit
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import AwareDatetime, BaseModel, StringConstraints, model_validator
-from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import client_ip
@@ -25,13 +23,15 @@ from api.queries.search import (
     record_by_url,
     search_people,
     search_rows,
+    under_limit,
 )
 from api.queries.stories import _parse_cursor
+from api.request_trace import mark
 from api.routes.entity import schema_type
 from api.schemas import CheckResponse, EntityRef, SearchResponse
 from api.serialization import build_feed_item
 from common import outlets, usage
-from common.db import QUERY_CANCELED, get_db, sqlstate_in_chain
+from common.db import get_db
 from common.lenses import get_lens
 from common.quota import _issue_address
 from common.stream import get_redis
@@ -120,6 +120,7 @@ async def _search_limit(request: Request) -> None:
     if await _over_cap("search", client_ip(request), "%Y-%m-%dT%H:%M", SEARCHES_PER_ADDRESS_PER_MINUTE, 120):
         raise HTTPException(status_code=429, detail="Too many searches from this connection. Try again in a minute.",
                             headers={"Retry-After": "60", "Cache-Control": "no-store"})
+    mark("limited")
 
 
 @router.get("/api/v1/search", response_model=SearchResponse, dependencies=[Depends(_search_limit)])
@@ -153,11 +154,15 @@ async def search(
     # One row past the page says whether there is a next one.
     rows = await search_rows(db, q, kept, limit + 1, before=cursor, since=since, until=until, partial=partial)
     timed_out, more, rows = rows.partial_timed_out, len(rows) > limit, rows[:limit]
+    mark("searched")
     reg = await outlets.registry(db)
     items = [build_feed_item(row, active_lens, None, registry=reg) for row in rows]
+    mark("items")
     groups = await _story_groups(db, rows)
+    mark("groups")
     first = cursor is None and len(q.strip()) >= GROUPS_MIN_CHARS  # the short lists: first page only
     people = await search_people(db, q, PEOPLE_TYPES) if first else []
+    mark("people")
     return SearchResponse(
         items=items, lens=active_lens.slug, stories=groups, next_before=_next_page(rows[-1]) if more else None,
         people=[EntityRef(slug=p["slug"], name=p["name"], entity_type=p["entity_type"],
@@ -209,7 +214,6 @@ async def check(body: CheckIn, request: Request, db: AsyncSession = Depends(get_
     if await _over_cap("check", client_ip(request), "%Y-%m-%d", CHECKS_PER_ADDRESS_PER_DAY, usage.TWO_DAYS_S):
         raise HTTPException(status_code=429, detail="Too many checks from this connection today.",
                             headers={"Cache-Control": "no-store"})
-    # Read before the lookup: a text check's 3 s limit outlives its savepoint (SET LOCAL lasts the transaction).
     reg = await outlets.registry(db)
     row = await record_by_url(db, canonicalize_url(body.url)) if body.url is not None else await _by_words(db, body.text)
     if row is None:
@@ -223,13 +227,8 @@ async def _by_words(db: AsyncSession, message: str):
     kept = check_words(message)
     if not kept:
         return None
-    try:
-        async with db.begin_nested():  # a cancel aborts the savepoint only
-            await db.execute(text(f"SET LOCAL statement_timeout = '{CHECK_TEXT_TIMEOUT}'"))
-            rows = await search_rows(db, " ".join(kept), kept, 1)
-    except DBAPIError as exc:
-        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
-            raise
+    rows = await under_limit(db, CHECK_TEXT_TIMEOUT, lambda: search_rows(db, " ".join(kept), kept, 1))
+    if rows is None:
         logger.warning("check_text_timed_out", words=len(kept))
         return None
     # "Reported" on every word in the title, summary or cast: a headline-only row sorts below every such one.
