@@ -42,9 +42,10 @@ const FIELD_ID = "search-q";
 const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
 const UNREACHABLE = "Search is unreachable right now: check your connection and try again.";
 const TOO_MANY = "Too many searches just now. Try again in a minute.";
-/** Ask for the records holding only some of the words, listed apart under PARTIAL (T-037 phase 3d). */
+/** The first page asks for the records holding most of the words, listed apart under PARTIAL (T-037 phase 3d).
+ *  More results never asks: once a partial row has arrived no further page is offered. */
 const ASK_PARTIAL = true;
-const PARTIAL = "Matching only some of your words";
+const PARTIAL = "Matching most of your words";
 
 type Block = { item: FeedItem; story?: undefined } | { story: SearchStory; items: FeedItem[]; item?: undefined };
 
@@ -211,7 +212,7 @@ function SearchInner() {
     if (pageState === "busy" || !nextBefore) return;
     setPageState("busy");
     try {
-      const page = await searchEvents(resultsTerm, nextBefore, ASK_PARTIAL);
+      const page = await searchEvents(resultsTerm, nextBefore);
       if (asking.current !== asked) return;
       setFound((held) => {
         const ids = new Set(held.items.map((i) => i.id));
@@ -220,7 +221,6 @@ function SearchInner() {
           items: [...held.items, ...page.items.filter((i) => !ids.has(i.id))],
           stories: mergeStories(held.stories, page.stories),
           nextBefore: page.nextBefore,
-          partialIds: [...held.partialIds, ...page.partialIds],
         };
       });
       setPageState("idle");
@@ -245,7 +245,8 @@ function SearchInner() {
   const blocks = useMemo(() => searchBlocks(every, stories), [every, stories]);
   const someBlocks = useMemo(() => searchBlocks(some, stories), [some, stories]);
   // Unfiltered: the strip emptying the list is not "no story has every word".
-  const noEvery = results.length > 0 && results.every((r) => partial.has(r.id));
+  const everyAll = results.filter((r) => !partial.has(r.id)).length;
+  const noEvery = results.length > 0 && everyAll === 0;
   // Stories found by their own name, as served: the API leaves out the first page's groups, and one a later
   // page groups stays here rather than move above the reader.
   const { storyMatches } = found;
@@ -346,8 +347,9 @@ function SearchInner() {
             <>
               <SectionHead id="records-title" title="Results" sub={strip ?? undefined} />
               <SectorStrip active={group} onPick={setGroup} allHref="/search" allLabel="All stories" />
-              {shown.length === 0 && (
-                <EmptyState title={<>None of the {results.length} matches for &ldquo;{term}&rdquo; are in {navItem(group)?.name}.</>} />
+              {/* The strip hid every every-word row (partial rows may remain below); with none at all, every row. */}
+              {every.length === 0 && (everyAll > 0 || shown.length === 0) && (
+                <EmptyState title={<>None of the {everyAll || results.length} matches for &ldquo;{term}&rdquo; are in {navItem(group)?.name}.</>} />
               )}
             </>
           )}
@@ -371,7 +373,7 @@ function SearchInner() {
               </ol>
             </section>
           )}
-          {settled && nextBefore && (
+          {settled && nextBefore && partialIds.length === 0 && (
             <div className="grid justify-items-start gap-2.5 pt-2">
               {pageState === "failed" && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
               {pageState === "limited" && <Alert tone="error">{TOO_MANY}</Alert>}
@@ -385,7 +387,7 @@ function SearchInner() {
           {settled && results.length > 0 && (
             <p role="status" className="sr-only">
               {some.length > 0
-                ? `${every.length} ${every.length === 1 ? "result" : "results"}, ${some.length} matching only some of your words`
+                ? `${every.length} ${every.length === 1 ? "result" : "results"}, ${some.length} matching most of your words`
                 : `${shown.length} ${shown.length === 1 ? "result" : "results"} shown`}
             </p>
           )}

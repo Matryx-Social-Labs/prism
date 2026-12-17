@@ -504,7 +504,7 @@ describe("Search — more results (T-037 phase 5)", () => {
     expect(await screen.findByText("1+ results")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "More results" }));
     expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
-    expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR, ASKED);
+    expect(searchEvents).toHaveBeenLastCalledWith("freight", CURSOR);
     expect(screen.getByRole("link", { name: /First page row/ })).toBeInTheDocument();
     expect(screen.getByText("2 results")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("2 results shown");
@@ -662,8 +662,8 @@ describe("Search — more results (T-037 phase 5)", () => {
   });
 });
 
-describe("Search — matches holding only some of the words (T-037 phase 3d)", () => {
-  const LABEL = "Matching only some of your words";
+describe("Search — matches holding most of the words (T-037 phase 3d)", () => {
+  const LABEL = "Matching most of your words";
   const CURSOR = "5~2026-12-10T00:00:00+00:00~p1";
   const region = () => screen.getByRole("region", { name: LABEL });
   const every = item({ id: "w1", title: "Every word row" });
@@ -685,50 +685,46 @@ describe("Search — matches holding only some of the words (T-037 phase 3d)", (
     expect(within(region()).getByText("1 result")).toBeInTheDocument();
   });
 
-  it("asks for partial matches on the first page and on More results alike", async () => {
+  it("draws no region when no partial rows came back", async () => {
+    searchEvents.mockResolvedValue(found([every], [], { nextBefore: CURSOR }));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await screen.findByRole("link", { name: /Every word row/ });
+    expect(screen.queryByRole("region", { name: LABEL })).toBeNull();
+    expect(screen.queryByText(LABEL)).toBeNull();
+  });
+
+  // partial_timed_out: the API answers a short every-word page and no partial ids; the reader sees only that page.
+  it("draws no region and no error when the partial lookup timed out", async () => {
+    searchEvents.mockResolvedValue(found([every]));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await screen.findByRole("link", { name: /Every word row/ });
+    expect(screen.queryByRole("region", { name: LABEL })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/No story has every word|Nothing found|unreachable/)).toBeNull();
+    expect(screen.getByText("1 result")).toBeInTheDocument();
+  });
+
+  it("asks for partial rows on the first page only", async () => {
     searchEvents.mockImplementation((_q: string, before?: string) =>
-      Promise.resolve(before ? found([some], [], { partialIds: ["p1"] }) : found([every], [], { nextBefore: CURSOR })));
+      Promise.resolve(before ? found([item({ id: "w2", title: "Second every row" })]) : found([every], [], { nextBefore: CURSOR })));
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     await userEvent.click(await screen.findByRole("button", { name: "More results" }));
-    await screen.findByRole("link", { name: /Some words row/ });
+    await screen.findByRole("link", { name: /Second every row/ });
     const [first, more] = searchEvents.mock.calls;
-    expect(typeof first[2]).toBe("boolean");
-    expect(more).toEqual(["freight", CURSOR, first[2]]);
+    expect(first).toEqual(["freight", undefined, ASKED]);
+    expect(more).toEqual(["freight", CURSOR]);
   });
 
-  it("puts partial rows from page 2 under the label, page 1's rows above", async () => {
-    searchEvents.mockImplementation((_q: string, before?: string) =>
-      Promise.resolve(before ? found([some], [], { partialIds: ["p1"] }) : found([every], [], { nextBefore: CURSOR })));
-    render(<SearchPage />);
-    await userEvent.type(input(), "freight");
-    // Before a partial row arrives, more pages may still hold every-word rows.
-    expect(await screen.findByText("1+ results")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "More results" }));
-    await screen.findByRole("link", { name: /Some words row/ });
-    expect(within(region()).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
-    expect(within(region()).queryByRole("link", { name: /Every word row/ })).toBeNull();
-    expect(screen.getAllByText("1 result")).toHaveLength(2);
-  });
-
-  it("keeps page 1's partial rows labelled when page 2 brings more", async () => {
-    searchEvents.mockImplementation((_q: string, before?: string) =>
-      Promise.resolve(before
-        ? found([item({ id: "p2", title: "Another some row" })], [], { partialIds: ["p2"] })
-        : found([every, some], [], { partialIds: ["p1"], nextBefore: CURSOR })));
-    render(<SearchPage />);
-    await userEvent.type(input(), "freight");
-    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
-    await screen.findByRole("link", { name: /Another some row/ });
-    expect(within(region()).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
-    expect(within(region()).getByRole("link", { name: /Another some row/ })).toBeInTheDocument();
-  });
-
-  it("drops the every-word + once partial rows arrive, and counts the partial rows with it", async () => {
+  // A cursor in the partial tier needs partial=true, which only the first page sends: no further page is offered.
+  it("offers no More results once a partial row has arrived, and no + on the every-word count", async () => {
     searchEvents.mockResolvedValue(found([every, some], [], { partialIds: ["p1"], nextBefore: CURSOR }));
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     await screen.findByRole("region", { name: LABEL });
+    expect(screen.queryByRole("button", { name: "More results" })).toBeNull();
     expect(screen.getByText("1 result")).toBeInTheDocument();
     expect(within(region()).getByText("1+ results")).toBeInTheDocument();
   });
@@ -772,9 +768,11 @@ describe("Search — matches holding only some of the words (T-037 phase 3d)", (
     expect(screen.queryByText(/Nothing found for/)).toBeNull();
   });
 
-  it("does not claim no story has every word when the subject strip emptied the list", async () => {
+  // The strip emptying the every-word list reads as it does with no partial rows: the subject holds none of them.
+  it("says the subject holds none of the every-word matches when only partial rows remain in it", async () => {
     searchEvents.mockResolvedValue(found(
-      [item({ id: "w1", title: "Every word row", sector: "finance" }), item({ id: "p1", title: "Some words row", sector: "politics" })],
+      [item({ id: "w1", title: "Every word row", sector: "finance" }), item({ id: "w2", title: "Second every row", sector: "finance" }),
+        item({ id: "p1", title: "Some words row", sector: "politics" })],
       [], { partialIds: ["p1"] },
     ));
     render(<SearchPage />);
@@ -782,8 +780,21 @@ describe("Search — matches holding only some of the words (T-037 phase 3d)", (
     await screen.findByRole("region", { name: LABEL });
     await userEvent.click(screen.getByRole("button", { name: /Politics/ }));
     expect(screen.queryByRole("link", { name: /Every word row/ })).toBeNull();
+    expect(screen.getByText(/None of the 2 matches for “freight” are in Politics/)).toBeInTheDocument();
     expect(within(region()).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
     expect(screen.queryByText(/No story has every word/)).toBeNull();
+  });
+
+  it("still says the subject holds none of the matches when the strip hides every partial-only row", async () => {
+    searchEvents.mockResolvedValue(found(
+      [item({ id: "p1", title: "Some words row", sector: "politics" }), item({ id: "p2", title: "Another some row", sector: "politics" })],
+      [], { partialIds: ["p1", "p2"] },
+    ));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await screen.findByRole("region", { name: LABEL });
+    await userEvent.click(screen.getByRole("button", { name: /Business & Markets/ }));
+    expect(screen.getByText(/None of the 2 matches for “freight” are in Business/)).toBeInTheDocument();
   });
 
   it("removes the region when the subject strip hides every partial row", async () => {
@@ -797,19 +808,6 @@ describe("Search — matches holding only some of the words (T-037 phase 3d)", (
     await userEvent.click(screen.getByRole("button", { name: /Business & Markets/ }));
     expect(screen.getByRole("link", { name: /Every word row/ })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: LABEL })).toBeNull();
-  });
-
-  it("lists a partial row once when the next page repeats it", async () => {
-    searchEvents.mockImplementation((_q: string, before?: string) =>
-      Promise.resolve(before
-        ? found([some, item({ id: "p2", title: "Another some row" })], [], { partialIds: ["p1", "p2"] })
-        : found([every, some], [], { partialIds: ["p1"], nextBefore: CURSOR })));
-    render(<SearchPage />);
-    await userEvent.type(input(), "freight");
-    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
-    await screen.findByRole("link", { name: /Another some row/ });
-    expect(within(region()).getAllByRole("link", { name: /Some words row/ })).toHaveLength(1);
-    expect(within(region()).getByText("2 results")).toBeInTheDocument();
   });
 
   it("clears the region on a new query", async () => {
@@ -831,16 +829,6 @@ describe("Search — matches holding only some of the words (T-037 phase 3d)", (
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     await screen.findByRole("region", { name: LABEL });
-    expect(screen.getByRole("status")).toHaveTextContent(/^1 result, 2 matching only some of your words$/);
-  });
-
-  it("still says too many searches when a More results page is rate limited", async () => {
-    searchEvents.mockImplementation((_q: string, before?: string) =>
-      before ? Promise.reject(new TooManySearches()) : Promise.resolve(found([every, some], [], { partialIds: ["p1"], nextBefore: CURSOR })));
-    render(<SearchPage />);
-    await userEvent.type(input(), "freight");
-    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches just now. Try again in a minute.");
-    expect(within(region()).getByRole("link", { name: /Some words row/ })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/^1 result, 2 matching most of your words$/);
   });
 });

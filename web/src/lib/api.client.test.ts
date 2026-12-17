@@ -321,6 +321,11 @@ describe("searchEvents", () => {
     serve({ items: [{ id: "a" }, { id: "b" }], stories: [], partial_ids: ["b"] });
     await expect(searchEvents("q", undefined, true)).resolves.toMatchObject({ partialIds: ["b"] });
   });
+
+  it("answers the every-word page and no partial ids when the partial lookup timed out", async () => {
+    serve({ items: [{ id: "a" }], stories: [], partial_ids: [], partial_timed_out: true });
+    await expect(searchEvents("q", undefined, true)).resolves.toMatchObject({ items: [{ id: "a" }], partialIds: [] });
+  });
 });
 
 // T-032 phase 4: the hub, archive, entity and meta reads. Same URLs byte for byte, same clocks.
