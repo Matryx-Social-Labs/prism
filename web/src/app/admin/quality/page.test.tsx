@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 
 import QualityPage from "@/app/admin/quality/page";
-import type { Quality, QualityDay } from "@/lib/admin";
+import type { Quality, QualityDay, QualityFigure } from "@/lib/admin";
 
 const fetchQuality = vi.hoisted(() => vi.fn());
-const ADMIN = vi.hoisted(() => ({ session: { token: "t", userId: "u", email: "f@example.test" }, email: "f@example.test" }));
+const SESSION = vi.hoisted(() => ({ token: "t", userId: "u", email: "f@example.test" }));
+const ADMIN = vi.hoisted(() => ({ session: SESSION, email: "f@example.test" }));
 vi.mock("@/components/admin/AdminShell", async (orig) => ({ ...(await orig<typeof import("@/components/admin/AdminShell")>()), useAdmin: () => ADMIN }));
 vi.mock("@/lib/admin", async (orig) => ({ ...(await orig<typeof import("@/lib/admin")>()), fetchQuality }));
 
@@ -14,15 +15,19 @@ const DAYS = ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-1
 const pt = (day: string, num: number | null, n: number | null): QualityDay => ({ day, num, n, value: num !== null && n ? num / n : null });
 const META = { source: "src", note: "note" };
 
-// Shapes as common/quality.py returns them for 2026-12-17 (range.end is today, UTC).
+// Shapes as common/quality.py returns them for 2026-12-17, oldest day first (range.end is today, UTC).
 const quality: Quality = {
   range: { days: 7, start: "2026-12-11", end: "2026-12-17", tz: "UTC" },
   figures: [
     {
       key: "cost_per_article", label: "Model cost per article", unit: "usd", ...META,
-      days: [pt(DAYS[0], null, null), pt(DAYS[1], 0.5, 0), ...DAYS.slice(2).map((d) => pt(d, 1.2, 600))],
+      days: [
+        pt(DAYS[0], null, null), pt(DAYS[1], 0.5, 0), pt(DAYS[2], 1.2, 600), pt(DAYS[3], 0.02, 500), pt(DAYS[4], 0.0005, 1),
+        pt(DAYS[5], 1.2, 600), pt(DAYS[6], 1.2, 600),
+      ],
     },
     {
+      // The API sends this label in lower case.
       key: "copies_found", label: "copies the judges found", unit: "ratio", ...META, floor: 0.65,
       days: [
         pt(DAYS[0], null, null), pt(DAYS[1], 3, 40), pt(DAYS[2], 0, 4), pt(DAYS[3], 2, 4), pt(DAYS[4], 1, 4),
@@ -50,10 +55,14 @@ const quality: Quality = {
 
 const panel = async (name: string) => within(await screen.findByRole("region", { name }));
 const row = async (panelName: string, day: string) => (await panel(panelName)).getByRole("row", { name: new RegExp(day) });
-const COPIES = "copies the judges found";
+const story = async (name: string) => within((await panel(FRAG)).getByRole("group", { name }));
+const COST = "Model cost per article";
+const COPIES = "Copies the judges found";
+const SPLIT = "Re-reads whose two orders disagree";
 const FRAG = "Share of a watched story's records in its largest story";
 
 beforeEach(() => {
+  ADMIN.session = SESSION;
   fetchQuality.mockReset().mockResolvedValue(quality);
 });
 
@@ -70,9 +79,26 @@ describe("the quality page", () => {
     expect(await screen.findByText(/UTC DAY/)).toBeInTheDocument();
   });
 
+  it("titles each figure with the API's label, first letter capitalised, and a short column head", async () => {
+    render(<QualityPage />);
+    const copies = await panel(COPIES);
+    expect(copies.getByRole("columnheader", { name: "Share" })).toBeInTheDocument();
+    expect(copies.queryByRole("columnheader", { name: /judges/i })).not.toBeInTheDocument();
+    expect((await panel(COST)).getByRole("columnheader", { name: "Cost" })).toBeInTheDocument();
+  });
+
+  it("lists the newest day first", async () => {
+    render(<QualityPage />);
+    const rows = (await panel(COPIES)).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent(DAYS[6]);
+    expect(rows[6]).toHaveTextContent(DAYS[0]);
+    const iran = (await story("iran war")).getAllByRole("row").slice(1);
+    expect(iran[0]).toHaveTextContent(DAYS[6]);
+  });
+
   it("prints a day not counted as not counted, never 0", async () => {
     render(<QualityPage />);
-    for (const name of ["Model cost per article", COPIES]) {
+    for (const name of [COST, COPIES]) {
       const r = await row(name, DAYS[0]);
       expect(r).toHaveTextContent("not counted");
       expect(r).not.toHaveTextContent(/\$0|\b0 of/);
@@ -86,17 +112,28 @@ describe("the quality page", () => {
     expect(r).not.toHaveTextContent("not counted");
   });
 
-  it("prints the cost per article with its article count, and spend on a day with no article fetched", async () => {
+  it("prints the cost per article to five places with its article count, and spend on a day with no article fetched", async () => {
     render(<QualityPage />);
-    expect(await row("Model cost per article", DAYS[2])).toHaveTextContent("$0.0020 · 600 articles");
-    expect(await row("Model cost per article", DAYS[1])).toHaveTextContent("$0.5000 spent · no articles fetched");
+    expect(await row(COST, DAYS[2])).toHaveTextContent("$0.00200 · 600 articles");
+    expect(await row(COST, DAYS[3])).toHaveTextContent("$0.00004 · 500 articles");
+    expect(await row(COST, DAYS[4])).toHaveTextContent("$0.00050 · 1 article");
+    expect(await row(COST, DAYS[4])).not.toHaveTextContent("articles");
+    expect(await row(COST, DAYS[1])).toHaveTextContent("$0.5000 spent · no articles fetched");
   });
 
   it("says a figure that could not be read is unavailable, and the others still render", async () => {
     render(<QualityPage />);
-    const split = await panel("Re-reads whose two orders disagree");
+    const split = await panel(SPLIT);
     expect(split.getByText(/could not be read just now/i)).toBeInTheDocument();
     expect(split.queryByRole("table")).not.toBeInTheDocument();
+    expect(await row(COPIES, DAYS[3])).toHaveTextContent("2 of 4");
+  });
+
+  it("treats a figure of a shape it does not know as unavailable instead of failing", async () => {
+    const future = { key: "future", label: "A later figure", unit: "ratio", ...META, series: [] } as unknown as QualityFigure;
+    fetchQuality.mockResolvedValue({ ...quality, figures: [future, ...quality.figures] });
+    render(<QualityPage />);
+    expect((await panel("A later figure")).getByText(/could not be read just now/i)).toBeInTheDocument();
     expect(await row(COPIES, DAYS[3])).toHaveTextContent("2 of 4");
   });
 
@@ -111,11 +148,17 @@ describe("the quality page", () => {
     };
     fetchQuality.mockResolvedValue(empty);
     render(<QualityPage />);
-    for (const name of ["Model cost per article", FRAG]) {
+    for (const name of [COST, FRAG]) {
       const p = await panel(name);
       expect(p.getByText("Not counted on any of these days.")).toBeInTheDocument();
       expect(p.queryByRole("table")).not.toBeInTheDocument();
     }
+  });
+
+  it("says so when no figure came back", async () => {
+    fetchQuality.mockResolvedValue({ ...quality, figures: [] });
+    render(<QualityPage />);
+    expect(await screen.findByText("No figures came back.")).toBeInTheDocument();
   });
 
   it("marks the provisional copies days and prints the floor", async () => {
@@ -125,24 +168,28 @@ describe("the quality page", () => {
     expect((await panel(COPIES)).getByText(/0\.65/)).toBeInTheDocument();
   });
 
-  it("prints each watched story per day, and says none placed rather than 0", async () => {
+  it("gives each watched story its own table, and says none placed rather than 0", async () => {
     render(<QualityPage />);
-    const p = await panel(FRAG);
-    expect(p.getByRole("columnheader", { name: "iran war" })).toBeInTheDocument();
-    const placed = within(p.getByRole("row", { name: new RegExp(DAYS[2]) }));
-    expect(placed.getAllByRole("cell")[0]).toHaveTextContent("3 of 5 in the largest story · 2 stories");
-    const none = within(p.getByRole("row", { name: new RegExp(DAYS[1]) })).getAllByRole("cell");
-    expect(none[0]).toHaveTextContent("5 matched · none placed in a story");
-    expect(none[0]).not.toHaveTextContent(/\b0\b/);
-    expect(none[1]).toHaveTextContent("none matched");
+    const iran = await story("iran war");
+    expect(iran.getByRole("row", { name: new RegExp(DAYS[2]) })).toHaveTextContent("3 of 5 in the largest story · 2 stories");
+    const none = iran.getByRole("row", { name: new RegExp(DAYS[1]) });
+    expect(none).toHaveTextContent("5 matched · none placed in a story");
+    expect(none).not.toHaveTextContent(/\b0\b/);
+    expect(iran.getByRole("row", { name: new RegExp(DAYS[0]) })).toHaveTextContent("none matched");
+    const games = await story("asian games");
+    expect(games.getByText("None matched on any of these days.")).toBeInTheDocument();
+    expect(games.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("marks today's UTC day as so far, and only that day", async () => {
     render(<QualityPage />);
-    for (const name of ["Model cost per article", COPIES, FRAG]) {
+    for (const name of [COST, COPIES]) {
       expect(await row(name, DAYS[6])).toHaveTextContent("so far");
       expect(await row(name, DAYS[5])).not.toHaveTextContent("so far");
     }
+    const iran = await story("iran war");
+    expect(iran.getByRole("row", { name: new RegExp(DAYS[6]) })).toHaveTextContent("so far");
+    expect(iran.getByRole("row", { name: new RegExp(DAYS[5]) })).not.toHaveTextContent("so far");
   });
 
   it("names the two sampled precisions as not measured yet", async () => {
@@ -159,10 +206,10 @@ describe("the quality page", () => {
     expect(fetchQuality).toHaveBeenCalledWith(ADMIN.session, 7);
   });
 
-  it("says it is loading before the answer arrives", async () => {
+  it("says it is loading, to a screen reader too, before the answer arrives", async () => {
     fetchQuality.mockReturnValue(new Promise(() => {}));
     render(<QualityPage />);
-    expect(screen.getByText(/Loading the figures/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Loading the figures/);
   });
 
   it("shows the API's message when the call fails", async () => {
@@ -170,5 +217,15 @@ describe("the quality page", () => {
     render(<QualityPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("API 500");
     expect(screen.queryByText(/Loading the figures/)).not.toBeInTheDocument();
+  });
+
+  it("drops the figures it showed when a later read fails, rather than leaving them beside the error", async () => {
+    const { rerender } = render(<QualityPage />);
+    await panel(COPIES);
+    fetchQuality.mockRejectedValue(new Error("API 500"));
+    ADMIN.session = { ...SESSION, token: "t2" };
+    rerender(<QualityPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("API 500");
+    expect(screen.queryByRole("region", { name: COPIES })).not.toBeInTheDocument();
   });
 });

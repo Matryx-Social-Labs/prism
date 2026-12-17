@@ -120,9 +120,10 @@ const ROW_HEAD: React.CSSProperties = {
   borderBottom: "1px solid var(--line)",
 };
 
-export function DataTable({ table }: { table: TableData }) {
+/** `fit`: a short table shown whole (no height cap, so no inner vertical scroll), its row names on one line. */
+export function DataTable({ table, fit = false }: { table: TableData; fit?: boolean }) {
   return (
-    <div className="max-h-[320px] overflow-auto">
+    <div className={fit ? "overflow-x-auto overflow-y-hidden" : "max-h-[320px] overflow-auto"}>
       <table className="p-table">
         <thead className="sticky top-0" style={{ background: "var(--surface)" }}>
           <tr>
@@ -138,7 +139,7 @@ export function DataTable({ table }: { table: TableData }) {
             <tr key={i}>
               {r.map((v, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row" className="[overflow-wrap:anywhere]" style={ROW_HEAD}>
+                  <th key={j} scope="row" className={fit ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"} style={ROW_HEAD}>
                     {v ?? "—"}
                   </th>
                 ) : (
