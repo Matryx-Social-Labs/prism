@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.200] - 2026-12-17
+
+### Added — a record keeps a count of its independent accounts beside its outlets, stored and shown nowhere (T-014, phase 2)
+- Each record rebuilt from now on holds `independent_count`: a copied text and the article it was copied from
+  are one account, every other report counts as its outlet, and the count is never more than the outlet count.
+- Only English copies are folded, because the copy bar was labelled on English pairs only. A language is added
+  after its own held-out read; any other language counts itself.
+- Nothing shows it: the web does not read it, the API does not serve it and Ask is not given it, until the
+  held-out read of detections has passed (phase 3). While no origin is stored (production today, where
+  detection is off) it equals the outlet count.
+- The count is by text, not by the copied-from outlet's name: an outlet that ran a wire text first and also its
+  own story stays two accounts. The labels bound pair precision, not this count; no record-level accuracy is
+  claimed.
+- Repair and recount tools that change a record's members or delete a copied-from article remove the stored key
+  rather than leave it wrong; a missing key means "not known yet". No migration, no flag, no model call.
+
 ## [0.0.141.199] - 2026-12-17
 
 ### Fixed — an index for the placeholder-photo list, whose rebuild failed pages (T-096-k)

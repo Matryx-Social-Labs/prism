@@ -20,6 +20,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from api.main import app
+from api.schemas import PROJECTION_NOT_SERVED as NOT_SERVED
 from common import auth
 from common.db import session_scope
 from common.lenses import PAID_LENS_FIELDS
@@ -43,11 +44,12 @@ FINANCE = {
     "catalyst": "rate_decision",
     "price_impact": {"direction": "down", "magnitude": "moderate", "confidence": 0.7},
 }
-# Production shape (correlation/consumer.py and correlation/briefs.py): all 14
+# Production shape (correlation/consumer.py and correlation/briefs.py): all 15
 # keys, every optional branch filled.
 PROJECTION = {
     "coverage": {"origins": {"IN": 3, "GB": 1}, "unknown": 1, "single_origin": False},
     "source_count": 4,
+    "independent_count": 3,
     "role_interests": ["cyber", "markets"],
     "event_type": "data_breach",
     "cyber": CYBER,
@@ -114,7 +116,8 @@ async def _get(path: str, token: str) -> dict:
 
 def _public(stored: dict) -> dict:
     """The stored projection as the record serves it: paid facts null, lens prose the Reader's only."""
-    out = {**stored, **{k: None for k in PAID_LENS_FIELDS.values() if k in stored}}
+    out = {k: v for k, v in stored.items() if k not in NOT_SERVED}
+    out |= {k: None for k in PAID_LENS_FIELDS.values() if k in stored}
     for k in ("lens_briefs", "lens_points", "lens_cites"):
         if k in stored:
             out[k] = {"reader": stored[k]["reader"]} if "reader" in stored[k] else {}
@@ -125,6 +128,7 @@ async def test_the_record_serves_the_stored_projection_with_paid_lenses_held_bac
     events, token = world
     body = await _get(f"/api/v1/events/{events['full']}", token)
     assert body["projection"] == _public(PROJECTION)
+    assert NOT_SERVED <= set(PROJECTION) and not NOT_SERVED & set(body["projection"]), "served before phase 3"
 
 
 async def test_a_key_the_writer_left_out_stays_out(world):
@@ -170,7 +174,8 @@ async def test_the_projection_names_every_key_its_writers_store():
     seen: add its key to PROJECTION and EventProjection by hand."""
     from api.schemas import EventProjection
 
-    assert set(EventProjection.model_fields) == _writer_keys() == set(PROJECTION)
+    assert set(EventProjection.model_fields) | NOT_SERVED == _writer_keys() == set(PROJECTION)
+    assert not NOT_SERVED & set(EventProjection.model_fields)
 
 
 async def test_a_lens_that_is_not_served_is_still_a_422(world):

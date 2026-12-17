@@ -1489,6 +1489,27 @@ cross-publisher shadow detections over at least three days of collection, at lea
 small check: 0 in 50 still allows an error rate near 7%. On a false positive the bar goes up one edge, or the rule is fixed, and a
 fresh 50 is drawn; the failed set is never relabelled.
 
+**Where it is counted.** A record's stored projection carries `independent_count` beside `source_count`:
+how many accounts its members give (`enrichment/origin.independent_count`). An English copy is keyed by its
+root article, a member that is the root of such a copy by its own article, and every other member by its
+masthead; the count is capped at the outlet count. Only English copies fold, because the bar above was
+labelled on English pairs; a language joins only after its own held-out read has passed, and a copy in any
+other language, or with no language, counts itself. The root is the first masthead Prism read the text at,
+not the wire, so the wire cannot be named from it.
+
+The labels bound pair precision, not the count. No record-level accuracy is claimed. One over-count is known:
+a masthead's own text copied elsewhere (or refiled by it), plus a second report of its own, counts 2 where
+the truth is 1; telling its own text from a wire's needs the wire tag. Under-counts are not bounded by the
+labels: a false-positive detection, a copy that adds reporting of its own, a follow-up over reused
+background, or a brief inside a roundup each fold an account that is really there.
+
+The key is written only when a record is rebuilt; a record without it is unknown, not zero, and the repair
+tools drop it rather than leave it wrong. The API does not serve it and nothing shows it until phase 3. It
+equals `source_count` while no origin is stored, as in production today; stored origins stay if the flag is
+switched back off. The definition is frozen once detection runs in shadow: a later change needs a recount of
+every stored key. Before phase 3 shows it: a before and after by record, and a record-level audit of at
+least 50 records reporting the under-count rate with a Wilson bound.
+
 ---
 
 ## Open questions

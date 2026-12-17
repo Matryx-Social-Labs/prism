@@ -91,6 +91,7 @@ async def test_source_count_is_distinct_publishers_not_articles(feeds, per_feed,
             "one newsroom re-filing is not corroboration, and source_count > 1 is what "
             "puts a record in Top of the record"
         )
+        assert proj["independent_count"] == outlets, "with no copies every outlet is its own account"
     finally:
         await _drop(eid, srcs, created)
 
@@ -98,7 +99,7 @@ async def test_source_count_is_distinct_publishers_not_articles(feeds, per_feed,
 async def test_backfill_recounts_a_stale_article_count_only_with_apply():
     if not await _db_reachable():
         pytest.skip("no database")
-    stale = {"source_count": 5, "lens_briefs": {"reader": "Kept."}}
+    stale = {"source_count": 5, "independent_count": 5, "lens_briefs": {"reader": "Kept."}}
     eid, srcs, created = await _event_from([("indianexpress", "indianexpress")], 5, projection=stale)
     try:
         async with session_scope() as s:
@@ -111,8 +112,50 @@ async def test_backfill_recounts_a_stale_article_count_only_with_apply():
         proj = await _projection(eid)
         assert proj["source_count"] == 1
         assert proj["lens_briefs"] == {"reader": "Kept."}, "the backfill writes one key, nothing else"
+        assert "independent_count" not in proj, "an account count left above the new outlet count"
 
         async with session_scope() as s:
             assert [c for c in await recount(s, apply=False) if c[0] == eid] == [], "a rerun has nothing to do"
+    finally:
+        await _drop(eid, srcs, created)
+
+
+async def _copy(member, root, lang="en"):
+    """Mark `member` (raw_id, art_id) a copy of `root`'s text, its raw item in `lang`."""
+    async with session_scope() as s:
+        await s.execute(text("UPDATE articles SET origin_id = :r WHERE id = :a"),
+                        {"r": str(root[1]), "a": str(member[1])})
+        await s.execute(text("UPDATE raw_items SET language = :l WHERE id = :i"),
+                        {"l": lang, "i": str(member[0])})
+
+
+async def _counts(eid) -> tuple[int, int]:
+    await _rebuild_projection(eid)
+    proj = await _projection(eid)
+    assert 1 <= proj["independent_count"] <= proj["source_count"]
+    return proj["source_count"], proj["independent_count"]
+
+
+async def test_wire_copies_across_mastheads_count_once():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    eid, srcs, created = await _event_from([("wa", "wire-a"), ("wb", "wire-b"), ("wc", "wire-c")], 1)
+    try:
+        root, b, c = created
+        await _copy(b, root)
+        await _copy(c, root)
+        assert await _counts(eid) == (3, 1), "three mastheads printing one wire text are one account"
+    finally:
+        await _drop(eid, srcs, created)
+
+
+async def test_a_non_english_copy_counts_itself():
+    if not await _db_reachable():
+        pytest.skip("no database")
+    eid, srcs, created = await _event_from([("na", "lang-a"), ("nb", "lang-b")], 1)
+    try:
+        root, copy = created
+        await _copy(copy, root, lang="hi")
+        assert await _counts(eid) == (2, 2), "the copy bar was labelled on English only"
     finally:
         await _drop(eid, srcs, created)

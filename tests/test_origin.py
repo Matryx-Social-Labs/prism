@@ -1,6 +1,7 @@
 """Origin detection's pure half (T-014): datelines, wire tags, shingles, cont_dup.
 Every text here is invented for the test."""
 
+import random
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -8,9 +9,11 @@ import pytest
 
 from enrichment.origin import (
     MIN_SHINGLES,
+    ORIGIN_COUNT_LANGUAGES,
     ORIGIN_MIN_CONTAINMENT,
     Candidate,
     coverage,
+    independent_count,
     pick_origin,
     shingles,
     strip_dateline,
@@ -248,3 +251,92 @@ def test_the_flag_has_no_on_value_yet():
     assert Settings(prism_origin="shadow").prism_origin == "shadow"
     with pytest.raises(ValidationError, match="prism_origin"):
         Settings(prism_origin="on")
+
+
+# independent_count: a record's accounts. A member is (article id, origin id, language, masthead).
+def _m(masthead, origin=None, lang="en"):
+    return (uuid.uuid4(), origin, lang, masthead)
+
+
+def test_one_wire_text_at_three_mastheads_is_one_account():
+    a = _m("a")
+    assert independent_count([a, _m("b", a[0]), _m("c", a[0])]) == 1
+
+
+def test_a_masthead_running_the_wire_first_and_its_own_story_is_two_accounts():
+    wire = _m("a")  # the wire text, read first at masthead a: the root
+    assert independent_count([wire, _m("b", wire[0]), _m("a")]) == 2, (
+        "b's copy is the wire's account, a's own story is a's"
+    )
+
+
+def test_copies_of_a_root_outside_the_record_beside_its_mastheads_own_report_are_two():
+    root = uuid.uuid4()  # read at masthead a, a member of another record
+    assert independent_count([_m("b", root), _m("c", root), _m("a")]) == 2
+
+
+def test_two_copies_at_one_masthead_of_two_roots_outside_are_capped_at_one_outlet():
+    assert independent_count([_m("x", uuid.uuid4()), _m("x", uuid.uuid4())]) == 1
+
+
+@pytest.mark.parametrize("lang", ["hi", None])
+def test_a_copy_in_an_unlabelled_language_or_none_counts_itself(lang):
+    a = _m("a")
+    assert independent_count([a, _m("b", a[0], lang=lang)]) == 2
+
+
+def test_a_root_with_a_hindi_and_an_english_copy_is_two_accounts():
+    a = _m("a")
+    assert independent_count([a, _m("b", a[0], lang="hi"), _m("c", a[0])]) == 2
+
+
+def test_a_root_copied_only_in_hindi_is_keyed_by_its_masthead_beside_its_refile():
+    """The language gate decides which roots are keyed by text, not only which copies fold."""
+    a, x = _m("a"), uuid.uuid4()
+    members = [a, _m("b", a[0], lang="hi"), _m("a"), _m("c", x), _m("d", x)]
+    assert independent_count(members) == 3
+
+
+def test_a_copy_of_a_copy_is_not_expected_from_the_detector_and_counts_two():
+    """Roots have no origin (a star), so the detector never writes this; pinned as it stands."""
+    r = _m("a")
+    x = _m("b", r[0])
+    members = [r, x, _m("c", x[0])]
+    assert independent_count(members) == 2
+    assert 1 <= independent_count(members) <= 3
+
+
+def test_a_mastheads_refile_of_its_own_text_is_one_account():
+    a = _m("a")
+    assert independent_count([a, _m("a", a[0])]) == 1
+
+
+def test_known_over_count_a_mastheads_own_text_copied_elsewhere_and_its_second_report_count_two():
+    """Truth is 1 (B adds nothing, A is one newsroom); telling A's own text from a wire's needs the wire tag."""
+    a1 = _m("a")
+    assert independent_count([a1, _m("b", a1[0]), _m("a")]) == 2
+
+
+def test_with_no_origins_it_is_the_outlet_count():
+    assert independent_count([_m("a"), _m("a"), _m("b"), _m("c")]) == 3
+
+
+def test_it_sits_between_the_root_publisher_count_and_the_root_and_outlet_counts():
+    """RP <= count <= min(roots, outlets), count >= 1, on small random records.
+    RP folds a trusted copy under its root's masthead (phase 2's first definition);
+    roots counts a trusted copy as its root and every other member as itself."""
+    rng = random.Random(14)
+    for _ in range(3000):
+        pool = []  # (id, origin, lang, masthead); a copy's origin is an earlier root (a star)
+        for _ in range(rng.randint(1, 8)):
+            roots = [p[0] for p in pool if p[1] is None]
+            origin = rng.choice(roots) if roots and rng.random() < 0.5 else None
+            pool.append((uuid.uuid4(), origin, rng.choice(["en", "en", "hi", None]), rng.choice("abcd")))
+        members = rng.sample(pool, rng.randint(1, len(pool)))
+        masthead = {p[0]: p[3] for p in pool}
+        trusted = [(i, o if o and lang in ORIGIN_COUNT_LANGUAGES else None, m) for i, o, lang, m in members]
+        outlets = len({m for *_, m in members})
+        rp = min(len({masthead[o] if o else m for _, o, m in trusted}), outlets)
+        roots = len({o or i for i, o, _ in trusted})
+        count = independent_count(members)
+        assert 1 <= rp <= count <= min(roots, outlets), members

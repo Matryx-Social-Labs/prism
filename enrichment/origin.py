@@ -20,6 +20,9 @@ MIN_SHINGLES = 40  # both sides, after stripping: shorter texts are never compar
 # On cont_dup, the share of the NEW text found in the root. Set by the labelled draw of 2026-12-16
 # (docs/ML-EVALUATION.md, "Origin detection"): English only; a held-out read of shadow detections must confirm it before any count uses an origin.
 ORIGIN_MIN_CONTAINMENT = 0.7
+# The languages whose copies fold into their root's account. The copy bar is labelled for English only; a language
+# joins only when its own held-out read has passed (orchestrator's ruling 2026-12-17). Any other, or NULL, counts itself.
+ORIGIN_COUNT_LANGUAGES = frozenset({"en"})
 SHINGLE_WORDS = 5
 DATELINE_MAX_CHARS = 120
 CANDIDATE_WINDOW_HOURS = 48
@@ -109,10 +112,23 @@ def pick_origin(own: set[str], candidates: list[Candidate]) -> Candidate | None:
     return min(matches, key=lambda c: (c.fetched_at, c.id), default=None)
 
 
+def independent_count(members: list[tuple[uuid.UUID, uuid.UUID | None, str | None, str]]) -> int:
+    """A record's accounts, from its members' (article id, origin id, language, masthead).
+    A trusted-language copy and its root are one account, keyed by the root ARTICLE: keyed by
+    the root's masthead, a masthead that ran the wire first and its own story would be one.
+    Every other member is its masthead. Capped at the outlets: a root need not be a member."""
+    folded = [(art, origin if language in ORIGIN_COUNT_LANGUAGES else None, masthead)
+              for art, origin, language, masthead in members]
+    copied = {origin for _, origin, _ in folded if origin}
+    accounts = {origin or (art if art in copied else masthead) for art, origin, masthead in folded}
+    return min(len(accounts), len({masthead for *_, masthead in folded}))
+
+
 # The window is joined first and MATERIALIZED: similarity() is priced like `=` with a
 # 1/3 default selectivity, so a flat join let the planner score every raw_item ever
 # ingested. The text is read only for the rows that survive the limit.
-# A same-publisher root is allowed on purpose: the count is of distinct root publishers, so it cannot change a count; labels are therefore drawn cross-publisher only.
+# A same-publisher root is allowed on purpose: a refile is one text, and the count keys a copy by its root article,
+# not its masthead (independent_count). Labels are drawn cross-publisher only.
 _CANDIDATES = """
 WITH w AS MATERIALIZED (
     SELECT a.id, a.fetched_at, ri.title

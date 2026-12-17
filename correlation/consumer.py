@@ -50,6 +50,7 @@ from correlation.stories import assign_story, decide_in_shadow
 from correlation.threads import link_event_threads
 from correlation.variants import reconcile_on_attach
 from correlation.verify import Candidate, article_block, event_blocks, judge_story, record
+from enrichment.origin import independent_count
 
 logger = get_logger(__name__)
 
@@ -903,7 +904,8 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
                            s.publisher AS source_publisher,
                            ri.title AS article_title, ri.published_at AS published_at,
                            ri.raw ->> 'sourcecountry' AS gdelt_country,
-                           ri.classification AS classification
+                           ri.classification AS classification,
+                           a.id AS article_id, a.origin_id, ri.language AS article_language
                     FROM event_memberships em
                     JOIN articles a ON a.id = em.article_id
                     JOIN enrichments e ON e.article_id = a.id
@@ -1087,6 +1089,11 @@ async def _rebuild_projection(event_id: uuid.UUID, session=None, *, touch: bool 
             # the front page (audit P0 #8). Ranking, chart order, the one-source
             # style and Top of the record all read this.
             "source_count": len(publishers),
+            # Stored only: the API serves it from phase 3, once the held-out read has passed.
+            "independent_count": independent_count([
+                (r["article_id"], r["origin_id"], r["article_language"], r["source_publisher"] or r["source_slug"])
+                for r in rows
+            ]),
             # The newest member's publication time. events.last_updated_at is
             # set to now() on every projection rebuild, so it records when the
             # INGEST ran, not when the news happened — the feed printed one
