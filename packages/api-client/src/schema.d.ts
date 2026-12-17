@@ -3279,6 +3279,11 @@ export interface components {
             /** Next Before */
             next_before?: string | null;
             /**
+             * Partial Ids
+             * @default []
+             */
+            partial_ids: string[];
+            /**
              * People
              * @default []
              */
@@ -5958,6 +5963,7 @@ export interface operations {
                 before?: string | null;
                 since?: string | null;
                 until?: string | null;
+                partial?: boolean;
             };
             header?: never;
             path?: never;

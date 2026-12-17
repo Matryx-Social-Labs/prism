@@ -5619,6 +5619,14 @@
             ],
             "title": "Next Before"
           },
+          "partial_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Partial Ids",
+            "type": "array"
+          },
           "people": {
             "default": [],
             "items": {
@@ -10625,6 +10633,16 @@
                 }
               ],
               "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "partial",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Partial",
+              "type": "boolean"
             }
           }
         ],

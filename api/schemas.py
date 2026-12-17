@@ -120,6 +120,8 @@ class SearchResponse(FeedResponse):
     # Not one in this page's `stories`; a later page may still group a story listed here.
     people: list["EntityRef"] = []
     story_matches: list[SearchStoryOut] = []
+    # With `?partial=true`: the records on this page that hold most of the words, not every one.
+    partial_ids: list[str] = []
 
 
 class CheckResponse(BaseModel):
