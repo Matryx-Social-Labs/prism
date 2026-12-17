@@ -78,6 +78,18 @@ def one_event_per_story(hits: list[Hit]) -> list[Hit]:
     return list(best.values())
 
 
+async def story_slugs(s, event_ids: list[uuid.UUID]) -> dict[str, str]:
+    """Each record's served story, by record id: the judge-built story whose story_events
+    holds it (one at most: event_id is the key), unmerged, anchored, not a shadow. A record
+    with none is missing from the result; callers group it as a story of its own."""
+    rows = (await s.execute(text(
+        "SELECT se.event_id, st.slug FROM story_events se JOIN stories st ON st.id = se.story_id "
+        "WHERE se.event_id = ANY(:ids) AND st.merged_into IS NULL "
+        "AND st.anchor_event_id IS NOT NULL AND st.status <> 'shadow'"
+    ), {"ids": list(event_ids)})).all()
+    return {str(eid): slug for eid, slug in rows}
+
+
 def entity_hits(window_text: str, names: list[str]) -> int:
     """How many of the event's cast the window names, whole-word, case-insensitive.
     Names under four letters (a party's initials) only count in upper case as written."""
@@ -217,13 +229,7 @@ async def match_recent(hours: int = 96) -> int:
                 continue
             best = max(float(c["cos"]) for c in cands)
             cands = [c for c in cands if float(c["cos"]) >= best - TOP_BAND]
-            stories = (await s.execute(text(
-                "SELECT slug, member_event_ids FROM stories WHERE merged_into IS NULL AND member_event_ids ?| CAST(:ids AS text[])"
-            ), {"ids": [str(c["id"]) for c in cands]})).all()
-            story_of = {}
-            for slug, members in stories:
-                for m in members or []:
-                    story_of.setdefault(str(m), slug)
+            story_of = await story_slugs(s, [c["id"] for c in cands])
             if len({story_of.get(str(c["id"]), str(c["id"])) for c in cands}) > MAGNET_STORIES:
                 continue
             names = (await s.execute(text(

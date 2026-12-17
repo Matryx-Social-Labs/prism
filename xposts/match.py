@@ -34,6 +34,7 @@ from podcasts.match import (
     TOP_BAND,
     entity_hits,
     is_preview,
+    story_slugs,
     title_hits,
 )
 from xposts.judge import judge_pairs
@@ -136,13 +137,7 @@ async def match_recent(hours: int = HOLD) -> int:
             if not cands and not near:
                 continue
             ids = list(cands) + [c["id"] for c in near]
-            stories = (await s.execute(text(
-                "SELECT slug, member_event_ids FROM stories WHERE merged_into IS NULL AND member_event_ids ?| CAST(:ids AS text[])"
-            ), {"ids": [str(i) for i in ids]})).all()
-            story_of: dict[str, str] = {}
-            for slug, members in stories:
-                for m in members or []:
-                    story_of.setdefault(str(m), slug)
+            story_of = await story_slugs(s, ids)
             # A post near many stories at once is about a theme, not a happening.
             if len({story_of.get(str(c["id"]), str(c["id"])) for c in near}) > MAGNET_STORIES:
                 near = []

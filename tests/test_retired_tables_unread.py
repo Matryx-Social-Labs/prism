@@ -3,7 +3,9 @@
 One session renames them away inside a transaction that is rolled back at the
 end, seeds a story, and runs whole-story Ask retrieval and the /healthz
 freshness query on it, an enrichment write, and every serving read of a story's
-members (T-028 phase 3: stories.member_event_ids is still written, never read).
+members (T-028 phase 3: stories.member_event_ids is still written, never read),
+and the worker's readers: the stories refresh, the story of a podcast's or an X
+post's record, the "already analysed" test (T-028 phase 4).
 A reader or writer left on an old name fails here.
 """
 
@@ -18,6 +20,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import undefer
 
 import agent.rag as rag
+import correlation.consumer as cc
 import enrichment.consumer as ec
 from api.queries.records import event_story_slug
 from api.queries.search import _story_groups, label_stories
@@ -29,12 +32,14 @@ from common.config import get_settings
 from common.db import get_session_factory
 from common.freshness import pipeline_freshness
 from common.models import Enrichment, Event
+from correlation.stories import refresh_stories
+from podcasts.match import story_slugs
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 RETIRED = ("partition_runs", "event_story", "story_veto", "events.story_visible_at", "field_provenance",
            "enrichments.sentiment", "events.breaking_at", "events.breaking_outlets", "events.breaking_languages",
-           "events.breaking_sudden", "stories.member_event_ids")  # dropped in T-028
+           "events.breaking_sudden", "stories.member_event_ids", "perspectives")  # dropped in T-028
 
 
 async def _event(s, src: str, vec: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -218,3 +223,35 @@ async def test_serving_reads_a_story_without_member_event_ids(renamed):
     assert slug in {r["slug"] for r in listed}
     assert slug in {r["slug"] for r in sitemap["stories"]}
     assert any(u.endswith(f"/trending/{slug}") for u in announced)
+
+
+async def test_the_worker_reads_a_story_without_member_event_ids_or_perspectives(renamed, monkeypatch):
+    # The refresh lists a two-record story from two outlets; podcasts and X posts find a
+    # record's story (a shadow story is never one); the analysis reads only its own marker.
+    session, [(ev_a, _), (ev_b, art_b)] = renamed
+    slug = await _story(session, ev_a, ev_b, status="dormant")  # the refresh must find it by its members
+    other = uuid.uuid4()
+    await session.execute(text("INSERT INTO sources (id, slug, name, source_type, publisher, country, language) "
+                               "VALUES (:i, :s, 'Retired two', 'rss', 'rt-two', 'IN', 'en')"),
+                          {"i": str(other), "s": f"retired-{other.hex[:8]}"})
+    await session.execute(text("UPDATE raw_items SET source_id = :o FROM articles a "
+                               "WHERE a.raw_item_id = raw_items.id AND a.id = :a"), {"o": str(other), "a": str(art_b)})
+    shadowed = uuid.uuid4()  # a record of its own whose only story is a shadow
+    await session.execute(text("INSERT INTO events (id, title, summary, last_updated_at) VALUES (:e, 't', 's', now())"),
+                          {"e": str(shadowed)})
+    await _story(session, shadowed, status="shadow")
+
+    @asynccontextmanager
+    async def _same_session(*_a, **_k):
+        yield session
+
+    monkeypatch.setattr(cc, "session_scope", _same_session)
+
+    await refresh_stories(session)
+    status = (await session.execute(text("SELECT status FROM stories WHERE slug = :s"), {"s": slug})).scalar_one()
+    found = await story_slugs(session, [ev_a, ev_b, shadowed])
+    analysed = await cc._analyze_event(ev_a)
+
+    assert status == "active"
+    assert found == {str(ev_a): slug, str(ev_b): slug}
+    assert analysed == (False, False)  # no enriched report: nothing to analyse, after the marker was read
