@@ -259,6 +259,8 @@ async def run(args: argparse.Namespace) -> int:
 def refused(row: dict) -> bool:
     """A refusal by any provider's signal: LlmContentBlocked (Gemini, an OpenRouter 403), or an attempt that
     finished on content_filter, carried a refusal message, or a blocked native finish reason."""
+    if row.get("ok"):  # a refused first attempt the retry answered: the article was extracted
+        return False
     if (row.get("error") or "").startswith("LlmContentBlocked"):
         return True
     return any(a.get("finish_reason") == "content_filter" or a.get("refusal")
@@ -437,7 +439,7 @@ def _costs_by_language(rs: list[dict]) -> dict[str, float]:
 
 def _saving_by_language(arms: dict[str, list[dict]], mix: dict[str, int], incumbent: str) -> None:
     """Each language's own monthly change on a switch: its share of production x the cost difference."""
-    print("\n  SAVING BY LANGUAGE (USD a month if this language alone switches; n = priced calls, model vs incumbent)")
+    print("\n  SAVING BY LANGUAGE (USD a month if this language alone switches, a change: minus is a saving; n = priced calls, model vs incumbent)")
     total = max(1, sum(mix.values()))
     inc = _priced_by_language(arms.get(incumbent, []))
     for label, rs in arms.items():

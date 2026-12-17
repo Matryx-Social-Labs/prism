@@ -299,7 +299,12 @@ def test_an_attempt_keeps_the_providers_own_refusal_signals():
     (None, {"finish_reason": "stop"}, False),
 ])
 def test_a_refusal_is_read_from_the_error_or_any_attempts_signals(error, attempt, expected):
-    assert bake.refused({"error": error, "attempts": [attempt]}) is expected
+    assert bake.refused({"ok": False, "error": error, "attempts": [attempt]}) is expected
+
+
+def test_a_refusal_the_retry_answered_is_not_a_refusal():
+    row = {"ok": True, "error": None, "attempts": [{"finish_reason": "content_filter"}, {"finish_reason": "stop"}]}
+    assert bake.refused(row) is False
 
 
 def test_each_language_gets_its_own_saving_and_the_rerun_none(tmp_path, monkeypatch, capsys):
