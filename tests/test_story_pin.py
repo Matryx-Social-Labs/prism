@@ -25,6 +25,7 @@ async def _story(s, slug: str, *, status: str, scope: str | None = None, velocit
                          ":e, :e, :sc, 3, :v, :st)"),
                     {"i": str(sid), "sl": slug, "m": f'["{ev}", "{uuid.uuid4()}"]', "e": str(ev), "sc": scope,
                      "v": velocity, "st": status})
+    await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"), {"e": str(ev), "s": str(sid)})
     return sid
 
 

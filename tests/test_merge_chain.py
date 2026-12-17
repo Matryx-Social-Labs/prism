@@ -31,16 +31,22 @@ async def _db_reachable() -> bool:
 async def _story(s, sid, slug, *, merged_into=None, label="A story"):
     # status computed here rather than in SQL: a bare :mi used twice (once in a
     # CASE, once cast to uuid) leaves asyncpg unable to infer the parameter type.
+    # A live story is anchored on one record that shares its id (cleaned up by the same ids).
+    anchor = None if merged_into else str(sid)
+    if anchor:
+        await s.execute(text("INSERT INTO events (id, title) VALUES (:i, 't')"), {"i": anchor})
     await s.execute(
-        text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, sector, '
+        text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, anchor_event_id, sector, '
              "source_count, velocity, status, merged_into) "
-             "VALUES (:i,:sl,:lb,'[]'::jsonb,'[]'::jsonb,'politics',1,0,:st,CAST(:mi AS uuid))"),
+             "VALUES (:i,:sl,:lb,'[]'::jsonb,'[]'::jsonb,:a,'politics',1,0,:st,CAST(:mi AS uuid))"),
         {
-            "i": str(sid), "sl": slug, "lb": label,
+            "i": str(sid), "sl": slug, "lb": label, "a": anchor,
             "st": "dormant" if merged_into else "current",
             "mi": str(merged_into) if merged_into else None,
         },
     )
+    if anchor:
+        await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"), {"e": anchor, "s": anchor})
 
 
 async def _get(slug):
@@ -71,6 +77,8 @@ async def test_a_two_hop_merge_lands_on_the_live_story():
         async with session_scope() as s:
             await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),
                             {"i": [str(a), str(b), str(c)]})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:i AS uuid[]))"),
+                            {"i": [str(a), str(b), str(c)]})
 
 
 async def test_a_single_hop_still_works():
@@ -89,6 +97,8 @@ async def test_a_single_hop_still_works():
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),
+                            {"i": [str(a), str(b)]})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:i AS uuid[]))"),
                             {"i": [str(a), str(b)]})
 
 
@@ -111,6 +121,8 @@ async def test_a_merge_cycle_fails_loudly_instead_of_hanging():
             await s.execute(text("UPDATE stories SET merged_into = NULL WHERE id = ANY(CAST(:i AS uuid[]))"),
                             {"i": [str(a), str(b)]})
             await s.execute(text("DELETE FROM stories WHERE id = ANY(CAST(:i AS uuid[]))"),
+                            {"i": [str(a), str(b)]})
+            await s.execute(text("DELETE FROM events WHERE id = ANY(CAST(:i AS uuid[]))"),
                             {"i": [str(a), str(b)]})
 
 
