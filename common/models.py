@@ -121,6 +121,7 @@ class Article(TimestampMixin, Base):
         Index("ix_articles_fetched_at", "fetched_at"),
         Index("ix_articles_origin_id", "origin_id", postgresql_where=text("origin_id IS NOT NULL")),
         # /healthz freshness's oldest correlation pending, index-only (c5a89f55cbb7).
+        # ix_articles_fetched_at stays: dropping an index in production is the founder's call (T-091).
         Index("ix_articles_fetched_at_covering", "fetched_at", postgresql_include=["id", "raw_item_id"]),
     )
 

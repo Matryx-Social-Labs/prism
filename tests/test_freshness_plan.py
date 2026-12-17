@@ -191,7 +191,7 @@ async def test_freshness_reads_its_indexes():
             await _seed(s, [])  # empty tables, a source and an event for the bulk rows
             for statement in _BULK:
                 await s.execute(text(statement))
-            for table in ("raw_items", "articles", "event_memberships"):
+            for table in _TABLES:
                 await s.execute(text(f"ANALYZE {table}"))
             await s.execute(text("SET LOCAL enable_seqscan = off"))
             freshness_plan = await _plan(s, freshness._FRESHNESS_SQL, {"window_hours": 24})
@@ -199,6 +199,8 @@ async def test_freshness_reads_its_indexes():
         finally:
             await s.rollback()
 
+    # Seq scans priced out: this proves each index can serve its part. Production's choice was
+    # measured in the T-091-b bench and is re-checked after release.
     assert "ix_raw_items_observed_at" in freshness_plan, freshness_plan  # the window
     assert "ix_raw_items_pending_observed_at" in freshness_plan, (
         freshness_plan
