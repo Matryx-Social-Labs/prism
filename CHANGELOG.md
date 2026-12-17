@@ -3,6 +3,28 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.208] - 2026-12-17
+
+### Added — a daily email of the morning edition, behind `PRISM_NOTIFY_EMAIL` (default off: nothing is sent) (T-036-b, phase 2b)
+- An account can turn the daily email on (`PUT /api/v1/me/daily-email`, refused while the flag is off) and off,
+  and stop it from any copy in one click (`GET`/`POST /api/v1/daily-email/unsubscribe`, RFC 8058). Its consent
+  and its links are its own: stopping it leaves the week's stories as they were, and the other way round.
+- A new stage of the notification tick (`notify/edition_email.py`, after the edition trigger, only while
+  `PRISM_EDITION` is live) mails each account that turned it on the stored edition of its OWN local day, from
+  its edition time in its own zone and language. Never the day before's: with no edition yet for that day,
+  nothing is written and the next tick tries again.
+- The email's subject is the edition trigger's title; each item is an outlet's own headline, its count of
+  outlets as the story page prints it, and the story's link. An item with no outlet headline is left out and
+  counted; an edition with none left is not mailed. The footer says who sends it and carries the one-click
+  unsubscribe, also sent as List-Unsubscribe headers.
+- `dry_run` writes what would go to `notification_log` (kind `edition_email`, `email:dry_run:<date>`) and sends
+  nothing; it never blocks the live send. `live` claims the day first, only while consent still holds, then
+  sends; a failed send is marked `failed` and retried by later ticks, at most 3 attempts a day. It refuses to
+  send while `PRISM_API_URL` or `PRISM_WEB_URL` is localhost, or with the placeholder admin token.
+- The unsubscribe page of the daily email no longer points to an account setting that does not exist yet.
+- Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log
+  allows kind `edition_email` and status `failed`. The flag stays off and no account has opted in.
+
 ## [0.0.141.207] - 2026-12-17
 
 ### Changed — the landing is answered with no function in the way: the returning reader's redirect is a routing rule (T-055-e)
